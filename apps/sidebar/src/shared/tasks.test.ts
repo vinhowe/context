@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./events";
 import { type Model } from "./model";
-import { freshColor, TASK_COLORS, timeIn, type Task } from "./tasks";
+import { timeIn, type Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
 import { localModel } from "$shared/livestore/local";
 
@@ -58,13 +58,6 @@ describe("the pedals' tasks", () => {
     apply(m, { type: "drop", data: { task: b ?? "" } });
     expect(m.tasks.current).toBeUndefined();
     expect(ids(m.tasks.list())).toEqual([a]);
-  });
-
-  it("a new task's color is none of the last six tasks'", () => {
-    const m = localModel();
-    apply(m, ...[0, 1, 2, 3, 4, 5].map((c) => start(c)));
-    for (const r of [0, 0.5, 0.99]) expect(freshColor(m.tasks, () => r)).toBeGreaterThanOrEqual(6);
-    expect(freshColor(m.tasks, () => 0.99)).toBeLessThan(TASK_COLORS);
   });
 });
 

@@ -16,11 +16,6 @@ interface Span {
   to: number;
 }
 
-/** How many colors tasks are given. */
-export const TASK_COLORS = 12;
-/** A new task's color differs from this many tasks' before it. */
-const APART = 6;
-
 export interface Task {
   id: Id;
   at: string;
@@ -105,19 +100,6 @@ class TaskState {
   /** Every current task, where you are first, then those alongside. */
   get currents(): Task[] {
     return [...this.on.keys()].flatMap((id) => this.byId.get(id) ?? []);
-  }
-
-  /** When it was current (ms): closed spans, and since when it still is. */
-  stretchesOf(id: Id): { from: number; to?: number }[] {
-    const t = this.byId.get(id);
-    if (!t) return [];
-    const now = this.on.get(id);
-    return [...t.spans, ...(now === undefined ? [] : [{ from: now }])];
-  }
-
-  /** The tasks a thread names (a row's entry: the tasks it runs by). */
-  namedBy(entry: Id): Task[] {
-    return this.list().filter((t) => t.name === entry);
   }
 
   /** Does this entry name a task? */
@@ -249,16 +231,6 @@ export class Tasks {
     return this.s.currents;
   }
 
-  /** When it was current (ms): closed spans, and since when it still is. */
-  stretchesOf(id: Id): { from: number; to?: number }[] {
-    return this.s.stretchesOf(id);
-  }
-
-  /** The tasks a thread names (a row's entry: the tasks it runs by). */
-  namedBy(entry: Id): Task[] {
-    return this.s.namedBy(entry);
-  }
-
   /** Does this entry name a task? */
   isName(entry: Id): boolean {
     return this.s.isName(entry);
@@ -278,16 +250,4 @@ export class Tasks {
   asNow(at: string): Extract<Draft, { type: "back" }>[] {
     return this.s.asNow(at);
   }
-}
-
-/** A color for a new task: at random, from those the last few tasks haven't got. */
-export function freshColor(tasks: Tasks, random: () => number = Math.random): number {
-  const used = new Set(
-    tasks
-      .list()
-      .slice(-APART)
-      .map((t) => t.color),
-  );
-  const free = Array.from({ length: TASK_COLORS }, (_, i) => i).filter((i) => !used.has(i));
-  return free[Math.floor(random() * free.length)] ?? 0;
 }

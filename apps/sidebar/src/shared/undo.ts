@@ -11,7 +11,6 @@ import { REPORT_UNDO } from "./report";
 import { CHALLENGE_UNDO } from "./challenge";
 import { ORDER_UNDO } from "./threadorder";
 import { BUFFER_UNDO } from "./buffers";
-import { TODO_UNDO } from "./todos";
 import { stanceOf } from "./feel";
 import type { Draft, EventType, Id, Model } from "./model";
 import type { DayItem } from "./plan";
@@ -111,17 +110,10 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...CHALLENGE_UNDO,
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
-  ...TODO_UNDO,
   ...AGENT_UNDO,
-  arrange: ({ data }, { model }) => [
-    { type: "arrange", data: { day: data.day, order: [...(model.arrangement.orderOf(data.day) ?? [])] } },
-  ],
-  divide: ({ data }, { model }) => [
-    {
-      type: "divide",
-      data: { from: data.from, ...(model.arrangement.saidFor(data.from) ?? model.arrangement.divisionOn(data.from)) },
-    },
-  ],
+  todo: () => null,
+  arrange: () => null,
+  divide: () => null,
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []

@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
 import { pinsAll } from "./pins";
-import { planFor, suggestions } from "./plan";
+import { suggestions } from "./plan";
 import { inverseOf } from "./undo";
 import { localModel } from "$shared/livestore/local";
 
@@ -41,20 +41,6 @@ const planning: fc.Arbitrary<Draft> = fc.oneof(
     data: fc.record({ entry: id, day, outcome: fc.constantFrom("done", "skipped", "slipped", null) }),
   }),
   fc.record({ type: fc.constant("schedule"), data: fc.record({ entry: id, opens: fc.option(day, { nil: null }) }) }),
-  fc.record({
-    type: fc.constant("arrange"),
-    data: fc.record({ day, order: fc.shuffledSubarray([...IDS]) }),
-  }),
-  fc.record({
-    type: fc.constant("divide"),
-    data: fc.record({
-      from: day,
-      morning: fc.constantFrom("07:00", "08:30"),
-      afternoon: fc.constant("12:00"),
-      evening: fc.constantFrom("17:00", "18:00"),
-      end: fc.constant("22:00"),
-    }),
-  }),
   fc.record({
     type: fc.constant("pin"),
     data: fc.record({ entry: id, thread: fc.option(id, { nil: null }), until: fc.option(day, { nil: null }) }),
@@ -129,12 +115,7 @@ function content(m: Model) {
   const pins = pinsAll(m)
     .map(({ entry, thread, until }) => `${thread} ${entry} ${until ?? "always"}`)
     .sort();
-  return { entries: entries(m), days, waiting, pins, arranged: arranged(m) };
-}
-
-/** Each day's order and where its parts start. */
-function arranged(m: Model) {
-  return DAYS.map((d) => [d, m.arrangement.orderOf(d), m.arrangement.divisionOn(d)]);
+  return { entries: entries(m), days, waiting, pins };
 }
 
 function entries(m: Model) {
@@ -193,7 +174,10 @@ describe("Today", () => {
     fc.assert(
       fc.property(fc.array(anything, { maxLength: 25 }), day, (h, today) => {
         const m = modelFrom(h);
-        const shown = [...planFor(m, today).map((i) => i.entry), ...suggestions(m, today).map((s) => s.entry)];
+        const planned = [...(m.plans.days.get(today)?.values() ?? [])]
+          .filter((i) => i.choice === "in" && !m.get(i.entry)?.deleted)
+          .map((i) => i.entry);
+        const shown = [...planned, ...suggestions(m, today).map((s) => s.entry)];
         expect(new Set(shown).size).toBe(shown.length);
       }),
     );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Model, type Draft, type Ev } from "./model";
-import { addDays, dayOf, planFor, suggestions, waitingUntil } from "./plan";
+import { addDays, dayOf, suggestions, waitingUntil, type DayItem } from "./plan";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
 import { localModel } from "$shared/livestore/local";
@@ -29,10 +29,15 @@ const schedule = (entry: string, opens: string | null): Draft => ({ type: "sched
 const TODAY = "2026-10-03";
 const YESTERDAY = "2026-10-02";
 
+const planItems = (m: Model, day: string): DayItem[] =>
+  [...(m.plans.days.get(day)?.values() ?? [])]
+    .filter((i) => i.choice === "in" && !m.get(i.entry)?.deleted)
+    .sort((a, b) => a.since.localeCompare(b.since));
+
 /** Where each entry shows in Today: one place at most. */
 function today(m: Model, day = TODAY) {
   return {
-    plan: planFor(m, day).map((i) => i.entry),
+    plan: planItems(m, day).map((i) => i.entry),
     suggested: suggestions(m, day).map((s) => s.entry),
   };
 }
@@ -54,7 +59,7 @@ describe("days", () => {
 describe("the plan", () => {
   it("keeps the order it was made in; committing again updates the details, not the place", () => {
     const m = run(create("a"), create("b"), commit("b", TODAY), commit("a", TODAY), commit("b", TODAY, { limit: 60 }));
-    expect(planFor(m, TODAY).map((i) => [i.entry, i.limit])).toEqual([
+    expect(planItems(m, TODAY).map((i) => [i.entry, i.limit])).toEqual([
       ["b", 60],
       ["a", undefined],
     ]);
@@ -62,13 +67,13 @@ describe("the plan", () => {
 
   it("a mark needs a commitment; uncommit takes it off, outcome and all", () => {
     const m = run(create("a"), mark("a", TODAY, "done"));
-    expect(planFor(m, TODAY)).toEqual([]);
+    expect(planItems(m, TODAY)).toEqual([]);
     m.apply(stamp(commit("a", TODAY)));
     m.apply(stamp(mark("a", TODAY, "done")));
-    expect(planFor(m, TODAY)[0]?.outcome).toBe("done");
+    expect(planItems(m, TODAY)[0]?.outcome).toBe("done");
     m.apply(stamp({ type: "uncommit", data: { entry: "a", day: TODAY } }));
     m.apply(stamp(commit("a", TODAY)));
-    expect(planFor(m, TODAY)[0]?.outcome).toBeUndefined();
+    expect(planItems(m, TODAY)[0]?.outcome).toBeUndefined();
   });
 
   it("ignores entries it doesn't know", () => {
@@ -110,7 +115,7 @@ describe("undo", () => {
     const back = inverseOf(batch, m)!;
     for (const d of batch) m.apply(stamp(d));
     for (const d of back) m.apply(stamp(d));
-    expect(planFor(m, TODAY).map(({ entry, limit, outcome }) => ({ entry, limit, outcome }))).toEqual([
+    expect(planItems(m, TODAY).map(({ entry, limit, outcome }) => ({ entry, limit, outcome }))).toEqual([
       { entry: "a", limit: 30, outcome: "done" },
     ]);
   });

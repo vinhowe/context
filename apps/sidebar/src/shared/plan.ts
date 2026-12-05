@@ -6,7 +6,6 @@
 // Each entry shows in at most one place in Today: on the plan (or declined), else offered from
 // yesterday (yesterday.ts), else suggested because the day it was put off until has come.
 import type { DayOutcome, Id } from "./events";
-import { inOrder } from "./arrange";
 import type { Entry, Model } from "./model";
 import type { Standing } from "./livestore/standing";
 
@@ -172,17 +171,6 @@ export function addDays(day: string, n: number): string {
 const visible = (e: Entry | undefined): e is Entry => !!e && !e.deleted;
 /** Still asking for attention: not deleted, not resolved. */
 const pending = (e: Entry | undefined): e is Entry => visible(e) && e.state !== "resolved";
-const bySince = (a: DayItem, b: DayItem) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0);
-
-/** A day's plan, as it was arranged (arrange.ts), else in the order it was
- *  made. Habits taken on aren't in it: they're kept, not done, and have no place in the day's
- *  order (habits.ts). */
-export function planFor(m: Model, day: string): DayItem[] {
-  const plan = [...(m.plans.days.get(day)?.values() ?? [])]
-    .filter((item) => item.choice === "in" && visible(m.get(item.entry)))
-    .sort(bySince);
-  return inOrder(plan, m.arrangement.orderOf(day));
-}
 
 export interface Suggestion {
   entry: Id;

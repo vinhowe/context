@@ -12,7 +12,6 @@ import { Privacy } from "./privacy";
 import type { Felt } from "./feel";
 import { Tasks } from "./tasks";
 import { Plans } from "./plan";
-import { Arrangement, divisionFrom } from "./arrange";
 import { Dues, type Said } from "./due";
 import { Rankings } from "./ranking";
 import { Predictions } from "./challenge";
@@ -24,7 +23,6 @@ import { loadEntries, type Projection } from "./livestore/projection";
 import { touched } from "./livestore/touched";
 import { Standing, type Kind } from "./livestore/standing";
 import { tablesOf } from "./livestore/ops";
-import { Todos } from "./todos";
 import { AgentLinks, agentSessionFrom } from "./agents";
 
 export type * from "./events";
@@ -88,14 +86,11 @@ export class Model {
     this.projection.rows("select key, value from standing where kind = $kind", { kind });
   private readonly stands = {
     predict: new Standing("predict", this.said, (v) => (typeof v === "string" ? v : null)),
-    todo: new Standing("todo", this.said, (v) => (v === true ? true : null)),
     private: new Standing("private", this.said, (v) => (v === true ? true : null)),
     order: new Standing("order", this.said, (v) => (isIds(v) ? v : null)),
     due: new Standing("due", this.said, (v) => (isSaid(v) ? v : null)),
     report: new Standing("report", this.said, reportFrom),
     remind: new Standing("remind", this.said, reminderFrom),
-    arrange: new Standing("arrange", this.said, (v) => (isIds(v) ? v : null)),
-    divide: new Standing("divide", this.said, divisionFrom),
     schedule: new Standing("schedule", this.said, (v) => (typeof v === "string" ? v : null)),
     agent: new Standing("agent", this.said, agentSessionFrom),
   };
@@ -104,8 +99,6 @@ export class Model {
     (table) => this.projection.rows(`select * from ${table} order by rowid`, {}),
     this.stands.schedule,
   );
-  /** Each day's plan in order, and where the parts of the day start (arrange.ts). */
-  readonly arrangement = new Arrangement(this.stands.arrange, this.stands.divide);
   /** What's pinned where, and until when (pins.ts). */
   readonly pins = new Pins(() => this.projection.rows("select * from pins order by rowid", {}));
   /** Tasks, and which are under way (tasks.ts). */
@@ -128,8 +121,6 @@ export class Model {
   readonly backlinks = new Backlinks();
   /** The day's, the week's and the month's buffers (buffers.ts). */
   readonly buffers = new Buffers(() => this.projection.rows("select * from buffers order by rowid", {}));
-  /** Which lines are to-dos (todos.ts). */
-  readonly todos = new Todos(this.stands.todo);
   /** Agent sessions linked to entries (agents.ts). */
   readonly agents = new AgentLinks(this.stands.agent);
 
