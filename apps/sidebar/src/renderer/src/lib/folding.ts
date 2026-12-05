@@ -1,18 +1,20 @@
 // The fold keys (l h za zR zM, and a click on a fold's arrow): which folds are open. Most open
 // when you open them (outline.expanded); in the thread on screen, its threads are open until you
 // fold them (outline.shut), as an outliner's are (docs/outliner.md).
-import { isGroup, isRow, type Line } from "./outline";
+import { isDaySection, isGroup, isRow, type Line, type Section } from "./outline";
 import { closedUnder, withKeys } from "./openfolds";
 import { folds } from "./sections.svelte";
 import { move, outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
 
-/** Opens by default: cross-post GroupLines everywhere, and threads inside the thread on screen
- *  (the user, 2026-11-23: "They should by default be expanded"); not under "N closed". */
+/** Opens by default: cross-post GroupLines everywhere, and child threads in any outline (the
+ *  thread on screen, or Glance's day/week/month sections); not under "N closed" or directory views. */
 function byDefault(r: Line | undefined): boolean {
   if (isGroup(r)) return true;
+  if (!isRow(r) || !r.thread) return false;
+  if (isDaySection(r.section)) return true;
   const c = outline.view.current;
-  return !!c && isRow(r) && r.thread && r.key.startsWith(`${c.id}/`) && !r.key.startsWith(`${c.id}/closed`);
+  return !!c && r.key.startsWith(`${c.id}/`) && !r.key.startsWith(`${c.id}/closed`);
 }
 
 export function setOpen(key: string, open: boolean): void {
@@ -24,13 +26,16 @@ export function setOpen(key: string, open: boolean): void {
   outline.expanded = open ? withKeys(expanded, [key]) : expanded.filter((k) => k !== key && !k.startsWith(`${key}/`));
 }
 
+const isDayKey = (key: string): boolean => isDaySection(key.split("/")[0] as Section);
+
 /** The fold at `key` open as a thread's, though it may not be one yet (a row about to have one
- *  put under it: nesting.ts): in the thread on screen, threads open by default, so only not shut;
- *  elsewhere, opened. */
+ *  put under it: nesting.ts): in any outline (a thread or Glance), folds open by default, so only
+ *  not shut; elsewhere, opened. */
 export function openAsThread(key: string): void {
   const c = outline.view.current;
-  if (c && !outline.found && key.startsWith(`${c.id}/`) && !key.startsWith(`${c.id}/closed`))
-    outline.shut = outline.shut.filter((k) => k !== key);
+  const defaultOpen =
+    !outline.found && (isDayKey(key) || (!!c && key.startsWith(`${c.id}/`) && !key.startsWith(`${c.id}/closed`)));
+  if (defaultOpen) outline.shut = outline.shut.filter((k) => k !== key);
   else outline.expanded = withKeys(outline.expanded, [key]);
 }
 

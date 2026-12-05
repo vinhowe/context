@@ -1,9 +1,7 @@
-use super::{BoardHub, finish_agent_outcome};
-use canvas_engine::resolve_command;
+use super::BoardHub;
 use canvas_math::Rect;
 use canvas_schema::{AgentTurnId, BoardId, Command, NodeId, NodeKind, is_safe_widget_snapshot_url};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::Ordering;
 
 /// Payload for updating an existing AI widget node via `BoardHub::update_agent_widget`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,29 +62,25 @@ impl BoardHub {
             return Err("unsafe or oversized widget snapshot_data_url".to_owned());
         }
 
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (outcome, seq) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let Some(mut updated) = state.doc.nodes.get(&NodeId(spec.node_id.clone())).cloned()
-            else {
-                return Err(format!("widget node not found: {}", spec.node_id));
-            };
-            apply_widget_update_fields(&mut updated, spec)?;
-            let cmd = Command::UpdateNodes {
-                nodes: vec![updated],
-                agent_turn: spec.agent_turn.clone(),
-            };
-            let patch =
-                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (outcome, state.server_seq)
-        };
-        finish_agent_outcome(&room, outcome, seq)
+        let (seq, _, ()) = self
+            .commit_agent_cmd(board_id, |state| {
+                let mut updated = state
+                    .doc
+                    .nodes
+                    .get(&NodeId(spec.node_id.clone()))
+                    .cloned()
+                    .ok_or_else(|| format!("widget node not found: {}", spec.node_id))?;
+                apply_widget_update_fields(&mut updated, spec)?;
+                Ok((
+                    Command::UpdateNodes {
+                        nodes: vec![updated],
+                        agent_turn: spec.agent_turn.clone(),
+                    },
+                    (),
+                ))
+            })
+            .await?;
+        Ok(seq)
     }
 
     /// Read pure-Rust cached widget snapshot(s) and state without spawning any browser.
@@ -147,34 +141,29 @@ impl BoardHub {
                 return Err(format!("invalid ocr_confidence for {}", item.node_id));
             }
         }
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (outcome, seq, count) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let mut next_nodes = Vec::with_capacity(updates.len());
-            for item in updates {
-                let Some(mut node) = state.doc.nodes.get(&NodeId(item.node_id.clone())).cloned()
-                else {
-                    return Err(format!("ink node not found: {}", item.node_id));
-                };
-                apply_ink_ocr_fields(&mut node, item)?;
-                next_nodes.push(node);
-            }
-            let count = next_nodes.len();
-            let cmd = Command::UpdateNodes {
-                nodes: next_nodes,
-                agent_turn,
-            };
-            let patch =
-                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (outcome, state.server_seq, count)
-        };
-        let seq = finish_agent_outcome(&room, outcome, seq)?;
+        let (seq, _, count) = self
+            .commit_agent_cmd(board_id, |state| {
+                let mut next_nodes = Vec::with_capacity(updates.len());
+                for item in updates {
+                    let mut node = state
+                        .doc
+                        .nodes
+                        .get(&NodeId(item.node_id.clone()))
+                        .cloned()
+                        .ok_or_else(|| format!("ink node not found: {}", item.node_id))?;
+                    apply_ink_ocr_fields(&mut node, item)?;
+                    next_nodes.push(node);
+                }
+                let count = next_nodes.len();
+                Ok((
+                    Command::UpdateNodes {
+                        nodes: next_nodes,
+                        agent_turn,
+                    },
+                    count,
+                ))
+            })
+            .await?;
         Ok((seq, count))
     }
 }

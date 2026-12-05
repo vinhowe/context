@@ -10,27 +10,25 @@ impl BoardStore {
         let iat = i64::try_from(record.iat).unwrap_or(i64::MAX);
         let exp = i64::try_from(record.exp).unwrap_or(i64::MAX);
         let mcp = i64::from(record.mcp);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.execute(
-            "INSERT INTO share_links (jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash, share_url)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9)",
-            params![
-                &record.jti,
-                &record.board_id,
-                &record.role,
-                mcp,
-                &record.nickname,
-                iat,
-                exp,
-                &record.token_hash,
-                &record.url
-            ],
-        )
-        .map(|_| ())
-        .map_err(|e| format!("sqlite insert share link: {e}"))
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO share_links (jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash, share_url)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9)",
+                params![
+                    &record.jti,
+                    &record.board_id,
+                    &record.role,
+                    mcp,
+                    &record.nickname,
+                    iat,
+                    exp,
+                    &record.token_hash,
+                    &record.url
+                ],
+            )
+            .map(|_| ())
+            .map_err(|e| format!("sqlite insert share link: {e}"))
+        })
     }
 
     /// List active (unrevoked, unexpired) share links for a board, newest first.
@@ -64,27 +62,25 @@ impl BoardStore {
         now_secs: u64,
     ) -> Result<Option<ShareLinkRecord>, String> {
         let now_i64 = i64::try_from(now_secs).unwrap_or(i64::MAX);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let existing = conn
-            .query_row(
-                "SELECT jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash, share_url
-                 FROM share_links WHERE jti = ?1",
-                params![jti],
-                parse_share_row,
-            )
-            .optional()
-            .map_err(|e| format!("sqlite query share link: {e}"))?;
-        if existing.is_some() {
-            conn.execute(
-                "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1), share_url = NULL WHERE jti = ?2",
-                params![now_i64, jti],
-            )
-            .map_err(|e| format!("sqlite revoke share link: {e}"))?;
-        }
-        Ok(existing)
+        self.with_conn(|conn| {
+            let existing = conn
+                .query_row(
+                    "SELECT jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash, share_url
+                     FROM share_links WHERE jti = ?1",
+                    params![jti],
+                    parse_share_row,
+                )
+                .optional()
+                .map_err(|e| format!("sqlite query share link: {e}"))?;
+            if existing.is_some() {
+                conn.execute(
+                    "UPDATE share_links SET revoked_at = COALESCE(revoked_at, ?1), share_url = NULL WHERE jti = ?2",
+                    params![now_i64, jti],
+                )
+                .map_err(|e| format!("sqlite revoke share link: {e}"))?;
+            }
+            Ok(existing)
+        })
     }
 
     /// Collect `token_hash` values for active (unrevoked) share links on `board_id`.
@@ -115,15 +111,13 @@ impl BoardStore {
         now_secs: u64,
     ) -> Result<usize, String> {
         let now_i64 = i64::try_from(now_secs).unwrap_or(i64::MAX);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.execute(
-            "UPDATE share_links SET revoked_at = ?1, share_url = NULL WHERE board_id = ?2 AND revoked_at IS NULL",
-            params![now_i64, board_id],
-        )
-        .map_err(|e| format!("sqlite revoke board share links: {e}"))
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE share_links SET revoked_at = ?1, share_url = NULL WHERE board_id = ?2 AND revoked_at IS NULL",
+                params![now_i64, board_id],
+            )
+            .map_err(|e| format!("sqlite revoke board share links: {e}"))
+        })
     }
 
     /// Defense-in-depth check: true if `jti` is locally marked revoked in `SQLite`.

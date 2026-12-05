@@ -20,7 +20,7 @@
 
 {#if others.length}
   <span
-    class="flex max-w-[50%] min-w-0 shrink items-center gap-0.5 self-center text-[0.625rem] text-muted-foreground/70"
+    class="flex max-w-[50%] min-w-0 shrink items-center gap-0.5 self-center text-3xs text-muted-foreground/70"
     title={copyPlain("sidebar.mirror.title", { names })}
   >
     <Icon name="link" class="size-3 shrink-0" /><span class="truncate">

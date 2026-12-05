@@ -40,9 +40,7 @@ struct CommandPaletteView: View {
   private var boardItems: [BoardSummary] {
     let active = session.activeBoards
     let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    if needle.isEmpty {
-      return Array(active.prefix(6))
-    }
+    if needle.isEmpty { return Array(active.prefix(6)) }
     return active.filter { board in
       board.title.lowercased().contains(needle)
         || board.id.lowercased().contains(needle)
@@ -51,28 +49,17 @@ struct CommandPaletteView: View {
   }
 
   private var allEntries: [PaletteEntry] {
-    var out: [PaletteEntry] = []
-    out.reserveCapacity(actionItems.count + boardItems.count + contentHits.count)
-    for action in actionItems {
-      out.append(.action(action))
-    }
-    for board in boardItems {
-      out.append(.board(board))
-    }
-    for hit in contentHits {
-      out.append(.contentHit(hit))
-    }
-    return out
+    actionItems.map(PaletteEntry.action)
+      + boardItems.map(PaletteEntry.board)
+      + contentHits.map(PaletteEntry.contentHit)
   }
 
   private var clampedSelectedIndex: Int {
-    guard !allEntries.isEmpty else { return 0 }
-    return max(0, min(allEntries.count - 1, selectedIndex))
+    allEntries.isEmpty ? 0 : max(0, min(allEntries.count - 1, selectedIndex))
   }
 
   private var highlightedEntryId: String? {
-    guard !allEntries.isEmpty else { return nil }
-    return allEntries[clampedSelectedIndex].id
+    allEntries.isEmpty ? nil : allEntries[clampedSelectedIndex].id
   }
 
   private var paletteTopPadding: CGFloat {
@@ -91,39 +78,19 @@ struct CommandPaletteView: View {
     ZStack(alignment: .top) {
       Color.black.opacity(0.22)
         .ignoresSafeArea()
-        .onTapGesture {
-          closePalette()
-        }
+        .onTapGesture { closePalette() }
 
       VStack(spacing: 0) {
-        HStack(spacing: 10) {
-          ContextIcon(.search, size: 16)
-            .foregroundStyle(.secondary)
-
-          TextField(
-            copy("search.placeholder", fallback: "Search actions, boards, and content..."),
-            text: $query
-          )
-          .textFieldStyle(.plain)
-          .font(.body)
-          .focused($searchFocused)
-          .accessibilityIdentifier("palette-search-input")
-          .onSubmit {
-            runSelected()
-          }
-
-          if !query.isEmpty {
-            Button {
-              query = ""
-            } label: {
-              ContextIcon(.circleX, size: 16)
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Clear search")
-            .accessibilityIdentifier("palette-search-clear")
-          }
-
+        CanvasSearchField(
+          placeholder: copy("search.placeholder", fallback: "Search actions, boards, and content..."),
+          query: $query,
+          focus: $searchFocused,
+          spacing: 10,
+          inputIdentifier: "palette-search-input",
+          clearIdentifier: "palette-search-clear",
+          clearAccessibilityLabel: "Clear search",
+          onSubmit: runSelected
+        ) {
           Button {
             closePalette()
           } label: {
@@ -133,10 +100,7 @@ struct CommandPaletteView: View {
               .foregroundStyle(.secondary)
               .padding(.horizontal, 8)
               .frame(height: 28)
-              .background(
-                Color.primary.opacity(0.08),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-              )
+              .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
           }
           .buttonStyle(.plain)
           .accessibilityLabel("Close Command Palette")
@@ -163,9 +127,8 @@ struct CommandPaletteView: View {
                 if !actionItems.isEmpty {
                   sectionHeader(id: "search.section_actions", fallback: "Actions")
                   ForEach(Array(actionItems.enumerated()), id: \.element.id) { idx, item in
-                    let entryId = PaletteEntry.action(item).id
                     actionRow(item: item, index: idx, highlighted: idx == clampedSelectedIndex)
-                      .id(entryId)
+                      .id(PaletteEntry.action(item).id)
                   }
                 }
 
@@ -174,9 +137,8 @@ struct CommandPaletteView: View {
                   sectionHeader(id: "search.section_boards", fallback: "Boards")
                   ForEach(Array(boardItems.enumerated()), id: \.element.id) { idx, board in
                     let entryIndex = baseOffset + idx
-                    let entryId = PaletteEntry.board(board).id
                     boardRow(board: board, index: entryIndex, highlighted: entryIndex == clampedSelectedIndex)
-                      .id(entryId)
+                      .id(PaletteEntry.board(board).id)
                   }
                 }
 
@@ -185,23 +147,17 @@ struct CommandPaletteView: View {
                   sectionHeader(id: "search.section_content", fallback: "Board content")
                   if isSearchingContent && contentHits.isEmpty {
                     HStack(spacing: 8) {
-                      ProgressView()
-                        .controlSize(.small)
-                      CopyText(
-                        id: "search.searching",
-                        fallback: "Searching boards...",
-                        textStyle: .subheadline
-                      )
-                      .foregroundStyle(.secondary)
+                      ProgressView().controlSize(.small)
+                      CopyText(id: "search.searching", fallback: "Searching boards...", textStyle: .subheadline)
+                        .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 10)
                   } else {
                     ForEach(Array(contentHits.enumerated()), id: \.element.id) { idx, hit in
                       let entryIndex = baseOffset + idx
-                      let entryId = PaletteEntry.contentHit(hit).id
                       contentHitRow(hit: hit, index: entryIndex, highlighted: entryIndex == clampedSelectedIndex)
-                        .id(entryId)
+                        .id(PaletteEntry.contentHit(hit).id)
                     }
                   }
                 }
@@ -211,15 +167,11 @@ struct CommandPaletteView: View {
           }
           .focusable()
           .focused($listFocused)
-          .onKeyPress(phases: .down) { press in
-            handleListKeyPress(press)
-          }
+          .onKeyPress(phases: .down) { handleListKeyPress($0) }
           .frame(maxHeight: listMaxHeight)
           .onChange(of: highlightedEntryId) { _, nextId in
             if let nextId {
-              withAnimation(.easeOut(duration: 0.1)) {
-                proxy.scrollTo(nextId, anchor: .center)
-              }
+              withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(nextId, anchor: .center) }
             }
           }
         }
@@ -231,9 +183,7 @@ struct CommandPaletteView: View {
       .padding(.horizontal, viewportSize.width < 440 ? 12 : 20)
     }
     .frame(width: viewportSize.width, height: viewportSize.height)
-    .onKeyPress(phases: .down) { press in
-      handleRootKeyPress(press)
-    }
+    .onKeyPress(phases: .down) { handleRootKeyPress($0) }
     .onAppear {
       #if DEBUG
         query = DebugShotScenario.paletteQuery ?? ""
@@ -246,9 +196,7 @@ struct CommandPaletteView: View {
       contentHits = []
       isSearchingContent = false
       listFocused = false
-      Task {
-        await session.refreshWorkspaceMetadata()
-      }
+      Task { await session.refreshWorkspaceMetadata() }
     }
     .onDisappear {
       searchTask?.cancel()
@@ -301,15 +249,6 @@ struct CommandPaletteView: View {
     .disabled(!enabled)
     .onHover { if $0 { selectedIndex = index } }
     .accessibilityIdentifier(identifier)
-  }
-
-  private func paletteBadge(id: String, fallback: String, inverted: Bool = false) -> some View {
-    CopyText(id: id, fallback: fallback, textStyle: .caption, exposeAccessibilityIdentifier: false)
-      .fontWeight(inverted ? .semibold : .regular)
-      .padding(.horizontal, 6)
-      .padding(.vertical, 2)
-      .foregroundStyle(inverted ? Color(uiColor: .systemBackground) : .secondary)
-      .background(inverted ? Color.primary : Color.primary.opacity(0.08), in: Capsule())
   }
 
   private func actionRow(item: CanvasActionDescriptor, index: Int, highlighted: Bool) -> some View {
@@ -391,11 +330,8 @@ struct CommandPaletteView: View {
   private func accessibilityValue(for check: CanvasActionCheckState?) -> String {
     guard let check else { return "" }
     switch check.kind {
-    case .checkbox:
-      if check.isMixed { return "Mixed" }
-      return check.checked ? "On" : "Off"
-    case .radio:
-      return check.checked ? "Selected" : ""
+    case .checkbox: return check.isMixed ? "Mixed" : (check.checked ? "On" : "Off")
+    case .radio: return check.checked ? "Selected" : ""
     }
   }
 
@@ -415,9 +351,9 @@ struct CommandPaletteView: View {
       }
       Spacer()
       if board.id == session.activeBoardId {
-        paletteBadge(id: "boards.current_badge", fallback: "Current", inverted: true)
+        CanvasStatusBadge(id: "boards.current_badge", fallback: "Current", inverted: true)
       } else {
-        paletteBadge(id: "search.board_badge", fallback: "Board")
+        CanvasStatusBadge(id: "search.board_badge", fallback: "Board")
       }
     }
   }
@@ -437,7 +373,7 @@ struct CommandPaletteView: View {
         }
       }
       Spacer()
-      paletteBadge(id: "search.hit_badge", fallback: "Content")
+      CanvasStatusBadge(id: "search.hit_badge", fallback: "Content")
     }
   }
 
@@ -458,14 +394,7 @@ struct CommandPaletteView: View {
     searchTask = Task {
       try? await Task.sleep(for: .milliseconds(150))
       guard !Task.isCancelled else { return }
-
-      let hits =
-        (try? await api.searchWorkspace(
-          query: trimmed,
-          limit: 12,
-          includeArchived: false
-        )) ?? []
-
+      let hits = (try? await api.searchWorkspace(query: trimmed, limit: 12, includeArchived: false)) ?? []
       guard !Task.isCancelled, seq == searchSeq else { return }
       contentHits = hits
       isSearchingContent = false
@@ -495,24 +424,20 @@ struct CommandPaletteView: View {
   }
 
   private func stepSelection(delta: Int) {
-    let count = allEntries.count
-    guard count > 0 else { return }
+    guard !allEntries.isEmpty else { return }
     selectedIndex = BoardSwitcherModel.stepIndex(
       current: clampedSelectedIndex,
       delta: delta,
-      count: count
+      count: allEntries.count
     )
   }
 
   private func runSelected() {
     guard !allEntries.isEmpty else { return }
     switch allEntries[clampedSelectedIndex] {
-    case .action(let item):
-      executeAction(item)
-    case .board(let board):
-      openBoard(board.id)
-    case .contentHit(let hit):
-      openBoard(hit.board_id)
+    case .action(let item): executeAction(item)
+    case .board(let board): openBoard(board.id)
+    case .contentHit(let hit): openBoard(hit.board_id)
     }
   }
 

@@ -6,32 +6,20 @@ import MetalKit
 /// `@MainActor` Metal texture caches for zoom-bucketed PDF pages and safe widget snapshot data URLs.
 @MainActor
 final class MetalPdfSnapshotCache {
-  private static let maxCachedTextures = 64
-  private static let missingRetryCooldownSec: TimeInterval = 4.0
+  private static let allowedSnapshotHeaders: Set<String> = [
+    "data:image/png;base64", "data:image/jpeg;base64", "data:image/webp;base64", "data:image/avif;base64",
+  ]
 
-  private enum AssetStatus {
-    case missing(Date)
-    case corrupt
-  }
-
-  private let device: MTLDevice
-  private let uploadQueue: MTLCommandQueue?
-  private let isLinearTarget: Bool
+  private let uploader: MetalTextureUploadTarget
   private let blobCache: BlobCache
   private let pdfRasterizer: PdfRasterizer
   private let onNeedsRedraw: @MainActor () -> Void
   private let onReportStatus: @MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void
   private let onSetHeadroom: @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void
-  private let onRemoveHeadroom: @MainActor (_ texture: MTLTexture) -> Void
   var onFetchSnapshotDataUrl: (@MainActor (_ textureId: UInt32) -> String?)? = nil
 
-  private var pdfBuckets: [String: (bucket: Int, texture: MTLTexture)] = [:]
-  private var pdfLru: [String] = []
-  private var pdfFailedStates: [String: AssetStatus] = [:]
-
-  private var snapshotTextures: [UInt64: MTLTexture] = [:]
-  private var snapshotLru: [UInt64] = []
-  private var snapshotFailed: Set<UInt64> = []
+  private let pdfStore: MetalLruTextureStore<String, Int>
+  private let snapshotStore: MetalLruTextureStore<UInt64, Void>
   private var inFlightSnapshots: Set<UInt64> = []
   private var lastSnapshotEpoch: UInt64 = 0
   private var snapshotKeyByTextureId: [UInt32: UInt64] = [:]
@@ -47,29 +35,23 @@ final class MetalPdfSnapshotCache {
     onSetHeadroom: @escaping @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void,
     onRemoveHeadroom: @escaping @MainActor (_ texture: MTLTexture) -> Void
   ) {
-    self.device = device
-    self.uploadQueue = uploadQueue
-    self.isLinearTarget = isLinearTarget
+    self.uploader = MetalTextureUploadTarget(device: device, uploadQueue: uploadQueue, isLinearTarget: isLinearTarget)
     self.blobCache = blobCache
     self.pdfRasterizer = pdfRasterizer
     self.onNeedsRedraw = onNeedsRedraw
     self.onReportStatus = onReportStatus
     self.onSetHeadroom = onSetHeadroom
-    self.onRemoveHeadroom = onRemoveHeadroom
+    self.pdfStore = MetalLruTextureStore(onEvict: onRemoveHeadroom)
+    self.snapshotStore = MetalLruTextureStore(onEvict: onRemoveHeadroom)
   }
 
   func debugHasPdfTexture(sha256: String, pageIndex: UInt32) -> Bool {
-    pdfBuckets["\(sha256.lowercased()):\(pageIndex)"] != nil
+    pdfStore.contains("\(sha256.lowercased()):\(pageIndex)")
   }
 
   func resolvePdfPage(_ asset: CanvasImageAssetDescriptor) -> (UInt32, MTLTexture?) {
-    guard let rawSha = asset.sha256?.lowercased(),
-      BlobCache.isValidSha256(rawSha),
-      let pageIndex = asset.page_index
-    else {
-      if let badSha = asset.sha256, !badSha.isEmpty {
-        onReportStatus(badSha, asset.page_index, "error")
-      }
+    guard let rawSha = asset.sha256?.lowercased(), BlobCache.isValidSha256(rawSha), let pageIndex = asset.page_index else {
+      if let badSha = asset.sha256, !badSha.isEmpty { onReportStatus(badSha, asset.page_index, "error") }
       return (MetalImagePass.stateCorrupt, nil)
     }
     let key = "\(rawSha):\(pageIndex)"
@@ -80,26 +62,16 @@ final class MetalPdfSnapshotCache {
       targetPxH: asset.target_px_h
     )
 
-    let prior = pdfBuckets[key]
-    if let prior, prior.bucket >= bucket {
+    let prior = pdfStore[key]
+    if let prior, prior.meta >= bucket {
       pdfRasterizer.cancelPending(sha256: rawSha, pageIndex: Int(pageIndex))
-      touchLru(&pdfLru, key: key)
+      pdfStore.touch(key)
       onReportStatus(rawSha, pageIndex, "loaded")
       return (MetalImagePass.stateTexture, prior.texture)
     }
-
-    if prior == nil, let failed = pdfFailedStates[key] {
-      switch failed {
-      case .corrupt:
-        onReportStatus(rawSha, pageIndex, "error")
-        return (MetalImagePass.stateCorrupt, nil)
-      case .missing(let failedAt):
-        if Date().timeIntervalSince(failedAt) < Self.missingRetryCooldownSec {
-          onReportStatus(rawSha, pageIndex, "missing")
-          return (MetalImagePass.stateMissing, nil)
-        }
-        pdfFailedStates.removeValue(forKey: key)
-      }
+    if prior == nil, let failed = pdfStore.activeFailure(for: key) {
+      onReportStatus(rawSha, pageIndex, failed.statusLabel)
+      return (failed.passState, nil)
     }
 
     pdfRasterizer.requestPageCGImage(
@@ -113,48 +85,32 @@ final class MetalPdfSnapshotCache {
       blobCache: blobCache,
       onReady: { [weak self] readyBucket, cgImage in
         guard let self else { return }
-        let devBox = MetalSendableBox(value: self.device)
-        let queueBox = MetalSendableBox(value: self.uploadQueue)
+        let uploader = self.uploader
         let imgBox = MetalSendableBox(value: cgImage)
-        let linearTarget = self.isLinearTarget
         Task { @MainActor [weak self] in
-          let built = await Task.detached(priority: .userInitiated) {
-            autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
-              guard let res = MetalTextureUploader.buildTextureOffMainThread(
-                from: imgBox.value,
-                device: devBox.value,
-                uploadQueue: queueBox.value,
-                isLinearTarget: linearTarget
-              ) else {
-                return nil
-              }
-              return MetalSendableBox(value: res)
-            }
-          }.value
+          let built = await uploader.buildOffMainThread { imgBox.value }
           guard let self else { return }
-          guard let (tex, headroom) = built?.value else {
-            self.pdfFailedStates[key] = .corrupt
+          if let (tex, headroom) = built {
+            self.onSetHeadroom(tex, headroom)
+            self.pdfStore.store(tex, meta: readyBucket, for: key)
+            self.onReportStatus(rawSha, pageIndex, "loaded")
+          } else {
+            self.pdfStore.markCorrupt(key)
             self.onReportStatus(rawSha, pageIndex, "error")
-            self.onNeedsRedraw()
-            return
           }
-          self.pdfFailedStates.removeValue(forKey: key)
-          self.onSetHeadroom(tex, headroom)
-          self.storePdfTexture(tex, bucket: readyBucket, for: key)
-          self.onReportStatus(rawSha, pageIndex, "loaded")
           self.onNeedsRedraw()
         }
       },
       onStatus: { [weak self] status in
         guard let self else { return }
-        self.pdfFailedStates[key] = (status == .corrupt) ? .corrupt : .missing(Date())
-        self.onReportStatus(rawSha, pageIndex, (status == .corrupt) ? "error" : "missing")
+        if status == .corrupt { self.pdfStore.markCorrupt(key) } else { self.pdfStore.markMissing(key) }
+        self.onReportStatus(rawSha, pageIndex, status == .corrupt ? "error" : "missing")
         self.onNeedsRedraw()
       }
     )
 
     if let prior {
-      touchLru(&pdfLru, key: key)
+      pdfStore.touch(key)
       onReportStatus(rawSha, pageIndex, "loaded")
       return (MetalImagePass.stateTexture, prior.texture)
     }
@@ -163,95 +119,56 @@ final class MetalPdfSnapshotCache {
   }
 
   private static func snapshotDigestKey(for url: String) -> UInt64 {
-    let digest = SHA256.hash(data: Data(url.utf8))
-    var acc: UInt64 = 0
-    for byte in digest.prefix(8) {
-      acc = (acc << 8) | UInt64(byte)
-    }
+    let acc = SHA256.hash(data: Data(url.utf8)).prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
     return acc == 0 ? 1 : acc
   }
 
   private func resolveSnapshotKey(for asset: CanvasImageAssetDescriptor, epoch: UInt64) -> UInt64? {
-    if let h = asset.data_url_hash, h != 0 {
-      return h
-    }
+    if let h = asset.data_url_hash, h != 0 { return h }
     guard let url = asset.data_url, !url.isEmpty else { return nil }
-    if epoch > 0 {
-      if epoch != lastSnapshotEpoch {
-        snapshotKeyByTextureId.removeAll(keepingCapacity: true)
-        lastSnapshotEpoch = epoch
-      }
-      if let cachedKey = snapshotKeyByTextureId[asset.texture_id] {
-        return cachedKey
-      }
-      let key = Self.snapshotDigestKey(for: url)
-      snapshotKeyByTextureId[asset.texture_id] = key
-      return key
+    guard epoch > 0 else { return Self.snapshotDigestKey(for: url) }
+    if epoch != lastSnapshotEpoch {
+      snapshotKeyByTextureId.removeAll(keepingCapacity: true)
+      lastSnapshotEpoch = epoch
     }
-    return Self.snapshotDigestKey(for: url)
+    if let cachedKey = snapshotKeyByTextureId[asset.texture_id] { return cachedKey }
+    let key = Self.snapshotDigestKey(for: url)
+    snapshotKeyByTextureId[asset.texture_id] = key
+    return key
   }
 
   func resolveWidgetSnapshot(_ asset: CanvasImageAssetDescriptor, epoch: UInt64 = 0) -> (UInt32, MTLTexture?) {
-    guard let key = resolveSnapshotKey(for: asset, epoch: epoch) else {
-      return (MetalImagePass.stateMissing, nil)
+    guard let key = resolveSnapshotKey(for: asset, epoch: epoch) else { return (MetalImagePass.stateMissing, nil) }
+    if let cached = snapshotStore[key] {
+      snapshotStore.touch(key)
+      return (MetalImagePass.stateTexture, cached.texture)
     }
-    if let cached = snapshotTextures[key] {
-      touchLru(&snapshotLru, key: key)
-      return (MetalImagePass.stateTexture, cached)
-    }
-    if snapshotFailed.contains(key) {
-      return (MetalImagePass.stateCorrupt, nil)
-    }
-    if inFlightSnapshots.contains(key) {
-      return (MetalImagePass.stateLoading, nil)
-    }
+    if let failed = snapshotStore.activeFailure(for: key) { return (failed.passState, nil) }
+    if inFlightSnapshots.contains(key) { return (MetalImagePass.stateLoading, nil) }
     guard let url = asset.data_url ?? onFetchSnapshotDataUrl?(asset.texture_id), !url.isEmpty else {
       return (MetalImagePass.stateMissing, nil)
     }
     guard Self.isSafeSnapshotDataUrl(url),
-      let comma = url.firstIndex(of: ",")
+      let comma = url.firstIndex(of: ","),
+      Self.allowedSnapshotHeaders.contains(url[..<comma].lowercased())
     else {
-      snapshotFailed.insert(key)
-      return (MetalImagePass.stateCorrupt, nil)
-    }
-    let header = url[..<comma].lowercased()
-    guard header == "data:image/png;base64"
-      || header == "data:image/jpeg;base64"
-      || header == "data:image/webp;base64"
-      || header == "data:image/avif;base64"
-    else {
-      snapshotFailed.insert(key)
+      snapshotStore.markCorrupt(key)
       return (MetalImagePass.stateCorrupt, nil)
     }
     let b64 = String(url[url.index(after: comma)...])
     inFlightSnapshots.insert(key)
-    let devBox = MetalSendableBox(value: device)
-    let queueBox = MetalSendableBox(value: uploadQueue)
-    let linearTarget = isLinearTarget
+    let uploader = self.uploader
     Task { @MainActor [weak self] in
-      let built = await Task.detached(priority: .userInitiated) {
-        autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float)>? in
-          guard let data = Data(base64Encoded: b64),
-            let cgImage = BlobCache.decodeOrientedCGImage(from: data),
-            let res = MetalTextureUploader.buildTextureOffMainThread(
-              from: cgImage,
-              device: devBox.value,
-              uploadQueue: queueBox.value,
-              isLinearTarget: linearTarget
-            )
-          else {
-            return nil
-          }
-          return MetalSendableBox(value: res)
-        }
-      }.value
+      let built = await uploader.buildOffMainThread {
+        Data(base64Encoded: b64).flatMap { BlobCache.decodeOrientedCGImage(from: $0) }
+      }
       guard let self else { return }
       self.inFlightSnapshots.remove(key)
-      if let (tex, headroom) = built?.value {
+      if let (tex, headroom) = built {
         self.onSetHeadroom(tex, headroom)
-        self.storeSnapshotTexture(tex, for: key)
+        self.snapshotStore.store(tex, for: key)
       } else {
-        self.snapshotFailed.insert(key)
+        self.snapshotStore.markCorrupt(key)
       }
       self.onNeedsRedraw()
     }
@@ -259,59 +176,18 @@ final class MetalPdfSnapshotCache {
   }
 
   func handleMemoryWarning() {
-    for entry in pdfBuckets.values {
-      onRemoveHeadroom(entry.texture)
-    }
-    pdfBuckets.removeAll()
-    pdfLru.removeAll()
-    for tex in snapshotTextures.values {
-      onRemoveHeadroom(tex)
-    }
-    snapshotTextures.removeAll()
-    snapshotLru.removeAll()
+    pdfStore.removeAllTextures()
+    snapshotStore.removeAllTextures()
     snapshotKeyByTextureId.removeAll()
     lastSnapshotEpoch = 0
   }
 
   func dispose() {
-    handleMemoryWarning()
-    pdfFailedStates.removeAll()
-    snapshotFailed.removeAll()
+    pdfStore.removeAll()
+    snapshotStore.removeAll()
+    snapshotKeyByTextureId.removeAll()
+    lastSnapshotEpoch = 0
     inFlightSnapshots.removeAll()
-  }
-
-  private func storePdfTexture(_ tex: MTLTexture, bucket: Int, for key: String) {
-    if let prev = pdfBuckets[key]?.texture, ObjectIdentifier(prev) != ObjectIdentifier(tex) {
-      onRemoveHeadroom(prev)
-    }
-    pdfBuckets[key] = (bucket: bucket, texture: tex)
-    touchLru(&pdfLru, key: key)
-    while pdfLru.count > Self.maxCachedTextures {
-      let oldest = pdfLru.removeFirst()
-      if let evicted = pdfBuckets.removeValue(forKey: oldest)?.texture {
-        onRemoveHeadroom(evicted)
-      }
-    }
-  }
-
-  private func storeSnapshotTexture(_ tex: MTLTexture, for key: UInt64) {
-    if let prev = snapshotTextures[key], ObjectIdentifier(prev) != ObjectIdentifier(tex) {
-      onRemoveHeadroom(prev)
-    }
-    snapshotTextures[key] = tex
-    touchLru(&snapshotLru, key: key)
-    while snapshotLru.count > Self.maxCachedTextures {
-      let oldest = snapshotLru.removeFirst()
-      if let evicted = snapshotTextures.removeValue(forKey: oldest) {
-        onRemoveHeadroom(evicted)
-      }
-    }
-  }
-
-  private func touchLru<K: Equatable>(_ lru: inout [K], key: K) {
-    if lru.last == key { return }
-    lru.removeAll { $0 == key }
-    lru.append(key)
   }
 
   static func isSafeSnapshotDataUrl(_ url: String) -> Bool {

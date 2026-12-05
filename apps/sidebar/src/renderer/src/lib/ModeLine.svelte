@@ -63,7 +63,7 @@
 
 {#if part === "rail"}
   <div
-    class="pointer-events-auto flex h-5 items-center gap-2 px-1.5 text-3xs whitespace-nowrap text-muted-foreground/75"
+    class="pointer-events-auto flex h-5 items-center gap-2 px-1.5 text-2xs whitespace-nowrap text-muted-foreground/75"
   >
     <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
       {#if quietEcho}

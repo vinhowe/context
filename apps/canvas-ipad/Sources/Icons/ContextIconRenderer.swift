@@ -41,6 +41,23 @@ enum ContextIconRenderer {
   private static let cacheBox = CacheBox()
   private static let colorSpace = CGColorSpaceCreateDeviceRGB()
 
+  static func cgPath(for ops: [ContextIconPathOp]) -> CGPath {
+    let path = CGMutablePath()
+    for op in ops {
+      switch op {
+      case let .m(x, y):
+        path.move(to: CGPoint(x: x, y: y))
+      case let .l(x, y):
+        path.addLine(to: CGPoint(x: x, y: y))
+      case let .c(x1, y1, x2, y2, x, y):
+        path.addCurve(to: CGPoint(x: x, y: y), control1: CGPoint(x: x1, y: y1), control2: CGPoint(x: x2, y: y2))
+      case .z:
+        path.closeSubpath()
+      }
+    }
+    return path
+  }
+
   static func templateUIImage(
     _ name: ContextIconName,
     size: CGFloat = 18,
@@ -138,7 +155,7 @@ enum ContextIconRenderer {
       ctx.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 1)
       ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
       for stroke in tierStrokes {
-        ctx.addPath(SVGPathParser.path(for: stroke.d))
+        ctx.addPath(cgPath(for: stroke.ops))
         ctx.strokePath()
       }
       for dot in tierDots {
@@ -151,7 +168,7 @@ enum ContextIconRenderer {
       if !occludingStrokes.isEmpty || !occludingDots.isEmpty {
         ctx.setBlendMode(.destinationOut)
         for stroke in occludingStrokes {
-          ctx.addPath(SVGPathParser.path(for: stroke.d))
+          ctx.addPath(cgPath(for: stroke.ops))
           ctx.strokePath()
         }
         for dot in occludingDots {
@@ -188,13 +205,13 @@ enum ContextIconRenderer {
 
       ctx.setBlendMode(.normal)
       ctx.setStrokeColor(red: 1, green: 1, blue: 1, alpha: 1)
-      ctx.addPath(SVGPathParser.path(for: span.d))
+      ctx.addPath(cgPath(for: span.ops))
       ctx.strokePath()
 
       if idx + 1 < ribbons.count {
         ctx.setBlendMode(.destinationOut)
         for higher in ribbons[(idx + 1)...] {
-          ctx.addPath(SVGPathParser.path(for: higher.d))
+          ctx.addPath(cgPath(for: higher.ops))
           ctx.strokePath()
         }
       }

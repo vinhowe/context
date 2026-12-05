@@ -42,7 +42,7 @@
         {a.line}
       </button>
     {/if}
-    <span class="max-w-[40%] shrink truncate text-[0.625rem]">
+    <span class="max-w-[40%] shrink truncate text-2xs">
       <Copy
         id="sidebar.filter.scope"
         variant={scopeVariant}
@@ -50,7 +50,7 @@
       />
     </span>
     {#if a}
-      <span class="shrink-0 text-[0.625rem] whitespace-nowrap tabular-nums">
+      <span class="shrink-0 text-2xs whitespace-nowrap tabular-nums">
         <Copy id="sidebar.filter.count" params={{ shown: outline.shownCount, total: outline.scopeCount }} />
       </span>
       <button

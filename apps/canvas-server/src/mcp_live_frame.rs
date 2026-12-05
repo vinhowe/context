@@ -1,15 +1,16 @@
 use super::presence::AgentCursorPulse;
 use super::{rect_center, rect_is_finite};
 use crate::AppState;
-use crate::hub::{BoardHub, finish_agent_outcome};
-use crate::mcp::{opt_str, parse_agent_turn, resolve_existing_mcp_board_id};
-use canvas_engine::resolve_command;
+use crate::hub::BoardHub;
+use crate::mcp::{
+    BoundsArgs, non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn,
+};
 use canvas_math::Rect;
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 const LIVE_APP_FRAME_BUNDLE_ID: &str = "app.frame";
 
@@ -89,26 +90,16 @@ impl BoardHub {
         if !rect_is_finite(spec.bounds) || spec.bounds.width < 120.0 || spec.bounds.height < 120.0 {
             return Err("invalid live frame bounds (min 120x120)".to_owned());
         }
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (node_id, outcome, seq, center) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let existing = spec
-                .node_id
-                .as_ref()
-                .and_then(|id| state.doc.nodes.get(id).cloned());
-            let (node_id, cmd, bounds) = self.build_live_frame_command(existing, spec)?;
-            let patch =
-                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (node_id, outcome, state.server_seq, rect_center(bounds))
-        };
-
-        let server_seq = finish_agent_outcome(&room, outcome, seq)?;
+        let (server_seq, _, (node_id, center)) = self
+            .commit_agent_cmd(board_id, |state| {
+                let existing = spec
+                    .node_id
+                    .as_ref()
+                    .and_then(|id| state.doc.nodes.get(id).cloned());
+                let (node_id, cmd, bounds) = self.build_live_frame_command(existing, spec)?;
+                Ok((cmd, (node_id, rect_center(bounds))))
+            })
+            .await?;
         self.pulse_agent_cursor(
             board_id,
             AgentCursorPulse {
@@ -202,44 +193,48 @@ impl BoardHub {
     }
 }
 
+#[derive(Deserialize)]
+struct UpsertLiveFrameArgs {
+    board_id: Option<String>,
+    node_id: Option<String>,
+    url: String,
+    title: Option<String>,
+    preset: Option<String>,
+    #[serde(flatten)]
+    bounds: BoundsArgs,
+    agent_id: Option<String>,
+    agent_turn: Option<String>,
+}
+
 pub(super) async fn call_upsert_live_frame(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let url = opt_str(args, "url")
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `url` argument".to_owned())?;
-    let bounds = if let Some(b) = args.get("bounds") {
-        serde_json::from_value::<Rect>(b.clone()).map_err(|e| format!("invalid `bounds`: {e}"))?
-    } else {
-        let (pw, ph) = live_frame_preset_size(args.get("preset").and_then(Value::as_str));
-        let x = args.get("x").and_then(Value::as_f64).unwrap_or(100.0);
-        let y = args.get("y").and_then(Value::as_f64).unwrap_or(100.0);
-        let width = args.get("width").and_then(Value::as_f64).unwrap_or(pw);
-        let height = args.get("height").and_then(Value::as_f64).unwrap_or(ph);
-        Rect::new(x, y, width, height)
-    };
+    let parsed: UpsertLiveFrameArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    if parsed.url.trim().is_empty() {
+        return Err("missing `url` argument".to_owned());
+    }
+    let (pw, ph) = live_frame_preset_size(parsed.preset.as_deref());
+    let bounds = parsed.bounds.resolve(pw, ph);
     let (node_id, server_seq) = state
         .hub
         .upsert_live_frame(
             &board_id,
             &LiveFrameUpsertSpec {
-                node_id: opt_str(args, "node_id")
-                    .filter(|s| !s.trim().is_empty())
-                    .map(NodeId),
-                url: url.clone(),
-                title: opt_str(args, "title"),
+                node_id: non_empty_trimmed(parsed.node_id).map(NodeId),
+                url: parsed.url.clone(),
+                title: parsed.title,
                 bounds,
-                agent_id: opt_str(args, "agent_id"),
-                agent_turn: parse_agent_turn(args),
+                agent_id: parsed.agent_id,
+                agent_turn: to_agent_turn(parsed.agent_turn),
             },
         )
         .await?;
     Ok(json!({
         "board_id": board_id.0,
         "node_id": node_id.0,
-        "url": url,
+        "url": parsed.url,
         "bounds": bounds,
         "server_seq": server_seq
     }))

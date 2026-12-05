@@ -273,20 +273,21 @@ describe("o / O inside collapsed containers", () => {
     expect(state.selectedKey).toBe(sib?.key);
   });
 
-  it("o + Tab into a collapsed row in Glance adds it to expanded on commit", () => {
+  it("o + Tab into a shut row in Glance reopens it (clears shut) on commit", () => {
     apply(
       { type: "create", data: { entry: "daybuf", text: "Today" } },
       { type: "buffer", data: { thread: "daybuf", span: "day", of: state.today } },
       { type: "create", data: { entry: "task", text: "Parent task" } },
       { type: "file", data: { entry: "task", thread: "daybuf" } },
     );
+    state.shut = ["today/task"];
     state.selectedKey = "today/task";
 
     openNew(false);
     shiftNew(state.editing!, "Subtask", 1);
     expect(keepNew("Subtask", false)).toBe(true);
 
-    expect(state.expanded).toContain("today/task");
+    expect(state.shut).not.toContain("today/task");
     const sub = computeRows().find((l) => isRow(l) && l.entry.text === "Subtask");
     expect(sub?.key).toMatch(/^today\/task\//);
     expect(state.selectedKey).toBe(sub?.key);

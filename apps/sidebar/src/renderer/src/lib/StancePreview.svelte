@@ -54,7 +54,7 @@
   <!-- Part of the footer, above the entry box and its stance chip: the log gives it room rather
        than being covered (the stance can stay while you're back in the outline). -->
   <div class="mb-1.5 overflow-hidden rounded-md border border-border py-0.5">
-    <div class="flex items-center gap-1 px-2 pt-0.5 text-[0.625rem] text-muted-foreground">
+    <div class="flex items-center gap-1 px-2 pt-0.5 text-2xs text-muted-foreground">
       <span class="min-w-0 flex-1 truncate">
         <Copy id="sidebar.stance_preview.heading" variant={endsVariant} params={endsParams} />
       </span>
@@ -65,7 +65,7 @@
         {#if x.stance}<Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[x.stance]}">{x.stance}</Badge>{/if}
         {#if x.pinned}<Icon name="pin" class="size-3 shrink-0 text-muted-foreground" />{/if}
         <span class="min-w-0 flex-1 truncate {nameFontOf(x.id)}">{x.title}</span>
-        <span class="shrink-0 font-sans text-[0.625rem] tabular-nums text-muted-foreground/70">
+        <span class="shrink-0 font-sans text-3xs tabular-nums text-muted-foreground/70">
           {ago(x.at, ui.now)}
         </span>
       </div>

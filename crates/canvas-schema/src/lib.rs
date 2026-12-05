@@ -4,6 +4,7 @@
 mod command;
 mod connector;
 mod input;
+mod media;
 mod node;
 mod prefs;
 mod semantic;
@@ -15,6 +16,7 @@ pub use connector::{
     AUTO_ANCHOR, AnchorMode, ConnectorCap, ConnectorEndpoint, is_legacy_auto_anchor,
 };
 pub use input::{InputEvent, StylusSample};
+pub use media::detect_media_mime;
 pub use node::{
     AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId,
     NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_safe_widget_snapshot_url, is_valid_media_mime,

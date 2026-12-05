@@ -10,7 +10,7 @@
 </script>
 
 {#if hasAny}
-  <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.625rem] text-muted-foreground">
+  <div class="mt-0.5 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">
     {#if choices.stance}<span class="rounded-sm px-1 {STANCE_TONE[choices.stance]}">
         <Copy id="sidebar.composer.stance_chip" params={{ stance: choices.stance }} />
       </span>{/if}

@@ -1,12 +1,9 @@
 use crate::AppState;
-use crate::hub::BoardHub;
 use crate::mcp::JsonRpcRequest;
 use crate::mcp_guest::{guest_mcp_handler, sanitize_guest_patch_for_board};
-use crate::share::{ShareConfig, now_unix_secs};
+use crate::share::now_unix_secs;
 use crate::share_kv::{hash_share_token, mint_opaque_v2_token};
-use crate::store::BoardStore;
-use crate::tailscale::TailscaleResolver;
-use crate::{AppEnv, ServerConfig};
+use crate::test_support::{TEST_ORIGIN_SECRET, TestStateBuilder, spawn_guest};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -14,40 +11,10 @@ use canvas_math::Rect;
 use canvas_schema::{AtomicPatch, BoardId, Node, NodeId, NodeKind, NodeOp};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::sync::Arc;
 
-const TEST_ORIGIN_SECRET: &str = "origin-secret-at-least-32-bytes-long!!";
-
 async fn make_test_state() -> Arc<AppState> {
-    let store = Arc::new(BoardStore::open_in_memory().unwrap());
-    let hub = BoardHub::new(Arc::clone(&store));
-    let default_board_id = BoardId("home".to_owned());
-    hub.bootstrap_default_board(&default_board_id)
-        .await
-        .unwrap();
-    Arc::new(AppState {
-        config: ServerConfig {
-            env: AppEnv::Dev,
-            addr: SocketAddr::from(([127, 0, 0, 1], 0)),
-            guest_addr: None,
-            origin_secret: Some(TEST_ORIGIN_SECRET.to_owned()),
-            data_dir: PathBuf::from(".local/test"),
-            agent_token: None,
-            share: ShareConfig {
-                share_origin: "https://share-dev.example.test".to_owned(),
-                ..ShareConfig::default()
-            },
-            blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
-        },
-        default_board_id,
-        store,
-        hub,
-        http_client: reqwest::Client::new(),
-        tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
-        blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
-    })
+    TestStateBuilder::new().build_bootstrapped().await
 }
 
 fn guest_headers(board_id: &str, role: &str, jti: &str) -> HeaderMap {
@@ -240,11 +207,7 @@ fn sanitize_guest_patch_stamps_untrusted_and_rejects_app_frame() {
 async fn guest_router_rejects_unauthenticated_post_mcp_with_401() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let state = make_test_state().await;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let task = tokio::spawn(async move {
-        let _ = axum::serve(listener, crate::build_guest_router(state)).await;
-    });
+    let (addr, task) = spawn_guest(state).await;
     let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
     let body = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
     let req = format!(
@@ -261,31 +224,8 @@ async fn guest_router_rejects_unauthenticated_post_mcp_with_401() {
 
 #[tokio::test]
 async fn share_api_mint_list_and_revoke_supports_opaque_pq_and_mcp_scope() {
-    let store = Arc::new(BoardStore::open_in_memory().unwrap());
-    let hub = BoardHub::new(Arc::clone(&store));
-    let mut revoke_rx = hub.subscribe_revocations();
-    let state = Arc::new(AppState {
-        config: ServerConfig {
-            env: AppEnv::Dev,
-            addr: SocketAddr::from(([127, 0, 0, 1], 0)),
-            guest_addr: None,
-            origin_secret: Some(TEST_ORIGIN_SECRET.to_owned()),
-            data_dir: PathBuf::from(".local/test"),
-            agent_token: None,
-            share: ShareConfig {
-                share_origin: "https://share.example.test".to_owned(),
-                allow_local_only: true,
-                ..ShareConfig::default()
-            },
-            blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
-        },
-        default_board_id: BoardId("home".to_owned()),
-        store: Arc::clone(&store),
-        hub,
-        http_client: reqwest::Client::new(),
-        tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
-        blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
-    });
+    let state = TestStateBuilder::new().allow_local_shares(true).build();
+    let mut revoke_rx = state.hub.subscribe_revocations();
 
     let (status, Json(created)) = crate::share::create_share_handler(
         State(Arc::clone(&state)),
@@ -338,7 +278,7 @@ async fn share_api_mint_list_and_revoke_supports_opaque_pq_and_mcp_scope() {
     .unwrap();
     assert!(revoked.ok);
     assert_eq!(revoked.revoked_count, 1);
-    assert!(store.is_share_revoked(&created.jti));
+    assert!(state.store.is_share_revoked(&created.jti));
     assert_eq!(
         revoke_rx.try_recv().unwrap(),
         crate::hub::RevokeEvent::Jti(created.jti)

@@ -14,7 +14,7 @@ mod test_support;
 mod tests;
 
 use crate::AppState;
-use crate::api::ApiErrorBody;
+use crate::api::{ApiError, api_err};
 use crate::share::now_unix_secs;
 use crate::store::normalize_sha256;
 use axum::Json;
@@ -39,8 +39,6 @@ pub const BLOB_CACHE_CONTROL_GUEST: &str = "private, no-store";
 
 const STREAM_CHUNK_BYTES: usize = 64 * 1024;
 
-pub type ApiError = (StatusCode, Json<ApiErrorBody>);
-
 #[derive(Debug, Serialize)]
 pub struct UploadBlobResponse {
     pub sha256: String,
@@ -51,10 +49,6 @@ pub struct UploadBlobResponse {
 struct FileStreamState {
     file: tokio::fs::File,
     buf: Vec<u8>,
-}
-
-pub(super) fn api_err(status: StatusCode, msg: impl Into<String>) -> ApiError {
-    (status, Json(ApiErrorBody { error: msg.into() }))
 }
 
 fn check_content_length_cap(headers: &HeaderMap) -> Result<(), ApiError> {

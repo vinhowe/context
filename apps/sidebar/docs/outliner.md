@@ -30,8 +30,9 @@ and moving to any parent or child should be easy.
   as now), always as an outline (no day dividers or time among them; when they were written is
   the day's log's to say), folding inline as an outliner's do. A child open higher up the same
   path is a link, not expanded again, so a loop stays finite.
-- **Backlinks** are entries whose text refers to it (`[[ID]]`), not filed in it, unordered, after
-  the children. Filing one makes it a child, at the end of the order.
+- **Backlinks** are entries whose text refers to it (`[[ID]]`), not filed in it, newest first with
+  day-buffer and thread origin headers, folded by default on arrival after the children. Filing (`f`)
+  or moving (`m`) one makes it a child and drops selection at its new position.
 - **A line of the document can be lifted out** into a child: how an offshoot starts.
 - **The root is a view, not a thread:** Today, the week and the month (the user chose those
   three), their headings drawn as the view's own and not editable, everything under them real
@@ -56,7 +57,9 @@ and moving to any parent or child should be easy.
    - Children: always an outline (no days, sittings or time among them, in any thread); a fold
      shows all it holds, in that thread's order (By area's folds stay a peek of the newest).
    - Linked from: backlinks (`refs.ts` `Backlinks`, kept as texts are written; `backlinks.ts`), a
-     section after the children that folds as any does; `f` on one files it here.
+     section after the children that starts folded on arrival, sorted newest first with day-buffer
+     and thread origin headers; `f` files one here and `m` moves it straight here, dropping
+     selection at its new position.
    - `gd` on a thread's own entry goes into it (an outliner's zoom); `_` goes up to the parent you
      came from (the one in the ⌥Tab stack), or the only one, else offers them.
 3. Built: glance as a view. One outline, no header code of its own: no title, its headings rows
@@ -74,7 +77,8 @@ and moving to any parent or child should be easy.
    - While writing a row: ↵ a new line in it, ⇧↵ the next row (the user's choice, against the
      outliner habit, since entries are often paragraphs). Tab / ⇧Tab make it a child of the row
      above or take it a level out (in normal mode `>` / `<`).
-   - `#` in a row offers parents, as the box does, so many parents don't need the box.
+   - `#` in a row links a thread inline on `↵`/`⇥` (surfacing in its `Linked from`) or files into
+     it on `⇧↵`, as the box does, so many parents don't need the box.
    - Getting somewhere to write is the finder's (Space, a name, ↵, then `o`).
    - The box becomes capture from anywhere, summoned (not always at the foot), for writing into
      somewhere else without going there; with rows written in place, per-place drafts go.

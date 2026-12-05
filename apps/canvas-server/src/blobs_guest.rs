@@ -1,14 +1,8 @@
 //! Layer-4 guest header validation for read-only board-scoped media blob access.
 
-use crate::share::{MIN_SECRET_LEN, ShareRole, constant_time_eq, is_valid_board_id};
+use crate::share::validate_guest_claims;
+use crate::store::is_valid_resource_id;
 use axum::http::{HeaderMap, StatusCode};
-
-fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-}
 
 fn parse_optional_single_board_query(raw_query: Option<&str>) -> Result<Option<&str>, StatusCode> {
     let Some(query) = raw_query else {
@@ -21,36 +15,13 @@ fn parse_optional_single_board_query(raw_query: Option<&str>) -> Result<Option<&
         }
         let (key, val) = pair.split_once('=').unwrap_or((pair, ""));
         if key == "board" {
-            if found.is_some() || !is_valid_board_id(val) {
+            if found.is_some() || !is_valid_resource_id(val) {
                 return Err(StatusCode::FORBIDDEN);
             }
             found = Some(val);
         }
     }
     Ok(found)
-}
-
-fn validate_required_share_headers(
-    headers: &HeaderMap,
-    now_secs: u64,
-    is_revoked: impl Fn(&str) -> bool,
-) -> Result<(), StatusCode> {
-    let _role = header_str(headers, "x-canvas-role")
-        .and_then(ShareRole::parse)
-        .ok_or(StatusCode::FORBIDDEN)?;
-    let exp: u64 = header_str(headers, "x-canvas-share-exp")
-        .and_then(|s| s.parse().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if exp <= now_secs {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    let jti = header_str(headers, "x-canvas-share-jti")
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if is_revoked(jti) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    Ok(())
 }
 
 /// Validate Layer-4 guest headers (plus optional `?board=` query) for read-only blob access.
@@ -63,30 +34,15 @@ pub fn validate_guest_blob_headers(
     raw_query: Option<&str>,
     expected_secret: Option<&str>,
     now_secs: u64,
-    is_revoked: impl Fn(&str) -> bool,
+    is_revoked: impl FnOnce(&str) -> bool,
 ) -> Result<String, StatusCode> {
-    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    };
-    let provided_secret =
-        header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
-    if !constant_time_eq(provided_secret.as_bytes(), secret.as_bytes()) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    if header_str(headers, "x-canvas-guest") != Some("1") {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let board_id = header_str(headers, "x-canvas-board-id").ok_or(StatusCode::FORBIDDEN)?;
-    if !is_valid_board_id(board_id) {
-        return Err(StatusCode::BAD_REQUEST);
-    }
+    let claims = validate_guest_claims(headers, expected_secret, now_secs, is_revoked)?;
     if let Some(query_board) = parse_optional_single_board_query(raw_query)?
-        && query_board != board_id
+        && query_board != claims.board_id.0
     {
         return Err(StatusCode::FORBIDDEN);
     }
-    validate_required_share_headers(headers, now_secs, is_revoked)?;
-    Ok(board_id.to_owned())
+    Ok(claims.board_id.0)
 }
 
 #[cfg(test)]

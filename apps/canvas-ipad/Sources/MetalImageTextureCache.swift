@@ -12,7 +12,6 @@ enum PhotoLodPolicy {
   nonisolated static let missingRetryCooldownSec: TimeInterval = 4.0
   nonisolated static let upgradeDebounceNs: UInt64 = 120_000_000
 
-  /// Pick the smallest power-of-2 bucket covering `max(targetPxW, targetPxH)`, clamped to `maxDim`.
   nonisolated static func selectBucket(
     targetPxW: UInt32,
     targetPxH: UInt32,
@@ -25,8 +24,6 @@ enum PhotoLodPolicy {
     return buckets.first(where: { $0 >= cappedReq }) ?? clampedMax
   }
 
-  /// Return a higher LOD bucket only when zooming in past hysteresis AND the resident photo has not
-  /// already hit its native or HDR ceiling. Zooming out never re-decodes (GPU mipmaps handle it).
   nonisolated static func upgradeBucketIfNeeded(
     currentBucket: Int,
     reachedCeiling: Bool,
@@ -38,8 +35,7 @@ enum PhotoLodPolicy {
     let reqMax = max(Int(targetPxW), Int(targetPxH))
     guard reqMax > 0 else { return nil }
     let desired = selectBucket(targetPxW: targetPxW, targetPxH: targetPxH, maxDim: maxDim)
-    guard desired > currentBucket else { return nil }
-    guard Double(reqMax) > Double(currentBucket) * upgradeHysteresis else { return nil }
+    guard desired > currentBucket, Double(reqMax) > Double(currentBucket) * upgradeHysteresis else { return nil }
     return desired
   }
 }
@@ -48,32 +44,18 @@ enum PhotoLodPolicy {
 /// ImageIO + mipmap uploads and non-visible-first VRAM-budgeted LRU eviction.
 @MainActor
 final class MetalImageTextureCache {
-  private struct CachedPhoto {
-    let texture: MTLTexture
+  private struct PhotoMeta {
     let bucket: Int
     let reachedCeiling: Bool
-    let bytes: Int
   }
 
-  private enum AssetStatus {
-    case missing(Date)
-    case corrupt
-  }
-
-  private let device: MTLDevice
-  private let uploadQueue: MTLCommandQueue?
-  private let isLinearTarget: Bool
+  private let uploader: MetalTextureUploadTarget
   private let blobCache: BlobCache
   private let upgradeDebounceNs: UInt64
   private let onNeedsRedraw: @MainActor () -> Void
   private let onReportStatus: @MainActor (_ sha256: String, _ status: String) -> Void
   private let onSetHeadroom: @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void
-  private let onRemoveHeadroom: @MainActor (_ texture: MTLTexture) -> Void
-
-  private var photos: [String: CachedPhoto] = [:]
-  private var lru: [String] = []
-  private var totalBytes = 0
-  private var failedStates: [String: AssetStatus] = [:]
+  private let store: MetalLruTextureStore<String, PhotoMeta>
 
   private var visibleKeys: Set<String> = []
   private var desiredBucketByKey: [String: Int] = [:]
@@ -94,20 +76,22 @@ final class MetalImageTextureCache {
     onSetHeadroom: @escaping @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void,
     onRemoveHeadroom: @escaping @MainActor (_ texture: MTLTexture) -> Void
   ) {
-    self.device = device
-    self.uploadQueue = uploadQueue
-    self.isLinearTarget = isLinearTarget
+    self.uploader = MetalTextureUploadTarget(device: device, uploadQueue: uploadQueue, isLinearTarget: isLinearTarget)
     self.blobCache = blobCache
     self.upgradeDebounceNs = upgradeDebounceNs
     self.onNeedsRedraw = onNeedsRedraw
     self.onReportStatus = onReportStatus
     self.onSetHeadroom = onSetHeadroom
-    self.onRemoveHeadroom = onRemoveHeadroom
+    self.store = MetalLruTextureStore(
+      maxCount: PhotoLodPolicy.maxCachedTextures,
+      maxBytes: PhotoLodPolicy.maxCachedImageBytes,
+      retryCooldownSec: PhotoLodPolicy.missingRetryCooldownSec,
+      onEvict: onRemoveHeadroom
+    )
   }
 
   func beginFrame(visibleImageShas: Set<String>) {
     visibleKeys = visibleImageShas
-    // Cancel pending debounced upgrades for photos that scrolled off screen.
     for (sha, task) in pendingDebounceTasks where !visibleKeys.contains(sha) {
       task.cancel()
       pendingDebounceTasks.removeValue(forKey: sha)
@@ -115,43 +99,29 @@ final class MetalImageTextureCache {
     pendingUpgradeKeys.removeAll { !visibleKeys.contains($0) }
   }
 
-  func debugHasTexture(sha256: String) -> Bool {
-    photos[sha256.lowercased()] != nil
-  }
-
-  func debugTextureLodBucket(sha256: String) -> Int? {
-    photos[sha256.lowercased()]?.bucket
-  }
+  func debugHasTexture(sha256: String) -> Bool { store.contains(sha256.lowercased()) }
+  func debugTextureLodBucket(sha256: String) -> Int? { store[sha256.lowercased()]?.meta.bucket }
+  func debugTotalBytes() -> Int { store.totalBytes }
+  func handleMemoryWarning() { store.evictDownTo(2, protectedKeys: visibleKeys) }
 
   func debugTexturePixelSize(sha256: String) -> (Int, Int)? {
-    guard let tex = photos[sha256.lowercased()]?.texture else { return nil }
-    return (tex.width, tex.height)
-  }
-
-  func debugTotalBytes() -> Int {
-    totalBytes
+    store[sha256.lowercased()].map { ($0.texture.width, $0.texture.height) }
   }
 
   func resolve(_ asset: CanvasImageAssetDescriptor) -> (UInt32, MTLTexture?) {
     guard let rawSha = asset.sha256?.lowercased(), BlobCache.isValidSha256(rawSha) else {
-      if let badSha = asset.sha256, !badSha.isEmpty {
-        onReportStatus(badSha, "error")
-      }
+      if let badSha = asset.sha256, !badSha.isEmpty { onReportStatus(badSha, "error") }
       return (MetalImagePass.stateCorrupt, nil)
     }
-
-    let desiredBucket = PhotoLodPolicy.selectBucket(
-      targetPxW: asset.target_px_w,
-      targetPxH: asset.target_px_h
-    )
+    let desiredBucket = PhotoLodPolicy.selectBucket(targetPxW: asset.target_px_w, targetPxH: asset.target_px_h)
     desiredBucketByKey[rawSha] = max(desiredBucketByKey[rawSha] ?? 0, desiredBucket)
 
-    if let cached = photos[rawSha] {
-      touchLru(key: rawSha)
+    if let cached = store[rawSha] {
+      store.touch(rawSha)
       onReportStatus(rawSha, "loaded")
       if let upgradeBucket = PhotoLodPolicy.upgradeBucketIfNeeded(
-        currentBucket: cached.bucket,
-        reachedCeiling: cached.reachedCeiling,
+        currentBucket: cached.meta.bucket,
+        reachedCeiling: cached.meta.reachedCeiling,
         targetPxW: asset.target_px_w,
         targetPxH: asset.target_px_h
       ) {
@@ -161,18 +131,9 @@ final class MetalImageTextureCache {
       return (MetalImagePass.stateTexture, cached.texture)
     }
 
-    if let failed = failedStates[rawSha] {
-      switch failed {
-      case .corrupt:
-        onReportStatus(rawSha, "error")
-        return (MetalImagePass.stateCorrupt, nil)
-      case .missing(let failedAt):
-        if Date().timeIntervalSince(failedAt) < PhotoLodPolicy.missingRetryCooldownSec {
-          onReportStatus(rawSha, "missing")
-          return (MetalImagePass.stateMissing, nil)
-        }
-        failedStates.removeValue(forKey: rawSha)
-      }
+    if let failed = store.activeFailure(for: rawSha) {
+      onReportStatus(rawSha, failed.statusLabel)
+      return (failed.passState, nil)
     }
 
     enqueueInitial(sha: rawSha)
@@ -180,25 +141,10 @@ final class MetalImageTextureCache {
     return (MetalImagePass.stateLoading, nil)
   }
 
-  func handleMemoryWarning() {
-    evictNonVisible(targetCount: 2)
-    while lru.count > 2 {
-      evictKey(lru[0])
-    }
-  }
-
   func dispose() {
-    for task in pendingDebounceTasks.values {
-      task.cancel()
-    }
+    for task in pendingDebounceTasks.values { task.cancel() }
     pendingDebounceTasks.removeAll()
-    for photo in photos.values {
-      onRemoveHeadroom(photo.texture)
-    }
-    photos.removeAll()
-    lru.removeAll()
-    totalBytes = 0
-    failedStates.removeAll()
+    store.removeAll()
     visibleKeys.removeAll()
     desiredBucketByKey.removeAll()
     pendingInitialKeys.removeAll()
@@ -208,86 +154,61 @@ final class MetalImageTextureCache {
   }
 
   private func enqueueInitial(sha: String) {
-    if activeDecodeKey == sha || pendingInitialKeys.contains(sha) {
-      return
-    }
+    guard activeDecodeKey != sha, !pendingInitialKeys.contains(sha) else { return }
     pendingInitialKeys.append(sha)
     drainNextDecode()
   }
 
   private func scheduleUpgrade(sha: String, targetBucket: Int) {
-    if activeDecodeKey == sha && activeDecodeBucket >= targetBucket {
-      return
-    }
-    if pendingUpgradeKeys.contains(sha) {
-      return
-    }
+    guard !(activeDecodeKey == sha && activeDecodeBucket >= targetBucket), !pendingUpgradeKeys.contains(sha) else { return }
     if upgradeDebounceNs == 0 {
       pendingUpgradeKeys.append(sha)
       drainNextDecode()
       return
     }
-    if pendingDebounceTasks[sha] != nil {
-      // Already debouncing an upgrade for this photo; it will read the latest desiredBucket when it fires.
-      return
-    }
+    guard pendingDebounceTasks[sha] == nil else { return }
     let delay = upgradeDebounceNs
     pendingDebounceTasks[sha] = Task { @MainActor [weak self] in
       try? await Task.sleep(nanoseconds: delay)
       guard let self, !Task.isCancelled else { return }
       self.pendingDebounceTasks.removeValue(forKey: sha)
       guard self.visibleKeys.contains(sha),
-        let cached = self.photos[sha],
-        !cached.reachedCeiling,
+        let cached = self.store[sha],
+        !cached.meta.reachedCeiling,
         let desired = self.desiredBucketByKey[sha],
-        desired > cached.bucket
-      else {
-        return
-      }
-      if self.activeDecodeKey == sha && self.activeDecodeBucket >= desired {
-        return
-      }
-      if !self.pendingUpgradeKeys.contains(sha) {
-        self.pendingUpgradeKeys.append(sha)
-      }
+        desired > cached.meta.bucket,
+        !(self.activeDecodeKey == sha && self.activeDecodeBucket >= desired)
+      else { return }
+      if !self.pendingUpgradeKeys.contains(sha) { self.pendingUpgradeKeys.append(sha) }
       self.drainNextDecode()
     }
   }
 
   private func nextDecodeJob() -> (sha: String, bucket: Int, isUpgrade: Bool)? {
-    // 1. Initial loads always beat upgrades; prefer currently visible initial loads first.
     if let idx = pendingInitialKeys.firstIndex(where: { visibleKeys.contains($0) }) {
       let sha = pendingInitialKeys.remove(at: idx)
-      let bucket = desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket
-      return (sha, bucket, false)
+      return (sha, desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket, false)
     }
     if !pendingInitialKeys.isEmpty {
       let sha = pendingInitialKeys.removeFirst()
-      let bucket = desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket
-      return (sha, bucket, false)
+      return (sha, desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket, false)
     }
-    // 2. Visible upgrades ordered by largest sharpness deficit (desired / current).
     pendingUpgradeKeys.removeAll { sha in
-      guard visibleKeys.contains(sha), let cached = photos[sha], !cached.reachedCeiling else {
-        return true
-      }
-      return (desiredBucketByKey[sha] ?? cached.bucket) <= cached.bucket
+      guard visibleKeys.contains(sha), let cached = store[sha], !cached.meta.reachedCeiling else { return true }
+      return (desiredBucketByKey[sha] ?? cached.meta.bucket) <= cached.meta.bucket
     }
     guard !pendingUpgradeKeys.isEmpty else { return nil }
     var bestIdx = 0
     var bestRatio = 0.0
     for (idx, sha) in pendingUpgradeKeys.enumerated() {
-      let current = Double(max(1, photos[sha]?.bucket ?? 1))
-      let desired = Double(desiredBucketByKey[sha] ?? 0)
-      let ratio = desired / current
+      let ratio = Double(desiredBucketByKey[sha] ?? 0) / Double(max(1, store[sha]?.meta.bucket ?? 1))
       if ratio > bestRatio {
         bestRatio = ratio
         bestIdx = idx
       }
     }
     let sha = pendingUpgradeKeys.remove(at: bestIdx)
-    let bucket = desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket
-    return (sha, bucket, true)
+    return (sha, desiredBucketByKey[sha] ?? PhotoLodPolicy.defaultBucket, true)
   }
 
   /// Strictly 1-at-a-time off-main-thread decode/upload so multiple large HDR photos never spike RAM.
@@ -296,68 +217,46 @@ final class MetalImageTextureCache {
     activeDecodeKey = job.sha
     activeDecodeBucket = job.bucket
     let cache = blobCache
-    let devBox = MetalSendableBox(value: device)
-    let queueBox = MetalSendableBox(value: uploadQueue)
-    let linearTarget = isLinearTarget
-    let targetBucket = job.bucket
-    let rawSha = job.sha
-    let isUpgrade = job.isUpgrade
+    let uploader = self.uploader
 
     Task { @MainActor [weak self] in
-      let result = await cache.fetch(sha256: rawSha)
+      let result = await cache.fetch(sha256: job.sha)
       guard let self else { return }
       switch result {
       case .missing:
-        if !isUpgrade {
-          self.failedStates[rawSha] = .missing(Date())
-          self.onReportStatus(rawSha, "missing")
+        if !job.isUpgrade {
+          self.store.markMissing(job.sha)
+          self.onReportStatus(job.sha, "missing")
         }
       case .corrupt:
-        if !isUpgrade {
-          self.failedStates[rawSha] = .corrupt
-          self.onReportStatus(rawSha, "error")
+        if !job.isUpgrade {
+          self.store.markCorrupt(job.sha)
+          self.onReportStatus(job.sha, "error")
         }
       case .loaded(let data, _):
-        let built = await Task.detached(priority: .userInitiated) {
-          autoreleasepool { () -> MetalSendableBox<(MTLTexture, Float, Bool)>? in
-            guard
-              let decoded = BlobCache.decodeOrientedCGImageWithMetrics(
-                from: data,
-                maxPixelSize: targetBucket
-              ),
-              let (tex, headroom) = MetalTextureUploader.buildTextureOffMainThread(
-                from: decoded.cgImage,
-                device: devBox.value,
-                uploadQueue: queueBox.value,
-                isLinearTarget: linearTarget
-              )
-            else {
-              return nil
-            }
-            return MetalSendableBox(value: (tex, headroom, decoded.reachedCeiling))
-          }
-        }.value
-
-        if let (tex, headroom, reachedCeiling) = built?.value {
-          self.failedStates.removeValue(forKey: rawSha)
+        let built = await uploader.buildOffMainThread {
+          BlobCache.decodeOrientedCGImageWithMetrics(from: data, maxPixelSize: job.bucket)
+            .map { ($0.cgImage, $0.reachedCeiling) }
+        }
+        if let (tex, headroom, reachedCeiling) = built {
           self.onSetHeadroom(tex, headroom)
-          self.storePhoto(
+          self.store.store(
             tex,
-            bucket: targetBucket,
-            reachedCeiling: reachedCeiling,
-            for: rawSha
+            meta: PhotoMeta(bucket: job.bucket, reachedCeiling: reachedCeiling),
+            for: job.sha,
+            protectedKeys: self.visibleKeys
           )
-          self.onReportStatus(rawSha, "loaded")
+          self.onReportStatus(job.sha, "loaded")
           if !reachedCeiling,
-            self.visibleKeys.contains(rawSha),
-            let latestDesired = self.desiredBucketByKey[rawSha],
-            latestDesired > targetBucket
+            self.visibleKeys.contains(job.sha),
+            let latestDesired = self.desiredBucketByKey[job.sha],
+            latestDesired > job.bucket
           {
-            self.scheduleUpgrade(sha: rawSha, targetBucket: latestDesired)
+            self.scheduleUpgrade(sha: job.sha, targetBucket: latestDesired)
           }
-        } else if !isUpgrade {
-          self.failedStates[rawSha] = .corrupt
-          self.onReportStatus(rawSha, "error")
+        } else if !job.isUpgrade {
+          self.store.markCorrupt(job.sha)
+          self.onReportStatus(job.sha, "error")
         }
       }
 
@@ -366,56 +265,5 @@ final class MetalImageTextureCache {
       self.onNeedsRedraw()
       self.drainNextDecode()
     }
-  }
-
-  private func storePhoto(_ tex: MTLTexture, bucket: Int, reachedCeiling: Bool, for key: String) {
-    if let prev = photos[key] {
-      if ObjectIdentifier(prev.texture) != ObjectIdentifier(tex) {
-        onRemoveHeadroom(prev.texture)
-      }
-      totalBytes = max(0, totalBytes - prev.bytes)
-    }
-    let bytes = MetalTextureUploader.estimatedTextureBytes(tex)
-    photos[key] = CachedPhoto(texture: tex, bucket: bucket, reachedCeiling: reachedCeiling, bytes: bytes)
-    totalBytes += bytes
-    touchLru(key: key)
-    enforceBudget()
-  }
-
-  private func enforceBudget() {
-    while lru.count > PhotoLodPolicy.maxCachedTextures
-      || (totalBytes > PhotoLodPolicy.maxCachedImageBytes && lru.count > 2)
-    {
-      if let offscreenIdx = lru.firstIndex(where: { !visibleKeys.contains($0) }) {
-        evictKey(lru[offscreenIdx])
-      } else {
-        evictKey(lru[0])
-      }
-    }
-  }
-
-  private func evictNonVisible(targetCount: Int) {
-    var idx = 0
-    while lru.count > targetCount && idx < lru.count {
-      let key = lru[idx]
-      if !visibleKeys.contains(key) {
-        evictKey(key)
-      } else {
-        idx += 1
-      }
-    }
-  }
-
-  private func evictKey(_ key: String) {
-    lru.removeAll { $0 == key }
-    if let evicted = photos.removeValue(forKey: key) {
-      totalBytes = max(0, totalBytes - evicted.bytes)
-      onRemoveHeadroom(evicted.texture)
-    }
-  }
-
-  private func touchLru(key: String) {
-    lru.removeAll { $0 == key }
-    lru.append(key)
   }
 }

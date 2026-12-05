@@ -1,9 +1,9 @@
 import {
+  buildOriginHeaders,
   isOriginConfigured,
   noStoreHeaders,
   type RequestContext,
   verifyActiveClaims,
-  type WorkerEnv,
 } from "./index.ts";
 import { isValidBoardId, readShareCookie, type ShareClaims } from "./token.ts";
 
@@ -14,19 +14,6 @@ function isAuthorizedBoardQuery(url: URL, expectedBoardId: string): boolean {
   if (boards.length !== 1) return false;
   const board = boards[0];
   return board !== undefined && isValidBoardId(board) && board === expectedBoardId;
-}
-
-function buildOriginBlobHeaders(claims: ShareClaims, env: WorkerEnv): Headers {
-  const headers = new Headers();
-  headers.set("CF-Access-Client-Id", env.CF_ACCESS_CLIENT_ID);
-  headers.set("CF-Access-Client-Secret", env.CF_ACCESS_CLIENT_SECRET);
-  headers.set("X-Canvas-Origin-Secret", env.ORIGIN_SHARED_SECRET);
-  headers.set("X-Canvas-Guest", "1");
-  headers.set("X-Canvas-Board-Id", claims.b);
-  headers.set("X-Canvas-Role", claims.r);
-  headers.set("X-Canvas-Share-Jti", claims.jti);
-  headers.set("X-Canvas-Share-Exp", String(claims.exp));
-  return headers;
 }
 
 function buildBlobResponseHeaders(upstreamHeaders: Headers): Headers {
@@ -67,7 +54,7 @@ export async function handleBlobProxy(
   const upstreamUrl = `https://${ctx.env.ORIGIN_HOST}/api/blobs/${hash}?board=${encodeURIComponent(claims.b)}`;
   const upstream = await ctx.originFetch(upstreamUrl, {
     method: request.method,
-    headers: buildOriginBlobHeaders(claims, ctx.env),
+    headers: buildOriginHeaders(claims, ctx.env),
   });
   if (!upstream.ok) {
     await upstream.body?.cancel();
@@ -120,7 +107,7 @@ export async function handleSnapshotProxy(
 ): Promise<Response> {
   const auth = await authorizeSnapshotRequest(request, boardIdRaw, ctx);
   if (auth instanceof Response) return auth;
-  const originHeaders = buildOriginBlobHeaders(auth, ctx.env);
+  const originHeaders = buildOriginHeaders(auth, ctx.env);
   const accept = request.headers.get("Accept");
   if (accept) originHeaders.set("Accept", accept);
   const ifNoneMatch = request.headers.get("If-None-Match");

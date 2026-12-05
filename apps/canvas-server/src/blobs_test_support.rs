@@ -1,77 +1,21 @@
 use crate::AppState;
-use crate::hub::BoardHub;
-use crate::share::{ShareConfig, now_unix_secs};
-use crate::store::BoardStore;
-use crate::tailscale::TailscaleResolver;
-use crate::{AppEnv, ServerConfig};
+use crate::share::now_unix_secs;
+use crate::test_support::TestStateBuilder;
+pub(super) use crate::test_support::{
+    TempDirGuard as TestDirGuard, spawn_router as spawn_test_router,
+};
 use axum::http::StatusCode;
 use canvas_math::Rect;
-use canvas_schema::{BlobHash, BoardId, MediaSource, Node, NodeId, NodeKind};
+use canvas_schema::{BlobHash, MediaSource, Node, NodeId, NodeKind};
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::path::{Path as StdPath, PathBuf};
+use std::path::Path as StdPath;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-pub(super) struct TestDirGuard(pub(super) PathBuf);
-
-impl TestDirGuard {
-    pub(super) fn new(label: &str) -> Self {
-        static DIR_SEQ: AtomicU64 = AtomicU64::new(1);
-        let seq = DIR_SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/test-tmp")
-            .join(format!(
-                "canvas-server-{label}-{}-{seq}",
-                std::process::id()
-            ));
-        std::fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-}
-
-impl Drop for TestDirGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
 
 pub(super) fn make_disk_state(data_dir: &StdPath, grace_ms: u64) -> Arc<AppState> {
-    let db_path = data_dir.join("canvas.sqlite");
-    let store = Arc::new(BoardStore::open(&db_path).unwrap());
-    let hub = BoardHub::new(Arc::clone(&store));
-    Arc::new(AppState {
-        config: ServerConfig {
-            env: AppEnv::Dev,
-            addr: SocketAddr::from(([127, 0, 0, 1], 0)),
-            guest_addr: None,
-            origin_secret: Some("origin-secret-at-least-32-bytes-long!".to_owned()),
-            data_dir: data_dir.to_path_buf(),
-            agent_token: None,
-            share: ShareConfig {
-                share_origin: "https://share.example.test".to_owned(),
-                ..ShareConfig::default()
-            },
-            blob_gc_grace_ms: grace_ms,
-        },
-        default_board_id: BoardId("home".to_owned()),
-        store,
-        hub,
-        http_client: reqwest::Client::new(),
-        tailscale: TailscaleResolver::with_config(PathBuf::from("/nonexistent.sock"), None),
-        blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
-    })
-}
-
-pub(super) async fn spawn_test_router(
-    router: axum::Router,
-) -> (SocketAddr, tokio::task::JoinHandle<()>) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let handle = tokio::spawn(async move {
-        let _ = axum::serve(listener, router).await;
-    });
-    (addr, handle)
+    TestStateBuilder::new()
+        .disk(data_dir)
+        .blob_gc_grace_ms(grace_ms)
+        .build()
 }
 
 pub(super) async fn post_blob_json(

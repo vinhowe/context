@@ -108,18 +108,70 @@ impl BoardStore {
     pub fn save_user_prefs(&self, user_id: &str, prefs: &ToolPreferences) -> Result<(), String> {
         let prefs_json =
             serde_json::to_string(prefs).map_err(|e| format!("serialize prefs: {e}"))?;
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO user_prefs (user_id, prefs_json) VALUES (?1, ?2)
+                 ON CONFLICT(user_id) DO UPDATE SET prefs_json = excluded.prefs_json",
+                params![user_id, prefs_json],
+            )
+            .map(|_| ())
+            .map_err(|e| format!("sqlite save prefs: {e}"))
+        })
+    }
+
+    pub(super) fn with_conn<T, E: SqliteErr>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T, E>,
+    ) -> Result<T, E> {
         let conn = self
             .conn
             .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.execute(
-            "INSERT INTO user_prefs (user_id, prefs_json) VALUES (?1, ?2)
-             ON CONFLICT(user_id) DO UPDATE SET prefs_json = excluded.prefs_json",
-            params![user_id, prefs_json],
-        )
-        .map(|_| ())
-        .map_err(|e| format!("sqlite save prefs: {e}"))
+            .map_err(|_| E::sqlite_err("sqlite mutex poisoned".to_owned()))?;
+        f(&conn)
     }
+
+    pub(super) fn with_tx<T, E: SqliteErr>(
+        &self,
+        f: impl FnOnce(&Transaction<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| E::sqlite_err("sqlite mutex poisoned".to_owned()))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| E::sqlite_err(format!("sqlite tx begin: {e}")))?;
+        let out = f(&tx)?;
+        tx.commit()
+            .map_err(|e| E::sqlite_err(format!("sqlite tx commit: {e}")))?;
+        Ok(out)
+    }
+}
+
+pub(super) trait SqliteErr {
+    fn sqlite_err(msg: String) -> Self;
+}
+
+impl SqliteErr for String {
+    fn sqlite_err(msg: String) -> Self {
+        msg
+    }
+}
+
+impl SqliteErr for StoreError {
+    fn sqlite_err(msg: String) -> Self {
+        Self::Internal(msg)
+    }
+}
+
+pub(super) fn row_exists<P: rusqlite::Params>(
+    conn: &Connection,
+    sql: &str,
+    params: P,
+) -> Result<bool, rusqlite::Error> {
+    conn.query_row(sql, params, |r| r.get::<_, i64>(0))
+        .optional()
+        .map(|opt| opt.is_some())
 }
 
 pub(super) fn default_title_for_id(board_id: &str) -> &str {
@@ -168,13 +220,11 @@ pub(super) fn parse_tags_json(raw: &str) -> Vec<String> {
 }
 
 pub(super) fn board_exists_tx(tx: &Transaction<'_>, board_id: &str) -> Result<bool, StoreError> {
-    tx.query_row(
+    row_exists(
+        tx,
         "SELECT 1 FROM boards WHERE board_id = ?1",
         params![board_id],
-        |r| r.get::<_, i64>(0),
     )
-    .optional()
-    .map(|opt| opt.is_some())
     .map_err(|e| StoreError::Internal(format!("sqlite check board: {e}")))
 }
 
@@ -182,12 +232,10 @@ pub(super) fn is_board_deleted_tx(
     tx: &Transaction<'_>,
     board_id: &str,
 ) -> Result<bool, StoreError> {
-    tx.query_row(
+    row_exists(
+        tx,
         "SELECT 1 FROM deleted_boards WHERE board_id = ?1",
         params![board_id],
-        |r| r.get::<_, i64>(0),
     )
-    .optional()
-    .map(|opt| opt.is_some())
     .map_err(|e| StoreError::Internal(format!("sqlite check deleted board: {e}")))
 }

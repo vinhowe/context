@@ -1,7 +1,14 @@
 import Foundation
 
+enum ContextIconPathOp: Hashable, Sendable {
+  case m(Double, Double)
+  case l(Double, Double)
+  case c(Double, Double, Double, Double, Double, Double)
+  case z
+}
+
 struct ContextIconStroke: Hashable, Sendable {
-  let d: String
+  let ops: [ContextIconPathOp]
   let tier: Int
 }
 
@@ -13,7 +20,7 @@ struct ContextIconDot: Hashable, Sendable {
 }
 
 struct ContextIconRibbon: Hashable, Sendable {
-  let d: String
+  let ops: [ContextIconPathOp]
   let x1: Double
   let y1: Double
   let x2: Double
@@ -42,17 +49,11 @@ struct ContextIconDef: Hashable, Sendable {
 }
 
 enum ContextIconRegistry {
-  static let allIcons: [ContextIconName: ContextIconDef] = {
-    var combined: [ContextIconName: ContextIconDef] = [:]
-    combined.reserveCapacity(coreIcons.count + canvasIcons.count + statusIcons.count + workspaceIcons.count)
-    for (k, v) in coreIcons { combined[k] = v }
-    for (k, v) in canvasIcons { combined[k] = v }
-    for (k, v) in statusIcons { combined[k] = v }
-    for (k, v) in workspaceIcons { combined[k] = v }
-    return combined
-  }()
-
   static func definition(for name: ContextIconName) -> ContextIconDef {
-    allIcons[name] ?? ContextIconDef(gain: 1.28)
+    coreIcon(for: name)
+      ?? canvasIcon(for: name)
+      ?? statusIcon(for: name)
+      ?? workspaceIcon(for: name)
+      ?? ContextIconDef(gain: 1.28)
   }
 }
