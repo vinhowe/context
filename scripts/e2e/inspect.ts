@@ -10,7 +10,6 @@ import {
   type InspectSelection,
   parseViewportInspection,
 } from "./inspect-parse.ts";
-import type { CdpSession } from "./types.ts";
 
 export {
   type CanvasViewportInspection,
@@ -23,7 +22,9 @@ export {
   parseViewportInspection,
 } from "./inspect-parse.ts";
 
-export type InspectCdp = Pick<CdpSession, "evalJson">;
+export interface InspectCdp {
+  evalJson: <T>(expression: string) => Promise<T>;
+}
 
 export interface CardRunReport {
   cardCount: number;
@@ -214,4 +215,9 @@ export async function assertZeroRetiredDom(cdp: InspectCdp): Promise<void> {
   if (count > 0) {
     throw new Error(`Expected 0 retired resting DOM nodes, found ${count}`);
   }
+}
+
+export async function checkCardRunsNoOverlap(cdp: InspectCdp): Promise<CardRunReport & { hasScaleTransform: boolean }> {
+  await assertZeroRetiredDom(cdp);
+  return { ...analyzeCardRuns(await queryInspectCards(cdp)), hasScaleTransform: false };
 }

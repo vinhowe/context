@@ -1,4 +1,4 @@
-import { inflateSync } from "node:zlib";
+import { PNG } from "pngjs";
 
 export interface DecodedPng {
   width: number;
@@ -16,127 +16,10 @@ export interface PixelDiffMetrics {
   nonBgOverlapPct: number;
 }
 
-function paethPredictor(a: number, b: number, c: number): number {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  return pb <= pc ? b : c;
-}
-
-function reconstructByte(filter: number, raw: number, neighbors: [number, number, number]): number {
-  const [left, up, upLeft] = neighbors;
-  switch (filter) {
-    case 1:
-      return (raw + left) & 0xff;
-    case 2:
-      return (raw + up) & 0xff;
-    case 3:
-      return (raw + ((left + up) >> 1)) & 0xff;
-    case 4:
-      return (raw + paethPredictor(left, up, upLeft)) & 0xff;
-    default:
-      return raw;
-  }
-}
-
-function unfilterRow(filter: number, src: Uint8Array, prev: Uint8Array, bpp: number): Uint8Array {
-  const dst = new Uint8Array(src.length);
-  for (let i = 0; i < dst.length; i++) {
-    const left = i >= bpp ? (dst[i - bpp] ?? 0) : 0;
-    const up = prev[i] ?? 0;
-    const upLeft = i >= bpp ? (prev[i - bpp] ?? 0) : 0;
-    dst[i] = reconstructByte(filter, src[i] ?? 0, [left, up, upLeft]);
-  }
-  return dst;
-}
-
-function concatBytes(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
-  const out = new Uint8Array(total);
-  let cursor = 0;
-  for (const part of parts) {
-    out.set(part, cursor);
-    cursor += part.byteLength;
-  }
-  return out;
-}
-
-const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-
-function readChunkType(bytes: Uint8Array, off: number): string {
-  return String.fromCharCode(bytes[off] ?? 0, bytes[off + 1] ?? 0, bytes[off + 2] ?? 0, bytes[off + 3] ?? 0);
-}
-
-function parsePngChunks(bytes: Uint8Array): {
-  width: number;
-  height: number;
-  bitDepth: number;
-  colorType: number;
-  idat: Uint8Array;
-} {
-  if (bytes.byteLength < 8 || PNG_SIG.some((v, i) => bytes[i] !== v)) {
-    throw new Error("Invalid PNG signature");
-  }
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 6;
-  const idatParts: Uint8Array[] = [];
-  let off = 8;
-  while (off + 8 <= bytes.byteLength) {
-    const len = view.getUint32(off);
-    const kind = readChunkType(bytes, off + 4);
-    if (kind === "IHDR") {
-      width = view.getUint32(off + 8);
-      height = view.getUint32(off + 12);
-      bitDepth = bytes[off + 16] ?? 0;
-      colorType = bytes[off + 17] ?? 6;
-    } else if (kind === "IDAT") {
-      idatParts.push(bytes.subarray(off + 8, off + 8 + len));
-    } else if (kind === "IEND") {
-      break;
-    }
-    off += 12 + len;
-  }
-  return { width, height, bitDepth, colorType, idat: concatBytes(idatParts) };
-}
-
-function copyRowToRgba(curr: Uint8Array, rgba: Uint8Array, rowIndex: number, bpp: number): void {
-  const width = curr.length / bpp;
-  const dstBase = rowIndex * width * 4;
-  for (let x = 0; x < width; x++) {
-    const srcOff = x * bpp;
-    const dstOff = dstBase + x * 4;
-    rgba[dstOff] = curr[srcOff] ?? 0;
-    rgba[dstOff + 1] = curr[srcOff + 1] ?? 0;
-    rgba[dstOff + 2] = curr[srcOff + 2] ?? 0;
-    rgba[dstOff + 3] = bpp === 4 ? (curr[srcOff + 3] ?? 255) : 255;
-  }
-}
-
-/** Decode an 8-bit RGB (type 2) or RGBA (type 6) PNG buffer into raw RGBA8 bytes. */
+/** Decode a PNG buffer into raw RGBA8 bytes. */
 export function decodePngRgba(bytes: Uint8Array): DecodedPng {
-  const { width, height, bitDepth, colorType, idat } = parsePngChunks(bytes);
-  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
-  if (width <= 0 || height <= 0 || bitDepth !== 8 || bpp === 0) {
-    throw new Error(`Unsupported PNG (${width}x${height}, depth=${bitDepth}, colorType=${colorType})`);
-  }
-  const inflated = inflateSync(idat);
-  const stride = width * bpp;
-  const rgba = new Uint8Array(width * height * 4);
-  let prev: Uint8Array = new Uint8Array(stride);
-  for (let y = 0; y < height; y++) {
-    const rowOff = y * (stride + 1);
-    const filter = inflated[rowOff] ?? 0;
-    const raw = inflated.subarray(rowOff + 1, rowOff + 1 + stride);
-    const curr = unfilterRow(filter, raw, prev, bpp);
-    copyRowToRgba(curr, rgba, y, bpp);
-    prev = curr;
-  }
-  return { width, height, rgba };
+  const { width, height, data } = PNG.sync.read(Buffer.from(bytes));
+  return { width, height, rgba: new Uint8Array(data.buffer, data.byteOffset, data.byteLength) };
 }
 
 function rgbAt(rgba: Uint8Array, off: number): [number, number, number] {

@@ -8,10 +8,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
-import { clickMouse } from "./e2e/cdp-input.ts";
+import { type BrowserSession, launchBrowserSession, waitForCanvasBoot } from "./e2e/browser.ts";
 import { seedBoardNodes, startIsolatedStack } from "./e2e/harness.ts";
-import type { CdpSession } from "./e2e/types.ts";
 import { decodePngRgba } from "./lib/png-diff.ts";
 
 const VIEW_W = 960;
@@ -82,10 +80,10 @@ async function seedWidgetAndInk(serverUrl: string): Promise<void> {
   await seedBoardNodes(serverUrl, BOARD_ID, "HTML-in-Canvas E2E", nodes);
 }
 
-async function waitForDrawableIframe(cdp: CdpSession): Promise<Record<string, unknown>> {
+async function waitForDrawableIframe(session: BrowserSession): Promise<Record<string, unknown>> {
   let domCheck: Record<string, unknown> = {};
   for (let i = 0; i < 40; i++) {
-    domCheck = await cdp.evalJson<Record<string, unknown>>(`(() => {
+    domCheck = await session.evalJson<Record<string, unknown>>(`(() => {
       const c = document.querySelector("canvas");
       const ifr = c ? c.querySelector('iframe[data-canvas-html-widget="w-hic"]') : null;
       return {
@@ -103,8 +101,8 @@ async function waitForDrawableIframe(cdp: CdpSession): Promise<Record<string, un
   return domCheck;
 }
 
-async function verifyRestingPixels(cdp: CdpSession): Promise<{ greenPx: number[]; redPx: number[] }> {
-  const domCheck = await waitForDrawableIframe(cdp);
+async function verifyRestingPixels(session: BrowserSession): Promise<{ greenPx: number[]; redPx: number[] }> {
+  const domCheck = await waitForDrawableIframe(session);
   assert.equal(domCheck.contentAttr, "drawable", `Expected content=drawable, got ${JSON.stringify(domCheck)}`);
   assert.equal(domCheck.hasIframe, true, "Expected pooled scriptless iframe child inside <canvas>");
   assert.equal(domCheck.drawableAttr, true, "Expected drawable attribute on widget iframe");
@@ -113,8 +111,7 @@ async function verifyRestingPixels(cdp: CdpSession): Promise<{ greenPx: number[]
   assert.equal(domCheck.xssFlag, false, "Resting widget must NEVER execute script into parent");
 
   await delay(400);
-  const shotRes = await cdp.send("Page.captureScreenshot", { format: "png" });
-  const png = decodePngRgba(Buffer.from(String(shotRes.data), "base64"));
+  const png = decodePngRgba(await session.page.screenshot());
   const greenPx = sampleRgba(png, 220, 175);
   assert.ok(
     greenPx[1] > 140 && greenPx[1] > greenPx[0] + 60,
@@ -128,9 +125,9 @@ async function verifyRestingPixels(cdp: CdpSession): Promise<{ greenPx: number[]
   return { greenPx, redPx };
 }
 
-async function pollRasterSnapshotReady(cdp: CdpSession): Promise<Record<string, unknown> | null> {
+async function pollRasterSnapshotReady(session: BrowserSession): Promise<Record<string, unknown> | null> {
   for (let i = 0; i < 30; i++) {
-    const widget = await cdp.evalJson<Record<string, unknown> | null>(`(() => {
+    const widget = await session.evalJson<Record<string, unknown> | null>(`(() => {
       const insp = window.__canvasInspect ? window.__canvasInspect() : null;
       return insp && Array.isArray(insp.widgets) ? insp.widgets.find((w) => w.id === "w-hic") ?? null : null;
     })()`);
@@ -140,15 +137,15 @@ async function pollRasterSnapshotReady(cdp: CdpSession): Promise<Record<string, 
   return null;
 }
 
-async function verifyDeactivateRasterSnapshot(cdp: CdpSession): Promise<void> {
-  const pt = await cdp.evalJson<{ x: number; y: number }>(`(() => {
+async function verifyDeactivateRasterSnapshot(session: BrowserSession): Promise<void> {
+  const pt = await session.evalJson<{ x: number; y: number }>(`(() => {
     const c = document.querySelector("canvas");
     const r = c.getBoundingClientRect();
     return { x: r.left + 220, y: r.top + 175 };
   })()`);
-  for (const count of [1, 2]) await clickMouse(cdp, pt.x, pt.y, count);
+  await session.page.mouse.dblclick(pt.x, pt.y);
   await delay(450);
-  const activeState = await cdp.evalJson<{ hasSandbox: boolean; insp: unknown }>(`({
+  const activeState = await session.evalJson<{ hasSandbox: boolean; insp: unknown }>(`({
     hasSandbox: Boolean(document.querySelector('iframe[data-widget-sandbox="w-hic"]')),
     insp: window.__canvasInspect ? window.__canvasInspect().widgets : null,
   })`);
@@ -158,13 +155,13 @@ async function verifyDeactivateRasterSnapshot(cdp: CdpSession): Promise<void> {
     `Expected live sandbox iframe on dblclick: ${JSON.stringify(activeState)}`,
   );
 
-  await cdp.evalJson(`(() => {
+  await session.evalJson(`(() => {
     const btn = document.querySelector("[data-widget-done]");
     if (btn) btn.click();
     return Boolean(btn);
   })()`);
 
-  const widget = await pollRasterSnapshotReady(cdp);
+  const widget = await pollRasterSnapshotReady(session);
   assert.ok(widget, "Expected real raster PNG/WebP snapshot (hasSnapshot=true, status=snapshot) after deactivation");
 }
 
@@ -172,19 +169,19 @@ async function main(): Promise<void> {
   ensureHtmlInCanvasChromeEnv();
   const repoRoot = resolve(import.meta.dirname, "..");
   const stack = await startIsolatedStack(repoRoot);
-  let cdp: CdpSession | null = null;
+  let session: BrowserSession | null = null;
   try {
     await seedWidgetAndInk(stack.ownerUrl);
     const url = `${stack.webUrl}/?board=${encodeURIComponent(BOARD_ID)}`;
-    cdp = await launchChromeSession({ url, width: VIEW_W, height: VIEW_H, dark: false });
-    await waitForCanvasBoot(cdp, 15_000);
-    const { greenPx, redPx } = await verifyRestingPixels(cdp);
-    await verifyDeactivateRasterSnapshot(cdp);
+    session = await launchBrowserSession({ url, width: VIEW_W, height: VIEW_H, dpr: 1, dark: false });
+    await waitForCanvasBoot(session, 15_000);
+    const { greenPx, redPx } = await verifyRestingPixels(session);
+    await verifyDeactivateRasterSnapshot(session);
     console.log(
       `PASS verify-html-in-canvas: greenPx=rgba(${greenPx.join(",")}), redInkOverWidget=rgba(${redPx.join(",")}), rasterSnapshot=ok`,
     );
   } finally {
-    await cdp?.close();
+    await session?.close();
     await stack.stop();
   }
 }

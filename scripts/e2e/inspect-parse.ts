@@ -1,12 +1,39 @@
-import { asArray, asBoolean, asNumber, asRecord, asString, type RectBox } from "./types.ts";
-
-export interface InspectBox extends RectBox {
+export interface InspectBox {
   left: number;
   top: number;
   right: number;
   bottom: number;
   width: number;
   height: number;
+}
+
+function asRecord(v: unknown, label: string): Record<string, unknown> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) {
+    throw new Error(`Expected object for ${label}, got ${typeof v}`);
+  }
+  return v as Record<string, unknown>;
+}
+
+function asString(v: unknown, label: string): string {
+  if (typeof v !== "string") throw new Error(`Expected string for ${label}, got ${typeof v}`);
+  return v;
+}
+
+function asNumber(v: unknown, label: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    throw new Error(`Expected finite number for ${label}, got ${String(v)}`);
+  }
+  return v;
+}
+
+function asBoolean(v: unknown, label: string): boolean {
+  if (typeof v !== "boolean") throw new Error(`Expected boolean for ${label}, got ${typeof v}`);
+  return v;
+}
+
+function asArray(v: unknown, label: string): unknown[] {
+  if (!Array.isArray(v)) throw new Error(`Expected array for ${label}, got ${typeof v}`);
+  return v;
 }
 
 interface InspectPoint {

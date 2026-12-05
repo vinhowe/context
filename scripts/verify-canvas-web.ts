@@ -1,10 +1,9 @@
-import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession, waitForCanvasBoot, waitForSelector } from "./e2e/cdp.ts";
-import { checkCardRunsNoOverlap, clickMouse, pressKey } from "./e2e/cdp-input.ts";
+import { type BrowserSession, launchBrowserSession, waitForAttached, waitForCanvasBoot } from "./e2e/browser.ts";
 import { startIsolatedStack } from "./e2e/harness.ts";
 import {
+  checkCardRunsNoOverlap,
   type InspectCard,
   queryInspectCards,
   waitForInspect,
@@ -12,7 +11,6 @@ import {
   waitForInspectSection,
   waitForInspectSelectionBox,
 } from "./e2e/inspect.ts";
-import type { CdpSession } from "./e2e/types.ts";
 import { verifySlice3B } from "./verify-canvas-3b.ts";
 import { verifySlice3C } from "./verify-canvas-3c.ts";
 
@@ -30,145 +28,147 @@ interface OverlapReport {
 }
 
 async function waitForRestingCard(
-  cdp: CdpSession,
+  session: BrowserSession,
   pred: (c: InspectCard) => boolean = (c) => !c.isEditing,
   timeoutMs = 6000,
 ): Promise<InspectCard> {
-  const ins = await waitForInspect(cdp, (v) => v.cards.some(pred), "resting inspected card", timeoutMs);
+  const ins = await waitForInspect(session, (v) => v.cards.some(pred), "resting inspected card", timeoutMs);
   const match = ins.cards.find(pred);
   if (!match) throw new Error("Timed out waiting for resting inspected card");
   return match;
 }
 
-async function verifyLivePreviewAndOverlap(cdp: CdpSession): Promise<{
+async function verifyLivePreviewAndOverlap(session: BrowserSession): Promise<{
   liveMathWidgets: number;
   report: OverlapReport;
 }> {
-  const clicked = await cdp.evalJson<boolean>(
+  const { page } = session;
+  const clicked = await session.evalJson<boolean>(
     `(() => { const b = document.querySelector('[data-tool-button="card"]'); b?.click(); return Boolean(b); })()`,
   );
   if (!clicked) throw new Error("Card tool button not found");
   await delay(100);
-  await clickMouse(cdp, 480, 320);
-  await waitForSelector(cdp, "[data-card-editor] .cm-content", 6000);
+  await page.mouse.click(480, 320);
+  await waitForAttached(page, "[data-card-editor] .cm-content", 6000);
 
-  await pressKey(cdp, "a", "KeyA", { modifiers: 2 });
-  await cdp.send("Input.insertText", { text: SAMPLE_CARD });
-  await pressKey(cdp, "ArrowUp", "ArrowUp", { keyUp: false });
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText(SAMPLE_CARD);
+  await page.keyboard.press("ArrowUp");
   await delay(250);
 
-  const liveMathWidgets = await cdp.evalJson<number>(`document.querySelectorAll("[data-live-math]").length`);
+  const liveMathWidgets = await session.evalJson<number>(`document.querySelectorAll("[data-live-math]").length`);
   if (liveMathWidgets < 1) {
     throw new Error(`Expected Obsidian Live Preview math widgets while editing, got ${liveMathWidgets}`);
   }
 
-  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
-  await waitForRestingCard(cdp);
+  await page.keyboard.press("Escape");
+  await waitForRestingCard(session);
   await delay(300);
 
-  const report = await checkCardRunsNoOverlap(cdp);
+  const report = await checkCardRunsNoOverlap(session);
   if (report.hasScaleTransform)
     throw new Error("CardLayer must not use CSS scale() transform (causes zoom pixelation)");
   if (report.overlaps.length > 0) throw new Error(`Detected glyph overlaps: ${report.overlaps.join(", ")}`);
   return { liveMathWidgets, report };
 }
 
-async function verifyVimModeFlow(cdp: CdpSession): Promise<string> {
+async function verifyVimModeFlow(session: BrowserSession): Promise<string> {
+  const { page } = session;
   // Toggle Vim mode via Command Palette (Ctrl+K -> "Toggle Vim Mode" -> Enter).
-  await pressKey(cdp, "k", "KeyK", { modifiers: 2 });
-  await waitForSelector(cdp, "input[placeholder]");
-  await cdp.send("Input.insertText", { text: "vim" });
+  await page.keyboard.press("Control+k");
+  await waitForAttached(page, "input[placeholder]");
+  await page.keyboard.insertText("vim");
   await delay(150);
-  await pressKey(cdp, "Enter", "Enter", { keyUp: false });
+  await page.keyboard.press("Enter");
   await delay(200);
 
-  const firstCard = (await queryInspectCards(cdp))[0];
+  const firstCard = (await queryInspectCards(session))[0];
   if (!firstCard) throw new Error("Missing card for Vim mode flow");
   const center = { x: firstCard.left + firstCard.width * 0.5, y: firstCard.top + firstCard.height * 0.5 };
-  await cdp.evalJson(
+  await session.evalJson(
     `document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: ${center.x}, clientY: ${center.y} }))`,
   );
-  await waitForSelector(cdp, "[data-vim-mode]");
+  await waitForAttached(page, "[data-vim-mode]");
 
-  const initialMode = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
+  const initialMode = await session.evalJson<string>(
+    `document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`,
+  );
   if (initialMode !== "normal") throw new Error(`Expected Vim normal mode on open, got ${initialMode}`);
 
   // Press 'i' to enter insert mode, Escape -> back to normal (card stays open!), Escape -> closes card.
-  await pressKey(cdp, "i", "KeyI", { text: "i" });
+  await page.keyboard.press("i");
   await delay(150);
-  const afterI = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
+  const afterI = await session.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
   if (afterI !== "insert") throw new Error(`Expected Vim insert mode after 'i', got ${afterI}`);
 
-  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
+  await page.keyboard.press("Escape");
   await delay(150);
-  const afterFirstEsc = await cdp.evalJson<string>(`document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`);
+  const afterFirstEsc = await session.evalJson<string>(
+    `document.querySelector("[data-vim-mode]")?.dataset.vimMode ?? ""`,
+  );
   if (afterFirstEsc !== "normal") throw new Error(`First Escape must drop to normal, got ${afterFirstEsc}`);
 
-  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
-  await waitForRestingCard(cdp);
+  await page.keyboard.press("Escape");
+  await waitForRestingCard(session);
   return `${initialMode}->${afterI}->${afterFirstEsc}->closed`;
 }
 
-async function verifySelectAndLooseText(cdp: CdpSession): Promise<{ handles: number; looseFont: string }> {
-  const firstCard = (await queryInspectCards(cdp))[0];
+async function verifySelectAndLooseText(session: BrowserSession): Promise<{ handles: number; looseFont: string }> {
+  const { page } = session;
+  const firstCard = (await queryInspectCards(session))[0];
   if (!firstCard) throw new Error("Missing card for selection flow");
   const center = { x: firstCard.left + firstCard.width * 0.5, y: firstCard.top + firstCard.height * 0.5 };
-  await clickMouse(cdp, center.x, center.y);
-  const sel = await waitForInspectSelectionBox(cdp);
+  await page.mouse.click(center.x, center.y);
+  const sel = await waitForInspectSelectionBox(session);
   const handles = sel.handles.length;
   if (handles !== 4) throw new Error(`Expected 4 corner resize handles, got ${handles}`);
 
-  await waitForSelector(cdp, '[data-selection-bar] [data-selection-action="delete"]');
+  await waitForAttached(page, '[data-selection-bar] [data-selection-action="delete"]');
 
-  await cdp.evalJson(
+  await session.evalJson(
     `document.querySelector("canvas").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: ${center.x}, clientY: ${center.y} }))`,
   );
-  await waitForSelector(cdp, '[data-canvas-context-menu] [data-context-action="edit.delete_selection"]');
-  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
+  await waitForAttached(page, '[data-canvas-context-menu] [data-context-action="edit.delete_selection"]');
+  await page.keyboard.press("Escape");
   await delay(100);
 
-  await pressKey(cdp, "t", "KeyT", { text: "t" });
+  await page.keyboard.press("t");
   await delay(100);
-  await clickMouse(cdp, 110, 180);
-  await waitForSelector(cdp, '[data-card-editor][data-card-chrome="loose"]');
-  await cdp.send("Input.insertText", { text: "Loose IBM Plex Mono" });
+  await page.mouse.click(110, 180);
+  await waitForAttached(page, '[data-card-editor][data-card-chrome="loose"]');
+  await page.keyboard.insertText("Loose IBM Plex Mono");
   await delay(120);
-  await cdp.evalJson(`document.querySelector('[data-font-choice="mono"]')?.click()`);
+  await session.evalJson(`document.querySelector('[data-font-choice="mono"]')?.click()`);
   await delay(120);
-  await pressKey(cdp, "Escape", "Escape", { keyUp: false });
-  const looseCard = await waitForRestingCard(cdp, (c) => !c.isEditing && c.chrome === "loose" && c.font === "mono");
+  await page.keyboard.press("Escape");
+  const looseCard = await waitForRestingCard(session, (c) => !c.isEditing && c.chrome === "loose" && c.font === "mono");
   await delay(200);
-  const looseFont = looseCard.font;
-  return { handles, looseFont };
+  return { handles, looseFont: looseCard.font };
 }
 
-async function runVerification(cdp: CdpSession): Promise<void> {
-  await cdp.send("Runtime.enable");
-  await cdp.send("Page.enable");
-  await waitForCanvasBoot(cdp);
+async function runVerification(session: BrowserSession): Promise<void> {
+  const { page } = session;
+  await waitForCanvasBoot(session);
   await delay(300);
 
-  const { liveMathWidgets, report } = await verifyLivePreviewAndOverlap(cdp);
-  const selectReport = await verifySelectAndLooseText(cdp);
-  const slice3b = await verifySlice3B(cdp);
-  const slice3c = await verifySlice3C(cdp);
-  const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-  if (typeof shot.data === "string") {
-    writeFileSync(SHOT_PATH, Buffer.from(shot.data, "base64"));
-  }
+  const { liveMathWidgets, report } = await verifyLivePreviewAndOverlap(session);
+  const selectReport = await verifySelectAndLooseText(session);
+  const slice3b = await verifySlice3B(session);
+  const slice3c = await verifySlice3C(session);
+  await page.screenshot({ path: SHOT_PATH });
 
-  const vimFlow = await verifyVimModeFlow(cdp);
+  const vimFlow = await verifyVimModeFlow(session);
 
-  await cdp.send("Page.reload");
-  await waitForInspectCards(cdp, 2, 8000);
-  await waitForInspectSection(cdp, "Architecture", 8000);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForInspectCards(session, 2, 8000);
+  await waitForInspectSection(session, "Architecture", 8000);
   await delay(500);
-  const afterReload = await checkCardRunsNoOverlap(cdp);
+  const afterReload = await checkCardRunsNoOverlap(session);
   if (afterReload.cardCount < 2 || afterReload.runCount < 6) {
     throw new Error(`Nodes did not persist after reload: ${JSON.stringify(afterReload)}`);
   }
-  if (cdp.errors.length > 0) {
-    throw new Error(`Browser errors detected:\n${cdp.errors.join("\n")}`);
+  if (session.errors.length > 0) {
+    throw new Error(`Browser errors detected:\n${session.errors.join("\n")}`);
   }
 
   console.log(
@@ -208,16 +208,16 @@ async function resolveTargetStack(): Promise<{ baseUrl: string; stop: () => Prom
 async function main(): Promise<void> {
   const { baseUrl, stop } = await resolveTargetStack();
   try {
-    const cdp = await launchChromeSession({
+    const session = await launchBrowserSession({
       url: `${baseUrl}/?board=${BOARD_ID}&guest=1`,
       width: 1024,
       height: 720,
       dark: true,
     });
     try {
-      await runVerification(cdp);
+      await runVerification(session);
     } finally {
-      await cdp.close();
+      await session.close();
     }
   } finally {
     await stop();

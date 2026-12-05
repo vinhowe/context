@@ -3,12 +3,10 @@
 // Starts an ephemeral Vite dev server on a free port when targeting `agents` or `canvas`,
 // renders in headless Chrome via playwright-core, and saves a crisp PNG for `pnpm issue done --attach`.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
-import { findPlaywrightChrome, isExecutableFile, WEBGPU_LAUNCH_ARGS } from "./e2e/chrome.ts";
+import { buildLaunchAttempts, launchBrowser, launchChromium, type BrowserLaunchAttempt } from "./e2e/browser.ts";
 import { freePort, stopChildProcess as stopChild } from "./e2e/harness.ts";
 import {
   COLLECT_CHROME_TARGETS_EXPR,
@@ -18,7 +16,7 @@ import {
   type ChromeTarget,
 } from "./shot-inspect.ts";
 
-export { stopChild };
+export { buildLaunchAttempts, launchBrowser, stopChild, type BrowserLaunchAttempt };
 
 interface ShotOptions {
   target: string;
@@ -34,25 +32,6 @@ interface ShotOptions {
   inspect: boolean;
   waitMs: number;
   colorScheme: "dark" | "light";
-}
-
-interface PwPage {
-  goto(url: string, opts?: { waitUntil?: string }): Promise<unknown>;
-  waitForTimeout(ms: number): Promise<void>;
-  keyboard: { press(key: string): Promise<void> };
-  mouse: { click(x: number, y: number): Promise<void> };
-  evaluate<T>(expr: string): Promise<T>;
-  screenshot(opts: { path: string }): Promise<unknown>;
-  locator(selector: string): { first(): { screenshot(opts: { path: string }): Promise<unknown> } };
-}
-
-interface PwBrowser {
-  newPage(opts: Record<string, unknown>): Promise<PwPage>;
-  close(): Promise<void>;
-}
-
-interface PwModule {
-  chromium: { launch(opts: { headless: boolean; executablePath?: string; args?: string[] }): Promise<PwBrowser> };
 }
 
 const USAGE = [
@@ -119,67 +98,6 @@ export function parseShotArgs(argv: readonly string[]): ShotOptions | null {
   return opts.target ? opts : null;
 }
 
-function resolvePlaywright(root: string): string {
-  const pnpmDir = join(root, "node_modules/.pnpm");
-  const entry = existsSync(pnpmDir)
-    ? readdirSync(pnpmDir).find((name) => name.startsWith("playwright-core@"))
-    : undefined;
-  if (!entry) throw new Error("playwright-core not found in node_modules/.pnpm");
-  return join(pnpmDir, entry, "node_modules/playwright-core/index.mjs");
-}
-
-export interface BrowserLaunchAttempt {
-  executablePath?: string;
-  extraArgs: string[];
-}
-
-function pushAttempt(
-  attempts: BrowserLaunchAttempt[],
-  seen: Set<string>,
-  exe: string | undefined,
-  sandbox: boolean,
-): void {
-  if (exe !== undefined) {
-    if (seen.has(exe) || !isExecutableFile(exe)) return;
-    seen.add(exe);
-  }
-  const base = exe ? { executablePath: exe } : {};
-  attempts.push({ ...base, extraArgs: [] });
-  if (sandbox) attempts.push({ ...base, extraArgs: ["--no-sandbox"] });
-}
-
-export function buildLaunchAttempts(
-  env: NodeJS.ProcessEnv = process.env,
-  cacheDir = env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), ".cache/ms-playwright"),
-): BrowserLaunchAttempt[] {
-  const attempts: BrowserLaunchAttempt[] = [];
-  const seen = new Set<string>();
-  if (env.CHROME_BIN) pushAttempt(attempts, seen, env.CHROME_BIN, true);
-  // Prefer Playwright's modern Chromium (supports corner-shape, text-box-trim, WebGPU)
-  // over potentially older system Chrome binaries, falling back to system installs last.
-  pushAttempt(attempts, seen, undefined, true);
-  for (const p of findPlaywrightChrome(cacheDir)) pushAttempt(attempts, seen, p, true);
-  for (const p of ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"])
-    pushAttempt(attempts, seen, p, false);
-  return attempts;
-}
-
-export async function launchBrowser(pw: PwModule, attempts: readonly BrowserLaunchAttempt[]): Promise<PwBrowser> {
-  const errors: string[] = [];
-  for (const attempt of attempts) {
-    try {
-      return await pw.chromium.launch({
-        headless: true,
-        args: [...WEBGPU_LAUNCH_ARGS, ...attempt.extraArgs],
-        ...(attempt.executablePath ? { executablePath: attempt.executablePath } : {}),
-      });
-    } catch (err) {
-      errors.push(err instanceof Error ? (err.message.split("\n")[0] ?? "launch failed") : String(err));
-    }
-  }
-  throw new Error(`Failed to launch Chromium:\n${errors.join("\n")}`);
-}
-
 const isChildRunning = (child: ChildProcess): boolean => child.exitCode === null && child.signalCode === null;
 
 async function waitForHttp(url: string, child: ChildProcess, timeoutMs = 20_000): Promise<void> {
@@ -233,8 +151,7 @@ export async function startTargetServer(
 async function capture(opts: ShotOptions, root: string): Promise<void> {
   const { url, child } = await startTargetServer(opts.target, root);
   try {
-    const pw = (await import(pathToFileURL(resolvePlaywright(root)).href)) as PwModule;
-    const browser = await launchBrowser(pw, buildLaunchAttempts());
+    const browser = await launchChromium();
     try {
       const page = await browser.newPage({
         viewport: { width: opts.width, height: opts.height },
@@ -257,7 +174,7 @@ async function capture(opts: ShotOptions, root: string): Promise<void> {
       else await page.screenshot({ path: opts.out });
       console.log(opts.out);
       if (opts.inspect && !opts.selector) {
-        const targets: ChromeTarget[] = await page.evaluate(COLLECT_CHROME_TARGETS_EXPR);
+        const targets = await page.evaluate<ChromeTarget[]>(COLLECT_CHROME_TARGETS_EXPR);
         const png = decodePng(readFileSync(opts.out));
         const reports = targets.map((t) => inspectPillInk(png, t, opts.dpr)).filter((r) => r !== null);
         console.log(formatInkReport(reports));
