@@ -66,7 +66,7 @@ def cmd_fingerprint_rust(repo_root: Path) -> int:
 
 def cmd_fingerprint_xcodegen(repo_root: Path) -> int:
     h = hashlib.sha256()
-    for cfg in ("apps/canvas-ipad/project.yml", "copy/catalog.toml"):
+    for cfg in ("apps/canvas-ipad/project.yml",):
         p = repo_root / cfg
         if p.is_file():
             h.update(cfg.encode("utf-8"))

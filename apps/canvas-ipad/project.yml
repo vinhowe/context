@@ -29,7 +29,7 @@ targets:
         buildPhase: resources
       - path: ../../assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf
         buildPhase: resources
-      - path: ../../copy/catalog.toml
+      - path: Resources/Catalog.json
         buildPhase: resources
       - path: ../canvas-web/src/lib/gpu/toolbar-icons-bezier.json
         buildPhase: resources

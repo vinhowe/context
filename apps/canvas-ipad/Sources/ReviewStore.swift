@@ -445,10 +445,11 @@ final class ReviewStore {
   // MARK: - Helpers
 
   private static func loadBundledCatalog() -> [String: CopyEntry] {
-    guard let url = Bundle.main.url(forResource: "catalog", withExtension: "toml"),
-      let raw = try? String(contentsOf: url, encoding: .utf8)
+    guard let url = Bundle.main.url(forResource: "Catalog", withExtension: "json"),
+      let data = try? Data(contentsOf: url),
+      let decoded = try? JSONDecoder().decode([String: CopyEntry].self, from: data)
     else { return [:] }
-    return CatalogTomlParser.parse(raw)
+    return decoded
   }
 
   private static func readLocalOps(from url: URL) -> [IssueOp] {

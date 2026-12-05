@@ -1,0 +1,1505 @@
+{
+  "action.bring_forward": {
+    "status": "approved",
+    "template": "Bring to Front"
+  },
+  "action.clear_selection": {
+    "status": "approved",
+    "template": "Clear Selection"
+  },
+  "action.command_palette": {
+    "status": "approved",
+    "template": "Command Palette"
+  },
+  "action.cycle_connector_caps": {
+    "status": "draft",
+    "template": "Cycle Connector Arrows"
+  },
+  "action.delete_selection": {
+    "status": "approved",
+    "template": "Delete Selected"
+  },
+  "action.duplicate_selection": {
+    "status": "approved",
+    "template": "Duplicate Selected"
+  },
+  "action.eraser_pixel": {
+    "status": "draft",
+    "template": "Pixel eraser"
+  },
+  "action.eraser_preset_1": {
+    "status": "draft",
+    "template": "Eraser Radius Preset 1"
+  },
+  "action.eraser_preset_2": {
+    "status": "draft",
+    "template": "Eraser Radius Preset 2"
+  },
+  "action.eraser_preset_3": {
+    "status": "draft",
+    "template": "Eraser Radius Preset 3"
+  },
+  "action.eraser_stroke": {
+    "status": "draft",
+    "template": "Stroke eraser"
+  },
+  "action.export_trace": {
+    "status": "draft",
+    "template": "Export Flight Trace"
+  },
+  "action.group_selection": {
+    "status": "approved",
+    "template": "Group Selection"
+  },
+  "action.insert_live_frame": {
+    "status": "draft",
+    "template": "New Live App Frame"
+  },
+  "action.insert_widget": {
+    "status": "draft",
+    "template": "New Widget"
+  },
+  "action.lock_aspect_ratio": {
+    "status": "draft",
+    "template": "Lock aspect ratio"
+  },
+  "action.lock_selection": {
+    "status": "draft",
+    "template": "Lock"
+  },
+  "action.pen_preset_1": {
+    "status": "draft",
+    "template": "Pen Size Preset 1"
+  },
+  "action.pen_preset_2": {
+    "status": "draft",
+    "template": "Pen Size Preset 2"
+  },
+  "action.pen_preset_3": {
+    "status": "draft",
+    "template": "Pen Size Preset 3"
+  },
+  "action.reason_locked": {
+    "status": "draft",
+    "template": "Selection is locked"
+  },
+  "action.reason_nothing_to_redo": {
+    "status": "approved",
+    "template": "Nothing to redo"
+  },
+  "action.reason_nothing_to_undo": {
+    "status": "approved",
+    "template": "Nothing to undo"
+  },
+  "action.reason_requires_draw_tool": {
+    "status": "draft",
+    "template": "Switch to Ink or Eraser"
+  },
+  "action.reason_requires_group": {
+    "status": "draft",
+    "template": "Select a group to ungroup"
+  },
+  "action.reason_requires_media": {
+    "status": "draft",
+    "template": "Select an image or PDF"
+  },
+  "action.reason_requires_multi_selection": {
+    "status": "draft",
+    "template": "Select two or more items to group"
+  },
+  "action.redo": {
+    "status": "approved",
+    "template": "Redo"
+  },
+  "action.select_all": {
+    "status": "approved",
+    "template": "Select All"
+  },
+  "action.send_backward": {
+    "status": "approved",
+    "template": "Send to Back"
+  },
+  "action.toggle_aspect_lock": {
+    "status": "draft",
+    "template": "Lock / Unlock Aspect Ratio"
+  },
+  "action.toggle_eraser_mode": {
+    "status": "draft",
+    "template": "Switch Eraser Mode"
+  },
+  "action.toggle_lock": {
+    "status": "draft",
+    "template": "Lock / Unlock"
+  },
+  "action.toggle_ui": {
+    "status": "approved",
+    "template": "Show/Hide UI"
+  },
+  "action.toggle_vim_mode": {
+    "status": "draft",
+    "template": "Vim mode"
+  },
+  "action.tool_card": {
+    "status": "draft",
+    "template": "Card Tool"
+  },
+  "action.tool_connector": {
+    "status": "draft",
+    "template": "Elbow Connector Tool"
+  },
+  "action.tool_eraser": {
+    "status": "approved",
+    "template": "Eraser Tool"
+  },
+  "action.tool_hand": {
+    "status": "approved",
+    "template": "Hand / Pan Tool"
+  },
+  "action.tool_ink": {
+    "status": "approved",
+    "template": "Ink Pen Tool"
+  },
+  "action.tool_lasso": {
+    "status": "approved",
+    "template": "Lasso Select Tool"
+  },
+  "action.tool_section": {
+    "status": "approved",
+    "template": "Section Tool"
+  },
+  "action.tool_select": {
+    "status": "approved",
+    "template": "Select Tool"
+  },
+  "action.tool_size_decrease": {
+    "status": "draft",
+    "template": "Decrease Pen / Eraser Size"
+  },
+  "action.tool_size_increase": {
+    "status": "draft",
+    "template": "Increase Pen / Eraser Size"
+  },
+  "action.tool_text": {
+    "status": "draft",
+    "template": "Loose Text Tool"
+  },
+  "action.undo": {
+    "status": "approved",
+    "template": "Undo"
+  },
+  "action.ungroup_selection": {
+    "status": "approved",
+    "template": "Ungroup Selection"
+  },
+  "action.unlock_all_media": {
+    "status": "draft",
+    "template": "Unlock All Media"
+  },
+  "action.unlock_aspect_ratio": {
+    "status": "draft",
+    "template": "Unlock aspect ratio"
+  },
+  "action.unlock_selection": {
+    "status": "draft",
+    "template": "Unlock"
+  },
+  "action.zoom_in": {
+    "status": "approved",
+    "template": "Zoom In"
+  },
+  "action.zoom_out": {
+    "status": "approved",
+    "template": "Zoom Out"
+  },
+  "action.zoom_reset": {
+    "status": "approved",
+    "template": "Zoom to 100%"
+  },
+  "agent.turn_committed": {
+    "status": "draft",
+    "template": "Agent updated board ({count})"
+  },
+  "agent.turn_undo_button": {
+    "status": "draft",
+    "template": "Undo"
+  },
+  "align.bottom": {
+    "status": "draft",
+    "template": "Align Bottom"
+  },
+  "align.center": {
+    "status": "draft",
+    "template": "Align Horizontal Centers"
+  },
+  "align.left": {
+    "status": "draft",
+    "template": "Align Left"
+  },
+  "align.middle": {
+    "status": "draft",
+    "template": "Align Vertical Centers"
+  },
+  "align.reason_requires_two": {
+    "status": "draft",
+    "template": "Select 2 or more items"
+  },
+  "align.right": {
+    "status": "draft",
+    "template": "Align Right"
+  },
+  "align.top": {
+    "status": "draft",
+    "template": "Align Top"
+  },
+  "app.title": {
+    "status": "draft",
+    "template": "Context"
+  },
+  "boards.all_view": {
+    "status": "draft",
+    "template": "All"
+  },
+  "boards.archive": {
+    "status": "draft",
+    "template": "Archive"
+  },
+  "boards.archived_badge": {
+    "status": "draft",
+    "template": "Archived"
+  },
+  "boards.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "boards.create_placeholder": {
+    "status": "draft",
+    "template": "Board title"
+  },
+  "boards.create_submit": {
+    "status": "draft",
+    "template": "Create"
+  },
+  "boards.current_badge": {
+    "status": "draft",
+    "template": "Current"
+  },
+  "boards.delete": {
+    "status": "draft",
+    "template": "Delete"
+  },
+  "boards.delete_confirm": {
+    "status": "draft",
+    "template": "Delete board “{title}”?"
+  },
+  "boards.delete_confirm_action": {
+    "status": "draft",
+    "template": "Confirm delete"
+  },
+  "boards.deleted_notice": {
+    "status": "draft",
+    "template": "Active board was deleted. Switched to {title}."
+  },
+  "boards.empty": {
+    "status": "draft",
+    "template": "No boards match"
+  },
+  "boards.filter_placeholder": {
+    "status": "draft",
+    "template": "Filter boards or tags..."
+  },
+  "boards.move_to_folder": {
+    "status": "draft",
+    "template": "Move to folder"
+  },
+  "boards.new_board": {
+    "status": "draft",
+    "template": "New board"
+  },
+  "boards.rename_placeholder": {
+    "status": "draft",
+    "template": "Rename board"
+  },
+  "boards.root_folder": {
+    "status": "draft",
+    "template": "Root (Unfiled)"
+  },
+  "boards.save": {
+    "status": "draft",
+    "template": "Save"
+  },
+  "boards.show_archived": {
+    "status": "draft",
+    "template": "Show archived"
+  },
+  "boards.switcher_button": {
+    "status": "draft",
+    "template": "Boards"
+  },
+  "boards.switcher_subtitle": {
+    "status": "draft",
+    "template": "Switch boards, organize folders, and manage tags"
+  },
+  "boards.switcher_title": {
+    "status": "draft",
+    "template": "Boards"
+  },
+  "boards.tags_placeholder": {
+    "status": "draft",
+    "template": "Tags (comma separated)"
+  },
+  "boards.unarchive": {
+    "status": "draft",
+    "template": "Unarchive"
+  },
+  "boards.unfiled_section": {
+    "status": "draft",
+    "template": "Unfiled"
+  },
+  "browser.auth.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "browser.auth.default_realm": {
+    "status": "draft",
+    "template": "HTTP authentication required"
+  },
+  "browser.auth.password": {
+    "status": "draft",
+    "template": "Password"
+  },
+  "browser.auth.submit": {
+    "status": "draft",
+    "template": "Sign in"
+  },
+  "browser.auth.title": {
+    "status": "draft",
+    "template": "Sign in to {host}"
+  },
+  "browser.auth.username": {
+    "status": "draft",
+    "template": "Username"
+  },
+  "browser.devtools.resize": {
+    "status": "draft",
+    "template": "Resize developer tools"
+  },
+  "browser.downloads.cancel": {
+    "status": "draft",
+    "template": "Cancel download"
+  },
+  "browser.downloads.clear_finished": {
+    "status": "draft",
+    "template": "Clear finished"
+  },
+  "browser.downloads.close": {
+    "status": "draft",
+    "template": "Close downloads"
+  },
+  "browser.downloads.empty": {
+    "status": "draft",
+    "template": "No downloads yet."
+  },
+  "browser.downloads.open": {
+    "status": "draft",
+    "template": "Open"
+  },
+  "browser.downloads.pause": {
+    "status": "draft",
+    "template": "Pause download"
+  },
+  "browser.downloads.resume": {
+    "status": "draft",
+    "template": "Resume download"
+  },
+  "browser.downloads.reveal": {
+    "status": "draft",
+    "template": "Reveal in Finder"
+  },
+  "browser.downloads.status": {
+    "status": "draft",
+    "variants": {
+      "progressing": "Downloading",
+      "paused": "Paused",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "interrupted": "Interrupted"
+    }
+  },
+  "browser.downloads.title": {
+    "status": "draft",
+    "template": "Downloads"
+  },
+  "browser.extensions.chromium_version": {
+    "status": "draft",
+    "template": "Chromium {version}"
+  },
+  "browser.extensions.copied": {
+    "status": "draft",
+    "template": "Copied"
+  },
+  "browser.extensions.copy_id": {
+    "status": "draft",
+    "template": "Copy extension ID"
+  },
+  "browser.extensions.disabled": {
+    "status": "draft",
+    "template": "Disabled"
+  },
+  "browser.extensions.dismiss": {
+    "status": "draft",
+    "template": "Dismiss"
+  },
+  "browser.extensions.empty_body": {
+    "status": "draft",
+    "template": "Load an unpacked folder containing manifest.json, or install from the Chrome Web Store."
+  },
+  "browser.extensions.empty_title": {
+    "status": "draft",
+    "template": "No extensions loaded"
+  },
+  "browser.extensions.enabled": {
+    "status": "draft",
+    "template": "Enabled"
+  },
+  "browser.extensions.error_count": {
+    "status": "draft",
+    "template": "{count} err"
+  },
+  "browser.extensions.finder": {
+    "status": "draft",
+    "template": "Finder"
+  },
+  "browser.extensions.inspect_popup": {
+    "status": "draft",
+    "template": "Inspect popup"
+  },
+  "browser.extensions.inspect_sw": {
+    "status": "draft",
+    "template": "Inspect service worker"
+  },
+  "browser.extensions.inspect_sw_short": {
+    "status": "draft",
+    "template": "Inspect SW"
+  },
+  "browser.extensions.install": {
+    "status": "draft",
+    "template": "Install"
+  },
+  "browser.extensions.install_label": {
+    "status": "draft",
+    "template": "Web Store URL or extension ID"
+  },
+  "browser.extensions.install_placeholder": {
+    "status": "draft",
+    "template": "Install by Web Store URL or extension ID"
+  },
+  "browser.extensions.installed_count": {
+    "status": "draft",
+    "template": "{count} installed"
+  },
+  "browser.extensions.installing": {
+    "status": "draft",
+    "template": "Installing..."
+  },
+  "browser.extensions.label_id": {
+    "status": "draft",
+    "template": "ID"
+  },
+  "browser.extensions.label_path": {
+    "status": "draft",
+    "template": "Path"
+  },
+  "browser.extensions.label_permissions": {
+    "status": "draft",
+    "template": "Permissions"
+  },
+  "browser.extensions.label_sw": {
+    "status": "draft",
+    "template": "Service worker"
+  },
+  "browser.extensions.load_unpacked": {
+    "status": "draft",
+    "template": "Load unpacked"
+  },
+  "browser.extensions.logs_clear": {
+    "status": "draft",
+    "template": "Clear"
+  },
+  "browser.extensions.logs_empty": {
+    "status": "draft",
+    "template": "No console messages or errors recorded yet."
+  },
+  "browser.extensions.logs_filter": {
+    "status": "draft",
+    "variants": {
+      "all": "All",
+      "error": "Errors",
+      "warn": "Warnings",
+      "log": "Logs"
+    }
+  },
+  "browser.extensions.logs_scope_all": {
+    "status": "draft",
+    "template": "All extensions"
+  },
+  "browser.extensions.logs_scope_selected": {
+    "status": "draft",
+    "template": "Selected extension"
+  },
+  "browser.extensions.logs_source": {
+    "status": "draft",
+    "variants": {
+      "service-worker": "SW",
+      "popup": "Popup",
+      "load": "Load",
+      "page": "Page"
+    }
+  },
+  "browser.extensions.logs_title": {
+    "status": "draft",
+    "template": "Errors and console"
+  },
+  "browser.extensions.manifest_version": {
+    "status": "draft",
+    "template": "MV{version}"
+  },
+  "browser.extensions.options": {
+    "status": "draft",
+    "template": "Options"
+  },
+  "browser.extensions.reload": {
+    "status": "draft",
+    "template": "Reload"
+  },
+  "browser.extensions.remove": {
+    "status": "draft",
+    "template": "Remove extension"
+  },
+  "browser.extensions.source_store": {
+    "status": "draft",
+    "template": "Store"
+  },
+  "browser.extensions.source_unpacked": {
+    "status": "draft",
+    "template": "Unpacked"
+  },
+  "browser.extensions.start_sw": {
+    "status": "draft",
+    "template": "Start"
+  },
+  "browser.extensions.sw_status": {
+    "status": "draft",
+    "variants": {
+      "running": "Running",
+      "stopped": "Stopped",
+      "none": "None"
+    }
+  },
+  "browser.extensions.title": {
+    "status": "draft",
+    "template": "Extensions"
+  },
+  "browser.extensions.warning_count": {
+    "status": "draft",
+    "template": "{count} warn"
+  },
+  "browser.extensions.watch": {
+    "status": "draft",
+    "template": "Watch"
+  },
+  "browser.extensions.watching": {
+    "status": "draft",
+    "template": "Watching"
+  },
+  "browser.extensions.web_store": {
+    "status": "draft",
+    "template": "Web Store"
+  },
+  "browser.find.close": {
+    "status": "draft",
+    "template": "Close find bar"
+  },
+  "browser.find.next": {
+    "status": "draft",
+    "template": "Next match"
+  },
+  "browser.find.placeholder": {
+    "status": "draft",
+    "template": "Find in page"
+  },
+  "browser.find.previous": {
+    "status": "draft",
+    "template": "Previous match"
+  },
+  "browser.header.address_label": {
+    "status": "draft",
+    "template": "Address bar"
+  },
+  "browser.header.address_placeholder": {
+    "status": "draft",
+    "template": "Enter URL or search"
+  },
+  "browser.header.back": {
+    "status": "draft",
+    "template": "Back"
+  },
+  "browser.header.copied": {
+    "status": "draft",
+    "template": "Copied"
+  },
+  "browser.header.devtools": {
+    "status": "draft",
+    "template": "Developer tools"
+  },
+  "browser.header.downloads": {
+    "status": "draft",
+    "template": "Downloads"
+  },
+  "browser.header.extensions": {
+    "status": "draft",
+    "template": "Extensions"
+  },
+  "browser.header.find": {
+    "status": "draft",
+    "template": "Find in page"
+  },
+  "browser.header.forward": {
+    "status": "draft",
+    "template": "Forward"
+  },
+  "browser.header.reload": {
+    "status": "draft",
+    "template": "Reload"
+  },
+  "browser.header.reset_zoom": {
+    "status": "draft",
+    "template": "Reset zoom to 100%"
+  },
+  "browser.header.site_info": {
+    "status": "draft",
+    "template": "Site information and permissions"
+  },
+  "browser.header.stop": {
+    "status": "draft",
+    "template": "Stop loading"
+  },
+  "browser.permission.allow": {
+    "status": "draft",
+    "template": "Allow"
+  },
+  "browser.permission.block": {
+    "status": "draft",
+    "template": "Block"
+  },
+  "browser.permission.remember": {
+    "status": "draft",
+    "template": "Remember for this site"
+  },
+  "browser.permission.title": {
+    "status": "draft",
+    "template": "Permission request"
+  },
+  "browser.share.audio": {
+    "status": "draft",
+    "template": "Also share tab audio"
+  },
+  "browser.share.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "browser.share.confirm": {
+    "status": "draft",
+    "template": "Share"
+  },
+  "browser.share.empty_desktop": {
+    "status": "draft",
+    "template": "No sources found. Grant Screen Recording permission in macOS System Settings."
+  },
+  "browser.share.empty_tabs": {
+    "status": "draft",
+    "template": "No browser tabs available to share."
+  },
+  "browser.share.kind": {
+    "status": "draft",
+    "variants": {
+      "tab": "Browser tab",
+      "window": "Window",
+      "screen": "Entire screen"
+    }
+  },
+  "browser.share.title": {
+    "status": "draft",
+    "template": "Choose what to share"
+  },
+  "browser.share.untitled": {
+    "status": "draft",
+    "template": "Untitled"
+  },
+  "browser.sidebar.close_tab": {
+    "status": "draft",
+    "template": "Close tab"
+  },
+  "browser.sidebar.extensions": {
+    "status": "draft",
+    "template": "Extensions"
+  },
+  "browser.sidebar.mute_tab": {
+    "status": "draft",
+    "template": "Mute tab"
+  },
+  "browser.sidebar.new_tab": {
+    "status": "draft",
+    "template": "New browser tab"
+  },
+  "browser.sidebar.unmute_tab": {
+    "status": "draft",
+    "template": "Unmute tab"
+  },
+  "browser.sidebar.untitled_tab": {
+    "status": "draft",
+    "template": "New tab"
+  },
+  "browser.site_info.close": {
+    "status": "draft",
+    "template": "Close site information"
+  },
+  "browser.site_info.perm_allowed": {
+    "status": "draft",
+    "template": "Allowed"
+  },
+  "browser.site_info.perm_blocked": {
+    "status": "draft",
+    "template": "Blocked"
+  },
+  "browser.site_info.perm_reset": {
+    "status": "draft",
+    "template": "Reset permission to ask"
+  },
+  "browser.site_info.permission": {
+    "status": "draft",
+    "variants": {
+      "media": "Camera and microphone",
+      "display-capture": "Screen sharing",
+      "notifications": "Notifications",
+      "clipboard-read": "Clipboard read",
+      "clipboard-sanitized-write": "Clipboard write",
+      "window-management": "Window placement"
+    }
+  },
+  "browser.site_info.permissions_empty": {
+    "status": "draft",
+    "template": "No saved permissions for this site."
+  },
+  "browser.site_info.permissions_heading": {
+    "status": "draft",
+    "template": "Site permissions"
+  },
+  "browser.site_info.revoke_cert": {
+    "status": "draft",
+    "template": "Revoke certificate override"
+  },
+  "browser.site_info.security": {
+    "status": "draft",
+    "variants": {
+      "secure": "Connection is secure",
+      "cert-override": "Certificate error overridden",
+      "insecure": "Connection is not secure",
+      "internal": "Internal page"
+    }
+  },
+  "browser.site_info.title": {
+    "status": "draft",
+    "template": "Site information"
+  },
+  "browser.tab.crashed": {
+    "status": "draft",
+    "template": "This tab crashed unexpectedly."
+  },
+  "browser.tab.reload": {
+    "status": "draft",
+    "template": "Reload"
+  },
+  "browser.viewport.empty_title": {
+    "status": "draft",
+    "template": "No browser tab open"
+  },
+  "browser.viewport.open_tab": {
+    "status": "draft",
+    "template": "New browser tab"
+  },
+  "clipboard.copy": {
+    "status": "draft",
+    "template": "Copy"
+  },
+  "clipboard.cut": {
+    "status": "draft",
+    "template": "Cut"
+  },
+  "clipboard.paste": {
+    "status": "draft",
+    "template": "Paste"
+  },
+  "clipboard.reason_empty": {
+    "status": "draft",
+    "template": "Clipboard is empty"
+  },
+  "connector.add_label": {
+    "status": "draft",
+    "template": "Add label"
+  },
+  "connector.edit_label": {
+    "status": "draft",
+    "template": "Edit Connector Label"
+  },
+  "connector.label_placeholder": {
+    "status": "draft",
+    "template": "Label"
+  },
+  "dev.build.branch": {
+    "status": "draft",
+    "template": "Branch"
+  },
+  "dev.build.checking": {
+    "status": "draft",
+    "template": "Checking build ancestry..."
+  },
+  "dev.build.close_label": {
+    "status": "draft",
+    "template": "Close build details"
+  },
+  "dev.build.copied": {
+    "status": "draft",
+    "template": "Copied"
+  },
+  "dev.build.copy_sha": {
+    "status": "draft",
+    "template": "Copy full commit SHA"
+  },
+  "dev.build.dirty": {
+    "status": "draft",
+    "template": "Dirty"
+  },
+  "dev.build.included_heading": {
+    "status": "draft",
+    "template": "Included verify issues"
+  },
+  "dev.build.main": {
+    "status": "draft",
+    "template": "Main"
+  },
+  "dev.build.missing_one": {
+    "status": "draft",
+    "template": "{count} verify issue not in this build"
+  },
+  "dev.build.missing_other": {
+    "status": "draft",
+    "template": "{count} verify issues not in this build"
+  },
+  "dev.build.none_included": {
+    "status": "draft",
+    "template": "No pending verify issues in this build."
+  },
+  "dev.build.offline": {
+    "status": "draft",
+    "template": "Verify details unavailable offline."
+  },
+  "dev.build.restart": {
+    "status": "draft",
+    "template": "Restart"
+  },
+  "dev.build.restart_label": {
+    "status": "draft",
+    "template": "Restart to apply staged update"
+  },
+  "dev.build.restarting": {
+    "status": "draft",
+    "template": "Restarting..."
+  },
+  "dev.build.staged": {
+    "status": "draft",
+    "template": "Staged"
+  },
+  "dev.build.title": {
+    "status": "draft",
+    "template": "Build"
+  },
+  "dev.build.tracker": {
+    "status": "draft",
+    "template": "Tracker"
+  },
+  "dev.copy_review.approve_copy": {
+    "status": "draft",
+    "template": "Approve Copy"
+  },
+  "dev.copy_review.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "dev.copy_review.issue_note_placeholder": {
+    "status": "draft",
+    "template": "Optional bug or change note..."
+  },
+  "dev.copy_review.label_placeholder": {
+    "status": "draft",
+    "template": "Label text"
+  },
+  "dev.copy_review.pin_issue": {
+    "status": "draft",
+    "template": "Pin Issue"
+  },
+  "dev.copy_review.save_draft": {
+    "status": "draft",
+    "template": "Save Draft"
+  },
+  "distribute.horizontal": {
+    "status": "draft",
+    "template": "Distribute Horizontally"
+  },
+  "distribute.reason_requires_three": {
+    "status": "draft",
+    "template": "Select 3 or more items"
+  },
+  "distribute.vertical": {
+    "status": "draft",
+    "template": "Distribute Vertically"
+  },
+  "eraser.mode_pixel": {
+    "status": "approved",
+    "template": "Pixel"
+  },
+  "eraser.mode_stroke": {
+    "status": "approved",
+    "template": "Stroke"
+  },
+  "folders.create_placeholder": {
+    "status": "draft",
+    "template": "Folder name"
+  },
+  "folders.delete_confirm": {
+    "status": "draft",
+    "template": "Delete folder “{name}”?"
+  },
+  "folders.empty": {
+    "status": "draft",
+    "template": "No folders yet"
+  },
+  "folders.new_folder": {
+    "status": "draft",
+    "template": "New folder"
+  },
+  "folders.rename_placeholder": {
+    "status": "draft",
+    "template": "Rename folder"
+  },
+  "gpu.unsupported_body": {
+    "status": "draft",
+    "template": "This canvas requires a browser with WebGPU enabled (Chrome, Edge, Safari 26+, or Firefox)."
+  },
+  "gpu.unsupported_title": {
+    "status": "draft",
+    "template": "WebGPU required"
+  },
+  "guest.expired_body": {
+    "status": "draft",
+    "template": "This board link has expired. Ask the owner for a new link."
+  },
+  "guest.expired_title": {
+    "status": "draft",
+    "template": "Share link expired"
+  },
+  "guest.revoked_body": {
+    "status": "draft",
+    "template": "The board owner revoked access for this link."
+  },
+  "guest.revoked_title": {
+    "status": "draft",
+    "template": "Share access revoked"
+  },
+  "guest_mcp.button": {
+    "status": "draft",
+    "template": "Connect agent"
+  },
+  "guest_mcp.close": {
+    "status": "draft",
+    "template": "Close agent setup"
+  },
+  "guest_mcp.copied": {
+    "status": "draft",
+    "template": "Copied to clipboard"
+  },
+  "guest_mcp.copy_button": {
+    "status": "draft",
+    "template": "Copy instructions"
+  },
+  "guest_mcp.loading": {
+    "status": "draft",
+    "template": "Loading agent connection..."
+  },
+  "guest_mcp.subtitle": {
+    "status": "draft",
+    "template": "Copy setup instructions for your AI coding agent. Access stays scoped to this board."
+  },
+  "guest_mcp.tab_cli": {
+    "status": "draft",
+    "template": "Claude CLI"
+  },
+  "guest_mcp.tab_json": {
+    "status": "draft",
+    "template": "JSON"
+  },
+  "guest_mcp.tab_prompt": {
+    "status": "draft",
+    "template": "Prompt"
+  },
+  "guest_mcp.title": {
+    "status": "draft",
+    "template": "Connect an agent to this board"
+  },
+  "live_frame.desktop_only_snapshot": {
+    "status": "draft",
+    "template": "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."
+  },
+  "live_frame.offline_snapshot": {
+    "status": "draft",
+    "template": "Frame is offline, showing synced snapshot."
+  },
+  "live_frame.unreachable_snapshot": {
+    "status": "draft",
+    "template": "{reason}, showing synced snapshot. Start the server or edit the URL above."
+  },
+  "media.import_button": {
+    "status": "draft",
+    "template": "Import"
+  },
+  "media.import_failed": {
+    "status": "draft",
+    "template": "Could not import media. Please try again."
+  },
+  "media.import_files": {
+    "status": "draft",
+    "template": "Files"
+  },
+  "media.import_photos": {
+    "status": "draft",
+    "template": "Photos"
+  },
+  "media.import_too_large": {
+    "status": "draft",
+    "template": "File exceeds the 25 MB upload limit."
+  },
+  "media.import_unsupported": {
+    "status": "draft",
+    "template": "Unsupported file type. Choose PNG, JPEG, WebP, or PDF."
+  },
+  "media.pdf_range_body": {
+    "status": "draft",
+    "template": "This PDF has {count} pages. Choose a page range to import."
+  },
+  "media.pdf_range_cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "media.pdf_range_confirm": {
+    "status": "draft",
+    "template": "Import"
+  },
+  "media.pdf_range_invalid": {
+    "status": "draft",
+    "template": "Enter a valid page range between 1 and {count}"
+  },
+  "media.pdf_range_label": {
+    "status": "draft",
+    "template": "Page range"
+  },
+  "media.pdf_range_placeholder": {
+    "status": "draft",
+    "template": "e.g. 1-10 or 1-5, 8"
+  },
+  "media.pdf_range_title": {
+    "status": "draft",
+    "template": "Select PDF pages"
+  },
+  "ocr.handwriting_prefix": {
+    "status": "draft",
+    "template": "Handwriting"
+  },
+  "ocr.pending": {
+    "status": "draft",
+    "template": "Recognizing handwriting"
+  },
+  "palette.empty": {
+    "status": "approved",
+    "template": "No matching commands"
+  },
+  "palette.placeholder": {
+    "status": "approved",
+    "template": "Search commands..."
+  },
+  "presence.in_doc_heading": {
+    "status": "draft",
+    "template": "In this board"
+  },
+  "presence.kind_agent": {
+    "status": "draft",
+    "template": "Agent"
+  },
+  "presence.kind_desktop": {
+    "status": "draft",
+    "template": "Desktop"
+  },
+  "presence.kind_guest": {
+    "status": "draft",
+    "template": "Guest"
+  },
+  "presence.kind_ipad": {
+    "status": "draft",
+    "template": "iPad"
+  },
+  "presence.kind_web": {
+    "status": "draft",
+    "template": "Web"
+  },
+  "presence.more_peers": {
+    "status": "draft",
+    "template": "{count} more"
+  },
+  "search.board_badge": {
+    "status": "draft",
+    "template": "Board"
+  },
+  "search.empty": {
+    "status": "draft",
+    "template": "No matching actions, boards, or content."
+  },
+  "search.hit_badge": {
+    "status": "draft",
+    "template": "Content"
+  },
+  "search.placeholder": {
+    "status": "draft",
+    "template": "Search actions, boards, and content..."
+  },
+  "search.searching": {
+    "status": "draft",
+    "template": "Searching boards..."
+  },
+  "search.section_actions": {
+    "status": "draft",
+    "template": "Actions"
+  },
+  "search.section_boards": {
+    "status": "draft",
+    "template": "Boards"
+  },
+  "search.section_content": {
+    "status": "draft",
+    "template": "Board content"
+  },
+  "share.active_links": {
+    "status": "approved",
+    "template": "Active links"
+  },
+  "share.agent_label": {
+    "status": "draft",
+    "template": "Agent access (MCP)"
+  },
+  "share.agent_off": {
+    "status": "draft",
+    "template": "Off"
+  },
+  "share.agent_on": {
+    "status": "draft",
+    "template": "Allow"
+  },
+  "share.agent_webpage_hint": {
+    "status": "draft",
+    "template": "Send this single link. Guests can open Connect agent on the board to copy setup instructions."
+  },
+  "share.badge_agent": {
+    "status": "draft",
+    "template": "MCP"
+  },
+  "share.copied": {
+    "status": "approved",
+    "template": "Link copied to clipboard"
+  },
+  "share.copied_mcp": {
+    "status": "draft",
+    "template": "MCP config copied to clipboard"
+  },
+  "share.copy": {
+    "status": "approved",
+    "template": "Copy"
+  },
+  "share.copy_mcp": {
+    "status": "draft",
+    "template": "Copy MCP config"
+  },
+  "share.create_copy": {
+    "status": "approved",
+    "template": "Create and copy link"
+  },
+  "share.creating": {
+    "status": "approved",
+    "template": "Creating..."
+  },
+  "share.nickname_label": {
+    "status": "draft",
+    "template": "Guest name (optional)"
+  },
+  "share.nickname_placeholder": {
+    "status": "draft",
+    "template": "Optional label, e.g. Alex"
+  },
+  "share.no_links": {
+    "status": "draft",
+    "template": "No active share links for this board."
+  },
+  "share.not_configured": {
+    "status": "draft",
+    "template": "Share links require CANVAS_SHARE_SIGNING_KEY on the local server."
+  },
+  "share.revoke": {
+    "status": "approved",
+    "template": "Revoke"
+  },
+  "share.revoke_all": {
+    "status": "approved",
+    "template": "Revoke all"
+  },
+  "share.role_edit": {
+    "status": "approved",
+    "template": "Can edit"
+  },
+  "share.role_label": {
+    "status": "approved",
+    "template": "Access"
+  },
+  "share.role_view": {
+    "status": "approved",
+    "template": "Can view"
+  },
+  "share.subtitle": {
+    "status": "draft",
+    "template": "Create an expiring link with access scoped to this board."
+  },
+  "share.title": {
+    "status": "approved",
+    "template": "Share board"
+  },
+  "share.ttl_label": {
+    "status": "approved",
+    "template": "Expires after"
+  },
+  "share.untitled": {
+    "status": "draft",
+    "template": "Unnamed guest"
+  },
+  "status.renderer": {
+    "status": "draft",
+    "variants": {
+      "webgpu": "WebGPU",
+      "fallback": "Canvas 2D",
+      "booting": "Starting renderer..."
+    }
+  },
+  "status.sync": {
+    "status": "draft",
+    "variants": {
+      "idle": "Rust WASM",
+      "online": "Synced",
+      "syncing": "Syncing {pending} changes...",
+      "offline": "Offline, queued locally",
+      "error": "Sync paused"
+    }
+  },
+  "status.vim_mode": {
+    "status": "draft",
+    "variants": {
+      "normal": "Normal",
+      "insert": "Insert",
+      "replace": "Replace",
+      "visual": "Visual",
+      "visual-line": "Visual Line",
+      "visual-block": "Visual Block"
+    }
+  },
+  "text_size.custom_label": {
+    "status": "approved",
+    "template": "Custom"
+  },
+  "text_size.preset_lg": {
+    "status": "approved",
+    "template": "Large"
+  },
+  "text_size.preset_md": {
+    "status": "approved",
+    "template": "Medium"
+  },
+  "text_size.preset_sm": {
+    "status": "approved",
+    "template": "Small"
+  },
+  "text_size.preset_xl": {
+    "status": "approved",
+    "template": "Extra large"
+  },
+  "text_size.presets_label": {
+    "status": "approved",
+    "template": "Text size"
+  },
+  "text_size.unit_pt": {
+    "status": "approved",
+    "template": "pt"
+  },
+  "text_sizing.auto_height": {
+    "status": "draft",
+    "template": "Auto height"
+  },
+  "text_sizing.auto_width": {
+    "status": "draft",
+    "template": "Auto width"
+  },
+  "text_sizing.fixed": {
+    "status": "draft",
+    "template": "Fixed size"
+  },
+  "toast.agent_turn_undone": {
+    "status": "draft",
+    "template": "Undid agent changes"
+  },
+  "toast.copied": {
+    "status": "draft",
+    "template": "Copied"
+  },
+  "toast.eraser_mode": {
+    "status": "draft",
+    "variants": {
+      "pixel": "Pixel eraser",
+      "stroke": "Stroke eraser"
+    }
+  },
+  "toast.trace_exported": {
+    "status": "draft",
+    "template": "Flight trace exported"
+  },
+  "toast.view_only": {
+    "status": "draft",
+    "template": "View-only board"
+  },
+  "toast.vim_mode": {
+    "status": "draft",
+    "variants": {
+      "on": "Vim mode on",
+      "off": "Vim mode off"
+    }
+  },
+  "tool.add_color": {
+    "status": "approved",
+    "template": "Add color"
+  },
+  "tool.eraser_radius": {
+    "status": "approved",
+    "template": "Eraser size"
+  },
+  "tool.pen_size": {
+    "status": "approved",
+    "template": "Pen size"
+  },
+  "toolbar.redo": {
+    "status": "approved",
+    "template": "Redo"
+  },
+  "toolbar.share": {
+    "status": "approved",
+    "template": "Share"
+  },
+  "toolbar.tool_card": {
+    "status": "draft",
+    "template": "Card"
+  },
+  "toolbar.tool_connector": {
+    "status": "approved",
+    "template": "Connect"
+  },
+  "toolbar.tool_eraser": {
+    "status": "approved",
+    "template": "Erase"
+  },
+  "toolbar.tool_hand": {
+    "status": "approved",
+    "template": "Hand"
+  },
+  "toolbar.tool_ink": {
+    "status": "approved",
+    "template": "Ink"
+  },
+  "toolbar.tool_lasso": {
+    "status": "approved",
+    "template": "Lasso"
+  },
+  "toolbar.tool_media": {
+    "status": "draft",
+    "template": "Media"
+  },
+  "toolbar.tool_plus": {
+    "status": "draft",
+    "template": "Add"
+  },
+  "toolbar.tool_section": {
+    "status": "approved",
+    "template": "Section"
+  },
+  "toolbar.tool_select": {
+    "status": "approved",
+    "template": "Select"
+  },
+  "toolbar.tool_text": {
+    "status": "approved",
+    "template": "Text"
+  },
+  "toolbar.tool_website": {
+    "status": "draft",
+    "template": "Website"
+  },
+  "toolbar.undo": {
+    "status": "approved",
+    "template": "Undo"
+  },
+  "toolbar.view_only": {
+    "status": "approved",
+    "template": "View only"
+  },
+  "toolbar.zoom_label": {
+    "status": "approved",
+    "template": "{percent}%"
+  },
+  "widget.done": {
+    "status": "draft",
+    "template": "Done"
+  },
+  "widget.empty_state": {
+    "status": "draft",
+    "template": "Double-click to interact"
+  },
+  "widget.error_crashed": {
+    "status": "draft",
+    "template": "Widget stopped responding"
+  },
+  "widget.error_invalid": {
+    "status": "draft",
+    "template": "Widget payload rejected"
+  },
+  "widget.error_timeout": {
+    "status": "draft",
+    "template": "Widget timed out"
+  },
+  "widget.fallback_title": {
+    "status": "draft",
+    "template": "Widget unavailable"
+  },
+  "widget.preview_badge": {
+    "status": "draft",
+    "template": "Widget"
+  }
+}

@@ -38,7 +38,7 @@ node "${REPO_ROOT}/scripts/export-ipad-icons.ts"
 node "${REPO_ROOT}/scripts/export-ipad-tokens.ts"
 
 echo "[build-ipad] Syncing crates + assets/fonts + vector NotoEmoji + 3D toolbar asset + AppIcon.icon + apps/canvas-ipad to ${MAC_HOST}:~/${REMOTE_DIR}..."
-ssh -o BatchMode=yes "${MAC_HOST}" "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/copy ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
+ssh -o BatchMode=yes "${MAC_HOST}" "mkdir -p ~/${REMOTE_DIR}/apps/canvas-server ~/${REMOTE_DIR}/apps/canvas-ipad ~/${REMOTE_DIR}/apps/canvas-web/src/lib/gpu ~/${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon ~/${REMOTE_DIR}/crates ~/${REMOTE_DIR}/assets/fonts ~/${REMOTE_DIR}/assets/fallback-fonts"
 
 rsync -az \
   "${REPO_ROOT}/apps/canvas-web/src/lib/gpu/toolbar-icons-bezier.json" \
@@ -47,10 +47,6 @@ rsync -az \
 rsync -az --delete \
   "${REPO_ROOT}/apps/sidebar/resources/AppIcon.icon/" \
   "${MAC_HOST}:${REMOTE_DIR}/apps/sidebar/resources/AppIcon.icon/"
-
-rsync -az \
-  "${REPO_ROOT}/copy/catalog.toml" \
-  "${MAC_HOST}:${REMOTE_DIR}/copy/catalog.toml"
 
 rsync -az --delete \
   "${REPO_ROOT}/assets/fonts/" \

@@ -90,7 +90,7 @@ struct IssueOp: Codable, Equatable, Sendable {
   var variants: [String: String]?
 }
 
-struct CopyEntry: Equatable, Sendable {
+struct CopyEntry: Decodable, Equatable, Sendable {
   var status: CopyStatus
   var template: String?
   var variants: [String: String]?
@@ -251,69 +251,5 @@ enum ReviewProjection {
       }
       issue.updatedAt = op.at
     }
-  }
-}
-
-/// Zero-dependency parser for `copy/catalog.toml` mirroring `packages/dev-review/src/toml.js`.
-enum CatalogTomlParser {
-  static func parse(_ raw: String) -> [String: CopyEntry] {
-    var catalog: [String: CopyEntry] = [:]
-    var currentId: String?
-    var inVariants = false
-
-    for rawLine in raw.components(separatedBy: .newlines) {
-      let line = rawLine.trimmingCharacters(in: .whitespaces)
-      if line.isEmpty || line.hasPrefix("#") { continue }
-
-      if line.hasPrefix("[entries.\"") && (line.hasSuffix("\".variants]") || line.hasSuffix(".variants\"]")) {
-        let start = line.index(line.startIndex, offsetBy: 10)
-        let end = line.index(line.endIndex, offsetBy: -11)
-        let id = String(line[start..<end])
-        currentId = id
-        inVariants = true
-        if catalog[id] == nil {
-          catalog[id] = CopyEntry(status: .draft, template: nil, variants: [:])
-        }
-        continue
-      }
-
-      if line.hasPrefix("[entries.\"") && line.hasSuffix("\"]") {
-        let start = line.index(line.startIndex, offsetBy: 10)
-        let end = line.index(line.endIndex, offsetBy: -2)
-        let id = String(line[start..<end])
-        currentId = id
-        inVariants = false
-        if catalog[id] == nil {
-          catalog[id] = CopyEntry(status: .draft, template: nil, variants: nil)
-        }
-        continue
-      }
-
-      guard let id = currentId, let eq = line.firstIndex(of: "=") else { continue }
-      let key = line[..<eq].trimmingCharacters(in: .whitespaces)
-      let rawVal = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-      let val = unescapeTomlString(rawVal)
-      var entry = catalog[id] ?? CopyEntry(status: .draft, template: nil, variants: nil)
-
-      if inVariants {
-        var variants = entry.variants ?? [:]
-        variants[key] = val
-        entry.variants = variants
-      } else if key == "status", let status = CopyStatus(rawValue: val) {
-        entry.status = status
-      } else if key == "template" {
-        entry.template = val
-      }
-      catalog[id] = entry
-    }
-    return catalog
-  }
-
-  private static func unescapeTomlString(_ raw: String) -> String {
-    guard raw.hasPrefix("\""), raw.hasSuffix("\""), raw.count >= 2,
-      let data = raw.data(using: .utf8),
-      let decoded = try? JSONDecoder().decode(String.self, from: data)
-    else { return raw }
-    return decoded
   }
 }
