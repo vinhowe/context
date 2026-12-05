@@ -1,17 +1,16 @@
 //! Doc-revision-cached widget snapshot URL validation, zero-copy `SharedStr`, texture-ID dedup,
 //! and deterministic `image_assets_epoch` hashing.
 
-use crate::pack_viewport::FxHasher;
-use canvas_schema::{BoardId, is_safe_widget_snapshot_url};
+use crate::pack_viewport::cache::{DocRevCache, FastMap, FastSet, Fnv1aHasher, fnv1a_str_js53};
+use canvas_schema::is_safe_widget_snapshot_url;
 use canvas_sync::BoardDoc;
-use core::hash::BuildHasherDefault;
+use core::hash::{Hash, Hasher};
 use core::ops::Deref;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Texture source classification for `DRAW_OP_IMAGE` descriptors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImageAssetKind {
     MediaImage,
@@ -56,9 +55,6 @@ impl ImageAssetDescriptor {
 
 const MAX_TEXTURE_ID: u32 = 0x007f_ffff;
 
-type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
-type FastSet<K> = HashSet<K, BuildHasherDefault<FxHasher>>;
-
 /// Reference-counted UTF-8 string with a precomputed 64-bit FNV-1a hash, serialized identically
 /// to `String`, avoiding per-frame copies and hashing of large base64 widget snapshot data URLs.
 #[derive(Debug, Clone)]
@@ -82,7 +78,7 @@ impl SharedStr {
 impl From<&str> for SharedStr {
     fn from(value: &str) -> Self {
         Self {
-            hash: fnv1a_str(value),
+            hash: fnv1a_str_js53(value),
             text: Arc::from(value),
         }
     }
@@ -132,59 +128,16 @@ impl<'de> Deserialize<'de> for SharedStr {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = String::deserialize(deserializer)?;
         Ok(Self {
-            hash: fnv1a_str(&s),
+            hash: fnv1a_str_js53(&s),
             text: Arc::from(s),
         })
     }
 }
 
-const fn kind_tag(kind: ImageAssetKind) -> u8 {
-    match kind {
-        ImageAssetKind::MediaImage => 1,
-        ImageAssetKind::MediaPdfPage => 2,
-        ImageAssetKind::WidgetSnapshot => 3,
-        ImageAssetKind::WidgetHtml => 4,
-    }
-}
-
-fn fnv1a_step(hash: &mut u64, bytes: &[u8]) {
-    for &b in bytes {
-        *hash ^= u64::from(b);
-        *hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-}
-
-fn fnv1a_opt_str(hash: &mut u64, val: Option<&str>) {
-    match val {
-        Some(s) => {
-            fnv1a_step(hash, &[1]);
-            fnv1a_step(hash, &(s.len() as u64).to_le_bytes());
-            fnv1a_step(hash, s.as_bytes());
-        }
-        None => fnv1a_step(hash, &[0]),
-    }
-}
-
-const MAX_JS_SAFE_HASH: u64 = 0x001f_ffff_ffff_ffff;
-
-/// Non-zero 53-bit-safe FNV-1a hash: lossless in both Rust/Swift `u64` and JavaScript `number`.
-pub(crate) fn fnv1a_str(s: &str) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    fnv1a_step(&mut h, &(s.len() as u64).to_le_bytes());
-    fnv1a_step(&mut h, s.as_bytes());
-    let folded = (h ^ (h >> 53)) & MAX_JS_SAFE_HASH;
-    if folded == 0 { 1 } else { folded }
-}
-
 /// Doc-revision-cached `(html_hash, has_snapshot)` lookup for `VisibleWidget` projection
 /// so 120Hz pan/zoom never clones or re-hashes large widget HTML or snapshot strings.
 #[derive(Debug, Default)]
-pub(crate) struct WidgetMetaCache {
-    synced_board: Option<BoardId>,
-    synced_rev: u64,
-    synced_len: usize,
-    entries: FastMap<String, (Option<u64>, bool)>,
-}
+pub(crate) struct WidgetMetaCache(DocRevCache<(Option<u64>, bool)>);
 
 impl WidgetMetaCache {
     pub(crate) fn resolve(
@@ -194,23 +147,13 @@ impl WidgetMetaCache {
         html: Option<&str>,
         snapshot_data_url: Option<&str>,
     ) -> (Option<u64>, bool) {
-        if self.synced_board.as_ref() != Some(&doc.id)
-            || self.synced_rev != doc.revision
-            || self.synced_len != doc.nodes.len()
-        {
-            self.entries.clear();
-            self.synced_board = Some(doc.id.clone());
-            self.synced_rev = doc.revision;
-            self.synced_len = doc.nodes.len();
-        }
-        if let Some(&cached) = self.entries.get(node_id) {
-            return cached;
-        }
-        let html_hash = html.and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_str(raw)));
-        let has_snapshot = snapshot_data_url.is_some_and(is_safe_raster_snapshot_url);
-        let entry = (html_hash, has_snapshot);
-        self.entries.insert(node_id.to_owned(), entry);
-        entry
+        self.0.sync_doc(doc);
+        self.0.get_or_insert_with(node_id, || {
+            let html_hash =
+                html.and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_str_js53(raw)));
+            let has_snapshot = snapshot_data_url.is_some_and(is_safe_raster_snapshot_url);
+            (html_hash, has_snapshot)
+        })
     }
 }
 
@@ -227,45 +170,12 @@ pub(crate) fn is_safe_raster_snapshot_url(url: &str) -> bool {
     is_raster && is_safe_widget_snapshot_url(url)
 }
 
-#[derive(Debug, Default)]
-struct WidgetSnapshotCache {
-    synced_board: Option<BoardId>,
-    synced_rev: u64,
-    synced_len: usize,
-    entries: FastMap<String, Option<SharedStr>>,
-}
-
-impl WidgetSnapshotCache {
-    fn sync_doc(&mut self, doc: &BoardDoc) {
-        if self.synced_board.as_ref() == Some(&doc.id)
-            && self.synced_rev == doc.revision
-            && self.synced_len == doc.nodes.len()
-        {
-            return;
-        }
-        self.entries.clear();
-        self.synced_board = Some(doc.id.clone());
-        self.synced_rev = doc.revision;
-        self.synced_len = doc.nodes.len();
-    }
-
-    fn resolve(&mut self, node_id: &str, raw_url: Option<&str>) -> Option<SharedStr> {
-        let url = raw_url?;
-        if let Some(cached) = self.entries.get(node_id) {
-            return cached.clone();
-        }
-        let resolved = is_safe_raster_snapshot_url(url).then(|| SharedStr::from(url));
-        self.entries.insert(node_id.to_owned(), resolved.clone());
-        resolved
-    }
-}
-
 /// Reusable per-frame descriptor deduplication state kept inside `FrameScratch` / `FrameBuffers`.
 #[derive(Debug, Default)]
 pub(crate) struct ImageAssetDedup {
     index_by_hash: FastMap<u64, usize>,
     used_texture_ids: FastSet<u32>,
-    snap_cache: WidgetSnapshotCache,
+    snap_cache: DocRevCache<Option<SharedStr>>,
 }
 
 impl ImageAssetDedup {
@@ -283,7 +193,10 @@ impl ImageAssetDedup {
         node_id: &str,
         raw_url: Option<&str>,
     ) -> Option<SharedStr> {
-        self.snap_cache.resolve(node_id, raw_url)
+        let url = raw_url?;
+        self.snap_cache.get_or_insert_with(node_id, || {
+            is_safe_raster_snapshot_url(url).then(|| SharedStr::from(url))
+        })
     }
 }
 
@@ -301,27 +214,18 @@ pub(super) struct AssetKeySpec<'a> {
 }
 
 fn hash_asset_key(spec: &AssetKeySpec<'_>) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    fnv1a_step(&mut h, &[kind_tag(spec.kind)]);
-    fnv1a_opt_str(&mut h, spec.node_id);
-    if let Some(sha) = spec.sha256 {
-        fnv1a_opt_str(&mut h, Some(sha));
-    } else if let Some(url) = &spec.data_url {
-        fnv1a_step(&mut h, &[2]);
-        fnv1a_step(&mut h, &url.hash64().to_le_bytes());
-    } else {
-        fnv1a_step(&mut h, &[0]);
-    }
-    match spec.page_index {
-        Some(p) => {
-            fnv1a_step(&mut h, &[1]);
-            fnv1a_step(&mut h, &p.to_le_bytes());
-        }
-        None => fnv1a_step(&mut h, &[0]),
-    }
-    fnv1a_step(&mut h, &spec.target_px_w.to_le_bytes());
-    fnv1a_step(&mut h, &spec.target_px_h.to_le_bytes());
-    h
+    let mut h = Fnv1aHasher::new();
+    (
+        spec.kind,
+        spec.node_id,
+        spec.sha256,
+        spec.data_url.as_ref().map(SharedStr::hash64),
+        spec.page_index,
+        spec.target_px_w,
+        spec.target_px_h,
+    )
+        .hash(&mut h);
+    h.finish()
 }
 
 fn descriptor_matches_spec(desc: &ImageAssetDescriptor, spec: &AssetKeySpec<'_>) -> bool {
@@ -405,29 +309,26 @@ pub(crate) fn finalize_image_assets_epoch(
         return;
     }
 
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    fnv1a_step(&mut h, &(image_assets.len() as u64).to_le_bytes());
+    let mut h = Fnv1aHasher::new();
+    image_assets.len().hash(&mut h);
     for desc in image_assets {
-        fnv1a_step(&mut h, &desc.texture_id.to_le_bytes());
-        fnv1a_step(&mut h, &[kind_tag(desc.kind)]);
-        fnv1a_opt_str(&mut h, desc.sha256.as_deref());
-        fnv1a_opt_str(&mut h, desc.mime.as_deref());
-        match desc.page_index {
-            Some(p) => {
-                fnv1a_step(&mut h, &[1]);
-                fnv1a_step(&mut h, &p.to_le_bytes());
-            }
-            None => fnv1a_step(&mut h, &[0]),
-        }
-        fnv1a_opt_str(&mut h, desc.node_id.as_deref());
-        let url_hash = desc.data_url.as_ref().map_or(0, SharedStr::hash64);
-        fnv1a_step(&mut h, &url_hash.to_le_bytes());
-        fnv1a_step(&mut h, &desc.world_width.to_bits().to_le_bytes());
-        fnv1a_step(&mut h, &desc.world_height.to_bits().to_le_bytes());
-        fnv1a_step(&mut h, &desc.target_px_w.to_le_bytes());
-        fnv1a_step(&mut h, &desc.target_px_h.to_le_bytes());
+        (
+            desc.texture_id,
+            desc.kind,
+            desc.sha256.as_deref(),
+            desc.mime.as_deref(),
+            desc.page_index,
+            desc.node_id.as_deref(),
+            desc.data_url.as_ref().map_or(0, SharedStr::hash64),
+            desc.world_width.to_bits(),
+            desc.world_height.to_bits(),
+            desc.target_px_w,
+            desc.target_px_h,
+        )
+            .hash(&mut h);
     }
-    let non_zero = if h == 0 { 1 } else { h };
+    let raw = h.finish();
+    let non_zero = if raw == 0 { 1 } else { raw };
     if non_zero != *last_hash || *epoch == 0 {
         *last_hash = non_zero;
         *epoch = epoch.saturating_add(1).max(1);

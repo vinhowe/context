@@ -1,70 +1,9 @@
+use super::cache::{BoundedLru, fnv1a_bytes};
 use crate::geometry::LayoutHook;
-use crate::slug::{CachedSlugGlyph, SlugGlyphKey};
 use canvas_layout::FontBlobMap;
 use canvas_schema::TextFont;
-use core::hash::{BuildHasherDefault, Hasher};
-use parley::fontique::Blob;
-use skrifa::{FontRef, MetadataProvider};
-use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
-
-#[derive(Default)]
-pub(crate) struct FxHasher(u64);
-
-impl Hasher for FxHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0.rotate_left(5) ^ u64::from(b)).wrapping_mul(0x517c_c1b7_2722_0a95);
-        }
-    }
-
-    fn write_u64(&mut self, i: u64) {
-        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-
-    fn write_u32(&mut self, i: u32) {
-        self.write_u64(u64::from(i));
-    }
-
-    fn write_usize(&mut self, i: usize) {
-        self.write_u64(i as u64);
-    }
-}
-
-type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
-
-/// Fast `FxHash`-backed per-`FrameScratch` mirror of `SlugGlyphCache` eliminating `BTreeMap` &
-/// `FontId::parse` overhead on warm pan/zoom frames.
-#[derive(Debug, Default)]
-pub(crate) struct FastGlyphCache {
-    last_font_gen: u64,
-    last_slug_epoch: u64,
-    pub(super) last_slug_len: usize,
-    pub(super) font_glyphs: FastMap<SlugGlyphKey, CachedSlugGlyph>,
-    pub(super) math_glyphs: FastMap<(u64, char), CachedSlugGlyph>,
-    pub(super) math_paths: FastMap<u64, CachedSlugGlyph>,
-}
-
-impl FastGlyphCache {
-    pub(super) fn sync(&mut self, font_gen: u64, slug_epoch: u64, slug_len: usize) {
-        if self.last_font_gen != font_gen
-            || self.last_slug_epoch != slug_epoch
-            || slug_len < self.last_slug_len
-        {
-            self.font_glyphs.clear();
-            self.math_glyphs.clear();
-            self.math_paths.clear();
-            self.last_font_gen = font_gen;
-            self.last_slug_epoch = slug_epoch;
-        }
-        self.last_slug_len = slug_len;
-    }
-}
 
 pub(super) const UNIT_SHAPE_PX: f64 = 16.0;
 const INLINE_CACHE_CAPACITY: usize = 256;
@@ -87,14 +26,13 @@ pub(super) struct CachedInlineLine {
     pub(super) glyphs: Vec<CanonicalGlyph>,
     pub(super) blobs: FontBlobMap,
     pub(super) needed_scripts: u32,
-    last_used: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum InlineRole {
-    SansMedium,
-    SansRegular,
-    MonoRegular,
+    SansMedium = 0,
+    SansRegular = 1,
+    MonoRegular = 2,
 }
 
 impl InlineRole {
@@ -107,7 +45,7 @@ impl InlineRole {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct InlineKey {
     text_hash: u64,
     role: InlineRole,
@@ -117,22 +55,16 @@ struct InlineKey {
 /// Canonical-size inline label LRU cache delegating cold shapes to the engine's `ParleyShaper`.
 pub(crate) struct InlineTextCache {
     last_font_gen: u64,
-    entries: FastMap<InlineKey, (String, Arc<CachedInlineLine>)>,
-    ellipsis_sans_med: Option<Arc<CachedInlineLine>>,
-    ellipsis_sans_reg: Option<Arc<CachedInlineLine>>,
-    ellipsis_mono_reg: Option<Arc<CachedInlineLine>>,
-    clock: u64,
+    entries: BoundedLru<InlineKey, (String, Arc<CachedInlineLine>)>,
+    ellipsis: [Option<Arc<CachedInlineLine>>; 3],
 }
 
 impl Default for InlineTextCache {
     fn default() -> Self {
         Self {
             last_font_gen: u64::MAX,
-            entries: FastMap::default(),
-            ellipsis_sans_med: None,
-            ellipsis_sans_reg: None,
-            ellipsis_mono_reg: None,
-            clock: 0,
+            entries: BoundedLru::new(INLINE_CACHE_CAPACITY),
+            ellipsis: [None, None, None],
         }
     }
 }
@@ -155,8 +87,7 @@ impl InlineTextCache {
             font_gen: self.last_font_gen,
         };
         self.entries
-            .get(&key)
-            .filter(|(cached, _)| cached == text)
+            .peek_if(&key, |(cached, _)| cached == text)
             .map(|(_, line)| line.width_per_px)
     }
 
@@ -166,9 +97,7 @@ impl InlineTextCache {
         }
         self.last_font_gen = font_gen;
         self.entries.clear();
-        self.ellipsis_sans_med = None;
-        self.ellipsis_sans_reg = None;
-        self.ellipsis_mono_reg = None;
+        self.ellipsis = [None, None, None];
     }
 
     pub(super) fn get_or_shape(
@@ -187,19 +116,10 @@ impl InlineTextCache {
             role,
             font_gen,
         };
-        self.clock = self.clock.saturating_add(1);
-        let tick = self.clock;
-        if let Some((cached_text, line)) = self.entries.get_mut(&key)
-            && cached_text == text
-        {
+        if let Some((_, line)) = self.entries.get_if(&key, |(cached, _)| cached == text) {
             return Some(Arc::clone(line));
         }
-        let mut shaped = shape_canonical(rt, text, role)?;
-        shaped.last_used = tick;
-        if !self.entries.contains_key(&key) && self.entries.len() >= INLINE_CACHE_CAPACITY {
-            self.evict_lru();
-        }
-        let arc = Arc::new(shaped);
+        let arc = Arc::new(shape_canonical(rt, text, role)?);
         self.entries
             .insert(key, (text.to_owned(), Arc::clone(&arc)));
         Some(arc)
@@ -212,32 +132,14 @@ impl InlineTextCache {
     ) -> Option<Arc<CachedInlineLine>> {
         let (rt, font_gen) = layout?;
         self.sync_font_gen(font_gen);
-        let slot = match role {
-            InlineRole::SansMedium => &self.ellipsis_sans_med,
-            InlineRole::SansRegular => &self.ellipsis_sans_reg,
-            InlineRole::MonoRegular => &self.ellipsis_mono_reg,
-        };
-        if let Some(hit) = slot {
+        if let Some(Some(hit)) = self.ellipsis.get(role as usize) {
             return Some(Arc::clone(hit));
         }
         let arc = Arc::new(shape_canonical(rt, "...", role)?);
-        match role {
-            InlineRole::SansMedium => self.ellipsis_sans_med = Some(Arc::clone(&arc)),
-            InlineRole::SansRegular => self.ellipsis_sans_reg = Some(Arc::clone(&arc)),
-            InlineRole::MonoRegular => self.ellipsis_mono_reg = Some(Arc::clone(&arc)),
+        if let Some(slot) = self.ellipsis.get_mut(role as usize) {
+            *slot = Some(Arc::clone(&arc));
         }
         Some(arc)
-    }
-
-    fn evict_lru(&mut self) {
-        let oldest = self
-            .entries
-            .iter()
-            .min_by_key(|(_, (_, v))| v.last_used)
-            .map(|(k, _)| k.clone());
-        if let Some(k) = oldest {
-            self.entries.remove(&k);
-        }
     }
 }
 
@@ -272,41 +174,5 @@ fn shape_canonical(
         glyphs,
         blobs,
         needed_scripts,
-        last_used: 0,
     })
-}
-
-/// Per-blob character-to-glyph-ID cache cleared on `font_generation` change.
-#[derive(Debug, Default)]
-pub(crate) struct FontCharmapCache {
-    last_font_gen: u64,
-    entries: FastMap<(u64, char), u32>,
-}
-
-impl FontCharmapCache {
-    pub(super) fn resolve(&mut self, blob: &Blob<u8>, ch: char, font_gen: u64) -> Option<u32> {
-        if self.last_font_gen != font_gen {
-            self.entries.clear();
-            self.last_font_gen = font_gen;
-        }
-        let key = (blob.id(), ch);
-        if let Some(&gid) = self.entries.get(&key) {
-            return (gid != 0).then_some(gid);
-        }
-        let gid = FontRef::from_index(blob.data(), 0)
-            .ok()
-            .and_then(|f| f.charmap().map(ch))
-            .map_or(0, skrifa::GlyphId::to_u32);
-        self.entries.insert(key, gid);
-        (gid != 0).then_some(gid)
-    }
-}
-
-pub(super) fn fnv1a_bytes(bytes: &[u8]) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325_u64;
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
-    h
 }

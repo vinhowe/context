@@ -1,3 +1,4 @@
+pub(crate) mod cache;
 mod cards;
 mod chrome;
 mod inline_cache;
@@ -10,7 +11,7 @@ mod widgets;
 use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::fonts::FontRegistry;
 use crate::frame::{
-    FrameScratch, ImageAssetDescriptor, pack_connector_route, pack_creating_connector,
+    ImageAssetDescriptor, SlugBuffers, pack_connector_route, pack_creating_connector,
     pack_ink_node, pack_remote_draft, pack_wet_slice, push_rect_op, safe_linear_srgb,
     surface_oklch,
 };
@@ -32,9 +33,7 @@ use std::sync::Arc;
 use text_emit::InlineDraw;
 use widgets::WidgetPayload;
 
-pub(crate) use inline_cache::{
-    FastGlyphCache, FontCharmapCache, FxHasher, InlineRole, InlineTextCache,
-};
+pub(crate) use inline_cache::{InlineRole, InlineTextCache};
 pub(crate) use text_emit::{InlineLabelSpec, emit_centered_inline_label};
 
 pub(crate) struct VisibleNode<'a> {
@@ -42,7 +41,8 @@ pub(crate) struct VisibleNode<'a> {
     pub card_layout: Option<(Arc<CardLayout>, Rect)>,
 }
 
-/// Mutable GPU buffer staging moved out of `FrameScratch` during `build`.
+/// Reusable per-frame GPU staging buffers & inline caches owned by `FrameScratch`.
+#[derive(Debug, Default)]
 pub(crate) struct FrameBuffers {
     pub rect_floats: Vec<f32>,
     pub ink_floats: Vec<f32>,
@@ -54,10 +54,22 @@ pub(crate) struct FrameBuffers {
     pub image_dedup: ImageAssetDedup,
     pub remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
     pub inline_cache: InlineTextCache,
-    pub charmap_cache: FontCharmapCache,
-    pub fast_glyph_cache: FastGlyphCache,
     pub ink_cache: InkTessCache,
     pub needed_fallback_scripts: u32,
+}
+
+impl FrameBuffers {
+    pub(crate) fn clear_per_frame(&mut self) {
+        self.rect_floats.clear();
+        self.ink_floats.clear();
+        self.draw_ops.clear();
+        self.overlay_draw_op_start = None;
+        self.glyph_floats.clear();
+        self.image_quad_floats.clear();
+        self.image_assets.clear();
+        self.image_dedup.clear();
+        self.needed_fallback_scripts = 0;
+    }
 }
 
 pub(crate) struct PackEnv<'a, T: TextCrdt> {
@@ -85,7 +97,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
 
 pub(super) struct ViewportPacker<'a, T: TextCrdt> {
     pub(super) env: &'a PackEnv<'a, T>,
-    pub(super) scratch: &'a mut FrameScratch,
+    pub(super) slug: &'a mut SlugBuffers,
     pub(super) slug_cache: &'a mut SlugGlyphCache,
     pub(super) bufs: &'a mut FrameBuffers,
     pub(super) isolated_passes: usize,
@@ -95,24 +107,18 @@ pub(super) struct ViewportPacker<'a, T: TextCrdt> {
 pub(crate) fn pack_viewport_frame<T: TextCrdt>(
     visible: &[VisibleNode<'_>],
     env: &PackEnv<'_, T>,
-    scratch: &mut FrameScratch,
+    slug: &mut SlugBuffers,
     slug_cache: &mut SlugGlyphCache,
     bufs: &mut FrameBuffers,
 ) {
-    bufs.fast_glyph_cache.sync(
-        env.fonts.generation(),
-        scratch.slug_epoch(),
-        slug_cache.len(),
-    );
     let mut packer = ViewportPacker {
         env,
-        scratch,
+        slug,
         slug_cache,
         bufs,
         isolated_passes: 0,
     };
     packer.pack_all(visible);
-    packer.bufs.fast_glyph_cache.last_slug_len = packer.slug_cache.len();
 }
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
@@ -249,7 +255,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                     (raw_bounds, rot),
                     (source, *is_locked),
                     self.env,
-                    (self.scratch, self.slug_cache, self.bufs),
+                    (self.slug, self.slug_cache, self.bufs),
                 );
             }
             NodeKind::Widget {

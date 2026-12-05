@@ -58,7 +58,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 .collect();
             let Some(inserted) = self
                 .slug_cache
-                .get_or_insert_path(self.scratch, path_hash, &cmds)
+                .get_or_insert_path(self.slug, path_hash, &cmds)
             else {
                 return;
             };

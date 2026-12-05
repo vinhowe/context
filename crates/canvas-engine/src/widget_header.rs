@@ -307,7 +307,7 @@ pub(crate) fn hit_visible_widget_header_part(
     world: Vec2,
 ) -> Option<(NodeId, WidgetHeaderPart)> {
     let zoom = engine.camera.zoom;
-    let inline_cache = Some(&engine.scratch.inline_cache);
+    let inline_cache = Some(&engine.scratch.bufs.inline_cache);
     for node in visible_unlocked_widgets_desc(engine) {
         let measured = cached_node_title_px(node, inline_cache);
         let Some(layout) =
@@ -335,7 +335,7 @@ pub(crate) fn hit_visible_widget_header_bridge(
     world: Vec2,
 ) -> Option<NodeId> {
     let zoom = engine.camera.zoom;
-    let inline_cache = Some(&engine.scratch.inline_cache);
+    let inline_cache = Some(&engine.scratch.bufs.inline_cache);
     for node in visible_unlocked_widgets_desc(engine) {
         let measured = cached_node_title_px(node, inline_cache);
         let Some(layout) =

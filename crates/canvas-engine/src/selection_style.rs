@@ -3,8 +3,8 @@ use crate::geometry::{descendants_of, effective_card_size};
 use crate::state::ToolState;
 use canvas_math::Oklch;
 use canvas_schema::{
-    CardChrome, CardStyle, Command, ConnectorCap, InkStroke, NodeId, NodeKind, TextAlign, TextFont,
-    TextSizing,
+    CardChrome, CardStyle, Command, ConnectorCap, InkStroke, Node, NodeId, NodeKind, TextAlign,
+    TextFont, TextSizing,
 };
 use canvas_sync::TextCrdt;
 use serde::{Serialize, Serializer};
@@ -54,26 +54,21 @@ impl<T: Serialize> Serialize for PropertyState<T> {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy)]
 enum PropertyFold<T> {
+    #[default]
     Empty,
     State(PropertyState<T>),
 }
 
 impl<T: Copy> PropertyFold<T> {
-    const fn new() -> Self {
-        Self::Empty
-    }
-
     fn push(&mut self, value: T, eq: impl FnOnce(T, T) -> bool) {
         match self {
             Self::Empty => *self = Self::State(PropertyState::Same(value)),
-            Self::State(PropertyState::Same(existing)) => {
-                if !eq(*existing, value) {
-                    *self = Self::State(PropertyState::Mixed);
-                }
+            Self::State(PropertyState::Same(existing)) if !eq(*existing, value) => {
+                *self = Self::State(PropertyState::Mixed);
             }
-            Self::State(PropertyState::Mixed) => {}
+            Self::State(_) => {}
         }
     }
 
@@ -151,9 +146,7 @@ pub struct ConnectorStyleView {
 #[must_use]
 pub(crate) fn selected_style_target_ids(engine: &CanvasEngine) -> BTreeSet<NodeId> {
     if let ToolState::EditingText { node_id, .. } = &engine.tool {
-        let mut single = BTreeSet::new();
-        single.insert(node_id.clone());
-        return single;
+        return BTreeSet::from([node_id.clone()]);
     }
     let mut ids = BTreeSet::new();
     for id in &engine.selection {
@@ -168,24 +161,81 @@ pub(crate) fn selected_style_target_ids(engine: &CanvasEngine) -> BTreeSet<NodeI
     ids
 }
 
-#[must_use]
-pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleView> {
-    let mut sizing = PropertyFold::new();
-    let mut align = PropertyFold::new();
-    let mut font = PropertyFold::new();
-    let mut base_font_size = PropertyFold::new();
+fn is_selection_style_active(engine: &CanvasEngine) -> bool {
+    !engine.selection.is_empty() && !matches!(engine.tool, ToolState::EditingText { .. })
+}
 
+fn fold_selected_nodes<A: Default>(
+    engine: &CanvasEngine,
+    mut step: impl FnMut(&mut A, &Node),
+) -> A {
+    let mut acc = A::default();
     for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && let NodeKind::Card { style, .. } = &node.kind
-        {
-            sizing.push_eq(style.sizing);
-            align.push_eq(style.align);
-            font.push_eq(style.font);
-            base_font_size.push(style.base_font_size, approx_eq_f64);
+        if let Some(node) = engine.sync.view_doc.nodes.get(&id) {
+            step(&mut acc, node);
         }
     }
+    acc
+}
 
+fn fold_active_property<T: Copy>(
+    engine: &CanvasEngine,
+    extract: impl Fn(&Node) -> Option<T>,
+    eq: impl Fn(T, T) -> bool,
+) -> Option<PropertyState<T>> {
+    if !is_selection_style_active(engine) {
+        return None;
+    }
+    fold_selected_nodes(engine, |fold: &mut PropertyFold<T>, node| {
+        if let Some(val) = extract(node) {
+            fold.push(val, &eq);
+        }
+    })
+    .finish()
+}
+
+/// Clone and mutate every matching targeted selection node atomically via `Command::UpdateNodes`.
+pub(crate) fn mutate_selected_nodes(
+    engine: &mut CanvasEngine,
+    mut pred: impl FnMut(&Node) -> bool,
+    mut mutate: impl FnMut(&CanvasEngine, &mut Node) -> bool,
+) {
+    let updated: Vec<Node> = selected_style_target_ids(engine)
+        .into_iter()
+        .filter_map(|id| engine.sync.view_doc.nodes.get(&id))
+        .filter(|existing| pred(existing))
+        .filter_map(|existing| {
+            let mut next = existing.clone();
+            mutate(engine, &mut next).then_some(next)
+        })
+        .collect();
+    if !updated.is_empty() {
+        let _ = engine.dispatch(&Command::UpdateNodes {
+            nodes: updated,
+            agent_turn: None,
+        });
+    }
+}
+
+#[must_use]
+pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleView> {
+    let (sizing, align, font, base_font_size) = fold_selected_nodes(
+        engine,
+        |(sizing, align, font, size): &mut (
+            PropertyFold<_>,
+            PropertyFold<_>,
+            PropertyFold<_>,
+            PropertyFold<_>,
+        ),
+         node| {
+            if let NodeKind::Card { style, .. } = &node.kind {
+                sizing.push_eq(style.sizing);
+                align.push_eq(style.align);
+                font.push_eq(style.font);
+                size.push(style.base_font_size, approx_eq_f64);
+            }
+        },
+    );
     Some(TextStyleView {
         sizing: sizing.finish()?,
         align: align.finish()?,
@@ -196,27 +246,25 @@ pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleVie
 
 #[must_use]
 pub fn selected_text_style(engine: &CanvasEngine) -> Option<TextStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    aggregate_text_style(engine)
+    is_selection_style_active(engine)
+        .then(|| aggregate_text_style(engine))
+        .flatten()
 }
 
 #[must_use]
 pub fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
+    if !is_selection_style_active(engine) {
         return None;
     }
-    let mut color = PropertyFold::new();
-    let mut base_width = PropertyFold::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && let NodeKind::Ink(stroke) = &node.kind
-        {
-            color.push(stroke.color, oklch_eq);
-            base_width.push(stroke.base_width, approx_eq_f32);
-        }
-    }
+    let (color, base_width) = fold_selected_nodes(
+        engine,
+        |(color, width): &mut (PropertyFold<_>, PropertyFold<_>), node| {
+            if let NodeKind::Ink(stroke) = &node.kind {
+                color.push(stroke.color, oklch_eq);
+                width.push(stroke.base_width, approx_eq_f32);
+            }
+        },
+    );
     Some(InkStyleView {
         color: color.finish()?,
         base_width: base_width.finish()?,
@@ -225,44 +273,43 @@ pub fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
 
 #[must_use]
 pub fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    let mut fill = PropertyFold::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && let NodeKind::Section { fill: f, .. } = &node.kind
-        {
-            fill.push(*f, oklch_eq);
-        }
-    }
-    Some(SectionStyleView {
-        fill: fill.finish()?,
-    })
+    let fill = fold_active_property(
+        engine,
+        |node| match &node.kind {
+            NodeKind::Section { fill, .. } => Some(*fill),
+            _ => None,
+        },
+        oklch_eq,
+    )?;
+    Some(SectionStyleView { fill })
 }
 
 #[must_use]
 pub(crate) fn aggregate_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
-    let mut color = PropertyFold::new();
-    let mut width = PropertyFold::new();
-    let mut start_cap = PropertyFold::new();
-    let mut end_cap = PropertyFold::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && let NodeKind::Connector {
+    let (color, width, start_cap, end_cap) = fold_selected_nodes(
+        engine,
+        |(color, width, start, end): &mut (
+            PropertyFold<_>,
+            PropertyFold<_>,
+            PropertyFold<_>,
+            PropertyFold<_>,
+        ),
+         node| {
+            if let NodeKind::Connector {
                 color: c,
                 width: w,
                 start_cap: sc,
                 end_cap: ec,
                 ..
             } = &node.kind
-        {
-            color.push(*c, oklch_eq);
-            width.push(*w, approx_eq_f32);
-            start_cap.push_eq(*sc);
-            end_cap.push_eq(*ec);
-        }
-    }
+            {
+                color.push(*c, oklch_eq);
+                width.push(*w, approx_eq_f32);
+                start.push_eq(*sc);
+                end.push_eq(*ec);
+            }
+        },
+    );
     Some(ConnectorStyleView {
         color: color.finish()?,
         width: width.finish()?,
@@ -273,56 +320,40 @@ pub(crate) fn aggregate_connector_style(engine: &CanvasEngine) -> Option<Connect
 
 #[must_use]
 pub fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    aggregate_connector_style(engine)
+    is_selection_style_active(engine)
+        .then(|| aggregate_connector_style(engine))
+        .flatten()
 }
 
 /// Aggregated lock state projected when the selection targets one or more `Media` nodes.
 #[must_use]
 pub fn selected_media_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    let mut locked = PropertyFold::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && let NodeKind::Media { is_locked, .. } = &node.kind
-        {
-            locked.push_eq(*is_locked);
-        }
-    }
-    locked.finish()
+    fold_active_property(
+        engine,
+        |node| match &node.kind {
+            NodeKind::Media { is_locked, .. } => Some(*is_locked),
+            _ => None,
+        },
+        |a, b| a == b,
+    )
 }
 
 /// Aggregated aspect-ratio lock state projected when the selection targets resizable unlocked nodes.
 #[must_use]
 pub fn selected_aspect_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
-    if engine.selection.is_empty() || matches!(engine.tool, ToolState::EditingText { .. }) {
-        return None;
-    }
-    let mut locked = PropertyFold::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
-            && !node.is_locked()
-            && node.supports_aspect_lock()
-        {
-            locked.push_eq(node.is_aspect_locked());
-        }
-    }
-    locked.finish()
+    fold_active_property(
+        engine,
+        |node| (!node.is_locked() && node.supports_aspect_lock()).then(|| node.is_aspect_locked()),
+        |a, b| a == b,
+    )
 }
 
 /// Apply a style mutation across all currently targeted Card/Loose-Text nodes atomically.
 pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&mut CardStyle)) {
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        if let NodeKind::Card { .. } = &existing.kind {
-            let mut next = existing.clone();
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Card { .. }),
+        |engine, next| {
             if let NodeKind::Card {
                 text_key, style, ..
             } = &mut next.kind
@@ -346,15 +377,9 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
                     TextSizing::Fixed => {}
                 }
             }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 pub fn set_selected_font(engine: &mut CanvasEngine, font: TextFont) {
@@ -383,77 +408,57 @@ fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
 /// - `Fixed -> AutoHeight` preserves width and recomputes height from layout.
 /// - `* -> AutoWidth` recomputes intrinsic width and height while honoring alignment anchor.
 pub fn set_selected_text_sizing(engine: &mut CanvasEngine, sizing: TextSizing) {
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id).cloned() else {
-            continue;
-        };
-        let NodeKind::Card {
-            text_key, style, ..
-        } = &existing.kind
-        else {
-            continue;
-        };
-        if style.sizing == sizing {
-            continue;
-        }
-        let old_style = *style;
-        let text = engine.sync.text.get_text(text_key);
-        let prev_layout = engine.layout_card(&text, existing.bounds.width, &old_style);
-        let (prev_w, prev_h) = effective_card_size(existing.bounds, old_style, &prev_layout);
-
-        let mut next = existing.clone();
-        if let NodeKind::Card {
-            style: next_style, ..
-        } = &mut next.kind
-        {
-            next_style.sizing = sizing;
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(&n.kind, NodeKind::Card { style, .. } if style.sizing != sizing),
+        |engine, next| {
+            let NodeKind::Card {
+                text_key, style, ..
+            } = &mut next.kind
+            else {
+                return false;
+            };
+            let old_style = *style;
+            let text = engine.sync.text.get_text(text_key);
+            let prev_layout = engine.layout_card(&text, next.bounds.width, &old_style);
+            let (prev_w, prev_h) = effective_card_size(next.bounds, old_style, &prev_layout);
+            style.sizing = sizing;
             match sizing {
                 TextSizing::Fixed => {
                     next.bounds.width = prev_w;
                     next.bounds.height = prev_h;
                 }
                 TextSizing::AutoHeight => {
-                    let laid = engine.layout_card(&text, prev_w, next_style);
+                    let laid = engine.layout_card(&text, prev_w, style);
                     next.bounds.width = prev_w.max(laid.size_width);
-                    next.bounds.height = match next_style.chrome {
+                    next.bounds.height = match style.chrome {
                         CardChrome::Loose => laid.size_height,
-                        CardChrome::Card => {
-                            if old_style.sizing == TextSizing::AutoWidth {
-                                prev_h.max(laid.size_height)
-                            } else {
-                                laid.size_height.max(130.0)
-                            }
+                        CardChrome::Card if old_style.sizing == TextSizing::AutoWidth => {
+                            prev_h.max(laid.size_height)
                         }
+                        CardChrome::Card => laid.size_height.max(130.0),
                     };
                 }
                 TextSizing::AutoWidth => {
-                    let laid = engine.layout_card(&text, prev_w, next_style);
-                    let next_w = laid.size_width;
-                    let dw = next_w - prev_w;
+                    let laid = engine.layout_card(&text, prev_w, style);
+                    let dw = laid.size_width - prev_w;
                     if dw.abs() >= 0.25 {
-                        match next_style.align {
+                        match style.align {
                             TextAlign::Left => {}
                             TextAlign::Center => next.bounds.x -= dw * 0.5,
                             TextAlign::Right => next.bounds.x -= dw,
                         }
                     }
-                    next.bounds.width = next_w;
-                    next.bounds.height = match next_style.chrome {
+                    next.bounds.width = laid.size_width;
+                    next.bounds.height = match style.chrome {
                         CardChrome::Loose => laid.size_height,
                         CardChrome::Card => laid.size_height.max(130.0),
                     };
                 }
             }
-        }
-        updated.push(next);
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 /// Set an explicit base font size (`10..=128` px) atomically across all targeted Card/Loose-Text nodes.
@@ -462,15 +467,11 @@ pub fn set_selected_text_size(engine: &mut CanvasEngine, size_px: f64) {
         return;
     }
     let clamped = size_px.clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
-    let already_same = selected_style_target_ids(engine)
-        .into_iter()
-        .filter_map(|id| engine.sync.view_doc.nodes.get(&id))
-        .filter_map(|node| match &node.kind {
-            NodeKind::Card { style, .. } => Some(style.base_font_size),
-            _ => None,
-        })
-        .all(|cur| approx_eq_f64(cur, clamped));
-    if already_same {
+    if aggregate_text_style(engine).is_none_or(|s| {
+        s.base_font_size
+            .as_same()
+            .is_some_and(|&v| approx_eq_f64(v, clamped))
+    }) {
         return;
     }
     mutate_selected_card_style(engine, |style| style.base_font_size = clamped);
@@ -487,42 +488,31 @@ pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
 }
 
 fn mutate_selected_ink(engine: &mut CanvasEngine, mut f: impl FnMut(&mut InkStroke)) {
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        if matches!(existing.kind, NodeKind::Ink(_)) {
-            let mut next = existing.clone();
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Ink(_)),
+        |_, next| {
             if let NodeKind::Ink(stroke) = &mut next.kind {
                 f(stroke);
                 next.bounds = crate::ink::stroke_bounds(stroke);
             }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 pub fn set_selected_ink_color(engine: &mut CanvasEngine, color: Oklch) {
-    let Some(clean) = sanitize_oklch(color) else {
-        return;
-    };
-    mutate_selected_ink(engine, |stroke| stroke.color = clean);
+    if let Some(clean) = sanitize_oklch(color) {
+        mutate_selected_ink(engine, |stroke| stroke.color = clean);
+    }
 }
 
 pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
-    if !delta.is_finite() {
-        return;
+    if delta.is_finite() {
+        mutate_selected_ink(engine, |stroke| {
+            stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
+        });
     }
-    mutate_selected_ink(engine, |stroke| {
-        stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
-    });
 }
 
 /// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
@@ -531,43 +521,30 @@ pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
         return;
     };
     let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        if let Some(existing) = engine.sync.view_doc.nodes.get(&id)
-            && matches!(existing.kind, NodeKind::Section { .. })
-        {
-            let mut next = existing.clone();
-            if let NodeKind::Section {
-                fill: ref mut f, ..
-            } = next.kind
-            {
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Section { .. }),
+        |_, next| {
+            if let NodeKind::Section { fill: f, .. } = &mut next.kind {
                 *f = fill;
             }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
 
 /// Recolor targeted Connectors atomically.
 pub fn set_selection_connector_color(engine: &mut CanvasEngine, color: Oklch) {
-    let Some(clean) = sanitize_oklch(color) else {
-        return;
-    };
-    mutate_selected_connectors(engine, |c, _, _, _| *c = clean);
+    if let Some(clean) = sanitize_oklch(color) {
+        mutate_selected_connectors(engine, |c, _, _, _| *c = clean);
+    }
 }
 
 /// Adjust stroke width across targeted Connectors (`1..=12`).
 pub fn adjust_selection_connector_width(engine: &mut CanvasEngine, delta: f32) {
-    if !delta.is_finite() {
-        return;
+    if delta.is_finite() {
+        mutate_selected_connectors(engine, |_, w, _, _| *w = (*w + delta).clamp(1.0, 12.0));
     }
-    mutate_selected_connectors(engine, |_, w, _, _| *w = (*w + delta).clamp(1.0, 12.0));
 }
 
 /// Set start & end arrowheads uniformly across all targeted Connectors atomically.
@@ -604,13 +581,10 @@ fn mutate_selected_connectors(
     engine: &mut CanvasEngine,
     mut f: impl FnMut(&mut Oklch, &mut f32, &mut ConnectorCap, &mut ConnectorCap),
 ) {
-    let mut updated = Vec::new();
-    for id in selected_style_target_ids(engine) {
-        let Some(existing) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        if matches!(existing.kind, NodeKind::Connector { .. }) {
-            let mut next = existing.clone();
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Connector { .. }),
+        |_, next| {
             if let NodeKind::Connector {
                 color,
                 width,
@@ -621,13 +595,7 @@ fn mutate_selected_connectors(
             {
                 f(color, width, start_cap, end_cap);
             }
-            updated.push(next);
-        }
-    }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+            true
+        },
+    );
 }
