@@ -5,5 +5,5 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [devReviewPlugin({ catalogPath: resolve(import.meta.dirname, "../../copy/catalog.toml") })],
   resolve: { alias: { $shared: resolve(import.meta.dirname, "src/shared") }, dedupe: ["effect", "svelte"] },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.ts"], env: { TZ: "America/Denver" } },
 });

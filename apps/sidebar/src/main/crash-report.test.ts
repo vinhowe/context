@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
@@ -73,8 +73,15 @@ describe("previousCrashes, session sentinel, and crash bundles", () => {
     expect(previousCrashes(logsDir, { reportsDir, crashDumpsDir: dumpsDir })).toEqual([]);
 
     // Crash artifacts written after start marker are picked up on next boot.
-    writeFileSync(join(reportsDir, "Context-2026-12-02.ips"), SAMPLE_IPS);
-    writeFileSync(join(dumpsDir, "completed", "abc123.dmp"), "minidump");
+    // Bump mtime explicitly so Linux CLOCK_REALTIME_COARSE filesystem ticks can't lag behind Date.now().
+    const ipsPath = join(reportsDir, "Context-2026-12-02.ips");
+    const dmpPath = join(dumpsDir, "completed", "abc123.dmp");
+    writeFileSync(ipsPath, SAMPLE_IPS);
+    writeFileSync(dmpPath, "minidump");
+    const startedAtMs = Number(readFileSync(join(logsDir, "last-start"), "utf8"));
+    const afterStart = new Date(startedAtMs + 5_000);
+    utimesSync(ipsPath, afterStart, afterStart);
+    utimesSync(dmpPath, afterStart, afterStart);
     const found = previousCrashes(logsDir, { reportsDir, crashDumpsDir: dumpsDir });
     expect(found).toHaveLength(2);
     expect(found.map((c) => c.kind).sort()).toEqual(["ips", "minidump"]);
