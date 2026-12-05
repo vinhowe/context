@@ -424,10 +424,9 @@ fn set_selected_text_sizing_transitions_bounds_cleanly_without_jumps() {
     engine.selection.clear();
     engine.selection.insert(id.clone());
 
-    let before_view = engine.visible_rendered_cards(Vec2::new(1280.0, 800.0));
-    let before_card = before_view.iter().find(|c| c.node_id == id.0).unwrap();
-    let auto_w = before_card.screen_width;
-    let auto_h = before_card.screen_height;
+    let before_box = engine.selection_overlay().selection_box.unwrap();
+    let auto_w = before_box.width;
+    let auto_h = before_box.height;
     assert!(auto_w > 200.0);
 
     // AutoWidth -> AutoHeight freezes current rendered width & height with zero jump.

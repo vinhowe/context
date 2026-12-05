@@ -22,7 +22,9 @@
 //!    cut, paste, delete, align/distribute, nudge, z-order, undo/redo, and palette open.
 
 use crate::CanvasEngine;
-use crate::actions::{ActionAvailability, ActionEffect, ActionId};
+use crate::actions::{
+    ActionAvailability, ActionEffect, ActionId, SuccessToastPolicy, action_toast_policy,
+};
 use canvas_schema::EraserMode;
 use serde::{Deserialize, Serialize};
 
@@ -141,89 +143,6 @@ impl ActionOutcome {
     }
 }
 
-/// Exhaustive Feedback Delta bucket for successful actions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SuccessToastPolicy {
-    /// Bucket 1: ambient/invisible toggle confirmed off-toolbar.
-    AmbientToggle,
-    /// Bucket 2: zero-pixel clipboard/export outcome confirmed for all sources.
-    ZeroPixel,
-    /// Bucket 4: direct spatial/local visual change — never toast.
-    Silent,
-}
-
-/// Classify every `ActionId` exhaustively (no wildcard arm so future actions must choose a bucket).
-#[must_use]
-const fn success_toast_policy(id: ActionId) -> SuccessToastPolicy {
-    match id {
-        ActionId::ToggleVimMode
-        | ActionId::ToggleEraserMode
-        | ActionId::SetEraserModePixel
-        | ActionId::SetEraserModeStroke => SuccessToastPolicy::AmbientToggle,
-
-        ActionId::CopySelection | ActionId::ExportFlightTrace => SuccessToastPolicy::ZeroPixel,
-
-        ActionId::ToolSelect
-        | ActionId::ToolHand
-        | ActionId::ToolText
-        | ActionId::ToolCard
-        | ActionId::ToolInk
-        | ActionId::ToolEraser
-        | ActionId::ToolLasso
-        | ActionId::ToolSection
-        | ActionId::ToolConnector
-        | ActionId::InsertWidget
-        | ActionId::InsertLiveFrame
-        | ActionId::SelectPenPreset(_)
-        | ActionId::SelectEraserPreset(_)
-        | ActionId::ToolSizeDecrease
-        | ActionId::ToolSizeIncrease
-        | ActionId::SelectAll
-        | ActionId::ClearSelection
-        | ActionId::DeleteSelection
-        | ActionId::DuplicateSelection
-        | ActionId::CutSelection
-        | ActionId::PasteSelection
-        | ActionId::GroupSelection
-        | ActionId::UngroupSelection
-        | ActionId::AlignLeft
-        | ActionId::AlignCenter
-        | ActionId::AlignRight
-        | ActionId::AlignTop
-        | ActionId::AlignMiddle
-        | ActionId::AlignBottom
-        | ActionId::DistributeHorizontal
-        | ActionId::DistributeVertical
-        | ActionId::CycleConnectorCaps
-        | ActionId::EditConnectorLabel
-        | ActionId::NudgeLeft
-        | ActionId::NudgeRight
-        | ActionId::NudgeUp
-        | ActionId::NudgeDown
-        | ActionId::NudgeLeftFast
-        | ActionId::NudgeRightFast
-        | ActionId::NudgeUpFast
-        | ActionId::NudgeDownFast
-        | ActionId::BringForward
-        | ActionId::SendBackward
-        | ActionId::ToggleLock
-        | ActionId::ToggleAspectLock
-        | ActionId::UnlockAllMedia
-        | ActionId::EditSelectedCard
-        | ActionId::EnterSelection
-        | ActionId::EscapeContext
-        | ActionId::SelectNextSibling
-        | ActionId::SelectPrevSibling
-        | ActionId::Undo
-        | ActionId::Redo
-        | ActionId::ZoomReset
-        | ActionId::ZoomIn
-        | ActionId::ZoomOut
-        | ActionId::ToggleUi
-        | ActionId::OpenCommandPalette => SuccessToastPolicy::Silent,
-    }
-}
-
 /// Evaluate whether a blocked/disabled action should emit a Feedback Delta toast.
 #[must_use]
 pub(crate) fn evaluate_disabled_toast(
@@ -258,7 +177,7 @@ pub(crate) fn evaluate_success_toast(
     if effect == ActionEffect::Ignored {
         return None;
     }
-    match success_toast_policy(id) {
+    match action_toast_policy(id) {
         SuccessToastPolicy::Silent => None,
         SuccessToastPolicy::AmbientToggle if !source.is_non_toolbar() => None,
         SuccessToastPolicy::AmbientToggle => ambient_toggle_toast(engine, id),

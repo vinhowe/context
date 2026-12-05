@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::actions::ActionId;
+use crate::actions::{ActionId, is_action_read_only};
 
 /// Availability of an action in the current `CanvasEngine` context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,76 +28,10 @@ pub fn format_chord(chord: &str, is_apple: bool) -> String {
 }
 
 impl ActionId {
-    /// Exhaustive classification of actions permitted on a read-only (`view`) board.
+    /// Classification of actions permitted on a read-only (`view`) board, driven by the action registry.
     #[must_use]
     pub const fn is_allowed_in_read_only(self) -> bool {
-        match self {
-            Self::ToolHand
-            | Self::ZoomReset
-            | Self::ZoomIn
-            | Self::ZoomOut
-            | Self::ToggleUi
-            | Self::OpenCommandPalette => true,
-
-            Self::ToolSelect
-            | Self::ToolText
-            | Self::ToolCard
-            | Self::ToolInk
-            | Self::ToolEraser
-            | Self::ToolLasso
-            | Self::ToolSection
-            | Self::ToolConnector
-            | Self::InsertWidget
-            | Self::InsertLiveFrame
-            | Self::ToggleEraserMode
-            | Self::SetEraserModePixel
-            | Self::SetEraserModeStroke
-            | Self::SelectPenPreset(_)
-            | Self::SelectEraserPreset(_)
-            | Self::ToolSizeDecrease
-            | Self::ToolSizeIncrease
-            | Self::SelectAll
-            | Self::ClearSelection
-            | Self::DeleteSelection
-            | Self::DuplicateSelection
-            | Self::CopySelection
-            | Self::CutSelection
-            | Self::PasteSelection
-            | Self::GroupSelection
-            | Self::UngroupSelection
-            | Self::AlignLeft
-            | Self::AlignCenter
-            | Self::AlignRight
-            | Self::AlignTop
-            | Self::AlignMiddle
-            | Self::AlignBottom
-            | Self::DistributeHorizontal
-            | Self::DistributeVertical
-            | Self::CycleConnectorCaps
-            | Self::EditConnectorLabel
-            | Self::NudgeLeft
-            | Self::NudgeRight
-            | Self::NudgeUp
-            | Self::NudgeDown
-            | Self::NudgeLeftFast
-            | Self::NudgeRightFast
-            | Self::NudgeUpFast
-            | Self::NudgeDownFast
-            | Self::BringForward
-            | Self::SendBackward
-            | Self::ToggleLock
-            | Self::ToggleAspectLock
-            | Self::UnlockAllMedia
-            | Self::EditSelectedCard
-            | Self::EnterSelection
-            | Self::EscapeContext
-            | Self::SelectNextSibling
-            | Self::SelectPrevSibling
-            | Self::Undo
-            | Self::Redo
-            | Self::ToggleVimMode
-            | Self::ExportFlightTrace => false,
-        }
+        is_action_read_only(self)
     }
 
     /// Whether invoking this disallowed action via keyboard shortcut in read-only mode

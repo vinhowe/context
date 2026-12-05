@@ -56,6 +56,25 @@ enum EndpointPose {
 }
 
 impl EndpointPose {
+    fn from_static(doc: &BoardDoc, ep: &ConnectorEndpoint, fallback: Vec2) -> Self {
+        match ep {
+            ConnectorEndpoint::Free { pos } => Self::Free(*pos),
+            ConnectorEndpoint::Bound {
+                node_id, anchor, ..
+            } => {
+                let Some(target) = doc.nodes.get(node_id) else {
+                    return Self::Free(fallback);
+                };
+                Self::Bound {
+                    bounds: target.bounds,
+                    rot: effective_node_rotation(target),
+                    anchor: *anchor,
+                    is_auto: ep.is_auto_bound(),
+                }
+            }
+        }
+    }
+
     fn from_scene(
         scene: &EffectiveScene<'_>,
         text: &impl TextCrdt,
@@ -181,11 +200,14 @@ pub fn resolve_endpoint_pair_static(
     endpoints: (&ConnectorEndpoint, &ConnectorEndpoint),
     fallbacks: (Vec2, Vec2),
 ) -> (Vec2, Vec2) {
-    let ref_s = resolve_endpoint_static_raw(doc, endpoints.0, fallbacks.0);
-    let ref_e = resolve_endpoint_static_raw(doc, endpoints.1, fallbacks.1);
-    let pos_s = resolve_endpoint_static_with_ref(doc, endpoints.0, fallbacks.0, Some(ref_e));
-    let pos_e = resolve_endpoint_static_with_ref(doc, endpoints.1, fallbacks.1, Some(ref_s));
-    (pos_s, pos_e)
+    let pose_s = EndpointPose::from_static(doc, endpoints.0, fallbacks.0);
+    let pose_e = EndpointPose::from_static(doc, endpoints.1, fallbacks.1);
+    let ref_s = pose_s.reference_world();
+    let ref_e = pose_e.reference_world();
+    (
+        pose_s.resolve(Some(ref_e)).pos,
+        pose_e.resolve(Some(ref_s)).pos,
+    )
 }
 
 /// Magnetic anchor snapping supporting cardinal edge ports, edge-pinned anchors, and interior
@@ -422,51 +444,6 @@ fn auto_cardinal_anchor(bounds: Rect, rot: f64, other_world: Vec2) -> Vec2 {
         Vec2::new(0.5, 1.0)
     } else {
         Vec2::new(0.5, 0.0)
-    }
-}
-
-fn resolve_endpoint_static_raw(doc: &BoardDoc, ep: &ConnectorEndpoint, fallback: Vec2) -> Vec2 {
-    match ep {
-        ConnectorEndpoint::Free { pos } => *pos,
-        ConnectorEndpoint::Bound {
-            node_id, anchor, ..
-        } => {
-            let Some(target) = doc.nodes.get(node_id) else {
-                return fallback;
-            };
-            let ax = anchor.x.clamp(0.0, 1.0);
-            let ay = anchor.y.clamp(0.0, 1.0);
-            let local = Vec2::new(ax * target.bounds.width, ay * target.bounds.height);
-            node_local_to_world(local, target.bounds, effective_node_rotation(target))
-        }
-    }
-}
-
-fn resolve_endpoint_static_with_ref(
-    doc: &BoardDoc,
-    ep: &ConnectorEndpoint,
-    fallback: Vec2,
-    other_ref: Option<Vec2>,
-) -> Vec2 {
-    match ep {
-        ConnectorEndpoint::Free { pos } => *pos,
-        ConnectorEndpoint::Bound {
-            node_id, anchor, ..
-        } => {
-            let Some(target) = doc.nodes.get(node_id) else {
-                return fallback;
-            };
-            let rot = effective_node_rotation(target);
-            let eff = if ep.is_auto_bound()
-                && let Some(other) = other_ref
-            {
-                auto_cardinal_anchor(target.bounds, rot, other)
-            } else {
-                Vec2::new(anchor.x.clamp(0.0, 1.0), anchor.y.clamp(0.0, 1.0))
-            };
-            let local = Vec2::new(eff.x * target.bounds.width, eff.y * target.bounds.height);
-            node_local_to_world(local, target.bounds, rot)
-        }
     }
 }
 

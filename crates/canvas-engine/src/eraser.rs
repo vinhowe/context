@@ -1,3 +1,4 @@
+use crate::geometry::{seg_dist_sq as dist_point_to_seg_sq, segments_intersect};
 use crate::ink::stroke_bounds;
 use crate::state::ActiveErase;
 use canvas_math::{Rect, Vec2};
@@ -303,19 +304,6 @@ fn segment_aabb(a: Vec2, b: Vec2, pad: f64) -> Rect {
     Rect::new(min_x, min_y, max_x - min_x, max_y - min_y)
 }
 
-fn dist_point_to_seg_sq(p: Vec2, a: Vec2, b: Vec2) -> f64 {
-    let ab = b - a;
-    let ap = p - a;
-    let len_sq = ab.x * ab.x + ab.y * ab.y;
-    if len_sq <= 1e-12 {
-        return ap.x * ap.x + ap.y * ap.y;
-    }
-    let t = ((ap.x * ab.x + ap.y * ab.y) / len_sq).clamp(0.0, 1.0);
-    let dx = p.x - (a.x + ab.x * t);
-    let dy = p.y - (a.y + ab.y * t);
-    dx * dx + dy * dy
-}
-
 fn seg_dist_sq(p0: Vec2, p1: Vec2, q0: Vec2, q1: Vec2) -> f64 {
     if segments_intersect(p0, p1, q0, q1) {
         return 0.0;
@@ -324,16 +312,4 @@ fn seg_dist_sq(p0: Vec2, p1: Vec2, q0: Vec2, q1: Vec2) -> f64 {
         .min(dist_point_to_seg_sq(p1, q0, q1))
         .min(dist_point_to_seg_sq(q0, p0, p1))
         .min(dist_point_to_seg_sq(q1, p0, p1))
-}
-
-fn segments_intersect(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
-    let o1 = orient(a, b, c);
-    let o2 = orient(a, b, d);
-    let o3 = orient(c, d, a);
-    let o4 = orient(c, d, b);
-    (o1 * o2 < 0.0) && (o3 * o4 < 0.0)
-}
-
-fn orient(a: Vec2, b: Vec2, c: Vec2) -> f64 {
-    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }

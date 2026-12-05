@@ -171,8 +171,6 @@ pub struct PeerPresence {
     pub tool: String,
     pub hue: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wet_ink: Option<InkStroke>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ephemeral: Option<EphemeralScene>,
     /// Selected node IDs (bounded by `MAX_PRESENCE_SELECTED_IDS`) rendered as peer-colored outlines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -199,7 +197,6 @@ impl PeerPresence {
             cursor: None,
             tool: "select".to_owned(),
             hue,
-            wet_ink: None,
             ephemeral: None,
             selected: Vec::new(),
             focused: None,
@@ -211,7 +208,6 @@ impl PeerPresence {
         let SyncClientMsg::Presence {
             cursor,
             tool,
-            wet_ink,
             ephemeral,
             mut selected,
             focused,
@@ -223,13 +219,11 @@ impl PeerPresence {
         if can_write {
             selected.truncate(MAX_PRESENCE_SELECTED_IDS);
             self.tool = tool;
-            self.wet_ink = wet_ink.map(|b| *b);
             self.ephemeral = ephemeral.map(|b| *b);
             self.selected = selected;
             self.focused = focused;
         } else {
             "select".clone_into(&mut self.tool);
-            self.wet_ink = None;
             self.ephemeral = None;
             self.selected.clear();
             self.focused = None;
@@ -258,8 +252,6 @@ pub enum SyncClientMsg {
     Presence {
         cursor: Option<Vec2>,
         tool: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        wet_ink: Option<Box<InkStroke>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ephemeral: Option<Box<EphemeralScene>>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]

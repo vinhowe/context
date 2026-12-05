@@ -20,685 +20,186 @@ use crate::widget::WidgetCreateSpec;
 use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{Command, EraserMode, Node, NodeId, NodeKind};
+pub(crate) use types::SuccessToastPolicy;
 pub use types::{
     ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId, ActionMeta,
 };
 
-pub const ALL_ACTIONS: &[ActionMeta] = &[
-    ActionMeta {
-        id: ActionId::ToolSelect,
-        key: "tool.select",
-        copy_id: "action.tool_select",
-        fallback_title: "Select Tool",
-        category: "Tools",
-        keywords: &["select", "pointer", "move", "cursor", "resize"],
-        default_chord: Some("V"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolHand,
-        key: "tool.hand",
-        copy_id: "action.tool_hand",
-        fallback_title: "Hand / Pan Tool",
-        category: "Tools",
-        keywords: &["hand", "pan", "grab", "scroll"],
-        default_chord: Some("H"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolText,
-        key: "tool.text",
-        copy_id: "action.tool_text",
-        fallback_title: "Loose Text Tool",
-        category: "Tools",
-        keywords: &["text", "type", "label", "loose", "typography"],
-        default_chord: Some("T"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolCard,
-        key: "tool.card",
-        copy_id: "action.tool_card",
-        fallback_title: "Card Tool",
-        category: "Tools",
-        keywords: &["card", "sticky", "note", "box", "add", "create"],
-        default_chord: Some("S"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolInk,
-        key: "tool.ink",
-        copy_id: "action.tool_ink",
-        fallback_title: "Ink Pen Tool",
-        category: "Tools",
-        keywords: &["pen", "draw", "pencil", "marker", "sketch", "write"],
-        default_chord: Some("P"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolEraser,
-        key: "tool.eraser",
-        copy_id: "action.tool_eraser",
-        fallback_title: "Eraser Tool",
-        category: "Tools",
-        keywords: &["erase", "rub", "delete", "clear", "remove"],
-        default_chord: Some("E"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolLasso,
-        key: "tool.lasso",
-        copy_id: "action.tool_lasso",
-        fallback_title: "Lasso Select Tool",
-        category: "Tools",
-        keywords: &["lasso", "freehand", "loop", "select", "circle"],
-        default_chord: Some("L"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolSection,
-        key: "tool.section",
-        copy_id: "action.tool_section",
-        fallback_title: "Section Tool",
-        category: "Tools",
-        keywords: &["section", "frame", "region", "container", "figjam"],
-        default_chord: Some("Shift+S"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolConnector,
-        key: "tool.connector",
-        copy_id: "action.tool_connector",
-        fallback_title: "Elbow Connector Tool",
-        category: "Tools",
-        keywords: &["connector", "arrow", "elbow", "line", "link", "edge"],
-        default_chord: Some("A"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToggleEraserMode,
-        key: "eraser.toggle_mode",
-        copy_id: "action.toggle_eraser_mode",
-        fallback_title: "Switch Eraser Mode",
-        category: "Eraser",
-        keywords: &[
-            "toggle", "switch", "eraser", "pixel", "vector", "split", "whole", "object", "stroke",
-        ],
-        default_chord: Some("Shift+E"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SetEraserModePixel,
-        key: "eraser.mode_pixel",
-        copy_id: "action.eraser_pixel",
-        fallback_title: "Pixel eraser",
-        category: "Eraser",
-        keywords: &[
-            "eraser",
-            "vector",
-            "split",
-            "precision",
-            "partial",
-            "pixel",
-            "mode",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SetEraserModeStroke,
-        key: "eraser.mode_stroke",
-        copy_id: "action.eraser_stroke",
-        fallback_title: "Stroke eraser",
-        category: "Eraser",
-        keywords: &[
-            "eraser",
-            "whole",
-            "object",
-            "continuous",
-            "stroke",
-            "full",
-            "mode",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectPenPreset(0),
-        key: "pen.preset_1",
-        copy_id: "action.pen_preset_1",
-        fallback_title: "Pen Size Preset 1",
-        category: "Ink",
-        keywords: &["fine", "thin", "small", "width", "size", "1"],
-        default_chord: Some("1"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectPenPreset(1),
-        key: "pen.preset_2",
-        copy_id: "action.pen_preset_2",
-        fallback_title: "Pen Size Preset 2",
-        category: "Ink",
-        keywords: &["medium", "normal", "width", "size", "2"],
-        default_chord: Some("2"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectPenPreset(2),
-        key: "pen.preset_3",
-        copy_id: "action.pen_preset_3",
-        fallback_title: "Pen Size Preset 3",
-        category: "Ink",
-        keywords: &["thick", "bold", "large", "width", "size", "3"],
-        default_chord: Some("3"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectEraserPreset(0),
-        key: "eraser.preset_1",
-        copy_id: "action.eraser_preset_1",
-        fallback_title: "Eraser Radius Preset 1",
-        category: "Eraser",
-        keywords: &["small", "fine", "radius", "size", "1"],
-        default_chord: Some("1"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectEraserPreset(1),
-        key: "eraser.preset_2",
-        copy_id: "action.eraser_preset_2",
-        fallback_title: "Eraser Radius Preset 2",
-        category: "Eraser",
-        keywords: &["medium", "radius", "size", "2"],
-        default_chord: Some("2"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectEraserPreset(2),
-        key: "eraser.preset_3",
-        copy_id: "action.eraser_preset_3",
-        fallback_title: "Eraser Radius Preset 3",
-        category: "Eraser",
-        keywords: &["large", "big", "radius", "size", "3"],
-        default_chord: Some("3"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolSizeDecrease,
-        key: "tool.size_decrease",
-        copy_id: "action.tool_size_decrease",
-        fallback_title: "Decrease Pen / Eraser Size",
-        category: "Tools",
-        keywords: &["smaller", "thinner", "shrink", "width", "radius", "bracket"],
-        default_chord: Some("["),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToolSizeIncrease,
-        key: "tool.size_increase",
-        copy_id: "action.tool_size_increase",
-        fallback_title: "Increase Pen / Eraser Size",
-        category: "Tools",
-        keywords: &[
-            "larger", "thicker", "bigger", "grow", "width", "radius", "bracket",
-        ],
-        default_chord: Some("]"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::SelectAll,
-        key: "edit.select_all",
-        copy_id: "action.select_all",
-        fallback_title: "Select All",
-        category: "Edit",
-        keywords: &["all", "select", "every"],
-        default_chord: Some("Mod+A"),
-        ui_key_input: Some("a"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ClearSelection,
-        key: "edit.clear_selection",
-        copy_id: "action.clear_selection",
-        fallback_title: "Clear Selection",
-        category: "Edit",
-        keywords: &["deselect", "clear", "none", "escape"],
-        default_chord: Some("Escape"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::DeleteSelection,
-        key: "edit.delete_selection",
-        copy_id: "action.delete_selection",
-        fallback_title: "Delete Selected",
-        category: "Edit",
-        keywords: &["delete", "remove", "trash", "backspace"],
-        default_chord: Some("Backspace"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::DuplicateSelection,
-        key: "edit.duplicate_selection",
-        copy_id: "action.duplicate_selection",
-        fallback_title: "Duplicate Selected",
-        category: "Edit",
-        keywords: &["duplicate", "clone", "copy"],
-        default_chord: Some("Mod+D"),
-        ui_key_input: Some("d"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::CopySelection,
-        key: "edit.copy",
-        copy_id: "clipboard.copy",
-        fallback_title: "Copy",
-        category: "Edit",
-        keywords: &["copy", "clipboard", "yank"],
-        default_chord: Some("Mod+C"),
-        ui_key_input: Some("c"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::CutSelection,
-        key: "edit.cut",
-        copy_id: "clipboard.cut",
-        fallback_title: "Cut",
-        category: "Edit",
-        keywords: &["cut", "clipboard", "move"],
-        default_chord: Some("Mod+X"),
-        ui_key_input: Some("x"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::PasteSelection,
-        key: "edit.paste",
-        copy_id: "clipboard.paste",
-        fallback_title: "Paste",
-        category: "Edit",
-        keywords: &["paste", "clipboard", "insert"],
-        default_chord: Some("Mod+V"),
-        ui_key_input: Some("v"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::GroupSelection,
-        key: "arrange.group",
-        copy_id: "action.group_selection",
-        fallback_title: "Group Selection",
-        category: "Arrange",
-        keywords: &["group", "combine", "bundle", "nest"],
-        default_chord: Some("Mod+G"),
-        ui_key_input: Some("g"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::UngroupSelection,
-        key: "arrange.ungroup",
-        copy_id: "action.ungroup_selection",
-        fallback_title: "Ungroup Selection",
-        category: "Arrange",
-        keywords: &["ungroup", "split", "dissolve", "unparent"],
-        default_chord: Some("Mod+Shift+G"),
-        ui_key_input: Some("g"),
-        ui_key_mods: 3,
-    },
-    ActionMeta {
-        id: ActionId::AlignLeft,
-        key: "arrange.align_left",
-        copy_id: "align.left",
-        fallback_title: "Align Left",
-        category: "Arrange",
-        keywords: &["align", "left", "edge"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::AlignCenter,
-        key: "arrange.align_center",
-        copy_id: "align.center",
-        fallback_title: "Align Horizontal Centers",
-        category: "Arrange",
-        keywords: &["align", "center", "horizontal", "middle"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::AlignRight,
-        key: "arrange.align_right",
-        copy_id: "align.right",
-        fallback_title: "Align Right",
-        category: "Arrange",
-        keywords: &["align", "right", "edge"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::AlignTop,
-        key: "arrange.align_top",
-        copy_id: "align.top",
-        fallback_title: "Align Top",
-        category: "Arrange",
-        keywords: &["align", "top", "edge"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::AlignMiddle,
-        key: "arrange.align_middle",
-        copy_id: "align.middle",
-        fallback_title: "Align Vertical Centers",
-        category: "Arrange",
-        keywords: &["align", "middle", "vertical", "center"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::AlignBottom,
-        key: "arrange.align_bottom",
-        copy_id: "align.bottom",
-        fallback_title: "Align Bottom",
-        category: "Arrange",
-        keywords: &["align", "bottom", "edge"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::DistributeHorizontal,
-        key: "arrange.distribute_horizontal",
-        copy_id: "distribute.horizontal",
-        fallback_title: "Distribute Horizontally",
-        category: "Arrange",
-        keywords: &["distribute", "space", "horizontal", "even"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::DistributeVertical,
-        key: "arrange.distribute_vertical",
-        copy_id: "distribute.vertical",
-        fallback_title: "Distribute Vertically",
-        category: "Arrange",
-        keywords: &["distribute", "space", "vertical", "even"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::CycleConnectorCaps,
-        key: "connector.cycle_caps",
-        copy_id: "action.cycle_connector_caps",
-        fallback_title: "Cycle Connector Arrows",
-        category: "Arrange",
-        keywords: &[
-            "cycle",
-            "toggle",
-            "arrow",
-            "arrowhead",
-            "connector",
-            "cap",
-            "direction",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::EditConnectorLabel,
-        key: "connector.edit_label",
-        copy_id: "connector.edit_label",
-        fallback_title: "Edit Connector Label",
-        category: "Arrange",
-        keywords: &["connector", "label", "text", "arrow", "rename"],
-        default_chord: Some("Enter"),
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::BringForward,
-        key: "arrange.bring_forward",
-        copy_id: "action.bring_forward",
-        fallback_title: "Bring to Front",
-        category: "Arrange",
-        keywords: &["front", "forward", "top", "layer", "z"],
-        default_chord: Some("Mod+]"),
-        ui_key_input: Some("]"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::SendBackward,
-        key: "arrange.send_backward",
-        copy_id: "action.send_backward",
-        fallback_title: "Send to Back",
-        category: "Arrange",
-        keywords: &["back", "backward", "bottom", "layer", "z"],
-        default_chord: Some("Mod+["),
-        ui_key_input: Some("["),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ToggleLock,
-        key: "arrange.toggle_lock",
-        copy_id: "action.toggle_lock",
-        fallback_title: "Lock / Unlock",
-        category: "Arrange",
-        keywords: &[
-            "lock",
-            "unlock",
-            "pin",
-            "freeze",
-            "background",
-            "media",
-            "pdf",
-        ],
-        default_chord: Some("Mod+Shift+L"),
-        ui_key_input: Some("l"),
-        ui_key_mods: 3,
-    },
-    ActionMeta {
-        id: ActionId::ToggleAspectLock,
-        key: "arrange.toggle_aspect_lock",
-        copy_id: "action.toggle_aspect_lock",
-        fallback_title: "Lock / Unlock Aspect Ratio",
-        category: "Arrange",
-        keywords: &[
-            "aspect",
-            "ratio",
-            "proportions",
-            "constrain",
-            "lock",
-            "resize",
-            "media",
-            "image",
-            "pdf",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::UnlockAllMedia,
-        key: "arrange.unlock_all_media",
-        copy_id: "action.unlock_all_media",
-        fallback_title: "Unlock All Media",
-        category: "Arrange",
-        keywords: &["unlock", "all", "media", "pdf", "unpin"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::InsertWidget,
-        key: "insert.widget",
-        copy_id: "action.insert_widget",
-        fallback_title: "New Widget",
-        category: "Insert",
-        keywords: &[
-            "widget",
-            "html",
-            "interactive",
-            "embed",
-            "component",
-            "new",
-            "create",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::InsertLiveFrame,
-        key: "insert.live_frame",
-        copy_id: "action.insert_live_frame",
-        fallback_title: "New Live App Frame",
-        category: "Insert",
-        keywords: &[
-            "live",
-            "app",
-            "frame",
-            "url",
-            "dev",
-            "server",
-            "localhost",
-            "preview",
-            "browser",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::Undo,
-        key: "edit.undo",
-        copy_id: "action.undo",
-        fallback_title: "Undo",
-        category: "Edit",
-        keywords: &["revert", "back", "history"],
-        default_chord: Some("Mod+Z"),
-        ui_key_input: Some("z"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::Redo,
-        key: "edit.redo",
-        copy_id: "action.redo",
-        fallback_title: "Redo",
-        category: "Edit",
-        keywords: &["forward", "history", "repeat"],
-        default_chord: Some("Mod+Shift+Z"),
-        ui_key_input: Some("z"),
-        ui_key_mods: 3,
-    },
-    ActionMeta {
-        id: ActionId::ZoomReset,
-        key: "view.zoom_reset",
-        copy_id: "action.zoom_reset",
-        fallback_title: "Zoom to 100%",
-        category: "View",
-        keywords: &["reset", "actual", "100%", "camera", "origin"],
-        default_chord: Some("Mod+0"),
-        ui_key_input: Some("0"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ZoomIn,
-        key: "view.zoom_in",
-        copy_id: "action.zoom_in",
-        fallback_title: "Zoom In",
-        category: "View",
-        keywords: &["magnify", "closer", "plus", "bigger"],
-        default_chord: Some("Mod+="),
-        ui_key_input: Some("="),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ZoomOut,
-        key: "view.zoom_out",
-        copy_id: "action.zoom_out",
-        fallback_title: "Zoom Out",
-        category: "View",
-        keywords: &["farther", "minus", "smaller"],
-        default_chord: Some("Mod+-"),
-        ui_key_input: Some("-"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ToggleVimMode,
-        key: "editor.toggle_vim_mode",
-        copy_id: "action.toggle_vim_mode",
-        fallback_title: "Vim mode",
-        category: "Editor",
-        keywords: &[
-            "toggle", "vim", "modal", "normal", "insert", "keybinds", "keyboard",
-        ],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-    ActionMeta {
-        id: ActionId::ToggleUi,
-        key: "view.toggle_ui",
-        copy_id: "action.toggle_ui",
-        fallback_title: "Show/Hide UI",
-        category: "View",
-        keywords: &[
-            "ui", "chrome", "hide", "show", "toolbar", "zen", "focus", "clean",
-        ],
-        default_chord: Some("Mod+\\"),
-        ui_key_input: Some("\\"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::OpenCommandPalette,
-        key: "ui.command_palette",
-        copy_id: "action.command_palette",
-        fallback_title: "Command Palette",
-        category: "View",
-        keywords: &["search", "quick", "actions", "commands", "find", "menu"],
-        default_chord: Some("Mod+K"),
-        ui_key_input: Some("k"),
-        ui_key_mods: 1,
-    },
-    ActionMeta {
-        id: ActionId::ExportFlightTrace,
-        key: "dev.export_trace",
-        copy_id: "action.export_trace",
-        fallback_title: "Export Flight Trace",
-        category: "Board",
-        keywords: &["debug", "bug", "repro", "trace", "flight", "recorder"],
-        default_chord: None,
-        ui_key_input: None,
-        ui_key_mods: 0,
-    },
-];
+macro_rules! action_registry {
+    (@opt) => { None };
+    (@opt $v:expr) => { Some($v) };
+    (@u8) => { 0 };
+    (@u8 $v:expr) => { $v };
+    (@if_ro $id:ident, $pat:pat, $ro:expr) => {
+        if matches!($id, $pat) {
+            return $ro;
+        }
+    };
+    (@if_ro $id:ident, $pat:pat,) => {};
+    (@if_toast $id:ident, $pat:pat, $toast:ident) => {
+        if matches!($id, $pat) {
+            return SuccessToastPolicy::$toast;
+        }
+    };
+    (@if_toast $id:ident, $pat:pat,) => {};
+    ($(
+        $variant:ident $(($arg:literal))? =>
+            $key:expr, $copy:expr, $title:expr, $cat:expr, [$($kw:expr),* $(,)?]
+            $(, chord = $chord:expr)?
+            $(, ui = ($ui_key:expr, $ui_mods:expr))?
+            $(, read_only = $ro:expr)?
+            $(, toast = $toast:ident)?
+            ;
+    )*) => {
+        pub const ALL_ACTIONS: &[ActionMeta] = &[
+            $(
+                ActionMeta {
+                    id: ActionId::$variant $(($arg))?,
+                    key: $key,
+                    copy_id: $copy,
+                    fallback_title: $title,
+                    category: $cat,
+                    keywords: &[$($kw),*],
+                    default_chord: action_registry!(@opt $($chord)?),
+                    ui_key_input: action_registry!(@opt $($ui_key)?),
+                    ui_key_mods: action_registry!(@u8 $($ui_mods)?),
+                },
+            )*
+        ];
+
+        #[must_use]
+        pub(crate) const fn is_action_read_only(id: ActionId) -> bool {
+            $( action_registry!(@if_ro id, ActionId::$variant $(($arg))?, $($ro)?); )*
+            false
+        }
+
+        #[must_use]
+        pub(crate) const fn action_toast_policy(id: ActionId) -> SuccessToastPolicy {
+            $( action_registry!(@if_toast id, ActionId::$variant $(($arg))?, $($toast)?); )*
+            SuccessToastPolicy::Silent
+        }
+    };
+}
+
+action_registry! {
+    ToolSelect => "tool.select", "action.tool_select", "Select Tool", "Tools",
+        ["select", "pointer", "move", "cursor", "resize"], chord = "V";
+    ToolHand => "tool.hand", "action.tool_hand", "Hand / Pan Tool", "Tools",
+        ["hand", "pan", "grab", "scroll"], chord = "H", read_only = true;
+    ToolText => "tool.text", "action.tool_text", "Loose Text Tool", "Tools",
+        ["text", "type", "label", "loose", "typography"], chord = "T";
+    ToolCard => "tool.card", "action.tool_card", "Card Tool", "Tools",
+        ["card", "sticky", "note", "box", "add", "create"], chord = "S";
+    ToolInk => "tool.ink", "action.tool_ink", "Ink Pen Tool", "Tools",
+        ["pen", "draw", "pencil", "marker", "sketch", "write"], chord = "P";
+    ToolEraser => "tool.eraser", "action.tool_eraser", "Eraser Tool", "Tools",
+        ["erase", "rub", "delete", "clear", "remove"], chord = "E";
+    ToolLasso => "tool.lasso", "action.tool_lasso", "Lasso Select Tool", "Tools",
+        ["lasso", "freehand", "loop", "select", "circle"], chord = "L";
+    ToolSection => "tool.section", "action.tool_section", "Section Tool", "Tools",
+        ["section", "frame", "region", "container", "figjam"], chord = "Shift+S";
+    ToolConnector => "tool.connector", "action.tool_connector", "Elbow Connector Tool", "Tools",
+        ["connector", "arrow", "elbow", "line", "link", "edge"], chord = "A";
+    ToggleEraserMode => "eraser.toggle_mode", "action.toggle_eraser_mode", "Switch Eraser Mode", "Eraser",
+        ["toggle", "switch", "eraser", "pixel", "vector", "split", "whole", "object", "stroke"],
+        chord = "Shift+E", toast = AmbientToggle;
+    SetEraserModePixel => "eraser.mode_pixel", "action.eraser_pixel", "Pixel eraser", "Eraser",
+        ["eraser", "vector", "split", "precision", "partial", "pixel", "mode"],
+        toast = AmbientToggle;
+    SetEraserModeStroke => "eraser.mode_stroke", "action.eraser_stroke", "Stroke eraser", "Eraser",
+        ["eraser", "whole", "object", "continuous", "stroke", "full", "mode"],
+        toast = AmbientToggle;
+    SelectPenPreset(0) => "pen.preset_1", "action.pen_preset_1", "Pen Size Preset 1", "Ink",
+        ["fine", "thin", "small", "width", "size", "1"], chord = "1";
+    SelectPenPreset(1) => "pen.preset_2", "action.pen_preset_2", "Pen Size Preset 2", "Ink",
+        ["medium", "normal", "width", "size", "2"], chord = "2";
+    SelectPenPreset(2) => "pen.preset_3", "action.pen_preset_3", "Pen Size Preset 3", "Ink",
+        ["thick", "bold", "large", "width", "size", "3"], chord = "3";
+    SelectEraserPreset(0) => "eraser.preset_1", "action.eraser_preset_1", "Eraser Radius Preset 1", "Eraser",
+        ["small", "fine", "radius", "size", "1"], chord = "1";
+    SelectEraserPreset(1) => "eraser.preset_2", "action.eraser_preset_2", "Eraser Radius Preset 2", "Eraser",
+        ["medium", "radius", "size", "2"], chord = "2";
+    SelectEraserPreset(2) => "eraser.preset_3", "action.eraser_preset_3", "Eraser Radius Preset 3", "Eraser",
+        ["large", "big", "radius", "size", "3"], chord = "3";
+    ToolSizeDecrease => "tool.size_decrease", "action.tool_size_decrease", "Decrease Pen / Eraser Size", "Tools",
+        ["smaller", "thinner", "shrink", "width", "radius", "bracket"], chord = "[";
+    ToolSizeIncrease => "tool.size_increase", "action.tool_size_increase", "Increase Pen / Eraser Size", "Tools",
+        ["larger", "thicker", "bigger", "grow", "width", "radius", "bracket"], chord = "]";
+    SelectAll => "edit.select_all", "action.select_all", "Select All", "Edit",
+        ["all", "select", "every"], chord = "Mod+A", ui = ("a", 1);
+    ClearSelection => "edit.clear_selection", "action.clear_selection", "Clear Selection", "Edit",
+        ["deselect", "clear", "none", "escape"], chord = "Escape";
+    DeleteSelection => "edit.delete_selection", "action.delete_selection", "Delete Selected", "Edit",
+        ["delete", "remove", "trash", "backspace"], chord = "Backspace";
+    DuplicateSelection => "edit.duplicate_selection", "action.duplicate_selection", "Duplicate Selected", "Edit",
+        ["duplicate", "clone", "copy"], chord = "Mod+D", ui = ("d", 1);
+    CopySelection => "edit.copy", "clipboard.copy", "Copy", "Edit",
+        ["copy", "clipboard", "yank"], chord = "Mod+C", ui = ("c", 1), toast = ZeroPixel;
+    CutSelection => "edit.cut", "clipboard.cut", "Cut", "Edit",
+        ["cut", "clipboard", "move"], chord = "Mod+X", ui = ("x", 1);
+    PasteSelection => "edit.paste", "clipboard.paste", "Paste", "Edit",
+        ["paste", "clipboard", "insert"], chord = "Mod+V", ui = ("v", 1);
+    GroupSelection => "arrange.group", "action.group_selection", "Group Selection", "Arrange",
+        ["group", "combine", "bundle", "nest"], chord = "Mod+G", ui = ("g", 1);
+    UngroupSelection => "arrange.ungroup", "action.ungroup_selection", "Ungroup Selection", "Arrange",
+        ["ungroup", "split", "dissolve", "unparent"], chord = "Mod+Shift+G", ui = ("g", 3);
+    AlignLeft => "arrange.align_left", "align.left", "Align Left", "Arrange",
+        ["align", "left", "edge"];
+    AlignCenter => "arrange.align_center", "align.center", "Align Horizontal Centers", "Arrange",
+        ["align", "center", "horizontal", "middle"];
+    AlignRight => "arrange.align_right", "align.right", "Align Right", "Arrange",
+        ["align", "right", "edge"];
+    AlignTop => "arrange.align_top", "align.top", "Align Top", "Arrange",
+        ["align", "top", "edge"];
+    AlignMiddle => "arrange.align_middle", "align.middle", "Align Vertical Centers", "Arrange",
+        ["align", "middle", "vertical", "center"];
+    AlignBottom => "arrange.align_bottom", "align.bottom", "Align Bottom", "Arrange",
+        ["align", "bottom", "edge"];
+    DistributeHorizontal => "arrange.distribute_horizontal", "distribute.horizontal", "Distribute Horizontally", "Arrange",
+        ["distribute", "space", "horizontal", "even"];
+    DistributeVertical => "arrange.distribute_vertical", "distribute.vertical", "Distribute Vertically", "Arrange",
+        ["distribute", "space", "vertical", "even"];
+    CycleConnectorCaps => "connector.cycle_caps", "action.cycle_connector_caps", "Cycle Connector Arrows", "Arrange",
+        ["cycle", "toggle", "arrow", "arrowhead", "connector", "cap", "direction"];
+    EditConnectorLabel => "connector.edit_label", "connector.edit_label", "Edit Connector Label", "Arrange",
+        ["connector", "label", "text", "arrow", "rename"], chord = "Enter";
+    BringForward => "arrange.bring_forward", "action.bring_forward", "Bring to Front", "Arrange",
+        ["front", "forward", "top", "layer", "z"], chord = "Mod+]", ui = ("]", 1);
+    SendBackward => "arrange.send_backward", "action.send_backward", "Send to Back", "Arrange",
+        ["back", "backward", "bottom", "layer", "z"], chord = "Mod+[", ui = ("[", 1);
+    ToggleLock => "arrange.toggle_lock", "action.toggle_lock", "Lock / Unlock", "Arrange",
+        ["lock", "unlock", "pin", "freeze", "background", "media", "pdf"],
+        chord = "Mod+Shift+L", ui = ("l", 3);
+    ToggleAspectLock => "arrange.toggle_aspect_lock", "action.toggle_aspect_lock", "Lock / Unlock Aspect Ratio", "Arrange",
+        ["aspect", "ratio", "proportions", "constrain", "lock", "resize", "media", "image", "pdf"];
+    UnlockAllMedia => "arrange.unlock_all_media", "action.unlock_all_media", "Unlock All Media", "Arrange",
+        ["unlock", "all", "media", "pdf", "unpin"];
+    InsertWidget => "insert.widget", "action.insert_widget", "New Widget", "Insert",
+        ["widget", "html", "interactive", "embed", "component", "new", "create"];
+    InsertLiveFrame => "insert.live_frame", "action.insert_live_frame", "New Live App Frame", "Insert",
+        ["live", "app", "frame", "url", "dev", "server", "localhost", "preview", "browser"];
+    Undo => "edit.undo", "action.undo", "Undo", "Edit",
+        ["revert", "back", "history"], chord = "Mod+Z", ui = ("z", 1);
+    Redo => "edit.redo", "action.redo", "Redo", "Edit",
+        ["forward", "history", "repeat"], chord = "Mod+Shift+Z", ui = ("z", 3);
+    ZoomReset => "view.zoom_reset", "action.zoom_reset", "Zoom to 100%", "View",
+        ["reset", "actual", "100%", "camera", "origin"], chord = "Mod+0", ui = ("0", 1), read_only = true;
+    ZoomIn => "view.zoom_in", "action.zoom_in", "Zoom In", "View",
+        ["magnify", "closer", "plus", "bigger"], chord = "Mod+=", ui = ("=", 1), read_only = true;
+    ZoomOut => "view.zoom_out", "action.zoom_out", "Zoom Out", "View",
+        ["farther", "minus", "smaller"], chord = "Mod+-", ui = ("-", 1), read_only = true;
+    ToggleVimMode => "editor.toggle_vim_mode", "action.toggle_vim_mode", "Vim mode", "Editor",
+        ["toggle", "vim", "modal", "normal", "insert", "keybinds", "keyboard"],
+        toast = AmbientToggle;
+    ToggleUi => "view.toggle_ui", "action.toggle_ui", "Show/Hide UI", "View",
+        ["ui", "chrome", "hide", "show", "toolbar", "zen", "focus", "clean"],
+        chord = "Mod+\\", ui = ("\\", 1), read_only = true;
+    OpenCommandPalette => "ui.command_palette", "action.command_palette", "Command Palette", "View",
+        ["search", "quick", "actions", "commands", "find", "menu"],
+        chord = "Mod+K", ui = ("k", 1), read_only = true;
+    ExportFlightTrace => "dev.export_trace", "action.export_trace", "Export Flight Trace", "Board",
+        ["debug", "bug", "repro", "trace", "flight", "recorder"], toast = ZeroPixel;
+}
 
 impl ActionId {
     #[must_use]
@@ -1153,7 +654,12 @@ const STARTER_WIDGET_HTML: &str = concat!(
     "})();</script>"
 );
 
-fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
+fn insert_centered_widget(
+    engine: &mut CanvasEngine,
+    viewport: Vec2,
+    size: Vec2,
+    spec: WidgetCreateSpec,
+) {
     let vp_w = if viewport.x.is_finite() && viewport.x > 0.0 {
         viewport.x
     } else {
@@ -1167,16 +673,12 @@ fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
     let center = engine
         .camera
         .screen_to_world(Vec2::new(vp_w * 0.5, vp_h * 0.5));
-    let w = 280.0;
-    let h = 180.0;
-    let bounds = Rect::new(center.x - w * 0.5, center.y - h * 0.5, w, h);
-    let spec = WidgetCreateSpec {
-        bundle_id: "starter.counter".to_owned(),
-        title: Some("Counter Widget".to_owned()),
-        html: Some(STARTER_WIDGET_HTML.to_owned()),
-        state_json: "{\"count\":0}".to_owned(),
-        summary: Some("Count: 0".to_owned()),
-    };
+    let bounds = Rect::new(
+        center.x - size.x * 0.5,
+        center.y - size.y * 0.5,
+        size.x,
+        size.y,
+    );
     if let Ok(id) = engine.create_widget(bounds, spec) {
         engine.selection.clear();
         engine.selection.insert(id);
@@ -1184,35 +686,34 @@ fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
     }
 }
 
+fn insert_starter_widget(engine: &mut CanvasEngine, viewport: Vec2) {
+    insert_centered_widget(
+        engine,
+        viewport,
+        Vec2::new(280.0, 180.0),
+        WidgetCreateSpec {
+            bundle_id: "starter.counter".to_owned(),
+            title: Some("Counter Widget".to_owned()),
+            html: Some(STARTER_WIDGET_HTML.to_owned()),
+            state_json: "{\"count\":0}".to_owned(),
+            summary: Some("Count: 0".to_owned()),
+        },
+    );
+}
+
 fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
-    let vp_w = if viewport.x.is_finite() && viewport.x > 0.0 {
-        viewport.x
-    } else {
-        1280.0
-    };
-    let vp_h = if viewport.y.is_finite() && viewport.y > 0.0 {
-        viewport.y
-    } else {
-        800.0
-    };
-    let center = engine
-        .camera
-        .screen_to_world(Vec2::new(vp_w * 0.5, vp_h * 0.5));
-    let w = 390.0;
-    let h = 700.0;
-    let bounds = Rect::new(center.x - w * 0.5, center.y - h * 0.5, w, h);
-    let spec = WidgetCreateSpec {
-        bundle_id: "app.frame".to_owned(),
-        title: None,
-        html: None,
-        state_json: "{\"url\":\"http://localhost:5175\"}".to_owned(),
-        summary: Some("http://localhost:5175".to_owned()),
-    };
-    if let Ok(id) = engine.create_widget(bounds, spec) {
-        engine.selection.clear();
-        engine.selection.insert(id);
-        engine.set_tool_mode(ToolMode::Select);
-    }
+    insert_centered_widget(
+        engine,
+        viewport,
+        Vec2::new(390.0, 700.0),
+        WidgetCreateSpec {
+            bundle_id: "app.frame".to_owned(),
+            title: None,
+            html: None,
+            state_json: "{\"url\":\"http://localhost:5175\"}".to_owned(),
+            summary: Some("http://localhost:5175".to_owned()),
+        },
+    );
 }
 
 fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {

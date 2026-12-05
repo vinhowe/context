@@ -296,7 +296,7 @@ fn expand_rect(r: Rect, amount: f64) -> Rect {
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU corner radius f32")]
-fn node_outline_corner_radius(node: &Node, zoom: f64) -> f32 {
+pub(super) fn node_outline_corner_radius(node: &Node, zoom: f64) -> f32 {
     match &node.kind {
         NodeKind::Section { .. } => 14.0,
         NodeKind::Widget { .. } | NodeKind::Media { .. } => 12.0,

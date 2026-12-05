@@ -503,7 +503,7 @@ fn describe_widget_label(
     base
 }
 
-fn concise_state_preview(state_json: &str) -> Option<String> {
+pub(crate) fn concise_state_preview(state_json: &str) -> Option<String> {
     let parsed: serde_json::Value = serde_json::from_str(state_json).ok()?;
     let preview = match parsed {
         serde_json::Value::Object(map) if !map.is_empty() => map

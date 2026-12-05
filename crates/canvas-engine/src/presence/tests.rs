@@ -1,5 +1,5 @@
 use super::*;
-use canvas_schema::InkStroke;
+use canvas_schema::{EphemeralDraft, EphemeralScene, InkStroke};
 
 fn peer(id: &str, cursor: Option<Vec2>) -> PeerPresence {
     let mut p = PeerPresence::resting(
@@ -54,49 +54,56 @@ fn remote_wet_ink_unspools_fractionally_and_settles() {
     let mut tracker = PeerTracker::default();
     let me = ClientId("me".to_owned());
     let mut p = peer("p1", Some(Vec2::new(50.0, 50.0)));
-    p.wet_ink = Some(InkStroke {
-        origin: Vec2::new(0.0, 0.0),
-        created_at_ms: 42,
-        color: canvas_math::Oklch::new(0.5, 0.1, 240.0, 1.0),
-        base_width: 4.0,
-        ocr_text: None,
-        ocr_confidence: None,
-        ocr_lang: None,
-        ocr_updated_at_ms: None,
-        points: vec![
-            canvas_schema::InkPointDelta {
-                dx: 0.0,
-                dy: 0.0,
-                dt_ms: 0,
-                pressure: 0.5,
-                tilt_x: 0.0,
-                tilt_y: 0.0,
+    p.ephemeral = Some(EphemeralScene {
+        gesture_id: 1,
+        poses: Vec::new(),
+        draft: Some(EphemeralDraft::WetInk {
+            stroke: InkStroke {
+                origin: Vec2::new(0.0, 0.0),
+                created_at_ms: 42,
+                color: canvas_math::Oklch::new(0.5, 0.1, 240.0, 1.0),
+                base_width: 4.0,
+                ocr_text: None,
+                ocr_confidence: None,
+                ocr_lang: None,
+                ocr_updated_at_ms: None,
+                points: vec![
+                    canvas_schema::InkPointDelta {
+                        dx: 0.0,
+                        dy: 0.0,
+                        dt_ms: 0,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    },
+                    canvas_schema::InkPointDelta {
+                        dx: 20.0,
+                        dy: 0.0,
+                        dt_ms: 10,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    },
+                    canvas_schema::InkPointDelta {
+                        dx: 20.0,
+                        dy: 0.0,
+                        dt_ms: 10,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    },
+                    canvas_schema::InkPointDelta {
+                        dx: 20.0,
+                        dy: 0.0,
+                        dt_ms: 10,
+                        pressure: 0.5,
+                        tilt_x: 0.0,
+                        tilt_y: 0.0,
+                    },
+                ],
             },
-            canvas_schema::InkPointDelta {
-                dx: 20.0,
-                dy: 0.0,
-                dt_ms: 10,
-                pressure: 0.5,
-                tilt_x: 0.0,
-                tilt_y: 0.0,
-            },
-            canvas_schema::InkPointDelta {
-                dx: 20.0,
-                dy: 0.0,
-                dt_ms: 10,
-                pressure: 0.5,
-                tilt_x: 0.0,
-                tilt_y: 0.0,
-            },
-            canvas_schema::InkPointDelta {
-                dx: 20.0,
-                dy: 0.0,
-                dt_ms: 10,
-                pressure: 0.5,
-                tilt_x: 0.0,
-                tilt_y: 0.0,
-            },
-        ],
+        }),
+        dimmed: Vec::new(),
     });
     tracker.apply_peers(vec![p], &me, None);
     let ResolvedDraft::WetInk {

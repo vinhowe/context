@@ -20,7 +20,6 @@ fn make_peer(
         cursor: None,
         tool: "select".to_owned(),
         hue,
-        wet_ink: None,
         ephemeral: None,
         selected,
         focused,

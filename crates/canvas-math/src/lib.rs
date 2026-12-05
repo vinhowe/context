@@ -5,4 +5,4 @@ mod color;
 mod geom;
 
 pub use color::{LinearRgb, Oklch};
-pub use geom::{Camera, FiniteF64, Rect, Vec2, Vec2f32};
+pub use geom::{Camera, Rect, Vec2, Vec2f32};

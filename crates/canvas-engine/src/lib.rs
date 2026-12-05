@@ -33,8 +33,10 @@ mod keymap;
 mod layout_cache;
 mod pack_media;
 mod pack_viewport;
+#[cfg(feature = "raster")]
 mod png_encode;
 mod presence;
+#[cfg(feature = "raster")]
 mod raster;
 mod resolve;
 mod scene;
@@ -64,7 +66,7 @@ pub use action_policy::ActionContext;
 pub use action_toast::{ActionOutcome, ActionToast, InvocationSource, ToastTone};
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
 pub use double_click::DoubleClickOutcome;
-pub use editing::{EditSessionView, RenderedCard, VisibleConnector, VisibleSection};
+pub use editing::{EditSessionView, VisibleConnector, VisibleSection};
 pub use fonts::FontRegistry;
 pub use frame::{
     DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT, FrameScratch,
@@ -85,6 +87,7 @@ pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };
 pub use presence::{PresenceStep, ScreenPeerPresence};
+#[cfg(feature = "raster")]
 pub use raster::{
     MAX_RENDER_HEIGHT, MAX_RENDER_WIDTH, RenderOptions, compute_fit_camera, render_frame_to_png,
 };
@@ -361,29 +364,9 @@ impl CanvasEngine {
     /// # Errors
     /// Returns an `std::io::Error` if `dir` cannot be read or any `.ttf` read fails.
     pub fn load_fonts_from_dir(&mut self, dir: &std::path::Path) -> std::io::Result<usize> {
-        let mut paths = Vec::new();
-        for entry in std::fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("ttf"))
-            {
-                paths.push(path);
-            }
-        }
-        paths.sort();
-        let mut loaded = 0_usize;
-        for path in paths {
-            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-                continue;
-            };
-            let bytes = std::fs::read(&path)?;
+        fonts::for_each_ttf_in_dir(dir, |stem, bytes| {
             let _ = self.register_font(stem.to_owned(), bytes);
-            loaded = loaded.saturating_add(1);
-        }
-        Ok(loaded)
+        })
     }
 
     /// True if a font registration or invalidation requested an immediate redraw.
@@ -936,12 +919,6 @@ impl CanvasEngine {
         next_caret: usize,
     ) -> bool {
         editing::apply_text_splice(self, node_id, splice, next_caret)
-    }
-
-    /// Project all visible cards with their deterministic Rust Markdown + LaTeX layouts.
-    #[must_use]
-    pub fn visible_rendered_cards(&self, viewport: Vec2) -> Vec<RenderedCard> {
-        editing::visible_rendered_cards(self, viewport)
     }
 
     /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.

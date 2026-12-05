@@ -7,8 +7,8 @@ use naga::proc::{BoundsCheckPolicies, BoundsCheckPolicy};
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 
 use crate::specs::{
-    CHUNK_COLOR_MATH, CHUNK_INK_BEZIER, CHUNK_SQUIRCLE, MetalTarget, SHADER_SPECS, ShaderSpec,
-    TsBundle, build_msl_resource_map,
+    CHUNK_CAMERA, CHUNK_COLOR_MATH, CHUNK_INK_BEZIER, CHUNK_INK_COMMON, CHUNK_SQUIRCLE,
+    MetalTarget, SHADER_SPECS, ShaderSpec, TsBundle, build_msl_resource_map,
 };
 
 /// One generated file (`repo-relative path` + exact UTF-8 contents).
@@ -21,6 +21,37 @@ pub struct GeneratedOutput {
 const GENERATED_BANNER: &str =
     "// GENERATED FILE — DO NOT EDIT. Run `cargo run -p canvas-shaders` to regenerate.\n";
 
+fn resolve_chunk(spec: &str) -> Result<String, String> {
+    let (chunk_name, section) = spec
+        .split_once('#')
+        .map_or((spec, None), |(c, s)| (c, Some(s)));
+    let raw = match chunk_name {
+        "color_math" => CHUNK_COLOR_MATH,
+        "squircle" => CHUNK_SQUIRCLE,
+        "ink_bezier" => CHUNK_INK_BEZIER,
+        "camera" => CHUNK_CAMERA,
+        "ink_common" => CHUNK_INK_COMMON,
+        other => return Err(format!("unknown WGSL include chunk: {other}")),
+    };
+    let Some(target) = section else {
+        return Ok(raw.to_owned());
+    };
+    let mut active = false;
+    let mut out = String::new();
+    for line in raw.lines() {
+        if let Some(name) = line.trim().strip_prefix("// @section ") {
+            active = name.trim() == target;
+        } else if active {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("unknown WGSL include section: {spec}"));
+    }
+    Ok(out)
+}
+
 /// Expand `// @include <chunk>` directives in a WGSL source string.
 ///
 /// # Errors
@@ -30,13 +61,8 @@ pub fn expand_wgsl(source: &str) -> Result<String, String> {
     for line in source.lines() {
         let trimmed = line.trim();
         if let Some(chunk_name) = trimmed.strip_prefix("// @include ") {
-            let chunk = match chunk_name.trim() {
-                "color_math" => CHUNK_COLOR_MATH,
-                "squircle" => CHUNK_SQUIRCLE,
-                "ink_bezier" => CHUNK_INK_BEZIER,
-                other => return Err(format!("unknown WGSL include chunk: {other}")),
-            };
-            out.push_str(chunk);
+            let chunk = resolve_chunk(chunk_name.trim())?;
+            out.push_str(&chunk);
             if !chunk.ends_with('\n') {
                 out.push('\n');
             }
@@ -167,13 +193,22 @@ fn format_ts_template_body(raw: &str) -> String {
     for line in raw.lines() {
         let trimmed = line.trim();
         if let Some(chunk_name) = trimmed.strip_prefix("// @include ") {
-            let var_name = match chunk_name.trim() {
-                "color_math" => "COLOR_MATH_WGSL",
-                "squircle" => "SD_ROUND_BOX_WGSL",
-                "ink_bezier" => "SD_QUAD_BEZIER_WGSL",
-                _ => continue,
-            };
-            let _ = writeln!(out, "${{{var_name}}}");
+            match chunk_name.trim() {
+                "color_math" => {
+                    let _ = writeln!(out, "${{COLOR_MATH_WGSL}}");
+                }
+                "squircle" => {
+                    let _ = writeln!(out, "${{SD_ROUND_BOX_WGSL}}");
+                }
+                "ink_bezier" => {
+                    let _ = writeln!(out, "${{SD_QUAD_BEZIER_WGSL}}");
+                }
+                other => {
+                    if let Ok(expanded) = resolve_chunk(other) {
+                        out.push_str(&format_ts_template_body(&expanded));
+                    }
+                }
+            }
         } else {
             let escaped = line
                 .replace('\\', "\\\\")
