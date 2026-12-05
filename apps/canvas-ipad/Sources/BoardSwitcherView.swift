@@ -60,7 +60,9 @@ struct BoardSwitcherView: View {
   private var archivedBoards: [BoardSummary] { queryOutput.archivedBoards }
   private var activeRowCount: Int { groups.reduce(0) { $0 + $1.boards.count } }
   private var showArchivedRows: Bool {
-    archiveExpanded ?? (session.isCurrentBoardArchived || (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && activeRowCount == 0))
+    archiveExpanded
+      ?? (session.isCurrentBoardArchived
+        || (!query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && activeRowCount == 0))
   }
 
   private var flatBoards: [BoardSummary] {
@@ -68,43 +70,28 @@ struct BoardSwitcherView: View {
   }
 
   private var clampedSelectedIndex: Int {
-    guard !flatBoards.isEmpty else { return 0 }
-    return max(0, min(flatBoards.count - 1, selectedIndex))
+    flatBoards.isEmpty ? 0 : max(0, min(flatBoards.count - 1, selectedIndex))
   }
 
   private var highlightedBoardId: String? {
-    guard !flatBoards.isEmpty else { return nil }
-    return flatBoards[clampedSelectedIndex].id
+    flatBoards.isEmpty ? nil : flatBoards[clampedSelectedIndex].id
   }
 
   private var selectedFolderFilterId: String? {
-    switch folderFilter {
-    case .folder(let fid): return fid
-    case .all, .rootOnly: return nil
-    }
+    if case .folder(let fid) = folderFilter { return fid }
+    return nil
   }
 
   private func copy(_ id: String, fallback: String, params: [String: String] = [:]) -> String {
-    review?.text(id: id, fallback: fallback, params: params) ?? ReviewStore.interpolate(
-      fallback,
-      params: params
-    )
+    review?.text(id: id, fallback: fallback, params: params) ?? ReviewStore.interpolate(fallback, params: params)
   }
 
   private var deleteDialogTitle: String {
     switch pendingDelete {
     case .board(let board):
-      return copy(
-        "boards.delete_confirm",
-        fallback: "Delete board “{title}”?",
-        params: ["title": board.title]
-      )
+      return copy("boards.delete_confirm", fallback: "Delete board “{title}”?", params: ["title": board.title])
     case .folder(let folder):
-      return copy(
-        "folders.delete_confirm",
-        fallback: "Delete folder “{name}”?",
-        params: ["name": folder.name]
-      )
+      return copy("folders.delete_confirm", fallback: "Delete folder “{name}”?", params: ["name": folder.name])
     case nil:
       return ""
     }
@@ -116,35 +103,15 @@ struct BoardSwitcherView: View {
         headerControls
 
         if let actionError {
-          HStack(spacing: 8) {
+          inlineBanner(borderOpacity: 0.14, onDismiss: { self.actionError = nil }) {
             ContextIcon(.alertTriangle, size: 14)
-            Text(actionError)
-              .font(.footnote)
-              .lineLimit(2)
-            Spacer()
-            Button {
-              self.actionError = nil
-            } label: {
-              ContextIcon(.x, size: 12, strokeWidth: 2.25)
-            }
-            .buttonStyle(.plain)
+            Text(actionError).font(.footnote).lineLimit(2)
           }
           .foregroundStyle(.primary)
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .background(
-            Color(uiColor: .secondarySystemBackground),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-              .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
-          )
-          .padding(.horizontal, 16)
         }
 
         if let notice = session.archiveNotice {
-          HStack(spacing: 8) {
+          inlineBanner(borderOpacity: 0.12, dismissMuted: true, onDismiss: { session.dismissArchiveNotice() }) {
             ContextIcon(notice.archived ? .archive : .archiveRestore, size: 14)
               .foregroundStyle(.secondary)
             CopyText(
@@ -154,44 +121,22 @@ struct BoardSwitcherView: View {
               textStyle: .footnote
             )
             .lineLimit(1)
-            Spacer()
+          } trailing: {
             if notice.archived {
               Button {
                 Task { await session.undoArchiveNotice() }
               } label: {
                 HStack(spacing: 4) {
                   ContextIcon(.undo, size: 12)
-                  CopyText(id: "boards.undo_action", fallback: "Undo", textStyle: .caption)
-                    .fontWeight(.medium)
+                  CopyText(id: "boards.undo_action", fallback: "Undo", textStyle: .caption).fontWeight(.medium)
                 }
                 .padding(.horizontal, 8)
                 .frame(height: 24)
-                .background(
-                  Color.primary.opacity(0.08),
-                  in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
               }
               .buttonStyle(.plain)
             }
-            Button {
-              session.dismissArchiveNotice()
-            } label: {
-              ContextIcon(.x, size: 12, strokeWidth: 2.25)
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
           }
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .background(
-            Color(uiColor: .secondarySystemBackground),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-              .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-          )
-          .padding(.horizontal, 16)
         }
 
         boardListContainer
@@ -203,9 +148,7 @@ struct BoardSwitcherView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(copy("boards.cancel", fallback: "Cancel")) {
-            dismiss()
-          }
+          Button(copy("boards.cancel", fallback: "Cancel")) { dismiss() }
         }
         ToolbarItemGroup(placement: .primaryAction) {
           Button {
@@ -213,7 +156,6 @@ struct BoardSwitcherView: View {
           } label: {
             ContextIconLabel(copy("folders.new_folder", fallback: "New folder"), icon: .folderPlus)
           }
-
           Button {
             activeForm = .createBoard(defaultFolderId: selectedFolderFilterId)
           } label: {
@@ -221,9 +163,7 @@ struct BoardSwitcherView: View {
           }
         }
       }
-      .onKeyPress(phases: .down) { press in
-        handleRootKeyPress(press)
-      }
+      .onKeyPress(phases: .down) { handleRootKeyPress($0) }
     }
     .task {
       syncInitialSelection()
@@ -232,23 +172,15 @@ struct BoardSwitcherView: View {
       isLoading = true
       await session.refreshWorkspaceMetadata()
       isLoading = false
-      if let priorHighlightedId,
-        let preservedIdx = flatBoards.firstIndex(where: { $0.id == priorHighlightedId })
-      {
+      if let priorHighlightedId, let preservedIdx = flatBoards.firstIndex(where: { $0.id == priorHighlightedId }) {
         selectedIndex = preservedIdx
       } else {
         syncInitialSelection()
       }
     }
-    .onChange(of: query) { _, _ in
-      selectedIndex = 0
-    }
-    .onChange(of: folderFilter) { _, _ in
-      selectedIndex = 0
-    }
-    .onChange(of: archiveExpanded) { _, _ in
-      selectedIndex = 0
-    }
+    .onChange(of: query) { _, _ in selectedIndex = 0 }
+    .onChange(of: folderFilter) { _, _ in selectedIndex = 0 }
+    .onChange(of: archiveExpanded) { _, _ in selectedIndex = 0 }
     .sheet(item: $activeForm) { mode in
       SwitcherFormSheet(
         mode: mode,
@@ -262,37 +194,64 @@ struct BoardSwitcherView: View {
             dismiss()
           }
         },
-        onSavedFolder: { _ in
-          await session.refreshWorkspaceMetadata()
-        }
+        onSavedFolder: { _ in await session.refreshWorkspaceMetadata() }
       )
     }
     .confirmationDialog(
       deleteDialogTitle,
-      isPresented: Binding(
-        get: { pendingDelete != nil },
-        set: { if !$0 { pendingDelete = nil } }
-      ),
+      isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
       titleVisibility: .visible
     ) {
       if let target = pendingDelete {
-        Button(
-          copy("boards.delete_confirm_action", fallback: "Confirm delete"),
-          role: .destructive
-        ) {
+        Button(copy("boards.delete_confirm_action", fallback: "Confirm delete"), role: .destructive) {
           pendingDelete = nil
           switch target {
-          case .board(let board):
-            Task { await deleteBoard(board) }
-          case .folder(let folder):
-            Task { await deleteFolder(folder) }
+          case .board(let board): Task { await deleteBoard(board) }
+          case .folder(let folder): Task { await deleteFolder(folder) }
           }
         }
       }
-      Button(copy("boards.cancel", fallback: "Cancel"), role: .cancel) {
-        pendingDelete = nil
-      }
+      Button(copy("boards.cancel", fallback: "Cancel"), role: .cancel) { pendingDelete = nil }
     }
+  }
+
+  private func inlineBanner<Leading: View>(
+    borderOpacity: Double,
+    dismissMuted: Bool = false,
+    onDismiss: @escaping () -> Void,
+    @ViewBuilder leading: () -> Leading
+  ) -> some View {
+    inlineBanner(
+      borderOpacity: borderOpacity,
+      dismissMuted: dismissMuted,
+      onDismiss: onDismiss,
+      leading: leading
+    ) {
+      EmptyView()
+    }
+  }
+
+  private func inlineBanner<Leading: View, Trailing: View>(
+    borderOpacity: Double,
+    dismissMuted: Bool = false,
+    onDismiss: @escaping () -> Void,
+    @ViewBuilder leading: () -> Leading,
+    @ViewBuilder trailing: () -> Trailing
+  ) -> some View {
+    HStack(spacing: 8) {
+      leading()
+      Spacer()
+      trailing()
+      Button(action: onDismiss) {
+        ContextIcon(.x, size: 12, strokeWidth: 2.25)
+          .foregroundStyle(dismissMuted ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
+      }
+      .buttonStyle(.plain)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
+    .roundedCardChrome(radius: 8, borderOpacity: borderOpacity)
+    .padding(.horizontal, 16)
   }
 
   private var headerControls: some View {
@@ -305,41 +264,15 @@ struct BoardSwitcherView: View {
       .foregroundStyle(.secondary)
       .padding(.horizontal, 16)
 
-      HStack(spacing: 8) {
-        ContextIcon(.search, size: 16)
-          .foregroundStyle(.secondary)
-
-        TextField(
-          copy("boards.filter_placeholder", fallback: "Filter boards or tags..."),
-          text: $query
-        )
-        .textFieldStyle(.plain)
-        .font(.body)
-        .focused($filterFocused)
-        .onSubmit {
-          openHighlightedBoard()
-        }
-
-        if !query.isEmpty {
-          Button {
-            query = ""
-          } label: {
-            ContextIcon(.circleX, size: 16)
-              .foregroundStyle(.secondary)
-          }
-          .buttonStyle(.plain)
-        }
-      }
+      CanvasSearchField(
+        placeholder: copy("boards.filter_placeholder", fallback: "Filter boards or tags..."),
+        query: $query,
+        focus: $filterFocused,
+        onSubmit: openHighlightedBoard
+      )
       .padding(.horizontal, 12)
       .frame(minHeight: 36)
-      .background(
-        Color(uiColor: .secondarySystemBackground),
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-      )
+      .roundedCardChrome(radius: 8, borderOpacity: 0.12)
       .padding(.horizontal, 16)
 
       folderFilterBar
@@ -349,44 +282,22 @@ struct BoardSwitcherView: View {
   private var folderFilterBar: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
-        folderPill(
-          label: copy("boards.all_view", fallback: "All"),
-          icon: .layoutGrid,
-          count: nil,
-          active: folderFilter == .all
-        ) {
+        folderPill(label: copy("boards.all_view", fallback: "All"), icon: .layoutGrid, count: nil, active: folderFilter == .all) {
           folderFilter = .all
         }
-
-        folderPill(
-          label: copy("boards.unfiled_section", fallback: "Unfiled"),
-          icon: .inbox,
-          count: nil,
-          active: folderFilter == .rootOnly
-        ) {
+        folderPill(label: copy("boards.unfiled_section", fallback: "Unfiled"), icon: .inbox, count: nil, active: folderFilter == .rootOnly) {
           folderFilter = .rootOnly
         }
-
         ForEach(session.folders) { folder in
-          folderPill(
-            label: folder.name,
-            icon: .folder,
-            count: folder.board_count,
-            active: folderFilter == .folder(folder.id)
-          ) {
+          folderPill(label: folder.name, icon: .folder, count: folder.board_count, active: folderFilter == .folder(folder.id)) {
             folderFilter = .folder(folder.id)
           }
           .contextMenu {
-            Button {
-              activeForm = .renameFolder(folder)
-            } label: {
-              ContextIconLabel(copy("folders.rename_placeholder", fallback: "Rename folder"), icon: .pencil)
-            }
-            Button(role: .destructive) {
-              pendingDelete = .folder(folder)
-            } label: {
-              ContextIconLabel(copy("boards.delete", fallback: "Delete"), icon: .trash)
-            }
+            FolderActionsMenu(
+              review: review,
+              onRename: { activeForm = .renameFolder(folder) },
+              onDelete: { pendingDelete = .folder(folder) }
+            )
           }
         }
       }
@@ -405,9 +316,7 @@ struct BoardSwitcherView: View {
     Button(action: action) {
       HStack(spacing: 6) {
         ContextIcon(icon, size: 13)
-        Text(label)
-          .font(.subheadline.weight(.medium))
-          .lineLimit(1)
+        Text(label).font(.subheadline.weight(.medium)).lineLimit(1)
         if let count {
           Text("\(count)")
             .font(.caption.monospacedDigit())
@@ -417,13 +326,10 @@ struct BoardSwitcherView: View {
       .padding(.horizontal, 10)
       .frame(minHeight: 32)
       .foregroundStyle(active ? Color(uiColor: .systemBackground) : Color.primary)
-      .background(
-        active ? Color.primary : Color(uiColor: .secondarySystemBackground),
-        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 8, style: .continuous)
-          .strokeBorder(Color.primary.opacity(active ? 0 : 0.12), lineWidth: 1)
+      .roundedCardChrome(
+        radius: 8,
+        fill: active ? Color.primary : Color(uiColor: .secondarySystemBackground),
+        borderOpacity: active ? 0 : 0.12
       )
     }
     .buttonStyle(.plain)
@@ -436,14 +342,12 @@ struct BoardSwitcherView: View {
           if isLoading && session.boards.isEmpty {
             HStack {
               Spacer()
-              ProgressView()
-                .padding(.vertical, 32)
+              ProgressView().padding(.vertical, 32)
               Spacer()
             }
           } else if activeRowCount == 0 && archivedBoards.isEmpty {
             VStack(spacing: 12) {
-              ContextIcon(.layers, size: 24, strokeWidth: 1.85)
-                .foregroundStyle(.secondary)
+              ContextIcon(.layers, size: 24, strokeWidth: 1.85).foregroundStyle(.secondary)
               CopyText(id: "boards.empty", fallback: "No boards match", textStyle: .subheadline)
                 .foregroundStyle(.secondary)
             }
@@ -453,16 +357,13 @@ struct BoardSwitcherView: View {
             ForEach(groups) { group in
               sectionHeader(for: group)
               ForEach(group.boards) { board in
-                boardRow(board: board, highlighted: board.id == highlightedBoardId)
-                  .id(board.id)
+                boardRow(board: board, highlighted: board.id == highlightedBoardId).id(board.id)
               }
             }
 
             if !archivedBoards.isEmpty {
               if activeRowCount > 0 {
-                Divider()
-                  .padding(.horizontal, 8)
-                  .padding(.top, 6)
+                Divider().padding(.horizontal, 8).padding(.top, 6)
               }
               Button {
                 archiveExpanded = !showArchivedRows
@@ -474,8 +375,7 @@ struct BoardSwitcherView: View {
                   CopyText(id: "boards.archived_section", fallback: "Archived", textStyle: .footnote)
                     .fontWeight(.semibold)
                   Spacer()
-                  Text("\(archivedBoards.count)")
-                    .font(.caption.monospacedDigit())
+                  Text("\(archivedBoards.count)").font(.caption.monospacedDigit())
                 }
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
@@ -487,8 +387,7 @@ struct BoardSwitcherView: View {
 
               if showArchivedRows {
                 ForEach(archivedBoards) { board in
-                  boardRow(board: board, highlighted: board.id == highlightedBoardId)
-                    .id(board.id)
+                  boardRow(board: board, highlighted: board.id == highlightedBoardId).id(board.id)
                 }
               }
             }
@@ -498,23 +397,16 @@ struct BoardSwitcherView: View {
       }
       .focusable()
       .focused($listFocused)
-      .onKeyPress(phases: .down) { press in
-        handleListKeyPress(press)
-      }
-      .background(
-        Color(uiColor: .secondarySystemBackground).opacity(0.65),
-        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+      .onKeyPress(phases: .down) { handleListKeyPress($0) }
+      .roundedCardChrome(
+        radius: 14,
+        fill: Color(uiColor: .secondarySystemBackground).opacity(0.65),
+        borderOpacity: 0.12
       )
       .padding(.horizontal, 16)
       .onChange(of: highlightedBoardId) { _, nextId in
         if let nextId {
-          withAnimation(.easeOut(duration: 0.12)) {
-            proxy.scrollTo(nextId, anchor: .center)
-          }
+          withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(nextId, anchor: .center) }
         }
       }
     }
@@ -524,29 +416,16 @@ struct BoardSwitcherView: View {
   private func sectionHeader(for group: BoardSwitcherGroup) -> some View {
     HStack(spacing: 6) {
       if let folder = group.folder {
-        ContextIcon(.folder, size: 13)
-          .foregroundStyle(.secondary)
-        Text(folder.name)
-          .font(.footnote.weight(.semibold))
-          .foregroundStyle(.secondary)
+        ContextIcon(.folder, size: 13).foregroundStyle(.secondary)
+        Text(folder.name).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
         Spacer()
         Menu {
-          Button {
-            activeForm = .renameFolder(folder)
-          } label: {
-            ContextIconLabel(copy("folders.rename_placeholder", fallback: "Rename folder"), icon: .pencil)
-          }
-          Button {
-            activeForm = .createBoard(defaultFolderId: folder.id)
-          } label: {
-            ContextIconLabel(copy("boards.new_board", fallback: "New board"), icon: .plus)
-          }
-          Divider()
-          Button(role: .destructive) {
-            pendingDelete = .folder(folder)
-          } label: {
-            ContextIconLabel(copy("boards.delete", fallback: "Delete"), icon: .trash)
-          }
+          FolderActionsMenu(
+            review: review,
+            onRename: { activeForm = .renameFolder(folder) },
+            onNewBoard: { activeForm = .createBoard(defaultFolderId: folder.id) },
+            onDelete: { pendingDelete = .folder(folder) }
+          )
         } label: {
           ContextIcon(.ellipsis, size: 14, strokeWidth: 2.25)
             .foregroundStyle(.secondary)
@@ -554,8 +433,7 @@ struct BoardSwitcherView: View {
             .contentShape(Rectangle())
         }
       } else {
-        ContextIcon(.inbox, size: 13)
-          .foregroundStyle(.secondary)
+        ContextIcon(.inbox, size: 13).foregroundStyle(.secondary)
         CopyText(id: "boards.unfiled_section", fallback: "Unfiled", textStyle: .footnote)
           .fontWeight(.semibold)
           .foregroundStyle(.secondary)
@@ -581,26 +459,21 @@ struct BoardSwitcherView: View {
 
           VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-              Text(board.title)
-                .font(.body.weight(.medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-
+              Text(board.title).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
               if isCurrent {
-                CopyText(id: "boards.current_badge", fallback: "Current", textStyle: .caption)
-                  .fontWeight(.semibold)
-                  .padding(.horizontal, 6)
-                  .padding(.vertical, 2)
-                  .foregroundStyle(Color(uiColor: .systemBackground))
-                  .background(Color.primary, in: Capsule())
+                CanvasStatusBadge(
+                  id: "boards.current_badge",
+                  fallback: "Current",
+                  inverted: true,
+                  exposeAccessibilityIdentifier: true
+                )
               }
-
               if board.archived {
-                CopyText(id: "boards.archived_badge", fallback: "Archived", textStyle: .caption)
-                  .padding(.horizontal, 6)
-                  .padding(.vertical, 2)
-                  .foregroundStyle(.secondary)
-                  .background(Color.primary.opacity(0.08), in: Capsule())
+                CanvasStatusBadge(
+                  id: "boards.archived_badge",
+                  fallback: "Archived",
+                  exposeAccessibilityIdentifier: true
+                )
               }
             }
 
@@ -637,15 +510,11 @@ struct BoardSwitcherView: View {
     .padding(.vertical, 8)
     .frame(minHeight: 46)
     .background(
-      highlighted
-        ? Color.primary.opacity(0.11)
-        : (isCurrent ? Color.primary.opacity(0.05) : Color.clear),
+      highlighted ? Color.primary.opacity(0.11) : (isCurrent ? Color.primary.opacity(0.05) : Color.clear),
       in: RoundedRectangle(cornerRadius: 8, style: .continuous)
     )
     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .contextMenu {
-      boardActionsMenuContent(board: board)
-    }
+    .contextMenu { boardActionsMenuContent(board: board) }
   }
 
   @ViewBuilder
@@ -667,10 +536,11 @@ struct BoardSwitcherView: View {
       Button {
         Task { await moveBoard(board, toFolderId: nil) }
       } label: {
+        let rootTitle = copy("boards.root_folder", fallback: "Root (Unfiled)")
         if board.parent_folder_id == nil {
-          ContextIconLabel(copy("boards.root_folder", fallback: "Root (Unfiled)"), icon: .check)
+          ContextIconLabel(rootTitle, icon: .check)
         } else {
-          Text(copy("boards.root_folder", fallback: "Root (Unfiled)"))
+          Text(rootTitle)
         }
       }
       ForEach(session.folders) { folder in
@@ -692,9 +562,7 @@ struct BoardSwitcherView: View {
       Task { await toggleArchive(board) }
     } label: {
       ContextIconLabel(
-        board.archived
-          ? copy("boards.unarchive", fallback: "Unarchive")
-          : copy("boards.archive", fallback: "Archive"),
+        board.archived ? copy("boards.unarchive", fallback: "Unarchive") : copy("boards.archive", fallback: "Archive"),
         icon: board.archived ? .archiveRestore : .archive
       )
     }
@@ -709,26 +577,17 @@ struct BoardSwitcherView: View {
   }
 
   private func syncInitialSelection() {
-    if let idx = flatBoards.firstIndex(where: { $0.id == session.activeBoardId }) {
-      selectedIndex = idx
-    } else {
-      selectedIndex = 0
-    }
+    selectedIndex = flatBoards.firstIndex(where: { $0.id == session.activeBoardId }) ?? 0
   }
 
   private func stepSelection(delta: Int) {
     guard !flatBoards.isEmpty else { return }
-    selectedIndex = BoardSwitcherModel.stepIndex(
-      current: clampedSelectedIndex,
-      delta: delta,
-      count: flatBoards.count
-    )
+    selectedIndex = BoardSwitcherModel.stepIndex(current: clampedSelectedIndex, delta: delta, count: flatBoards.count)
   }
 
   private func openHighlightedBoard() {
     guard activeForm == nil, pendingDelete == nil, !flatBoards.isEmpty else { return }
-    let board = flatBoards[clampedSelectedIndex]
-    session.switchToBoard(board.id)
+    session.switchToBoard(flatBoards[clampedSelectedIndex].id)
     dismiss()
   }
 
@@ -785,9 +644,7 @@ struct BoardSwitcherView: View {
     do {
       try await session.toggleArchive(board)
       actionError = nil
-      if archivingActive {
-        dismiss()
-      }
+      if archivingActive { dismiss() }
     } catch {
       actionError = error.localizedDescription
     }
@@ -846,26 +703,11 @@ private struct SwitcherFormSheet: View {
     self.onSavedBoard = onSavedBoard
     self.onSavedFolder = onSavedFolder
 
-    let initPrimary: String
-    let initTags: String
-    let initFolder: String?
-    switch mode {
-    case .createBoard(let defaultFolderId):
-      initPrimary = ""
-      initTags = ""
-      initFolder = defaultFolderId
-    case .editBoard(let board):
-      initPrimary = board.title
-      initTags = BoardSwitcherModel.formatTagsInput(board.tags)
-      initFolder = board.parent_folder_id
-    case .createFolder(let defaultParentId):
-      initPrimary = ""
-      initTags = ""
-      initFolder = defaultParentId
-    case .renameFolder(let folder):
-      initPrimary = folder.name
-      initTags = ""
-      initFolder = folder.parent_folder_id
+    let (initPrimary, initTags, initFolder): (String, String, String?) = switch mode {
+    case .createBoard(let defaultFolderId): ("", "", defaultFolderId)
+    case .editBoard(let board): (board.title, BoardSwitcherModel.formatTagsInput(board.tags), board.parent_folder_id)
+    case .createFolder(let defaultParentId): ("", "", defaultParentId)
+    case .renameFolder(let folder): (folder.name, "", folder.parent_folder_id)
     }
     self.initialPrimaryText = initPrimary
     self.initialTagsText = initTags
@@ -876,9 +718,7 @@ private struct SwitcherFormSheet: View {
   }
 
   private var hasUnsavedChanges: Bool {
-    primaryText != initialPrimaryText
-      || tagsText != initialTagsText
-      || selectedFolderId != initialSelectedFolderId
+    primaryText != initialPrimaryText || tagsText != initialTagsText || selectedFolderId != initialSelectedFolderId
   }
 
   private var trimmedPrimary: String {
@@ -886,12 +726,8 @@ private struct SwitcherFormSheet: View {
   }
 
   private var canSubmit: Bool {
-    switch mode {
-    case .createBoard:
-      return true
-    case .editBoard, .createFolder, .renameFolder:
-      return !trimmedPrimary.isEmpty
-    }
+    if case .createBoard = mode { return true }
+    return !trimmedPrimary.isEmpty
   }
 
   private func copy(_ id: String, fallback: String) -> String {
@@ -900,23 +736,17 @@ private struct SwitcherFormSheet: View {
 
   private var sheetTitle: String {
     switch mode {
-    case .createBoard:
-      return copy("boards.new_board", fallback: "New board")
-    case .editBoard:
-      return copy("boards.rename_placeholder", fallback: "Rename board")
-    case .createFolder:
-      return copy("folders.new_folder", fallback: "New folder")
-    case .renameFolder:
-      return copy("folders.rename_placeholder", fallback: "Rename folder")
+    case .createBoard: return copy("boards.new_board", fallback: "New board")
+    case .editBoard: return copy("boards.rename_placeholder", fallback: "Rename board")
+    case .createFolder: return copy("folders.new_folder", fallback: "New folder")
+    case .renameFolder: return copy("folders.rename_placeholder", fallback: "Rename folder")
     }
   }
 
   private var submitTitle: String {
     switch mode {
-    case .createBoard, .createFolder:
-      return copy("boards.create_submit", fallback: "Create")
-    case .editBoard, .renameFolder:
-      return copy("boards.save", fallback: "Save")
+    case .createBoard, .createFolder: return copy("boards.create_submit", fallback: "Create")
+    case .editBoard, .renameFolder: return copy("boards.save", fallback: "Save")
     }
   }
 
@@ -930,9 +760,10 @@ private struct SwitcherFormSheet: View {
   }
 
   private var showsTagsField: Bool {
-    if case .createBoard = mode { return true }
-    if case .editBoard = mode { return true }
-    return false
+    switch mode {
+    case .createBoard, .editBoard: return true
+    case .createFolder, .renameFolder: return false
+    }
   }
 
   private var showsFolderPicker: Bool {
@@ -952,14 +783,20 @@ private struct SwitcherFormSheet: View {
         }
 
         if showsFolderPicker {
-          folderPickerSection
+          Section {
+            Picker(copy("boards.move_to_folder", fallback: "Move to folder"), selection: $selectedFolderId) {
+              Text(copy("boards.root_folder", fallback: "Root (Unfiled)")).tag(String?.none)
+              ForEach(folders) { folder in
+                Text(folder.name).tag(Optional(folder.id))
+              }
+            }
+            .font(.body)
+          }
         }
 
         if let errorMessage {
           Section {
-            Text(errorMessage)
-              .font(.footnote)
-              .foregroundStyle(.secondary)
+            Text(errorMessage).font(.footnote).foregroundStyle(.secondary)
           }
         }
       }
@@ -968,31 +805,13 @@ private struct SwitcherFormSheet: View {
       .interactiveDismissDisabled(hasUnsavedChanges)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(copy("boards.cancel", fallback: "Cancel")) {
-            dismiss()
-          }
+          Button(copy("boards.cancel", fallback: "Cancel")) { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(submitTitle) {
-            Task { await submit() }
-          }
-          .disabled(isSubmitting || !canSubmit)
+          Button(submitTitle) { Task { await submit() } }
+            .disabled(isSubmitting || !canSubmit)
         }
       }
-    }
-  }
-
-  private var folderPickerSection: some View {
-    Section {
-      Picker(copy("boards.move_to_folder", fallback: "Move to folder"), selection: $selectedFolderId) {
-        Text(copy("boards.root_folder", fallback: "Root (Unfiled)"))
-          .tag(String?.none)
-        ForEach(folders) { folder in
-          Text(folder.name)
-            .tag(Optional(folder.id))
-        }
-      }
-      .font(.body)
     }
   }
 
@@ -1005,35 +824,27 @@ private struct SwitcherFormSheet: View {
     do {
       switch mode {
       case .createBoard:
-        let title = trimmedPrimary.isEmpty ? nil : trimmedPrimary
-        let tags = BoardSwitcherModel.parseTagsInput(tagsText)
         let created = try await api.createBoard(
           CreateBoardRequest(
-            title: title,
+            title: trimmedPrimary.isEmpty ? nil : trimmedPrimary,
             parent_folder_id: selectedFolderId,
-            tags: tags
+            tags: BoardSwitcherModel.parseTagsInput(tagsText)
           )
         )
         dismiss()
         await onSavedBoard(created, true)
 
       case .editBoard(let board):
-        let nextTitle = trimmedPrimary
-        let nextTags = BoardSwitcherModel.parseTagsInput(tagsText)
-        let folderPatch: PatchParentFolder
-        if selectedFolderId == board.parent_folder_id {
-          folderPatch = .unchanged
-        } else if let fid = selectedFolderId {
-          folderPatch = .folder(fid)
-        } else {
-          folderPatch = .clear
-        }
+        let folderPatch: PatchParentFolder =
+          selectedFolderId == board.parent_folder_id
+          ? .unchanged
+          : (selectedFolderId.map { .folder($0) } ?? .clear)
         let updated = try await api.updateBoard(
           id: board.id,
           UpdateBoardRequest(
-            title: nextTitle,
+            title: trimmedPrimary,
             parent_folder_id: folderPatch,
-            tags: nextTags
+            tags: BoardSwitcherModel.parseTagsInput(tagsText)
           )
         )
         await onSavedBoard(updated, false)
@@ -1041,19 +852,13 @@ private struct SwitcherFormSheet: View {
 
       case .createFolder:
         let created = try await api.createFolder(
-          CreateFolderRequest(
-            name: trimmedPrimary,
-            parent_folder_id: selectedFolderId
-          )
+          CreateFolderRequest(name: trimmedPrimary, parent_folder_id: selectedFolderId)
         )
         await onSavedFolder(created)
         dismiss()
 
       case .renameFolder(let folder):
-        let updated = try await api.updateFolder(
-          id: folder.id,
-          UpdateFolderRequest(name: trimmedPrimary)
-        )
+        let updated = try await api.updateFolder(id: folder.id, UpdateFolderRequest(name: trimmedPrimary))
         await onSavedFolder(updated)
         dismiss()
       }

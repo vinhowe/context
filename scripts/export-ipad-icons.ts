@@ -10,6 +10,7 @@ import { computeIconGain, mapRibbonOpacity, TIER_STOPS } from "../packages/ui/sr
 import { STATUS_ICONS } from "../packages/ui/src/icons/status-icons.ts";
 import type { IconDef } from "../packages/ui/src/icons/types.ts";
 import { WORKSPACE_ICONS } from "../packages/ui/src/icons/workspace-icons.ts";
+import { parseSvgPathOps, type SvgPathOp } from "./lib/svg-path.ts";
 import { runGeneratedCli } from "./lib/sync-generated.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -74,15 +75,15 @@ const SWIFT_KEYWORDS = new Set([
 interface DomainSpec {
   readonly key: string;
   readonly swiftFile: string;
-  readonly dictName: string;
+  readonly lookupFn: string;
   readonly icons: Readonly<Record<string, IconDef>>;
 }
 
 const DOMAINS: readonly DomainSpec[] = [
-  { key: "core", swiftFile: "ContextIconDataCore.swift", dictName: "coreIcons", icons: CORE_ICONS },
-  { key: "canvas", swiftFile: "ContextIconDataCanvas.swift", dictName: "canvasIcons", icons: CANVAS_ICONS },
-  { key: "status", swiftFile: "ContextIconDataStatus.swift", dictName: "statusIcons", icons: STATUS_ICONS },
-  { key: "workspace", swiftFile: "ContextIconDataWorkspace.swift", dictName: "workspaceIcons", icons: WORKSPACE_ICONS },
+  { key: "core", swiftFile: "ContextIconDataCore.swift", lookupFn: "coreIcon", icons: CORE_ICONS },
+  { key: "canvas", swiftFile: "ContextIconDataCanvas.swift", lookupFn: "canvasIcon", icons: CANVAS_ICONS },
+  { key: "status", swiftFile: "ContextIconDataStatus.swift", lookupFn: "statusIcon", icons: STATUS_ICONS },
+  { key: "workspace", swiftFile: "ContextIconDataWorkspace.swift", lookupFn: "workspaceIcon", icons: WORKSPACE_ICONS },
 ];
 
 export function toSwiftCaseName(iconName: string): string {
@@ -95,12 +96,36 @@ function fmtNum(n: number): string {
   return s === "-0" ? "0" : s;
 }
 
+function fmtCoord(n: number): string {
+  const s = Number(n.toFixed(2)).toString();
+  return s === "-0" ? "0" : s;
+}
+
 function escapeSwiftString(s: string): string {
   return JSON.stringify(s);
 }
 
+function formatPathOp(op: SvgPathOp): string {
+  switch (op.op) {
+    case "M":
+      return `.m(${fmtCoord(op.x)}, ${fmtCoord(op.y)})`;
+    case "L":
+      return `.l(${fmtCoord(op.x)}, ${fmtCoord(op.y)})`;
+    case "C":
+      return `.c(${fmtCoord(op.x1)}, ${fmtCoord(op.y1)}, ${fmtCoord(op.x2)}, ${fmtCoord(op.y2)}, ${fmtCoord(op.x)}, ${fmtCoord(op.y)})`;
+    case "Z":
+      return ".z";
+  }
+}
+
+function formatPathOps(d: string): string {
+  const ops = parseSvgPathOps(d);
+  if (ops.length === 0) throw new Error(`SVG path produced no ops: ${d}`);
+  return `[${ops.map(formatPathOp).join(", ")}]`;
+}
+
 function formatStroke(d: string, tier: number): string {
-  return `.init(d: ${escapeSwiftString(d)}, tier: ${tier})`;
+  return `.init(ops: ${formatPathOps(d)}, tier: ${tier})`;
 }
 
 function formatDot(cx: number, cy: number, r: number, tier: number): string {
@@ -111,7 +136,7 @@ function formatRibbon(span: readonly [string, number, number, number, number, nu
   const [d, x1, y1, x2, y2, rawO0, rawO1] = span;
   const o0 = mapRibbonOpacity(rawO0);
   const o1 = mapRibbonOpacity(rawO1);
-  return `.init(d: ${escapeSwiftString(d)}, x1: ${fmtNum(x1)}, y1: ${fmtNum(y1)}, x2: ${fmtNum(x2)}, y2: ${fmtNum(y2)}, o0: ${fmtNum(o0)}, o1: ${fmtNum(o1)})`;
+  return `.init(ops: ${formatPathOps(d)}, x1: ${fmtNum(x1)}, y1: ${fmtNum(y1)}, x2: ${fmtNum(x2)}, y2: ${fmtNum(y2)}, o0: ${fmtNum(o0)}, o1: ${fmtNum(o1)})`;
 }
 
 function formatIconDef(name: string, def: IconDef): string {
@@ -127,7 +152,7 @@ function formatIconDef(name: string, def: IconDef): string {
   if (def.ribbons?.length) {
     args.push(`ribbons: [${def.ribbons.map((span) => formatRibbon(span)).join(", ")}]`);
   }
-  return `    .${caseName}: .init(${args.join(", ")}),`;
+  return `    case .${caseName}: return ContextIconDef(${args.join(", ")})`;
 }
 
 function generateDomainFile(domain: DomainSpec): string {
@@ -143,9 +168,12 @@ function generateDomainFile(domain: DomainSpec): string {
     HEADER + "import Foundation",
     "",
     "extension ContextIconRegistry {",
-    `  static let ${domain.dictName}: [ContextIconName: ContextIconDef] = [`,
+    `  static func ${domain.lookupFn}(for name: ContextIconName) -> ContextIconDef? {`,
+    "    switch name {",
     ...entries,
-    "  ]",
+    "    default: return nil",
+    "    }",
+    "  }",
     "}",
     "",
   ].join("\n");
