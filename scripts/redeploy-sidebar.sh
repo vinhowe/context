@@ -26,6 +26,13 @@ source "${ROOT}/scripts/lib/photon-lock.sh"
 trap 'photon_release_lock' EXIT INT TERM HUP
 photon_acquire_lock "sidebar" "redeploy-sidebar:${BRANCH:-detached}@${SHA}"
 
+# Guard against syncing a missing or mid-optimization truncated (0-byte) WASM binary.
+WASM_BIN="$ROOT/crates/canvas-wasm/pkg/canvas_wasm_bg.wasm"
+if [ ! -s "$WASM_BIN" ] || [ "$(wc -c < "$WASM_BIN")" -lt 100000 ]; then
+  echo "ERROR: $WASM_BIN is missing or truncated; run 'just build-wasm' first." >&2
+  exit 1
+fi
+
 rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exclude out.staging --exclude out.prev --exclude native/build --exclude .svelte-check \
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
 rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude .svelte-check --exclude test-results --exclude .playwright-cli \
@@ -88,6 +95,7 @@ ssh "$REMOTE" "env UPDATE_B64=$UPDATE_B64 BRANCH_B64=$BRANCH_B64 BUILD_COMMIT=$C
   rm -rf out.staging src/renderer/out.staging
   pnpm exec electron-vite build --outDir \"\$PWD/out.staging\" >/tmp/build-sidebar.log 2>&1 && echo BUILD_OK || { tail -25 /tmp/build-sidebar.log; exit 1; }
   test -f out.staging/main/index.js && test -f out.staging/preload/index.mjs && test -f out.staging/renderer/index.html || { echo BUILD_INCOMPLETE; ls -la out.staging; exit 1; }
+  find out.staging/renderer/assets -maxdepth 1 -name 'canvas_wasm_bg*.wasm' -size +100k | grep -q . || { echo BUILD_MISSING_WASM; ls -la out.staging/renderer/assets/*wasm* 2>&1 || true; exit 1; }
   printf \"%s\" \"\$UPDATE_B64\" | base64 -d > out.staging/update.json && printf \"\n\" >> out.staging/update.json
   rm -rf out.next && mv out.staging out.next
   bash context-app.sh >/tmp/context-app.log 2>&1 && tail -1 /tmp/context-app.log || { echo CONTEXT_APP_FAILED; tail -5 /tmp/context-app.log; }
