@@ -42,8 +42,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: true
+
+      - name: Checkout vendor/t3code submodule (non-recursive)
+        run: git submodule update --init --depth=1 vendor/t3code
 
       - uses: actions/download-artifact@v4
         with:
