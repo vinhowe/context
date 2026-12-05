@@ -338,7 +338,7 @@
             { "name": "node_id", "ty": "string" },
             { "name": "bundle_id", "ty": "string" },
             { "name": "title", "ty": "string", "nullable": true },
-            { "name": "html", "ty": "string", "nullable": true },
+            { "name": "html", "ty": "string", "nullable": true, "swiftDefault": "nil" },
             { "name": "html_hash", "ty": "u64", "optional": true, "nullable": true, "swiftDefault": "nil" },
             { "name": "state_json", "ty": "string" },
             { "name": "has_snapshot", "ty": "bool", "optional": true, "swiftDefault": "false" },
@@ -666,7 +666,7 @@
             { "name": "height", "ty": "f64" },
             { "name": "active", "ty": "bool" },
             { "name": "hasSnapshot", "ty": "bool" },
-            { "name": "status", "tsTy": "\"error\" | \"snapshot\" | \"preview\"", "swiftTy": "String" }
+            { "name": "status", "ty": "string" }
           ]
         },
         {

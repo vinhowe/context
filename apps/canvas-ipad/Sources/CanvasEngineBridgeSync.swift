@@ -121,17 +121,14 @@ extension CanvasEngineBridge {
 
   func afterSyncMutation(ffi: CanvasHandleFFI) {
     liveWidgetTileBridge.invalidateWidgetRefreshCache()
-    if activeWidget != nil, let json = ffi.callRaw("active_widget_session"), let data = json.data(using: .utf8) {
-      do {
-        let decoded = try JSONDecoder().decode(CanvasRenderedWidget?.self, from: data)
-        if decoded != activeWidget {
-          activeWidget = decoded
-          if decoded == nil {
-            widgetSandboxResetToken &+= 1
-            isCapturingWidgetSnapshot = false
-          }
-        }
-      } catch {}
+    if activeWidget != nil, let decoded = ffi.call("active_widget_session", as: CanvasRenderedWidget?.self),
+      decoded != activeWidget
+    {
+      activeWidget = decoded
+      if decoded == nil {
+        widgetSandboxResetToken &+= 1
+        isCapturingWidgetSnapshot = false
+      }
     }
     if editSession != nil {
       refreshEditSession()
@@ -201,21 +198,13 @@ extension CanvasEngineBridge {
 
   @discardableResult
   func applyInkOcr(_ payload: CanvasInkOcrPayload) -> Bool {
-    guard let ffi,
-      let data = try? JSONEncoder().encode(payload),
-      let json = String(data: data, encoding: .utf8)
-    else { return false }
-    return ffi.call("apply_ink_ocr", ["payload_json": json], as: Bool.self) ?? false
+    ffi?.callEncodable("apply_ink_ocr", argKey: "payload_json", payload, as: Bool.self) ?? false
   }
 
   @discardableResult
   func applyInkOcrBatch(_ payloads: [CanvasInkOcrPayload]) -> Int {
-    guard !payloads.isEmpty,
-      let ffi,
-      let data = try? JSONEncoder().encode(payloads),
-      let json = String(data: data, encoding: .utf8)
-    else { return 0 }
-    return ffi.call("apply_ink_ocr_batch", ["payload_json": json], as: Int.self) ?? 0
+    guard !payloads.isEmpty else { return 0 }
+    return ffi?.callEncodable("apply_ink_ocr_batch", argKey: "payload_json", payloads, as: Int.self) ?? 0
   }
 
   /// Schedule bounded background Vision OCR in small chunks (<=32 strokes per atomic patch).

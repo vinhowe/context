@@ -63,9 +63,7 @@ extension CanvasEngineBridge {
       gap: gap,
       select_created: selectCreated
     )
-    guard let payloadData = try? JSONEncoder().encode(req),
-      let payloadJson = String(data: payloadData, encoding: .utf8),
-      let createdIds = ffi.call("create_media", ["spec_json": payloadJson], as: [String].self),
+    guard let createdIds = ffi.callEncodable("create_media", argKey: "spec_json", req, as: [String].self),
       !createdIds.isEmpty
     else {
       return []

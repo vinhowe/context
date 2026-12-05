@@ -1,5 +1,4 @@
 import { canvasApiUrl } from "../host-config.ts";
-import type { CanvasBridge } from "../wasm/bridge.ts";
 import { staticCall } from "../wasm/client-delegates.ts";
 import { type BlobCache, computeSha256Hex, type MediaMime } from "./blob-cache.ts";
 import { decodeHtmlImageSource } from "./hdr-image.ts";
@@ -8,30 +7,20 @@ import type { MediaNoticeId } from "./media-import-ui.ts";
 export const MAX_AUTO_PDF_PAGES = 10;
 export const PDF_COLUMN_GAP = 24;
 
-let lastZMs = 0;
-let lastZSeq = 0;
-let localIdCounter = 0;
-
 export interface WorldPoint {
   x: number;
   y: number;
 }
 
-interface WorldRect {
-  x: number;
-  y: number;
+type MediaCreateSource =
+  { kind: "image"; blob: string; mime: MediaMime } | { kind: "pdf_page"; blob: string; page_index: number };
+
+export interface MediaCreateItem {
+  source: MediaCreateSource;
   width: number;
   height: number;
+  is_locked: false;
 }
-
-export interface PdfPagePlacement {
-  pageIndex: number;
-  bounds: WorldRect;
-}
-
-export type MediaNodePayload =
-  | { kind: "image"; sha256: string; mime: MediaMime; bounds: WorldRect }
-  | { kind: "pdf_page"; sha256: string; pageIndex: number; bounds: WorldRect };
 
 /** Parse 1-based page range string (`"all"`, `"1-3"`, `"2, 4-6"`) via canonical Rust `canvas-client`. */
 export function parsePdfPageRange(raw: string, maxPages: number): number[] | null {
@@ -47,100 +36,14 @@ export function clampMediaWorldSize(naturalW: number, naturalH: number): { width
   });
 }
 
-function clampPdfPageSize(page: { widthPt: number; heightPt: number } | undefined): { width: number; height: number } {
+/** Scale PDF point dimensions to bounded canvas world size via canonical Rust `canvas-client`. */
+export function clampPdfPageSize(page: { widthPt: number; heightPt: number } | undefined): {
+  width: number;
+  height: number;
+} {
   return staticCall<{ width: number; height: number }>("clamp_pdf_page_size", {
     width_pt: page?.widthPt ?? Number.NaN,
     height_pt: page?.heightPt ?? Number.NaN,
-  });
-}
-
-/** Compute vertical column placements stacked downward with `PDF_COLUMN_GAP`, centered on `anchorWorld`. */
-export function computePdfPageBounds(
-  pages: readonly { widthPt: number; heightPt: number }[],
-  selectedIndices: readonly number[],
-  anchorWorld: WorldPoint,
-): PdfPagePlacement[] {
-  const sizes = selectedIndices.map((pageIndex) => ({
-    pageIndex,
-    ...clampPdfPageSize(pages[pageIndex]),
-  }));
-  const first = sizes[0];
-  if (!first) return [];
-  let curY = anchorWorld.y - first.height * 0.5;
-  return sizes.map((entry) => {
-    const bounds: WorldRect = {
-      x: anchorWorld.x - entry.width * 0.5,
-      y: curY,
-      width: entry.width,
-      height: entry.height,
-    };
-    curY += entry.height + PDF_COLUMN_GAP;
-    return { pageIndex: entry.pageIndex, bounds };
-  });
-}
-
-/** Convert screen-local coordinates (CSS px relative to canvas top-left) to world coordinates. */
-export function screenToWorldPoint(bridge: CanvasBridge, screen: WorldPoint): WorldPoint {
-  const zoom = Math.min(Math.max(bridge.canvas.cameraZoom(), 0.02), 32.0);
-  return {
-    x: bridge.canvas.cameraOriginX() + screen.x / zoom,
-    y: bridge.canvas.cameraOriginY() + screen.y / zoom,
-  };
-}
-
-/** Generate a strictly monotonic `"a000000z..."` `z_order` sorting above `"0..."` sections and below `"a000001"` annotations. */
-function nextMediaZOrder(): string {
-  const now = Date.now();
-  if (now > lastZMs) {
-    lastZMs = now;
-    lastZSeq = 0;
-  } else {
-    lastZSeq += 1;
-  }
-  return `a000000z${String(lastZMs).padStart(13, "0")}${String(lastZSeq).padStart(6, "0")}`;
-}
-
-function nextMediaNodeId(): string {
-  localIdCounter += 1;
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `media-${crypto.randomUUID()}`;
-  }
-  return `media-${Date.now().toString(36)}-${localIdCounter.toString(36)}`;
-}
-
-function toSerializedMediaNode(item: MediaNodePayload): Record<string, unknown> {
-  const source =
-    item.kind === "image"
-      ? { kind: "image", blob: item.sha256, mime: item.mime }
-      : { kind: "pdf_page", blob: item.sha256, page_index: item.pageIndex };
-  return {
-    id: nextMediaNodeId(),
-    parent: null,
-    bounds: item.bounds,
-    rotation_rad: 0,
-    z_order: nextMediaZOrder(),
-    kind: {
-      type: "media",
-      source,
-      is_locked: false,
-    },
-  };
-}
-
-/** Build serialized `Command::CreateNode` or `Command::ReplaceNodes` JSON for unlocked `NodeKind::Media` nodes. */
-export function buildMediaDispatchJson(items: readonly MediaNodePayload[]): string {
-  if (items.length === 1 && items[0]) {
-    return JSON.stringify({
-      cmd: "create_node",
-      node: toSerializedMediaNode(items[0]),
-      agent_turn: null,
-    });
-  }
-  return JSON.stringify({
-    cmd: "replace_nodes",
-    remove: [],
-    insert: items.map(toSerializedMediaNode),
-    agent_turn: null,
   });
 }
 

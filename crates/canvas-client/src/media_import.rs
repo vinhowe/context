@@ -22,61 +22,7 @@ pub struct WorldSize {
     pub height: f64,
 }
 
-fn is_avif_brand(header: &[u8], offset: usize) -> bool {
-    matches!(
-        header.get(offset..offset + 4),
-        Some([b'a', b'v', b'i', b'f' | b's'])
-    )
-}
-
-fn is_avif_header(header: &[u8]) -> bool {
-    let Some(size_bytes) = header.get(0..4) else {
-        return false;
-    };
-    if header.get(4..8) != Some(b"ftyp") {
-        return false;
-    }
-    let Ok(arr) = <[u8; 4]>::try_from(size_bytes) else {
-        return false;
-    };
-    let box_size = u32::from_be_bytes(arr) as usize;
-    if box_size < 12 {
-        return false;
-    }
-    if is_avif_brand(header, 8) {
-        return true;
-    }
-    let end = box_size.min(header.len());
-    let mut off = 16;
-    while off + 4 <= end {
-        if is_avif_brand(header, off) {
-            return true;
-        }
-        off += 4;
-    }
-    false
-}
-
-/// Detect canonical supported canvas media MIME type from leading magic bytes (first 64 bytes suffice).
-#[must_use]
-pub fn detect_media_mime(header: &[u8]) -> Option<&'static str> {
-    if header.get(0..8) == Some(&[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
-        return Some("image/png");
-    }
-    if header.get(0..3) == Some(&[0xFF, 0xD8, 0xFF]) {
-        return Some("image/jpeg");
-    }
-    if header.get(0..4) == Some(b"RIFF") && header.get(8..12) == Some(b"WEBP") {
-        return Some("image/webp");
-    }
-    if header.get(0..5) == Some(b"%PDF-") {
-        return Some("application/pdf");
-    }
-    if is_avif_header(header) {
-        return Some("image/avif");
-    }
-    None
-}
+pub use canvas_schema::detect_media_mime;
 
 fn parse_u32_digits(raw: &str) -> Option<u32> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {

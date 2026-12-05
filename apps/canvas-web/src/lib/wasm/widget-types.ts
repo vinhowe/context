@@ -38,15 +38,6 @@ function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function asNullableString(value: unknown): string | null | undefined {
-  if (value === null) return null;
-  return typeof value === "string" ? value : undefined;
-}
-
-function asFiniteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 /** Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload. */
 export function isSafeImageDataUrl(url: string): boolean {
   return staticCall<boolean>("is_safe_widget_snapshot_url", { url });
@@ -93,115 +84,16 @@ export function parseWidgetPostMessage(raw: unknown): WidgetPostMessage | null {
   }
 }
 
-interface WidgetStrings {
-  node_id: string;
-  bundle_id: string;
-  state_json: string;
-  title: string | null;
-  html: string | null;
-  html_hash?: number | null | undefined;
-  snapshot_data_url: string | null;
-  has_snapshot?: boolean | undefined;
-  summary: string | null;
-  error_message: string | null;
+function isVisibleWidget(raw: unknown): raw is VisibleWidget {
+  return isRecord(raw) && typeof raw.node_id === "string" && typeof raw.bundle_id === "string";
 }
 
-interface WidgetMetrics {
-  screen_x: number;
-  screen_y: number;
-  screen_width: number;
-  screen_height: number;
-  rotation_rad: number;
-  zoom: number;
-  is_selected: boolean;
-  is_interacting: boolean;
-  is_paused?: boolean | undefined;
-  untrusted?: boolean | undefined;
-}
-
-function asOptionalHash(value: unknown): number | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null) return null;
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
-}
-
-function parseWidgetDisplayStrings(raw: Record<string, unknown>) {
-  const title = asNullableString(raw.title ?? null);
-  const html = asNullableString(raw.html ?? null);
-  const summary = asNullableString(raw.summary ?? null);
-  const htmlHash = asOptionalHash(raw.html_hash);
-  if (title === undefined || html === undefined || summary === undefined) return null;
-  return { title, html, ...(htmlHash !== undefined ? { html_hash: htmlHash } : {}), summary };
-}
-
-function parseWidgetRuntimeStrings(raw: Record<string, unknown>) {
-  const snapshotDataUrl = asNullableString(raw.snapshot_data_url ?? null);
-  const errorMessage = asNullableString(raw.error_message ?? null);
-  if (snapshotDataUrl === undefined || errorMessage === undefined) return null;
-  const hasSnapshot = typeof raw.has_snapshot === "boolean" ? raw.has_snapshot : undefined;
-  return {
-    snapshot_data_url: snapshotDataUrl,
-    ...(hasSnapshot !== undefined ? { has_snapshot: hasSnapshot } : {}),
-    error_message: errorMessage,
-  };
-}
-
-function parseWidgetStrings(raw: Record<string, unknown>): WidgetStrings | null {
-  const nodeId = asString(raw.node_id);
-  const bundleId = asString(raw.bundle_id);
-  const stateJson = asString(raw.state_json);
-  const display = parseWidgetDisplayStrings(raw);
-  const runtime = parseWidgetRuntimeStrings(raw);
-  if (nodeId === null || bundleId === null || stateJson === null || display === null || runtime === null) {
-    return null;
-  }
-  return { node_id: nodeId, bundle_id: bundleId, state_json: stateJson, ...display, ...runtime };
-}
-
-function parseWidgetMetrics(raw: Record<string, unknown>): WidgetMetrics | null {
-  const screenX = asFiniteNumber(raw.screen_x);
-  const screenY = asFiniteNumber(raw.screen_y);
-  const screenWidth = asFiniteNumber(raw.screen_width);
-  const screenHeight = asFiniteNumber(raw.screen_height);
-  const rotationRad = asFiniteNumber(raw.rotation_rad);
-  const zoom = asFiniteNumber(raw.zoom);
-  if (screenX === null || screenY === null || screenWidth === null || screenHeight === null) return null;
-  if (rotationRad === null || zoom === null) return null;
-  if (typeof raw.is_selected !== "boolean" || typeof raw.is_interacting !== "boolean") return null;
-  return {
-    screen_x: screenX,
-    screen_y: screenY,
-    screen_width: screenWidth,
-    screen_height: screenHeight,
-    rotation_rad: rotationRad,
-    zoom,
-    is_selected: raw.is_selected,
-    is_interacting: raw.is_interacting,
-    is_paused: raw.is_paused === true,
-    ...(raw.untrusted === true ? { untrusted: true } : {}),
-  };
-}
-
-function parseVisibleWidget(raw: unknown): VisibleWidget | null {
-  if (!isRecord(raw)) return null;
-  const strings = parseWidgetStrings(raw);
-  const metrics = parseWidgetMetrics(raw);
-  if (strings === null || metrics === null) return null;
-  return { ...strings, ...metrics };
-}
-
-/** Validate a JSON array returned from WASM `visibleWidgetsJson`. */
+/** Decode a `VisibleWidget[]` payload returned from trusted Rust WASM (`visible_widgets`). */
 export function parseVisibleWidgets(raw: unknown): VisibleWidget[] {
-  if (!Array.isArray(raw)) return [];
-  const out: VisibleWidget[] = [];
-  for (const item of raw) {
-    const parsed = parseVisibleWidget(item);
-    if (parsed !== null) out.push(parsed);
-  }
-  return out;
+  return Array.isArray(raw) ? raw.filter(isVisibleWidget) : [];
 }
 
-/** Validate a JSON object or null returned from WASM `activeWidgetSessionJson` / `beginWidgetInteraction*`. */
+/** Decode an optional `VisibleWidget` returned from trusted Rust WASM (`active_widget_session`). */
 export function parseActiveWidgetSession(raw: unknown): VisibleWidget | null {
-  return raw === null ? null : parseVisibleWidget(raw);
+  return isVisibleWidget(raw) ? raw : null;
 }
