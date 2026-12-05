@@ -191,7 +191,7 @@ enum LiveWidgetSlicePlanner {
     )
     if let data = try? JSONEncoder().encode(req),
       let reqJson = String(data: data, encoding: .utf8),
-      let raw = CanvasClientFFI.computeLiveWidgetSliceJson(requestJson: reqJson),
+      let raw = CanvasClientFFI.staticCallRaw("compute_live_widget_slice", ["request_json": reqJson]),
       let wire = try? JSONDecoder().decode(SliceWire.self, from: Data(raw.utf8))
     {
       return wire.swiftSlice

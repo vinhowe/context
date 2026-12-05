@@ -1,6 +1,6 @@
 import { showCanvasToast } from "./canvas-toast-state.ts";
 import { canvasApiUrl } from "./host-config.ts";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 export interface ActiveAgentTurn {
   readonly boardId: string;
@@ -31,10 +31,7 @@ function clearTimer(): void {
 export function extractAgentTurnFromSyncMsg(raw: string): { turnId: string; opCount: number } | null {
   if (!raw.includes('"agent_turn"')) return null;
   try {
-    const res = JSON.parse(requireCanvasClientDelegates().extractAgentTurnJson(raw)) as {
-      turn_id: string;
-      op_count: number;
-    } | null;
+    const res = staticCall<{ turn_id: string; op_count: number } | null>("extract_agent_turn", { raw });
     return res ? { turnId: res.turn_id, opCount: res.op_count } : null;
   } catch {
     return null;

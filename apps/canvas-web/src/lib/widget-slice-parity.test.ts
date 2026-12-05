@@ -68,8 +68,8 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
     assert.match(rustSlice, /MAX_OVERSCAN_PX:\s*f64\s*=\s*240\.0/);
     assert.match(rustSlice, /MIN_OVERSCAN_PX:\s*f64\s*=\s*48\.0/);
     // Both iPad and Web delegate directly to Rust canvas-client with zero pure-TS/Swift fallback math.
-    assert.match(ipadSlice, /CanvasClientFFI\.computeLiveWidgetSliceJson/);
-    assert.match(webSlice, /requireCanvasClientDelegates\(\)\.computeLiveWidgetSliceJson/);
+    assert.match(ipadSlice, /CanvasClientFFI\.staticCallRaw\("compute_live_widget_slice"/);
+    assert.match(webSlice, /staticCall<RustSliceWire \| null>\("compute_live_widget_slice"/);
   });
 
   void it("matches Rust-verified golden slice and UV remap vectors via preloaded WASM delegate", () => {
@@ -237,8 +237,8 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
     assert.match(rustPool, /LIVE_WIDGET_PROMOTE_MIN_H:\s*f64\s*=\s*100\.0/);
     assert.match(rustPool, /LIVE_WIDGET_EVICT_MIN_W:\s*f64\s*=\s*115\.0/);
     assert.match(rustPool, /LIVE_WIDGET_EVICT_MIN_H:\s*f64\s*=\s*82\.0/);
-    assert.match(webPool, /reconcileLiveWidgetPoolJson/);
-    assert.match(ipadPool, /CanvasClientFFI\.reconcileLiveWidgetPoolJson/);
+    assert.match(webPool, /reconcile_live_widget_pool/);
+    assert.match(ipadPool, /CanvasClientFFI\.staticCallRaw\("reconcile_live_widget_pool"/);
 
     const none = new Set<string>();
     assert.equal(isWidgetLiveEligible(makeWidget({ zoom: 0.44 }), false, none, false), false);

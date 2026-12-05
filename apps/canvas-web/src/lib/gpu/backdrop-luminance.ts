@@ -3,7 +3,7 @@
  * Evaluates a 5-point center-weighted sample in a coarse-AABB-culled pass over `FrameView`
  * rects, 32x32 image lightness grids, and async live-widget probes (~15Hz + trailing settle).
  */
-import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
+import { staticCall } from "../wasm/client-delegates.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import type { LiveProbeStatus, LiveSamplePoint, LiveTextureSlot } from "./live-luma-probe.ts";
 import { linearRgbToPerceptualL } from "./luma-grid.ts";
@@ -106,11 +106,11 @@ export function resolveAdaptiveObsidian(
   currentObsidian: boolean,
   fallbackLightTheme: boolean,
 ): boolean {
-  return requireCanvasClientDelegates().resolveAdaptiveObsidian(
-    luminance ?? Number.NaN,
-    currentObsidian,
-    fallbackLightTheme,
-  );
+  return staticCall<boolean>("resolve_adaptive_obsidian", {
+    luminance: luminance ?? null,
+    current_obsidian: currentObsidian,
+    fallback_light_theme: fallbackLightTheme,
+  });
 }
 
 function f32(buf: Float32Array, idx: number, fallback = 0): number {

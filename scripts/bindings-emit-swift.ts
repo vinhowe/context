@@ -106,6 +106,26 @@ enum CanvasClientFFI {
     return try? JSONDecoder().decode(type, from: data)
   }
 
+  static func encodeRPC(_ op: String, _ args: [String: Any] = [:]) -> String? {
+    var obj: [String: Any] = ["op": op]
+    for (k, v) in args {
+      if let d = v as? Double, !d.isFinite { obj[k] = NSNull() }
+      else if let f = v as? Float, !f.isFinite { obj[k] = NSNull() }
+      else { obj[k] = v }
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func staticCallRaw(_ op: String, _ args: [String: Any] = [:]) -> String? {
+    guard let req = encodeRPC(op, args) else { return nil }
+    return staticCallJson(reqJson: req)
+  }
+
+  static func staticCall<T: Decodable>(_ op: String, _ args: [String: Any] = [:], as type: T.Type = T.self) -> T? {
+    decodeJSON(type, from: staticCallRaw(op, args))
+  }
+
   static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
     guard !s.utf8.contains(0) else { return fb() }
     return s.withCString(body)

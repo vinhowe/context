@@ -21,6 +21,26 @@ enum CanvasClientFFI {
     return try? JSONDecoder().decode(type, from: data)
   }
 
+  static func encodeRPC(_ op: String, _ args: [String: Any] = [:]) -> String? {
+    var obj: [String: Any] = ["op": op]
+    for (k, v) in args {
+      if let d = v as? Double, !d.isFinite { obj[k] = NSNull() }
+      else if let f = v as? Float, !f.isFinite { obj[k] = NSNull() }
+      else { obj[k] = v }
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func staticCallRaw(_ op: String, _ args: [String: Any] = [:]) -> String? {
+    guard let req = encodeRPC(op, args) else { return nil }
+    return staticCallJson(reqJson: req)
+  }
+
+  static func staticCall<T: Decodable>(_ op: String, _ args: [String: Any] = [:], as type: T.Type = T.self) -> T? {
+    decodeJSON(type, from: staticCallRaw(op, args))
+  }
+
   static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
     guard !s.utf8.contains(0) else { return fb() }
     return s.withCString(body)
@@ -45,41 +65,13 @@ enum CanvasClientFFI {
       return body(base, buf.count)
     }
   }
-  static func styleSchemaJson() -> String { takeString(canvas_style_schema_json()) ?? "{}" }
-  static func isSafeWidgetSnapshotUrl(_ url: String) -> Bool { withC(url, false) { p0 in canvas_is_safe_widget_snapshot_url(p0) } }
-  static func pqByteFromSdrMult(_ sdrMult: Double) -> UInt8 { canvas_pq_byte_from_sdr_mult(sdrMult) }
+  static func staticCallJson(reqJson: String) -> String? { withC(reqJson, nil) { p0 in takeString(canvas_static_call_json(p0)) } }
   static func injectPngCicpChunk(_ pngBytes: Data, primaries: UInt8, transfer: UInt8) -> Data { var outLen = 0; return withBytes(pngBytes, pngBytes) { p0, n0 in takeBytes(canvas_inject_png_cicp_chunk(p0, n0, primaries, transfer, &outLen), len: outLen) ?? pngBytes } }
-  static func buildDevStressSceneJson(preset: String, blobHashesJson: String) -> String { withC(preset, #"{"board_id":"","nodes":[],"texts":[]}"#) { p0 in withC(blobHashesJson, #"{"board_id":"","nodes":[],"texts":[]}"#) { p1 in takeString(canvas_build_dev_stress_scene_json(p0, p1)) ?? #"{"board_id":"","nodes":[],"texts":[]}"# } } }
-  static func computeLiveWidgetSliceJson(requestJson: String) -> String? { withC(requestJson, nil) { p0 in takeString(canvas_compute_live_widget_slice_json(p0)) } }
-  static func remapQuadUvsForSliceJson(u0: Double, v0: Double, u1: Double, v1: Double) -> String { takeString(canvas_remap_quad_uvs_for_slice_json(u0, v0, u1, v1)) ?? "{}" }
-  static func buildWidgetSrcdocJson(specJson: String) -> String { withC(specJson, "") { p0 in takeString(canvas_build_widget_srcdoc_json(p0)) ?? "" } }
-  static func escapeValidInlineStateJson(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_escape_valid_inline_state_json(p0)) } }
-  static func parseWidgetPostMessageJson(rawJson: String) -> String? { withC(rawJson, nil) { p0 in takeString(canvas_parse_widget_post_message_json(p0)) } }
-  static func classifySyncCloseCode(_ code: UInt32) -> UInt8 { canvas_classify_sync_close_code(code) }
-  static func classifySyncHttpStatus(_ status: UInt32) -> UInt8 { canvas_classify_sync_http_status(status) }
-  static func normalizeWsBase(_ raw: String) -> String { withC(raw, "") { p0 in takeString(canvas_normalize_ws_base(p0)) ?? "" } }
-  static func normalizeHttpBase(_ raw: String) -> String { withC(raw, "") { p0 in takeString(canvas_normalize_http_base(p0)) ?? "" } }
-  static func looksLikeSyncEnvelope(_ text: String) -> Bool { withC(text, false) { p0 in canvas_looks_like_sync_envelope(p0) } }
-  static func extractBoardMetaTitle(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_extract_board_meta_title(p0)) } }
-  static func extractAgentTurnJson(_ raw: String) -> String? { withC(raw, nil) { p0 in takeString(canvas_extract_agent_turn_json(p0)) } }
-  static func syncFsmInitJson(configJson: String) -> String { withC(configJson, "{}") { p0 in takeString(canvas_sync_fsm_init_json(p0)) ?? "{}" } }
-  static func syncFsmStepJson(stateJson: String, eventJson: String) -> String { withC(stateJson, #"{"state":null,"effects":[]}"#) { p0 in withC(eventJson, #"{"state":null,"effects":[]}"#) { p1 in takeString(canvas_sync_fsm_step_json(p0, p1)) ?? #"{"state":null,"effects":[]}"# } } }
-  static func isWidgetLiveEligibleJson(requestJson: String) -> Bool { withC(requestJson, false) { p0 in canvas_is_widget_live_eligible_json(p0) } }
-  static func reconcileLiveWidgetPoolJson(requestJson: String) -> String { withC(requestJson, #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"#) { p0 in takeString(canvas_reconcile_live_widget_pool_json(p0)) ?? #"{"live_ids":[],"evicted_ids":[],"deferred_newcomers":false}"# } }
-  static func computeHitchMetricsJson(samplesJson: String, budgetMs: Double) -> String { withC(samplesJson, #"{"active_ms":0,"hitch_ms_per_sec":0,"worst_1s_hitch_ms_per_sec":0,"hitch_frames":0}"#) { p0 in takeString(canvas_compute_hitch_metrics_json(p0, budgetMs)) ?? #"{"active_ms":0,"hitch_ms_per_sec":0,"worst_1s_hitch_ms_per_sec":0,"hitch_frames":0}"# } }
-  static func inferDisplayRefreshJson(samplesJson: String) -> String { withC(samplesJson, #"{"refresh_hz":60,"budget_ms":16.67}"#) { p0 in takeString(canvas_infer_display_refresh_json(p0)) ?? #"{"refresh_hz":60,"budget_ms":16.67}"# } }
-  static func resolveAdaptiveObsidian(luminance: Double, currentObsidian: Bool, fallbackLightTheme: Bool) -> Bool { canvas_resolve_adaptive_obsidian(luminance, currentObsidian, fallbackLightTheme) }
   static func rgbaToLumaGrid32(_ rgba: Data, premultiplied: Bool) -> Data { var outLen = 0; return withBytes(rgba, rgba) { p0, n0 in takeBytes(canvas_rgba_to_luma_grid_32(p0, n0, premultiplied, &outLen), len: outLen) ?? rgba } }
   static func sampleLumaGrid32(_ grid: Data, u: Double, v: Double) -> Double { withBytes(grid, 0) { p0, n0 in canvas_sample_luma_grid_32(p0, n0, u, v) } }
   static func buildToolbarMeshPack(assetJson: String) -> Data { var outLen = 0; return withC(assetJson, Data()) { p0 in takeBytes(canvas_build_toolbar_mesh_pack(p0, &outLen), len: outLen) ?? Data() } }
   static func buildContextLogoMeshPack() -> Data { var outLen = 0; return takeBytes(canvas_build_context_logo_mesh_pack(&outLen), len: outLen) ?? Data() }
   static func detectMediaMime(_ header: Data) -> String? { withBytes(header, nil) { p0, n0 in takeString(canvas_detect_media_mime(p0, n0)) } }
-  static func parsePdfPageRangeJson(raw: String, maxPages: UInt32) -> String? { withC(raw, nil) { p0 in takeString(canvas_parse_pdf_page_range_json(p0, maxPages)) } }
-  static func clampMediaWorldSizeJson(naturalW: Double, naturalH: Double) -> String { takeString(canvas_clamp_media_world_size_json(naturalW, naturalH)) ?? #"{"width":320,"height":240}"# }
-  static func clampPdfPageSizeJson(widthPt: Double, heightPt: Double) -> String { takeString(canvas_clamp_pdf_page_size_json(widthPt, heightPt)) ?? #"{"width":459,"height":594}"# }
-  static func parseTagsInputJson(_ raw: String) -> String { withC(raw, "[]") { p0 in takeString(canvas_parse_tags_input_json(p0)) ?? "[]" } }
-  static func queryBoardSwitcherJson(requestJson: String) -> String { withC(requestJson, #"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"#) { p0 in takeString(canvas_query_board_switcher_json(p0)) ?? #"{"filtered":[],"sections":[],"nextFolderFilter":{"kind":"all"}}"# } }
-  static func pickFallbackBoardJson(boardsJson: String, deletedId: String) -> String? { withC(boardsJson, nil) { p0 in withC(deletedId, nil) { p1 in takeString(canvas_pick_fallback_board_json(p0, p1)) } } }
   static func stepAndPackToolbarIcon(
     spring: UnsafeMutablePointer<Float>,
     slot: UnsafePointer<Float>,

@@ -1,4 +1,4 @@
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 import { hasWidgetHtml, hasWidgetSnapshot, type VisibleWidget } from "./wasm/widget-types.ts";
 
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
@@ -41,14 +41,14 @@ export function isWidgetLiveEligible(
   erroredIds: ReadonlySet<string>,
   alreadyLive = false,
 ): boolean {
-  return requireCanvasClientDelegates().isWidgetLiveEligibleJson(
-    JSON.stringify({
+  return staticCall<boolean>("is_widget_live_eligible", {
+    request_json: JSON.stringify({
       widget: toWidgetCandidate(w, erroredIds),
       read_only: readOnly,
       already_live: alreadyLive,
       use_deep_zoom_for_snapshot: false,
     }),
-  );
+  });
 }
 
 export interface WidgetWheelPayload {
@@ -199,8 +199,12 @@ export class LiveWidgetBudget {
     activeId: string | null,
     opts: LiveWidgetReconcileOptions,
   ): LiveWidgetReconcileResult {
-    const raw = requireCanvasClientDelegates().reconcileLiveWidgetPoolJson(
-      JSON.stringify({
+    const res = staticCall<{
+      live_ids: string[];
+      evicted_ids: string[];
+      deferred_newcomers: boolean;
+    }>("reconcile_live_widget_pool", {
+      request_json: JSON.stringify({
         max_count: this.maxCount,
         mode: "web_lru",
         read_only: opts.readOnly,
@@ -209,12 +213,7 @@ export class LiveWidgetBudget {
         current_live: this.lru,
         widgets: widgets.map((w) => toWidgetCandidate(w, opts.erroredIds)),
       }),
-    );
-    const res = JSON.parse(raw) as {
-      live_ids: string[];
-      evicted_ids: string[];
-      deferred_newcomers: boolean;
-    };
+    });
     this.lru = res.live_ids;
     return {
       liveIds: new Set(this.lru),

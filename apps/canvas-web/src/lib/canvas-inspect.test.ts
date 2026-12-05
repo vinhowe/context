@@ -30,9 +30,7 @@ let currentDpr = 1;
 
 const MOCK_MODULES: Record<string, string> = {
   "$canvas-wasm": `
-export function styleSchemaJson() { return "{}"; }
-export function buildDevStressSceneJson() { return "{}"; }
-export function pqByteFromSdrMult() { return 0; }
+export function staticCallJson() { return "{}"; }
 export function injectPngCicpChunk(b) { return b; }
 export class WasmCanvas {
   constructor() {}

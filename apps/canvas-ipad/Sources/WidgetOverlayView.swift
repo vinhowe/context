@@ -32,7 +32,7 @@ func buildWidgetSrcdoc(widget: CanvasRenderedWidget) -> String {
   else {
     return ""
   }
-  return CanvasClientFFI.buildWidgetSrcdocJson(specJson: json)
+  return CanvasClientFFI.staticCall("build_widget_srcdoc", ["spec_json": json]) ?? ""
 }
 
 /// Explicitly release WebGL/WebGL2 GPU contexts, media playback, and `requestAnimationFrame` loops before detaching a `WKWebView`.
@@ -253,7 +253,7 @@ struct PooledWidgetWebView: UIViewRepresentable {
     }
 
     private func pushStateUpdate(to webView: WKWebView, stateJson: String) {
-      guard let safeState = CanvasClientFFI.escapeValidInlineStateJson(stateJson) else { return }
+      guard let safeState = CanvasClientFFI.staticCall("escape_valid_inline_state", ["raw": stateJson], as: String.self) else { return }
       webView.evaluateJavaScript(
         "window.__widgetApplyStateUpdate && window.__widgetApplyStateUpdate(\(safeState));",
         completionHandler: nil
@@ -348,9 +348,10 @@ struct PooledWidgetWebView: UIViewRepresentable {
       guard JSONSerialization.isValidJSONObject(wire),
         let rawData = try? JSONSerialization.data(withJSONObject: wire),
         let rawJson = String(data: rawData, encoding: .utf8),
-        let parsed = CanvasClientFFI.decodeJSON(
-          ParsedWidgetMessageWire.self,
-          from: CanvasClientFFI.parseWidgetPostMessageJson(rawJson: rawJson)
+        let parsed = CanvasClientFFI.staticCall(
+          "parse_widget_post_message",
+          ["raw_json": rawJson],
+          as: ParsedWidgetMessageWire.self
         )
       else {
         switch msgType {

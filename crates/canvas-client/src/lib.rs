@@ -17,6 +17,7 @@ pub mod media_create;
 pub mod media_import;
 pub mod perf_metrics;
 pub mod png_hdr;
+mod rpc_static;
 pub mod sync_fsm;
 pub mod sync_protocol;
 pub mod toolbar_3d;
@@ -54,6 +55,7 @@ pub use perf_metrics::{
     compute_hitch_metrics_json, infer_display_refresh, infer_display_refresh_json,
 };
 pub use png_hdr::{inject_png_cicp_chunk, pq_byte_from_sdr_mult};
+pub use rpc_static::static_call_json;
 pub use sync_fsm::{
     SyncAuthErrorReason, SyncHydrationOutcome, SyncTerminalReason, SyncTransportConfig,
     SyncTransportEffect, SyncTransportEvent, SyncTransportFsm, SyncTransportPhase,

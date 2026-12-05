@@ -14,7 +14,7 @@ enum DevStressBoard {
 
   /// Encode a linear SDR luminance multiplier (1.0 = 203 nits) as an 8-bit ST 2084 PQ code value (via Rust `canvas-client`).
   static func pqByteFromSdrMult(_ sdrMult: Double) -> UInt8 {
-    CanvasClientFFI.pqByteFromSdrMult(sdrMult)
+    CanvasClientFFI.staticCall("pq_byte_from_sdr_mult", ["sdr_mult": sdrMult]) ?? 0
   }
 
   /// Splice a valid 16-byte PNG `cICP` chunk immediately after `IHDR` (via Rust `canvas-client`).

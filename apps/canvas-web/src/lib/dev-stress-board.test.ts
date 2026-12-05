@@ -31,8 +31,7 @@ interface StressSceneWire {
 
 interface WasmStressExports {
   default: (opts: { module_or_path: Uint8Array }) => Promise<unknown>;
-  buildDevStressSceneJson: (preset: string, blobHashesJson: string) => string;
-  pqByteFromSdrMult: (sdrMult: number) => number;
+  staticCallJson: (reqJson: string) => string;
   injectPngCicpChunk: (pngBytes: Uint8Array, primaries: number, transfer: number) => Uint8Array;
 }
 
@@ -63,7 +62,13 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
     const hdr = "c".repeat(64);
     const hashesJson = JSON.stringify([sdr0, sdr1, hdr]);
 
-    const scene = JSON.parse(wasm.buildDevStressSceneJson("standard", hashesJson)) as StressSceneWire;
+    const call = <T>(op: string, args: Record<string, unknown>): T =>
+      JSON.parse(wasm.staticCallJson(JSON.stringify({ op, ...args }))) as T;
+
+    const scene = call<StressSceneWire>("build_dev_stress_scene", {
+      preset: "standard",
+      blob_hashes_json: hashesJson,
+    });
     assert.equal(scene.texts.length, 72);
     assert.equal(scene.nodes.length, 4 + 72 + 8 + 60 + 24 + 4);
     const media = scene.nodes.filter((n) => n.kind.type === "media");
@@ -71,7 +76,10 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
     assert.equal(media.filter((n) => n.kind.source?.blob === hdr).length, 2);
     assert.equal(scene.nodes.filter((n) => n.kind.type === "widget").length, 4);
 
-    const mega = JSON.parse(wasm.buildDevStressSceneJson("mega", hashesJson)) as StressSceneWire;
+    const mega = call<StressSceneWire>("build_dev_stress_scene", {
+      preset: "mega",
+      blob_hashes_json: hashesJson,
+    });
     assert.equal(mega.texts.length, 576);
     assert.equal(mega.nodes.length, 4 + 576 + 24 + 300 + 160 + 8);
     const megaMedia = mega.nodes.filter((n) => n.kind.type === "media");
@@ -81,10 +89,11 @@ void describe("dev-stress-board (virtual ephemeral benchmark)", () => {
     assert.equal(mega.nodes.filter((n) => n.kind.type === "connector").length, 160);
     assert.equal(mega.nodes.filter((n) => n.kind.type === "widget").length, 8);
 
-    assert.equal(wasm.pqByteFromSdrMult(1.0), 148);
-    assert.ok(wasm.pqByteFromSdrMult(0.5) < wasm.pqByteFromSdrMult(1.0));
-    assert.ok(wasm.pqByteFromSdrMult(1.0) < wasm.pqByteFromSdrMult(2.0));
-    assert.ok(wasm.pqByteFromSdrMult(2.0) < wasm.pqByteFromSdrMult(4.0));
+    const pq = (sdrMult: number) => call<number>("pq_byte_from_sdr_mult", { sdr_mult: sdrMult });
+    assert.equal(pq(1.0), 148);
+    assert.ok(pq(0.5) < pq(1.0));
+    assert.ok(pq(1.0) < pq(2.0));
+    assert.ok(pq(2.0) < pq(4.0));
 
     const minimalPng = new Uint8Array(8 + 25 + 12);
     minimalPng.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);

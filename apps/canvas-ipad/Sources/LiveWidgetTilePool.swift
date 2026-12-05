@@ -281,7 +281,7 @@ final class LiveWidgetTilePool: NSObject, WKNavigationDelegate {
     if let activeWidgetId { req["active_id"] = activeWidgetId }
     guard let reqData = try? JSONSerialization.data(withJSONObject: req),
       let reqJson = String(data: reqData, encoding: .utf8),
-      let outData = CanvasClientFFI.reconcileLiveWidgetPoolJson(requestJson: reqJson).data(using: .utf8),
+      let outData = CanvasClientFFI.staticCallRaw("reconcile_live_widget_pool", ["request_json": reqJson])?.data(using: .utf8),
       let outObj = try? JSONSerialization.jsonObject(with: outData) as? [String: Any],
       let liveIds = outObj["live_ids"] as? [String]
     else { return [] }

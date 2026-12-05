@@ -1,4 +1,4 @@
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 import { buildCanvasCaptureScaleShimSnippet } from "./widget-canvas-capture-shim.ts";
 
 export const WIDGET_CSP =
@@ -153,8 +153,8 @@ export function sanitizeRestingWidgetHtml(rawHtml: string): string {
 
 /** Build an offline-safe, CSP-locked HTML5 `srcdoc` document for a single sandboxed interactive widget. */
 export function buildWidgetSrcdoc(args: BuildWidgetSrcdocArgs): string {
-  return requireCanvasClientDelegates().buildWidgetSrcdocJson(
-    JSON.stringify({
+  return staticCall<string>("build_widget_srcdoc", {
+    spec_json: JSON.stringify({
       host: "web",
       widget_id: args.widgetId,
       title: args.title ?? null,
@@ -164,7 +164,7 @@ export function buildWidgetSrcdoc(args: BuildWidgetSrcdocArgs): string {
       max_fps: args.maxFps ?? null,
       extra_bootstrap_js: args.shimCanvasCaptureScale ? buildCanvasCaptureScaleShimSnippet() : null,
     }),
-  );
+  });
 }
 
 /** Build a scriptless, CSP-locked `srcdoc` document for resting WebGPU HTML-in-Canvas compositing. */

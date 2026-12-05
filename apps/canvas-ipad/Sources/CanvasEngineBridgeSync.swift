@@ -48,7 +48,7 @@ extension CanvasEngineBridge {
 
   private func recordAgentTurnIfPresent(in raw: String) {
     guard raw.contains("\"agent_turn\""),
-      let parsed = CanvasClientFFI.decodeJSON(AgentTurnWire.self, from: CanvasClientFFI.extractAgentTurnJson(raw))
+      let parsed = CanvasClientFFI.staticCall("extract_agent_turn", ["raw": raw], as: AgentTurnWire.self)
     else { return }
     let turnId = parsed.turn_id
     let opsLen = max(1, parsed.op_count)

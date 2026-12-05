@@ -46,7 +46,7 @@ struct CanvasStyleSchema: Decodable, Sendable {
   }
 
   private static func loadFromRust() -> CanvasStyleSchema {
-    CanvasClientFFI.decodeJSON(CanvasStyleSchema.self, from: CanvasClientFFI.styleSchemaJson()) ?? .empty
+    CanvasClientFFI.staticCall("style_schema") ?? .empty
   }
 }
 

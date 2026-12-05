@@ -67,41 +67,13 @@ bool canvas_logo3d_step_and_pack(
     float *out_24
 );
 
-char *canvas_style_schema_json(void);
-bool canvas_is_safe_widget_snapshot_url(const char *url);
-uint8_t canvas_pq_byte_from_sdr_mult(double sdr_mult);
+char *canvas_static_call_json(const char *req_json);
 uint8_t *canvas_inject_png_cicp_chunk(const uint8_t *png_bytes_ptr, size_t png_bytes_len, uint8_t primaries, uint8_t transfer, size_t *out_len);
-char *canvas_build_dev_stress_scene_json(const char *preset, const char *blob_hashes_json);
-char *canvas_compute_live_widget_slice_json(const char *request_json);
-char *canvas_remap_quad_uvs_for_slice_json(double u0, double v0, double u1, double v1);
-char *canvas_build_widget_srcdoc_json(const char *spec_json);
-char *canvas_escape_valid_inline_state_json(const char *raw);
-char *canvas_parse_widget_post_message_json(const char *raw_json);
-uint8_t canvas_classify_sync_close_code(uint32_t code);
-uint8_t canvas_classify_sync_http_status(uint32_t status);
-char *canvas_normalize_ws_base(const char *raw);
-char *canvas_normalize_http_base(const char *raw);
-bool canvas_looks_like_sync_envelope(const char *text);
-char *canvas_extract_board_meta_title(const char *raw);
-char *canvas_extract_agent_turn_json(const char *raw);
-char *canvas_sync_fsm_init_json(const char *config_json);
-char *canvas_sync_fsm_step_json(const char *state_json, const char *event_json);
-bool canvas_is_widget_live_eligible_json(const char *request_json);
-char *canvas_reconcile_live_widget_pool_json(const char *request_json);
-char *canvas_compute_hitch_metrics_json(const char *samples_json, double budget_ms);
-char *canvas_infer_display_refresh_json(const char *samples_json);
-bool canvas_resolve_adaptive_obsidian(double luminance, bool current_obsidian, bool fallback_light_theme);
 uint8_t *canvas_rgba_to_luma_grid_32(const uint8_t *rgba_ptr, size_t rgba_len, bool premultiplied, size_t *out_len);
 double canvas_sample_luma_grid_32(const uint8_t *grid_ptr, size_t grid_len, double u, double v);
 uint8_t *canvas_build_toolbar_mesh_pack(const char *asset_json, size_t *out_len);
 uint8_t *canvas_build_context_logo_mesh_pack(size_t *out_len);
 char *canvas_detect_media_mime(const uint8_t *header_ptr, size_t header_len);
-char *canvas_parse_pdf_page_range_json(const char *raw, uint32_t max_pages);
-char *canvas_clamp_media_world_size_json(double natural_w, double natural_h);
-char *canvas_clamp_pdf_page_size_json(double width_pt, double height_pt);
-char *canvas_parse_tags_input_json(const char *raw);
-char *canvas_query_board_switcher_json(const char *request_json);
-char *canvas_pick_fallback_board_json(const char *boards_json, const char *deleted_id);
 
 void canvas_set_tool_mode(CanvasHandle *handle, uint8_t mode);
 void canvas_set_primary_input_coarse(CanvasHandle *handle, bool coarse);

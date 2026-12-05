@@ -47,10 +47,11 @@ enum DevStressSceneBuilder {
   static func build(preset: DevStressPreset, blobHashes: [String]) -> DevStressScenePayload {
     let hashesData = (try? JSONSerialization.data(withJSONObject: blobHashes)) ?? Data("[]".utf8)
     let hashesJson = String(data: hashesData, encoding: .utf8) ?? "[]"
-    let rawJson = CanvasClientFFI.buildDevStressSceneJson(
-      preset: preset.rawValue,
-      blobHashesJson: hashesJson
-    )
+    let rawJson =
+      CanvasClientFFI.staticCallRaw(
+        "build_dev_stress_scene",
+        ["preset": preset.rawValue, "blob_hashes_json": hashesJson]
+      ) ?? "{}"
     guard let parsed = try? JSONSerialization.jsonObject(with: Data(rawJson.utf8)) as? [String: Any],
       let nodes = parsed["nodes"] as? [Any]
     else {

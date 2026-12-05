@@ -22,45 +22,13 @@ declare module "$canvas-wasm" {
     readonly memory: WebAssembly.Memory;
   }
 
-  export function styleSchemaJson(): string;
-  export function isSafeWidgetSnapshotUrl(url: string): boolean;
-  export function pqByteFromSdrMult(sdrMult: number): number;
+  export function staticCallJson(reqJson: string): string;
   export function injectPngCicpChunk(pngBytes: Uint8Array | number[], primaries: number, transfer: number): Uint8Array;
-  export function buildDevStressSceneJson(preset: string, blobHashesJson: string): string;
-  export function computeLiveWidgetSliceJson(requestJson: string): string;
-  export function remapQuadUvsForSliceJson(u0: number, v0: number, u1: number, v1: number): string;
-  export function buildWidgetSrcdocJson(specJson: string): string;
-  export function escapeValidInlineStateJson(raw: string): string | undefined;
-  export function parseWidgetPostMessageJson(rawJson: string): string;
-  export function classifySyncCloseCode(code: number): number;
-  export function classifySyncHttpStatus(status: number): number;
-  export function normalizeWsBase(raw: string): string;
-  export function normalizeHttpBase(raw: string): string;
-  export function looksLikeSyncEnvelope(text: string): boolean;
-  export function extractBoardMetaTitle(raw: string): string | undefined;
-  export function extractAgentTurnJson(raw: string): string;
-  export function syncFsmInitJson(configJson: string): string;
-  export function syncFsmStepJson(stateJson: string, eventJson: string): string;
-  export function isWidgetLiveEligibleJson(requestJson: string): boolean;
-  export function reconcileLiveWidgetPoolJson(requestJson: string): string;
-  export function computeHitchMetricsJson(samplesJson: string, budgetMs: number): string;
-  export function inferDisplayRefreshJson(samplesJson: string): string;
-  export function resolveAdaptiveObsidian(
-    luminance: number,
-    currentObsidian: boolean,
-    fallbackLightTheme: boolean,
-  ): boolean;
   export function rgbaToLumaGrid32(rgba: Uint8Array | number[], premultiplied: boolean): Uint8Array;
   export function sampleLumaGrid32(grid: Uint8Array | number[], u: number, v: number): number;
   export function buildToolbarMeshPack(assetJson: string): Uint8Array;
   export function buildContextLogoMeshPack(): Uint8Array;
   export function detectMediaMime(header: Uint8Array | number[]): string | undefined;
-  export function parsePdfPageRangeJson(raw: string, maxPages: number): string;
-  export function clampMediaWorldSizeJson(naturalW: number, naturalH: number): string;
-  export function clampPdfPageSizeJson(widthPt: number, heightPt: number): string;
-  export function parseTagsInputJson(raw: string): string;
-  export function queryBoardSwitcherJson(requestJson: string): string;
-  export function pickFallbackBoardJson(boardsJson: string, deletedId: string): string;
   export function toolbar3dStepAndPack(
     spring21: Float32Array,
     slot10: Float32Array,

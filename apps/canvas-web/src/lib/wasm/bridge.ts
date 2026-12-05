@@ -1,10 +1,4 @@
-import {
-  buildDevStressSceneJson,
-  injectPngCicpChunk,
-  pqByteFromSdrMult,
-  styleSchemaJson,
-  WasmCanvas,
-} from "$canvas-wasm";
+import { injectPngCicpChunk, staticCallJson, WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
 import { hydrateStyleSchema } from "#lib/selection-style";
@@ -160,10 +154,13 @@ function createClientHelperMethods() {
   return {
     buildDevStressScene: (preset: "standard" | "mega", blobHashes: readonly string[]) =>
       parseJson<{ nodes: readonly unknown[]; texts: readonly { id: string; text: string }[] }>(
-        buildDevStressSceneJson(preset, JSON.stringify(blobHashes)),
+        staticCallJson(
+          JSON.stringify({ op: "build_dev_stress_scene", preset, blob_hashes_json: JSON.stringify(blobHashes) }),
+        ),
         { nodes: [], texts: [] },
       ),
-    pqByteFromSdrMult: (sdrMult: number) => pqByteFromSdrMult(sdrMult),
+    pqByteFromSdrMult: (sdrMult: number) =>
+      parseJson<number>(staticCallJson(JSON.stringify({ op: "pq_byte_from_sdr_mult", sdr_mult: sdrMult })), 0),
     injectPngCicpChunk: (pngBytes: Uint8Array, primaries = 12, transfer = 16) =>
       injectPngCicpChunk(pngBytes, primaries, transfer),
   };
@@ -172,7 +169,7 @@ function createClientHelperMethods() {
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
 export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
   const wasm = await ensureCanvasWasm();
-  hydrateStyleSchema(styleSchemaJson());
+  hydrateStyleSchema(staticCallJson('{"op":"style_schema"}'));
   const canvas = new WasmCanvas(boardId);
   let disposed = false;
   const assetCache: ImageAssetsCache = {

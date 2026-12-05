@@ -1,5 +1,5 @@
 import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
-import { requireCanvasClientDelegates } from "./wasm/client-delegates.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 export type PerfGesture = "pan_zoom" | "ink" | "drag" | "other";
 
@@ -112,20 +112,20 @@ export function recentFpsFromSamples(samples: readonly number[]): number {
 
 /** Infer actual display refresh rate (120Hz / 90Hz / 60Hz) via canonical Rust `canvas-client`. */
 export function inferDisplayRefresh(samples: readonly number[]): PerfDisplayBudget {
-  const raw = requireCanvasClientDelegates().inferDisplayRefreshJson(JSON.stringify(samples));
-  const parsed = JSON.parse(raw) as { refresh_hz: number; budget_ms: number };
+  const parsed = staticCall<{ refresh_hz: number; budget_ms: number }>("infer_display_refresh", {
+    samples_json: JSON.stringify(samples),
+  });
   return { refreshHz: parsed.refresh_hz, budgetMs: parsed.budget_ms };
 }
 
 /** Compute Apple-style hitch time ratio (`ms/s`) and worst 1-second sliding window via canonical Rust `canvas-client`. */
 export function computeHitchMetrics(samples: readonly number[], budgetMs: number): PerfHitchMetrics {
-  const raw = requireCanvasClientDelegates().computeHitchMetricsJson(JSON.stringify(samples), budgetMs);
-  const parsed = JSON.parse(raw) as {
+  const parsed = staticCall<{
     active_ms: number;
     hitch_ms_per_sec: number;
     worst_1s_hitch_ms_per_sec: number;
     hitch_frames: number;
-  };
+  }>("compute_hitch_metrics", { samples_json: JSON.stringify(samples), budget_ms: budgetMs });
   return {
     activeMs: parsed.active_ms,
     hitchMsPerSec: parsed.hitch_ms_per_sec,
