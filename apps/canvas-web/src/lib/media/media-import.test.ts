@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { BlobCache, computeSha256Hex, MAX_BLOB_BYTES } from "./blob-cache.ts";
 import { importMediaFiles, type MediaImportContext } from "./media-import.ts";
-import { clampMediaWorldSize, computePdfPageBounds, parsePdfPageRange } from "./media-import-helpers.ts";
+import {
+  clampMediaWorldSize,
+  clampPdfPageSize,
+  type MediaCreateItem,
+  parsePdfPageRange,
+} from "./media-import-helpers.ts";
 import {
   cancelPdfRange,
   confirmPdfRange,
@@ -20,24 +25,31 @@ import type { PdfInspectionResult, PdfRasterizer } from "./pdf-rasterizer.ts";
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const PDF_BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
 
-function makeFakeBridge(opts: { originX?: number; originY?: number; zoom?: number } = {}) {
-  const dispatched: Record<string, unknown>[] = [];
+interface RecordedMediaSpec {
+  items: MediaCreateItem[];
+  screen_x?: number;
+  screen_y?: number;
+  gap: number;
+  select_created: boolean;
+}
+
+function makeFakeBridge() {
+  const created: RecordedMediaSpec[] = [];
+  let seq = 0;
   const bridge = {
     canvas: {
-      cameraOriginX: () => opts.originX ?? 0,
-      cameraOriginY: () => opts.originY ?? 0,
-      cameraZoom: () => opts.zoom ?? 1,
       callJson: (raw: string) => {
-        const req = JSON.parse(raw) as { op: string; command_json?: string };
-        if (req.op === "dispatch" && req.command_json) {
-          dispatched.push(JSON.parse(req.command_json) as Record<string, unknown>);
-          return "true";
+        const req = JSON.parse(raw) as { op: string; spec_json?: string };
+        if (req.op === "create_media" && req.spec_json) {
+          const spec = JSON.parse(req.spec_json) as RecordedMediaSpec;
+          created.push(spec);
+          return JSON.stringify(spec.items.map(() => `media-${++seq}`));
         }
         return "null";
       },
     },
   } as unknown as CanvasBridge;
-  return { bridge, dispatched };
+  return { bridge, created };
 }
 
 function makeFakeFile(bytes: Uint8Array, name: string, type: string, overrideSize?: number): File {
@@ -90,24 +102,11 @@ void describe("parsePdfPageRange & geometry helpers", () => {
     assert.deepEqual(clampMediaWorldSize(12, 8), { width: 36, height: 24 });
   });
 
-  void it("stacks PDF column pages downward with 24px gap and clamped width", () => {
-    const pages = [
-      { widthPt: 612, heightPt: 792 },
-      { widthPt: 612, heightPt: 792 },
-      { widthPt: 100, heightPt: 100 },
-    ];
-    const placed = computePdfPageBounds(pages, [0, 1, 2], { x: 500, y: 400 });
-    assert.equal(placed.length, 3);
-    assert.equal(placed[0]!.bounds.width, 459);
-    assert.equal(placed[0]!.bounds.height, 594);
-    assert.equal(placed[2]!.bounds.width, 160);
-    assert.equal(placed[2]!.bounds.height, 160);
-    assert.ok(placed[0]!.bounds.y < placed[1]!.bounds.y);
-    assert.ok(placed[1]!.bounds.y < placed[2]!.bounds.y);
-    assert.equal(placed[1]!.bounds.y, placed[0]!.bounds.y + placed[0]!.bounds.height + 24);
-    const halfInvalid = computePdfPageBounds([{ widthPt: 1000, heightPt: -50 }], [0], { x: 0, y: 0 });
-    assert.equal(halfInvalid[0]!.bounds.width, 459);
-    assert.equal(halfInvalid[0]!.bounds.height, 594);
+  void it("clamps PDF page world dimensions with valid fallback on non-positive inputs", () => {
+    assert.deepEqual(clampPdfPageSize({ widthPt: 612, heightPt: 792 }), { width: 459, height: 594 });
+    assert.deepEqual(clampPdfPageSize({ widthPt: 100, heightPt: 100 }), { width: 160, height: 160 });
+    assert.deepEqual(clampPdfPageSize({ widthPt: 1000, heightPt: -50 }), { width: 459, height: 594 });
+    assert.deepEqual(clampPdfPageSize(undefined), { width: 459, height: 594 });
   });
 });
 
@@ -144,9 +143,9 @@ void describe("media-import-ui store", () => {
 });
 
 void describe("importMediaFiles pipeline", () => {
-  void it("uploads PNG, verifies sha256, seeds BlobCache, and dispatches unlocked CreateNode", async () => {
+  void it("uploads PNG, verifies sha256, seeds BlobCache, and invokes create_media with screen anchor", async () => {
     const sha = await computeSha256Hex(PNG_BYTES);
-    const { bridge, dispatched } = makeFakeBridge({ originX: 100, originY: 50, zoom: 2 });
+    const { bridge, created } = makeFakeBridge();
     const cache = new BlobCache({ indexedDBImpl: null });
     const notices: MediaNoticeId[] = [];
     let committed = 0;
@@ -163,27 +162,21 @@ void describe("importMediaFiles pipeline", () => {
 
     assert.deepEqual(notices, []);
     assert.equal(committed, 2);
-    assert.equal(dispatched.length, 2);
-    const node = dispatched[0]!.node as {
-      bounds: { x: number; y: number; width: number; height: number };
-      z_order: string;
-      kind: { is_locked: boolean; source: { kind: string; blob: string } };
-    };
-    const node2 = dispatched[1]!.node as { z_order: string };
-    assert.equal(dispatched[0]!.cmd, "create_node");
-    assert.equal(node.kind.is_locked, false);
-    assert.equal(node.kind.source.kind, "image");
-    assert.equal(node.kind.source.blob, sha);
-    assert.match(node.z_order, /^a000000z\d{19}$/);
-    assert.ok(node.z_order > "0000000" && node.z_order < node2.z_order && node2.z_order < "a000001");
-    assert.deepEqual(node.bounds, { x: 150, y: 60, width: 100, height: 80 });
+    assert.equal(created.length, 2);
+    assert.deepEqual(created[0], {
+      items: [{ source: { kind: "image", blob: sha, mime: "image/png" }, width: 100, height: 80, is_locked: false }],
+      screen_x: 200,
+      screen_y: 100,
+      gap: 24,
+      select_created: true,
+    });
     assert.equal((await cache.getBlobBytes(sha)).status, "loaded");
     cache.dispose();
   });
 
-  void it("auto-imports <=10-page PDF via ReplaceNodes with strictly increasing z_order", async () => {
+  void it("auto-imports <=10-page PDF via create_media column batch", async () => {
     const sha = await computeSha256Hex(PDF_BYTES);
-    const { bridge, dispatched } = makeFakeBridge();
+    const { bridge, created } = makeFakeBridge();
     const cache = new BlobCache({ indexedDBImpl: null });
     let prompted = false;
 
@@ -209,19 +202,21 @@ void describe("importMediaFiles pipeline", () => {
     );
 
     assert.equal(prompted, false);
-    assert.equal(dispatched.length, 1);
-    assert.equal(dispatched[0]!.cmd, "replace_nodes");
-    const insert = dispatched[0]!.insert as { z_order: string; bounds: { y: number }; kind: { is_locked: boolean } }[];
-    assert.equal(insert.length, 3);
-    assert.ok(insert[0]!.bounds.y < insert[1]!.bounds.y && insert[1]!.bounds.y < insert[2]!.bounds.y);
-    assert.ok(insert[0]!.z_order < insert[1]!.z_order && insert[1]!.z_order < insert[2]!.z_order);
-    assert.ok(insert.every((n) => !n.kind.is_locked && n.z_order.startsWith("a000000z") && n.z_order < "a000001"));
+    assert.equal(created.length, 1);
+    assert.equal(created[0]!.gap, 24);
+    assert.equal(created[0]!.select_created, true);
+    assert.equal(created[0]!.screen_x, undefined);
+    assert.deepEqual(
+      created[0]!.items.map((item) => item.source),
+      [0, 1, 2].map((page_index) => ({ kind: "pdf_page", blob: sha, page_index })),
+    );
+    assert.ok(created[0]!.items.every((item) => item.width === 459 && item.height === 594 && !item.is_locked));
     cache.dispose();
   });
 
   void it("prompts on >10-page PDF, creates zero server blobs on cancel, and imports selected range on confirm", async () => {
     const sha = await computeSha256Hex(PDF_BYTES);
-    const { bridge, dispatched } = makeFakeBridge();
+    const { bridge, created } = makeFakeBridge();
     const cache = new BlobCache({ indexedDBImpl: null });
     let fetchCalls = 0;
 
@@ -246,18 +241,17 @@ void describe("importMediaFiles pipeline", () => {
 
     await importMediaFiles([makeFakeFile(PDF_BYTES, "deck.pdf", "application/pdf")], null, makeCtx(null));
     assert.equal(fetchCalls, 0);
-    assert.equal(dispatched.length, 0);
+    assert.equal(created.length, 0);
 
     await importMediaFiles([makeFakeFile(PDF_BYTES, "deck.pdf", "application/pdf")], null, makeCtx([2]));
     assert.equal(fetchCalls, 1);
-    assert.equal(dispatched.length, 1);
-    assert.equal(dispatched[0]!.cmd, "create_node");
-    assert.equal((dispatched[0]!.node as { kind: { source: { page_index: number } } }).kind.source.page_index, 2);
+    assert.equal(created.length, 1);
+    assert.deepEqual(created[0]!.items[0]?.source, { kind: "pdf_page", blob: sha, page_index: 2 });
     cache.dispose();
   });
 
   void it("rejects 0B, >25 MiB, bad magic, guest, readOnly, and server 413/400/sha-mismatch without dispatching", async () => {
-    const { bridge, dispatched } = makeFakeBridge();
+    const { bridge, created } = makeFakeBridge();
     const cache = new BlobCache({ indexedDBImpl: null });
     const notices: MediaNoticeId[] = [];
     let fetchCalls = 0;
@@ -304,13 +298,13 @@ void describe("importMediaFiles pipeline", () => {
       fetchImpl: () => Promise.resolve(new Response(JSON.stringify({ sha256: "0".repeat(64) }), { status: 200 })),
     });
     assert.deepEqual(notices, ["media.import_failed"]);
-    assert.equal(dispatched.length, 0);
+    assert.equal(created.length, 0);
     cache.dispose();
   });
 
   void it("aborts dispatch and suppresses stale notices/cache writes on bridge swap or readOnly flip mid-upload", async () => {
     const sha = await computeSha256Hex(PNG_BYTES);
-    const { bridge: bridgeA, dispatched: dispatchedA } = makeFakeBridge();
+    const { bridge: bridgeA, created: createdA } = makeFakeBridge();
     const { bridge: bridgeB } = makeFakeBridge();
     const cache = new BlobCache({ indexedDBImpl: null });
     const notices: MediaNoticeId[] = [];
@@ -346,7 +340,7 @@ void describe("importMediaFiles pipeline", () => {
       },
     });
     assert.deepEqual(notices, []);
-    assert.equal(dispatchedA.length, 0);
+    assert.equal(createdA.length, 0);
     assert.equal((await cache.getBlobBytes(sha)).status, "missing");
     cache.dispose();
   });

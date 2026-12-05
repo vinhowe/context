@@ -1,16 +1,14 @@
 import { isTypingTarget } from "../pointer-modifiers.ts";
-import { canvasCall } from "../wasm/client-delegates.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
+import { canvasCall } from "../wasm/client-delegates.ts";
 import { type BlobCache, MAX_BLOB_BYTES, type MediaMime, validateMediaMagic } from "./blob-cache.ts";
 import {
-  buildMediaDispatchJson,
   clampMediaWorldSize,
-  computePdfPageBounds,
+  clampPdfPageSize,
   decodeImageNaturalSize,
   MAX_AUTO_PDF_PAGES,
-  type MediaNodePayload,
+  type MediaCreateItem,
   PDF_COLUMN_GAP,
-  screenToWorldPoint,
   uploadAndSeedMediaBlob,
   type WorldPoint,
 } from "./media-import-helpers.ts";
@@ -71,27 +69,28 @@ function isContextActive(ctx: MediaImportContext, startBridge: CanvasBridge): bo
   return !ctx.signal?.aborted && !ctx.isReadOnly() && ctx.getBridge() === startBridge;
 }
 
-function commitMediaPayloads(
-  startBridge: CanvasBridge,
-  ctx: MediaImportContext,
-  payloads: readonly MediaNodePayload[],
-  notify: (id: MediaNoticeId) => void,
-): void {
-  if (!isContextActive(ctx, startBridge) || payloads.length === 0) return;
+function commitMediaItems(args: SingleImportArgs, items: readonly MediaCreateItem[]): void {
+  if (!isContextActive(args.ctx, args.startBridge) || items.length === 0) return;
+  const spec = {
+    items,
+    ...(args.anchorScreen ? { screen_x: args.anchorScreen.x, screen_y: args.anchorScreen.y } : {}),
+    gap: PDF_COLUMN_GAP,
+    select_created: true,
+  };
   try {
-    const ok = canvasCall<boolean>(
-      startBridge.canvas,
-      "dispatch",
-      { command_json: buildMediaDispatchJson(payloads) },
-      false,
+    const created = canvasCall<string[] | null>(
+      args.startBridge.canvas,
+      "create_media",
+      { spec_json: JSON.stringify(spec) },
+      null,
     );
-    if (!ok) {
-      notify("media.import_failed");
+    if (!Array.isArray(created) || created.length === 0) {
+      args.notify("media.import_failed");
       return;
     }
-    ctx.onCommitted();
+    args.ctx.onCommitted();
   } catch {
-    notify("media.import_failed");
+    args.notify("media.import_failed");
   }
 }
 
@@ -128,7 +127,7 @@ interface SingleImportArgs {
   file: File;
   bytes: Uint8Array;
   mime: MediaMime;
-  anchorWorld: WorldPoint;
+  anchorScreen: WorldPoint | null;
   startBridge: CanvasBridge;
   ctx: MediaImportContext;
   fetchImpl: typeof fetch;
@@ -159,18 +158,13 @@ async function importSingleImage(args: SingleImportArgs): Promise<void> {
   const { width, height } = clampMediaWorldSize(natural.width, natural.height);
   const uploaded = await uploadForActiveContext(args);
   if (!uploaded || !isContextActive(args.ctx, args.startBridge)) return;
-  const payload: MediaNodePayload = {
-    kind: "image",
-    sha256: uploaded.sha256,
-    mime: uploaded.mime,
-    bounds: {
-      x: args.anchorWorld.x - width * 0.5,
-      y: args.anchorWorld.y - height * 0.5,
-      width,
-      height,
-    },
+  const item: MediaCreateItem = {
+    source: { kind: "image", blob: uploaded.sha256, mime: uploaded.mime },
+    width,
+    height,
+    is_locked: false,
   };
-  commitMediaPayloads(args.startBridge, args.ctx, [payload], args.notify);
+  commitMediaItems(args, [item]);
 }
 
 async function selectPdfPages(fileName: string, pageCount: number, ctx: MediaImportContext): Promise<number[] | null> {
@@ -204,19 +198,21 @@ async function importSinglePdf(args: SingleImportArgs): Promise<void> {
 
   const uploaded = await uploadForActiveContext(args);
   if (!uploaded || !isContextActive(args.ctx, args.startBridge)) return;
-  const placements = computePdfPageBounds(inspection.pages, selected, args.anchorWorld);
-  const payloads: MediaNodePayload[] = placements.map((p) => ({
-    kind: "pdf_page",
-    sha256: uploaded.sha256,
-    pageIndex: p.pageIndex,
-    bounds: p.bounds,
-  }));
-  commitMediaPayloads(args.startBridge, args.ctx, payloads, args.notify);
+  const items: MediaCreateItem[] = selected.map((pageIndex) => {
+    const { width, height } = clampPdfPageSize(inspection.pages[pageIndex]);
+    return {
+      source: { kind: "pdf_page", blob: uploaded.sha256, page_index: pageIndex },
+      width,
+      height,
+      is_locked: false,
+    };
+  });
+  commitMediaItems(args, items);
 }
 
 async function processMediaFile(
   file: File,
-  anchorWorld: WorldPoint,
+  anchorScreen: WorldPoint | null,
   startBridge: CanvasBridge,
   ctx: MediaImportContext,
 ): Promise<boolean> {
@@ -236,7 +232,7 @@ async function processMediaFile(
     file,
     bytes: validated.bytes,
     mime: validated.mime,
-    anchorWorld,
+    anchorScreen,
     startBridge,
     ctx,
     fetchImpl,
@@ -250,17 +246,16 @@ async function processMediaFile(
   return isContextActive(ctx, startBridge);
 }
 
-function resolveBaseWorld(
-  startBridge: CanvasBridge,
-  anchorScreen: WorldPoint | null,
-  ctx: MediaImportContext,
-): WorldPoint {
-  if (anchorScreen) return screenToWorldPoint(startBridge, anchorScreen);
+function resolveFileAnchor(anchorScreen: WorldPoint | null, index: number, ctx: MediaImportContext): WorldPoint | null {
+  if (anchorScreen) {
+    return { x: anchorScreen.x + index * PDF_COLUMN_GAP, y: anchorScreen.y + index * PDF_COLUMN_GAP };
+  }
+  if (index === 0) return null;
   const vp = ctx.getViewportSize();
-  return screenToWorldPoint(startBridge, { x: vp.width * 0.5, y: vp.height * 0.5 });
+  return { x: vp.width * 0.5 + index * PDF_COLUMN_GAP, y: vp.height * 0.5 + index * PDF_COLUMN_GAP };
 }
 
-/** Validate, upload, seed local `BlobCache`, and dispatch `NodeKind::Media` commands for dropped/pasted files. */
+/** Validate, upload, seed local `BlobCache`, and invoke Rust `create_media` for dropped/pasted files. */
 export async function importMediaFiles(
   files: readonly File[],
   anchorScreen: WorldPoint | null,
@@ -269,12 +264,11 @@ export async function importMediaFiles(
   if (files.length === 0 || ctx.isReadOnly() || ctx.signal?.aborted) return;
   const startBridge = ctx.getBridge();
   if (!startBridge) return;
-  const baseWorld = resolveBaseWorld(startBridge, anchorScreen, ctx);
 
   for (const [i, file] of files.entries()) {
     if (!isContextActive(ctx, startBridge)) break;
-    const anchorWorld: WorldPoint = { x: baseWorld.x + i * PDF_COLUMN_GAP, y: baseWorld.y + i * PDF_COLUMN_GAP };
-    if (!(await processMediaFile(file, anchorWorld, startBridge, ctx))) break;
+    const fileAnchor = resolveFileAnchor(anchorScreen, i, ctx);
+    if (!(await processMediaFile(file, fileAnchor, startBridge, ctx))) break;
   }
 }
 

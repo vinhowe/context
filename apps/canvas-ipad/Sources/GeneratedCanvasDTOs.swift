@@ -304,7 +304,7 @@ struct CanvasRenderedWidget: Codable, Equatable, Identifiable, Sendable {
   let node_id: String
   let bundle_id: String
   let title: String?
-  let html: String?
+  var html: String? = nil
   var html_hash: UInt64? = nil
   let state_json: String
   var has_snapshot: Bool = false

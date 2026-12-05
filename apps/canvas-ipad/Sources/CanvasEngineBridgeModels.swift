@@ -113,6 +113,35 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
   }
 }
 
+extension CanvasClientFFI {
+  static func encodeJSON<T: Encodable>(_ value: T) -> String? {
+    guard let data = try? JSONEncoder().encode(value) else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func staticCallEncodable<Req: Encodable, Res: Decodable>(
+    _ op: String,
+    argKey: String,
+    _ payload: Req,
+    as type: Res.Type = Res.self
+  ) -> Res? {
+    guard let json = encodeJSON(payload) else { return nil }
+    return staticCall(op, [argKey: json], as: type)
+  }
+}
+
+extension CanvasHandleFFI {
+  func callEncodable<Req: Encodable, Res: Decodable>(
+    _ op: String,
+    argKey: String,
+    _ payload: Req,
+    as type: Res.Type = Res.self
+  ) -> Res? {
+    guard let json = CanvasClientFFI.encodeJSON(payload) else { return nil }
+    return call(op, [argKey: json], as: type)
+  }
+}
+
 extension CanvasRenderedWidget {
   var hasHtmlContent: Bool {
     if let h = html_hash, h != 0 { return true }
@@ -121,28 +150,9 @@ extension CanvasRenderedWidget {
   }
 
   func withHtml(_ resolvedHtml: String?) -> CanvasRenderedWidget {
-    CanvasRenderedWidget(
-      node_id: node_id,
-      bundle_id: bundle_id,
-      title: title,
-      html: resolvedHtml,
-      html_hash: html_hash,
-      state_json: state_json,
-      has_snapshot: has_snapshot,
-      snapshot_data_url: snapshot_data_url,
-      summary: summary,
-      error_message: error_message,
-      screen_x: screen_x,
-      screen_y: screen_y,
-      screen_width: screen_width,
-      screen_height: screen_height,
-      rotation_rad: rotation_rad,
-      zoom: zoom,
-      is_selected: is_selected,
-      is_interacting: is_interacting,
-      is_paused: is_paused,
-      untrusted: untrusted
-    )
+    var copy = self
+    copy.html = resolvedHtml
+    return copy
   }
 }
 
@@ -200,25 +210,9 @@ struct CanvasMediaCreateItem: Encodable, Sendable {
   let source: CanvasMediaSourceSpec
   let width: Double
   let height: Double
-  let x: Double?
-  let y: Double?
-  let is_locked: Bool?
-
-  init(
-    source: CanvasMediaSourceSpec,
-    width: Double,
-    height: Double,
-    x: Double? = nil,
-    y: Double? = nil,
-    is_locked: Bool? = nil
-  ) {
-    self.source = source
-    self.width = width
-    self.height = height
-    self.x = x
-    self.y = y
-    self.is_locked = is_locked
-  }
+  var x: Double? = nil
+  var y: Double? = nil
+  var is_locked: Bool? = nil
 }
 
 struct CanvasMediaCreateRequest: Encodable {

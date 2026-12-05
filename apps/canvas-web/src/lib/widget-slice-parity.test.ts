@@ -68,7 +68,7 @@ void describe("Web <-> iPad live widget slice, budget, and gesture parity", () =
     assert.match(rustSlice, /MAX_OVERSCAN_PX:\s*f64\s*=\s*240\.0/);
     assert.match(rustSlice, /MIN_OVERSCAN_PX:\s*f64\s*=\s*48\.0/);
     // Both iPad and Web delegate directly to Rust canvas-client with zero pure-TS/Swift fallback math.
-    assert.match(ipadSlice, /CanvasClientFFI\.staticCallRaw\("compute_live_widget_slice"/);
+    assert.match(ipadSlice, /CanvasClientFFI\.staticCallEncodable\(\s*"compute_live_widget_slice"/);
     assert.match(webSlice, /staticCall<RustSliceWire \| null>\("compute_live_widget_slice"/);
   });
 

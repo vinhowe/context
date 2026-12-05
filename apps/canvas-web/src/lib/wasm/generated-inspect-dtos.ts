@@ -147,7 +147,7 @@ interface WidgetInspection {
   height: number;
   active: boolean;
   hasSnapshot: boolean;
-  status: "error" | "snapshot" | "preview";
+  status: string;
 }
 
 interface PeerInspection {
