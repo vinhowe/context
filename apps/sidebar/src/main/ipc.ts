@@ -12,6 +12,7 @@ import type { ReviewSync } from "./issues.js";
 import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
+import type { StatsService } from "./stats.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -49,6 +50,13 @@ function obey<K extends keyof Commands>(
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
+}
+
+/** Sidebar bottom micro-dashboard stats (main/stats.ts). */
+export function registerStatsIpc(stats: StatsService): void {
+  answer("stats:get", () => stats.snapshot());
+  answer("stats:refresh", () => stats.refreshAll());
+  answer("stats:set-config", (config) => stats.setConfig(config));
 }
 
 /** Electron offscreen Live App Frames for Canvas (`main/live-frames.ts`). */

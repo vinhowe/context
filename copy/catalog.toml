@@ -2662,6 +2662,90 @@ template = "Open linked agent session (gA)"
 status = "draft"
 template = "Context"
 
+[entries."sidebar.stats.title"]
+status = "approved"
+template = "Stats"
+
+[entries."sidebar.stats.refresh_title"]
+status = "approved"
+template = "Refresh stats"
+
+[entries."sidebar.stats.settings_title"]
+status = "approved"
+template = "Configure disk warning points"
+
+[entries."sidebar.stats.warn_default"]
+status = "approved"
+template = "Default"
+
+[entries."sidebar.stats.warn_unit_pct"]
+status = "approved"
+template = "% used"
+
+[entries."sidebar.stats.warn_unit_gb"]
+status = "approved"
+template = "GB left"
+
+[entries."sidebar.stats.warn_reset"]
+status = "approved"
+template = "Reset"
+
+[entries."sidebar.stats.offline"]
+status = "approved"
+template = "offline"
+
+[entries."sidebar.stats.less"]
+status = "approved"
+template = "Compact"
+
+[entries."sidebar.stats.labels"]
+status = "approved"
+template = "Labels"
+
+[entries."sidebar.stats.expand_title"]
+status = "approved"
+template = "Show machine names"
+
+[entries."sidebar.stats.compact_title"]
+status = "approved"
+template = "Collapse to compact grid"
+
+[entries."sidebar.stats.sloc_label"]
+status = "approved"
+template = "SLOC"
+
+[entries."sidebar.stats.scanning"]
+status = "approved"
+template = "Checking machines"
+
+[entries."sidebar.stats.close_title"]
+status = "approved"
+template = "Close threshold editor"
+
+[entries."sidebar.stats.tab_warn"]
+status = "approved"
+template = "Warn"
+
+[entries."sidebar.stats.tab_hosts"]
+status = "approved"
+template = "Hosts"
+
+[entries."sidebar.stats.host_placeholder"]
+status = "approved"
+template = "host"
+
+[entries."sidebar.stats.mount_placeholder"]
+status = "approved"
+template = "/mount/path"
+
+[entries."sidebar.stats.add_mount_title"]
+status = "approved"
+template = "Add remote mountpoint"
+
+[entries."sidebar.stats.remove_mount_title"]
+status = "approved"
+template = "Remove mountpoint"
+
 [entries."agents.switcher.title"]
 status = "approved"
 template = "Quick switch"

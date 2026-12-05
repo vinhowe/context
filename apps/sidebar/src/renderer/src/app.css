@@ -274,3 +274,27 @@ html[data-browser-hole] body {
     transparent 100%
   );
 }
+
+/* Discrete cockpit-style binary annunciator flash for critical disk tiles (no soft pulse). */
+@keyframes stat-critical-step {
+  0%,
+  49.99% {
+    background-color: color-mix(in oklch, var(--color-destructive) 22%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-destructive) 48%, transparent);
+  }
+  50%,
+  100% {
+    background-color: color-mix(in oklch, var(--color-destructive) 7%, transparent);
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+.stat-critical-flash {
+  animation: stat-critical-step 1s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-critical-flash {
+    animation: none;
+  }
+}

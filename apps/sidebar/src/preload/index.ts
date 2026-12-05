@@ -75,6 +75,9 @@ const api = {
       buildInfo: "update:build-info",
       canvasFramesSnapshot: "canvas-frame:snapshot",
       canvasFramesInspect: "canvas-frame:inspect",
+      statsGet: "stats:get",
+      statsRefresh: "stats:refresh",
+      statsSetConfig: "stats:set-config",
     },
     send: {
       remindUp: "remind:up",
@@ -116,6 +119,7 @@ const api = {
       onCycle: "win:cycle",
       onStatus: "wm:changed",
       onUpdateChanged: "update:changed",
+      onStatsSnapshot: "stats:snapshot",
     },
     listen: { onCanvasFrameStatus: "canvas-frame:status" },
   }),

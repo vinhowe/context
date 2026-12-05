@@ -156,6 +156,24 @@ function installCoreApi(): void {
   };
 }
 
+function installStatsApi(): void {
+  const test = window.__test;
+  const empty = {
+    disks: [],
+    availableHosts: [],
+    sloc: null,
+    config: { defaultWarn: { unit: "pct" as const, value: 85 }, overrides: {}, targets: [] },
+    polling: false,
+  };
+  test.coreApi = {
+    ...test.coreApi,
+    statsGet: () => Promise.resolve(empty),
+    statsRefresh: () => Promise.resolve(empty),
+    statsSetConfig: (config) => Promise.resolve({ ...empty, config: structuredClone(config) }),
+    onStatsSnapshot: test.on("stats:snapshot"),
+  };
+}
+
 function installBrowserApi(): void {
   const empty = {
     tabs: [],
@@ -248,6 +266,7 @@ export const STUB = [
   installHub,
   installSocket,
   installCoreApi,
+  installStatsApi,
   installBrowserApi,
   installWindowApi,
 ];
