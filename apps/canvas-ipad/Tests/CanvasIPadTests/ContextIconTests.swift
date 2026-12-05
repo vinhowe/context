@@ -16,15 +16,15 @@ final class ContextIconTests: XCTestCase {
       XCTAssertGreaterThan(elementCount, 0, "Icon \(icon.rawValue) has no geometry")
 
       for stroke in def.strokes {
-        let path = SVGPathParser.path(for: stroke.d)
-        XCTAssertFalse(path.isEmpty, "Icon \(icon.rawValue) stroke path empty: \(stroke.d)")
+        let path = ContextIconRenderer.cgPath(for: stroke.ops)
+        XCTAssertFalse(path.isEmpty, "Icon \(icon.rawValue) stroke path empty")
         let box = path.boundingBoxOfPath
         XCTAssertTrue(box.minX >= -32 && box.maxX <= 288, "Icon \(icon.rawValue) X out of viewBox: \(box)")
         XCTAssertTrue(box.minY >= -32 && box.maxY <= 288, "Icon \(icon.rawValue) Y out of viewBox: \(box)")
       }
       for ribbon in def.ribbons {
-        let path = SVGPathParser.path(for: ribbon.d)
-        XCTAssertFalse(path.isEmpty, "Icon \(icon.rawValue) ribbon path empty: \(ribbon.d)")
+        let path = ContextIconRenderer.cgPath(for: ribbon.ops)
+        XCTAssertFalse(path.isEmpty, "Icon \(icon.rawValue) ribbon path empty")
       }
     }
   }

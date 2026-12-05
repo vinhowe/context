@@ -14,12 +14,21 @@ struct PdfRangePrompt: Identifiable, Sendable {
   let fileName: String
 }
 
+private enum MediaImportError {
+  case unsupported
+  case tooLarge
+  case failed
+}
+
 /// Coordinates iPad media import from PhotosPicker, Files, and CanvasMTKView Drag & Drop.
 @MainActor
 @Observable
 final class MediaImportCoordinator {
   static let maxPdfAutoPages = 10
   static let pdfPageGapWorld = 24.0
+  private static let nativeImageMimes: Set<String> = [
+    "image/png", "image/jpeg", "image/webp", "image/avif",
+  ]
 
   let blobCache: BlobCache
   @ObservationIgnored weak var bridge: CanvasEngineBridge?
@@ -60,33 +69,16 @@ final class MediaImportCoordinator {
   ) {
     guard !items.isEmpty else { return }
     selectedPhotoItems = []
-    lastViewportSize = viewportSize
-    Task { @MainActor [weak self] in
-      guard let self else { return }
-      self.isImporting = true
-      defer { self.isImporting = false }
+    runImportBatch(viewportSize: viewportSize) { coordinator in
       for item in items {
         do {
           guard let rawData = try await item.loadTransferable(type: Data.self) else {
-            self.showError(
-              id: "media.import_unsupported",
-              fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
-              review: review
-            )
+            coordinator.showError(.unsupported, review: review)
             continue
           }
-          await self.importMediaData(
-            rawData,
-            fileName: nil,
-            screenPoint: nil,
-            review: review
-          )
+          await coordinator.importMediaData(rawData, fileName: nil, screenPoint: nil, review: review)
         } catch {
-          self.showError(
-            id: "media.import_failed",
-            fallback: "Could not import media. Please try again.",
-            review: review
-          )
+          coordinator.showError(.failed, review: review)
         }
       }
     }
@@ -100,36 +92,18 @@ final class MediaImportCoordinator {
     lastViewportSize = viewportSize
     switch result {
     case .failure:
-      showError(
-        id: "media.import_failed",
-        fallback: "Could not import media. Please try again.",
-        review: review
-      )
+      showError(.failed, review: review)
     case .success(let urls):
       guard !urls.isEmpty else { return }
-      Task { @MainActor [weak self] in
-        guard let self else { return }
-        self.isImporting = true
-        defer { self.isImporting = false }
+      runImportBatch(viewportSize: viewportSize) { coordinator in
         for url in urls {
           let didAccess = url.startAccessingSecurityScopedResource()
-          defer {
-            if didAccess { url.stopAccessingSecurityScopedResource() }
-          }
+          defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
           do {
             let data = try Data(contentsOf: url)
-            await self.importMediaData(
-              data,
-              fileName: url.lastPathComponent,
-              screenPoint: nil,
-              review: review
-            )
+            await coordinator.importMediaData(data, fileName: url.lastPathComponent, screenPoint: nil, review: review)
           } catch {
-            self.showError(
-              id: "media.import_failed",
-              fallback: "Could not import media. Please try again.",
-              review: review
-            )
+            coordinator.showError(.failed, review: review)
           }
         }
       }
@@ -143,11 +117,7 @@ final class MediaImportCoordinator {
     review: ReviewStore? = nil
   ) {
     guard !providers.isEmpty else { return }
-    lastViewportSize = viewportSize
-    Task { @MainActor [weak self] in
-      guard let self else { return }
-      self.isImporting = true
-      defer { self.isImporting = false }
+    runImportBatch(viewportSize: viewportSize) { coordinator in
       for (idx, provider) in providers.enumerated() {
         let typeId: String
         if provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
@@ -155,31 +125,15 @@ final class MediaImportCoordinator {
         } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
           typeId = UTType.image.identifier
         } else {
-          self.showError(
-            id: "media.import_unsupported",
-            fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
-            review: review
-          )
+          coordinator.showError(.unsupported, review: review)
           continue
         }
         do {
-          let data = try await self.loadData(from: provider, typeIdentifier: typeId)
-          let offsetPt = CGPoint(
-            x: screenPoint.x + CGFloat(idx) * 24.0,
-            y: screenPoint.y + CGFloat(idx) * 24.0
-          )
-          await self.importMediaData(
-            data,
-            fileName: provider.suggestedName,
-            screenPoint: offsetPt,
-            review: review
-          )
+          let data = try await coordinator.loadData(from: provider, typeIdentifier: typeId)
+          let offsetPt = CGPoint(x: screenPoint.x + CGFloat(idx) * 24.0, y: screenPoint.y + CGFloat(idx) * 24.0)
+          await coordinator.importMediaData(data, fileName: provider.suggestedName, screenPoint: offsetPt, review: review)
         } catch {
-          self.showError(
-            id: "media.import_failed",
-            fallback: "Could not import media. Please try again.",
-            review: review
-          )
+          coordinator.showError(.failed, review: review)
         }
       }
     }
@@ -218,15 +172,24 @@ final class MediaImportCoordinator {
       screenPoint: prompt.screenPoint
     )
     if created.isEmpty {
-      showError(
-        id: "media.import_failed",
-        fallback: "Could not import media. Please try again.",
-        review: review
-      )
+      showError(.failed, review: review)
     }
   }
 
   // MARK: - Core Import Pipeline
+
+  private func runImportBatch(
+    viewportSize: CGSize,
+    _ work: @escaping @MainActor (MediaImportCoordinator) async -> Void
+  ) {
+    lastViewportSize = viewportSize
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      self.isImporting = true
+      defer { self.isImporting = false }
+      await work(self)
+    }
+  }
 
   private func importMediaData(
     _ rawData: Data,
@@ -235,34 +198,18 @@ final class MediaImportCoordinator {
     review: ReviewStore?
   ) async {
     guard !rawData.isEmpty else {
-      showError(
-        id: "media.import_unsupported",
-        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
-        review: review
-      )
+      showError(.unsupported, review: review)
       return
     }
-
     if BlobCache.detectMediaMime(rawData) == "application/pdf" {
-      await importPdfData(
-        rawData,
-        fileName: fileName,
-        screenPoint: screenPoint,
-        review: review
-      )
+      await importPdfData(rawData, fileName: fileName, screenPoint: screenPoint, review: review)
       return
     }
-
-    guard let normalized = normalizeImageData(rawData, review: review) else {
-      return
-    }
+    guard let normalized = normalizeImageData(rawData, review: review) else { return }
 
     do {
       let uploaded = try await blobCache.uploadAndSeed(normalized.data)
-      let scaled = Self.scaledWorldImageSize(
-        pxW: normalized.width,
-        pxH: normalized.height
-      )
+      let scaled = Self.scaledWorldImageSize(pxW: normalized.width, pxH: normalized.height)
       let item = CanvasMediaCreateItem(
         source: .image(blob: uploaded.sha256, mime: uploaded.mime),
         width: scaled.width,
@@ -275,31 +222,13 @@ final class MediaImportCoordinator {
         gap: Self.pdfPageGapWorld,
         selectCreated: true
       ) ?? []
-      if created.isEmpty {
-        showError(
-          id: "media.import_failed",
-          fallback: "Could not import media. Please try again.",
-          review: review
-        )
-      }
+      if created.isEmpty { showError(.failed, review: review) }
     } catch BlobCacheError.tooLarge {
-      showError(
-        id: "media.import_too_large",
-        fallback: "File exceeds the 25 MB upload limit.",
-        review: review
-      )
+      showError(.tooLarge, review: review)
     } catch BlobCacheError.unsupportedFormat {
-      showError(
-        id: "media.import_unsupported",
-        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
-        review: review
-      )
+      showError(.unsupported, review: review)
     } catch {
-      showError(
-        id: "media.import_failed",
-        fallback: "Could not import media. Please try again.",
-        review: review
-      )
+      showError(.failed, review: review)
     }
   }
 
@@ -310,39 +239,24 @@ final class MediaImportCoordinator {
     review: ReviewStore?
   ) async {
     guard data.count <= BlobCache.maxBlobBytes else {
-      showError(
-        id: "media.import_too_large",
-        fallback: "File exceeds the 25 MB upload limit.",
-        review: review
-      )
+      showError(.tooLarge, review: review)
       return
     }
     guard let inspection = PdfRasterizer.inspectPdf(data: data) else {
-      showError(
-        id: "media.import_unsupported",
-        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
-        review: review
-      )
+      showError(.unsupported, review: review)
       return
     }
 
     do {
       let uploaded = try await blobCache.uploadAndSeed(data)
       if inspection.pageCount <= Self.maxPdfAutoPages {
-        let allPages = Array(0..<inspection.pageCount)
         let created = createPdfPages(
           sha256: uploaded.sha256,
           inspection: inspection,
-          pageIndices: allPages,
+          pageIndices: Array(0..<inspection.pageCount),
           screenPoint: screenPoint
         )
-        if created.isEmpty {
-          showError(
-            id: "media.import_failed",
-            fallback: "Could not import media. Please try again.",
-            review: review
-          )
-        }
+        if created.isEmpty { showError(.failed, review: review) }
       } else {
         enqueuePdfRangePrompt(
           PdfRangePrompt(
@@ -354,17 +268,9 @@ final class MediaImportCoordinator {
         )
       }
     } catch BlobCacheError.tooLarge {
-      showError(
-        id: "media.import_too_large",
-        fallback: "File exceeds the 25 MB upload limit.",
-        review: review
-      )
+      showError(.tooLarge, review: review)
     } catch {
-      showError(
-        id: "media.import_failed",
-        fallback: "Could not import media. Please try again.",
-        review: review
-      )
+      showError(.failed, review: review)
     }
   }
 
@@ -376,8 +282,7 @@ final class MediaImportCoordinator {
   ) -> [String] {
     var items: [CanvasMediaCreateItem] = []
     items.reserveCapacity(pageIndices.count)
-    for pageIdx in pageIndices {
-      guard pageIdx >= 0, pageIdx < inspection.pages.count else { continue }
+    for pageIdx in pageIndices where pageIdx >= 0 && pageIdx < inspection.pages.count {
       let metrics = inspection.pages[pageIdx]
       let size = Self.scaledPdfPageSize(widthPt: metrics.widthPt, heightPt: metrics.heightPt)
       items.append(
@@ -440,69 +345,38 @@ final class MediaImportCoordinator {
     _ rawData: Data,
     review: ReviewStore?
   ) -> (data: Data, width: Double, height: Double)? {
-    if let mime = BlobCache.detectMediaMime(rawData),
-      mime == "image/png" || mime == "image/jpeg" || mime == "image/webp" || mime == "image/avif"
-    {
+    if let mime = BlobCache.detectMediaMime(rawData), Self.nativeImageMimes.contains(mime) {
       guard rawData.count <= BlobCache.maxBlobBytes else {
-        showError(
-          id: "media.import_too_large",
-          fallback: "File exceeds the 25 MB upload limit.",
-          review: review
-        )
+        showError(.tooLarge, review: review)
         return nil
       }
       guard let cg = BlobCache.decodeOrientedCGImage(from: rawData) else {
-        showError(
-          id: "media.import_unsupported",
-          fallback: "Unsupported file type. Choose PNG, JPEG, WebP, AVIF, or PDF.",
-          review: review
-        )
+        showError(.unsupported, review: review)
         return nil
       }
       return (rawData, Double(cg.width), Double(cg.height))
     }
 
     guard let cg = BlobCache.decodeOrientedCGImage(from: rawData) else {
-      showError(
-        id: "media.import_unsupported",
-        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, AVIF, or PDF.",
-        review: review
-      )
+      showError(.unsupported, review: review)
       return nil
     }
     let uiImage = UIImage(cgImage: cg)
-    let encodedData: Data?
-    if Self.hasAlphaChannel(cg), let png = Self.transcodePngPreservingColor(cg) {
-      encodedData = png
-    } else if Self.hasAlphaChannel(cg), let png = uiImage.pngData(), png.count <= BlobCache.maxBlobBytes {
-      encodedData = png
-    } else if let hdrJpgHi = Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.90) {
-      encodedData = hdrJpgHi
-    } else if let hdrJpgLo = Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.72) {
-      encodedData = hdrJpgLo
-    } else if let jpgHi = uiImage.jpegData(compressionQuality: 0.90),
-      jpgHi.count <= BlobCache.maxBlobBytes
-    {
-      encodedData = jpgHi
-    } else if let jpgLo = uiImage.jpegData(compressionQuality: 0.72),
-      jpgLo.count <= BlobCache.maxBlobBytes
-    {
-      encodedData = jpgLo
-    } else {
-      showError(
-        id: "media.import_too_large",
-        fallback: "File exceeds the 25 MB upload limit.",
-        review: review
-      )
+    let candidates: [() -> Data?] = (Self.hasAlphaChannel(cg) ? [
+      { Self.transcodePngPreservingColor(cg) },
+      { uiImage.pngData() },
+    ] : []) + [
+      { Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.90) },
+      { Self.transcodeJpegPreservingGainMap(from: rawData, quality: 0.72) },
+      { uiImage.jpegData(compressionQuality: 0.90) },
+      { uiImage.jpegData(compressionQuality: 0.72) },
+    ]
+    guard let finalData = candidates.lazy.compactMap({ $0() }).first(where: { $0.count <= BlobCache.maxBlobBytes }) else {
+      showError(.tooLarge, review: review)
       return nil
     }
-
-    guard let finalData = encodedData, BlobCache.detectMediaMime(finalData) != nil else {
-      showError(
-        id: "media.import_failed",
-        fallback: "Could not import media. Please try again.",
-        review: review
-      )
+    guard BlobCache.detectMediaMime(finalData) != nil else {
+      showError(.failed, review: review)
       return nil
     }
     return (finalData, Double(cg.width), Double(cg.height))
@@ -519,6 +393,29 @@ final class MediaImportCoordinator {
           cont.resume(throwing: BlobCacheError.unsupportedFormat)
         }
       }
+    }
+  }
+
+  private func showError(_ error: MediaImportError, review: ReviewStore?) {
+    switch error {
+    case .unsupported:
+      showError(
+        id: "media.import_unsupported",
+        fallback: "Unsupported file type. Choose PNG, JPEG, WebP, or PDF.",
+        review: review
+      )
+    case .tooLarge:
+      showError(
+        id: "media.import_too_large",
+        fallback: "File exceeds the 25 MB upload limit.",
+        review: review
+      )
+    case .failed:
+      showError(
+        id: "media.import_failed",
+        fallback: "Could not import media. Please try again.",
+        review: review
+      )
     }
   }
 
@@ -588,23 +485,17 @@ struct PdfRangePromptSheet: View {
   @State private var importAllPages = false
   @State private var rangeText: String = "1-10"
 
-  private var pageCount: Int {
-    prompt.inspection.pageCount
-  }
+  private var pageCount: Int { prompt.inspection.pageCount }
 
   private var resolvedPages: [Int]? {
-    if importAllPages {
-      return Array(0..<pageCount)
-    }
-    return MediaImportCoordinator.parsePdfPageRange(rangeText, maxPage: pageCount)
+    importAllPages ? Array(0..<pageCount) : MediaImportCoordinator.parsePdfPageRange(rangeText, maxPage: pageCount)
   }
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          Text(prompt.fileName)
-            .font(.headline)
+          Text(prompt.fileName).font(.headline)
           CopyText(
             id: "media.pdf_range_body",
             fallback: "This PDF has {count} pages. Choose a page range to import.",
@@ -615,24 +506,14 @@ struct PdfRangePromptSheet: View {
         }
 
         Section {
-          Toggle(
-            "All pages (1-\(pageCount))",
-            isOn: $importAllPages
-          )
+          Toggle("All pages (1-\(pageCount))", isOn: $importAllPages)
 
           if !importAllPages {
             VStack(alignment: .leading, spacing: 6) {
-              CopyText(
-                id: "media.pdf_range_label",
-                fallback: "Page range",
-                textStyle: .subheadline,
-                bold: true
-              )
+              CopyText(id: "media.pdf_range_label", fallback: "Page range", textStyle: .subheadline, bold: true)
               TextField(
-                review?.text(
-                  id: "media.pdf_range_placeholder",
-                  fallback: "e.g. 1-10 or 1-5, 8"
-                ) ?? "e.g. 1-10 or 1-5, 8",
+                review?.text(id: "media.pdf_range_placeholder", fallback: "e.g. 1-10 or 1-5, 8")
+                  ?? "e.g. 1-10 or 1-5, 8",
                 text: $rangeText
               )
               .textInputAutocapitalization(.never)
@@ -653,24 +534,15 @@ struct PdfRangePromptSheet: View {
           }
         }
       }
-      .navigationTitle(
-        review?.text(id: "media.pdf_range_title", fallback: "Select PDF pages")
-          ?? "Select PDF pages"
-      )
+      .navigationTitle(review?.text(id: "media.pdf_range_title", fallback: "Select PDF pages") ?? "Select PDF pages")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button {
-            dismiss()
-          } label: {
-            CopyText(id: "media.pdf_range_cancel", fallback: "Cancel")
-          }
+          Button { dismiss() } label: { CopyText(id: "media.pdf_range_cancel", fallback: "Cancel") }
         }
         ToolbarItem(placement: .confirmationAction) {
           Button {
-            if let pages = resolvedPages {
-              onConfirm(pages)
-            }
+            if let pages = resolvedPages { onConfirm(pages) }
           } label: {
             CopyText(id: "media.pdf_range_confirm", fallback: "Import", bold: true)
           }
