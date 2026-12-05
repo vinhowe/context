@@ -17,7 +17,8 @@
   const here = $derived(editor ? mention.target?.editor === editor : !mention.target);
   /** Names two threads listed share: each says where it lives and when it was last active. */
   const twins = $derived(sharedNames(mention.items.flatMap((i) => (i.kind === "thread" ? [i.entry] : []))));
-  const hasThread = $derived(mention.items.some((i) => i.kind === "thread" || i.kind === "create"));
+  const active = $derived(mention.items[mention.sel]);
+  const activeThread = $derived(active?.kind === "thread" || active?.kind === "create");
 </script>
 
 {#if here && mention.at && mention.shown}
@@ -68,26 +69,24 @@
           {/if}
         </div>
       {/each}
-      {#if hasThread || !mention.at.query}
+      {#if activeThread}
         <div
-          class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-pod-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+          class="mt-1 flex items-center gap-3 border-t border-pod-border px-2 pt-1.5 pb-1 text-3xs text-muted-foreground/70"
         >
-          {#if hasThread}
-            <span class="inline-flex items-center gap-1">
-              <Keys keys="↵" class="h-3.5" /><Copy id="sidebar.mention.link_hint" />
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <Keys keys="⇧↵" class="h-3.5" /><Copy id="sidebar.mention.file_hint" />
-            </span>
-          {/if}
-          {#if !mention.at.query}
-            <span class="inline-flex items-center gap-1">
-              <Keys keys="#1" class="h-3.5" /><Copy id="sidebar.mention.stance_to" /><Keys
-                keys="#5"
-                class="h-3.5"
-              /><Copy id="sidebar.mention.set_stance" />
-            </span>
-          {/if}
+          <span class="inline-flex items-center gap-1">
+            <Keys keys="↵" class="h-3.5" /><Copy id="sidebar.mention.link_hint" />
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <Keys keys="⇧↵" class="h-3.5" /><Copy id="sidebar.mention.file_hint" />
+          </span>
+        </div>
+      {:else if !mention.at.query}
+        <div
+          class="mt-1 flex items-center gap-1 border-t border-pod-border px-2 pt-1.5 pb-1 text-3xs text-muted-foreground/70"
+        >
+          <Keys keys="#1" class="h-3.5" /><Copy id="sidebar.mention.stance_to" /><Keys keys="#5" class="h-3.5" /><Copy
+            id="sidebar.mention.set_stance"
+          />
         </div>
       {/if}
     </FloatingSurface>

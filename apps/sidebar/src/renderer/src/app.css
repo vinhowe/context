@@ -67,7 +67,8 @@ html[data-browser-hole] body {
   vertical-align: bottom;
   padding: 0 0.35em;
   border-radius: var(--radius-sm);
-  background: var(--color-muted);
+  background: color-mix(in oklch, var(--color-foreground) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-foreground) 14%, transparent);
   color: var(--color-foreground);
   cursor: pointer;
 }
