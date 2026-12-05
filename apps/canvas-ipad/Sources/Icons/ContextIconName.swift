@@ -47,6 +47,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case code
   case command
   case connector
+  case context
   case copy
   case cornerDownLeft = "corner-down-left"
   case cornerUpRight = "corner-up-right"

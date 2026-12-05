@@ -58,57 +58,76 @@
 
 <header class="shrink-0 px-2 pt-2 pb-1">
   <div class="flex min-w-0 items-center justify-between gap-2">
-    <!-- Left 38px FloatingBar pod: current thread or view + semantic sync dot -->
-    <FloatingBar class="min-w-0 shrink gap-0.5">
-      <div class="flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control pr-1 pl-1.5">
-        {#if view.head}
-          <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
-          <h1
-            class="ui-trim min-w-0 truncate font-sans text-xs font-medium {(many && !here) || name?.derived
-              ? 'text-muted-foreground'
-              : 'text-foreground'}"
+    <!-- Left anchor: Context mark (opens main window) + 38px FloatingBar pod (current thread/view + sync dot) -->
+    <div class="flex min-w-0 shrink items-center gap-1.5">
+      {#if primaryPane && !ui.inContextWindow}
+        <Tooltip label={copyPlain("sidebar.mode.agents_title")} shortcut="ga" side="bottom" align="start">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={copyPlain("sidebar.mode.agents_title")}
+            tabindex={-1}
+            class="size-7 shrink-0 text-foreground/85 hover:text-foreground"
+            onclick={() => {
+              used("agents.view", "click");
+              openContext();
+            }}
           >
-            {name?.text ?? ""}
-          </h1>
-        {:else if view.pins}
-          <ViewName name="sidebar.view.pins" icon="pin" count={pinsTotal || undefined} />
-        {:else if view.threadsView}
-          <ViewName name="sidebar.view.threads" icon="layers" count={threadCount || undefined} />
-        {:else if view.over === "log"}
-          <ViewName name="sidebar.view.log" icon="clock" detail={dayTitle(view.date, view.today)} />
-        {:else if view.atGlance}
-          <ViewName name="sidebar.view.glance" icon="layout-grid" />
-        {:else}
-          <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
-          <h1
-            class="ui-trim min-w-0 truncate font-sans text-xs font-medium {many && !here
-              ? 'text-muted-foreground'
-              : 'text-foreground'}"
-          >
-            {bufferName(view.span, view.date)}
-          </h1>
-        {/if}
-      </div>
-
-      {#if primaryPane && sync.state !== "off"}
-        <Tooltip label={syncTitle(sync, ui.now)} side="bottom" align="start">
-          <span
-            role="status"
-            aria-label={syncTitle(sync, ui.now)}
-            data-pending={sync.pending || undefined}
-            data-offline={sync.state === "offline" || undefined}
-            class="inline-flex h-7 shrink-0 items-center justify-center gap-1 pr-1.5 pl-0.5"
-          >
-            <span class="size-1.5 rounded-full {syncDotClass}"></span>
-            {#if sync.pending && sync.state !== "online"}
-              <span class="font-sans text-3xs tabular-nums text-warning">{sync.pending}</span>
-            {/if}
-          </span>
+            <Icon name="context" class="size-4.5" strokeWidth={2.1} />
+          </Button>
         </Tooltip>
       {/if}
-    </FloatingBar>
+      <FloatingBar class="min-w-0 shrink gap-0.5">
+        <div class="flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control pr-1 pl-1.5">
+          {#if view.head}
+            <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
+            <h1
+              class="ui-trim min-w-0 truncate font-sans text-xs font-medium {(many && !here) || name?.derived
+                ? 'text-muted-foreground'
+                : 'text-foreground'}"
+            >
+              {name?.text ?? ""}
+            </h1>
+          {:else if view.pins}
+            <ViewName name="sidebar.view.pins" icon="pin" count={pinsTotal || undefined} />
+          {:else if view.threadsView}
+            <ViewName name="sidebar.view.threads" icon="layers" count={threadCount || undefined} />
+          {:else if view.over === "log"}
+            <ViewName name="sidebar.view.log" icon="clock" detail={dayTitle(view.date, view.today)} />
+          {:else if view.atGlance}
+            <ViewName name="sidebar.view.glance" icon="layout-grid" />
+          {:else}
+            <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
+            <h1
+              class="ui-trim min-w-0 truncate font-sans text-xs font-medium {many && !here
+                ? 'text-muted-foreground'
+                : 'text-foreground'}"
+            >
+              {bufferName(view.span, view.date)}
+            </h1>
+          {/if}
+        </div>
 
-    <!-- Right 38px FloatingBar pod: unfiled inbox count + Context agents + quick switcher -->
+        {#if primaryPane && sync.state !== "off"}
+          <Tooltip label={syncTitle(sync, ui.now)} side="bottom" align="start">
+            <span
+              role="status"
+              aria-label={syncTitle(sync, ui.now)}
+              data-pending={sync.pending || undefined}
+              data-offline={sync.state === "offline" || undefined}
+              class="inline-flex h-7 shrink-0 items-center justify-center gap-1 pr-1.5 pl-0.5"
+            >
+              <span class="size-1.5 rounded-full {syncDotClass}"></span>
+              {#if sync.pending && sync.state !== "online"}
+                <span class="font-sans text-3xs tabular-nums text-warning">{sync.pending}</span>
+              {/if}
+            </span>
+          </Tooltip>
+        {/if}
+      </FloatingBar>
+    </div>
+
+    <!-- Right 38px FloatingBar pod: unfiled inbox count + quick switcher -->
     {#if primaryPane}
       <FloatingBar class="shrink-0 gap-0.5">
         {#if view.unfiledCount && !view.threadsView}
@@ -131,23 +150,6 @@
             >
               <Icon name="inbox" class="size-3.5 shrink-0" />
               <span>{view.unfiledCount}</span>
-            </Button>
-          </Tooltip>
-          <Separator orientation="vertical" class="mx-0.5 h-4" />
-        {/if}
-        {#if !ui.inContextWindow}
-          <Tooltip label={copyPlain("sidebar.mode.agents_title")} shortcut="ga" side="bottom" align="end">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={copyPlain("sidebar.mode.agents_title")}
-              tabindex={-1}
-              onclick={() => {
-                used("agents.view", "click");
-                openContext();
-              }}
-            >
-              <Icon name="bot" class="size-3.5" />
             </Button>
           </Tooltip>
           <Separator orientation="vertical" class="mx-0.5 h-4" />
