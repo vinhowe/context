@@ -79,6 +79,15 @@ fn env_non_empty(key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+pub(crate) fn encode_hex_lower(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
 fn load_config() -> Result<ServerConfig, String> {
     let env = match std::env::var("CANVAS_ENV").as_deref() {
         Ok("prod") => AppEnv::Prod,

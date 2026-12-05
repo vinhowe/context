@@ -1,11 +1,10 @@
 import {
+  buildOriginHeaders,
   isOriginConfigured,
   noStoreHeaders,
   type RequestContext,
   verifyActiveClaims,
-  type WorkerEnv,
 } from "./index.ts";
-import type { ShareClaims } from "./token.ts";
 
 const MAX_MCP_BODY_BYTES = 256 * 1024;
 
@@ -25,23 +24,6 @@ function mcpErrorResponse(status: number, code: number, message: string): Respon
     }),
     { status, headers },
   );
-}
-
-function buildOriginMcpHeaders(claims: ShareClaims, env: WorkerEnv): Headers {
-  const headers = new Headers();
-  headers.set("CF-Access-Client-Id", env.CF_ACCESS_CLIENT_ID);
-  headers.set("CF-Access-Client-Secret", env.CF_ACCESS_CLIENT_SECRET);
-  headers.set("X-Canvas-Origin-Secret", env.ORIGIN_SHARED_SECRET);
-  headers.set("X-Canvas-Guest", "1");
-  headers.set("X-Canvas-Board-Id", claims.b);
-  headers.set("X-Canvas-Role", claims.r);
-  headers.set("X-Canvas-Share-Mcp", "1");
-  headers.set("X-Canvas-Share-Jti", claims.jti);
-  headers.set("X-Canvas-Share-Exp", String(claims.exp));
-  headers.set("Content-Type", "application/json");
-  headers.set("Accept", "application/json");
-  if (claims.n) headers.set("X-Canvas-Nickname", claims.n);
-  return headers;
 }
 
 async function readBoundedBody(request: Request, maxBytes: number): Promise<ArrayBuffer | null> {
@@ -101,7 +83,14 @@ export async function handleGuestMcp(request: Request, ctx: RequestContext): Pro
   const upstreamUrl = `https://${ctx.env.ORIGIN_HOST}/mcp`;
   const upstream = await ctx.originFetch(upstreamUrl, {
     method: "POST",
-    headers: buildOriginMcpHeaders(claims, ctx.env),
+    headers: buildOriginHeaders(claims, ctx.env, {
+      includeNickname: true,
+      extra: {
+        "X-Canvas-Share-Mcp": "1",
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+    }),
     body: bodyBuf,
   });
   const headers = noStoreHeaders({

@@ -1,8 +1,6 @@
 use crate::hub::BoardHub;
-use crate::store;
 use crate::test_support::{
-    TempDirGuard, call_json, connect_owner_ws, make_disk_test_state, make_test_state, spawn_owner,
-    ws_upgrade_status,
+    TempDirGuard, TestStateBuilder, call_json, connect_owner_ws, spawn_owner, ws_upgrade_status,
 };
 use axum::http::StatusCode;
 use canvas_math::{Oklch, Rect};
@@ -12,7 +10,7 @@ use std::sync::Arc;
 
 #[tokio::test]
 async fn folder_crud_and_cycle_rejection_http_roundtrip() {
-    let state = make_test_state(false);
+    let state = TestStateBuilder::new().build();
     let (addr, server_task) = spawn_owner(state).await;
     let base = format!("http://{addr}");
     let client = reqwest::Client::new();
@@ -69,7 +67,7 @@ async fn folder_crud_and_cycle_rejection_http_roundtrip() {
 
 #[tokio::test]
 async fn board_crud_move_and_null_parent_http_roundtrip() {
-    let state = make_test_state(false);
+    let state = TestStateBuilder::new().build();
     let (addr, server_task) = spawn_owner(state).await;
     let base = format!("http://{addr}");
     let client = reqwest::Client::new();
@@ -176,7 +174,7 @@ async fn seed_physics_card(hub: &BoardHub, board_id: &str) {
 
 #[tokio::test]
 async fn fts5_indexes_commits_snapshots_and_search_http_roundtrip() {
-    let state = make_test_state(false);
+    let state = TestStateBuilder::new().build();
     state
         .hub
         .bootstrap_default_board(&state.default_board_id)
@@ -245,7 +243,7 @@ async fn fts5_indexes_commits_snapshots_and_search_http_roundtrip() {
 #[tokio::test]
 async fn delete_board_evicts_ws_revokes_shares_and_blocks_resurrection() {
     use tokio::io::AsyncReadExt;
-    let state = make_test_state(true);
+    let state = TestStateBuilder::new().allow_local_shares(true).build();
     let (addr, server_task) = spawn_owner(Arc::clone(&state)).await;
     let base = format!("http://{addr}");
     let client = reqwest::Client::new();
@@ -308,22 +306,13 @@ async fn delete_board_evicts_ws_revokes_shares_and_blocks_resurrection() {
 
 #[tokio::test]
 async fn deleted_board_tombstone_persists_across_server_restart() {
-    let dir = std::env::temp_dir().join(format!(
-        "canvas-h2-restart-{}-{}",
-        std::process::id(),
-        store::now_unix_ms()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let _guard = TempDirGuard(dir.clone());
-    let db_path = dir.join("canvas.sqlite");
+    let dir = TempDirGuard::new("h2-restart");
     let client = reqwest::Client::new();
 
-    let state1 = make_disk_test_state(&db_path);
-    state1
-        .hub
-        .bootstrap_default_board(&state1.default_board_id)
-        .await
-        .unwrap();
+    let state1 = TestStateBuilder::new()
+        .disk(&dir.0)
+        .build_bootstrapped()
+        .await;
     let (addr1, task1) = spawn_owner(Arc::clone(&state1)).await;
     let (st, _) = call_json(
         &client,
@@ -344,12 +333,10 @@ async fn deleted_board_tombstone_persists_across_server_restart() {
     task1.abort();
     drop(state1);
 
-    let state2 = make_disk_test_state(&db_path);
-    state2
-        .hub
-        .bootstrap_default_board(&state2.default_board_id)
-        .await
-        .unwrap();
+    let state2 = TestStateBuilder::new()
+        .disk(&dir.0)
+        .build_bootstrapped()
+        .await;
     let deleted_id = BoardId("b-restart-del".to_owned());
     assert!(state2.hub.is_deleted(&deleted_id).await);
     assert!(
@@ -399,21 +386,12 @@ async fn deleted_board_tombstone_persists_across_server_restart() {
 
 #[tokio::test]
 async fn deleted_home_board_does_not_resurrect_across_restart() {
-    let dir = std::env::temp_dir().join(format!(
-        "canvas-h2-home-{}-{}",
-        std::process::id(),
-        store::now_unix_ms()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let _guard = TempDirGuard(dir.clone());
-    let db_path = dir.join("canvas.sqlite");
+    let dir = TempDirGuard::new("h2-home");
 
-    let state1 = make_disk_test_state(&db_path);
-    state1
-        .hub
-        .bootstrap_default_board(&state1.default_board_id)
-        .await
-        .unwrap();
+    let state1 = TestStateBuilder::new()
+        .disk(&dir.0)
+        .build_bootstrapped()
+        .await;
     assert!(
         state1
             .hub
@@ -423,12 +401,10 @@ async fn deleted_home_board_does_not_resurrect_across_restart() {
     );
     drop(state1);
 
-    let state2 = make_disk_test_state(&db_path);
-    state2
-        .hub
-        .bootstrap_default_board(&state2.default_board_id)
-        .await
-        .unwrap();
+    let state2 = TestStateBuilder::new()
+        .disk(&dir.0)
+        .build_bootstrapped()
+        .await;
     let home = BoardId("home".to_owned());
     assert!(state2.hub.is_deleted(&home).await);
     assert!(!state2.store.board_exists(&home));

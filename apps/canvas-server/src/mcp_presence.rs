@@ -1,9 +1,10 @@
 use crate::AppState;
 use crate::hub::{BoardHub, BoardRoom};
-use crate::mcp::{opt_str, resolve_existing_mcp_board_id};
+use crate::mcp::{non_empty_trimmed, parse_args, resolve_existing_board_id};
 use crate::share::now_unix_secs;
 use canvas_math::Vec2;
 use canvas_schema::{BoardId, ClientId, ClientKind, PeerPresence, deterministic_peer_hue};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -155,35 +156,44 @@ fn prune_room_agent_peers(
     count
 }
 
+#[derive(Deserialize)]
+struct SetAgentPresenceArgs {
+    board_id: Option<String>,
+    agent_id: Option<String>,
+    display_name: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+    tool: Option<String>,
+    #[serde(default = "default_visible")]
+    visible: bool,
+    ttl_secs: Option<u64>,
+}
+
+const fn default_visible() -> bool {
+    true
+}
+
 pub(super) async fn call_set_agent_presence(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let agent_id = opt_str(args, "agent_id")
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "default".to_owned());
-    let visible = args.get("visible").and_then(Value::as_bool).unwrap_or(true);
-    let cursor = match (
-        args.get("x").and_then(Value::as_f64),
-        args.get("y").and_then(Value::as_f64),
-    ) {
-        (Some(x), Some(y)) => Some(Vec2::new(x, y)),
-        _ => None,
-    };
+    let parsed: SetAgentPresenceArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let agent_id = non_empty_trimmed(parsed.agent_id).unwrap_or_else(|| "default".to_owned());
+    let cursor = parsed.x.zip(parsed.y).map(|(x, y)| Vec2::new(x, y));
     let spec = AgentPresenceSpec {
         agent_id: agent_id.clone(),
-        display_name: opt_str(args, "display_name"),
+        display_name: parsed.display_name,
         cursor,
-        tool: opt_str(args, "tool"),
-        visible,
-        ttl_secs: args.get("ttl_secs").and_then(Value::as_u64),
+        tool: parsed.tool,
+        visible: parsed.visible,
+        ttl_secs: parsed.ttl_secs,
     };
     let active_peers = state.hub.set_agent_presence(&board_id, &spec).await?;
     Ok(json!({
         "board_id": board_id.0,
         "agent_id": agent_id,
-        "visible": visible,
+        "visible": parsed.visible,
         "active_peers": active_peers
     }))
 }

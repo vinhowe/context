@@ -1,11 +1,12 @@
-use super::{ApiError, MAX_BLOB_BYTES, api_err};
+use super::MAX_BLOB_BYTES;
 use crate::AppState;
+use crate::api::{ApiError, api_err};
 use crate::store::{BoardStore, normalize_sha256, now_unix_ms};
 use axum::body::Body;
 use axum::http::StatusCode;
+use canvas_schema::detect_media_mime;
 use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
-use std::fmt::Write as _;
 use std::io::ErrorKind;
 use std::path::{Path as StdPath, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -41,69 +42,12 @@ impl Drop for TempFileGuard {
     }
 }
 
-fn is_avif_ftyp(header: &[u8]) -> bool {
-    let Some((&[b0, b1, b2, b3, b'f', b't', b'y', b'p', m0, m1, m2, m3], _)) =
-        header.split_first_chunk::<12>()
-    else {
-        return false;
-    };
-    let box_size = u32::from_be_bytes([b0, b1, b2, b3]) as usize;
-    if box_size < 12 {
-        return false;
-    }
-    let major = [m0, m1, m2, m3];
-    if &major == b"avif" || &major == b"avis" {
-        return true;
-    }
-    let end = box_size.min(header.len());
-    header.get(16..end).is_some_and(|compat| {
-        compat
-            .chunks_exact(4)
-            .any(|brand| brand == b"avif" || brand == b"avis")
-    })
-}
-
-/// Detect supported media MIME type strictly from leading magic bytes.
-#[must_use]
-pub fn detect_media_mime(header: &[u8]) -> Option<&'static str> {
-    match header {
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ..] => Some("image/png"),
-        [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),
-        [
-            b'R',
-            b'I',
-            b'F',
-            b'F',
-            _,
-            _,
-            _,
-            _,
-            b'W',
-            b'E',
-            b'B',
-            b'P',
-            ..,
-        ] => Some("image/webp"),
-        [b'%', b'P', b'D', b'F', b'-', ..] => Some("application/pdf"),
-        _ if is_avif_ftyp(header) => Some("image/avif"),
-        _ => None,
-    }
-}
-
 /// Resolve the sharded disk path `<data_dir>/blobs/<sha[0..2]>/<sha>` for a valid 64-hex digest.
 #[must_use]
 pub fn blob_disk_path(data_dir: &StdPath, sha256: &str) -> Option<PathBuf> {
     let norm = normalize_sha256(sha256)?;
     let prefix = norm.get(..2)?;
     Some(data_dir.join("blobs").join(prefix).join(&norm))
-}
-
-fn format_sha256_hex(digest: &[u8]) -> String {
-    let mut out = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        let _ = write!(out, "{byte:02x}");
-    }
-    out
 }
 
 pub(super) async fn create_temp_blob_file(
@@ -208,7 +152,7 @@ pub(super) async fn stream_and_hash_body(
         .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("sync blob: {e}")))?;
     let digest = hasher.finalize();
     Ok(VerifiedBlob {
-        sha256: format_sha256_hex(&digest),
+        sha256: crate::encode_hex_lower(&digest),
         mime,
         byte_len: total_len,
     })

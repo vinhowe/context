@@ -1,19 +1,19 @@
 use super::presence::AgentCursorPulse;
 use super::rect_center;
 use crate::AppState;
-use crate::hub::{BoardHub, BoardRoom, finish_agent_outcome};
-use crate::mcp::{opt_str, parse_agent_turn, resolve_existing_mcp_board_id};
+use crate::hub::BoardHub;
+use crate::mcp::{non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn};
 use canvas_engine::resolve_command;
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
     AgentTurnId, BoardId, CardStyle, Command, ConnectorCap, ConnectorEndpoint, Node, NodeId,
     NodeKind,
 };
-use canvas_sync::Utf16Splice;
+use canvas_sync::{PushOutcome, Utf16Splice};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CritiqueSeverity {
@@ -144,10 +144,7 @@ impl BoardHub {
         if body.is_empty() {
             return Err("critique `body` must not be empty".to_owned());
         }
-        let room = self.room(board_id).await;
-        let (outcome, cursor_pos) = self
-            .commit_spatial_critique_in_room(board_id, &room, body, spec)
-            .await?;
+        let (outcome, cursor_pos) = self.commit_spatial_critique(board_id, body, spec).await?;
         self.pulse_agent_cursor(
             board_id,
             AgentCursorPulse {
@@ -161,14 +158,12 @@ impl BoardHub {
         Ok(outcome)
     }
 
-    async fn commit_spatial_critique_in_room(
+    async fn commit_spatial_critique(
         &self,
         board_id: &BoardId,
-        room: &BoardRoom,
         body: &str,
         spec: &SpatialCritiqueSpec,
     ) -> Result<(SpatialCritiqueOutcome, Vec2), String> {
-        let op_id = self.next_agent_op_id();
         let critique_id = self.next_agent_node_id("critique");
         let text_key = critique_id.0.clone();
         let height = critique_card_height(body);
@@ -179,65 +174,53 @@ impl BoardHub {
             body
         );
 
-        let (outcome, seq, bounds, connector_id, text_msg, cursor_pos) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let target_node = match &spec.target_node_id {
-                Some(tid) => Some(
-                    state
-                        .doc
-                        .nodes
-                        .get(tid)
-                        .cloned()
-                        .ok_or_else(|| format!("target node not found: {}", tid.0))?,
-                ),
-                None => None,
-            };
-            let bounds =
-                pick_critique_bounds(&state.doc.nodes, target_node.as_ref(), spec.pos, height);
-            let (insert, conn_id) =
-                self.build_critique_nodes(&critique_id, bounds, target_node.as_ref(), spec);
-            let cmd = Command::ReplaceNodes {
-                remove: Vec::new(),
-                insert,
-                agent_turn: Some(spec.agent_turn.clone()),
-            };
-            let patch =
-                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            let text_msg = state.apply_agent_text_splice(
-                &text_key,
-                &Utf16Splice {
-                    utf16_start: 0,
-                    utf16_delete_len: 0,
-                    insert_text: formatted_md,
-                },
-                Some(spec.agent_turn.clone()),
-            );
-            if text_msg.is_some()
-                && let Err(err) = self.store.persist_text_snapshot(&state)
-            {
-                eprintln!("[canvas-server] persist critique text error: {err}");
-            }
-            let focus_pos = target_node
-                .as_ref()
-                .map_or_else(|| rect_center(bounds), |t| rect_center(t.bounds));
-            (
-                outcome,
-                state.server_seq,
-                bounds,
-                conn_id,
-                text_msg,
-                focus_pos,
-            )
-        };
+        let (server_seq, (bounds, connector_id, text_msg, cursor_pos)) = self
+            .commit_agent_state(board_id, |state, op_id| {
+                let target_node = match &spec.target_node_id {
+                    Some(tid) => Some(
+                        state
+                            .doc
+                            .nodes
+                            .get(tid)
+                            .cloned()
+                            .ok_or_else(|| format!("target node not found: {}", tid.0))?,
+                    ),
+                    None => None,
+                };
+                let bounds =
+                    pick_critique_bounds(&state.doc.nodes, target_node.as_ref(), spec.pos, height);
+                let (insert, conn_id) =
+                    self.build_critique_nodes(&critique_id, bounds, target_node.as_ref(), spec);
+                let cmd = Command::ReplaceNodes {
+                    remove: Vec::new(),
+                    insert,
+                    agent_turn: Some(spec.agent_turn.clone()),
+                };
+                let patch =
+                    resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
+                let outcome = state.handle_push(op_id, patch);
+                let text_msg = if matches!(outcome, PushOutcome::Broadcast(_)) {
+                    state.apply_agent_text_splice(
+                        &text_key,
+                        &Utf16Splice {
+                            utf16_start: 0,
+                            utf16_delete_len: 0,
+                            insert_text: formatted_md,
+                        },
+                        Some(spec.agent_turn.clone()),
+                    )
+                } else {
+                    None
+                };
+                let focus_pos = target_node
+                    .as_ref()
+                    .map_or_else(|| rect_center(bounds), |t| rect_center(t.bounds));
+                Ok((outcome, (bounds, conn_id, text_msg, focus_pos)))
+            })
+            .await?;
 
-        let server_seq = finish_agent_outcome(room, outcome, seq)?;
         if let Some(msg) = text_msg {
-            room.broadcast(&msg);
+            self.room(board_id).await.broadcast(&msg);
         }
         Ok((
             SpatialCritiqueOutcome {
@@ -282,36 +265,31 @@ impl BoardHub {
             extra,
         };
         let mut insert = vec![critique_card];
-        let mut conn_id = None;
-        if let Some(target) = target_node {
-            let cid = self.next_agent_node_id("critique-link");
-            let end = (
+        let end = if let Some(target) = target_node {
+            Some((
                 ConnectorEndpoint::bound_fixed(target.id.clone(), Vec2::new(1.0, 0.5)),
                 target.bounds,
-            );
-            insert.push(build_critique_connector(
-                &cid,
-                (critique_id, bounds),
-                end,
-                spec.severity,
-            ));
-            conn_id = Some(cid);
+            ))
         } else if let Some(anchor) = spec.anchor
             && anchor.is_finite()
         {
-            let cid = self.next_agent_node_id("critique-link");
-            let end = (
+            Some((
                 ConnectorEndpoint::Free { pos: anchor },
                 Rect::new(anchor.x, anchor.y, 1.0, 1.0),
-            );
+            ))
+        } else {
+            None
+        };
+        let conn_id = end.map(|end_target| {
+            let cid = self.next_agent_node_id("critique-link");
             insert.push(build_critique_connector(
                 &cid,
                 (critique_id, bounds),
-                end,
+                end_target,
                 spec.severity,
             ));
-            conn_id = Some(cid);
-        }
+            cid
+        });
         (insert, conn_id)
     }
 
@@ -325,33 +303,24 @@ impl BoardHub {
         node_id: &NodeId,
         agent_turn: Option<AgentTurnId>,
     ) -> Result<u64, String> {
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (outcome, seq) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            if !state.doc.nodes.contains_key(node_id) {
-                return Err(format!("critique node not found: {}", node_id.0));
-            }
-            let mut ids = vec![node_id.clone()];
-            for candidate in state.doc.nodes.values() {
-                if let NodeKind::Connector { start, end, .. } = &candidate.kind
-                    && (start.bound_node_id() == Some(node_id)
-                        || end.bound_node_id() == Some(node_id))
-                {
-                    ids.push(candidate.id.clone());
+        let (seq, _, ()) = self
+            .commit_agent_cmd(board_id, |state| {
+                if !state.doc.nodes.contains_key(node_id) {
+                    return Err(format!("critique node not found: {}", node_id.0));
                 }
-            }
-            let cmd = Command::DeleteNodes { ids, agent_turn };
-            let patch =
-                resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (outcome, state.server_seq)
-        };
-        finish_agent_outcome(&room, outcome, seq)
+                let mut ids = vec![node_id.clone()];
+                for candidate in state.doc.nodes.values() {
+                    if let NodeKind::Connector { start, end, .. } = &candidate.kind
+                        && (start.bound_node_id() == Some(node_id)
+                            || end.bound_node_id() == Some(node_id))
+                    {
+                        ids.push(candidate.id.clone());
+                    }
+                }
+                Ok((Command::DeleteNodes { ids, agent_turn }, ()))
+            })
+            .await?;
+        Ok(seq)
     }
 }
 
@@ -393,50 +362,55 @@ fn build_critique_connector(
     }
 }
 
+#[derive(Deserialize)]
+struct AddCritiqueArgs {
+    board_id: Option<String>,
+    body: String,
+    severity: Option<String>,
+    target_node_id: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+    anchor_x: Option<f64>,
+    anchor_y: Option<f64>,
+    author: Option<String>,
+    agent_id: Option<String>,
+    agent_turn: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ResolveCritiqueArgs {
+    board_id: Option<String>,
+    node_id: String,
+    agent_turn: Option<String>,
+}
+
 pub(super) async fn call_add_critique(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let body = opt_str(args, "body")
-        .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| "missing `body` argument".to_owned())?;
-    let severity = CritiqueSeverity::parse(args.get("severity").and_then(Value::as_str));
-    let target_node_id = opt_str(args, "target_node_id")
-        .filter(|s| !s.trim().is_empty())
-        .map(NodeId);
-    let pos = match (
-        args.get("x").and_then(Value::as_f64),
-        args.get("y").and_then(Value::as_f64),
-    ) {
-        (Some(x), Some(y)) => Some(Vec2::new(x, y)),
-        _ => None,
-    };
-    let anchor = match (
-        args.get("anchor_x").and_then(Value::as_f64),
-        args.get("anchor_y").and_then(Value::as_f64),
-    ) {
-        (Some(x), Some(y)) => Some(Vec2::new(x, y)),
-        _ => None,
-    };
-    let author = opt_str(args, "author")
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "AI Critique".to_owned());
-    let agent_turn = parse_agent_turn(args)
-        .unwrap_or_else(|| AgentTurnId(state.hub.next_agent_node_id("turn").0));
+    let parsed: AddCritiqueArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    if parsed.body.trim().is_empty() {
+        return Err("missing `body` argument".to_owned());
+    }
     let out = state
         .hub
         .add_spatial_critique(
             &board_id,
             &SpatialCritiqueSpec {
-                body,
-                severity,
-                target_node_id,
-                pos,
-                anchor,
-                author,
-                agent_id: opt_str(args, "agent_id"),
-                agent_turn,
+                body: parsed.body,
+                severity: CritiqueSeverity::parse(parsed.severity.as_deref()),
+                target_node_id: non_empty_trimmed(parsed.target_node_id).map(NodeId),
+                pos: parsed.x.zip(parsed.y).map(|(x, y)| Vec2::new(x, y)),
+                anchor: parsed
+                    .anchor_x
+                    .zip(parsed.anchor_y)
+                    .map(|(x, y)| Vec2::new(x, y)),
+                author: non_empty_trimmed(parsed.author)
+                    .unwrap_or_else(|| "AI Critique".to_owned()),
+                agent_id: parsed.agent_id,
+                agent_turn: to_agent_turn(parsed.agent_turn)
+                    .unwrap_or_else(|| AgentTurnId(state.hub.next_agent_node_id("turn").0)),
             },
         )
         .await?;
@@ -454,14 +428,15 @@ pub(super) async fn call_resolve_critique(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let board_id = resolve_existing_mcp_board_id(args, state).await?;
-    let node_id = opt_str(args, "node_id")
-        .filter(|s| !s.trim().is_empty())
-        .map(NodeId)
-        .ok_or_else(|| "missing `node_id` argument".to_owned())?;
+    let parsed: ResolveCritiqueArgs = parse_args(args)?;
+    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    if parsed.node_id.trim().is_empty() {
+        return Err("missing `node_id` argument".to_owned());
+    }
+    let node_id = NodeId(parsed.node_id);
     let server_seq = state
         .hub
-        .resolve_spatial_critique(&board_id, &node_id, parse_agent_turn(args))
+        .resolve_spatial_critique(&board_id, &node_id, to_agent_turn(parsed.agent_turn))
         .await?;
     Ok(json!({
         "board_id": board_id.0,

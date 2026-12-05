@@ -45,12 +45,7 @@ pub fn mint_opaque_v2_token() -> Result<(String, String), String> {
 /// Compute lowercase hex `SHA-256` of a plaintext share token for KV/SQLite indexing.
 #[must_use]
 pub fn hash_share_token(token: &str) -> String {
-    let digest = Sha256::digest(token.as_bytes());
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
+    crate::encode_hex_lower(&Sha256::digest(token.as_bytes()))
 }
 
 /// Write a key/value entry to Cloudflare KV with optional TTL (seconds, minimum 60).

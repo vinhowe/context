@@ -13,7 +13,6 @@ use axum::http::StatusCode;
 use canvas_schema::{BoardId, FolderId};
 use serde::{Deserialize, Deserializer, Serialize};
 pub use snapshot::{get_guest_snapshot_handler, get_owner_snapshot_handler};
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 const DEFAULT_BOARD_TITLE: &str = "Untitled Board";
@@ -147,6 +146,13 @@ fn map_store_error(err: StoreError) -> ApiError {
     }
 }
 
+fn require_valid_id(id: &str, label: &str) -> Result<(), ApiError> {
+    if !is_valid_resource_id(id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, format!("invalid {label}")));
+    }
+    Ok(())
+}
+
 fn generate_resource_id(prefix: &str) -> Result<String, ApiError> {
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).map_err(|e| {
@@ -155,13 +161,7 @@ fn generate_resource_id(prefix: &str) -> Result<String, ApiError> {
             format!("rng failed: {e}"),
         )
     })?;
-    let mut out = String::with_capacity(prefix.len() + 17);
-    out.push_str(prefix);
-    out.push('_');
-    for b in bytes {
-        let _ = write!(out, "{b:02x}");
-    }
-    Ok(out)
+    Ok(format!("{prefix}_{}", crate::encode_hex_lower(&bytes)))
 }
 
 fn parse_optional_id_or_generate(
@@ -172,26 +172,18 @@ fn parse_optional_id_or_generate(
     match raw {
         Some(val) => {
             let trimmed = val.trim();
-            if !is_valid_resource_id(trimmed) {
-                return Err(api_err(StatusCode::BAD_REQUEST, format!("invalid {label}")));
-            }
+            require_valid_id(trimmed, label)?;
             Ok(trimmed.to_owned())
         }
         None => generate_resource_id(prefix),
     }
 }
 
-fn parse_optional_parent_folder(raw: Option<String>) -> Result<Option<FolderId>, ApiError> {
-    let Some(val) = raw else {
+fn parse_optional_parent_folder(raw: Option<&str>) -> Result<Option<FolderId>, ApiError> {
+    let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(None);
     };
-    let trimmed = val.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    if !is_valid_resource_id(trimmed) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid parent_folder_id"));
-    }
+    require_valid_id(trimmed, "parent_folder_id")?;
     Ok(Some(FolderId(trimmed.to_owned())))
 }
 
@@ -204,9 +196,7 @@ fn parse_patch_parent_folder(raw: NullableStringPatch) -> Result<FolderRefPatch,
             if trimmed.is_empty() {
                 return Ok(FolderRefPatch::Clear);
             }
-            if !is_valid_resource_id(trimmed) {
-                return Err(api_err(StatusCode::BAD_REQUEST, "invalid parent_folder_id"));
-            }
+            require_valid_id(trimmed, "parent_folder_id")?;
             Ok(FolderRefPatch::Set(FolderId(trimmed.to_owned())))
         }
     }
@@ -220,9 +210,7 @@ fn parse_folder_filter(raw: Option<&str>) -> Result<FolderFilter, ApiError> {
     if trimmed.is_empty() || trimmed == "__root__" {
         return Ok(FolderFilter::RootOnly);
     }
-    if !is_valid_resource_id(trimmed) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid folder_id"));
-    }
+    require_valid_id(trimmed, "folder_id")?;
     Ok(FolderFilter::InFolder(FolderId(trimmed.to_owned())))
 }
 
@@ -244,6 +232,30 @@ pub async fn list_boards_handler(
     Ok(Json(BoardsResponse { boards }))
 }
 
+impl CreateBoardRequest {
+    pub(crate) fn into_input(
+        self,
+        default_empty_title: bool,
+    ) -> Result<CreateBoardInput, ApiError> {
+        let id = parse_optional_id_or_generate(self.id, "brd", "board id")?;
+        let title = if default_empty_title {
+            self.title
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| DEFAULT_BOARD_TITLE.to_owned())
+        } else {
+            self.title.unwrap_or_else(|| DEFAULT_BOARD_TITLE.to_owned())
+        };
+        let parent_folder_id = parse_optional_parent_folder(self.parent_folder_id.as_deref())?;
+        Ok(CreateBoardInput {
+            board_id: BoardId(id),
+            title,
+            parent_folder_id,
+            tags: self.tags,
+        })
+    }
+}
+
 /// `POST /api/boards`
 ///
 /// # Errors
@@ -252,15 +264,7 @@ pub async fn create_board_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateBoardRequest>,
 ) -> Result<(StatusCode, Json<BoardResponse>), ApiError> {
-    let id = parse_optional_id_or_generate(req.id, "brd", "board id")?;
-    let title = req.title.unwrap_or_else(|| DEFAULT_BOARD_TITLE.to_owned());
-    let parent_folder_id = parse_optional_parent_folder(req.parent_folder_id)?;
-    let input = CreateBoardInput {
-        board_id: BoardId(id),
-        title,
-        parent_folder_id,
-        tags: req.tags,
-    };
+    let input = req.into_input(false)?;
     let board = state
         .hub
         .create_board(&input)
@@ -277,9 +281,7 @@ pub async fn get_board_handler(
     Path(id): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<BoardResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board id"));
-    }
+    require_valid_id(&id, "board id")?;
     let board = state
         .hub
         .get_board(&BoardId(id))
@@ -298,9 +300,7 @@ pub async fn update_board_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<UpdateBoardRequest>,
 ) -> Result<Json<BoardResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board id"));
-    }
+    require_valid_id(&id, "board id")?;
     let patch = BoardMetaPatch {
         title: req.title,
         parent_folder_id: parse_patch_parent_folder(req.parent_folder_id)?,
@@ -324,9 +324,7 @@ pub async fn delete_board_handler(
     Path(id): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<DeleteResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board id"));
-    }
+    require_valid_id(&id, "board id")?;
     let hashes = state.store.list_active_board_token_hashes(&id);
     let deleted = state
         .hub
@@ -365,9 +363,7 @@ pub async fn undo_agent_turn_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<UndoAgentTurnRequest>,
 ) -> Result<Json<UndoAgentTurnResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board id"));
-    }
+    require_valid_id(&id, "board id")?;
     let turn_raw = req.agent_turn.trim();
     if turn_raw.is_empty() || turn_raw.len() > 160 {
         return Err(api_err(StatusCode::BAD_REQUEST, "invalid agent_turn"));
@@ -404,7 +400,7 @@ pub async fn create_folder_handler(
     Json(req): Json<CreateFolderRequest>,
 ) -> Result<(StatusCode, Json<FolderResponse>), ApiError> {
     let id = parse_optional_id_or_generate(req.id, "fld", "folder id")?;
-    let parent_folder_id = parse_optional_parent_folder(req.parent_folder_id)?;
+    let parent_folder_id = parse_optional_parent_folder(req.parent_folder_id.as_deref())?;
     let input = CreateFolderInput {
         folder_id: FolderId(id),
         name: req.name,
@@ -427,9 +423,7 @@ pub async fn update_folder_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<UpdateFolderRequest>,
 ) -> Result<Json<FolderResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid folder id"));
-    }
+    require_valid_id(&id, "folder id")?;
     let patch = FolderMetaPatch {
         name: req.name,
         parent_folder_id: parse_patch_parent_folder(req.parent_folder_id)?,
@@ -451,9 +445,7 @@ pub async fn delete_folder_handler(
     Path(id): Path<String>,
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<DeleteResponse>, ApiError> {
-    if !is_valid_resource_id(&id) {
-        return Err(api_err(StatusCode::BAD_REQUEST, "invalid folder id"));
-    }
+    require_valid_id(&id, "folder id")?;
     let deleted = state
         .store
         .delete_folder(&FolderId(id.clone()), now_unix_ms())

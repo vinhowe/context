@@ -2,6 +2,7 @@
 //! Appends idle-flushed client perf beacons to `<data_dir>/perf-telemetry.jsonl` (8 MiB rotation).
 
 use crate::AppState;
+use crate::api::{ApiError, api_err};
 use crate::store::now_unix_ms;
 use axum::Json;
 use axum::extract::{Query, State};
@@ -340,14 +341,14 @@ pub fn summarize_beacons(
 pub async fn ingest_perf_handler(
     State(state): State<Arc<AppState>>,
     Json(input): Json<PerfBeaconInput>,
-) -> Result<StatusCode, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<StatusCode, ApiError> {
     let data_dir = state.config.data_dir.clone();
     tokio::task::spawn_blocking(move || append_beacon(&data_dir, input))
         .await
         .map_err(|e| {
-            (
+            api_err(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": format!("perf task failed: {e}") })),
+                format!("perf task failed: {e}"),
             )
         })?
         .map_err(|msg| {
@@ -356,7 +357,7 @@ pub async fn ingest_perf_handler(
             } else {
                 StatusCode::INTERNAL_SERVER_ERROR
             };
-            (status, Json(serde_json::json!({ "error": msg })))
+            api_err(status, msg)
         })?;
     Ok(StatusCode::NO_CONTENT)
 }

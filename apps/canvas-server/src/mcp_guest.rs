@@ -2,20 +2,16 @@
 
 use crate::AppState;
 use crate::mcp::{
-    JsonRpcRequest, JsonRpcResponse, McpTrust, dispatch_json_tool, err_response, ok_response,
-    render_viewport_response, tool_definitions,
+    JsonRpcRequest, JsonRpcResponse, McpCaller, err_response, handle_mcp_rpc, tool_definitions,
 };
-use crate::share::{
-    MIN_SECRET_LEN, ShareRole, constant_time_eq, is_valid_board_id, now_unix_secs,
-    sanitize_nickname,
-};
+use crate::share::{ShareRole, now_unix_secs, validate_guest_claims};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, Command, MediaSource, Node, NodeKind, NodeOp,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -164,17 +160,12 @@ pub fn sanitize_guest_command_for_board(
 /// # Errors
 /// Returns an error if the command violates guest widget or media-blob rules.
 pub fn prepare_guest_dispatch_command(
-    args: &Value,
+    scoped_turn: Option<&AgentTurnId>,
     board_id: &str,
     cmd: &mut Command,
     state: &AppState,
 ) -> Result<(), String> {
-    let scoped_turn = args
-        .get("agent_turn")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(|s| AgentTurnId(s.to_owned()));
-    sanitize_guest_command_for_board(cmd, scoped_turn.as_ref(), |sha| {
+    sanitize_guest_command_for_board(cmd, scoped_turn, |sha| {
         state
             .store
             .board_references_blob(board_id, sha)
@@ -192,43 +183,15 @@ pub fn validate_guest_mcp_headers(
     now_secs: u64,
     is_revoked: impl FnOnce(&str) -> bool,
 ) -> Result<GuestMcpCaller, StatusCode> {
-    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
-        return Err(StatusCode::SERVICE_UNAVAILABLE);
-    };
-    let provided = header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
-    if !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    if header_str(headers, "x-canvas-guest") != Some("1")
-        || header_str(headers, "x-canvas-share-mcp") != Some("1")
-    {
+    let claims = validate_guest_claims(headers, expected_secret, now_secs, is_revoked)?;
+    if !claims.mcp {
         return Err(StatusCode::FORBIDDEN);
     }
-    let board_raw = header_str(headers, "x-canvas-board-id").ok_or(StatusCode::FORBIDDEN)?;
-    if !is_valid_board_id(board_raw) {
-        return Err(StatusCode::BAD_REQUEST);
-    }
-    let role = header_str(headers, "x-canvas-role")
-        .and_then(ShareRole::parse)
-        .ok_or(StatusCode::FORBIDDEN)?;
-    let jti = header_str(headers, "x-canvas-share-jti")
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
-        .ok_or(StatusCode::FORBIDDEN)?;
-    let exp: u64 = header_str(headers, "x-canvas-share-exp")
-        .and_then(|s| s.parse().ok())
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    if exp <= now_secs {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    if is_revoked(jti) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let nickname = sanitize_nickname(header_str(headers, "x-canvas-nickname"));
     Ok(GuestMcpCaller {
-        board_id: BoardId(board_raw.to_owned()),
-        can_write: role == ShareRole::Edit,
-        jti: jti.to_owned(),
-        nickname,
+        board_id: claims.board_id,
+        can_write: claims.role == ShareRole::Edit,
+        jti: claims.jti,
+        nickname: claims.nickname,
     })
 }
 
@@ -252,33 +215,14 @@ pub async fn guest_mcp_handler(
             );
         }
     };
-
-    let id = req.id.unwrap_or(Value::Null);
-    let resp = match req.method.as_str() {
-        "initialize" => ok_response(
-            id,
-            json!({
-                "protocolVersion": "2024-11-05",
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "context-canvas-guest", "version": "0.1.0" }
-            }),
-        ),
-        "notifications/initialized" => ok_response(id, json!({})),
-        "tools/list" => ok_response(
-            id,
-            json!({ "tools": filtered_guest_tools(caller.can_write) }),
-        ),
-        "tools/call" => handle_guest_tool_call(id, &req.params, &caller, &state).await,
-        other => err_response(Some(id), -32601, &format!("method not found: {other}")),
-    };
-    (StatusCode::OK, Json(resp))
+    handle_mcp_rpc(req, &McpCaller::Guest(caller), &state).await
 }
 
 fn is_tool_allowed(name: &str, can_write: bool) -> bool {
     GUEST_READ_TOOLS.contains(&name) || (can_write && GUEST_WRITE_TOOLS.contains(&name))
 }
 
-fn filtered_guest_tools(can_write: bool) -> Value {
+pub(crate) fn filtered_guest_tools(can_write: bool) -> Value {
     let tools = tool_definitions()
         .as_array()
         .cloned()
@@ -293,51 +237,19 @@ fn filtered_guest_tools(can_write: bool) -> Value {
     Value::Array(tools)
 }
 
-async fn handle_guest_tool_call(
-    id: Value,
-    params: &Value,
+pub(crate) fn prepare_guest_call(
+    name: &str,
+    args: Value,
     caller: &GuestMcpCaller,
-    state: &Arc<AppState>,
-) -> JsonRpcResponse {
-    let name = params
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
+) -> Result<Value, String> {
     if !is_tool_allowed(name, caller.can_write) {
-        let msg = if GUEST_WRITE_TOOLS.contains(&name) {
+        return Err(if GUEST_WRITE_TOOLS.contains(&name) {
             format!("share link is view-only: tool `{name}` requires edit access")
         } else {
             format!("tool `{name}` is not available on board-scoped guest links")
-        };
-        return tool_error(id, &msg);
+        });
     }
-
-    let raw_args = params
-        .get("arguments")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let scoped_args = match scope_guest_args(name, raw_args, caller) {
-        Ok(a) => a,
-        Err(msg) => return tool_error(id, &msg),
-    };
-
-    if name == "canvas_render_viewport" {
-        return render_viewport_response(id, &scoped_args, state).await;
-    }
-
-    match dispatch_json_tool(name, &scoped_args, state, McpTrust::Guest).await {
-        Ok(payload) => ok_response(
-            id,
-            json!({
-                "content": [{
-                    "type": "text",
-                    "text": serde_json::to_string_pretty(&payload).unwrap_or_default()
-                }],
-                "structuredContent": payload
-            }),
-        ),
-        Err(message) => tool_error(id, &message),
-    }
+    scope_guest_args(name, args, caller)
 }
 
 fn scope_guest_args(name: &str, args: Value, caller: &GuestMcpCaller) -> Result<Value, String> {
@@ -397,22 +309,4 @@ fn scope_guest_args(name: &str, args: Value, caller: &GuestMcpCaller) -> Result<
         map.insert("author".to_owned(), Value::String(label));
     }
     Ok(Value::Object(map))
-}
-
-fn tool_error(id: Value, message: &str) -> JsonRpcResponse {
-    ok_response(
-        id,
-        json!({
-            "isError": true,
-            "content": [{ "type": "text", "text": message }]
-        }),
-    )
-}
-
-fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
 }
