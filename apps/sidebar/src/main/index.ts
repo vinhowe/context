@@ -11,7 +11,7 @@ import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
-import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc } from "./ipc.js";
+import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc, registerStatsIpc } from "./ipc.js";
 import { registerBrowserIpc } from "./browser/ipc.js";
 import { BrowserManager } from "./browser/manager.js";
 import { LiveFrameManager } from "./live-frames.js";
@@ -21,6 +21,7 @@ import { PrefsStore } from "./prefs.js";
 import { watchMainStalls } from "./stalls.js";
 import { timed } from "./busy.js";
 import { startReached } from "./startup.js";
+import { StatsService } from "./stats.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
@@ -217,6 +218,17 @@ function watchActivate(targets: ActivateTargets): void {
   app.on("second-instance", onActivate);
 }
 
+function startStats(sidebar: SidebarWindow, test: boolean): void {
+  statsService = new StatsService({
+    userData: app.getPath("userData"),
+    appPath: app.getAppPath(),
+    enabled: !test,
+    onSnapshot: (snap) => sidebar.push("stats:snapshot", snap),
+  });
+  registerStatsIpc(statsService);
+  statsService.start();
+}
+
 function start(): void {
   startReached("ready");
   recordBreadcrumb("lifecycle", "app-ready");
@@ -275,6 +287,7 @@ function start(): void {
     else scheduleWarm();
   }
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
+  startStats(sidebar, place.test);
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
@@ -304,10 +317,12 @@ function keepUp(sidebar: SidebarWindow): void {
 
 let liveFrameManager: LiveFrameManager | null = null;
 let browserManager: BrowserManager | null = null;
+let statsService: StatsService | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
   markCleanShutdown();
+  statsService?.stop();
   liveFrameManager?.disposeAll();
   browserManager?.dispose();
   flushAllSessions();

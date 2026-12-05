@@ -6,6 +6,7 @@ import type { BuildInfoSummary } from "@context/issues/client";
 import type { CopyEntry, CopyStatus, IssueStatus } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
+import type { StatsConfig, StatsSnapshot } from "./stats";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -261,6 +262,12 @@ export interface Requests extends BrowserRequests {
   "canvas-frame:snapshot": { args: [frameId: string]; result: string | null };
   /** Run live DOM design linting on an Electron offscreen Canvas app frame. */
   "canvas-frame:inspect": { args: [frameId: string]; result: CanvasLiveFrameLintReport | null };
+  /** Sidebar micro dashboard: current local/SSH disk space + repo SLOC snapshot. */
+  "stats:get": { args: []; result: StatsSnapshot };
+  /** Trigger an immediate disk + SLOC poll for the sidebar micro dashboard. */
+  "stats:refresh": { args: []; result: StatsSnapshot };
+  /** Persist updated warning thresholds for the sidebar micro dashboard. */
+  "stats:set-config": { args: [config: StatsConfig]; result: StatsSnapshot };
 }
 
 /** Renderer tells main. */
@@ -364,4 +371,6 @@ export interface Pushes extends BrowserPushes {
   "update:changed": PendingUpdate | null;
   /** Lifecycle status change for an Electron offscreen Canvas app frame. */
   "canvas-frame:status": CanvasLiveFrameStatus;
+  /** Updated micro-dashboard stats snapshot (main/stats.ts). */
+  "stats:snapshot": StatsSnapshot;
 }

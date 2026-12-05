@@ -15,6 +15,7 @@
   import ModeLine from "$lib/ModeLine.svelte";
   import Overlays from "$lib/Overlays.svelte";
   import Pane from "$lib/Pane.svelte";
+  import StatsDashboard from "$lib/StatsDashboard.svelte";
   import { panes } from "$lib/panes.svelte";
 
   const reviewTransport = createSidebarReviewTransport();
@@ -55,29 +56,33 @@
 >
   <!-- The panes (panes.svelte.ts), the one with the keyboard among them: stacked in the strip, or
        wide (gl), side by side, each the strip's width, the window grown over the screen. -->
-  <div
-    class="flex min-h-0 flex-1 {wide ? 'flex-row' : 'flex-col'} {ui.status?.side === 'left'
-      ? 'justify-start'
-      : 'justify-end'}"
-  >
-    {#each panes.list as pane, i (pane)}
-      <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
-    {/each}
-  </div>
-  <div
-    aria-hidden="true"
-    class="fade-bottom-canvas pointer-events-none absolute inset-x-0 bottom-0 z-10 {ui.composerFocused
-      ? 'h-40'
-      : 'h-24'}"
-  ></div>
-  <div class="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col gap-1.5">
-    <ModeLine part="toast" />
-    <Composer />
-    <ModeLine part="rail" />
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <div
+      class="flex min-h-0 flex-1 {wide ? 'flex-row' : 'flex-col'} {ui.status?.side === 'left'
+        ? 'justify-start'
+        : 'justify-end'}"
+    >
+      {#each panes.list as pane, i (pane)}
+        <Pane {pane} last={i === panes.list.length - 1} width={wide ? strip : undefined} />
+      {/each}
+    </div>
+    <div
+      aria-hidden="true"
+      class="fade-bottom-canvas pointer-events-none absolute inset-x-0 bottom-0 z-10 {ui.composerFocused
+        ? 'h-40'
+        : 'h-24'}"
+    ></div>
+    <div class="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col gap-1.5">
+      <ModeLine part="toast" />
+      <Composer />
+      <ModeLine part="rail" />
+    </div>
+
+    <!-- overlays sit over the log -->
+    <Overlays />
   </div>
 
-  <!-- overlays sit over the log -->
-  <Overlays />
+  <StatsDashboard />
   <DevOverlay app="sidebar" transport={reviewTransport} anchor="bottom-right" offset={{ x: 10, y: 72 }} />
   <!-- Has the keyboard: a frame round the whole window, so typing here is never a surprise. -->
   {#if ui.windowFocused}
