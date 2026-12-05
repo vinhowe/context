@@ -59,7 +59,6 @@ fn sync_all_commits(
             SyncClientMsg::Presence {
                 cursor,
                 tool,
-                wet_ink,
                 ephemeral,
                 selected,
                 focused,
@@ -72,7 +71,6 @@ fn sync_all_commits(
                     cursor,
                     tool,
                     hue: 210.0,
-                    wet_ink: wet_ink.map(|b| *b),
                     ephemeral: ephemeral.map(|b| *b),
                     selected,
                     focused,
@@ -104,7 +102,6 @@ fn take_presence(engine: &mut CanvasEngine) -> PeerPresence {
             SyncClientMsg::Presence {
                 cursor,
                 tool,
-                wet_ink,
                 ephemeral,
                 selected,
                 focused,
@@ -116,7 +113,6 @@ fn take_presence(engine: &mut CanvasEngine) -> PeerPresence {
                 cursor,
                 tool,
                 hue: 210.0,
-                wet_ink: wet_ink.map(|b| *b),
                 ephemeral: ephemeral.map(|b| *b),
                 selected,
                 focused,
@@ -124,6 +120,24 @@ fn take_presence(engine: &mut CanvasEngine) -> PeerPresence {
             _ => None,
         })
         .unwrap()
+}
+
+fn card_screen_origin(engine: &CanvasEngine, id: &NodeId) -> Vec2 {
+    let node = engine.doc().nodes.get(id).unwrap();
+    let b = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, node);
+    engine.camera.world_to_screen(Vec2::new(b.x, b.y))
+}
+
+fn first_card_screen_x(engine: &CanvasEngine) -> f64 {
+    let node = engine
+        .doc()
+        .nodes
+        .values()
+        .find(|n| matches!(n.kind, canvas_schema::NodeKind::Card { .. }))
+        .unwrap();
+    card_screen_origin(engine, &node.id).x
 }
 
 fn seed_card_ink_connector(
@@ -347,13 +361,12 @@ fn pose_spring_converges_monotonically_without_overshoot_and_is_framerate_indepe
 
     let mut v60 = make_viewer();
     let mut v120 = make_viewer();
-    let vp = Vec2::new(1000.0, 800.0);
 
     let mut prev_x = 100.0;
     for _ in 0..12 {
         let step = v120.step_presence(1.0 / 120.0);
         assert!(step.scene_moved);
-        let x = v120.visible_rendered_cards(vp)[0].screen_x;
+        let x = first_card_screen_x(&v120);
         assert!(x >= prev_x - 1e-9, "pose moved backwards: {x} < {prev_x}");
         assert!(x <= 300.0 + 1e-6, "pose overshot target: {x}");
         prev_x = x;
@@ -361,8 +374,8 @@ fn pose_spring_converges_monotonically_without_overshoot_and_is_framerate_indepe
     for _ in 0..6 {
         let _ = v60.step_presence(1.0 / 60.0);
     }
-    let x60 = v60.visible_rendered_cards(vp)[0].screen_x;
-    let x120 = v120.visible_rendered_cards(vp)[0].screen_x;
+    let x60 = first_card_screen_x(&v60);
+    let x120 = first_card_screen_x(&v120);
     assert!(
         (x60 - x120).abs() < 1e-6,
         "60Hz ({x60}) and 120Hz ({x120}) must match analytically"
@@ -371,7 +384,7 @@ fn pose_spring_converges_monotonically_without_overshoot_and_is_framerate_indepe
     for _ in 0..80 {
         let _ = v120.step_presence(1.0 / 120.0);
     }
-    let settled_x = v120.visible_rendered_cards(vp)[0].screen_x;
+    let settled_x = first_card_screen_x(&v120);
     assert!((settled_x - 300.0).abs() < 0.15);
     assert!(!v120.step_presence(1.0 / 120.0).scene_moved);
 }
@@ -401,7 +414,6 @@ fn local_authority_wins_over_remote_ephemeral_pose_on_same_node() {
         cursor: Some(Vec2::new(500.0, 50.0)),
         tool: "select".to_owned(),
         hue: 120.0,
-        wet_ink: None,
         ephemeral: Some(EphemeralScene {
             gesture_id: 1,
             poses: vec![
@@ -433,15 +445,14 @@ fn local_authority_wins_over_remote_ephemeral_pose_on_same_node() {
         let _ = viewer.step_presence(1.0 / 60.0);
     }
 
-    let cards = viewer.visible_rendered_cards(Vec2::new(1200.0, 900.0));
-    let view_a = cards.iter().find(|c| c.node_id == card_a.0).unwrap();
-    let view_b = cards.iter().find(|c| c.node_id == card_b.0).unwrap();
+    let view_a = card_screen_origin(&viewer, &card_a);
+    let view_b = card_screen_origin(&viewer, &card_b);
     // card_a keeps local drag coordinates (50, 150), ignoring remote's (500, 50).
-    assert!((view_a.screen_x - 50.0).abs() < 1e-6);
-    assert!((view_a.screen_y - 150.0).abs() < 1e-6);
+    assert!((view_a.x - 50.0).abs() < 1e-6);
+    assert!((view_a.y - 150.0).abs() < 1e-6);
     // card_b (not locally touched) smoothly tracks remote's (520, 220).
-    assert!((view_b.screen_x - 520.0).abs() < 0.2);
-    assert!((view_b.screen_y - 220.0).abs() < 0.2);
+    assert!((view_b.x - 520.0).abs() < 0.2);
+    assert!((view_b.y - 220.0).abs() < 0.2);
 }
 
 #[test]
@@ -578,8 +589,7 @@ fn pointer_cancel_and_peer_disconnect_clean_overlays_without_mutating_doc() {
     for _ in 0..40 {
         let _ = viewer.step_presence(1.0 / 60.0);
     }
-    let vp = Vec2::new(1000.0, 800.0);
-    assert!((viewer.visible_rendered_cards(vp)[0].screen_x - 280.0).abs() < 0.5);
+    assert!((first_card_screen_x(&viewer) - 280.0).abs() < 0.5);
 
     // 1. PointerCancel emits clearing presence and restores viewer card cleanly.
     actor.handle_input(&InputEvent::PointerCancel);
@@ -588,7 +598,7 @@ fn pointer_cancel_and_peer_disconnect_clean_overlays_without_mutating_doc() {
     let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence {
         peers: vec![cleared],
     });
-    assert!((viewer.visible_rendered_cards(vp)[0].screen_x - 80.0).abs() < 1e-6);
+    assert!((first_card_screen_x(&viewer) - 80.0).abs() < 1e-6);
     assert_eq!(viewer.doc().canonical_hash(), initial_hash);
 
     // 2. Peer disconnect (empty peer list) clears active ephemeral overlay with zero doc mutation.
@@ -598,28 +608,11 @@ fn pointer_cancel_and_peer_disconnect_clean_overlays_without_mutating_doc() {
     for _ in 0..40 {
         let _ = viewer.step_presence(1.0 / 60.0);
     }
-    assert!((viewer.visible_rendered_cards(vp)[0].screen_x - 280.0).abs() < 0.5);
+    assert!((first_card_screen_x(&viewer) - 280.0).abs() < 0.5);
     let _ = viewer.receive_sync_msg(SyncServerMsg::PeerPresence { peers: Vec::new() });
-    assert!((viewer.visible_rendered_cards(vp)[0].screen_x - 80.0).abs() < 1e-6);
+    assert!((first_card_screen_x(&viewer) - 80.0).abs() < 1e-6);
     assert_eq!(viewer.doc().canonical_hash(), initial_hash);
     assert!(viewer.doc().nodes.contains_key(&card_id));
-}
-
-#[test]
-fn legacy_presence_json_without_ephemeral_field_still_renders_wet_ink() {
-    let raw = r#"{"type":"peer_presence","peers":[{"client_id":"old-ipad","display_name":"iPad","is_agent":false,"cursor":{"x":40.0,"y":40.0},"tool":"ink","hue":210.0,"wet_ink":{"origin":{"x":10.0,"y":10.0},"created_at_ms":99,"color":{"l":0.5,"c":0.1,"h":240.0,"a":1.0},"base_width":4.0,"points":[{"dx":0.0,"dy":0.0,"dt_ms":0,"pressure":0.5,"tilt_x":0.0,"tilt_y":0.0},{"dx":30.0,"dy":20.0,"dt_ms":10,"pressure":0.5,"tilt_x":0.0,"tilt_y":0.0}]}}]}"#;
-    let msg: SyncServerMsg = serde_json::from_str(raw).unwrap();
-    let mut viewer = CanvasEngine::new(BoardId("legacy-compat".to_owned()));
-    assert!(viewer.receive_sync_msg(msg));
-    for _ in 0..30 {
-        let _ = viewer.step_presence(1.0 / 60.0);
-    }
-    assert!(
-        viewer
-            .prepare_frame(Vec2::new(800.0, 600.0))
-            .ink_segment_count()
-            >= 1
-    );
 }
 
 fn start_peer_card_drag(
@@ -682,10 +675,10 @@ fn active_edit_session_tracks_remote_peer_live_drag_and_durable_commit() {
     assert_edit_tracks_drag_monotonically(&mut viewer, 5);
 
     let settled = viewer.active_edit_session().unwrap();
-    let card_view = viewer.visible_rendered_cards(Vec2::new(1200.0, 900.0));
+    let card_origin = card_screen_origin(&viewer, &card_id);
     assert!((settled.screen_x - 320.0).abs() < 0.25);
     assert!((settled.screen_y - 240.0).abs() < 0.25);
-    assert!((settled.screen_x - card_view[0].screen_x).abs() < 1e-6);
+    assert!((settled.screen_x - card_origin.x).abs() < 1e-6);
 
     actor.select_pointer_up(Vec2::new(370.0, 290.0));
     let _ = sync_all_commits(&mut server, &mut actor, &mut viewer);

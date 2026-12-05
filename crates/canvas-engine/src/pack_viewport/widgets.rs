@@ -372,7 +372,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let preview = summary
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .map_or_else(|| format_widget_state_preview(state_json), str::to_owned);
+            .map_or_else(
+                || crate::semantic::concise_state_preview(state_json).unwrap_or_default(),
+                str::to_owned,
+            );
         let body_px = 11.0;
         let line_step = body_px * 1.35;
         let body_top = pad + badge_h + 8.0;
@@ -418,32 +421,5 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             });
             y += line_step;
         }
-    }
-}
-
-fn format_widget_state_preview(state_json: &str) -> String {
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(state_json) else {
-        return String::new();
-    };
-    match val {
-        serde_json::Value::String(s) => s.trim().chars().take(80).collect(),
-        serde_json::Value::Object(map) => {
-            let mut pairs = Vec::with_capacity(3);
-            for (k, v) in map.into_iter().take(3) {
-                let scalar = match v {
-                    serde_json::Value::String(s) => Some(s),
-                    serde_json::Value::Number(n) => Some(n.to_string()),
-                    serde_json::Value::Bool(b) => Some(b.to_string()),
-                    _ => None,
-                };
-                if let Some(s) = scalar {
-                    pairs.push(format!("{k}={s}"));
-                } else {
-                    pairs.push(k);
-                }
-            }
-            pairs.join(", ").chars().take(80).collect()
-        }
-        _ => String::new(),
     }
 }

@@ -1,14 +1,7 @@
 // Slug GPU Vector Curve Glyph Renderer (exact quadratic Bezier winding numbers in em-space)
 // @include color_math
 
-struct CameraUniforms {
-  origin: vec2<f32>,
-  viewport: vec2<f32>,
-  zoom: f32,
-  dpr: f32,
-  is_dark: f32,
-  is_linear: f32,
-};
+// @include camera
 
 struct GlyphInstance {
   origin_rel: vec2<f32>,

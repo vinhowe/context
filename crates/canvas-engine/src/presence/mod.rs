@@ -1,9 +1,11 @@
 use crate::ephemeral::{ResolvedDraft, ResolvedPose};
 use crate::ephemeral_peer::SmoothedPeerScene;
-use crate::ephemeral_spring::{SPRING_OMEGA, step_axis};
+use crate::ephemeral_spring::{
+    POS_EPS, POS_VEL_EPS, SPRING_OMEGA, SpringScalar, TELEPORT_SNAP_DIST,
+};
 use crate::{CanvasEngine, ToolState, ephemeral, is_bounded_world};
 use canvas_math::{Camera, Vec2};
-use canvas_schema::{ClientId, ClientKind, EphemeralDraft, EphemeralScene, NodeId, PeerPresence};
+use canvas_schema::{ClientId, ClientKind, NodeId, PeerPresence};
 use canvas_sync::{BoardDoc, PresencePayload};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -11,9 +13,6 @@ use std::collections::BTreeMap;
 /// Exponential chase rate (`1/s`) for remote wet-ink playout, matched to `SPRING_OMEGA`.
 const WET_INK_CHASE_RATE: f64 = 24.0;
 const MAX_STEP_DT_SECS: f64 = 0.1;
-const SETTLE_DIST_SQ: f64 = 0.01;
-const SETTLE_VEL_SQ: f64 = 0.04;
-const TELEPORT_SNAP_DIST_SQ: f64 = 16_000_000.0;
 
 /// Result of advancing remote peer smoothing by one animation frame.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -60,8 +59,7 @@ pub struct PeerSelectionRef<'a> {
 #[derive(Debug, Clone)]
 struct SmoothedPeer {
     presence: PeerPresence,
-    display_pos: Option<Vec2>,
-    velocity: Vec2,
+    cursor: Option<(SpringScalar, SpringScalar)>,
     scene: SmoothedPeerScene,
 }
 
@@ -121,7 +119,7 @@ impl PeerTracker {
                 continue;
             }
             let target = peer.cursor.filter(|p| p.is_finite());
-            let ephemeral = normalize_incoming_ephemeral(&peer);
+            let ephemeral = peer.ephemeral.clone();
             let smoothed = if let Some(mut prev) = self.peers.remove(&peer.client_id) {
                 prev.scene.apply_incoming(ephemeral, doc, false);
                 prev.presence = peer;
@@ -132,8 +130,8 @@ impl PeerTracker {
                 scene.apply_incoming(ephemeral, doc, true);
                 SmoothedPeer {
                     presence: peer,
-                    display_pos: target,
-                    velocity: Vec2::ZERO,
+                    cursor: target
+                        .map(|t| (SpringScalar::snapped(t.x), SpringScalar::snapped(t.y))),
                     scene,
                 }
             };
@@ -160,8 +158,12 @@ impl PeerTracker {
         let mut result = PresenceStep::default();
 
         for peer in self.peers.values_mut() {
-            if step_cursor_spring(peer, dt, exp) {
-                result.cursors_moved = true;
+            if let Some((x, y)) = &mut peer.cursor {
+                let mx = x.step(dt, exp, (POS_EPS, POS_VEL_EPS));
+                let my = y.step(dt, exp, (POS_EPS, POS_VEL_EPS));
+                if mx || my {
+                    result.cursors_moved = true;
+                }
             }
             if peer.scene.step(dt, exp, chase) {
                 result.scene_moved = true;
@@ -224,7 +226,9 @@ impl PeerTracker {
         self.peers
             .values()
             .map(|entry| {
-                let projected = entry.display_pos.map(|world| camera.world_to_screen(world));
+                let projected = entry
+                    .cursor
+                    .map(|(x, y)| camera.world_to_screen(Vec2::new(x.cur, y.cur)));
                 let client_kind = if entry.presence.is_agent {
                     ClientKind::Agent
                 } else {
@@ -252,66 +256,17 @@ impl PeerTracker {
     }
 }
 
-fn normalize_incoming_ephemeral(peer: &PeerPresence) -> Option<EphemeralScene> {
-    if let Some(eph) = &peer.ephemeral {
-        return Some(eph.clone());
-    }
-    peer.wet_ink.clone().map(|stroke| EphemeralScene {
-        gesture_id: 0,
-        poses: Vec::new(),
-        draft: Some(EphemeralDraft::WetInk { stroke }),
-        dimmed: Vec::new(),
-    })
-}
-
 fn update_cursor_target(prev: &mut SmoothedPeer, target: Option<Vec2>) {
-    match (prev.display_pos, target) {
-        (Some(cur), Some(tgt)) => {
-            let dx = tgt.x - cur.x;
-            let dy = tgt.y - cur.y;
-            if dx * dx + dy * dy > TELEPORT_SNAP_DIST_SQ {
-                prev.display_pos = Some(tgt);
-                prev.velocity = Vec2::ZERO;
-            }
+    match (&mut prev.cursor, target) {
+        (Some((x, y)), Some(tgt)) => {
+            x.set_target(tgt.x, TELEPORT_SNAP_DIST);
+            y.set_target(tgt.y, TELEPORT_SNAP_DIST);
         }
         (None, Some(tgt)) => {
-            prev.display_pos = Some(tgt);
-            prev.velocity = Vec2::ZERO;
+            prev.cursor = Some((SpringScalar::snapped(tgt.x), SpringScalar::snapped(tgt.y)));
         }
-        (_, None) => {
-            prev.display_pos = None;
-            prev.velocity = Vec2::ZERO;
-        }
+        (_, None) => prev.cursor = None,
     }
-}
-
-fn step_cursor_spring(peer: &mut SmoothedPeer, dt: f64, exp: f64) -> bool {
-    let (Some(cur), Some(target)) = (peer.display_pos, peer.presence.cursor) else {
-        return false;
-    };
-    let offset_x = cur.x - target.x;
-    let offset_y = cur.y - target.y;
-    let vel_sq = peer.velocity.x * peer.velocity.x + peer.velocity.y * peer.velocity.y;
-    if offset_x * offset_x + offset_y * offset_y <= SETTLE_DIST_SQ && vel_sq <= SETTLE_VEL_SQ {
-        if offset_x != 0.0 || offset_y != 0.0 || vel_sq != 0.0 {
-            peer.display_pos = Some(target);
-            peer.velocity = Vec2::ZERO;
-            return true;
-        }
-        return false;
-    }
-    let (next_x, vel_x) = step_axis(offset_x, peer.velocity.x, dt, exp);
-    let (next_y, vel_y) = step_axis(offset_y, peer.velocity.y, dt, exp);
-    if next_x * next_x + next_y * next_y <= SETTLE_DIST_SQ
-        && vel_x * vel_x + vel_y * vel_y <= SETTLE_VEL_SQ
-    {
-        peer.display_pos = Some(target);
-        peer.velocity = Vec2::ZERO;
-    } else {
-        peer.display_pos = Some(Vec2::new(target.x + next_x, target.y + next_y));
-        peer.velocity = Vec2::new(vel_x, vel_y);
-    }
-    true
 }
 
 impl CanvasEngine {

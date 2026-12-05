@@ -162,7 +162,6 @@ impl SyncClient {
         self.outbox.push_back(SyncClientMsg::Presence {
             cursor: payload.cursor,
             tool: payload.tool,
-            wet_ink: None,
             ephemeral: payload.ephemeral.map(Box::new),
             selected: payload.selected,
             focused: payload.focused,

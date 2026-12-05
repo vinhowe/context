@@ -34,8 +34,6 @@ fn dispatch_undo_redo_and_invariants_round_trip() {
     assert!(engine.redo());
     assert!((engine.doc().nodes.get(&id).unwrap().bounds.x - 60.0).abs() < 1e-9);
 
-    let cards = engine.visible_rendered_cards(Vec2::new(1280.0, 720.0));
-    assert_eq!(cards.len(), 1);
     let frame = engine.prepare_frame(Vec2::new(1280.0, 720.0));
     assert_eq!(frame.rect_count(), 1);
 }
@@ -615,21 +613,33 @@ fn text_tool_clicks_existing_loose_text_into_edit_mode_without_hijacking_cards()
     assert_eq!(created.style.chrome, CardChrome::Loose);
 }
 
+fn card_layout(
+    engine: &CanvasEngine,
+    id: &NodeId,
+) -> (Rect, std::sync::Arc<canvas_layout::CardLayout>) {
+    let n = engine.doc().nodes.get(id).unwrap();
+    let NodeKind::Card {
+        text_key, style, ..
+    } = &n.kind
+    else {
+        panic!("expected card");
+    };
+    let text = engine.sync.text.get_text(text_key);
+    let eff = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, n);
+    (eff, engine.layout_card(&text, n.bounds.width, style))
+}
+
 fn assert_selection_matches_card(
     engine: &CanvasEngine,
-    node_id: &NodeId,
-    viewport: Vec2,
-) -> (ScreenBox, RenderedCard) {
-    let overlay = engine.selection_overlay();
-    let sb = overlay.selection_box.unwrap();
-    let card = engine
-        .visible_rendered_cards(viewport)
-        .into_iter()
-        .find(|c| c.node_id == node_id.0)
-        .unwrap();
-    assert!((sb.width - card.screen_width).abs() < 1e-4);
-    assert!((sb.height - card.screen_height).abs() < 1e-4);
-    (sb, card)
+    id: &NodeId,
+) -> (ScreenBox, std::sync::Arc<canvas_layout::CardLayout>) {
+    let sb = engine.selection_overlay().selection_box.unwrap();
+    let (eff, layout) = card_layout(engine, id);
+    let z = Camera::clamped_zoom(engine.camera.zoom);
+    assert!((sb.width - eff.width * z).abs() < 1e-4 && (sb.height - eff.height * z).abs() < 1e-4);
+    (sb, layout)
 }
 
 fn stroke_endpoint(stroke: &canvas_schema::InkStroke) -> Vec2 {
@@ -644,7 +654,6 @@ fn stroke_endpoint(stroke: &canvas_schema::InkStroke) -> Vec2 {
 fn auto_height_card_resize_clamps_to_rendered_content() {
     let mut engine = CanvasEngine::new(BoardId("card-resize-clamp".to_owned()));
     let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
-    let vp = Vec2::new(1200.0, 800.0);
     let id = engine
         .create_card(Rect::new(100.0, 100.0, 300.0, 150.0), text)
         .unwrap();
@@ -662,29 +671,28 @@ fn auto_height_card_resize_clamps_to_rendered_content() {
     engine.select_pointer_down(Vec2::new(se.x, se.y), false);
     engine.select_pointer_move(Vec2::new(160.0, 160.0), false);
 
-    let (mid_box, mid_card) = assert_selection_matches_card(&engine, &id, vp);
+    let (mid_box, mid_layout) = assert_selection_matches_card(&engine, &id);
     assert!(mid_box.width >= 120.0 - 1e-4);
-    assert!((mid_box.height - mid_card.layout.size_height).abs() < 1e-4);
+    assert!((mid_box.height - mid_layout.size_height).abs() < 1e-4);
 
     engine.select_pointer_up(Vec2::new(160.0, 160.0));
     let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
-    let (_, final_card) = assert_selection_matches_card(&engine, &id, vp);
-    assert!((persisted.width - final_card.screen_width).abs() < 1e-4);
-    assert!((persisted.height - final_card.screen_height).abs() < 1e-4);
+    let (final_box, _) = assert_selection_matches_card(&engine, &id);
+    assert!((persisted.width - final_box.width).abs() < 1e-4);
+    assert!((persisted.height - final_box.height).abs() < 1e-4);
 }
 
 #[test]
 fn legacy_undersized_card_selection_and_hit_test_match_rendered_card() {
     let mut engine = CanvasEngine::new(BoardId("legacy-card".to_owned()));
     let text = "# Card 18\n\nWrite Markdown or $E = mc^2$";
-    let vp = Vec2::new(1200.0, 800.0);
     let legacy_id = engine
         .create_card(Rect::new(400.0, 100.0, 70.0, 80.0), text)
         .unwrap();
 
     engine.set_tool_mode(ToolMode::Select);
     engine.selection.insert(legacy_id.clone());
-    let (leg_box, _) = assert_selection_matches_card(&engine, &legacy_id, vp);
+    let (leg_box, _) = assert_selection_matches_card(&engine, &legacy_id);
     assert!(leg_box.width >= 120.0 - 1e-4);
     assert!(leg_box.height > 80.0);
 
@@ -3357,20 +3365,19 @@ fn blank_card_stays_visible_styled_and_reeditable_after_exit() {
 
     // Leaving an empty framed card does NOT auto-delete it.
     engine.end_editing();
-    let cards = engine.visible_rendered_cards(vp);
-    assert_eq!(cards.len(), 1);
-    assert!(cards[0].layout.runs.is_empty());
-    assert!((cards[0].screen_width - 300.0).abs() < 1e-4);
-    assert!((cards[0].screen_height - 150.0).abs() < 1e-4);
+    assert_eq!(engine.doc().nodes.len(), 1);
+    assert!(engine.prepare_frame(vp).rect_count() >= 1);
+    let id = engine.doc().nodes.keys().next().unwrap().clone();
+    let (eff, layout) = card_layout(&engine, &id);
+    assert!(layout.runs.is_empty());
+    assert!((eff.width - 300.0).abs() < 1e-4 && (eff.height - 150.0).abs() < 1e-4);
 
     engine.set_selection_font(canvas_schema::TextFont::Sans);
-    let styled = engine.visible_rendered_cards(vp);
-    assert!(styled[0].screen_height >= 130.0);
+    let (styled, _) = card_layout(&engine, &id);
+    assert!(styled.height >= 130.0);
 
-    let cx = styled[0].screen_x + styled[0].screen_width * 0.5;
-    let cy = styled[0].screen_y + styled[0].screen_height * 0.5;
-    let reopened = engine.begin_editing_at(Vec2::new(cx, cy)).unwrap();
-    assert_eq!(reopened.text, "");
+    let center = engine.camera.world_to_screen(geometry::rect_center(styled));
+    assert_eq!(engine.begin_editing_at(center).unwrap().text, "");
 }
 
 #[test]
@@ -3413,7 +3420,6 @@ fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
     use canvas_sync::Utf16Splice;
 
     let mut engine = CanvasEngine::new(BoardId("tight-loose-bounds".to_owned()));
-    let vp = Vec2::new(1280.0, 800.0);
 
     // 1. Click with Text tool, type a phrase, commit -> selection box hugs tightly.
     engine.set_tool_mode(ToolMode::Text);
@@ -3431,9 +3437,8 @@ fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
     );
     engine.end_editing();
 
-    let (sb_long, card_long) = assert_selection_matches_card(&engine, &id, vp);
-    let max_right = card_long
-        .layout
+    let (sb_long, layout_long) = assert_selection_matches_card(&engine, &id);
+    let max_right = layout_long
         .runs
         .iter()
         .map(|r| r.x + r.width)
@@ -3453,7 +3458,7 @@ fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
         2,
     );
     engine.end_editing();
-    let (sb_short, _) = assert_selection_matches_card(&engine, &id, vp);
+    let (sb_short, _) = assert_selection_matches_card(&engine, &id);
     assert!(sb_short.width < sb_long.width * 0.4);
     assert!(sb_short.width < 24.0);
     let persisted = engine.doc().nodes.get(&id).unwrap().bounds;
@@ -3476,7 +3481,7 @@ fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
         27,
     );
     engine.end_editing();
-    let (sb_wrapped, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+    let (sb_wrapped, _) = assert_selection_matches_card(&engine, &wrap_id);
     assert!((sb_wrapped.width - 110.0).abs() < 1e-4);
     assert!(sb_wrapped.height > sb_short.height * 1.8);
 
@@ -3488,7 +3493,7 @@ fn loose_text_selection_bounds_hug_text_across_edit_shrink_and_resize() {
     engine.select_pointer_down(east_edge, false);
     engine.select_pointer_move(Vec2::new(east_edge.x + 390.0, east_edge.y), false);
     engine.select_pointer_up(Vec2::new(east_edge.x + 390.0, east_edge.y));
-    let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id, vp);
+    let (sb_wide, _) = assert_selection_matches_card(&engine, &wrap_id);
     assert!((sb_wide.width - 500.0).abs() < 1e-4);
     assert!((sb_wide.height - sb_short.height).abs() < 1e-4);
 }
@@ -4186,11 +4191,6 @@ fn selection_style_and_visible_projections_guard_non_finite_and_overflow() {
     engine.adjust_selection_ink_width(f32::NAN);
     engine.adjust_selection_connector_width(f32::INFINITY);
 
-    assert!(
-        engine
-            .visible_rendered_cards(Vec2::new(f64::INFINITY, -5.0))
-            .is_empty()
-    );
     assert!(
         engine
             .visible_sections(Vec2::new(f64::NAN, f64::INFINITY))

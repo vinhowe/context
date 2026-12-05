@@ -1,11 +1,7 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds, connector_midpoint, route_connector};
-use crate::geometry::{
-    effective_card_size, hit_test_leaf_node, rotated_rect_aabb, selectable_unit_for,
-    world_to_node_local,
-};
+use crate::geometry::{hit_test_leaf_node, selectable_unit_for, world_to_node_local};
 use crate::state::ToolState;
-use canvas_layout::CardLayout;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardStyle, Node, NodeId, NodeKind, TextAlign, TextSizing};
 use canvas_sync::{TextCrdt, Utf16Splice};
@@ -27,21 +23,6 @@ pub struct EditSessionView {
     pub text: String,
     pub caret_utf16: usize,
     pub style: CardStyle,
-}
-
-/// Visible card or loose text node with Rust-computed layout projected to screen coords.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct RenderedCard {
-    pub node_id: String,
-    pub screen_x: f64,
-    pub screen_y: f64,
-    pub screen_width: f64,
-    pub screen_height: f64,
-    pub rotation_rad: f64,
-    pub zoom: f64,
-    pub is_editing: bool,
-    pub style: CardStyle,
-    pub layout: CardLayout,
 }
 
 /// Visible `FigJam` Section header pill projected to screen coords for thin Web/iPad label overlays.
@@ -265,57 +246,6 @@ fn sanitize_view_world(camera: Camera, viewport: Vec2, zoom: f64) -> Rect {
         (vp_w / zoom).min(f64::MAX),
         (vp_h / zoom).min(f64::MAX),
     )
-}
-
-/// Project all visible cards and loose text nodes with their deterministic Rust layouts.
-#[must_use]
-pub fn visible_rendered_cards(engine: &CanvasEngine, viewport: Vec2) -> Vec<RenderedCard> {
-    let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = sanitize_view_world(engine.camera, viewport, z);
-    let scene = engine.effective_scene();
-    let editing_id = match &engine.tool {
-        ToolState::EditingText { node_id, .. } => Some(node_id),
-        _ => None,
-    };
-    let mut cards: Vec<&Node> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Card { .. }))
-        .collect();
-    cards.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-
-    cards
-        .into_iter()
-        .filter_map(|node| {
-            let (text_key, style) = card_text_and_style(node)?;
-            let raw_bounds = scene.node_bounds_raw(node);
-            let rot = scene.node_rotation(node);
-            let text = engine.sync.text.get_text(text_key);
-            let layout = engine.layout_card(&text, raw_bounds.width, &style);
-            let (world_w, world_h) = effective_card_size(raw_bounds, style, &layout);
-            let eff_bounds = Rect::new(raw_bounds.x, raw_bounds.y, world_w, world_h);
-            if !rotated_rect_aabb(eff_bounds, rot).intersects(view_world) {
-                return None;
-            }
-            let top_left = engine
-                .camera
-                .world_to_screen(Vec2::new(eff_bounds.x, eff_bounds.y));
-            Some(RenderedCard {
-                node_id: node.id.0.clone(),
-                screen_x: top_left.x,
-                screen_y: top_left.y,
-                screen_width: world_w * z,
-                screen_height: world_h * z,
-                rotation_rad: rot,
-                zoom: z,
-                is_editing: editing_id == Some(&node.id),
-                style,
-                layout: (*layout).clone(),
-            })
-        })
-        .collect()
 }
 
 /// Project all visible `FigJam` Sections with screen-space header pill geometry.

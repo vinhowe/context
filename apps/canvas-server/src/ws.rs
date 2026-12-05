@@ -194,11 +194,9 @@ impl SocketSession {
         };
         let cleared = {
             let mut peers = self.room.peers.lock().await;
-            peers.get_mut(cid).is_some_and(|entry| {
-                let had_wet = entry.wet_ink.take().is_some();
-                let had_eph = entry.ephemeral.take().is_some();
-                had_wet || had_eph
-            })
+            peers
+                .get_mut(cid)
+                .is_some_and(|entry| entry.ephemeral.take().is_some())
         };
         if cleared {
             self.room.broadcast_presence().await;

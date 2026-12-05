@@ -106,29 +106,9 @@ impl FontRegistry {
     /// # Errors
     /// Returns an `std::io::Error` if `dir` cannot be read or any `.ttf` file read fails.
     pub fn load_from_dir(&mut self, dir: &Path) -> std::io::Result<usize> {
-        let mut paths = Vec::new();
-        for entry in std::fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path
-                .extension()
-                .and_then(|e| e.to_str())
-                .is_some_and(|e| e.eq_ignore_ascii_case("ttf"))
-            {
-                paths.push(path);
-            }
-        }
-        paths.sort();
-        let mut loaded = 0_usize;
-        for path in paths {
-            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-                continue;
-            };
-            let bytes = std::fs::read(&path)?;
+        for_each_ttf_in_dir(dir, |stem, bytes| {
             let _ = self.register(stem.to_owned(), bytes);
-            loaded = loaded.saturating_add(1);
-        }
-        Ok(loaded)
+        })
     }
 
     #[must_use]
@@ -195,6 +175,34 @@ impl FontRegistry {
             .filter(|(k, _)| !is_math_font_key(k))
             .map(|(k, v)| (k.as_str(), v.clone()))
     }
+}
+
+pub(crate) fn for_each_ttf_in_dir(
+    dir: &Path,
+    mut on_font: impl FnMut(&str, Vec<u8>),
+) -> std::io::Result<usize> {
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("ttf"))
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut loaded = 0_usize;
+    for path in paths {
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        on_font(stem, std::fs::read(&path)?);
+        loaded = loaded.saturating_add(1);
+    }
+    Ok(loaded)
 }
 
 fn parse_math_font_id(stem: &str) -> Option<FontId> {

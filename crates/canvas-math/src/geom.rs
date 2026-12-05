@@ -1,51 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-/// A finite `f64` invariant ("parse, don't validate"): `NaN` and infinities are rejected at construction.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default, Serialize, Deserialize)]
-#[serde(try_from = "f64", into = "f64")]
-pub struct FiniteF64(f64);
-
-/// Error returned when a non-finite float (`NaN` or `±inf`) is rejected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NonFiniteError;
-
-impl core::fmt::Display for NonFiniteError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str("expected a finite floating-point number")
-    }
-}
-
-impl core::error::Error for NonFiniteError {}
-
-impl FiniteF64 {
-    pub const ZERO: Self = Self(0.0);
-    pub const ONE: Self = Self(1.0);
-
-    #[must_use]
-    pub fn new(v: f64) -> Option<Self> {
-        v.is_finite().then_some(Self(v))
-    }
-
-    #[must_use]
-    pub const fn get(self) -> f64 {
-        self.0
-    }
-}
-
-impl TryFrom<f64> for FiniteF64 {
-    type Error = NonFiniteError;
-
-    fn try_from(value: f64) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or(NonFiniteError)
-    }
-}
-
-impl From<FiniteF64> for f64 {
-    fn from(value: FiniteF64) -> Self {
-        value.0
-    }
-}
-
 /// World-space 2D point/vector in `f64` precision (infinite canvas safe).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Vec2 {
@@ -260,12 +214,5 @@ mod tests {
         let after = zoomed.screen_to_world(anchor);
         assert!((before.x - after.x).abs() < 1e-9);
         assert!((before.y - after.y).abs() < 1e-9);
-    }
-
-    #[test]
-    fn finite_f64_rejects_nan_and_infinity() {
-        assert!(FiniteF64::new(f64::NAN).is_none());
-        assert!(FiniteF64::new(f64::INFINITY).is_none());
-        assert_eq!(FiniteF64::new(42.0).map(FiniteF64::get), Some(42.0));
     }
 }

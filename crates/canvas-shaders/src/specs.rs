@@ -57,6 +57,8 @@ pub enum TsBundle {
 pub const CHUNK_COLOR_MATH: &str = include_str!("../wgsl/chunks/color_math.wgsl");
 pub const CHUNK_SQUIRCLE: &str = include_str!("../wgsl/chunks/squircle.wgsl");
 pub const CHUNK_INK_BEZIER: &str = include_str!("../wgsl/chunks/ink_bezier.wgsl");
+pub const CHUNK_CAMERA: &str = include_str!("../wgsl/chunks/camera.wgsl");
+pub const CHUNK_INK_COMMON: &str = include_str!("../wgsl/chunks/ink_common.wgsl");
 
 const fn buf(group: u32, binding: u32, slot: u8) -> BindingSpec {
     BindingSpec {

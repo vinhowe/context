@@ -1,14 +1,7 @@
 // Procedural Achromatic OKLCH Multi-Scale Dot Grid
 // @include color_math
 
-struct CameraUniforms {
-  origin: vec2<f32>,
-  viewport: vec2<f32>,
-  zoom: f32,
-  dpr: f32,
-  is_dark: f32,
-  is_linear: f32,
-};
+// @include camera
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
 

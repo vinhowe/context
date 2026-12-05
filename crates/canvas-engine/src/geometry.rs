@@ -4,8 +4,9 @@
 //! All subsystems (`resolve.rs`, `select.rs`, `editing.rs`, `connector.rs`, `lib.rs`) delegate
 //! here so Card, Loose Text, Ink, Group, Section, and Connector never diverge.
 
-use crate::connector::{connector_bounds, connector_near_point, route_connector};
+use crate::connector::{connector_near_point, route_connector};
 use crate::layout_cache::LayoutRuntime;
+use crate::scene::EffectiveScene;
 use canvas_layout::CardLayout;
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{
@@ -73,15 +74,20 @@ pub fn node_local_to_world(local: Vec2, bounds: Rect, rotation_rad: f64) -> Vec2
 /// World-space bounding rect of a `FigJam` Section's title pill sitting directly above its top-left edge.
 #[must_use]
 pub fn section_header_rect(node: &Node) -> Rect {
+    section_header_rect_for_bounds(node, node.bounds)
+}
+
+#[must_use]
+pub(crate) fn section_header_rect_for_bounds(node: &Node, bounds: Rect) -> Rect {
     let title_len = match &node.kind {
         NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
         _ => 7,
     };
     #[expect(clippy::cast_precision_loss, reason = "title char count to f64 width")]
-    let est_w = (title_len as f64 * 8.2 + 24.0).min(node.bounds.width.max(120.0));
+    let est_w = (title_len as f64 * 8.2 + 24.0).min(bounds.width.max(120.0));
     Rect::new(
-        node.bounds.x,
-        node.bounds.y - SECTION_HEADER_HEIGHT - SECTION_HEADER_GAP,
+        bounds.x,
+        bounds.y - SECTION_HEADER_HEIGHT - SECTION_HEADER_GAP,
         est_w,
         SECTION_HEADER_HEIGHT,
     )
@@ -186,7 +192,7 @@ pub fn effective_card_size(bounds: Rect, style: CardStyle, layout: &CardLayout) 
 /// Effective visual world bounds of `node` (Card auto-layout, Group dynamic descendant union, Connector route AABB).
 #[must_use]
 pub fn effective_node_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
-    effective_node_bounds_with_layout(doc, text, node, None)
+    EffectiveScene::durable(doc).effective_node_bounds(text, node)
 }
 
 #[must_use]
@@ -196,65 +202,7 @@ pub(crate) fn effective_node_bounds_with_layout(
     node: &Node,
     layout: Option<LayoutHook<'_>>,
 ) -> Rect {
-    effective_node_bounds_depth(doc, text, node, 0, layout)
-}
-
-fn effective_node_bounds_depth(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    node: &Node,
-    depth: usize,
-    layout: Option<LayoutHook<'_>>,
-) -> Rect {
-    if depth >= MAX_HIERARCHY_DEPTH {
-        return node.bounds;
-    }
-    match &node.kind {
-        NodeKind::Card {
-            text_key, style, ..
-        } => {
-            if style.sizing == TextSizing::Fixed {
-                return node.bounds;
-            }
-            let body = text.get_text(text_key);
-            let laid = layout_card_cached(&body, node.bounds.width, style, layout);
-            let (w, h) = effective_card_size(node.bounds, *style, &laid);
-            Rect::new(node.bounds.x, node.bounds.y, w, h)
-        }
-        NodeKind::Group => {
-            let children: Vec<&Node> = doc
-                .nodes
-                .values()
-                .filter(|n| n.parent.as_ref() == Some(&node.id))
-                .collect();
-            if children.is_empty() {
-                return node.bounds;
-            }
-            let mut min_x = f64::INFINITY;
-            let mut min_y = f64::INFINITY;
-            let mut max_x = f64::NEG_INFINITY;
-            let mut max_y = f64::NEG_INFINITY;
-            for child in children {
-                let b = effective_node_bounds_depth(doc, text, child, depth + 1, layout);
-                let r = rotated_rect_aabb(b, effective_node_rotation(child));
-                min_x = min_x.min(r.x);
-                min_y = min_y.min(r.y);
-                max_x = max_x.max(r.x + r.width);
-                max_y = max_y.max(r.y + r.height);
-            }
-            Rect::new(
-                min_x,
-                min_y,
-                (max_x - min_x).max(1.0),
-                (max_y - min_y).max(1.0),
-            )
-        }
-        NodeKind::Connector { .. } => connector_bounds(doc, text, node),
-        NodeKind::Ink(_)
-        | NodeKind::Section { .. }
-        | NodeKind::Media { .. }
-        | NodeKind::Widget { .. } => node.bounds,
-    }
+    EffectiveScene::durable_with_layout(doc, layout).effective_node_bounds(text, node)
 }
 
 /// Effective visual rotation of `node` (Ink, Group, Section, and Connector boxes stay axis-aligned).
@@ -303,7 +251,7 @@ pub fn rotated_rect_aabb(b: Rect, rotation_rad: f64) -> Rect {
 
 #[must_use]
 pub fn node_world_aabb(doc: &BoardDoc, node: &Node, text: &impl TextCrdt) -> Rect {
-    node_world_aabb_with_layout(doc, node, text, None)
+    EffectiveScene::durable(doc).node_world_aabb(text, node)
 }
 
 #[must_use]
@@ -313,10 +261,7 @@ pub(crate) fn node_world_aabb_with_layout(
     text: &impl TextCrdt,
     layout: Option<LayoutHook<'_>>,
 ) -> Rect {
-    rotated_rect_aabb(
-        effective_node_bounds_with_layout(doc, text, node, layout),
-        effective_node_rotation(node),
-    )
+    EffectiveScene::durable_with_layout(doc, layout).node_world_aabb(text, node)
 }
 
 #[must_use]
@@ -325,7 +270,7 @@ pub fn union_node_aabbs<'a>(
     nodes: impl Iterator<Item = &'a Node>,
     text: &impl TextCrdt,
 ) -> Option<Rect> {
-    union_node_aabbs_with_layout(doc, nodes, text, None)
+    EffectiveScene::durable(doc).union_node_aabbs(nodes, text)
 }
 
 #[must_use]
@@ -335,27 +280,7 @@ pub(crate) fn union_node_aabbs_with_layout<'a>(
     text: &impl TextCrdt,
     layout: Option<LayoutHook<'_>>,
 ) -> Option<Rect> {
-    let mut min_x = f64::INFINITY;
-    let mut min_y = f64::INFINITY;
-    let mut max_x = f64::NEG_INFINITY;
-    let mut max_y = f64::NEG_INFINITY;
-    let mut any = false;
-    for node in nodes {
-        let r = node_world_aabb_with_layout(doc, node, text, layout);
-        min_x = min_x.min(r.x);
-        min_y = min_y.min(r.y);
-        max_x = max_x.max(r.x + r.width);
-        max_y = max_y.max(r.y + r.height);
-        any = true;
-    }
-    any.then(|| {
-        Rect::new(
-            min_x,
-            min_y,
-            (max_x - min_x).max(1.0),
-            (max_y - min_y).max(1.0),
-        )
-    })
+    EffectiveScene::durable_with_layout(doc, layout).union_node_aabbs(nodes, text)
 }
 
 /// True if `section_id` currently owns at least one child node.
@@ -432,6 +357,78 @@ fn hit_locked_media(
         .map(|n| n.id.clone())
 }
 
+#[derive(Clone, Copy)]
+enum SectionHitRule {
+    BorderOrEmpty,
+    AnyInterior,
+}
+
+#[derive(Clone, Copy)]
+enum GroupResolution<'a> {
+    Deep,
+    Selectable(Option<&'a NodeId>),
+}
+
+#[derive(Clone, Copy)]
+struct HitTestOpts<'a> {
+    section_rule: SectionHitRule,
+    include_locked_media: bool,
+    resolve_group: GroupResolution<'a>,
+}
+
+fn hit_test_with_opts(
+    doc: &BoardDoc,
+    text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
+    world: Vec2,
+    zoom: f64,
+    opts: HitTestOpts<'_>,
+) -> Option<NodeId> {
+    let tol = 7.0 / Camera::clamped_zoom(zoom);
+    let nodes = sorted_nodes_asc(doc);
+    let wrap = |id: NodeId| match opts.resolve_group {
+        GroupResolution::Selectable(entered_group) => selectable_unit_for(doc, &id, entered_group),
+        GroupResolution::Deep => id,
+    };
+
+    if let Some(id) = hit_section_header(&nodes, world) {
+        return Some(wrap(id));
+    }
+    if let Some(id) = hit_unlocked_content(doc, text_and_layout, &nodes, world, tol) {
+        return Some(wrap(id));
+    }
+
+    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
+    for node in nodes.iter().rev() {
+        if !matches!(node.kind, NodeKind::Section { .. }) {
+            continue;
+        }
+        match opts.section_rule {
+            SectionHitRule::AnyInterior => {
+                if node.bounds.contains_point(world) {
+                    return Some(wrap(node.id.clone()));
+                }
+            }
+            SectionHitRule::BorderOrEmpty => {
+                if point_near_rect_border(node.bounds, world, border_band) {
+                    return Some(wrap(node.id.clone()));
+                }
+                if !section_has_children(doc, &node.id) && node.bounds.contains_point(world) {
+                    if opts.include_locked_media
+                        && let Some(id) = hit_locked_media(doc, text_and_layout, &nodes, world, tol)
+                    {
+                        return Some(id);
+                    }
+                    return Some(wrap(node.id.clone()));
+                }
+            }
+        }
+    }
+
+    opts.include_locked_media
+        .then(|| hit_locked_media(doc, text_and_layout, &nodes, world, tol))
+        .flatten()
+}
+
 /// Hit-test the top-most directly selectable target under `world` bypassing all `NodeKind::Group` wrappers:
 /// 1) Section title pills, 2) Content nodes (Cards, Ink, Connectors, Media, Widgets),
 /// 3) Section border edges, or Section interior only when the Section is empty (Figma rule so
@@ -444,30 +441,17 @@ pub(crate) fn hit_test_deep_node_with_layout(
     zoom: f64,
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    let tol = 7.0 / Camera::clamped_zoom(zoom);
-    let nodes = sorted_nodes_asc(doc);
-
-    // 1. Section title pills take priority so users can always grab/drag sections cleanly.
-    if let Some(id) = hit_section_header(&nodes, world) {
-        return Some(id);
-    }
-
-    // 2. Non-Section, non-Group content nodes (Cards, Ink, Connectors, Media, Widgets).
-    if let Some(id) = hit_unlocked_content(doc, (text, layout), &nodes, world, tol) {
-        return Some(id);
-    }
-
-    // 3. Section border edges always hit; empty Section interior hits so empty sections are easy to select.
-    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Section { .. })
-            && (point_near_rect_border(node.bounds, world, border_band)
-                || (!section_has_children(doc, &node.id) && node.bounds.contains_point(world)))
-        {
-            return Some(node.id.clone());
-        }
-    }
-    None
+    hit_test_with_opts(
+        doc,
+        (text, layout),
+        world,
+        zoom,
+        HitTestOpts {
+            section_rule: SectionHitRule::BorderOrEmpty,
+            include_locked_media: false,
+            resolve_group: GroupResolution::Deep,
+        },
+    )
 }
 
 /// Hit-test top-most selectable node under `world`:
@@ -483,8 +467,17 @@ pub(crate) fn hit_test_node_with_layout(
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
     let (zoom, entered_group) = view;
-    hit_test_deep_node_with_layout(doc, text, world, zoom, layout)
-        .map(|id| selectable_unit_for(doc, &id, entered_group))
+    hit_test_with_opts(
+        doc,
+        (text, layout),
+        world,
+        zoom,
+        HitTestOpts {
+            section_rule: SectionHitRule::BorderOrEmpty,
+            include_locked_media: false,
+            resolve_group: GroupResolution::Selectable(entered_group),
+        },
+    )
 }
 
 /// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).
@@ -506,31 +499,17 @@ pub(crate) fn hit_test_leaf_node_with_layout(
     zoom: f64,
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    let tol = 7.0 / Camera::clamped_zoom(zoom);
-    let mut nodes: Vec<&Node> = doc.nodes.values().collect();
-    nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Section { .. })
-            && section_header_rect(node).contains_point(world)
-        {
-            return Some(node.id.clone());
-        }
-    }
-    for node in nodes.iter().rev() {
-        if node.is_locked() || matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            continue;
-        }
-        if node_contains_world(doc, node, (text, layout), world, tol) {
-            return Some(node.id.clone());
-        }
-    }
-    for node in nodes.iter().rev() {
-        if matches!(node.kind, NodeKind::Section { .. }) && node.bounds.contains_point(world) {
-            return Some(node.id.clone());
-        }
-    }
-    None
+    hit_test_with_opts(
+        doc,
+        (text, layout),
+        world,
+        zoom,
+        HitTestOpts {
+            section_rule: SectionHitRule::AnyInterior,
+            include_locked_media: false,
+            resolve_group: GroupResolution::Deep,
+        },
+    )
 }
 
 /// Single-precedence hit-test for context menus:
@@ -548,33 +527,17 @@ pub(crate) fn hit_test_context_menu_node_with_layout(
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
     let (zoom, entered_group) = view;
-    let tol = 7.0 / Camera::clamped_zoom(zoom);
-    let nodes = sorted_nodes_asc(doc);
-
-    if let Some(id) = hit_section_header(&nodes, world) {
-        return Some(selectable_unit_for(doc, &id, entered_group));
-    }
-    if let Some(id) = hit_unlocked_content(doc, (text, layout), &nodes, world, tol) {
-        return Some(selectable_unit_for(doc, &id, entered_group));
-    }
-
-    let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
-    for node in nodes.iter().rev() {
-        if !matches!(node.kind, NodeKind::Section { .. }) {
-            continue;
-        }
-        if point_near_rect_border(node.bounds, world, border_band) {
-            return Some(selectable_unit_for(doc, &node.id, entered_group));
-        }
-        if !section_has_children(doc, &node.id) && node.bounds.contains_point(world) {
-            return Some(
-                hit_locked_media(doc, (text, layout), &nodes, world, tol)
-                    .unwrap_or_else(|| selectable_unit_for(doc, &node.id, entered_group)),
-            );
-        }
-    }
-
-    hit_locked_media(doc, (text, layout), &nodes, world, tol)
+    hit_test_with_opts(
+        doc,
+        (text, layout),
+        world,
+        zoom,
+        HitTestOpts {
+            section_rule: SectionHitRule::BorderOrEmpty,
+            include_locked_media: true,
+            resolve_group: GroupResolution::Selectable(entered_group),
+        },
+    )
 }
 
 /// Find top-most `NodeKind::Section` containing `world` (excluding any IDs in `exclude`).
@@ -759,7 +722,7 @@ fn segment_intersects_polygon(a: Vec2, b: Vec2, poly: &[Vec2]) -> bool {
     false
 }
 
-fn segments_intersect(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
+pub(crate) fn segments_intersect(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
     let o1 = orient(a, b, c);
     let o2 = orient(a, b, d);
     let o3 = orient(c, d, a);
@@ -890,7 +853,11 @@ pub(crate) fn rotate_node_around_with_layout(
             }
             node.rotation_rad = 0.0;
         }
-        NodeKind::Group | NodeKind::Section { .. } => {
+        NodeKind::Group
+        | NodeKind::Section { .. }
+        | NodeKind::Card { .. }
+        | NodeKind::Media { .. }
+        | NodeKind::Widget { .. } => {
             let eff = effective_node_bounds_with_layout(doc, text, orig, layout);
             let center = rect_center(eff);
             let next_center = pivot + rotate_vec(center - pivot, delta_rad);
@@ -900,19 +867,11 @@ pub(crate) fn rotate_node_around_with_layout(
                 eff.width,
                 eff.height,
             );
-            node.rotation_rad = 0.0;
-        }
-        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
-            let eff = effective_node_bounds_with_layout(doc, text, orig, layout);
-            let center = rect_center(eff);
-            let next_center = pivot + rotate_vec(center - pivot, delta_rad);
-            node.bounds = Rect::new(
-                next_center.x - eff.width * 0.5,
-                next_center.y - eff.height * 0.5,
-                eff.width,
-                eff.height,
-            );
-            node.rotation_rad = orig.rotation_rad + delta_rad;
+            node.rotation_rad = if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
+                0.0
+            } else {
+                orig.rotation_rad + delta_rad
+            };
         }
     }
 }
