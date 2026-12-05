@@ -1091,6 +1091,10 @@
     "status": "draft",
     "template": "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."
   },
+  "live_frame.empty_hint": {
+    "status": "draft",
+    "template": "Enter a URL above and press Enter."
+  },
   "live_frame.offline_snapshot": {
     "status": "draft",
     "template": "Frame is offline, showing synced snapshot."
@@ -1098,6 +1102,10 @@
   "live_frame.unreachable_snapshot": {
     "status": "draft",
     "template": "{reason}, showing synced snapshot. Start the server or edit the URL above."
+  },
+  "live_frame.url_placeholder": {
+    "status": "draft",
+    "template": "Enter a URL..."
   },
   "media.import_button": {
     "status": "draft",

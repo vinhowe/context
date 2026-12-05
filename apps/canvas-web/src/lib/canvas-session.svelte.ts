@@ -402,6 +402,10 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       },
       source,
     );
+    if (actionId === "insert.live_frame") {
+      const insertedId = this.view.selectionOverlay.selected_ids[0];
+      if (insertedId) this.widgetCtrl.activateNode(insertedId);
+    }
   };
 
   readonly handleDblClick = (e: MouseEvent): void => {

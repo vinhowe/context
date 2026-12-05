@@ -51,7 +51,7 @@
     const liveHost = isLiveAppFrameWidget(widget)
       ? extractHost(parseLiveFrameState(widget.state_json)?.url ?? "")
       : null;
-    const defaultLabel = liveHost ?? widget.bundle_id;
+    const defaultLabel = liveHost ?? (isLiveAppFrameWidget(widget) ? "Website" : widget.bundle_id);
     const raw = widget.title?.trim() ?? "";
     const hasCustomTitle = raw.length > 0 && !isStaleLegacyFrameTitle(widget, raw, liveHost);
     return { defaultLabel, initialTitle: hasCustomTitle ? raw : defaultLabel, hasCustomTitle };

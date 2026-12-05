@@ -3302,6 +3302,14 @@ template = "Showing synced Retina snapshot. Open in Context Desktop (Electron) f
 status = "draft"
 template = "{reason}, showing synced snapshot. Start the server or edit the URL above."
 
+[entries."live_frame.url_placeholder"]
+status = "draft"
+template = "Enter a URL..."
+
+[entries."live_frame.empty_hint"]
+status = "draft"
+template = "Enter a URL above and press Enter."
+
 [entries."browser.header.copied"]
 status = "draft"
 template = "Copied"

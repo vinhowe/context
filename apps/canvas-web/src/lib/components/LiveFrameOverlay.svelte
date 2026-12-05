@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
-  import { Copy } from "@context/dev-review";
-  import { onDestroy, untrack } from "svelte";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
   import {
     buildLiveFrameLintSummary,
@@ -26,15 +26,23 @@
   }
 
   const p: Props = $props();
+  const copyStore = getCopyStore();
+  const urlPlaceholder = $derived(copyText(copyStore, "live_frame.url_placeholder").text);
   const liveFrames = getCanvasHostConfig().liveFrames;
   const initialState = untrack(() => parseLiveFrameState(p.widget.state_json));
+  const hasUrl = $derived(parseLiveFrameState(p.widget.state_json) !== null);
 
-  let urlInput = $state(initialState?.url ?? "http://localhost:5175");
+  let urlInput = $state(initialState?.url ?? "");
   let urlError = $state<string | null>(null);
   let lintOpen = $state(false);
   let lintLoading = $state(false);
   let lintReport = $state<LiveAppFrameLintReport | null>(null);
+  let urlInputEl: HTMLInputElement | undefined = $state();
   let surfaceEl: HTMLDivElement | undefined = $state();
+
+  onMount(() => {
+    if (!initialState?.url) urlInputEl?.focus();
+  });
 
   function toFrameCoords(e: MouseEvent | WheelEvent): { x: number; y: number } {
     const rect = surfaceEl?.getBoundingClientRect();
@@ -60,6 +68,17 @@
     urlError = null;
     urlInput = norm;
     p.onUpdateState(p.widget.node_id, JSON.stringify({ url: norm }), norm);
+    surfaceEl?.focus();
+  }
+
+  function handleUrlKeyDown(e: KeyboardEvent): void {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      p.onDone();
+      return;
+    }
+    e.stopPropagation();
   }
 
   function applyViewportPreset(preset: LiveAppFrameViewportPreset): void {
@@ -224,10 +243,12 @@
       title={p.status?.phase ?? (liveFrames ? "connecting" : "snapshot")}
     ></span>
     <input
+      bind:this={urlInputEl}
       type="text"
       bind:value={urlInput}
       aria-label="Live App Frame URL"
-      placeholder="http://localhost:5175"
+      placeholder={urlPlaceholder}
+      onkeydown={handleUrlKeyDown}
       class="min-w-0 flex-1 rounded bg-background/80 px-1.5 py-0.5 font-mono text-xs text-foreground outline-none ring-1 ring-border focus:ring-primary"
     />
     {#if liveFrames}
@@ -243,22 +264,24 @@
           </button>
         {/each}
       </div>
-      <button
-        type="button"
-        onclick={() => liveFrames.reload(p.widget.node_id)}
-        class="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent"
-        aria-label="Reload live frame"
-      >
-        <Icon name="refresh" class="size-3" />
-      </button>
-      <button
-        type="button"
-        onclick={() => void runDesignLint()}
-        class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
-      >
-        <Icon name="scan-search" class="size-3" />
-        <span>Lint</span>
-      </button>
+      {#if hasUrl}
+        <button
+          type="button"
+          onclick={() => liveFrames.reload(p.widget.node_id)}
+          class="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent"
+          aria-label="Reload live frame"
+        >
+          <Icon name="refresh" class="size-3" />
+        </button>
+        <button
+          type="button"
+          onclick={() => void runDesignLint()}
+          class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
+        >
+          <Icon name="scan-search" class="size-3" />
+          <span>Lint</span>
+        </button>
+      {/if}
     {/if}
     <button
       type="button"
@@ -317,7 +340,17 @@
     onkeydown={(e) => handleKey("keyDown", e)}
     onkeyup={(e) => handleKey("keyUp", e)}
   >
-    {#if !liveFrames}
+    {#if !hasUrl}
+      <button
+        type="button"
+        data-live-frame-empty
+        onclick={() => urlInputEl?.focus()}
+        class="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface/60 px-6 text-center text-xs text-muted-foreground"
+      >
+        <Icon name="globe" class="size-5 text-muted-foreground/70" />
+        <span><Copy id="live_frame.empty_hint" /></span>
+      </button>
+    {:else if !liveFrames}
       <div
         class="absolute inset-x-3 bottom-3 rounded-md border border-border bg-surface/95 px-2.5 py-1.5 text-xs text-muted-foreground shadow-sm"
       >

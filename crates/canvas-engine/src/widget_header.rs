@@ -90,6 +90,9 @@ pub(crate) fn widget_header_display_title<'a>(
     if let Some(host) = live_host {
         return Cow::Owned(host);
     }
+    if bundle_id == "app.frame" {
+        return Cow::Borrowed("Website");
+    }
     Cow::Borrowed(bundle_id)
 }
 

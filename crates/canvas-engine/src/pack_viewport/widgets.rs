@@ -72,11 +72,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
         let pad = 14.0_f64.min(bounds.width * 0.12).min(bounds.height * 0.14);
         let inner_w = (bounds.width - pad * 2.0).max(0.0);
-        let title_str = w
-            .title
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(w.bundle_id);
+        let title_str =
+            crate::widget_header::widget_header_display_title(w.title, w.bundle_id, w.state_json);
 
         if let Some(err) = w.error_message.map(str::trim).filter(|s| !s.is_empty()) {
             let dest = destructive_oklch(self.env.is_dark);
@@ -95,18 +92,18 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 self.env.camera,
             );
             if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
-                self.pack_widget_error_chrome((bounds, rot, pad, inner_w), title_str, err);
+                self.pack_widget_error_chrome((bounds, rot, pad, inner_w), &title_str, err);
             }
         } else if self.pack_widget_resting_quad(node, pose, w, is_live_dom_eligible) {
         } else if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
             self.pack_widget_preview_chrome(
                 (bounds, rot, pad, inner_w),
-                title_str,
+                &title_str,
                 w.summary,
                 w.state_json,
             );
         }
-        if is_live_dom_eligible {
+        if is_live_dom_eligible || (w.bundle_id == "app.frame" && is_interacting) {
             self.emit_overlay_split_boundary();
         }
     }
