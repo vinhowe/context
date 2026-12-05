@@ -81,46 +81,52 @@
   <div class="flex w-full min-w-0 flex-col gap-1.5">
     <div class="flex items-baseline justify-between gap-2">
       <span class="truncate font-semibold">{sloc.repo}</span>
-      <span class="shrink-0 text-2xs tabular-nums">
-        <span class="font-semibold">{formatSloc(sloc.total)}</span>
-        {#if slocDelta !== 0}
-          <span class="ml-1 font-normal opacity-70">{formatDelta(slocDelta)}</span>
-        {/if}
-      </span>
+      {#if sloc.status === "ok"}
+        <span class="shrink-0 text-2xs tabular-nums">
+          <span class="font-semibold">{formatSloc(sloc.total)}</span>
+          {#if slocDelta !== 0}
+            <span class="ml-1 font-normal opacity-70">{formatDelta(slocDelta)}</span>
+          {/if}
+        </span>
+      {/if}
     </div>
 
-    {#if sloc.languages.length > 0 && sloc.total > 0}
-      <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-current/15">
-        {#each sloc.languages.slice(0, 5) as lang, i (lang.name)}
-          <div
-            style:width="{(lang.lines / sloc.total) * 100}%"
-            class="h-full bg-current {BAR_OPACITIES[i] ?? 'opacity-20'}"
-          ></div>
-        {/each}
-      </div>
+    {#if sloc.status === "offline"}
+      <div class="text-2xs font-normal opacity-75">{sloc.error ?? "Repository unreachable"}</div>
+    {:else}
+      {#if sloc.languages.length > 0 && sloc.total > 0}
+        <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-current/15">
+          {#each sloc.languages.slice(0, 5) as lang, i (lang.name)}
+            <div
+              style:width="{(lang.lines / sloc.total) * 100}%"
+              class="h-full bg-current {BAR_OPACITIES[i] ?? 'opacity-20'}"
+            ></div>
+          {/each}
+        </div>
 
-      <div class="flex flex-col gap-0.5 text-2xs font-normal tabular-nums">
-        {#each sloc.languages.slice(0, 5) as lang, i (lang.name)}
-          <div class="flex items-center gap-1.5">
-            <span class="size-1.5 shrink-0 rounded-full bg-current {BAR_OPACITIES[i] ?? 'opacity-20'}"></span>
-            <span class="min-w-0 flex-1 truncate opacity-90">{lang.name}</span>
-            <span class="opacity-65">{lang.files}f</span>
-            <span class="w-10 text-right font-medium opacity-95">{formatSloc(lang.lines)}</span>
-            <span class="w-7 text-right opacity-70">{Math.round((lang.lines / sloc.total) * 100)}%</span>
-          </div>
-        {/each}
+        <div class="flex flex-col gap-0.5 text-2xs font-normal tabular-nums">
+          {#each sloc.languages.slice(0, 5) as lang, i (lang.name)}
+            <div class="flex items-center gap-1.5">
+              <span class="size-1.5 shrink-0 rounded-full bg-current {BAR_OPACITIES[i] ?? 'opacity-20'}"></span>
+              <span class="min-w-0 flex-1 truncate opacity-90">{lang.name}</span>
+              <span class="opacity-65">{lang.files}f</span>
+              <span class="w-10 text-right font-medium opacity-95">{formatSloc(lang.lines)}</span>
+              <span class="w-7 text-right opacity-70">{Math.round((lang.lines / sloc.total) * 100)}%</span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="flex items-center justify-between gap-2 text-2xs font-normal opacity-65 tabular-nums">
+        {#if sloc.samples.length < 2}
+          <span>{copyPlain("sidebar.stats.sloc_no_history")}</span>
+        {:else}
+          <span>{copyPlain("sidebar.stats.sloc_commits", { count: sloc.samples.length })}</span>
+        {/if}
+        {#if sloc.sha}
+          <span>{sloc.sha.slice(0, 7)}</span>
+        {/if}
       </div>
     {/if}
-
-    <div class="flex items-center justify-between gap-2 text-2xs font-normal opacity-65 tabular-nums">
-      {#if sloc.samples.length < 2}
-        <span>{copyPlain("sidebar.stats.sloc_no_history")}</span>
-      {:else}
-        <span>{copyPlain("sidebar.stats.sloc_commits", { count: sloc.samples.length })}</span>
-      {/if}
-      {#if sloc.sha}
-        <span>{sloc.sha.slice(0, 7)}</span>
-      {/if}
-    </div>
   </div>
 {/if}

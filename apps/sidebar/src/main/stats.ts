@@ -210,6 +210,8 @@ export class StatsService {
   private startTimer: NodeJS.Timeout | null = null;
   private inflightDisk: Promise<void> | null = null;
   private inflightSloc: Promise<void> | null = null;
+  private diskReschedule = false;
+  private slocReschedule = false;
 
   constructor(private readonly opts: StatsServiceOptions) {
     this.configFile = join(opts.userData, "stats-config.json");
@@ -270,8 +272,14 @@ export class StatsService {
     }
     const snap = this.snapshot();
     this.opts.onSnapshot(snap);
-    if (this.opts.enabled && JSON.stringify(this.config.targets) !== prevTargets) void this.refreshDisks();
-    if (this.opts.enabled && JSON.stringify(this.config.repos) !== prevRepos) void this.refreshSloc();
+    if (this.opts.enabled && JSON.stringify(this.config.targets) !== prevTargets) {
+      if (this.inflightDisk) this.diskReschedule = true;
+      else void this.refreshDisks();
+    }
+    if (this.opts.enabled && JSON.stringify(this.config.repos) !== prevRepos) {
+      if (this.inflightSloc) this.slocReschedule = true;
+      else void this.refreshSloc();
+    }
     return snap;
   }
 
@@ -412,56 +420,67 @@ export class StatsService {
     return out;
   }
 
-  private async refreshDisks(): Promise<void> {
-    if (this.inflightDisk) return this.inflightDisk;
+  private async runDiskRefresh(): Promise<void> {
     this.polling = true;
     this.emit();
-    const run = (async () => {
-      try {
-        const now = Date.now();
-        const localName = deviceName();
-        const localHostKey = localName.toLowerCase();
-        const locals = await this.collectLocalMachines(now, localName, localHostKey);
-        if (locals.length && this.disks.length === 0) {
-          this.disks = locals;
-          this.emit();
-        }
-        const remotes = await this.collectRemoteMachines(now, localHostKey);
-        this.disks = [...locals, ...remotes];
-        this.saveHistory();
-      } finally {
-        this.polling = false;
-        this.inflightDisk = null;
+    try {
+      const now = Date.now();
+      const localName = deviceName();
+      const localHostKey = localName.toLowerCase();
+      const locals = await this.collectLocalMachines(now, localName, localHostKey);
+      if (locals.length && this.disks.length === 0) {
+        this.disks = locals;
         this.emit();
       }
-    })();
-    this.inflightDisk = run;
-    return run;
+      const remotes = await this.collectRemoteMachines(now, localHostKey);
+      this.disks = [...locals, ...remotes];
+      this.saveHistory();
+    } finally {
+      this.polling = false;
+      this.emit();
+    }
   }
 
-  private async refreshSloc(): Promise<void> {
-    if (this.inflightSloc) return this.inflightSloc;
-    const run = (async () => {
-      try {
-        const repos = this.config.repos;
-        if (repos.length === 0) {
-          this.slocs = [];
-          this.emit();
-          return;
-        }
-        const slocMap = (this.history.slocs ??= {});
-        const reports = await mapPool(repos, MAX_SSH_CONCURRENCY, (repo) =>
-          collectRepoSloc(repo, slocMap[repoTargetId(repo.host, repo.path)]),
-        );
-        for (const rep of reports) slocMap[rep.id] = rep;
-        this.slocs = reports;
-        this.saveHistory();
-        this.emit();
-      } finally {
-        this.inflightSloc = null;
+  private refreshDisks(): Promise<void> {
+    if (this.inflightDisk) return this.inflightDisk;
+    const p = this.runDiskRefresh().finally(() => {
+      this.inflightDisk = null;
+      if (this.diskReschedule) {
+        this.diskReschedule = false;
+        void this.refreshDisks();
       }
-    })();
-    this.inflightSloc = run;
-    return run;
+    });
+    this.inflightDisk = p;
+    return p;
+  }
+
+  private async runSlocRefresh(): Promise<void> {
+    const repos = this.config.repos;
+    if (repos.length === 0) {
+      this.slocs = [];
+      this.emit();
+      return;
+    }
+    const slocMap = (this.history.slocs ??= {});
+    const reports = await mapPool(repos, MAX_SSH_CONCURRENCY, (repo) =>
+      collectRepoSloc(repo, slocMap[repoTargetId(repo.host, repo.path)]),
+    );
+    for (const rep of reports) slocMap[rep.id] = rep;
+    this.slocs = reports;
+    this.saveHistory();
+    this.emit();
+  }
+
+  private refreshSloc(): Promise<void> {
+    if (this.inflightSloc) return this.inflightSloc;
+    const p = this.runSlocRefresh().finally(() => {
+      this.inflightSloc = null;
+      if (this.slocReschedule) {
+        this.slocReschedule = false;
+        void this.refreshSloc();
+      }
+    });
+    this.inflightSloc = p;
+    return p;
   }
 }

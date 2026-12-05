@@ -32,11 +32,11 @@
     statsStore.connect();
   });
 
-  const okSlocs = $derived(statsStore.slocs.filter((s) => s.status === "ok"));
-  const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - okSlocs.length));
+  const slocs = $derived(statsStore.slocs);
+  const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - slocs.length));
   const visibleDisks = $derived(statsStore.expanded ? statsStore.disks : statsStore.disks.slice(0, maxCompactDisks));
   const hiddenCount = $derived(statsStore.expanded ? 0 : Math.max(0, statsStore.disks.length - maxCompactDisks));
-  const tileCount = $derived(visibleDisks.length + okSlocs.length);
+  const tileCount = $derived(visibleDisks.length + slocs.length);
   const gridCols = $derived(Math.max(1, Math.min(tileCount, statsStore.expanded ? 3 : 5)));
 
   function tileTone(sev: DiskSeverity): "neutral" | "warn" | "critical" {
@@ -75,7 +75,7 @@
 
 <aside aria-label={copyPlain("sidebar.stats.title")} data-stats-dashboard class="shrink-0 px-2 pb-2 select-none">
   <div data-surface="pod" class="surface-pod rounded-pod border p-1.5">
-    {#if statsStore.disks.length === 0 && okSlocs.length === 0}
+    {#if statsStore.disks.length === 0 && slocs.length === 0}
       <div class="flex h-6 items-center justify-between px-1.5 text-2xs text-muted-foreground/80">
         <span><Copy id="sidebar.stats.scanning" /></span>
         <Tooltip label={copyPlain("sidebar.stats.refresh_title")} side="top" align="end">
@@ -119,12 +119,13 @@
           </StatTile>
         {/each}
 
-        {#each okSlocs as sloc (sloc.id)}
+        {#each slocs as sloc (sloc.id)}
           <StatTile
             label={sloc.repo}
-            value={formatSloc(sloc.total)}
+            value={sloc.status === "offline" ? copyPlain("sidebar.stats.offline") : formatSloc(sloc.total)}
             ariaLabel={slocAriaLabel(sloc)}
             values={sloc.samples.map((s) => s.total)}
+            tone={sloc.status === "offline" ? "critical" : "neutral"}
             compact={!statsStore.expanded}
             onclick={() => {
               statsStore.editingTarget = statsStore.editingTarget === "repos" ? null : "repos";
