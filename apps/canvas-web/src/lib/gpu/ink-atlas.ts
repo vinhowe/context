@@ -8,7 +8,7 @@ import {
   packStrokeAtlas,
   type TranslucentInkOp,
 } from "./ink-atlas-pack.ts";
-import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./reticle-shader.ts";
+import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./generated-overlay-shaders.ts";
 import type { FrameView } from "./types.ts";
 import { createPipeline, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED, USAGE_COPY_DST } from "./webgpu-helpers.ts";
 import type {
@@ -71,8 +71,18 @@ export class TranslucentStrokeAtlas {
     this.uniformBuf = uniformBuf;
     const hwMax = device.limits?.maxTextureDimension2D ?? MAX_ATLAS_DIM;
     this.maxAtlasDim = Math.min(MAX_ATLAS_DIM, hwMax);
-    this.atlasPipeline = createPipeline(device, INK_ATLAS_WGSL, format, "straight");
-    this.compositePipeline = createPipeline(device, COMPOSITE_WGSL, format, "premult");
+    this.atlasPipeline = createPipeline(
+      device,
+      { code: INK_ATLAS_WGSL, vs: "ink_atlas_vs", fs: "ink_atlas_fs" },
+      format,
+      "straight",
+    );
+    this.compositePipeline = createPipeline(
+      device,
+      { code: COMPOSITE_WGSL, vs: "composite_vs", fs: "composite_fs" },
+      format,
+      "premult",
+    );
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
     this.tileBuf = device.createBuffer({ size: this.tileScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
     this.compBuf = device.createBuffer({ size: this.compScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
@@ -81,8 +91,18 @@ export class TranslucentStrokeAtlas {
   setTargetFormat(format: string): void {
     if (this.format === format) return;
     this.format = format;
-    this.atlasPipeline = createPipeline(this.device, INK_ATLAS_WGSL, format, "straight");
-    this.compositePipeline = createPipeline(this.device, COMPOSITE_WGSL, format, "premult");
+    this.atlasPipeline = createPipeline(
+      this.device,
+      { code: INK_ATLAS_WGSL, vs: "ink_atlas_vs", fs: "ink_atlas_fs" },
+      format,
+      "straight",
+    );
+    this.compositePipeline = createPipeline(
+      this.device,
+      { code: COMPOSITE_WGSL, vs: "composite_vs", fs: "composite_fs" },
+      format,
+      "premult",
+    );
     this.atlasTexture?.destroy();
     this.atlasTexture = null;
     this.atlasView = null;

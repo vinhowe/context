@@ -1,9 +1,7 @@
-/**
- * One-time startup GPU bake WGSL shaders for the 3D toolbar icons:
- *  - `fs_bake_shadow`: bakes z=0 SDF distances for all 9 icons into a 512x512 r8unorm atlas.
- *  - `cs_bake_verts`: computes exact Bezier crossing shadows per mesh vertex once on launch.
- */
-export const WGSL_TOOLBAR_BAKE = /* wgsl */ `
+// One-time startup GPU bake WGSL shaders for the 3D sculptural toolbar & logo icons:
+//  - `vs_toolbar_bake` / `fs_toolbar_bake_shadow`: bakes z=0 SDF distances into a 512x512 r8unorm atlas.
+//  - `cs_toolbar_bake_verts`: computes exact Bezier crossing shadows per mesh vertex once on launch.
+
 struct Bezier {
   A_r: vec4<f32>,   // A.xyz, r
   a_bb: vec4<f32>,  // (B - A).xyz, dot(b, b)
@@ -26,28 +24,36 @@ struct MeshVert {
   cross_info: vec4<f32>, // in: chStart, chCount, z_here, 0 -> out: cast_sh, crease_sh, has_under, 0
 };
 
+struct BakeParams {
+  vert_count: u32,
+  _pad0: u32,
+  _pad1: u32,
+  _pad2: u32,
+};
+
 @group(0) @binding(0) var<storage, read> beziers: array<Bezier>;
 @group(0) @binding(1) var<storage, read> chunks: array<Chunk>;
 @group(0) @binding(2) var<storage, read> tiles: array<BakeTile>;
 @group(1) @binding(0) var<storage, read_write> meshVerts: array<MeshVert>;
+@group(1) @binding(1) var<uniform> bakeParams: BakeParams;
 
-struct VSOut {
+struct BakeVSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) uv: vec2<f32>,
   @location(1) @interpolate(flat) tileIdx: u32,
 };
 
 @vertex
-fn vs_bake(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> VSOut {
-  let corners = array<vec2<f32>, 6>(
+fn vs_toolbar_bake(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> BakeVSOut {
+  var corners = array<vec2<f32>, 6>(
     vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
-    vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0)
+    vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
   );
   let c = corners[vid];
   let tile = tiles[iid];
   let px = tile.rect.x + c.x * tile.rect.z;
   let py = tile.rect.y + c.y * tile.rect.w;
-  var out: VSOut;
+  var out: BakeVSOut;
   out.pos = vec4<f32>(px * 2.0 - 1.0, 1.0 - py * 2.0, 0.0, 1.0);
   out.uv = mix(vec2<f32>(-0.14), vec2<f32>(1.14), c);
   out.tileIdx = iid;
@@ -216,7 +222,7 @@ fn calc_crossing(P: vec3<f32>, z_here: f32, chStart: u32, chCount: u32) -> vec3<
 }
 
 @fragment
-fn fs_bake_shadow(in: VSOut) -> @location(0) vec4<f32> {
+fn fs_toolbar_bake_shadow(in: BakeVSOut) -> @location(0) vec4<f32> {
   let tile = tiles[in.tileIdx];
   let chStart = u32(tile.info.x);
   let chCount = u32(tile.info.y);
@@ -227,9 +233,9 @@ fn fs_bake_shadow(in: VSOut) -> @location(0) vec4<f32> {
 }
 
 @compute @workgroup_size(64)
-fn cs_bake_verts(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn cs_toolbar_bake_verts(@builtin(global_invocation_id) gid: vec3<u32>) {
   let idx = gid.x;
-  if (idx >= arrayLength(&meshVerts)) { return; }
+  if (idx >= bakeParams.vert_count) { return; }
   let v = meshVerts[idx];
   let chStart = u32(v.cross_info.x);
   let chCount = u32(v.cross_info.y);
@@ -237,4 +243,3 @@ fn cs_bake_verts(@builtin(global_invocation_id) gid: vec3<u32>) {
   let cr = calc_crossing(v.pos_z.xyz, z_here, chStart, chCount);
   meshVerts[idx].cross_info = vec4<f32>(cr.x, cr.y, cr.z, 0.0);
 }
-`;

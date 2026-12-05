@@ -1,14 +1,8 @@
-// WGSL shaders consuming Rust's 48-byte (12 x f32) aligned GPU buffers directly.
-// Colors arrive from Rust in extended linear sRGB (scRGB). WebGPU `rgba16float` + `colorSpace: "srgb"`
-// swapchains expect unclamped signed extended sRGB gamma (`extendedSRGB`), while 8-bit targets encode
-// wide-gamut Display P3 (`surfaceMode = 2`) or clamped sRGB (`surfaceMode = 0`).
-import { COLOR_MATH_WGSL } from "./color-math-wgsl.ts";
-import { SD_QUAD_BEZIER_WGSL } from "./ink-bezier-wgsl.ts";
-import { SD_ROUND_BOX_WGSL } from "./squircle-wgsl.ts";
-
-export { COLOR_MATH_WGSL, SD_ROUND_BOX_WGSL };
+// GENERATED FILE — DO NOT EDIT. Run `cargo run -p canvas-shaders` to regenerate.
+import { COLOR_MATH_WGSL, SD_QUAD_BEZIER_WGSL, SD_ROUND_BOX_WGSL } from "./generated-shader-chunks.ts";
 
 export const GRID_WGSL = /* wgsl */ `
+// Procedural Achromatic OKLCH Multi-Scale Dot Grid
 ${COLOR_MATH_WGSL}
 
 struct CameraUniforms {
@@ -22,17 +16,17 @@ struct CameraUniforms {
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
 
-struct VsOut {
+struct GridVsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_css: vec2<f32>,
   @location(1) @interpolate(flat) bg_rgb: vec3<f32>,
   @location(2) @interpolate(flat) dot_rgb: vec3<f32>,
-  @location(3) @interpolate(flat) spacing: vec4<f32>, // fine, inv_fine, coarse, inv_coarse
-  @location(4) @interpolate(flat) params: vec4<f32>,  // inv_zoom, fine_alpha, aa, zoom
+  @location(3) @interpolate(flat) spacing: vec4<f32>,
+  @location(4) @interpolate(flat) params: vec4<f32>,
 };
 
 @vertex
-fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
+fn grid_vs(@builtin(vertex_index) vid: u32) -> GridVsOut {
   var corners = array<vec2<f32>, 3>(
     vec2<f32>(-1.0, -1.0),
     vec2<f32>(3.0, -1.0),
@@ -50,7 +44,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
   let bg_l = select(0.985, 0.165, dark);
   let dot_l = select(0.68, 0.47, dark);
 
-  var out: VsOut;
+  var out: GridVsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.screen_css = uv * cam.viewport;
   out.bg_rgb = oklch_to_surface(bg_l, 0.0, 0.0, cam.is_linear);
@@ -68,7 +62,7 @@ fn dot_coverage(world_pos: vec2<f32>, spacing: f32, inv_spacing: f32, zoom: f32,
 }
 
 @fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+fn grid_fs(in: GridVsOut) -> @location(0) vec4<f32> {
   let world = cam.origin + in.screen_css * in.params.x;
   let cov_fine = dot_coverage(world, in.spacing.x, in.spacing.y, in.params.w, 1.3, in.params.z) * in.params.y;
   let cov_coarse = dot_coverage(world, in.spacing.z, in.spacing.w, in.params.w, 1.65, in.params.z);
@@ -78,7 +72,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 `;
 
 export const RECT_WGSL = /* wgsl */ `
+// Instanced SDF Continuous-Squircle Rounded Rectangles
 ${COLOR_MATH_WGSL}
+${SD_ROUND_BOX_WGSL}
 
 struct CameraUniforms {
   origin: vec2<f32>,
@@ -99,7 +95,7 @@ struct RectInstance {
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
 @group(0) @binding(1) var<storage, read> rects: array<RectInstance>;
 
-struct VsOut {
+struct RectVsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) local_px: vec2<f32>,
   @location(1) @interpolate(flat) half_size_px: vec2<f32>,
@@ -111,10 +107,10 @@ struct VsOut {
 };
 
 @vertex
-fn vs_main(
+fn rect_vs(
   @builtin(vertex_index) vid: u32,
   @builtin(instance_index) iid: u32,
-) -> VsOut {
+) -> RectVsOut {
   var quad = array<vec2<f32>, 6>(
     vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
     vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
@@ -138,13 +134,15 @@ fn vs_main(
   );
 
   let fill_rgb = encode_surface_rgb(inst.color.rgb, cam.is_linear);
-  let border_rgb = select(
-    max(fill_rgb * 0.86, vec3<f32>(0.0)),
-    min(fill_rgb * 1.18 + 0.08, vec3<f32>(1.0)),
+  let fill_srgb = linear_to_srgb(inst.color.rgb);
+  let border_srgb = select(
+    max(fill_srgb * 0.86, vec3<f32>(0.0)),
+    min(fill_srgb * 1.18 + 0.08, vec3<f32>(1.0)),
     cam.is_dark > 0.5,
   );
+  let border_rgb = encode_surface_rgb(srgb_to_linear(border_srgb), cam.is_linear);
 
-  var out: VsOut;
+  var out: RectVsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.local_px = local;
   out.half_size_px = half_px;
@@ -163,10 +161,8 @@ fn vs_main(
   return out;
 }
 
-${SD_ROUND_BOX_WGSL}
-
 @fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+fn rect_fs(in: RectVsOut) -> @location(0) vec4<f32> {
   let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
@@ -199,6 +195,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
 `;
 
 export const INK_WGSL = /* wgsl */ `
+// Instanced SDF Variable-Width Quadratic Bezier Ink Capsules
 ${COLOR_MATH_WGSL}
 ${SD_QUAD_BEZIER_WGSL}
 
@@ -215,27 +212,27 @@ struct InkSegment {
   p0: vec2<f32>,
   p1: vec2<f32>,
   color: vec4<f32>,
-  radii: vec4<f32>, // x = r0, y = r1, zw = quadratic Bezier control offset from chord midpoint
+  radii: vec4<f32>, // x = r0 (neg = clipped start join), y = r1 (neg = clipped end join), zw = quadratic control offset
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
 @group(0) @binding(1) var<storage, read> segs: array<InkSegment>;
 
-struct VsOut {
+struct InkVsOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) screen_px: vec2<f32>,
   @location(1) @interpolate(flat) a_px: vec2<f32>,
   @location(2) @interpolate(flat) ctrl_px: vec2<f32>,
   @location(3) @interpolate(flat) b_px: vec2<f32>,
-  @location(4) @interpolate(flat) radii_aa: vec4<f32>, // x = r0, y = r1, z = aa_px, w = join clip flags
+  @location(4) @interpolate(flat) radii_aa: vec4<f32>,
   @location(5) @interpolate(flat) color: vec4<f32>,
 };
 
 @vertex
-fn vs_main(
+fn ink_vs(
   @builtin(vertex_index) vid: u32,
   @builtin(instance_index) iid: u32,
-) -> VsOut {
+) -> InkVsOut {
   var quad = array<vec2<f32>, 6>(
     vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
     vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
@@ -259,7 +256,7 @@ fn vs_main(
     1.0 - (screen.y / cam.viewport.y) * 2.0,
   );
 
-  var out: VsOut;
+  var out: InkVsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.screen_px = screen;
   out.a_px = a;
@@ -271,7 +268,7 @@ fn vs_main(
 }
 
 @fragment
-fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+fn ink_fs(in: InkVsOut) -> @location(0) vec4<f32> {
   let hit = sd_quad_bezier(in.screen_px, in.a_px, in.ctrl_px, in.b_px);
   if (ink_join_clipped(in.screen_px, in.a_px, in.ctrl_px, in.b_px, hit.y, in.radii_aa.w)) {
     discard;

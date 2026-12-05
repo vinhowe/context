@@ -1,16 +1,20 @@
-/**
- * Runtime 4x MSAA WGSL shaders for the 3D sculptural bent-glass toolbar icons:
- *  - `vs_shadow` / `fs_shadow`: 1-tap bilinear lookup into the baked shadow SDF atlas.
- *  - `vs_mesh` / `fs_mesh`: hardware 3D tube rasterization with centroid interpolation
- *    and depth-equal color pass (zero loops, zero overdraw, exact 3D intersections).
- */
-export const WGSL_TOOLBAR_MESH = /* wgsl */ `
+// Runtime 4x MSAA WGSL shaders for the 3D sculptural bent-glass toolbar & Context logo icons:
+//  - `vs_toolbar_shadow` / `fs_toolbar_shadow`: 1-tap bilinear lookup into the baked shadow SDF atlas.
+//  - `vs_toolbar_mesh` / `fs_toolbar_mesh`: hardware 3D tube rasterization with centroid interpolation
+//    and depth-equal color pass (storage vertex fetch works identically on WebGPU & Metal).
+
+struct MeshVert {
+  pos_z: vec4<f32>,
+  norm_r: vec4<f32>,
+  cross_info: vec4<f32>,
+};
+
 struct IconInst {
   rect: vec4<f32>,           // x, y, w, h in normalized canvas [0..1]
   rot_lift_press: vec4<f32>, // rotX, rotY, lift, press
   info: vec4<f32>,           // chunkStart, chunkCount, rEst, pxWorld
   light: vec4<f32>,          // L.xyz, perspFactor (tan(fov/2))
-  shadow_light: vec4<f32>,   // Ls.xyz, iconIndex (0..8)
+  shadow_light: vec4<f32>,   // Ls.xyz, iconIndex (0..11)
   mat_fx: vec4<f32>,         // invMix (0..1), awake (0..1), pad, pad
 };
 
@@ -23,6 +27,7 @@ struct Globals {
 @group(0) @binding(1) var<uniform> globals: Globals;
 @group(0) @binding(2) var shadowAtlas: texture_2d<f32>;
 @group(0) @binding(3) var shadowSamp: sampler;
+@group(0) @binding(4) var<storage, read> meshVerts: array<MeshVert>;
 
 struct QuadVSOut {
   @builtin(position) pos: vec4<f32>,
@@ -34,7 +39,7 @@ struct MeshVSOut {
   @builtin(position) pos: vec4<f32>,
   @location(0) @interpolate(perspective, centroid) norm: vec3<f32>,
   @location(1) @interpolate(perspective, centroid) viewDir: vec3<f32>,
-  @location(2) @interpolate(perspective, centroid) z_cross: vec4<f32>, // z_norm, cast_sh, crease_sh, has_under
+  @location(2) @interpolate(perspective, centroid) z_cross: vec4<f32>,
   @location(3) @interpolate(flat) instIdx: u32,
   @location(4) @interpolate(perspective, centroid) tubeR: f32,
 };
@@ -64,10 +69,10 @@ fn tile_uv(uv_icon: vec2<f32>, tile: vec2<f32>) -> vec3<f32> {
 }
 
 @vertex
-fn vs_shadow(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> QuadVSOut {
-  let corners = array<vec2<f32>, 6>(
+fn vs_toolbar_shadow(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> QuadVSOut {
+  var corners = array<vec2<f32>, 6>(
     vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
-    vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0)
+    vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
   );
   let c = corners[vid];
   let inst = instances[iid];
@@ -81,7 +86,7 @@ fn vs_shadow(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
 }
 
 @fragment
-fn fs_shadow(in: QuadVSOut) -> @location(0) vec4<f32> {
+fn fs_toolbar_shadow(in: QuadVSOut) -> @location(0) vec4<f32> {
   let inst = instances[in.instIdx];
   let rotX = inst.rot_lift_press.x;
   let rotY = inst.rot_lift_press.y;
@@ -115,12 +120,11 @@ fn fs_shadow(in: QuadVSOut) -> @location(0) vec4<f32> {
 }
 
 @vertex
-fn vs_mesh(
-  @location(0) pos_z: vec4<f32>,
-  @location(1) norm_r: vec4<f32>,
-  @location(2) cross_info: vec4<f32>,
-  @builtin(instance_index) iid: u32
+fn vs_toolbar_mesh(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32,
 ) -> MeshVSOut {
+  let v = meshVerts[vid];
   let inst = instances[iid];
   let rotX = inst.rot_lift_press.x;
   let rotY = inst.rot_lift_press.y;
@@ -130,7 +134,7 @@ fn vs_mesh(
   let pxWorld = inst.info.w;
   let scale = 1.0 + lift * 0.065 - press * 0.045;
 
-  let P_loc = (pos_z.xyz - vec3<f32>(50.0, 50.0, 0.0)) + norm_r.xyz * (norm_r.w * 0.009 + pxWorld * 0.45);
+  let P_loc = (v.pos_z.xyz - vec3<f32>(50.0, 50.0, 0.0)) + v.norm_r.xyz * (v.norm_r.w * 0.009 + pxWorld * 0.45);
   let P_cam = inv_rot_xy(P_loc, rotX, rotY);
 
   var p2: vec2<f32>;
@@ -153,16 +157,16 @@ fn vs_mesh(
 
   var out: MeshVSOut;
   out.pos = vec4<f32>(px * 2.0 - 1.0, 1.0 - py * 2.0, ndc_z, 1.0);
-  out.norm = norm_r.xyz;
+  out.norm = v.norm_r.xyz;
   out.viewDir = V_loc;
-  out.z_cross = vec4<f32>(pos_z.w, cross_info.x, cross_info.y, cross_info.z);
+  out.z_cross = vec4<f32>(v.pos_z.w, v.cross_info.x, v.cross_info.y, v.cross_info.z);
   out.instIdx = iid;
-  out.tubeR = norm_r.w;
+  out.tubeR = v.norm_r.w;
   return out;
 }
 
 @fragment
-fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
+fn fs_toolbar_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let inst = instances[in.instIdx];
   let rotX = inst.rot_lift_press.x;
   let rotY = inst.rot_lift_press.y;
@@ -196,7 +200,6 @@ fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let depth_w = mix(0.86 + 0.14 * z_norm, 0.82 + 0.18 * z_norm, awake);
   let sh_mult_w = clamp(1.0 - mix(0.28, 0.38, awake) * cast_sh - mix(0.12, 0.16, awake) * crease_sh, 0.36, 1.0);
   let over_rim_w = smoothstep(0.45, 0.92, 1.0 - nv) * has_under * mix(0.05, 0.12, awake);
-  // Analytic screen-pixel distance inward from the 3D cylinder silhouette edge (shared Liquid Glass rim).
   let sin_t = sqrt(max(0.0, 1.0 - nv * nv));
   let r_px = in.tubeR / max(inst.info.w, 1e-4);
   let edge_px = r_px * (1.0 - sin_t);
@@ -231,4 +234,3 @@ fn fs_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let alpha = mix(alpha_w, 1.0, obsMix);
   return vec4<f32>(vec3<f32>(lum * alpha), alpha);
 }
-`;

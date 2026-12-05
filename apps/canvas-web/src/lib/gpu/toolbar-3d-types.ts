@@ -14,7 +14,6 @@ export interface GpuPipeline {
 interface GpuRenderPass {
   setPipeline(pipeline: GpuPipeline): void;
   setBindGroup(index: number, group: unknown): void;
-  setVertexBuffer(slot: number, buffer: GpuBuffer): void;
   setIndexBuffer(buffer: GpuBuffer, format: "uint16" | "uint32"): void;
   draw(vertexCount: number, instanceCount?: number, firstVertex?: number, firstInstance?: number): void;
   drawIndexed(
@@ -79,7 +78,6 @@ export interface ToolbarGpuState {
 }
 
 // WebGPU usage bitflags (standard spec constants)
-export const BUF_VERTEX = 0x0020;
 export const BUF_INDEX = 0x0010;
 export const BUF_UNIFORM = 0x0040;
 export const BUF_STORAGE = 0x0080;

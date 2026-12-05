@@ -1,0 +1,13 @@
+[package]
+name = "canvas-shaders"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Canonical WGSL shader validator and Naga WGSL-to-MSL / Web TS code generator for Canvas."
+
+[dependencies]
+naga = { version = "31", default-features = false, features = ["wgsl-in", "msl-out"] }
+
+[lints]
+workspace = true

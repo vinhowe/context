@@ -108,9 +108,10 @@ void describe("ImagePass hot-path reuse", () => {
     const pass = new ImagePass(device, "bgra8unorm", uniformBuf, { blobCache, pdfRasterizer });
 
     const empty = makeFrame(new Float32Array(0), []);
+    const afterInitWrites = getWriteBufferCalls();
     pass.prepare(empty);
     pass.prepare(empty);
-    assert.equal(getWriteBufferCalls(), 0, "empty frames must never upload quad staging buffers");
+    assert.equal(getWriteBufferCalls(), afterInitWrites, "empty frames must never upload quad staging buffers");
 
     const asset: ImageAssetDescriptor = {
       texture_id: 1,

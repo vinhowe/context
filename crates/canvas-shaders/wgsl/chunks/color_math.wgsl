@@ -1,6 +1,9 @@
-// Unified WGSL color conversion utilities for sRGB (0), extended linear sRGB / HDR (1), and Display P3 (2).
+// Unified WGSL color conversion utilities for:
+//   surface_mode = 0: clamped 8-bit sRGB gamma (Web 8-bit sRGB & iPad 8-bit sRGB)
+//   surface_mode = 1: extended sRGB gamma (WebGPU rgba16float + colorSpace: "srgb")
+//   surface_mode = 2: clamped 8-bit Display P3 gamma (WebGPU 8-bit Display P3)
+//   surface_mode = 3: extended linear sRGB / scRGB passthrough (iPad Metal rgba16Float EDR)
 
-export const COLOR_MATH_WGSL = /* wgsl */ `
 fn linear_channel_to_srgb(v: f32) -> f32 {
   let c = clamp(v, 0.0, 1.0);
   if (c <= 0.0031308) {
@@ -14,6 +17,22 @@ fn linear_to_srgb(rgb: vec3<f32>) -> vec3<f32> {
     linear_channel_to_srgb(rgb.r),
     linear_channel_to_srgb(rgb.g),
     linear_channel_to_srgb(rgb.b),
+  );
+}
+
+fn srgb_channel_to_linear(v: f32) -> f32 {
+  let c = clamp(v, 0.0, 1.0);
+  if (c <= 0.04045) {
+    return c / 12.92;
+  }
+  return pow((c + 0.055) / 1.055, 2.4);
+}
+
+fn srgb_to_linear(rgb: vec3<f32>) -> vec3<f32> {
+  return vec3<f32>(
+    srgb_channel_to_linear(rgb.r),
+    srgb_channel_to_linear(rgb.g),
+    srgb_channel_to_linear(rgb.b),
   );
 }
 
@@ -73,18 +92,28 @@ fn linear_srgb_to_linear_p3(rgb: vec3<f32>) -> vec3<f32> {
   );
 }
 
-fn encode_surface_rgb(lin: vec3<f32>, is_linear: f32) -> vec3<f32> {
-  if (is_linear > 1.5) {
+fn encode_surface_rgb(lin: vec3<f32>, surface_mode: f32) -> vec3<f32> {
+  if (surface_mode > 2.5) {
+    return lin;
+  }
+  if (surface_mode > 1.5) {
     return linear_to_srgb(linear_srgb_to_linear_p3(lin));
   }
-  if (is_linear > 0.5) {
+  if (surface_mode > 0.5) {
     return linear_to_extended_srgb(lin);
   }
   return linear_to_srgb(lin);
 }
 
-fn encode_srgb_tex_to_surface(premult: vec4<f32>, is_linear: f32) -> vec4<f32> {
-  if (is_linear <= 1.5 || premult.a <= 0.0001) {
+fn encode_srgb_const(srgb: vec3<f32>, surface_mode: f32) -> vec3<f32> {
+  if (surface_mode > 2.5) {
+    return srgb_to_linear(srgb);
+  }
+  return srgb;
+}
+
+fn encode_srgb_tex_to_surface(premult: vec4<f32>, surface_mode: f32) -> vec4<f32> {
+  if (surface_mode <= 1.5 || surface_mode > 2.5 || premult.a <= 0.0001) {
     return premult;
   }
   let unpremult = premult.rgb / premult.a;
@@ -92,7 +121,6 @@ fn encode_srgb_tex_to_surface(premult: vec4<f32>, is_linear: f32) -> vec4<f32> {
   return vec4<f32>(p3 * premult.a, premult.a);
 }
 
-fn oklch_to_surface(l: f32, c: f32, h_deg: f32, is_linear: f32) -> vec3<f32> {
-  return encode_surface_rgb(oklch_to_linear(l, c, h_deg), is_linear);
+fn oklch_to_surface(l: f32, c: f32, h_deg: f32, surface_mode: f32) -> vec3<f32> {
+  return encode_surface_rgb(oklch_to_linear(l, c, h_deg), surface_mode);
 }
-`;

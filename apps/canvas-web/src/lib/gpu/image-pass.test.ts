@@ -396,7 +396,7 @@ void describe("ImagePass", () => {
     await tick();
     assert.equal(closed.closed, 1);
     assert.equal(gpu.createdTextures[0]!.destroyed, true);
-    assert.equal(gpu.destroyedBuffers, 1);
+    assert.equal(gpu.destroyedBuffers, 2);
   });
 
   void it("keys widget_snapshot by data_url_hash and fetches data_url lazily only on cold cache miss", async () => {

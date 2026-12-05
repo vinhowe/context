@@ -1,8 +1,6 @@
-// Analytical quadratic Bezier SDF shared by INK_WGSL and INK_ATLAS_WGSL
-// (1:1 parity with apps/canvas-ipad/Sources/InkShaders.metal).
+// Analytical quadratic Bezier SDF shared by ink and ink_atlas shaders.
 // Returns vec2(shortest_distance_px, curve_t_in_0_1); falls back cleanly to linear capsule
-// when the quadratic curvature is sub-pixel (e.g., straight connectors, math strokes, or flat spans).
-export const SD_QUAD_BEZIER_WGSL = /* wgsl */ `
+// when quadratic curvature is sub-pixel.
 fn cbrt_signed(v: f32) -> f32 {
   return select(sign(v) * pow(abs(v), 1.0 / 3.0), 0.0, abs(v) < 1e-12);
 }
@@ -63,7 +61,7 @@ fn sd_quad_bezier(pos: vec2<f32>, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> v
   return vec2<f32>(sqrt(max(best_d, 0.0)), best_t);
 }
 
-// Clip protruding semicircular endcaps at interior C1 midpoint joins so adjacent Bézier spans
+// Clip protruding semicircular endcaps at interior C1 midpoint joins so adjacent Bezier spans
 // partition the shared normal plane with zero AA-fringe or translucent double-blending.
 fn ink_join_clipped(
   pos: vec2<f32>,
@@ -94,4 +92,3 @@ fn ink_join_clipped(
   }
   return false;
 }
-`;

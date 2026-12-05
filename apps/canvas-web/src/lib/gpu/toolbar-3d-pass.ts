@@ -54,7 +54,6 @@ export function encodeToolbarFrame(gpu: ToolbarGpuState, msaa: MsaaTargets, icon
   pass.setBindGroup(0, gpu.shadowBG);
   pass.draw(6, iconCount);
 
-  pass.setVertexBuffer(0, gpu.meshVertBuf);
   pass.setIndexBuffer(gpu.meshIdxBuf, "uint32");
   pass.setPipeline(gpu.meshDepthPipe);
   pass.setBindGroup(0, gpu.meshDepthBG);

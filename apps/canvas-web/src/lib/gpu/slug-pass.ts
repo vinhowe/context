@@ -64,7 +64,7 @@ export class SlugPass {
     this.device = device;
     this.uniformBuf = uniformBuf;
     this.format = format;
-    this.pipeline = createPipeline(device, SLUG_WGSL, format, "straight");
+    this.pipeline = createPipeline(device, { code: SLUG_WGSL, vs: "slug_vs", fs: "slug_fs" }, format, "straight");
     this.glyphBuf = device.createBuffer({ size: INITIAL_BUFFER_BYTES, usage: USAGE_STORAGE | USAGE_COPY_DST });
     this.curveBuf = new AppendOnlyStorageBuffer(device, INITIAL_BUFFER_BYTES);
     this.bandBuf = new AppendOnlyStorageBuffer(device, INITIAL_BUFFER_BYTES);
@@ -74,7 +74,7 @@ export class SlugPass {
   setTargetFormat(format: string): void {
     if (this.format === format) return;
     this.format = format;
-    this.pipeline = createPipeline(this.device, SLUG_WGSL, format, "straight");
+    this.pipeline = createPipeline(this.device, { code: SLUG_WGSL, vs: "slug_vs", fs: "slug_fs" }, format, "straight");
     this.bindGroup = this.makeBindGroup();
   }
 

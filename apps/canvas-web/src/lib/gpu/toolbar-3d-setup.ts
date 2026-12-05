@@ -1,12 +1,11 @@
-import { WGSL_TOOLBAR_BAKE } from "./toolbar-3d-bake-shader.ts";
+import { WGSL_TOOLBAR_BAKE } from "./generated-toolbar-bake-shader.ts";
+import { WGSL_TOOLBAR_MESH } from "./generated-toolbar-mesh-shader.ts";
 import type { ToolbarMeshPack } from "./toolbar-3d-mesh.ts";
-import { WGSL_TOOLBAR_MESH } from "./toolbar-3d-mesh-shader.ts";
 import {
   BUF_COPY_DST,
   BUF_INDEX,
   BUF_STORAGE,
   BUF_UNIFORM,
-  BUF_VERTEX,
   type GpuBuffer,
   type GpuContext,
   type GpuDevice,
@@ -54,13 +53,13 @@ function buildBakePipelines(device: GpuDevice): { bakeShadowPipe: GpuPipeline; b
   const bakeMod = device.createShaderModule({ code: WGSL_TOOLBAR_BAKE });
   const bakeShadowPipe = device.createRenderPipeline({
     layout: "auto",
-    vertex: { module: bakeMod, entryPoint: "vs_bake" },
-    fragment: { module: bakeMod, entryPoint: "fs_bake_shadow", targets: [{ format: "r8unorm" }] },
+    vertex: { module: bakeMod, entryPoint: "vs_toolbar_bake" },
+    fragment: { module: bakeMod, entryPoint: "fs_toolbar_bake_shadow", targets: [{ format: "r8unorm" }] },
     primitive: { topology: "triangle-list" },
   });
   const bakeVertPipe = device.createComputePipeline({
     layout: "auto",
-    compute: { module: bakeMod, entryPoint: "cs_bake_verts" },
+    compute: { module: bakeMod, entryPoint: "cs_toolbar_bake_verts" },
   });
   return { bakeShadowPipe, bakeVertPipe };
 }
@@ -74,36 +73,26 @@ function buildRenderPipelines(
     color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
     alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
   };
-  const vertLayout = [
-    {
-      arrayStride: 48,
-      attributes: [
-        { shaderLocation: 0, offset: 0, format: "float32x4" },
-        { shaderLocation: 1, offset: 16, format: "float32x4" },
-        { shaderLocation: 2, offset: 32, format: "float32x4" },
-      ],
-    },
-  ];
   const shadowPipe = device.createRenderPipeline({
     layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_shadow" },
-    fragment: { module: meshMod, entryPoint: "fs_shadow", targets: [{ format, blend: premulBlend }] },
+    vertex: { module: meshMod, entryPoint: "vs_toolbar_shadow" },
+    fragment: { module: meshMod, entryPoint: "fs_toolbar_shadow", targets: [{ format, blend: premulBlend }] },
     primitive: { topology: "triangle-list" },
     depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" },
     multisample: { count: 4 },
   });
   const meshDepthPipe = device.createRenderPipeline({
     layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
-    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, writeMask: 0 }] },
+    vertex: { module: meshMod, entryPoint: "vs_toolbar_mesh" },
+    fragment: { module: meshMod, entryPoint: "fs_toolbar_mesh", targets: [{ format, writeMask: 0 }] },
     primitive: { topology: "triangle-list", cullMode: "none" },
     depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
     multisample: { count: 4 },
   });
   const meshPipe = device.createRenderPipeline({
     layout: "auto",
-    vertex: { module: meshMod, entryPoint: "vs_mesh", buffers: vertLayout },
-    fragment: { module: meshMod, entryPoint: "fs_mesh", targets: [{ format, blend: premulBlend }] },
+    vertex: { module: meshMod, entryPoint: "vs_toolbar_mesh" },
+    fragment: { module: meshMod, entryPoint: "fs_toolbar_mesh", targets: [{ format, blend: premulBlend }] },
     primitive: { topology: "triangle-list", cullMode: "none" },
     depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "equal" },
     multisample: { count: 4 },
@@ -207,9 +196,14 @@ function runStartupBake(
       { binding: 1, resource: { buffer: packed.chBuf } },
     ],
   });
+  const bakeParamsBuf = device.createBuffer({ size: 16, usage: BUF_UNIFORM | BUF_COPY_DST });
+  device.queue.writeBuffer(bakeParamsBuf, 0, new Uint32Array([targets.vertCount, 0, 0, 0]));
   const bakeVertBG1 = device.createBindGroup({
     layout: bakeVertPipe.getBindGroupLayout(1),
-    entries: [{ binding: 0, resource: { buffer: targets.meshVertBuf } }],
+    entries: [
+      { binding: 0, resource: { buffer: targets.meshVertBuf } },
+      { binding: 1, resource: { buffer: bakeParamsBuf } },
+    ],
   });
 
   const enc = device.createCommandEncoder();
@@ -235,17 +229,19 @@ function runStartupBake(
   passV.dispatchWorkgroups(Math.ceil(targets.vertCount / 64));
   passV.end();
   device.queue.submit([enc.finish()]);
+  bakeParamsBuf.destroy();
 }
 
 function buildRuntimeBindGroups(
   core: SharedChromeGpu,
-  res: { instBuf: GpuBuffer; globalsBuf: GpuBuffer; shadowAtlas: GpuTexture },
+  res: { instBuf: GpuBuffer; globalsBuf: GpuBuffer; shadowAtlas: GpuTexture; meshVertBuf: GpuBuffer },
 ): { shadowBG: unknown; meshDepthBG: unknown; meshBG: unknown } {
   const { device, shadowPipe, meshDepthPipe, meshPipe, shadowSamp } = core;
   const commonEntries = [
     { binding: 0, resource: { buffer: res.instBuf } },
     { binding: 1, resource: { buffer: res.globalsBuf } },
   ];
+  const meshEntries = [...commonEntries, { binding: 4, resource: { buffer: res.meshVertBuf } }];
   return {
     shadowBG: device.createBindGroup({
       layout: shadowPipe.getBindGroupLayout(0),
@@ -255,8 +251,8 @@ function buildRuntimeBindGroups(
         { binding: 3, resource: shadowSamp },
       ],
     }),
-    meshDepthBG: device.createBindGroup({ layout: meshDepthPipe.getBindGroupLayout(0), entries: commonEntries }),
-    meshBG: device.createBindGroup({ layout: meshPipe.getBindGroupLayout(0), entries: commonEntries }),
+    meshDepthBG: device.createBindGroup({ layout: meshDepthPipe.getBindGroupLayout(0), entries: meshEntries }),
+    meshBG: device.createBindGroup({ layout: meshPipe.getBindGroupLayout(0), entries: meshEntries }),
   };
 }
 
@@ -296,7 +292,7 @@ export async function createToolbarGpuState(
 
   const meshVertBuf = core.device.createBuffer({
     size: pack.vertData.byteLength,
-    usage: BUF_VERTEX | BUF_STORAGE | BUF_COPY_DST,
+    usage: BUF_STORAGE | BUF_COPY_DST,
   });
   core.device.queue.writeBuffer(meshVertBuf, 0, pack.vertData);
   const meshIdxBuf = core.device.createBuffer({ size: pack.idxData.byteLength, usage: BUF_INDEX | BUF_COPY_DST });
@@ -316,7 +312,7 @@ export async function createToolbarGpuState(
 
   const instBuf = core.device.createBuffer({ size: pack.icons.length * 24 * 4, usage: BUF_STORAGE | BUF_COPY_DST });
   const globalsBuf = core.device.createBuffer({ size: 32, usage: BUF_UNIFORM | BUF_COPY_DST });
-  const bgs = buildRuntimeBindGroups(core, { instBuf, globalsBuf, shadowAtlas });
+  const bgs = buildRuntimeBindGroups(core, { instBuf, globalsBuf, shadowAtlas, meshVertBuf });
 
   let released = false;
   return {
