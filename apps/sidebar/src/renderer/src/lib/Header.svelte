@@ -4,6 +4,7 @@
   // 1px border, `10 + 4 = 14px` concentric squircle). Secondary context (parent breadcrumbs,
   // private/order/plan badges, section chips) sits quietly beneath on the Tier 0 plane.
   import { Copy } from "@context/dev-review";
+  import contextLogoUrl from "../assets/context-logo.webp";
   import { openContext } from "./context-window.svelte";
   import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
@@ -58,23 +59,22 @@
 
 <header class="shrink-0 px-2 pt-2 pb-1">
   <div class="flex min-w-0 items-center justify-between gap-2">
-    <!-- Left anchor: Context mark (opens main window) + 38px FloatingBar pod (current thread/view + sync dot) -->
-    <div class="flex min-w-0 shrink items-center gap-1.5">
+    <!-- Left anchor: sculptural Context mark (opens main window) + 38px FloatingBar pod -->
+    <div class="flex min-w-0 shrink items-center gap-2">
       {#if primaryPane && !ui.inContextWindow}
         <Tooltip label={copyPlain("sidebar.mode.agents_title")} shortcut="ga" side="bottom" align="start">
-          <Button
-            variant="ghost"
-            size="icon"
+          <button
+            type="button"
             aria-label={copyPlain("sidebar.mode.agents_title")}
             tabindex={-1}
-            class="size-7 shrink-0 text-foreground/85 hover:text-foreground"
+            class="context-anchor inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-pod transition-transform duration-150 hover:scale-105 active:scale-95"
             onclick={() => {
               used("agents.view", "click");
               openContext();
             }}
           >
-            <Icon name="context" class="size-4.5" strokeWidth={2.1} />
-          </Button>
+            <img src={contextLogoUrl} alt="" aria-hidden="true" draggable="false" class="context-mark size-8" />
+          </button>
         </Tooltip>
       {/if}
       <FloatingBar class="min-w-0 shrink gap-0.5">
@@ -226,3 +226,19 @@
 </header>
 
 <PinnedStrip />
+
+<style>
+  .context-mark {
+    filter: invert(0.88) contrast(1.35) drop-shadow(0 1.5px 2.5px oklch(0 0 0 / 0.16));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .context-mark {
+      filter: contrast(1.08) drop-shadow(0 2px 3.5px oklch(0 0 0 / 0.45));
+    }
+  }
+
+  :global(.dark) .context-mark {
+    filter: contrast(1.08) drop-shadow(0 2px 3.5px oklch(0 0 0 / 0.45));
+  }
+</style>
