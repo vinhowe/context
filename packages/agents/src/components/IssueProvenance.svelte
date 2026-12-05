@@ -3,6 +3,7 @@
   import { Copy } from "@context/dev-review";
 
   import { nav } from "../keys/nav.svelte";
+  import { shortTime } from "../lib/issues-helpers";
   import type { Issue, VerifyBuildStatus } from "../lib/issues.svelte";
   import IssueVerifyBadge from "./IssueVerifyBadge.svelte";
 
@@ -42,10 +43,6 @@
           .join(" ")
       : "",
   );
-
-  function shortTime(iso: string): string {
-    return iso.slice(0, 16).replace("T", " ");
-  }
 
   function copyValue(value: string, label: string): void {
     void navigator.clipboard.writeText(value).then(

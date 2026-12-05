@@ -10,6 +10,7 @@ const config: KnipConfig = {
       // must stay reachable from these entrypoints so knip catches dead scripts and exports.
       entry: [
         "scripts/add-icon.ts",
+        "scripts/agent-feedback-context.ts",
         "scripts/agent-stop-check.ts",
         "scripts/cdp.ts",
         "scripts/check-{design,invariants,size}.ts",

@@ -2,12 +2,12 @@
 // Fast local headless UI screenshot helper for agents (`pnpm shot agents --hash "#issues/ready" --out /tmp/after.png`).
 // Starts an ephemeral Vite dev server on a free port when targeting `agents` or `canvas`,
 // renders in headless Chrome via playwright-core, and saves a crisp PNG for `pnpm issue done --attach`.
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { buildLaunchAttempts, launchBrowser, launchChromium, type BrowserLaunchAttempt } from "./e2e/browser.ts";
 import { freePort, stopChildProcess as stopChild } from "./e2e/harness.ts";
+import { spawnViteDev, waitForHttp } from "./lib/vite-dev.ts";
 import {
   COLLECT_CHROME_TARGETS_EXPR,
   decodePng,
@@ -98,24 +98,6 @@ export function parseShotArgs(argv: readonly string[]): ShotOptions | null {
   return opts.target ? opts : null;
 }
 
-const isChildRunning = (child: ChildProcess): boolean => child.exitCode === null && child.signalCode === null;
-
-async function waitForHttp(url: string, child: ChildProcess, timeoutMs = 20_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (!isChildRunning(child)) throw new Error(`target server exited early (code ${String(child.exitCode)})`);
-    try {
-      const res = await fetch(url);
-      await res.body?.cancel();
-      if (res.ok || res.status < 500) return;
-    } catch {
-      // Starting up.
-    }
-    await delay(200);
-  }
-  throw new Error(`timed out waiting for ${url}`);
-}
-
 export async function startTargetServer(
   target: string,
   root: string,
@@ -125,14 +107,11 @@ export async function startTargetServer(
   const pkg = target === "agents" ? "@context/agents" : target === "canvas" ? "@context/canvas-web" : null;
   if (!pkg) throw new Error(`unknown shot target "${target}" (use agents, canvas, or an http(s) URL)`);
   const port = await freePort();
-  const baseArgs = ["--filter", pkg, "exec", "vite", "dev"];
-  const netArgs = ["--port", String(port), "--host", "127.0.0.1", "--strictPort"];
-  const child = spawn("pnpm", [...baseArgs, ...netArgs], {
+  const child = spawnViteDev({
+    pkg,
     cwd: root,
-    stdio: "ignore",
-    detached: true,
+    port,
     env: {
-      ...process.env,
       PORT: String(port),
       T3_SERVER_URL: process.env.T3_SERVER_URL ?? "http://127.0.0.1:13874",
       CONTEXT_HUB_URL: process.env.CONTEXT_HUB_URL ?? process.env.NOTE_HUB_URL ?? "http://127.0.0.1:9330",
@@ -140,7 +119,7 @@ export async function startTargetServer(
   });
   const url = `http://127.0.0.1:${String(port)}/`;
   try {
-    await waitForHttp(url, child, timeoutMs);
+    await waitForHttp(url, { child, pollMs: 200, ...(timeoutMs !== undefined ? { timeoutMs } : {}) });
     return { url, child };
   } catch (err) {
     await stopChild(child);

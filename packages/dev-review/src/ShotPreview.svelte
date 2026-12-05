@@ -1,9 +1,11 @@
 <script lang="ts">
   import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
   import { Icon } from "@context/ui";
+  import MediaLightboxDialog from "./MediaLightboxDialog.svelte";
   import ShotCanvas from "./ShotCanvas.svelte";
   import type { NormBox, ShotMode } from "./shot-annotate.ts";
   import type { ReviewImageInput } from "./transport.ts";
+  import { DEV_BTN } from "./ui-classes.ts";
   import VideoShotPreview from "./VideoShotPreview.svelte";
 
   interface Props {
@@ -21,7 +23,6 @@
 
   let previewUrl = $state<string | null>(null);
   let expanded = $state(false);
-  let lightboxEl: HTMLDialogElement | undefined = $state();
   const isVideo = $derived(isVideoAssetExt(image.ext));
 
   $effect(() => {
@@ -31,38 +32,12 @@
     return () => URL.revokeObjectURL(url);
   });
 
-  $effect(() => {
-    const el = lightboxEl;
-    if (!expanded || !el) return;
-    if (!el.open) el.showModal();
-    return () => {
-      if (el.open) el.close();
-    };
-  });
-
-  function addBox(box: NormBox): void {
-    onBoxesChange([...boxes, box]);
-  }
-
-  function undoBox(): void {
+  const addBox = (box: NormBox): void => onBoxesChange([...boxes, box]);
+  const undoBox = (): void => {
     if (boxes.length > 0) onBoxesChange(boxes.slice(0, -1));
-  }
-
-  function handleCancel(e: Event): void {
-    e.preventDefault();
-    expanded = false;
-  }
-
-  function handleNativeClose(): void {
-    if (expanded) expanded = false;
-  }
-
-  function handleBackdropPointerDown(e: PointerEvent): void {
-    if (e.target === lightboxEl) expanded = false;
-  }
+  };
 
   function onLightboxKey(e: KeyboardEvent): void {
-    e.stopPropagation();
     if (e.key === "Enter") {
       e.preventDefault();
       expanded = false;
@@ -76,6 +51,19 @@
   }
 </script>
 
+{#snippet toolBar(inLightbox: boolean)}
+  <button type="button" class={DEV_BTN.miniToggle(mode === "highlight")} onclick={() => onModeChange("highlight")}>
+    Highlight
+  </button>
+  <button type="button" class={DEV_BTN.miniToggle(mode === "crop")} onclick={() => onModeChange("crop")}>
+    {inLightbox ? "Crop (c)" : "Crop"}
+  </button>
+  {#if boxes.length > 0}
+    <button type="button" class={DEV_BTN.mini} onclick={undoBox}>{inLightbox ? "Undo (z)" : "Undo"}</button>
+    <button type="button" class={DEV_BTN.mini} onclick={() => onBoxesChange([])}>Clear</button>
+  {/if}
+{/snippet}
+
 {#if previewUrl && isVideo}
   <VideoShotPreview {previewUrl} video={image} {maxHeightPx} {onRemove} {onReplace} />
 {:else if previewUrl}
@@ -85,135 +73,34 @@
       {#if boxes.length === 0}
         <span class="pl-1 text-3xs text-muted-foreground">Drag on image to highlight</span>
       {:else}
-        <button
-          type="button"
-          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
-          'highlight'
-            ? 'border-primary bg-primary font-semibold text-primary-foreground'
-            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-          onclick={() => onModeChange("highlight")}
-        >
-          Highlight
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
-          'crop'
-            ? 'border-primary bg-primary font-semibold text-primary-foreground'
-            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-          onclick={() => onModeChange("crop")}
-        >
-          Crop
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          onclick={undoBox}
-        >
-          Undo
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          onclick={() => onBoxesChange([])}
-        >
-          Clear
-        </button>
+        {@render toolBar(false)}
       {/if}
       <span class="flex-1"></span>
       {#if onReplace}
-        <button
-          type="button"
-          class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          title="Replace this screenshot"
-          onclick={onReplace}
-        >
-          Retake
-        </button>
+        <button type="button" class={DEV_BTN.mini} title="Replace this screenshot" onclick={onReplace}>Retake</button>
       {/if}
-      <button
-        type="button"
-        class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-        onclick={() => (expanded = true)}
-      >
-        Expand
-      </button>
-      <button
-        type="button"
-        class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-destructive"
-        aria-label="Remove screenshot"
-        onclick={onRemove}
-      >
+      <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}>Expand</button>
+      <button type="button" class={DEV_BTN.miniDanger} aria-label="Remove screenshot" onclick={onRemove}>
         <Icon name="x" size={11} strokeWidth={2.2} />
       </button>
     </div>
   </div>
 {/if}
 
-{#if expanded && previewUrl && !isVideo}
-  <dialog
-    bind:this={lightboxEl}
-    data-dev-overlay="true"
-    data-form-dialog="true"
-    aria-label="Highlight screenshot region"
-    class="fixed inset-0 m-0 size-full max-h-none max-w-none border-0 bg-transparent p-6 outline-none open:grid open:place-items-center backdrop:bg-black/75 backdrop:backdrop-blur-xs"
-    oncancel={handleCancel}
-    onclose={handleNativeClose}
-    onpointerdown={handleBackdropPointerDown}
-    onkeydown={onLightboxKey}
+{#if previewUrl && !isVideo}
+  <MediaLightboxDialog
+    open={expanded}
+    ariaLabel="Highlight screenshot region"
+    onClose={() => (expanded = false)}
+    onKeyDown={onLightboxKey}
   >
-    <div
-      class="flex max-w-[min(92vw,1100px)] flex-col gap-2.5 rounded-popover border border-border bg-popover p-3 font-sans text-popover-foreground shadow-2xl"
-    >
-      <div class="flex items-center justify-between gap-2 text-xs">
-        <span>Drag to highlight a subset ({boxes.length} {boxes.length === 1 ? "box" : "boxes"})</span>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
-            'highlight'
-              ? 'border-primary bg-primary font-semibold text-primary-foreground'
-              : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-            onclick={() => onModeChange("highlight")}
-          >
-            Highlight
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border px-1.5 text-3xs {mode ===
-            'crop'
-              ? 'border-primary bg-primary font-semibold text-primary-foreground'
-              : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-            onclick={() => onModeChange("crop")}
-          >
-            Crop (c)
-          </button>
-          {#if boxes.length > 0}
-            <button
-              type="button"
-              class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              onclick={undoBox}
-            >
-              Undo (z)
-            </button>
-            <button
-              type="button"
-              class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-border bg-transparent px-1.5 text-3xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              onclick={() => onBoxesChange([])}
-            >
-              Clear
-            </button>
-          {/if}
-          <button
-            type="button"
-            class="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm border border-primary bg-primary px-1.5 text-3xs font-semibold text-primary-foreground hover:bg-primary/90"
-            onclick={() => (expanded = false)}
-          >
-            Done (Enter)
-          </button>
-        </div>
+    {#snippet header()}
+      <span>Drag to highlight a subset ({boxes.length} {boxes.length === 1 ? "box" : "boxes"})</span>
+      <div class="flex items-center gap-1">
+        {@render toolBar(true)}
+        <button type="button" class={DEV_BTN.miniPrimary} onclick={() => (expanded = false)}>Done (Enter)</button>
       </div>
-      <ShotCanvas {previewUrl} {boxes} {mode} maxHeightPx={Math.round(window.innerHeight * 0.72)} onAddBox={addBox} />
-    </div>
-  </dialog>
+    {/snippet}
+    <ShotCanvas {previewUrl} {boxes} {mode} maxHeightPx={Math.round(window.innerHeight * 0.72)} onAddBox={addBox} />
+  </MediaLightboxDialog>
 {/if}

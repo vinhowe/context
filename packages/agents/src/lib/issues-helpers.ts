@@ -1,8 +1,8 @@
 // Pure non-reactive helpers for the Agents issues view (kept out of .svelte.ts to avoid Svelte reactivity lint rules).
+import { readImageFile, readPastedImage as readClipboardImage } from "@context/dev-review";
 import {
   attachmentName,
   isIssueBlocked,
-  mimeToAssetExt,
   newIssueId,
   newOpId,
   parseIssueOp,
@@ -14,7 +14,7 @@ import {
   type IssueStatus,
 } from "@context/issues/core";
 
-export { isIssueBlocked, newOpId, sha256Hex };
+export { isIssueBlocked, newOpId, readClipboardImage, readImageFile, sha256Hex };
 
 import { issueAppOf, type IssueAppId } from "./issueApps";
 import { extractAssetRefs } from "./issueAttachments";
@@ -70,7 +70,6 @@ export interface IssuePromptSubmitPayload {
   readonly app: IssueAppId | null;
   readonly later: boolean;
   readonly blockedBy?: string[];
-  readonly image?: PromptImage;
   readonly attachments?: readonly IssueAttachment[];
   readonly keepOpen?: boolean;
 }
@@ -97,6 +96,15 @@ const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
 /** Canonical user-facing wording for an issue status across badges, rows, tooltips, and pickers. */
 export function issueStatusLabel(status: IssueStatus): string {
   return ISSUE_STATUS_LABELS[status];
+}
+
+export const shortTime = (iso: string): string => iso.slice(0, 16).replace("T", " ");
+
+export function issueStatusTone(status: string): string {
+  if (status === "verify") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
+  if (status === "in_progress") return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
+  if (status === "closed" || status === "approved") return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
+  return "bg-muted text-muted-foreground";
 }
 
 export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
@@ -182,23 +190,6 @@ export function buildCreateIssueOp(
 export interface PromptImage {
   readonly bytes: Uint8Array;
   readonly ext: string;
-}
-
-export async function readImageFile(file: File): Promise<PromptImage> {
-  const ext = file.type.startsWith("image/") ? mimeToAssetExt(file.type) : "png";
-  return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
-}
-
-export async function readClipboardImage(event: ClipboardEvent): Promise<PromptImage | null> {
-  const items = event.clipboardData?.items;
-  if (!items) return null;
-  for (const item of items) {
-    if (!item.type.startsWith("image/")) continue;
-    const file = item.getAsFile();
-    if (!file) continue;
-    return readImageFile(file);
-  }
-  return null;
 }
 
 export function parseStreamOps(raw: string): { ops: IssueOp[]; cursor: number } | null {

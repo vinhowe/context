@@ -2,30 +2,17 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { hostname } from "node:os";
 import { dirname, join, relative } from "node:path";
+export { acquirePhotonLock } from "./photon-lock.ts";
 
 export type GitMeta = { readonly commit: string; readonly branch: string; readonly dirty: string };
 export type SimInfo = { readonly udid: string; readonly state: string; readonly name: string };
 export type IpadContext = ReturnType<typeof buildContext>;
 type ExecOpts = { stdin?: string; capture?: boolean; quiet?: boolean; timeoutMs?: number };
 
-const LOCK_NAME = "canvas-ipad";
 const SKIP_DIRS = new Set([".git", "target", "Build", "pkg", "DerivedData", ".build", "node_modules"]);
 const DIAG_LOG_RE =
   /(Assertion Failure|UI Testing Failure|failed \(|error:|Fatal error|AttributeGraph:|Publishing changes from within view updates|UIKit.*warning|SwiftUI.*warning|EXC_BAD_ACCESS|SIGABRT|TEST FAILED)/i;
-const LOCK_PY = `import base64,fcntl,os,signal,sys
-p,h=base64.b64decode(sys.argv[2]).decode('utf-8','replace'),base64.b64decode(sys.argv[3]).decode('utf-8','replace')
-fd=os.open(p,os.O_CREAT|os.O_RDWR,0o666)
-try: os.chmod(p,0o666)
-except OSError: pass
-try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-except BlockingIOError:
- os.lseek(fd,0,os.SEEK_SET); print('WAITING '+(os.read(fd,512).decode('utf-8','replace').strip() or 'unknown'),flush=True); fcntl.flock(fd,fcntl.LOCK_EX)
-os.lseek(fd,0,os.SEEK_SET); os.ftruncate(fd,0); os.write(fd,(h+'\\n').encode('utf-8')); print('ACQUIRED',flush=True)
-signal.signal(signal.SIGTERM,lambda *_:sys.exit(0)); signal.signal(signal.SIGHUP,lambda *_:sys.exit(0))
-try: sys.stdin.read(1)
-except Exception: pass`;
 
 export const SIM_BOOT_SNIPPET = `ipad_boot_sim_headless() {
   xcrun simctl boot "$1" --disabledJob=com.apple.audio.systemsoundserver-simd --disabledJob=com.apple.telephonyutilities.callservicesd --disabledJob=com.apple.avconferenced --disabledJob=com.apple.mediaremoted
@@ -129,52 +116,6 @@ export const sshExec = (host: string, cmd: string, opts?: ExecOpts) =>
 const sshCapture = (host: string, cmd: string, timeoutMs = 25_000) => sshExec(host, cmd, { capture: true, timeoutMs });
 export const sshBash = (host: string, script: string, args: readonly string[] = []) =>
   sshExec(host, args.length ? `bash -s -- ${args.map(shQuote).join(" ")}` : "bash -s", { stdin: script });
-
-/** Crash-safe kernel `fcntl.flock` on `photon:/tmp/canvas-ipad-photon.lock` matching `photon-lock.sh`. */
-export function acquirePhotonLock(host: string, label: string): Promise<() => void> {
-  if (process.env.PHOTON_LOCK_HELD_canvas_ipad === "1" || process.env.PHOTON_LOCK_HELD_ipad === "1") {
-    return Promise.resolve(() => {});
-  }
-  const hostName = (hostname().split(".")[0] ?? "") || "unknown";
-  const holder = `${label} host=${hostName} pid=${process.pid} started=${new Date().toISOString().replace(/\.\d{3}Z$/, "Z")}`;
-  const b64 = (s: string): string => Buffer.from(s, "utf8").toString("base64");
-  const py = `python3 -u -c 'import base64,sys; exec(base64.b64decode(sys.argv[1]).decode())' ${b64(LOCK_PY)} ${b64(`/tmp/${LOCK_NAME}-photon.lock`)} ${b64(holder)}`;
-  const args = ["-o", "BatchMode=yes", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3", host, py];
-  const child = spawn("ssh", args, { stdio: ["pipe", "pipe", "inherit"] });
-  child.stdin.on("error", () => {});
-  let released = false;
-  const release = (): void => {
-    if (released) return;
-    released = true;
-    child.stdin.destroy();
-    if (child.exitCode === null) child.kill("SIGTERM");
-    delete process.env.PHOTON_LOCK_HELD_canvas_ipad;
-  };
-  return new Promise((resolve, reject) => {
-    let buf = "";
-    let acquired = false;
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      const lines = (buf + chunk).split("\n");
-      buf = lines.pop() ?? "";
-      for (const line of lines.map((l) => l.replace(/\r$/, ""))) {
-        if (line.startsWith("WAITING "))
-          process.stderr.write(`[photon-lock:${LOCK_NAME}] Queued behind active photon job (${line.slice(8)})...\n`);
-        else if (line === "ACQUIRED" && !acquired) {
-          acquired = true;
-          process.env.PHOTON_LOCK_HELD_canvas_ipad = "1";
-          resolve(release);
-        }
-      }
-    });
-    child.on("close", () => {
-      if (acquired) return;
-      process.stderr.write(`[photon-lock:${LOCK_NAME}] ERROR: Failed to acquire lock on photon.\n`);
-      release();
-      reject(new Error("Failed to acquire lock on photon"));
-    });
-  });
-}
 
 export async function syncWorkspace(ctx: IpadContext, tag: string): Promise<void> {
   const { repoRoot, primaryRoot, macHost, remoteDir } = ctx;

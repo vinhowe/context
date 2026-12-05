@@ -3,8 +3,8 @@ import { createPrivateKey, createPublicKey, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { mkDiskTempDir } from "../disk-tmp.ts";
+import { spawnViteDev, waitForHttp } from "../lib/vite-dev.ts";
 
 interface GeneratedSecrets {
   originSecret: string;
@@ -44,39 +44,6 @@ function generateSecrets(): GeneratedSecrets {
   const spki = createPublicKey(priv).export({ format: "der", type: "spki" });
   const sharePubKeyB64 = spki.subarray(spki.length - 32).toString("base64url");
   return { originSecret, shareSeedB64, sharePubKeyB64 };
-}
-
-async function waitForHealth(url: string, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return;
-    } catch {
-      // Server still booting.
-    }
-    await delay(120);
-  }
-  throw new Error(`Timed out waiting for readiness at ${url}`);
-}
-
-async function waitForHttp(url: string, timeoutMs = 25_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const [rootRes, viteRes] = await Promise.all([fetch(url), fetch(`${url}/@vite/client`)]);
-      if (rootRes.ok && viteRes.ok) {
-        await rootRes.text();
-        await viteRes.text();
-        await delay(300);
-        return;
-      }
-    } catch {
-      // Vite still booting.
-    }
-    await delay(150);
-  }
-  throw new Error(`Timed out waiting for web server at ${url}`);
 }
 
 function signalGroup(proc: ChildProcess, sig: NodeJS.Signals): void {
@@ -150,31 +117,6 @@ function assertPrebuiltArtifacts(repoRoot: string): string {
   return serverBin;
 }
 
-function spawnViteDev(repoRoot: string, webPort: number, ownerUrl: string): ChildProcess {
-  return spawn(
-    "pnpm",
-    [
-      "--filter",
-      "@context/canvas-web",
-      "exec",
-      "vite",
-      "dev",
-      "--port",
-      String(webPort),
-      "--host",
-      "127.0.0.1",
-      "--strictPort",
-      "--bypass-lock",
-    ],
-    {
-      cwd: repoRoot,
-      detached: true,
-      stdio: "ignore",
-      env: { ...process.env, CANVAS_SERVER_URL: ownerUrl },
-    },
-  );
-}
-
 export async function startIsolatedStack(repoRoot: string): Promise<IsolatedStack> {
   const serverBin = assertPrebuiltArtifacts(repoRoot);
   const [ownerPort, guestPort, webPort] = await Promise.all([freePort(), freePort(), freePort()]);
@@ -188,9 +130,15 @@ export async function startIsolatedStack(repoRoot: string): Promise<IsolatedStac
   let viteProc: ChildProcess | null = null;
 
   try {
-    await waitForHealth(`${ownerUrl}/health`);
-    viteProc = spawnViteDev(repoRoot, webPort, ownerUrl);
-    await waitForHttp(webUrl);
+    await waitForHttp(`${ownerUrl}/health`, { timeoutMs: 15_000, pollMs: 120, okOnly: true });
+    viteProc = spawnViteDev({
+      pkg: "@context/canvas-web",
+      cwd: repoRoot,
+      port: webPort,
+      extraArgs: ["--bypass-lock"],
+      env: { CANVAS_SERVER_URL: ownerUrl },
+    });
+    await waitForHttp(webUrl, { timeoutMs: 25_000, viteClient: true });
   } catch (err) {
     await stopChildProcess(viteProc, 200);
     await stopChildProcess(serverProc, 200);

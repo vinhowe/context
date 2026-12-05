@@ -1,17 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  activePendingShot,
-  appendPendingShot,
-  appendPendingShots,
-  bakePendingShots,
-  beginReplaceShot,
-  cancelReplaceShot,
-  createPendingShotsState,
-  removePendingShot,
-  selectPendingShot,
-  updatePendingShot,
-} from "./pending-shots.ts";
+import { bakePendingShots, PendingShotsController } from "./pending-shots.ts";
 import type { NormBox, ShotMode } from "./shot-annotate.ts";
 import type { ReviewImageInput } from "./transport.ts";
 
@@ -25,106 +14,101 @@ const boxB: NormBox = { x: 0.5, y: 0.4, w: 0.25, h: 0.35 };
 
 void describe("pending-shots multi-attachment state", () => {
   void it("appends screenshots in order without overwriting earlier shots", () => {
-    let state = createPendingShotsState();
-    assert.equal(activePendingShot(state), null);
+    const ctrl = new PendingShotsController();
+    assert.equal(ctrl.activeShot, null);
 
-    state = appendPendingShot(state, makeImage("shot-1"));
-    assert.equal(state.shots.length, 1);
-    const firstId = state.shots[0]!.id;
-    assert.equal(state.activeId, firstId);
+    ctrl.append(makeImage("shot-1"));
+    assert.equal(ctrl.count, 1);
+    const firstId = ctrl.shots[0]!.id;
+    assert.equal(ctrl.activeId, firstId);
 
-    state = appendPendingShot(state, makeImage("shot-2"), [boxA]);
-    assert.equal(state.shots.length, 2);
-    const secondId = state.shots[1]!.id;
-    assert.equal(state.activeId, secondId);
-    assert.deepEqual(state.shots[0]!.boxes, []);
-    assert.deepEqual(state.shots[1]!.boxes, [boxA]);
+    ctrl.append(makeImage("shot-2"), [boxA]);
+    assert.equal(ctrl.count, 2);
+    const secondId = ctrl.shots[1]!.id;
+    assert.equal(ctrl.activeId, secondId);
+    assert.deepEqual(ctrl.shots[0]!.boxes, []);
+    assert.deepEqual(ctrl.shots[1]!.boxes, [boxA]);
 
-    state = appendPendingShots(state, [makeImage("shot-3"), makeImage("shot-4", "jpg")]);
-    assert.equal(state.shots.length, 4);
-    assert.equal(state.activeId, state.shots[3]!.id);
-    assert.equal(state.shots[3]!.image.ext, "jpg");
+    ctrl.appendMany([makeImage("shot-3"), makeImage("shot-4", "jpg")]);
+    assert.equal(ctrl.count, 4);
+    assert.equal(ctrl.activeId, ctrl.shots[3]!.id);
+    assert.equal(ctrl.shots[3]!.image.ext, "jpg");
   });
 
   void it("annotates individual shots independently when switching active selection", () => {
-    let state = createPendingShotsState();
-    state = appendPendingShot(state, makeImage("first"));
-    state = appendPendingShot(state, makeImage("second"));
-    const firstId = state.shots[0]!.id;
-    const secondId = state.shots[1]!.id;
+    const ctrl = new PendingShotsController();
+    ctrl.append(makeImage("first"));
+    ctrl.append(makeImage("second"));
+    const [firstId, secondId] = ctrl.shots.map((s) => s.id);
 
-    state = selectPendingShot(state, firstId);
-    assert.equal(activePendingShot(state)?.id, firstId);
-    state = updatePendingShot(state, firstId, { boxes: [boxA], mode: "crop" });
+    ctrl.select(firstId!);
+    assert.equal(ctrl.activeShot?.id, firstId);
+    ctrl.setBoxes(firstId!, [boxA]);
+    ctrl.setMode(firstId!, "crop");
 
-    state = selectPendingShot(state, secondId);
-    state = updatePendingShot(state, secondId, { boxes: [boxB], mode: "highlight" });
+    ctrl.select(secondId!);
+    ctrl.setBoxes(secondId!, [boxB]);
+    ctrl.setMode(secondId!, "highlight");
 
-    assert.deepEqual(state.shots[0]!.boxes, [boxA]);
-    assert.equal(state.shots[0]!.mode, "crop");
-    assert.deepEqual(state.shots[1]!.boxes, [boxB]);
-    assert.equal(state.shots[1]!.mode, "highlight");
+    assert.deepEqual(ctrl.shots[0]!.boxes, [boxA]);
+    assert.equal(ctrl.shots[0]!.mode, "crop");
+    assert.deepEqual(ctrl.shots[1]!.boxes, [boxB]);
+    assert.equal(ctrl.shots[1]!.mode, "highlight");
   });
 
   void it("removes active and non-active shots with predictable fallback selection", () => {
-    let state = createPendingShotsState();
-    state = appendPendingShots(state, [makeImage("a"), makeImage("b"), makeImage("c")]);
-    const [a, b, c] = state.shots.map((s) => s.id);
+    const ctrl = new PendingShotsController();
+    ctrl.appendMany([makeImage("a"), makeImage("b"), makeImage("c")]);
+    const [a, b, c] = ctrl.shots.map((s) => s.id);
 
-    // Removing non-active shot keeps current active shot selected
-    state = selectPendingShot(state, a!);
-    state = removePendingShot(state, c!);
-    assert.equal(state.shots.length, 2);
-    assert.equal(state.activeId, a);
+    ctrl.select(a!);
+    ctrl.remove(c!);
+    assert.equal(ctrl.count, 2);
+    assert.equal(ctrl.activeId, a);
 
-    // Removing first active shot promotes the next shot
-    state = removePendingShot(state, a!);
-    assert.equal(state.shots.length, 1);
-    assert.equal(state.activeId, b);
+    ctrl.remove(a!);
+    assert.equal(ctrl.count, 1);
+    assert.equal(ctrl.activeId, b);
 
-    // Removing last remaining shot clears activeId
-    state = removePendingShot(state, b!);
-    assert.equal(state.shots.length, 0);
-    assert.equal(state.activeId, null);
-    assert.equal(activePendingShot(state), null);
+    ctrl.remove(b!);
+    assert.equal(ctrl.count, 0);
+    assert.equal(ctrl.activeId, null);
+    assert.equal(ctrl.activeShot, null);
   });
 
-  void it("supports explicit in-place replacement via beginReplaceShot and cancelReplaceShot", () => {
-    let state = createPendingShotsState();
-    state = appendPendingShots(state, [makeImage("one"), makeImage("two")]);
-    const firstId = state.shots[0]!.id;
-    const secondId = state.shots[1]!.id;
+  void it("supports explicit in-place replacement via beginReplace and cancelReplace", () => {
+    const ctrl = new PendingShotsController();
+    ctrl.appendMany([makeImage("one"), makeImage("two")]);
+    const [firstId, secondId] = ctrl.shots.map((s) => s.id);
 
-    state = updatePendingShot(state, firstId, { boxes: [boxA], mode: "crop" });
-    state = beginReplaceShot(state, firstId);
-    assert.equal(state.replaceId, firstId);
+    ctrl.setBoxes(firstId!, [boxA]);
+    ctrl.setMode(firstId!, "crop");
+    ctrl.beginReplace(firstId!);
+    assert.equal(ctrl.replaceId, firstId);
 
-    // Cancelling replace leaves subsequent captures appending normally
-    state = cancelReplaceShot(state);
-    assert.equal(state.replaceId, null);
+    ctrl.cancelReplace();
+    assert.equal(ctrl.replaceId, null);
 
-    // Starting replace again replaces slot #1 in place and resets replaceId
-    state = beginReplaceShot(state, firstId);
-    state = appendPendingShot(state, makeImage("one-retaken"), [boxB]);
-    assert.equal(state.shots.length, 2);
-    assert.equal(state.replaceId, null);
-    assert.equal(state.activeId, firstId);
-    assert.equal(Buffer.from(state.shots[0]!.image.bytes).toString(), "one-retaken");
-    assert.deepEqual(state.shots[0]!.boxes, [boxB]);
-    assert.equal(state.shots[0]!.mode, "highlight");
-    assert.equal(state.shots[1]!.id, secondId);
+    ctrl.beginReplace(firstId!);
+    ctrl.append(makeImage("one-retaken"), [boxB]);
+    assert.equal(ctrl.count, 2);
+    assert.equal(ctrl.replaceId, null);
+    assert.equal(ctrl.activeId, firstId);
+    assert.equal(Buffer.from(ctrl.shots[0]!.image.bytes).toString(), "one-retaken");
+    assert.deepEqual(ctrl.shots[0]!.boxes, [boxB]);
+    assert.equal(ctrl.shots[0]!.mode, "highlight");
+    assert.equal(ctrl.shots[1]!.id, secondId);
 
-    // Subsequent append adds shot #3 instead of overwriting
-    state = appendPendingShot(state, makeImage("three"));
-    assert.equal(state.shots.length, 3);
+    ctrl.append(makeImage("three"));
+    assert.equal(ctrl.count, 3);
   });
 
   void it("bakes annotations for every shot in order and preserves videos untouched", async () => {
-    let state = createPendingShotsState();
-    state = appendPendingShot(state, makeImage("img-1", "png"), [boxA]);
-    state = appendPendingShot(state, { ...makeImage("vid-1", "webm"), durationMs: 3200 });
-    state = appendPendingShot(state, makeImage("img-2", "jpg"), [boxB]);
-    state = updatePendingShot(state, state.shots[2]!.id, { mode: "crop" });
+    const ctrl = new PendingShotsController();
+    ctrl.append(makeImage("img-1", "png"), [boxA]);
+    ctrl.append({ ...makeImage("vid-1", "webm"), durationMs: 3200 });
+    ctrl.append(makeImage("img-2", "jpg"), [boxB]);
+    ctrl.setMode(ctrl.shots[2]!.id, "crop");
 
     const calls: { label: string; boxes: number; mode: ShotMode }[] = [];
     const fakeRender = (
@@ -138,7 +122,7 @@ void describe("pending-shots multi-attachment state", () => {
       return Promise.resolve({ bytes: new Uint8Array(Buffer.from(`${label}:${mode}`)), ext: "png" });
     };
 
-    const baked = await bakePendingShots(state.shots, fakeRender);
+    const baked = await bakePendingShots(ctrl.shots, fakeRender);
     assert.equal(baked.length, 3);
     assert.deepEqual(calls, [
       { label: "img-1", boxes: 1, mode: "highlight" },

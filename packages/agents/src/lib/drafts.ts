@@ -5,8 +5,9 @@
  * Keeps an in-memory cache synced to `localStorage` so drafts survive switching views AND full
  * page refreshes without ever throwing when storage is unavailable or full.
  */
-import type { NormBox, ShotMode } from "@context/dev-review";
+import { base64ToBytes, bytesToBase64, type NormBox, type ShotMode } from "@context/dev-review";
 import type { IssueAttachment } from "@context/issues/core";
+import { readStorageJson, removeStorage, writeStorage } from "@context/ui/storage";
 
 import { normalizeIssueApp, type IssueAppId } from "./issueApps";
 import { formatIssueCommitText } from "./issueCommit";
@@ -32,40 +33,6 @@ const MAX_COMPOSER_DRAFTS = 50;
 let composerCache: Map<string, string> | null = null;
 let issuePromptCache: IssuePromptDraft | null | undefined;
 
-function readStorage(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string): boolean {
-  try {
-    localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function removeStorage(key: string): void {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Storage unavailable.
-  }
-}
-
-function parseJson(raw: string | null): unknown {
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
 const bool = (v: unknown, fallback = false): boolean => (typeof v === "boolean" ? v : fallback);
@@ -73,7 +40,7 @@ const bool = (v: unknown, fallback = false): boolean => (typeof v === "boolean" 
 function loadComposerMap(): Map<string, string> {
   if (composerCache !== null) return composerCache;
   const map = new Map<string, string>();
-  const parsed = parseJson(readStorage(COMPOSER_KEY));
+  const parsed = readStorageJson(COMPOSER_KEY);
   if (isRecord(parsed)) {
     for (const [k, v] of Object.entries(parsed)) {
       if (typeof v === "string" && v.trim() !== "") map.set(k, v);
@@ -112,23 +79,6 @@ export function setComposerDraft(key: string, text: string): void {
 export function deleteComposerDraft(key: string): void {
   const map = loadComposerMap();
   if (map.delete(key)) saveComposerMap(map);
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (const byte of bytes) bin += String.fromCharCode(byte);
-  return btoa(bin);
-}
-
-function base64ToBytes(encoded: string): Uint8Array | null {
-  try {
-    const bin = atob(encoded);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch {
-    return null;
-  }
 }
 
 function parseBlocker(raw: unknown): { readonly id: string; readonly title: string } | undefined {
@@ -242,7 +192,7 @@ function serializeIssuePromptDraft(draft: IssuePromptDraft, includeImage: boolea
 
 export function getIssuePromptDraft(): IssuePromptDraft | null {
   if (issuePromptCache !== undefined) return issuePromptCache;
-  issuePromptCache = parseIssuePromptDraft(parseJson(readStorage(ISSUE_PROMPT_KEY)));
+  issuePromptCache = parseIssuePromptDraft(readStorageJson(ISSUE_PROMPT_KEY));
   return issuePromptCache;
 }
 

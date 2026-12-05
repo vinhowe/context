@@ -1,3 +1,4 @@
+import { readStorage, removeStorage, writeStorageJson } from "@context/ui/storage";
 import type { PillAnchor, PillOffset } from "./feedback.svelte";
 
 type HorizontalEdge = "left" | "right";
@@ -157,23 +158,15 @@ export function parsePillAnchor(raw: string | null, viewport: BoxSize, pill: Box
 }
 
 export function loadPillAnchor(storageKey: string, viewport: BoxSize, pill: BoxSize): PillEdgeAnchor | null {
-  try {
-    const result = parsePillAnchor(localStorage.getItem(storageKey), viewport, pill);
-    if (!result) return null;
-    if (result.migrated) savePillAnchor(storageKey, result.anchor);
-    return result.anchor;
-  } catch {
-    return null;
-  }
+  const result = parsePillAnchor(readStorage(storageKey), viewport, pill);
+  if (!result) return null;
+  if (result.migrated) savePillAnchor(storageKey, result.anchor);
+  return result.anchor;
 }
 
 export function savePillAnchor(storageKey: string, anchor: PillEdgeAnchor | null): void {
-  try {
-    if (anchor) localStorage.setItem(storageKey, JSON.stringify(anchor));
-    else localStorage.removeItem(storageKey);
-  } catch {
-    // Ignore storage failures in restricted contexts.
-  }
+  if (anchor) writeStorageJson(storageKey, anchor);
+  else removeStorage(storageKey);
 }
 
 /** Build inline CSS edge positioning for the pill without mutating its stored anchor when clamping. */
