@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { IssueStore } from "@context/issues";
 import type { DeploymentTracker } from "./deployments.ts";
 import { handleIssuesHttp } from "./issues.ts";
-import { ASSET_NAME, olderEnvelope } from "./protocol.ts";
+import { ASSET_NAME } from "./protocol.ts";
 import type { Previews, Said } from "./previews.ts";
 import { pipeFileStream } from "./range.ts";
 import type { AssetStore, EventStore } from "./store.ts";
@@ -105,10 +105,6 @@ async function postEvents(ctx: HttpContext, req: IncomingMessage, res: ServerRes
   const events = typeof parsed === "object" && parsed !== null && "events" in parsed ? parsed.events : undefined;
   if (!Array.isArray(events)) {
     json(res, 400, { error: "expected { events: [...] }" });
-    return;
-  }
-  if (events.some(olderEnvelope)) {
-    json(res, 400, { error: "facts with a v are the vocabulary before 2: this client needs updating" });
     return;
   }
   json(res, 200, { ids: ctx.accept(events as unknown[], "http"), seq: ctx.events.seq });

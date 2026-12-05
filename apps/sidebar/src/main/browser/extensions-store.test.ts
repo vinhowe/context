@@ -6,11 +6,11 @@ import {
   ExtensionLogStore,
   extensionIdFromUrl,
   inspectUnpackedManifest,
-  loadUnpackedPaths,
+  loadExtensionConfig,
   normalizeLogLevel,
   parseExtensionIdInput,
   parseLoadWarning,
-  saveUnpackedPaths,
+  saveExtensionConfig,
 } from "./extensions-store.js";
 
 describe("browser extensions-store helpers", () => {
@@ -51,22 +51,14 @@ describe("browser extensions-store helpers", () => {
         options_page: "options.html",
       }),
     );
-    expect(inspectUnpackedManifest(dir)).toEqual({
-      ok: true,
-      name: "Demo Ext",
-      version: "1.2.3",
-      manifestVersion: 3,
-      hasBackgroundSw: true,
-      hasPopup: true,
-      hasOptions: true,
-    });
+    expect(inspectUnpackedManifest(dir)).toEqual({ ok: true });
   });
 
   it("persists and deduplicates unpacked extension paths", () => {
     const extA = join(dir, "ext-a");
     const extB = join(dir, "ext-b");
-    saveUnpackedPaths(dir, [extA, extB, extA]);
-    expect(loadUnpackedPaths(dir)).toEqual([extA, extB]);
+    saveExtensionConfig(dir, { unpackedPaths: [extA, extB, extA], disabled: [] });
+    expect(loadExtensionConfig(dir).unpackedPaths).toEqual([extA, extB]);
   });
 
   it("parses Electron ExtensionLoadWarning text and maps extension URLs", () => {

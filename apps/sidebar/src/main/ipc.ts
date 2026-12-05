@@ -127,41 +127,11 @@ function registerWindowIpc(sidebar: SidebarWindow): void {
   answer("wm:status", () => sidebar.status());
   answer("wm:debug", () => sidebar.debug());
 
-  obey(
-    "win:take-keyboard",
-    () => {
-      sidebar.summon({ kind: "composer" });
-    },
-    mine,
-  );
-  obey(
-    "win:yield",
-    () => {
-      sidebar.yieldFocus();
-    },
-    mine,
-  );
-  obey(
-    "win:columns",
-    (n) => {
-      sidebar.setColumns(n);
-    },
-    mine,
-  );
-  obey(
-    "win:dom-focus",
-    (focused) => {
-      sidebar.setDomFocus(focused);
-    },
-    mine,
-  );
-  obey(
-    "win:summon-drawn",
-    () => {
-      summonReached("drawn");
-    },
-    mine,
-  );
+  obey("win:take-keyboard", () => sidebar.summon({ kind: "composer" }), mine);
+  obey("win:yield", () => sidebar.yieldFocus(), mine);
+  obey("win:columns", (n) => sidebar.setColumns(n), mine);
+  obey("win:dom-focus", (focused) => sidebar.setDomFocus(focused), mine);
+  obey("win:summon-drawn", () => summonReached("drawn"), mine);
 }
 
 export function registerIpc(assets: Assets, store: StoreOptions, sidebar: SidebarWindow, usage: UsageLog): void {
@@ -181,22 +151,14 @@ export function registerIpc(assets: Assets, store: StoreOptions, sidebar: Sideba
   });
   registerWindowIpc(sidebar);
   registerCaptureIpc();
-  obey("diag:report", (problem) => {
-    report({ ...problem, source: "renderer" });
-  });
-  obey("diag:stall", (ms: unknown, message: unknown) => {
-    pageStall(ms, message);
-  });
+  obey("diag:report", (problem) => report({ ...problem, source: "renderer" }));
+  obey("diag:stall", (ms: unknown, message: unknown) => pageStall(ms, message));
   obey("open:external", (url) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
   });
   obey("open:asset", (name) => {
     if (ASSET_NAME.test(name)) void shell.openPath(assets.path(name));
   });
-  obey("clipboard:write", (text) => {
-    void clipboard.writeText(text);
-  });
-  obey("usage:record", (counts: unknown) => {
-    usage.take(counts);
-  });
+  obey("clipboard:write", (text) => void clipboard.writeText(text));
+  obey("usage:record", (counts: unknown) => usage.take(counts));
 }

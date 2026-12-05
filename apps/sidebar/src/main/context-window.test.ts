@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -311,20 +311,6 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     const { context: fourth } = makeContextWindow();
     expect(fourth.restore()).toBe(false);
     expect(FakeBaseWindow.instances).toHaveLength(0);
-  });
-
-  it("migrates legacy agents-window.json bounds and visibility on first launch", () => {
-    writeFileSync(
-      join(dir, "agents-window.json"),
-      JSON.stringify({ bounds: { x: 40, y: 50, width: 1200, height: 800 }, shown: true, focused: false }),
-    );
-    const { context } = makeContextWindow();
-    expect(context.restore()).toBe(true);
-    const win = FakeBaseWindow.instances[0];
-    expect(win).toBeDefined();
-    if (!win) return;
-    expect(win.options.width).toBe(1200);
-    expect(win.options.height).toBe(800);
   });
 
   it("restores a minimized Context window when shown again and keeps isMinimized true across minimize/hide", () => {

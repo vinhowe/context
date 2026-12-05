@@ -5,17 +5,7 @@
 // ranks for one list's purpose, not for all. What to ask next is the pair whose answer would teach
 // the most about the top of the list. The phone and Context follow the same rules (compare.cases).
 import type { Id } from "./events";
-import type { Entry } from "./model";
-
-export interface RankableEntry {
-  readonly id: Id;
-  readonly crossed?: boolean | undefined;
-  readonly members: ReadonlySet<Id>;
-}
-export interface RankingModel<E extends RankableEntry = Entry> {
-  readonly rankings: Rankings;
-  members(id: Id): readonly E[];
-}
+import type { Entry, Model } from "./model";
 
 /** TrueSkill's usual numbers: a new entry's mean and spread, and how much one choice can say. */
 const MU = 25;
@@ -88,11 +78,6 @@ export class Rankings {
     this.scores.delete(thread);
   }
 
-  clear(): void {
-    this.sittings.clear();
-    this.scores.clear();
-  }
-
   private logged(thread: Id): Map<Id, Score> {
     let s = this.scores.get(thread);
     if (s) return s;
@@ -115,9 +100,9 @@ export class Rankings {
 /** How a list is asked about, besides its thread: the sitting still going, its choices not yet a
  *  fact; the entries compared, when they aren't just the thread's own (Context's reading: every
  *  entry in it at any depth); the pair just asked. */
-export interface Asking<E extends RankableEntry = Entry> {
+export interface Asking {
   going?: Sitting | undefined;
-  among?: readonly E[] | undefined;
+  among?: readonly Entry[] | undefined;
   last?: readonly [Id, Id] | undefined;
   /** Pairs shown already but not answered (Context: in another tab), not to be asked again while
    *  there are others; nor, while there are enough others, the entries of the latest two. */
@@ -132,18 +117,14 @@ const PICK = 5;
 
 /** What a thread's comparing is about: its entries still in it (or those it's `among`), not crossed
  *  off, not threads. */
-const comparable = <E extends RankableEntry>(m: RankingModel<E>, thread: Id, among?: readonly E[]): E[] =>
+const comparable = (m: Model, thread: Id, among?: readonly Entry[]): Entry[] =>
   (among ?? m.members(thread)).filter((e) => !e.crossed && e.members.size === 0);
 
-const byId = (a: RankableEntry, b: RankableEntry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byId = (a: Entry, b: Entry): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** A thread's entries by score, the best first (the mean; ties, by id); with a sitting still going,
  *  its choices count too. */
-export function ranked<E extends RankableEntry = Entry>(
-  m: RankingModel<E>,
-  thread: Id,
-  { going, among }: Asking<E> = {},
-): { entry: E; score: Score }[] {
+export function ranked(m: Model, thread: Id, { going, among }: Asking = {}): { entry: Entry; score: Score }[] {
   const of = m.rankings.in(thread, going);
   return comparable(m, thread, among)
     .map((entry) => ({ entry, score: of(entry.id) }))
@@ -173,7 +154,7 @@ function pairsOf({ items, picks }: Sitting): [Id, Id][] {
 }
 
 /** The pairs not to ask again: the sitting's so far, those shown already, and the one just asked. */
-function askedIn<E extends RankableEntry>({ going, last, shown = [] }: Asking<E>): Set<string> {
+function askedIn({ going, last, shown = [] }: Asking): Set<string> {
   const pairs = [...shown, ...(going ? pairsOf(going) : []), ...(last ? [last] : [])];
   return new Set(pairs.map((p) => key(...p)));
 }
@@ -190,13 +171,13 @@ function couldTop(all: readonly { score: Score }[]): number[] {
 const teaches = (a: Score, b: Score): number => quality(a, b) * (a.sigma ** 2 + b.sigma ** 2);
 
 /** Of the pairs among `pool` (positions in `all`), the one that teaches most, not one `asked`. */
-function bestPair<E extends RankableEntry>(
-  all: { entry: E; score: Score }[],
+function bestPair(
+  all: { entry: Entry; score: Score }[],
   pool: number[],
   asked: Set<string>,
   rand?: () => number,
-): [E, E] | undefined {
-  const pairs: { t: number; pair: [E, E] }[] = [];
+): [Entry, Entry] | undefined {
+  const pairs: { t: number; pair: [Entry, Entry] }[] = [];
   for (const [n, i] of pool.entries())
     for (const j of pool.slice(n + 1)) {
       const a = all[i];
@@ -214,11 +195,7 @@ function bestPair<E extends RankableEntry>(
  *  same few again until it's written). Never a pair the sitting has asked, nor the one just asked:
  *  past the top few's, the rest of the list's; all asked, any but the last; with only one, it.
  *  None: fewer than two to compare. */
-export function nextPair<E extends RankableEntry = Entry>(
-  m: RankingModel<E>,
-  thread: Id,
-  asking: Asking<E> = {},
-): [E, E] | undefined {
+export function nextPair(m: Model, thread: Id, asking: Asking = {}): [Entry, Entry] | undefined {
   const { last } = asking;
   const all = ranked(m, thread, asking);
   if (all.length < 2) return undefined;

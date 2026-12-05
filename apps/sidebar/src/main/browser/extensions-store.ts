@@ -12,17 +12,7 @@ const MAX_LOGS = 400;
 const CHROME_ID_RE = /^[a-p]{32}$/;
 const WEBSTORE_URL_RE = /\/detail\/(?:[^/]+\/)?([a-p]{32})(?:[/?#]|$)/i;
 
-interface ManifestInspection {
-  readonly ok: true;
-  readonly name: string;
-  readonly version: string;
-  readonly manifestVersion: number;
-  readonly hasBackgroundSw: boolean;
-  readonly hasPopup: boolean;
-  readonly hasOptions: boolean;
-}
-
-export type ManifestCheck = ManifestInspection | { readonly ok: false; readonly error: string };
+export type ManifestCheck = { readonly ok: true } | { readonly ok: false; readonly error: string };
 
 export interface DisabledExtensionRecord {
   readonly id: string;
@@ -51,28 +41,6 @@ export function parseExtensionIdInput(raw: string): string | null {
   return match?.[1]?.toLowerCase() ?? null;
 }
 
-function hasNonEmptyStr(obj: Record<string, unknown> | undefined, key: string): boolean {
-  const val = obj?.[key];
-  return typeof val === "string" && val.length > 0;
-}
-
-function readManifestMeta(dir: string, m: Record<string, unknown>, mv: number): ManifestInspection {
-  const bg = m.background as Record<string, unknown> | undefined;
-  const action = (m.action ?? m.browser_action) as Record<string, unknown> | undefined;
-  const optionsUi = m.options_ui as Record<string, unknown> | undefined;
-  const rawName = typeof m.name === "string" ? m.name.trim() : "";
-  const fallbackName = dir.split(/[\\/]/).pop() ?? "Extension";
-  return {
-    ok: true,
-    name: rawName || fallbackName,
-    version: typeof m.version === "string" ? m.version : "0.0.0",
-    manifestVersion: mv,
-    hasBackgroundSw: hasNonEmptyStr(bg, "service_worker"),
-    hasPopup: hasNonEmptyStr(action, "default_popup"),
-    hasOptions: hasNonEmptyStr(m, "options_page") || hasNonEmptyStr(optionsUi, "page"),
-  };
-}
-
 function readManifestJson(dir: string): { ok: true; data: Record<string, unknown> } | { ok: false; error: string } {
   const manifestPath = join(dir, "manifest.json");
   if (!existsSync(manifestPath)) return { ok: false, error: "Selected folder has no manifest.json" };
@@ -88,14 +56,13 @@ function readManifestJson(dir: string): { ok: true; data: Record<string, unknown
 }
 
 export function inspectUnpackedManifest(rawDir: string): ManifestCheck {
-  const dir = resolve(rawDir);
-  const loaded = readManifestJson(dir);
+  const loaded = readManifestJson(resolve(rawDir));
   if (!loaded.ok) return loaded;
   const mv = typeof loaded.data.manifest_version === "number" ? loaded.data.manifest_version : 0;
   if (mv !== 2 && mv !== 3) {
     return { ok: false, error: `Unsupported manifest_version (${mv ? String(mv) : "missing"})` };
   }
-  return readManifestMeta(dir, loaded.data, mv);
+  return { ok: true };
 }
 
 function isDisabledRecord(value: unknown): value is DisabledExtensionRecord {
@@ -109,14 +76,7 @@ export function loadExtensionConfig(userDataDir: string): PersistedExtensionConf
   if (!existsSync(file)) return { unpackedPaths: [], disabled: [] };
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    // Backward compatibility with legacy plain string[] format.
-    if (Array.isArray(raw)) {
-      const paths = [
-        ...new Set(raw.filter((v): v is string => typeof v === "string" && v.length > 0).map((p) => resolve(p))),
-      ];
-      return { unpackedPaths: paths, disabled: [] };
-    }
-    if (typeof raw !== "object" || raw === null) return { unpackedPaths: [], disabled: [] };
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { unpackedPaths: [], disabled: [] };
     const obj = raw as { unpackedPaths?: unknown; disabled?: unknown };
     const unpackedPaths = Array.isArray(obj.unpackedPaths)
       ? [
@@ -141,15 +101,6 @@ export function saveExtensionConfig(userDataDir: string, config: PersistedExtens
     JSON.stringify({ unpackedPaths: uniquePaths, disabled: config.disabled }, null, 2) + "\n",
     "utf8",
   );
-}
-
-export function loadUnpackedPaths(userDataDir: string): string[] {
-  return [...loadExtensionConfig(userDataDir).unpackedPaths];
-}
-
-export function saveUnpackedPaths(userDataDir: string, paths: readonly string[]): void {
-  const existing = loadExtensionConfig(userDataDir);
-  saveExtensionConfig(userDataDir, { unpackedPaths: paths, disabled: existing.disabled });
 }
 
 export function disabledToInfo(rec: DisabledExtensionRecord, logs: ExtensionLogStore): BrowserExtensionInfo {

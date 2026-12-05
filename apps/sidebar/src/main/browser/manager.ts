@@ -9,21 +9,13 @@ import {
 } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type {
-  BrowserActionResult,
   BrowserExtensionLogEntry,
   BrowserHostCommand,
   BrowserPushes,
   BrowserStateSnapshot,
 } from "../../shared/browser-ipc.js";
 import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
-import {
-  applyFindInPage,
-  applyNavAction,
-  applySwipeNavigation,
-  executeBrowserInputAction,
-  savePageWithDialog,
-  savePdfToDownloads,
-} from "./actions.js";
+import { applyFindInPage, applySwipeNavigation, executeBrowserInputAction, savePageWithDialog } from "./actions.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
@@ -33,7 +25,6 @@ import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
-import type { BrowserInputAction } from "./shortcuts.js";
 import { BrowserTabPool } from "./tabs.js";
 
 export interface BrowserManagerOptions {
@@ -75,11 +66,8 @@ export class BrowserManager {
     this.overlays = this.createOverlayHost();
     this.permissions.installOn(this.browserSession, (prompt) => this.overlays.requestPermission(prompt));
     this.pool = this.createTabPool();
-    this.downloads = new BrowserDownloadManager(
-      this.browserSession,
-      () => this.handleDownloadsChanged(),
-      () => this.push("browser:downloads", this.downloads.list()),
-    );
+    const pushDownloads = () => this.push("browser:downloads", this.downloads.list());
+    this.downloads = new BrowserDownloadManager(this.browserSession, pushDownloads, pushDownloads);
     this.extensions = this.createExtensionHost();
     this.chromeExtensions = this.extensions.chromeExtensions;
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
@@ -127,9 +115,9 @@ export class BrowserManager {
         this.downloads.requestSaveAs(url);
         wc.downloadURL(url);
       },
-      onSavePage: () => void this.saveActivePage(),
-      onPrintPage: () => this.printActive(),
-      onInputAction: (action) => this.handleInputAction(action),
+      onSavePage: () => void savePageWithDialog(this.ensureHost(), this.pool.activeWebContents()),
+      onPrintPage: () => this.pool.activeWebContents()?.print(),
+      onInputAction: (action) => executeBrowserInputAction(action, this),
     });
   }
 
@@ -240,16 +228,6 @@ export class BrowserManager {
     return id;
   }
 
-  stepTab(delta: -1 | 1): void {
-    this.pool.step(delta);
-  }
-  jumpTab(index: number): void {
-    this.pool.jumpToIndex(index);
-  }
-  setZoom(delta: "in" | "out" | "reset"): void {
-    this.pool.setZoom(delta);
-  }
-
   navigate(input: string): void {
     const wc = this.pool.activeWebContents();
     if (!wc) {
@@ -257,10 +235,6 @@ export class BrowserManager {
       return;
     }
     void wc.loadURL(normalizeBrowserUrl(input)).catch(() => undefined);
-  }
-
-  navAction(action: "back" | "forward" | "reload" | "reload-hard" | "stop"): void {
-    applyNavAction(this.pool.activeWebContents(), action);
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {
@@ -272,10 +246,6 @@ export class BrowserManager {
   stopFindInPage(): void {
     this.pool.activeWebContents()?.stopFindInPage("clearSelection");
     this.push("browser:find-result", { activeMatchOrdinal: 0, matches: 0 });
-  }
-
-  printActive(): void {
-    this.pool.activeWebContents()?.print();
   }
 
   async copyActiveUrl(): Promise<boolean> {
@@ -323,18 +293,6 @@ export class BrowserManager {
     }
   }
 
-  saveActivePage(): Promise<BrowserActionResult> {
-    return savePageWithDialog(this.ensureHost(), this.pool.activeWebContents());
-  }
-
-  saveActivePdf(): Promise<BrowserActionResult> {
-    return savePdfToDownloads(this.pool.activeWebContents(), this.downloads);
-  }
-
-  toggleDevTools(): void {
-    this.pool.toggleDevTools();
-  }
-
   dispose(): void {
     if (this.bootTimer) {
       clearTimeout(this.bootTimer);
@@ -368,10 +326,6 @@ export class BrowserManager {
     this.pushTabs();
   }
 
-  private handleDownloadsChanged(): void {
-    this.push("browser:downloads", this.downloads.list());
-  }
-
   private handleLogAppended(entry: BrowserExtensionLogEntry): void {
     this.push("browser:ext-log-append", entry);
     if (entry.level === "error" || entry.level === "warn")
@@ -396,13 +350,5 @@ export class BrowserManager {
 
   togglePin(): void {
     this.opts.onTogglePin?.();
-  }
-
-  closeActiveTab(): void {
-    if (this.pool.activeTabId !== null) this.pool.close(this.pool.activeTabId);
-  }
-
-  private handleInputAction(action: BrowserInputAction): void {
-    executeBrowserInputAction(action, this);
   }
 }

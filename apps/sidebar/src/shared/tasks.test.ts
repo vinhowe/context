@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Draft } from "./events";
 import { type Model } from "./model";
-import { timeIn, type Task } from "./tasks";
+import type { Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
 import { localModel } from "$shared/model";
+
+const spanMs = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
+const currentIds = (m: Model): string[] => m.tasks.asNow("now").flatMap((d) => (d.data.task ? [d.data.task] : []));
 
 let n = 0;
 function apply(m: Model, ...drafts: Draft[]): string[] {
@@ -37,7 +40,7 @@ describe("the pedals' tasks", () => {
     const m = localModel();
     const [a] = apply(m, start()); // the clock here moves a minute a fact
     apply(m, start(), { type: "back", data: { task: "E-none" } }, { type: "back", data: {} });
-    expect(timeIn(m.tasks.get(a ?? "")!)).toBe(60_000);
+    expect(spanMs(m.tasks.get(a ?? "")!)).toBe(60_000);
   });
 
   it("a name is an entry, not in No thread", () => {
@@ -69,9 +72,9 @@ describe("one way of tracking (W11 to W14)", () => {
     const m = localModel();
     const [a, b] = apply(m, start(), start());
     apply(m, { type: "back", data: { task: a ?? "", alongside: true } });
-    expect(ids(m.tasks.currents)).toEqual([b, a]);
+    expect(currentIds(m)).toEqual([b, a]);
     apply(m, { type: "leave", data: { task: b ?? "" } });
-    expect(ids(m.tasks.currents)).toEqual([a]);
+    expect(currentIds(m)).toEqual([a]);
     expect(m.tasks.current?.id).toBe(a);
   });
 
@@ -84,7 +87,7 @@ describe("one way of tracking (W11 to W14)", () => {
       { type: "leave", data: { task: a ?? "", at: T(15) } },
     );
     expect(m.tasks.current).toBeUndefined();
-    expect(timeIn(m.tasks.get(a ?? "")!)).toBe(5 * 3600_000); // "I stopped at 3", said over "at 4"
+    expect(spanMs(m.tasks.get(a ?? "")!)).toBe(5 * 3600_000); // "I stopped at 3", said over "at 4"
   });
 
   it("undone, a row's start puts the tasks back as they were from its moment (W14)", () => {
@@ -99,10 +102,10 @@ describe("one way of tracking (W11 to W14)", () => {
     expect(isUndoable(batch, { tasks: true })).toBe(true);
     const back = inverseOf(batch, m) ?? [];
     apply(m, ...batch);
-    expect(ids(m.tasks.currents)).toEqual([b, a]);
+    expect(currentIds(m)).toEqual([b, a]);
     apply(m, ...back);
-    expect(ids(m.tasks.currents)).toEqual([b]);
-    expect(timeIn(m.tasks.get(a ?? "")!)).toBe(30 * 60_000); // 9:00 to 9:30, and nothing since
+    expect(currentIds(m)).toEqual([b]);
+    expect(spanMs(m.tasks.get(a ?? "")!)).toBe(30 * 60_000); // 9:00 to 9:30, and nothing since
   });
 
   it("a task left goes out of those current, alongside or not (W12)", () => {
@@ -115,6 +118,6 @@ describe("one way of tracking (W11 to W14)", () => {
     const [blog] = apply(m, { type: "task", data: { color: 0, from: null, at: T(10), name: "Blog" } });
     const [mail] = apply(m, { type: "task", data: { color: 1, from: null, at: T(11), name: "Mail", alongside: true } });
     apply(m, { type: "leave", data: { task: mail ?? "", at: T(12) } });
-    expect(ids(m.tasks.currents)).toEqual([blog]);
+    expect(currentIds(m)).toEqual([blog]);
   });
 });

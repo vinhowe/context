@@ -111,9 +111,6 @@ const INVERT: { [K in EventType]: Inverter<K> } = {
   ...ORDER_UNDO,
   ...BUFFER_UNDO,
   ...AGENT_UNDO,
-  todo: () => null,
-  arrange: () => null,
-  divide: () => null,
   schedule: ({ data }, { model, isNew }) =>
     isNew(data.entry)
       ? []

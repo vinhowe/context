@@ -35,14 +35,9 @@ const MAX_ID = 64;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** A fact in the envelope before vocabulary 2, which carried `v` (apps/sidebar/docs/vocabulary.md):
- *  from a client that wasn't updated, so not taken (the vocabulary itself isn't the hub's to know). */
-export const olderEnvelope = (e: unknown): boolean => isRecord(e) && "v" in e;
-
 export function isEvent(e: unknown): e is HubEvent {
   return (
     isRecord(e) &&
-    !olderEnvelope(e) &&
     typeof e.id === "string" &&
     e.id.length > 0 &&
     e.id.length <= MAX_ID &&

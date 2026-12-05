@@ -55,9 +55,6 @@ function spansOf(marks: readonly Mark[]): { spans: Span[]; since?: number } {
   return { spans, ...(since === undefined ? {} : { since }) };
 }
 
-/** How long a task has been current, all told, not counting now. */
-export const timeIn = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
-
 /** How the tasks stand, from their facts in order. */
 export class Tasks {
   private readonly byId = new Map<Id, Task>();
@@ -94,11 +91,6 @@ export class Tasks {
   get current(): Task | undefined {
     const first = this.on.keys().next();
     return first.done ? undefined : this.byId.get(first.value);
-  }
-
-  /** Every current task, where you are first, then those alongside. */
-  get currents(): Task[] {
-    return [...this.on.keys()].flatMap((id) => this.byId.get(id) ?? []);
   }
 
   /** Does this entry name a task? */
