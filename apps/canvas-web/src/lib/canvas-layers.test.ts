@@ -80,31 +80,31 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
     const secClient = compileComponent("SectionLayer.svelte", "client");
     assert.match(sec.source, /\{#if editingSection\}/);
     assert.match(sec.source, /\{#key editingSection\.node_id\}/);
+    assert.match(sec.source, /<InlineTitleInput\b/);
     assert.match(sec.source, /data-section-title-input/);
     assert.equal(sec.source.includes("oklchToCss"), false);
     assert.equal(sec.source.includes("truncate"), false);
     assert.equal(sec.source.includes("$effect"), false);
-    assert.doesNotMatch(sec.source, /onblur=\{[^}]*editingSection\.node_id/);
-    assert.match(sec.source, /onblur=\{handleBlur\}/);
-    assert.match(secClient.js, /\$\.event\(['"]blur['"],\s*input,\s*handleBlur\)/);
+    assert.doesNotMatch(sec.source, /onCommit=\{[^}]*editingSection\.node_id/);
+    assert.match(sec.source, /onCommit=\{handleCommit\}/);
     assert.match(
       secClient.js,
-      /function handleBlur[\s\S]*?const current = \$\.get\(editingSection\);\s*if \(!current\) return;/,
+      /function handleCommit[\s\S]*?const current = \$\.get\(editingSection\);\s*if \(!current\) return;/,
     );
 
     const conn = compileComponent("ConnectorLabelLayer.svelte", "server");
     const connClient = compileComponent("ConnectorLabelLayer.svelte", "client");
     assert.match(conn.source, /\{#if editingConnector\}/);
     assert.match(conn.source, /\{#key editingConnector\.node_id\}/);
+    assert.match(conn.source, /<InlineTitleInput\b/);
     assert.match(conn.source, /data-connector-label-input/);
     assert.equal(conn.source.includes("truncate"), false);
     assert.equal(conn.source.includes("$effect"), false);
-    assert.doesNotMatch(conn.source, /onblur=\{[^}]*editingConnector\.node_id/);
-    assert.match(conn.source, /onblur=\{handleBlur\}/);
-    assert.match(connClient.js, /\$\.event\(['"]blur['"],\s*input,\s*handleBlur\)/);
+    assert.doesNotMatch(conn.source, /onCommit=\{[^}]*editingConnector\.node_id/);
+    assert.match(conn.source, /onCommit=\{handleCommit\}/);
     assert.match(
       connClient.js,
-      /function handleBlur[\s\S]*?const current = \$\.get\(editingConnector\);\s*if \(!current\) return;/,
+      /function handleCommit[\s\S]*?const current = \$\.get\(editingConnector\);\s*if \(!current\) return;/,
     );
   });
 

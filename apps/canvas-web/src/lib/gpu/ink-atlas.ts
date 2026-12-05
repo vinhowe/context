@@ -10,14 +10,18 @@ import {
 } from "./ink-atlas-pack.ts";
 import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./generated-overlay-shaders.ts";
 import type { FrameView } from "./types.ts";
-import { createPipeline, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED, USAGE_COPY_DST } from "./webgpu-helpers.ts";
-import type {
-  GpuBufferLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPassLike,
-  GpuPipelineLike,
-  GpuTextureLike,
+import { createPipeline } from "./webgpu-helpers.ts";
+import {
+  type GpuBufferLike,
+  type GpuCommandEncoderLike,
+  type GpuDeviceLike,
+  type GpuPassLike,
+  type GpuPipelineLike,
+  type GpuTextureLike,
+  TEX_USAGE_RENDER_TARGET,
+  TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_STORAGE,
 } from "./webgpu-types.ts";
 
 export {
@@ -29,7 +33,6 @@ export {
   type TranslucentInkOp,
 };
 
-const USAGE_STORAGE = 0x0080;
 const TILE_FLOATS = 8;
 const COMP_FLOATS = 12;
 

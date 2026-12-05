@@ -1,5 +1,6 @@
 import type { MediaMime } from "./blob-cache.ts";
 import { type CicpColorInfo, decodeHdrReconstructionSource, type GainMapMetadata } from "./gain-map.ts";
+import { asciiAt, scanJpegHeaderSegments, scanPngChunks } from "./gain-map-meta.ts";
 
 export interface ImageColorCapabilities {
   /** True when the image carries HDR gain maps, PQ/HLG `cICP`, 16-bit depth, AVIF, or wide-gamut ICC metadata. */
@@ -28,29 +29,7 @@ export type GpuImageSource =
       release: () => void;
     };
 
-const PNG_SIG_LEN = 8;
-const MAX_PNG_CHUNKS = 64;
 const MAX_JPEG_MARKERS = 128;
-
-function asciiAt(bytes: Uint8Array, offset: number, expected: string): boolean {
-  if (offset < 0 || offset + expected.length > bytes.byteLength) return false;
-  for (let i = 0; i < expected.length; i++) {
-    if (bytes[offset + i] !== expected.charCodeAt(i)) return false;
-  }
-  return true;
-}
-
-function readU32Be(bytes: Uint8Array, offset: number): number {
-  const b0 = bytes[offset] ?? 0;
-  const b1 = bytes[offset + 1] ?? 0;
-  const b2 = bytes[offset + 2] ?? 0;
-  const b3 = bytes[offset + 3] ?? 0;
-  return ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
-}
-
-function readU16Be(bytes: Uint8Array, offset: number): number {
-  return (((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0)) >>> 0;
-}
 
 function containsAscii(bytes: Uint8Array, start: number, end: number, needle: string): boolean {
   const len = needle.length;
@@ -62,34 +41,19 @@ function containsAscii(bytes: Uint8Array, start: number, end: number, needle: st
   return false;
 }
 
-function classifyPngChunk(
-  bytes: Uint8Array,
-  typeOff: number,
-  dataOff: number,
-): "16bit" | "cicp" | "iccp" | "stop" | null {
-  if (asciiAt(bytes, typeOff, "IHDR") && dataOff + 9 <= bytes.byteLength && (bytes[dataOff + 8] ?? 8) > 8) {
-    return "16bit";
-  }
-  if (asciiAt(bytes, typeOff, "cICP")) return "cicp";
-  if (asciiAt(bytes, typeOff, "iCCP")) return "iccp";
-  if (asciiAt(bytes, typeOff, "IDAT") || asciiAt(bytes, typeOff, "IEND")) return "stop";
-  return null;
-}
-
 function inspectPngColor(bytes: Uint8Array): ImageColorCapabilities {
-  let off = PNG_SIG_LEN;
-  let hasIcc = false;
-  for (let i = 0; i < MAX_PNG_CHUNKS && off + 12 <= bytes.byteLength; i++) {
-    const kind = classifyPngChunk(bytes, off + 4, off + 8);
-    if (kind === "16bit") return { isHdrOrWideGamut: true, reason: "png-16bit" };
-    if (kind === "cicp") return { isHdrOrWideGamut: true, reason: "png-cicp" };
-    if (kind === "iccp") hasIcc = true;
-    if (kind === "stop") break;
-    const nextOff = off + 12 + readU32Be(bytes, off);
-    if (nextOff <= off) break;
-    off = nextOff;
-  }
-  return hasIcc ? { isHdrOrWideGamut: true, reason: "png-iccp" } : { isHdrOrWideGamut: false, reason: "sdr" };
+  const seen = { icc: false };
+  const early = scanPngChunks<ImageColorCapabilities>(bytes, (typeOff, dataOff) => {
+    if (asciiAt(bytes, typeOff, "IHDR") && dataOff + 9 <= bytes.byteLength && (bytes[dataOff + 8] ?? 8) > 8) {
+      return { isHdrOrWideGamut: true, reason: "png-16bit" };
+    }
+    if (asciiAt(bytes, typeOff, "cICP")) return { isHdrOrWideGamut: true, reason: "png-cicp" };
+    if (asciiAt(bytes, typeOff, "iCCP")) seen.icc = true;
+    return null;
+  });
+  return (
+    early ?? (seen.icc ? { isHdrOrWideGamut: true, reason: "png-iccp" } : { isHdrOrWideGamut: false, reason: "sdr" })
+  );
 }
 
 function classifyJpegAppSegment(
@@ -112,43 +76,17 @@ function classifyJpegAppSegment(
   return asciiAt(bytes, start, "ICC_PROFILE\0") ? "icc" : null;
 }
 
-function isStandaloneJpegMarker(marker: number): boolean {
-  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
-}
-
-function skipJpegPadding(bytes: Uint8Array, offset: number): number {
-  let off = offset;
-  while (off < bytes.byteLength && bytes[off] === 0xff) off++;
-  return off;
-}
-
-function stepJpegMarker(
-  bytes: Uint8Array,
-  offset: number,
-): { nextOffset: number; hit: "gainmap" | "icc" | null } | null {
-  const afterPad = skipJpegPadding(bytes, offset);
-  const marker = bytes[afterPad];
-  if (marker === undefined || marker === 0xda || marker === 0xd9) return null;
-  const bodyOff = afterPad + 1;
-  if (isStandaloneJpegMarker(marker)) return { nextOffset: bodyOff, hit: null };
-  if (bodyOff + 2 > bytes.byteLength) return null;
-  const segLen = readU16Be(bytes, bodyOff);
-  if (segLen < 2) return null;
-  const hit = classifyJpegAppSegment(bytes, marker, bodyOff + 2, Math.min(bytes.byteLength, bodyOff + segLen));
-  return { nextOffset: bodyOff + segLen, hit };
-}
-
 function inspectJpegColor(bytes: Uint8Array): ImageColorCapabilities {
-  let off = 2;
-  let hasIcc = false;
-  for (let i = 0; i < MAX_JPEG_MARKERS && off + 4 <= bytes.byteLength; i++) {
-    const step = stepJpegMarker(bytes, off);
-    if (!step) break;
-    if (step.hit === "gainmap") return { isHdrOrWideGamut: true, reason: "jpeg-gainmap" };
-    if (step.hit === "icc") hasIcc = true;
-    off = step.nextOffset;
-  }
-  return hasIcc ? { isHdrOrWideGamut: true, reason: "jpeg-icc" } : { isHdrOrWideGamut: false, reason: "sdr" };
+  const seen = { icc: false };
+  const early = scanJpegHeaderSegments<ImageColorCapabilities>(bytes, MAX_JPEG_MARKERS, (marker, start, end) => {
+    const hit = classifyJpegAppSegment(bytes, marker, start, end);
+    if (hit === "gainmap") return { isHdrOrWideGamut: true, reason: "jpeg-gainmap" };
+    if (hit === "icc") seen.icc = true;
+    return null;
+  });
+  return (
+    early ?? (seen.icc ? { isHdrOrWideGamut: true, reason: "jpeg-icc" } : { isHdrOrWideGamut: false, reason: "sdr" })
+  );
 }
 
 function inspectWebpColor(bytes: Uint8Array): ImageColorCapabilities {
