@@ -208,9 +208,10 @@ const isThreadMention = (item: MentionItem): item is ThreadMention => item.kind 
  *  that thread's Linked from section without mutating its curated outline. */
 async function linkMention(editor: EditorView, at: { from: number; to: number }, item: ThreadMention): Promise<void> {
   const id = item.kind === "create" ? await act.newThread(item.name) : item.entry.id;
-  const text = refTo(id);
   const to = Math.min(at.to, editor.state.doc.length);
   const from = Math.min(at.from, to);
+  const next = editor.state.doc.sliceString(to, Math.min(to + 1, editor.state.doc.length));
+  const text = `${refTo(id)}${next === " " || next === "\t" ? "" : " "}`;
   editor.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
   editor.focus();
 }
