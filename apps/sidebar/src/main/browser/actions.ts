@@ -5,6 +5,7 @@ import { app, dialog, type BaseWindow, type WebContents } from "electron";
 import type { BrowserActionResult, BrowserHostCommand } from "../../shared/browser-ipc.js";
 import type { BrowserDownloadManager } from "./downloads.js";
 import type { BrowserInputAction } from "./shortcuts.js";
+import type { BrowserTabPool } from "./tabs.js";
 
 function sanitizeFilename(raw: string): string {
   const cleaned = raw
@@ -87,18 +88,12 @@ export function applyFindInPage(
 }
 
 export interface BrowserInputHandlers {
+  readonly pool: BrowserTabPool;
+  readonly ensureHost: () => BaseWindow | null;
   readonly sendHostCommand: (command: BrowserHostCommand, focusHost: boolean) => void;
   readonly togglePin: () => void;
-  readonly closeActiveTab: () => void;
   readonly reopenClosedTab: () => Promise<number | null>;
-  readonly saveActivePage: () => Promise<BrowserActionResult>;
   readonly copyActiveUrl: () => Promise<boolean>;
-  readonly navAction: (action: "back" | "forward" | "reload" | "reload-hard" | "stop") => void;
-  readonly stepTab: (delta: -1 | 1) => void;
-  readonly jumpTab: (index: number) => void;
-  readonly toggleDevTools: () => void;
-  readonly setZoom: (delta: "in" | "out" | "reset") => void;
-  readonly printActive: () => void;
 }
 
 type ActionDispatch = {
@@ -110,17 +105,19 @@ type ActionDispatch = {
 
 const ACTION_DISPATCH: ActionDispatch = {
   host: (a, h) => (a.command === "toggle-pin" ? h.togglePin() : h.sendHostCommand(a.command, a.focusHost)),
-  "close-tab": (_a, h) => h.closeActiveTab(),
+  "close-tab": (_a, h) => {
+    if (h.pool.activeTabId !== null) h.pool.close(h.pool.activeTabId);
+  },
   "reopen-tab": (_a, h) => void h.reopenClosedTab(),
-  "save-page": (_a, h) => void h.saveActivePage(),
+  "save-page": (_a, h) => void savePageWithDialog(h.ensureHost(), h.pool.activeWebContents()),
   "copy-url": (_a, h) => void h.copyActiveUrl(),
-  reload: (a, h) => h.navAction(a.ignoreCache ? "reload-hard" : "reload"),
-  nav: (a, h) => h.navAction(a.action),
-  "step-tab": (a, h) => h.stepTab(a.delta),
-  "jump-tab": (a, h) => h.jumpTab(a.index),
-  devtools: (_a, h) => h.toggleDevTools(),
-  zoom: (a, h) => h.setZoom(a.delta),
-  print: (_a, h) => h.printActive(),
+  reload: (a, h) => applyNavAction(h.pool.activeWebContents(), a.ignoreCache ? "reload-hard" : "reload"),
+  nav: (a, h) => applyNavAction(h.pool.activeWebContents(), a.action),
+  "step-tab": (a, h) => h.pool.step(a.delta),
+  "jump-tab": (a, h) => h.pool.jumpToIndex(a.index),
+  devtools: (_a, h) => h.pool.toggleDevTools(),
+  zoom: (a, h) => h.pool.setZoom(a.delta),
+  print: (_a, h) => h.pool.activeWebContents()?.print(),
 };
 
 export function executeBrowserInputAction(action: BrowserInputAction, h: BrowserInputHandlers): void {

@@ -45,7 +45,6 @@ const CHECKS: Record<EventType, Check> = {
   private: (d) => isStr(d.thread) && isBool(d.on),
   feel: (d) => isStr(d.entry) && nil(d.stance, isStance),
   order: (d) => isStr(d.thread) && isStrs(d.order),
-  todo: (d) => isStr(d.entry) && isBool(d.on),
   agent: (d) => isStr(d.entry) && nil(d.session, isAgentSession),
   commit: (d) =>
     isStr(d.entry) &&
@@ -60,8 +59,6 @@ const CHECKS: Record<EventType, Check> = {
   mark: (d) =>
     isStr(d.entry) && isStr(d.day) && nil(d.outcome, isDayOutcome) && opt(d.at, isStr) && opt(d.early, isBool),
   schedule: (d) => isStr(d.entry) && nil(d.opens, isStr),
-  arrange: (d) => isStr(d.day) && isStrs(d.order),
-  divide: (d) => isStr(d.from) && isStr(d.morning) && isStr(d.afternoon) && isStr(d.evening) && isStr(d.end),
   pin: (d) => isStr(d.entry) && nil(d.thread, isStr) && nil(d.until, isStr),
   unpin: (d) => isStr(d.entry) && nil(d.thread, isStr),
   due: (d) => isStr(d.entry) && opt(d.day, (x) => nil(x, isStr)) && opt(d.lead, isNum),

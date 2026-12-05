@@ -1,13 +1,11 @@
 // A stand-in for the preload's window.sidebar, for driving the renderer in a plain browser.
 // Each function here is installed into the page by its source text (Playwright's
 // addInitScript), in the order of STUB, so none may use anything from outside itself; they
-// share state through window.__test. The API is typed as the real one, so a contract change the
-// stub doesn't follow fails the type check. Every call structured-clones its arguments, like real
+// share state through window.__test. Every call structured-clones its arguments, like real
 // IPC (so a Svelte proxy that would break on the Mac throws here too).
 import type { SidebarApi } from "../../src/preload/index";
 import type { Ev, EventData, EventType } from "../../src/shared/events";
 import type { Pushes, SidebarStatus, StoreOptions } from "../../src/shared/ipc";
-import { installBrowserApi } from "./browser-stub.ts";
 import { installHub, installSocket, type HubSide } from "./hub.ts";
 
 interface TestHooks {
@@ -28,49 +26,7 @@ interface TestHooks {
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
   record: (name: string, args: unknown) => void;
   newId: () => string;
-  /** What the page fetches or keeps through main (installContentApi). */
-  contentApi?: Pick<SidebarApi, "linkTitle" | "linkIcon" | "storeAsset">;
-  /** The dev-review IPC stand-ins (installReviewApi). */
-  reviewApi?: Pick<
-    SidebarApi,
-    | "reviewLoad"
-    | "reviewCreate"
-    | "reviewDismiss"
-    | "reviewCopy"
-    | "reviewCapture"
-    | "reviewBuildInfo"
-    | "pendingUpdate"
-    | "buildInfo"
-    | "onUpdateChanged"
-    | "restartToUpdate"
-  >;
-  /** Live App Frames IPC stand-ins (installCanvasFramesApi). */
-  canvasFramesApi?: Pick<
-    SidebarApi,
-    | "canvasFramesSync"
-    | "canvasFramesInput"
-    | "canvasFramesReload"
-    | "canvasFramesDispose"
-    | "canvasFramesSnapshot"
-    | "canvasFramesInspect"
-    | "onCanvasFrameStatus"
-    | "onCanvasFrameVideo"
-  >;
-  /** The half of the API that deals with the log and sync (installStoreApi). */
-  storeApi?: Pick<SidebarApi, "storeOptions" | "capture" | "onCaptured">;
-  taskApi?: Pick<
-    SidebarApi,
-    | "inPrivate"
-    | "onWritingOpen"
-    | "onWritingTabs"
-    | "onWritingCloseTab"
-    | "writingTab"
-    | "writingTabClosed"
-    | "openWriting"
-    | "remindUp"
-    | "onRemindSaid"
-  >;
-  /** Browser & extension-debug IPC stand-ins (installBrowserApi). */
+  coreApi?: Partial<SidebarApi>;
   browserApi?: SidebarApi["browser"];
 }
 
@@ -107,15 +63,7 @@ function seedLog(): void {
   const { log } = window.__test;
   const seed = <K extends EventType>(type: K, data: EventData[K], minAgo: number) => {
     const at = new Date(T0 - minAgo * 60000).toISOString();
-    log.push({
-      id: `S${String(log.length).padStart(3, "0")}`,
-      type,
-
-      at,
-      actor: "you",
-      device: "seed",
-      data,
-    } as Ev);
+    log.push({ id: `S${String(log.length).padStart(3, "0")}`, type, at, actor: "you", device: "seed", data } as Ev);
   };
   seed("create", { entry: "blog", text: "Blog outline" }, 4000);
   seed("open", { entry: "blog" }, 4000);
@@ -153,15 +101,40 @@ function seedLog(): void {
   seed("edit", { entry: "blog", text: "Blog outline\n\nNotes about **the blog**" }, 9);
 }
 
-function installStoreApi(): void {
+function installCoreApi(): void {
   const test = window.__test;
-  const options: StoreOptions = {
-    device: "test",
-    store: "test",
-    hub: "ws://hub.test/sync",
-    storage: "memory",
+  const options: StoreOptions = { device: "test", store: "test", hub: "ws://hub.test/sync", storage: "memory" };
+  const pushMap: Record<string, keyof Pushes> = {
+    onRemindSaid: "remind:said",
+    onCaptured: "capture:done",
+    onYielding: "win:yielding",
+    onSummon: "win:summon",
+    onWritingOpen: "write:open",
+    onWritingTabs: "write:tabs",
+    onWritingCloseTab: "write:close-tab",
+    onWarm: "win:warm",
+    onContextNavigate: "context:navigate",
+    onInset: "win:inset",
+    onCycle: "win:cycle",
+    onStatus: "wm:changed",
+    onUpdateChanged: "update:changed",
   };
-  test.storeApi = {
+  const recorded = [
+    "inPrivate",
+    "writingTab",
+    "writingTabClosed",
+    "openWriting",
+    "setColumns",
+    "report",
+    "openExternal",
+    "openAsset",
+    "openContext",
+    "popOut",
+    "copy",
+  ];
+  test.coreApi = {
+    ...Object.fromEntries(Object.entries(pushMap).map(([k, ch]) => [k, test.on(ch)])),
+    ...Object.fromEntries(recorded.map((n) => [n, (arg: unknown) => test.record(n, arg)])),
     storeOptions: () => Promise.resolve(options),
     capture: (caption) => {
       test.record("capture", { caption });
@@ -170,117 +143,66 @@ function installStoreApi(): void {
       if (!digit) return Promise.resolve({ cancelled: true as const });
       return Promise.resolve({ attachment: { kind: "image" as const, sha: digit.repeat(64), ext: "png" } });
     },
-    onCaptured: test.on("capture:done"),
-  };
-}
-
-/** Whether the screen may be captured, and the writing window. */
-function installTaskApi(): void {
-  const test = window.__test;
-  test.taskApi = {
-    inPrivate: (on) => {
-      test.record("inPrivate", on);
-    },
-    // The writing window (main/writing.ts): not really open here.
-    onWritingOpen: test.on("write:open"),
-    onWritingTabs: test.on("write:tabs"),
-    onWritingCloseTab: test.on("write:close-tab"),
-    writingTab: (to) => {
-      test.record("writingTab", to);
-    },
-    writingTabClosed: (entry) => {
-      test.record("writingTabClosed", entry);
-    },
-    openWriting: (entry) => {
-      test.record("openWriting", entry);
-    },
-    // (The reminders due, to show: a step can see them asked.)
-    remindUp: (ups) => {
-      if (ups.length) test.record("remindUp", ups);
-    },
-    onRemindSaid: test.on("remind:said"),
-  };
-}
-
-/** What the page fetches or keeps through main: pages and icons, as if fetched (one page has a
- *  title; nothing has an icon), and a picture pasted, kept as main keeps one, by its content
- *  (recorded: its size and kind; a stand-in for its sha256: the test page has no crypto.subtle). */
-function installContentApi(): void {
-  const test = window.__test;
-  test.contentApi = {
     linkTitle: (url) => Promise.resolve(url === "https://example.com/an-article" ? "An [article], fetched" : null),
-    linkIcon: () => Promise.resolve(null),
     storeAsset: (bytes, ext) => {
       test.record("storeAsset", { bytes: bytes.length, ext });
       let h = 2166136261;
       for (const b of bytes) h = Math.imul(h ^ b, 16777619) >>> 0;
       return Promise.resolve(`${h.toString(16).padStart(8, "0").repeat(8)}.${ext}`);
     },
-  };
-}
-
-function installReviewApi(): void {
-  window.__test.reviewApi = {
     reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
-    reviewCreate: () => Promise.resolve(null),
     reviewDismiss: () => Promise.resolve(true),
-    reviewCopy: () => Promise.resolve(null),
-    reviewCapture: () => Promise.resolve(null),
-    reviewBuildInfo: () => Promise.resolve(null),
-    pendingUpdate: () => Promise.resolve(null),
     buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
-    onUpdateChanged: window.__test.on("update:changed"),
-    restartToUpdate: () => {
-      window.__test.record("restartToUpdate", null);
-    },
   };
 }
 
-function installCanvasFramesApi(): void {
-  window.__test.canvasFramesApi = {
-    canvasFramesSync: () => undefined,
-    canvasFramesInput: () => undefined,
-    canvasFramesReload: () => undefined,
-    canvasFramesDispose: () => undefined,
-    canvasFramesSnapshot: () => Promise.resolve(null),
-    canvasFramesInspect: () => Promise.resolve(null),
-    onCanvasFrameStatus: () => () => undefined,
-    onCanvasFrameVideo: () => () => undefined,
+function installBrowserApi(): void {
+  const empty = {
+    tabs: [],
+    activeTabId: null,
+    canReopenClosed: false,
+    downloads: [],
+    extensions: [],
+    extensionLogs: [],
+    versions: { electron: "", chrome: "" },
+    partition: "persist:browser",
   };
+  const overrides: Partial<SidebarApi["browser"]> = {
+    getState: () => Promise.resolve(empty),
+    newTab: () => Promise.resolve(null),
+    reopenTab: () => Promise.resolve(null),
+    duplicateTab: () => Promise.resolve(null),
+    selectionText: () => Promise.resolve(""),
+    savePage: () => Promise.resolve({ ok: true }),
+    savePdf: () => Promise.resolve({ ok: true }),
+    copyUrl: () => Promise.resolve(true),
+    getOverlayState: () => Promise.resolve({ kind: "none" }),
+    setLayout: () => undefined,
+  };
+  window.__test.browserApi = new Proxy(overrides, {
+    get(target, prop): unknown {
+      if (typeof prop !== "string") return undefined;
+      if (prop in target) return Reflect.get(target, prop);
+      if (prop.startsWith("on")) return () => () => undefined;
+      if (prop.startsWith("ext") && prop !== "extClearLogs") return () => Promise.resolve({ ok: false, error: "stub" });
+      return () => Promise.resolve(undefined);
+    },
+  }) as unknown as SidebarApi["browser"];
 }
 
 function installWindowApi(): void {
   const test = window.__test;
   let status: SidebarStatus = { pinned: true, side: "right", native: true, trusted: true };
-  const tell = (name: string) => (args: unknown) => {
-    test.record(name, args);
-  };
-  const { storeApi, taskApi, contentApi, reviewApi, browserApi, canvasFramesApi } = test;
-  if (!storeApi || !taskApi || !contentApi || !reviewApi || !browserApi || !canvasFramesApi)
-    throw new Error("install*Api helpers must run before installWindowApi");
-  const api: SidebarApi = {
-    ...storeApi,
-    ...taskApi,
-    ...contentApi,
-    ...reviewApi,
-    ...canvasFramesApi,
-    browser: browserApi,
-    takeKeyboard: () => {
-      test.record("takeKeyboard", null);
+  if (!test.coreApi || !test.browserApi) throw new Error("install*Api helpers must run before installWindowApi");
+  const overrides: Partial<SidebarApi> = {
+    ...test.coreApi,
+    browser: test.browserApi,
+    takeKeyboard: () => test.record("takeKeyboard", null),
+    yieldFocus: () => test.record("yield", null),
+    restartToUpdate: () => test.record("restartToUpdate", null),
+    remindUp: (ups) => {
+      if (ups.length) test.record("remindUp", ups);
     },
-    yieldFocus: () => {
-      test.record("yield", null);
-    },
-    onYielding: test.on("win:yielding"),
-    onSummon: test.on("win:summon"),
-    onWarm: test.on("win:warm"),
-    onInset: test.on("win:inset"),
-    reportFocus: (focused) => {
-      structuredClone(focused);
-    },
-    setColumns: (n) => test.record("setColumns", n),
-    summonDrawn: () => undefined,
-    onCycle: test.on("win:cycle"),
     setLayout: (change) => {
       test.record("setLayout", change);
       status = {
@@ -291,22 +213,32 @@ function installWindowApi(): void {
       return Promise.resolve(status);
     },
     status: () => Promise.resolve(status),
-    onStatus: test.on("wm:changed"),
     debug: () => Promise.resolve({ status: { ok: true } }),
-    report: tell("report"),
-    reportStall: () => undefined,
-    openExternal: tell("openExternal"),
-    openAsset: tell("openAsset"),
-    openContext: tell("openContext"),
-    contextReady: () => undefined,
-    onContextNavigate: test.on("context:navigate"),
-    popOut: tell("popOut"),
-    copy: tell("copy"),
     recordUsage: (counts) => {
       for (const c of structuredClone(counts)) test.usage.push(c.f);
     },
   };
-  window.sidebar = api;
+  const nullAsync = new Set([
+    "linkIcon",
+    "reviewCreate",
+    "reviewCopy",
+    "reviewCapture",
+    "reviewBuildInfo",
+    "pendingUpdate",
+    "canvasFramesSnapshot",
+    "canvasFramesInspect",
+  ]);
+  window.sidebar = new Proxy(overrides, {
+    get(target, prop): unknown {
+      if (typeof prop !== "string") return undefined;
+      if (prop in target) return Reflect.get(target, prop);
+      if (prop.startsWith("on")) return () => () => undefined;
+      return (...args: unknown[]) => {
+        for (const a of args) structuredClone(a);
+        return nullAsync.has(prop) ? Promise.resolve(null) : undefined;
+      };
+    },
+  }) as unknown as SidebarApi;
 }
 
 /** Installed in this order. */
@@ -315,11 +247,7 @@ export const STUB = [
   seedLog,
   installHub,
   installSocket,
-  installStoreApi,
-  installTaskApi,
-  installContentApi,
-  installReviewApi,
-  installCanvasFramesApi,
+  installCoreApi,
   installBrowserApi,
   installWindowApi,
 ];

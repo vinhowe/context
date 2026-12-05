@@ -1,82 +1,9 @@
-// What you type after c and > (or :commit and :defer), and how days read back. Days are local
-// dates ("2026-10-03", plan.ts); limits are minutes; times of day are "HH:MM".
+// What you type after > and P (or :defer and :pin), and how days read back. Days are local
+// dates ("2026-10-03", plan.ts).
 import { dateWords } from "./format";
 import { addDays, dayStart } from "./plan";
 
-export interface CommitArgs {
-  limit?: number;
-  at?: string;
-  /** The part of the day it's for: morning, afternoon, evening (arrange.ts says where they start). */
-  part?: string;
-  /** What done means that day, in words. */
-  aim?: string;
-}
-
 const pad = (n: number) => String(n).padStart(2, "0");
-
-/** 60m, 1h, 1h30m (minutes, more than none). */
-function parseLimit(tok: string): number | undefined {
-  const m = /^(?:(\d+)h)?(?:(\d+)m)?$/.exec(tok);
-  if (!m || (!m[1] && !m[2])) return undefined;
-  const minutes = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
-  return minutes > 0 ? minutes : undefined;
-}
-
-const clockOf = (h: number, min: number) => (h < 24 && min < 60 ? `${pad(h)}:${pad(min)}` : undefined);
-
-/** 15:00, 9:30, 3pm, 3:30pm → "HH:MM". */
-function parseClock(tok: string): string | undefined {
-  const h24 = /^(\d{1,2}):(\d{2})$/.exec(tok);
-  if (h24) return clockOf(Number(h24[1]), Number(h24[2]));
-  const h12 = /^(\d{1,2})(?::(\d{2}))?(am|pm)$/.exec(tok);
-  const h = Number(h12?.[1]);
-  if (!h12 || h < 1 || h > 12) return undefined;
-  return clockOf((h % 12) + (h12[3] === "pm" ? 12 : 0), Number(h12[2] ?? 0));
-}
-
-/** A limit or a time that didn't read as one (25:00, 0m, 13pm): said so, not taken as words. */
-const looksLikeDetail = (tok: string) => /^\d+(?:[hm]|:|am|pm)/.test(tok);
-
-const PARTS = ["morning", "afternoon", "evening"];
-
-/** A limit, a time, or a part of the day. */
-const isDetail = (tok: string) => parseLimit(tok) !== undefined || !!parseClock(tok) || PARTS.includes(tok);
-
-/** One token of c's line taken as a detail, if it is one: a part of the day only with nothing but
- *  details after it ("c 1h afternoon"), so an aim can start with one ("c morning pages"). */
-function readDetail(out: CommitArgs, tok: string, rest: string[]): boolean | { error: string } {
-  const limit = parseLimit(tok);
-  const at = limit === undefined ? parseClock(tok) : undefined;
-  if (limit !== undefined) out.limit = limit;
-  else if (at) out.at = at;
-  else if (PARTS.includes(tok) && rest.every((w) => isDetail(w.toLowerCase()))) out.part = tok;
-  else if (looksLikeDetail(tok)) return { error: `“${tok}” isn't a limit (60m, 1h30m) or a time (15:00, 3pm)` };
-  else return false;
-  return true;
-}
-
-/** c's line: an optional limit, time of day and part of the day, in any order, then the aim in
- *  words. */
-export function parseCommit(arg: string): CommitArgs | { error: string } {
-  const out: CommitArgs = {};
-  const words = arg.split(/\s+/).filter(Boolean);
-  let i = 0;
-  for (; i < words.length; i++) {
-    const read = readDetail(out, (words[i] ?? "").toLowerCase(), words.slice(i + 1));
-    if (typeof read === "object") return read;
-    if (!read) break;
-  }
-  const aim = words.slice(i).join(" ");
-  return aim ? { ...out, aim } : out;
-}
-
-/** The line c starts from: what's committed now, so editing it edits them. */
-export function commitLine({ limit, at, part, aim }: CommitArgs): string {
-  const h = Math.floor((limit ?? 0) / 60);
-  const m = (limit ?? 0) % 60;
-  const l = limit ? `${h ? `${String(h)}h` : ""}${m ? `${String(m)}m` : ""}` : "";
-  return [l, at ?? "", part ?? "", aim ?? ""].filter(Boolean).join(" ");
-}
 
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

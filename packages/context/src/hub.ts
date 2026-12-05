@@ -1,23 +1,14 @@
-// Direct HTTP hub client for Context's MV3 service worker: incrementally replays events into a
-// tiny in-memory projection (no LiveStore, SQLite, Svelte, or side panel) to power Stash/Scrolling
+// Direct HTTP hub client for Context's MV3 service worker: incrementally replays events into the
+// shared in-memory Model (no LiveStore, SQLite, Svelte, or side panel) to power Stash/Scrolling
 // writes and the off-ramp's TrueSkill reading-list comparisons.
 import type { Draft, Ev, Id } from "$shared/events";
 import { newId } from "$shared/ids";
+import { isThread, Model, titleOf, type Entry } from "$shared/model";
+import { linkText } from "$shared/pagemeta";
 import { dayOf } from "$shared/plan";
-import { nextPair, ranked, Rankings, type Asking } from "$shared/ranking";
+import { nextPair, ranked, type Asking } from "$shared/ranking";
 import { HUB_HTTP_URL } from "./config";
 import { firstLink, ownWords, pieces } from "./words";
-
-interface LightEntry {
-  id: Id;
-  text: string;
-  title?: string | undefined;
-  createdAt: string;
-  deleted: boolean;
-  opened: boolean;
-  crossed: boolean;
-  members: Set<Id>;
-}
 
 interface Preview {
   title?: string;
@@ -36,131 +27,47 @@ const PAGE_SIZE = 5;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const str = (v: Record<string, unknown>, k: string): string | undefined =>
   typeof v[k] === "string" ? v[k] : undefined;
-const titleOf = (e: LightEntry): string => (e.title ?? e.text.split("\n")[0] ?? "").trim();
-const isThread = (e: LightEntry): boolean => e.opened || e.members.size > 0;
-const linkMd = (title: string, url: string): string => `[${title.replace(/([[\]\\])/g, "\\$1")}](${url})`;
 const isPair = (v: unknown): v is [Id, Id] =>
   Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "string");
 
-class HubProjection {
-  readonly entries = new Map<Id, LightEntry>();
-  readonly priv = new Set<Id>();
-  readonly rankings = new Rankings();
-  seq = 0;
-  hubId: string | null = null;
-
-  private readonly appliers: Partial<{ [K in Ev["type"]]: (ev: Extract<Ev, { type: K }>) => void }> = {
-    create: (ev) => {
-      this.entries.set(ev.data.entry, {
-        id: ev.data.entry,
-        text: ev.data.text,
-        createdAt: ev.at,
-        deleted: false,
-        opened: false,
-        crossed: false,
-        members: new Set(),
-      });
-    },
-    edit: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.text = ev.data.text;
-    },
-    title: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.title = ev.data.title ?? undefined;
-    },
-    open: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.opened = true;
-    },
-    file: (ev) => {
-      this.entries.get(ev.data.thread)?.members.add(ev.data.entry);
-    },
-    unfile: (ev) => {
-      this.entries.get(ev.data.thread)?.members.delete(ev.data.entry);
-    },
-    cross: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.crossed = ev.data.on;
-    },
-    delete: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.deleted = true;
-    },
-    restore: (ev) => {
-      const e = this.entries.get(ev.data.entry);
-      if (e) e.deleted = false;
-    },
-    private: (ev) => {
-      if (ev.data.on) this.priv.add(ev.data.thread);
-      else this.priv.delete(ev.data.thread);
-    },
-    compare: (ev) => {
-      this.rankings.add(ev.data.thread, { items: ev.data.items, picks: ev.data.picks });
-    },
-  };
-
-  reset(hubId: string | null): void {
-    this.entries.clear();
-    this.priv.clear();
-    this.rankings.clear();
-    this.seq = 0;
-    this.hubId = hubId;
-  }
-
-  members(id: Id): LightEntry[] {
-    const t = this.entries.get(id);
-    if (!t || t.deleted) return [];
-    const out: LightEntry[] = [];
-    for (const mid of t.members) {
-      const m = this.entries.get(mid);
-      if (m && !m.deleted) out.push(m);
-    }
-    return out;
-  }
-
-  apply(ev: Ev): void {
-    const fn = this.appliers[ev.type] as ((e: Ev) => void) | undefined;
-    fn?.(ev);
-  }
-
-  threadByName(name: string): LightEntry | undefined {
-    const key = name.trim().toLowerCase();
-    let best: LightEntry | undefined;
-    for (const e of this.entries.values()) {
-      if (e.deleted || !isThread(e) || titleOf(e).toLowerCase() !== key) continue;
-      if (!best || e.createdAt > best.createdAt) best = e;
-    }
-    return best;
-  }
-
-  readingPool(root: LightEntry): { among: LightEntry[]; inMap: Map<Id, LightEntry> } {
-    const among = new Set<LightEntry>();
-    const inMap = new Map<Id, LightEntry>();
-    const seen = new Set<Id>();
-    const walk = (t: LightEntry): void => {
-      if (seen.has(t.id) || this.priv.has(t.id)) return;
-      seen.add(t.id);
-      for (const e of this.members(t.id)) {
-        if (isThread(e)) walk(e);
-        else if (!this.priv.has(e.id) && !among.has(e)) {
-          among.add(e);
-          inMap.set(e.id, t);
-        }
-      }
-    };
-    walk(root);
-    return { among: [...among], inMap };
-  }
-}
-
-const state = new HubProjection();
+let model = new Model();
+let seq = 0;
+let hubId: string | null = null;
 let syncing: Promise<void> | null = null;
 let sending: Promise<void> = Promise.resolve();
 let sitting: { items: Id[]; picks: number[] } | null = null;
 const offered: [Id, Id][] = [];
 const previews = new Map<string, Promise<Preview>>();
 const pictures = new Map<string, Promise<string | undefined>>();
+
+function threadByName(name: string): Entry | undefined {
+  const key = name.trim().toLowerCase();
+  let best: Entry | undefined;
+  for (const e of model.entries.values()) {
+    if (e.deleted || !isThread(e) || titleOf(e).toLowerCase() !== key) continue;
+    if (!best || e.createdAt > best.createdAt) best = e;
+  }
+  return best;
+}
+
+function readingPool(root: Entry): { among: Entry[]; inMap: Map<Id, Entry> } {
+  const among = new Set<Entry>();
+  const inMap = new Map<Id, Entry>();
+  const seen = new Set<Id>();
+  const walk = (t: Entry): void => {
+    if (seen.has(t.id) || model.privacy.has(t.id)) return;
+    seen.add(t.id);
+    for (const e of model.members(t.id)) {
+      if (isThread(e)) walk(e);
+      else if (!model.privacy.has(e.id) && !among.has(e)) {
+        among.add(e);
+        inMap.set(e.id, t);
+      }
+    }
+  };
+  walk(root);
+  return { among: [...among], inMap };
+}
 
 async function loadSession(): Promise<void> {
   if (offered.length > 0 || sitting !== null) return;
@@ -171,27 +78,25 @@ async function loadSession(): Promise<void> {
   }
 }
 
-function shouldResetHub(hub: string | null): boolean {
-  return Boolean(hub && state.hubId && hub !== state.hubId);
-}
-
 function applySyncBatch(body: { events?: Ev[]; seq?: number; hub?: string }): "more" | "done" {
   const hub = body.hub ?? null;
-  if (shouldResetHub(hub)) {
-    state.reset(hub);
+  if (hub && hubId && hub !== hubId) {
+    model = new Model();
+    seq = 0;
+    hubId = hub;
     return "more";
   }
-  state.hubId ??= hub;
+  hubId ??= hub;
   const events = body.events ?? [];
-  for (const ev of events) state.apply(ev);
-  const nextSeq = body.seq ?? state.seq;
-  const progressed = events.length > 0 && nextSeq > state.seq;
-  state.seq = Math.max(state.seq, nextSeq);
+  model.applyAll(events);
+  const nextSeq = body.seq ?? seq;
+  const progressed = events.length > 0 && nextSeq > seq;
+  seq = Math.max(seq, nextSeq);
   return progressed ? "more" : "done";
 }
 
 async function pullSyncPage(): Promise<"more" | "done"> {
-  const res = await fetch(`${HUB_HTTP_URL}/events?after=${String(state.seq)}`);
+  const res = await fetch(`${HUB_HTTP_URL}/events?after=${String(seq)}`);
   if (!res.ok) return "done";
   return applySyncBatch((await res.json()) as { events?: Ev[]; seq?: number; hub?: string });
 }
@@ -243,7 +148,7 @@ export function flushOutbox(extra: Ev[] = []): Promise<boolean> {
 
 function appendDrafts(drafts: Draft[]): Promise<boolean> {
   const events = stamp(drafts);
-  for (const ev of events) state.apply(ev);
+  model.applyAll(events);
   return flushOutbox(events);
 }
 
@@ -265,10 +170,10 @@ export async function keepPage(
   postPreview(url, title, said);
   await syncHub();
   const daily = kind === "scrolling";
-  const existing = state.threadByName(kind);
+  const existing = threadByName(kind);
   if (existing) {
     const today = dayOf(Date.now());
-    const dup = state
+    const dup = model
       .members(existing.id)
       .some((e) => e.text.includes(url) && (!daily || dayOf(Date.parse(e.createdAt)) === today));
     if (dup) return true;
@@ -277,7 +182,7 @@ export async function keepPage(
   const entryId = newId();
   const drafts: Draft[] = [
     ...(existing ? [] : [{ type: "create" as const, data: { entry: threadId, text: kind } }]),
-    { type: "create", data: { entry: entryId, text: linkMd(title, url) } },
+    { type: "create", data: { entry: entryId, text: `[${linkText(title)}](${url})` } },
     { type: "file", data: { entry: entryId, thread: threadId } },
   ];
   return appendDrafts(drafts);
@@ -330,7 +235,7 @@ function previewOf(url: string): Promise<Preview> {
   return p;
 }
 
-async function carded(e: LightEntry, list: LightEntry | undefined): Promise<Record<string, unknown>> {
+async function carded(e: Entry, list: Entry | undefined): Promise<Record<string, unknown>> {
   const url = firstLink(e.text);
   const { description, ...p } = url ? await previewOf(url) : {};
   return {
@@ -343,7 +248,7 @@ async function carded(e: LightEntry, list: LightEntry | undefined): Promise<Reco
   };
 }
 
-const asking = (among: LightEntry[], last?: [Id, Id]): Asking<LightEntry> => ({
+const asking = (among: Entry[], last?: [Id, Id]): Asking => ({
   among,
   going: sitting ?? undefined,
   last,
@@ -358,7 +263,7 @@ export async function flushSitting(): Promise<void> {
   void chrome.storage.session.remove("sitting");
   if (!s?.picks.length) return;
   await syncHub();
-  const root = state.threadByName("reading");
+  const root = threadByName("reading");
   if (root) await appendDrafts([{ type: "compare", data: { thread: root.id, items: s.items, picks: s.picks } }]);
 }
 
@@ -374,8 +279,8 @@ async function recordPick(won: Id, lost: Id): Promise<boolean> {
   return true;
 }
 
-function topPage(root: LightEntry, among: LightEntry[], rawPage: unknown): unknown {
-  const all = ranked(state, root.id, asking(among));
+function topPage(root: Entry, among: Entry[], rawPage: unknown): unknown {
+  const all = ranked(model, root.id, asking(among));
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const at = Math.min(Math.max(0, typeof rawPage === "number" ? rawPage : 0), pages - 1);
   const items = all
@@ -385,12 +290,12 @@ function topPage(root: LightEntry, among: LightEntry[], rawPage: unknown): unkno
 }
 
 async function nextCardPair(
-  root: LightEntry,
-  among: LightEntry[],
-  inMap: Map<Id, LightEntry>,
+  root: Entry,
+  among: Entry[],
+  inMap: Map<Id, Entry>,
   last: [Id, Id] | undefined,
 ): Promise<unknown> {
-  const pair = nextPair(state, root.id, asking(among, last));
+  const pair = nextPair(model, root.id, asking(among, last));
   if (!pair) return null;
   offered.push([pair[0].id, pair[1].id]);
   if (offered.length > OFFERED_CAP) offered.shift();
@@ -409,9 +314,9 @@ export async function handleRankMsg(msg: Record<string, unknown>): Promise<unkno
     return recordPick(msg.won, msg.lost);
   }
   await syncHub();
-  const root = state.threadByName("reading");
+  const root = threadByName("reading");
   if (!root) return null;
-  const { among, inMap } = state.readingPool(root);
+  const { among, inMap } = readingPool(root);
   if (msg.type === "top?") return topPage(root, among, msg.page);
   if (msg.type === "pair?") return nextCardPair(root, among, inMap, isPair(msg.last) ? msg.last : undefined);
   return null;

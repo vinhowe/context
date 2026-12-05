@@ -25,16 +25,7 @@ interface Kept {
   focused?: boolean;
 }
 
-/** A window kept from before tabs: its entry, and where it was. */
-const isWindowKept = (k: unknown): k is { entry: string; bounds?: Rectangle } =>
-  typeof k === "object" && k !== null && typeof (k as { entry?: unknown }).entry === "string";
-
-/** What was kept: this, or (from before tabs) a list of windows, each its entry, as tabs. */
 function keptOf(v: unknown): Kept | null {
-  if (Array.isArray(v)) {
-    const was = v.filter(isWindowKept);
-    return { tabs: was.map((k) => k.entry), active: was[0]?.entry ?? null, bounds: was[0]?.bounds, shown: true };
-  }
   if (typeof v !== "object" || v === null || !Array.isArray((v as Kept).tabs)) return null;
   const k = v as Kept;
   return { ...k, tabs: k.tabs.filter((t) => typeof t === "string") };
