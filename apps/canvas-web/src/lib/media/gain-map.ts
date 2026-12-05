@@ -3,11 +3,14 @@ import {
   asciiAt,
   type CicpColorInfo,
   type GainMapMetadata,
+  isStandaloneJpegMarker,
   parseCicpColor,
   parseGainMapXmp,
   parseIso21496Binary,
   readU16Be,
   readU32Be,
+  scanJpegHeaderSegments,
+  skipJpegPadding,
 } from "./gain-map-meta.ts";
 import type { GpuImageSource } from "./hdr-image.ts";
 
@@ -23,16 +26,6 @@ export interface ParsedJpegGainMap {
 const MAX_JPEG_SEGMENTS = 192;
 const MAX_AUX_JPEGS = 8;
 
-function isStandaloneMarker(m: number): boolean {
-  return m === 0x01 || (m >= 0xd0 && m <= 0xd8);
-}
-
-function skipPaddingFf(bytes: Uint8Array, start: number): number {
-  let i = start;
-  while (i < bytes.byteLength && bytes[i] === 0xff) i++;
-  return i;
-}
-
 function skipJpegEntropyScan(bytes: Uint8Array, start: number): number {
   let i = start;
   while (i + 1 < bytes.byteLength) {
@@ -40,7 +33,7 @@ function skipJpegEntropyScan(bytes: Uint8Array, start: number): number {
       i++;
       continue;
     }
-    const j = skipPaddingFf(bytes, i + 1);
+    const j = skipJpegPadding(bytes, i + 1);
     const m = bytes[j];
     if (m === undefined) return bytes.byteLength;
     if (m === 0x00 || (m >= 0xd0 && m <= 0xd7)) {
@@ -53,7 +46,7 @@ function skipJpegEntropyScan(bytes: Uint8Array, start: number): number {
 }
 
 function advanceJpegMarker(bytes: Uint8Array, mOff: number, marker: number): number {
-  if (isStandaloneMarker(marker)) return mOff + 1;
+  if (isStandaloneJpegMarker(marker)) return mOff + 1;
   if (mOff + 3 > bytes.byteLength) return -1;
   const segLen = readU16Be(bytes, mOff + 1);
   if (segLen < 2) return -1;
@@ -69,7 +62,7 @@ function findJpegEnd(bytes: Uint8Array, start: number): number {
       off++;
       continue;
     }
-    const mOff = skipPaddingFf(bytes, off + 1);
+    const mOff = skipJpegPadding(bytes, off + 1);
     const marker = bytes[mOff];
     if (marker === undefined) return -1;
     if (marker === 0xd9) return mOff + 1;
@@ -132,17 +125,9 @@ function recordAppSegment(marker: number, body: Uint8Array, out: JpegMetadataSeg
 function collectJpegMetadataSegments(jpeg: Uint8Array): JpegMetadataSegments {
   const out: JpegMetadataSegments = { xmpTexts: [], iso21496Payloads: [], exifOrientation: null };
   const decoder = new TextDecoder("utf-8", { fatal: false });
-  let off = 2;
-  for (let i = 0; i < MAX_JPEG_SEGMENTS && off + 4 <= jpeg.byteLength; i++) {
-    off = skipPaddingFf(jpeg, off);
-    const marker = jpeg[off++];
-    if (marker === undefined || marker === 0xda || marker === 0xd9) break;
-    if (isStandaloneMarker(marker)) continue;
-    const segLen = readU16Be(jpeg, off);
-    if (segLen < 2) break;
-    recordAppSegment(marker, jpeg.subarray(off + 2, Math.min(jpeg.byteLength, off + segLen)), out, decoder);
-    off += segLen;
-  }
+  scanJpegHeaderSegments(jpeg, MAX_JPEG_SEGMENTS, (marker, start, end) => {
+    recordAppSegment(marker, jpeg.subarray(start, end), out, decoder);
+  });
   return out;
 }
 

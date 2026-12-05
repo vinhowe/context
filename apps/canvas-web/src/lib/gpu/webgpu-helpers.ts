@@ -1,22 +1,31 @@
 import type { PassTimestampWrites } from "./gpu-pass-profiler.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_INK, type FrameView } from "./types.ts";
-import type {
-  GpuBufferLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPassLike,
-  GpuPipelineLike,
-  GpuTextureLike,
+import {
+  type GpuBufferLike,
+  type GpuCommandEncoderLike,
+  type GpuDeviceLike,
+  type GpuPassLike,
+  type GpuPipelineLike,
+  type GpuTextureLike,
+  TEX_USAGE_COPY_DST,
+  TEX_USAGE_COPY_SRC,
+  TEX_USAGE_RENDER_TARGET,
+  TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_MAP_READ,
+  USAGE_STORAGE,
+  USAGE_UNIFORM,
 } from "./webgpu-types.ts";
 
-export const USAGE_MAP_READ = 0x0001;
-export const USAGE_UNIFORM = 0x0040;
-const USAGE_STORAGE = 0x0080;
-export const USAGE_COPY_DST = 0x0008;
-export const TEX_USAGE_COPY_SRC = 0x0001;
-export const TEX_USAGE_COPY_DST = 0x0002;
-export const TEX_USAGE_SAMPLED = 0x0004;
-export const TEX_USAGE_RENDER_TARGET = 0x0010;
+export {
+  TEX_USAGE_COPY_DST,
+  TEX_USAGE_COPY_SRC,
+  TEX_USAGE_RENDER_TARGET,
+  TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_MAP_READ,
+  USAGE_UNIFORM,
+};
 
 const STRAIGHT_BLEND = {
   color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },

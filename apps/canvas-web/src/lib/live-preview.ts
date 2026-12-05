@@ -176,7 +176,7 @@ export function reconfigureVimMode(view: EditorView, enabled: boolean): void {
   });
 }
 
-function isInVimSubMode(view: EditorView): boolean {
+export function isInVimSubMode(view: EditorView): boolean {
   const v = getCM(view)?.state.vim;
   if (!v) return false;
   return (
@@ -184,7 +184,8 @@ function isInVimSubMode(view: EditorView): boolean {
     v.visualMode ||
     v.exMode === true ||
     Boolean(v.inputState.operator) ||
-    v.inputState.prefixRepeat.length > 0
+    v.inputState.prefixRepeat.length > 0 ||
+    v.inputState.keyBuffer.length > 0
   );
 }
 

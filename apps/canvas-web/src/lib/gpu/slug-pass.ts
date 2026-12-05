@@ -1,9 +1,15 @@
 import { GLYPH_FLOATS_PER_INSTANCE, SLUG_WGSL } from "./slug-shader.ts";
 import type { FrameView } from "./types.ts";
-import { createPipeline, USAGE_COPY_DST } from "./webgpu-helpers.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike } from "./webgpu-types.ts";
+import { createPipeline } from "./webgpu-helpers.ts";
+import {
+  type GpuBufferLike,
+  type GpuDeviceLike,
+  type GpuPassLike,
+  type GpuPipelineLike,
+  USAGE_COPY_DST,
+  USAGE_STORAGE,
+} from "./webgpu-types.ts";
 
-const USAGE_STORAGE = 0x0080;
 const INITIAL_BUFFER_BYTES = 4096;
 
 class AppendOnlyStorageBuffer {

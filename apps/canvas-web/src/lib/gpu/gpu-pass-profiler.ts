@@ -1,15 +1,20 @@
 import { type CorePipelines, createCorePipelines } from "./webgpu-pipelines.ts";
-import type { GpuBufferLike, GpuCommandEncoderLike, GpuDeviceLike, GpuQuerySetLike } from "./webgpu-types.ts";
+import {
+  type GpuBufferLike,
+  type GpuCommandEncoderLike,
+  type GpuDeviceLike,
+  type GpuQuerySetLike,
+  USAGE_COPY_DST,
+  USAGE_COPY_SRC,
+  USAGE_MAP_READ,
+  USAGE_QUERY_RESOLVE,
+} from "./webgpu-types.ts";
 
 export { type CorePipelines, createCorePipelines };
 
 const MAX_PASS_PAIRS = 16;
 const MAX_QUERIES = MAX_PASS_PAIRS * 2;
 const QUERY_BYTES = MAX_QUERIES * 8;
-const USAGE_MAP_READ = 0x0001;
-const USAGE_COPY_SRC = 0x0004;
-const USAGE_COPY_DST = 0x0008;
-const USAGE_QUERY_RESOLVE = 0x0200;
 const SPLIT_SUMMARY_TTL_MS = 30_000;
 const MAX_VALID_PASS_MS = 5000;
 const SLOW_RENDER_PHASE_MIN_MS = 8;

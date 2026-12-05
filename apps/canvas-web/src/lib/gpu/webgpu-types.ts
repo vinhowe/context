@@ -1,3 +1,16 @@
+// Standard WebGPU GPUBufferUsage & GPUTextureUsage bitflags
+export const USAGE_MAP_READ = 0x0001;
+export const USAGE_COPY_SRC = 0x0004;
+export const USAGE_COPY_DST = 0x0008;
+export const USAGE_INDEX = 0x0010;
+export const USAGE_UNIFORM = 0x0040;
+export const USAGE_STORAGE = 0x0080;
+export const USAGE_QUERY_RESOLVE = 0x0200;
+export const TEX_USAGE_COPY_SRC = 0x0001;
+export const TEX_USAGE_COPY_DST = 0x0002;
+export const TEX_USAGE_SAMPLED = 0x0004;
+export const TEX_USAGE_RENDER_TARGET = 0x0010;
+
 export interface GpuRuntime {
   requestAdapter: () => Promise<GpuAdapterLike | null>;
   getPreferredCanvasFormat: () => string;
@@ -63,6 +76,7 @@ export interface GpuDeviceLike {
     format: string;
     usage: number;
     mipLevelCount?: number | undefined;
+    sampleCount?: number | undefined;
   }) => GpuTextureLike;
   createSampler: (desc: {
     magFilter: string;
@@ -85,7 +99,9 @@ export interface GpuPassLike {
   setPipeline: (pipeline: GpuPipelineLike) => void;
   setBindGroup: (index: number, group: unknown) => void;
   setScissorRect?: (x: number, y: number, w: number, h: number) => void;
+  setIndexBuffer?: (buffer: GpuBufferLike, format: "uint16" | "uint32") => void;
   draw: (vertexCount: number, instanceCount?: number, firstVertex?: number, firstInstance?: number) => void;
+  drawIndexed?: (...args: [number, number?, number?, number?, number?]) => void;
   end: () => void;
 }
 

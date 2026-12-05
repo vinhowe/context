@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
-  import { inlineTitleEditor } from "#lib/inline-vim-input";
+  import InlineTitleInput from "#lib/components/InlineTitleInput.svelte";
   import { isLiveAppFrameWidget, parseLiveFrameState } from "#lib/live-frames";
   import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleWidget } from "#lib/wasm/widget-types";
@@ -59,23 +59,16 @@
 
   const titleMeta = $derived(editingWidget ? resolveTitleMeta(editingWidget) : null);
 
-  function commitValue(widget: VisibleWidget, value: string): void {
-    const meta = resolveTitleMeta(widget);
+  function handleCommit(value: string): void {
+    const current = editingWidget;
+    if (!current) return;
+    const meta = resolveTitleMeta(current);
     const trimmed = value.trim();
     if (!meta.hasCustomTitle && trimmed === meta.initialTitle) {
       onCancelEdit();
       return;
     }
-    onCommitTitle(widget.node_id, trimmed);
-  }
-
-  function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
-    const current = editingWidget;
-    if (!current) return;
-    const mountedId = e.currentTarget.parentElement?.getAttribute("data-widget-title-id");
-    if (mountedId === current.node_id) {
-      commitValue(current, e.currentTarget.value);
-    }
+    onCommitTitle(current.node_id, trimmed);
   }
 </script>
 
@@ -89,20 +82,16 @@
         style:transform="translate3d({editingWidget.screen_x}px, {editingWidget.screen_y - 28}px, 0)"
         style:height="24px"
       >
-        <input
-          data-widget-title-input
-          type="text"
+        <InlineTitleInput
+          data-widget-title-input=""
           placeholder={titleMeta.defaultLabel}
-          use:inlineTitleEditor={{
-            initialValue: titleMeta.initialTitle,
-            vimMode,
-            onCommit: (next) => commitValue(editingWidget, next),
-            onCancel: onCancelEdit,
-            onVimSubModeChange,
-          }}
+          initialValue={titleMeta.initialTitle}
+          {vimMode}
+          {onVimSubModeChange}
+          onCommit={handleCommit}
+          onCancel={onCancelEdit}
           class="pointer-events-auto h-full min-w-28 rounded-control border border-foreground bg-surface px-2 font-sans text-2xs font-medium text-foreground shadow-sm outline-none [field-sizing:content]"
-          style:max-width="{maxWidthPx}px"
-          onblur={handleBlur}
+          style="max-width: {maxWidthPx}px"
         />
       </div>
     {/key}
