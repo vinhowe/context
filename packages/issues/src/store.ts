@@ -39,19 +39,23 @@ export function cleanGitEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.Proce
   return env;
 }
 
-/** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
-export function resolveGitCommonDir(cwd = process.cwd()): string | null {
+function tryGit(cwd: string, args: readonly string[]): string | null {
   try {
-    const out = execFileSync("git", ["rev-parse", "--git-common-dir"], {
+    return execFileSync("git", args, {
       cwd,
       env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    return out ? resolve(cwd, out) : null;
   } catch {
     return null;
   }
+}
+
+/** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
+export function resolveGitCommonDir(cwd = process.cwd()): string | null {
+  const out = tryGit(cwd, ["rev-parse", "--git-common-dir"]);
+  return out ? resolve(cwd, out) : null;
 }
 
 /** Resolve the universal issues directory: `CONTEXT_ISSUES_DIR`, else `<git-common-dir>/issues`. */
@@ -64,51 +68,24 @@ export function resolveIssuesDir(cwd = process.cwd(), env = process.env): string
 
 /** Current git branch name for `cwd`, or undefined if detached / outside git. */
 export function currentGitBranch(cwd = process.cwd()): string | undefined {
-  try {
-    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return branch && branch !== "HEAD" ? branch : undefined;
-  } catch {
-    return undefined;
-  }
+  const branch = tryGit(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  return branch && branch !== "HEAD" ? branch : undefined;
 }
 
 const HEX_COMMIT = /^[0-9a-f]{7,40}$/i;
 
 /** Current HEAD full commit SHA for `cwd`, or undefined outside git. */
 export function currentGitCommit(cwd = process.cwd()): string | undefined {
-  try {
-    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return HEX_COMMIT.test(sha) ? sha : undefined;
-  } catch {
-    return undefined;
-  }
+  const sha = tryGit(cwd, ["rev-parse", "HEAD"]);
+  return sha && HEX_COMMIT.test(sha) ? sha : undefined;
 }
 
 /** Resolve symbolic git refs (e.g. `HEAD`, `HEAD~1`) to a full SHA; preserve explicit hex SHAs verbatim. */
 export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
   const clean = ref.trim();
   if (!clean || HEX_COMMIT.test(clean)) return clean;
-  try {
-    const sha = execFileSync("git", ["rev-parse", "--verify", `${clean}^{commit}`], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return HEX_COMMIT.test(sha) ? sha : clean;
-  } catch {
-    return clean;
-  }
+  const sha = tryGit(cwd, ["rev-parse", "--verify", `${clean}^{commit}`]);
+  return sha && HEX_COMMIT.test(sha) ? sha : clean;
 }
 
 /**
@@ -116,26 +93,8 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
  * Returns `null` outside git or when `refs/heads/main` does not exist so non-git fixtures stay unaffected.
  */
 export function isGitCommitOnMain(commit: string, cwd = process.cwd()): boolean | null {
-  const env = cleanGitEnv();
-  try {
-    execFileSync("git", ["rev-parse", "--verify", "refs/heads/main^{commit}"], {
-      cwd,
-      env,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
-  } catch {
-    return null;
-  }
-  try {
-    execFileSync("git", ["merge-base", "--is-ancestor", commit, "refs/heads/main"], {
-      cwd,
-      env,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  if (tryGit(cwd, ["rev-parse", "--verify", "refs/heads/main^{commit}"]) === null) return null;
+  return tryGit(cwd, ["merge-base", "--is-ancestor", commit, "refs/heads/main"]) !== null;
 }
 
 /** Append-only JSONL issue operation log, shared across worktrees and served by context-hub. */

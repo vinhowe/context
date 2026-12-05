@@ -157,15 +157,6 @@ async function applyExistingPrompt(
   }
 }
 
-async function collectSubmitAttachments(payload: IssuePromptSubmitPayload): Promise<IssueAttachment[]> {
-  const list: IssueAttachment[] = [...(payload.attachments ?? [])];
-  if (payload.image) {
-    const uploaded = await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext);
-    if (uploaded) list.push(uploaded);
-  }
-  return dedupAttachments(list);
-}
-
 async function createNewIssue(
   payload: IssuePromptSubmitPayload,
   attachments: readonly IssueAttachment[],
@@ -190,7 +181,7 @@ export async function submitIssuePrompt(
   payload: IssuePromptSubmitPayload,
   onCreated: (id: string) => void,
 ): Promise<void> {
-  const attachments = await collectSubmitAttachments(payload);
+  const attachments = dedupAttachments([...(payload.attachments ?? [])]);
   if (mode.kind === "new") {
     await createNewIssue(payload, attachments, onCreated);
     return;

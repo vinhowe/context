@@ -197,19 +197,21 @@ export async function runProviderSearch(
 export interface HighlightRun {
   readonly text: string;
   readonly hit: boolean;
+  readonly draft?: boolean;
 }
 
-/** Split `text` into contiguous matched/unmatched runs for fuzzy-highlight rendering. */
-export function highlightRuns(text: string, positions: readonly number[]): HighlightRun[] {
-  if (positions.length === 0) return [{ text, hit: false }];
+/** Split `text` into contiguous matched/unmatched (and optional draft-copy) runs for fuzzy-highlight rendering. */
+export function highlightRuns(text: string, positions: readonly number[], draft?: readonly boolean[]): HighlightRun[] {
+  if (positions.length === 0 && !draft) return [{ text, hit: false }];
   const marked = new Set(positions);
-  const out: { text: string; hit: boolean }[] = [];
+  const out: { text: string; hit: boolean; draft?: boolean }[] = [];
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
     const hit = marked.has(i);
+    const isDraft = draft ? (draft[i] ?? false) : undefined;
     const last = out.at(-1);
-    if (last?.hit === hit) last.text += ch;
-    else out.push({ text: ch, hit });
+    if (last?.hit === hit && last.draft === isDraft) last.text += ch;
+    else out.push(isDraft === undefined ? { text: ch, hit } : { text: ch, hit, draft: isDraft });
   }
   return out;
 }

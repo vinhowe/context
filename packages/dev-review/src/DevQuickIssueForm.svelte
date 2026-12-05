@@ -9,6 +9,7 @@
   import ShotPreview from "./ShotPreview.svelte";
   import ShotStrip from "./ShotStrip.svelte";
   import { cycleContainerTab, readPastedImages } from "./transport.ts";
+  import { DEV_BTN } from "./ui-classes.ts";
 
   let saving = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
@@ -165,22 +166,21 @@
     {#if devFeedback.canCapture}
       <button
         type="button"
-        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        class={DEV_BTN.sm}
         data-add-shot-btn="true"
         title={quickDraft.count > 0 ? "Capture and attach another screenshot" : "Capture a screenshot of this window"}
         onclick={() => void addWindowShot()}
       >
-        {#if quickDraft.count > 0}
-          <Icon name="plus" size={12} strokeWidth={2.2} />
-          <span>Add shot</span>
-        {:else}
-          <Icon name="camera" size={12} />
-          <span>Shot</span>
-        {/if}
+        <Icon
+          name={quickDraft.count > 0 ? "plus" : "camera"}
+          size={12}
+          strokeWidth={quickDraft.count > 0 ? 2.2 : 1.75}
+        />
+        <span>{quickDraft.count > 0 ? "Add shot" : "Shot"}</span>
       </button>
       <button
         type="button"
-        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        class={DEV_BTN.sm}
         data-add-region-btn="true"
         title="Drag a region on the page to attach a highlighted screenshot"
         onclick={addRegionShot}
@@ -191,7 +191,7 @@
     {:else}
       <button
         type="button"
-        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        class={DEV_BTN.sm}
         data-add-shot-btn="true"
         title="Attach image files (or paste with ⌘V)"
         onclick={() => fileInputEl?.click()}
@@ -201,12 +201,7 @@
       </button>
     {/if}
     {#if devFeedback.canCaptureVideo}
-      <button
-        type="button"
-        class="inline-flex h-6 cursor-pointer items-center gap-1 whitespace-nowrap rounded-control border border-border bg-transparent px-1.5 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-        title="Record a short cropped video of an area"
-        onclick={addVideoShot}
-      >
+      <button type="button" class={DEV_BTN.sm} title="Record a short cropped video of an area" onclick={addVideoShot}>
         <Icon name="video" size={12} />
         <span>Video</span>
       </button>
@@ -215,18 +210,12 @@
     <button
       type="button"
       aria-pressed={quickDraft.later}
-      class="h-6 cursor-pointer whitespace-nowrap rounded-control border px-2 text-2xs {quickDraft.later
-        ? 'border-primary bg-primary font-semibold text-primary-foreground'
-        : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
+      class={DEV_BTN.smToggle(quickDraft.later)}
       onclick={() => (quickDraft.later = !quickDraft.later)}
     >
       Later
     </button>
-    <button
-      type="submit"
-      disabled={saving || !quickDraft.note.trim()}
-      class="h-6 cursor-pointer rounded-control bg-primary px-2.5 text-2xs font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-default disabled:opacity-40"
-    >
+    <button type="submit" disabled={saving || !quickDraft.note.trim()} class={DEV_BTN.smPrimary}>
       {quickDraft.later ? "Park" : "Add"}
     </button>
   </div>

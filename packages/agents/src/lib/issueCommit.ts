@@ -5,7 +5,7 @@
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
-import { findActiveAtQuery, stripLeadingAppPrefix, type ActiveAtQuery, type IssueAppId } from "./issueApps";
+import { stripLeadingAppPrefix, type ActiveAtQuery, type IssueAppId } from "./issueApps";
 import type { IssuePromptMode } from "./issues-helpers";
 
 export interface ParsedIssueCommit {
@@ -68,23 +68,6 @@ const commitTitleTheme = EditorView.baseTheme({
 
 /** CM6 extension that styles line 1 as the commit-style issue title. */
 export const commitTitleExtension: Extension = [commitTitlePlugin, commitTitleTheme];
-
-/** CM6 update listener that reports the active `@` autocomplete query at the primary cursor. */
-export function createAtMentionExtension(onQuery: (query: ActiveAtQuery | null) => void): Extension {
-  return EditorView.updateListener.of((update) => {
-    if (!update.docChanged && !update.selectionSet && !update.focusChanged) return;
-    if (!update.view.hasFocus) {
-      onQuery(null);
-      return;
-    }
-    const sel = update.state.selection.main;
-    if (!sel.empty) {
-      onQuery(null);
-      return;
-    }
-    onQuery(findActiveAtQuery(update.state.doc.toString(), sel.head));
-  });
-}
 
 export type MentionKeyAction = "next" | "prev" | "pick" | "dismiss" | "pass";
 
@@ -177,19 +160,4 @@ export function promptSubmitLabel(mode: IssuePromptMode, later: boolean): string
   if (mode.kind === "note") return "Add note";
   if (mode.kind === "edit") return "Save";
   return later ? "Park" : "Create";
-}
-
-/** Anchor coordinates for the `@` autocomplete popover inside `wrapEl`, clamped to stay in view. */
-export function mentionPopupCoords(
-  view: EditorView | undefined,
-  wrapEl: HTMLElement | undefined,
-  from: number,
-): { readonly left: number; readonly top: number } | null {
-  const coords = view?.coordsAtPos(from);
-  if (!coords || !wrapEl) return null;
-  const rect = wrapEl.getBoundingClientRect();
-  return {
-    left: Math.max(0, Math.min(Math.round(coords.left - rect.left), Math.max(0, rect.width - 220))),
-    top: Math.max(24, Math.round(coords.bottom - rect.top)),
-  };
 }

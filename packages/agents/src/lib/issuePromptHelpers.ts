@@ -156,20 +156,12 @@ export interface SubmitPromptContext {
   readonly stayOpen: boolean;
   readonly pending: readonly TrackedPendingAttachment[];
   readonly activeShot: ActiveShotState | null;
-  readonly legacyImage: {
-    readonly image: PromptImage;
-    readonly boxes: readonly NormBox[];
-    readonly shotMode: ShotMode;
-  } | null;
 }
 
 /** Finalize pending/annotated images and construct the submission payload. */
 export async function prepareSubmitPayload(ctx: SubmitPromptContext): Promise<IssuePromptSubmitPayload> {
   const commitMode = ctx.mode.kind === "new" || ctx.mode.kind === "edit";
   const finalized = await finalizePromptAttachments(ctx.raw, ctx.pending, ctx.activeShot);
-  const bakedLegacy = ctx.legacyImage
-    ? await renderAnnotatedShot(ctx.legacyImage.image, ctx.legacyImage.boxes, ctx.legacyImage.shotMode)
-    : undefined;
   const resolved = resolveIssueCommit(finalized.text, commitMode, ctx.app);
   const blockedBy =
     ctx.mode.kind === "new" && ctx.blockedBySelected && ctx.mode.blocker ? [ctx.mode.blocker.id] : undefined;
@@ -177,7 +169,6 @@ export async function prepareSubmitPayload(ctx: SubmitPromptContext): Promise<Is
     ...resolved,
     later: ctx.later,
     ...(blockedBy ? { blockedBy } : {}),
-    ...(bakedLegacy ? { image: bakedLegacy } : {}),
     ...(finalized.attachments.length > 0 ? { attachments: finalized.attachments } : {}),
     ...(ctx.stayOpen ? { keepOpen: true } : {}),
   };

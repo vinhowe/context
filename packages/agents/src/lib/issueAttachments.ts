@@ -3,8 +3,6 @@
  * URI parsing/resolution, caption sanitization, `![` autocomplete query detection, candidate ranking,
  * cursor insertion edits, and asset reference extraction/rewriting.
  */
-import type { Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
 import { issueAssetUrl as buildIssueAssetUrl } from "@context/issues/client";
 import type { Issue, IssueAttachment } from "@context/issues/core";
 
@@ -301,21 +299,4 @@ export function promptChipAttachments(
   const current = currentIssueId ? byId.get(currentIssueId) : undefined;
   if (current) collectIssueAttachments(current, "current", seen, out);
   return out;
-}
-
-/** CM6 update listener that reports the active `![` image citation query at the primary cursor. */
-export function createImageCiteExtension(onQuery: (query: ActiveImageCiteQuery | null) => void): Extension {
-  return EditorView.updateListener.of((update) => {
-    if (!update.docChanged && !update.selectionSet && !update.focusChanged) return;
-    if (!update.view.hasFocus) {
-      onQuery(null);
-      return;
-    }
-    const sel = update.state.selection.main;
-    if (!sel.empty) {
-      onQuery(null);
-      return;
-    }
-    onQuery(findActiveImageCiteQuery(update.state.doc.toString(), sel.head));
-  });
 }

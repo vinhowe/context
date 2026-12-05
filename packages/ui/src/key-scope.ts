@@ -15,7 +15,7 @@ export interface TargetLike {
 }
 
 const EDITOR_SELECTOR = ".cm-editor";
-const EDITING_TARGET_SELECTOR = `${EDITOR_SELECTOR}, input, textarea, select, [contenteditable="true"]`;
+const EDITING_TARGET_SELECTOR = `${EDITOR_SELECTOR}, input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]`;
 const KEY_SCOPE_SELECTOR = "[data-key-scope]";
 /** Targets where keys belong exclusively to a control, editor, dialog, overlay, or interactive widget. */
 const FOREIGN_TARGET_SELECTOR = `${EDITING_TARGET_SELECTOR}, [data-dev-overlay]:not([data-dev-pill]), [data-form-dialog], [data-modal-dialog], dialog[open], [data-widget-id], [role="application"]`;

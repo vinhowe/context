@@ -21,10 +21,9 @@ SUBJECT="$(git -C "$ROOT" log -1 --pretty=%s 2>/dev/null || echo 'staged update'
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 # Serialize concurrent sidebar deploys to photon across worktrees.
-# shellcheck source=scripts/lib/photon-lock.sh
-source "${ROOT}/scripts/lib/photon-lock.sh"
-trap 'photon_release_lock' EXIT INT TERM HUP
-photon_acquire_lock "sidebar" "redeploy-sidebar:${BRANCH:-detached}@${SHA}"
+if [ "${PHOTON_LOCK_HELD_sidebar:-0}" != "1" ]; then
+  exec node "${ROOT}/scripts/lib/photon-lock.ts" "sidebar" "redeploy-sidebar:${BRANCH:-detached}@${SHA}" -- bash "$0" "$@"
+fi
 
 # Guard against syncing a missing or mid-optimization truncated (0-byte) WASM binary.
 WASM_BIN="$ROOT/crates/canvas-wasm/pkg/canvas_wasm_bg.wasm"

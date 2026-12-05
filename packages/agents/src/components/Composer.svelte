@@ -7,15 +7,12 @@
 
 <script lang="ts">
   import type { EditorView } from "@codemirror/view";
-  import type { Issue } from "@context/issues/core";
   import { untrack } from "svelte";
 
   import { Button, Icon, Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
-  import type { TextEdit } from "../lib/issueAttachments";
-  import { mentionKeyAction } from "../lib/issueCommit";
-  import { IssueRefController } from "../lib/issueRefController.svelte";
+  import { attachPopupKeydown, createIssueRefPopup, dispatchTextEdit } from "../lib/editorPopup.svelte";
   import type { EditorControls } from "../keys/nav.svelte";
   import Editor from "./Editor.svelte";
   import IssueRefPicker from "./IssueRefPicker.svelte";
@@ -66,39 +63,16 @@
   const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
   const busy = $derived(sending.has(draftKey));
 
-  const issueRefs = new IssueRefController({
+  const issueRefs = createIssueRefPopup({
     getView: () => editorView,
     getWrap: () => editorWrapEl,
-    applyEdit: applyEditorEdit,
+    applyEdit: (edit) => {
+      if (editorView) dispatchTextEdit(editorView, edit, change);
+    },
     aboveDefault: true,
   });
 
-  function applyEditorEdit(edit: TextEdit): void {
-    if (!editorView) return;
-    editorView.dispatch({
-      changes: { from: edit.from, to: edit.to, insert: edit.insert },
-      selection: { anchor: edit.anchor },
-    });
-    change(editorView.state.doc.toString());
-    editorView.focus();
-  }
-
-  function handleRefKey(event: KeyboardEvent): void {
-    if (!issueRefs.isOpen) return;
-    const action = mentionKeyAction(event);
-    if (action === "pass") return;
-    event.preventDefault();
-    event.stopPropagation();
-    issueRefs.applyKey(action);
-  }
-
-  $effect(() => {
-    const wrap = editorWrapEl;
-    if (!wrap) return;
-    wrap.addEventListener("keydown", handleRefKey, true);
-    return () => wrap.removeEventListener("keydown", handleRefKey, true);
-  });
-
+  $effect(() => attachPopupKeydown(editorWrapEl, [issueRefs.popup]));
   $effect(() => issueRefs.syncLive());
 
   /** Resolves true once sent, which removes the sent text from the editor. */
@@ -145,14 +119,8 @@
         onSubmit={(text: string) => dispatchText(text, onSend)}
         onAlternateSubmit={alternate ? (text: string) => dispatchText(text, alternate.onSend) : undefined}
       />
-      {#if issueRefs.active}
-        <IssueRefPicker
-          candidates={issueRefs.candidates}
-          index={issueRefs.index}
-          position={issueRefs.position}
-          onHover={(next: number) => (issueRefs.index = next)}
-          onSelect={(issue: Issue) => issueRefs.pick(issue)}
-        />
+      {#if issueRefs.popup.isOpen}
+        <IssueRefPicker popup={issueRefs.popup} />
       {/if}
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2">

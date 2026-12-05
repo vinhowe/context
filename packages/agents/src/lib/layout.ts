@@ -2,6 +2,7 @@
  * Pure helpers for Agents responsive breakpoints, sidebar collapse persistence, global
  * toggle shortcut detection, and focus handoff when the sidebar hides.
  */
+import { defaultLocalStorage, readStorage, writeStorage, type StorageLike } from "@context/ui/storage";
 import type { Region } from "../keys/keymap";
 
 export const SIDEBAR_COLLAPSED_KEY = "agents.sidebar.collapsed";
@@ -12,20 +13,12 @@ export const SIDEBAR_DRAWER_BREAKPOINT = 860;
 /** Below this main-pane width (px), Issues switches from 2-pane split to single-pane master-detail. */
 export const ISSUES_SPLIT_BREAKPOINT = 760;
 
-export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+export type { StorageLike };
 
 export type SidebarKeyInput = Pick<
   KeyboardEvent,
   "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing"
 >;
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** True when a measured container width is narrower than the docked-sidebar threshold. */
 export function isNarrowContainer(width: number): boolean {
@@ -38,24 +31,14 @@ export function isCompactIssuesPane(width: number): boolean {
 }
 
 /** Read the persisted desktop sidebar collapsed preference (default: open). */
-export function loadSidebarCollapsed(storage: StorageLike | null = defaultStorage()): boolean {
-  if (!storage) return false;
-  try {
-    const raw = storage.getItem(SIDEBAR_COLLAPSED_KEY);
-    return raw === "1" || raw === "true";
-  } catch {
-    return false;
-  }
+export function loadSidebarCollapsed(storage: StorageLike | null = defaultLocalStorage()): boolean {
+  const raw = readStorage(SIDEBAR_COLLAPSED_KEY, storage);
+  return raw === "1" || raw === "true";
 }
 
 /** Persist the desktop sidebar collapsed preference. */
-export function saveSidebarCollapsed(collapsed: boolean, storage: StorageLike | null = defaultStorage()): void {
-  if (!storage) return;
-  try {
-    storage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Storage may be unavailable in restricted contexts.
-  }
+export function saveSidebarCollapsed(collapsed: boolean, storage: StorageLike | null = defaultLocalStorage()): void {
+  writeStorage(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0", storage);
 }
 
 /** Matches Cmd+S (macOS) or Ctrl+S (Linux/Windows/non-chorded), ignoring IME and other modifiers (Arc style). */

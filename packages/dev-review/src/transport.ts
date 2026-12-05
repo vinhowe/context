@@ -103,13 +103,29 @@ export interface ReviewTransport {
   openTracker?(issueId?: string): void;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
     parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
   }
   return btoa(parts.join(""));
+}
+
+export function base64ToBytes(encoded: string): Uint8Array | null {
+  try {
+    const bin = atob(encoded);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export async function readImageFile(file: File): Promise<ReviewImageInput> {
+  const ext = file.type.startsWith("image/") ? mimeToAssetExt(file.type) : "png";
+  return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
 }
 
 /** Keep Tab / Shift+Tab cycling inside a popover or dialog container. */
@@ -136,8 +152,7 @@ export async function readPastedImages(event: ClipboardEvent): Promise<ReviewIma
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
-    const ext = mimeToAssetExt(item.type);
-    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
+    out.push(await readImageFile(file));
   }
   return out;
 }
