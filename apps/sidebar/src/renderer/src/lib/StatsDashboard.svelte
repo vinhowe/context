@@ -19,6 +19,7 @@
   } from "$shared/stats";
   import { copyPlain } from "./copy";
   import StatTile from "./StatTile.svelte";
+  import StatTooltipBody from "./StatTooltipBody.svelte";
   import StatsHostsEditor from "./StatsHostsEditor.svelte";
   import StatsWarnEditor from "./StatsWarnEditor.svelte";
   import { statsStore } from "./stats.svelte";
@@ -47,22 +48,14 @@
     return formatGb(disk.availGb);
   }
 
-  function diskTitle(disk: DiskMachine): string {
-    return disk.mount === "/" ? disk.label : `${disk.host} ${disk.mount}`;
+  function diskAriaLabel(disk: DiskMachine): string {
+    const place = disk.mount === "/" ? disk.label : `${disk.host} ${disk.mount}`;
+    if (disk.status === "offline") return `${place}, ${disk.error ?? copyPlain("sidebar.stats.offline")}`;
+    return `${place}, ${formatGb(disk.availGb)} free of ${formatGb(disk.totalGb)}, ${Math.round(disk.usedPct)}%`;
   }
 
-  function diskDetail(disk: DiskMachine): string {
-    const rule = ruleForMachine(statsStore.config, disk.id);
-    if (disk.status === "offline") return disk.error ?? copyPlain("sidebar.stats.offline");
-    return `${formatGb(disk.availGb)} free of ${formatGb(disk.totalGb)}, ${Math.round(disk.usedPct)}% (warn ${formatWarnRule(rule)})`;
-  }
-
-  function slocDetail(sloc: SlocReport): string {
-    const top = sloc.languages
-      .slice(0, 3)
-      .map((l) => `${l.name} ${formatSloc(l.lines)}`)
-      .join(", ");
-    return top ? `${formatSloc(sloc.total)} lines (${top})` : `${formatSloc(sloc.total)} lines`;
+  function slocAriaLabel(sloc: SlocReport): string {
+    return `${sloc.repo}, ${formatSloc(sloc.total)} lines across ${sloc.files} files`;
   }
 
   function sparkValues(disk: DiskMachine): number[] {
@@ -108,8 +101,7 @@
           <StatTile
             label={disk.label}
             value={diskValue(disk)}
-            tooltipTitle={diskTitle(disk)}
-            tooltipDetail={diskDetail(disk)}
+            ariaLabel={diskAriaLabel(disk)}
             values={vals}
             min={range.min}
             max={range.max}
@@ -118,7 +110,11 @@
             compact={!statsStore.expanded}
             active={statsStore.editingTarget === disk.id}
             onclick={() => editMachine(disk.id)}
-          />
+          >
+            {#snippet tooltipBody()}
+              <StatTooltipBody {disk} config={statsStore.config} />
+            {/snippet}
+          </StatTile>
         {/each}
 
         {#if statsStore.sloc?.status === "ok"}
@@ -126,12 +122,15 @@
           <StatTile
             label={copyPlain("sidebar.stats.sloc_label")}
             value={formatSloc(sloc.total)}
-            tooltipTitle="{sloc.repo} {copyPlain('sidebar.stats.sloc_label')}"
-            tooltipDetail={slocDetail(sloc)}
+            ariaLabel={slocAriaLabel(sloc)}
             values={slocValues}
             compact={!statsStore.expanded}
             interactive={false}
-          />
+          >
+            {#snippet tooltipBody()}
+              <StatTooltipBody {sloc} />
+            {/snippet}
+          </StatTile>
         {/if}
       </div>
 

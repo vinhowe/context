@@ -1,15 +1,16 @@
 <script lang="ts">
   // Single orthogonal micro-sparkline tile inside the bottom stats pod: shared by local disk,
-  // remote SSH disks, and the repo SLOC metric. Supports ultra-compact value-only mode (name on
-  // tooltip hover) and expanded labeled mode.
+  // remote SSH disks, and the repo SLOC metric. Supports ultra-compact value-only mode (rich
+  // breakdown on tooltip hover) and expanded labeled mode.
+  import type { Snippet } from "svelte";
   import { Tooltip } from "@context/ui";
   import Sparkline from "./Sparkline.svelte";
 
   interface Props {
     label: string;
     value: string;
-    tooltipTitle: string;
-    tooltipDetail: string;
+    ariaLabel: string;
+    tooltipBody: Snippet;
     values: readonly number[];
     min?: number;
     max?: number;
@@ -24,8 +25,8 @@
   const {
     label,
     value,
-    tooltipTitle,
-    tooltipDetail,
+    ariaLabel,
+    tooltipBody,
     values,
     min,
     max,
@@ -36,8 +37,6 @@
     interactive = true,
     onclick,
   }: Props = $props();
-
-  const ariaLabel = $derived(`${tooltipTitle}, ${tooltipDetail}`);
 
   const surfaceClass = $derived(
     active
@@ -62,11 +61,10 @@
   side="top"
   align="center"
   class="block min-w-0"
-  tooltipClass="flex-col items-start gap-0.5 py-1.5 px-2.5 max-w-56 whitespace-normal leading-snug"
+  tooltipClass="w-52 max-w-[calc(100vw-20px)] flex-col items-stretch p-2.5 whitespace-normal leading-snug"
 >
   {#snippet content()}
-    <span class="font-medium">{tooltipTitle}</span>
-    <span class="text-2xs font-normal opacity-80 tabular-nums">{tooltipDetail}</span>
+    {@render tooltipBody()}
   {/snippet}
   <button
     type="button"

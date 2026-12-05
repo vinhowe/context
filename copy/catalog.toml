@@ -2746,6 +2746,10 @@ template = "Add remote mountpoint"
 status = "approved"
 template = "Remove mountpoint"
 
+[entries."sidebar.stats.free"]
+status = "approved"
+template = "{amount} free"
+
 [entries."agents.switcher.title"]
 status = "approved"
 template = "Quick switch"
