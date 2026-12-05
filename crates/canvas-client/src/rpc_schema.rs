@@ -1,19 +1,137 @@
 //! Tagged serde request schema for cold stateful `CanvasClientCore::call_json` RPC calls.
 
+use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
+use canvas_math::{Oklch, Vec2};
+use canvas_schema::{
+    ClientKind, ConnectorCap, EraserMode, NodeId, TextAlign, TextFont, TextSizing,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(crate) enum ModeArg {
-    Str(String),
+pub(crate) enum EnumOrFallback<T> {
+    Known(T),
+    Other(String),
+}
+
+impl<T: Default> EnumOrFallback<T> {
+    pub(crate) fn into_or_default(self) -> T {
+        match self {
+            Self::Known(v) => v,
+            Self::Other(_) => T::default(),
+        }
+    }
+}
+
+impl EnumOrFallback<ClientKind> {
+    pub(crate) fn resolve(self) -> ClientKind {
+        match self {
+            Self::Known(k) => k,
+            Self::Other(s) => ClientKind::parse(&s),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum ModeOrCode<T> {
+    Known(T),
     Code(u8),
+    Other(String),
+}
+
+impl<T> ModeOrCode<T> {
+    pub(crate) fn resolve(self, from_u8: fn(u8) -> T, fallback: fn(&str) -> T) -> T {
+        match self {
+            Self::Known(v) => v,
+            Self::Code(u) => from_u8(u),
+            Self::Other(s) => fallback(&s),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct OklchArgs {
+    pub(crate) l: Option<f32>,
+    pub(crate) c: Option<f32>,
+    pub(crate) h: Option<f32>,
+}
+
+impl OklchArgs {
+    pub(crate) fn sanitize(self, a: f32) -> Option<Oklch> {
+        crate::sanitize_oklch(
+            self.l.unwrap_or(f32::NAN),
+            self.c.unwrap_or(f32::NAN),
+            self.h.unwrap_or(f32::NAN),
+            a,
+        )
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ViewportArgs {
+    pub(crate) viewport_w: Option<f64>,
+    pub(crate) viewport_h: Option<f64>,
+}
+
+impl ViewportArgs {
+    pub(crate) fn vec2(self) -> Vec2 {
+        Vec2::new(
+            self.viewport_w.unwrap_or(f64::NAN),
+            self.viewport_h.unwrap_or(f64::NAN),
+        )
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ScreenPosArgs {
+    pub(crate) screen_x: Option<f64>,
+    pub(crate) screen_y: Option<f64>,
+}
+
+impl ScreenPosArgs {
+    pub(crate) fn vec2(self) -> Vec2 {
+        Vec2::new(
+            self.screen_x.unwrap_or(f64::NAN),
+            self.screen_y.unwrap_or(f64::NAN),
+        )
+    }
+}
+
+#[derive(Deserialize)]
+pub(crate) struct OcrItemPayload {
+    node_id: String,
+    ocr_text: String,
+    #[serde(default)]
+    confidence: Option<f32>,
+    #[serde(default)]
+    lang: Option<String>,
+    #[serde(default)]
+    updated_at_ms: Option<i64>,
+}
+
+impl OcrItemPayload {
+    pub(crate) fn into_entry(self) -> Option<(NodeId, InkOcrResult)> {
+        if self.node_id.is_empty() {
+            return None;
+        }
+        Some((
+            NodeId(self.node_id),
+            InkOcrResult {
+                ocr_text: self.ocr_text,
+                confidence: self.confidence.unwrap_or(1.0),
+                lang: self.lang,
+                updated_at_ms: self.updated_at_ms.unwrap_or(0),
+            },
+        ))
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub(crate) enum ClientCall {
     SetToolMode {
-        mode: ModeArg,
+        mode: ModeOrCode<ToolMode>,
     },
     ToolMode,
     SetPrimaryInputCoarse {
@@ -36,16 +154,12 @@ pub(crate) enum ClientCall {
         radius: Option<f32>,
     },
     SetEraserMode {
-        mode: ModeArg,
+        mode: ModeOrCode<EraserMode>,
     },
     SelectColor {
         index: usize,
     },
-    AddColorOklch {
-        l: Option<f32>,
-        c: Option<f32>,
-        h: Option<f32>,
-    },
+    AddColorOklch(OklchArgs),
     ApplyToolPrefs {
         prefs_json: String,
     },
@@ -56,8 +170,8 @@ pub(crate) enum ClientCall {
     },
     IsReadOnly,
     CreateCardCentered {
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
+        #[serde(flatten)]
+        vp: ViewportArgs,
         #[serde(default)]
         label: String,
     },
@@ -75,14 +189,14 @@ pub(crate) enum ClientCall {
     },
     RunAction {
         action_id: String,
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
+        #[serde(flatten)]
+        vp: ViewportArgs,
     },
     RunActionWithSource {
         action_id: String,
-        source: ModeArg,
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
+        source: ModeOrCode<InvocationSource>,
+        #[serde(flatten)]
+        vp: ViewportArgs,
     },
     HandleKeyDown {
         key: String,
@@ -96,18 +210,12 @@ pub(crate) enum ClientCall {
         code: String,
         now_ms: Option<f64>,
     },
-    HitTestSelectionHandle {
-        screen_x: Option<f64>,
-        screen_y: Option<f64>,
-    },
-    ResolveDoubleClickAt {
-        screen_x: Option<f64>,
-        screen_y: Option<f64>,
-    },
+    HitTestSelectionHandle(ScreenPosArgs),
+    ResolveDoubleClickAt(ScreenPosArgs),
     SetClientIdentity {
         client_id: String,
         display_name: String,
-        client_kind: String,
+        client_kind: EnumOrFallback<ClientKind>,
     },
     SyncConnected,
     SyncDisconnected,
@@ -131,13 +239,13 @@ pub(crate) enum ClientCall {
     },
     SelectionOverlay,
     SetSelectionFont {
-        font: String,
+        font: EnumOrFallback<TextFont>,
     },
     SetSelectionAlign {
-        align: String,
+        align: EnumOrFallback<TextAlign>,
     },
     SetSelectedTextSizing {
-        sizing: String,
+        sizing: EnumOrFallback<TextSizing>,
     },
     SetSelectedTextSize {
         size_px: Option<f64>,
@@ -145,18 +253,11 @@ pub(crate) enum ClientCall {
     AdjustSelectionFontSize {
         delta_px: Option<f64>,
     },
-    SetSelectionInkColor {
-        l: Option<f32>,
-        c: Option<f32>,
-        h: Option<f32>,
-    },
+    SetSelectionInkColor(OklchArgs),
     AdjustSelectionInkWidth {
         delta: Option<f32>,
     },
-    VisibleSections {
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
-    },
+    VisibleSections(ViewportArgs),
     SetSectionTitle {
         node_id: String,
         title: String,
@@ -164,27 +265,16 @@ pub(crate) enum ClientCall {
     SetEditingSection {
         node_id: Option<String>,
     },
-    SetSelectionSectionFill {
-        l: Option<f32>,
-        c: Option<f32>,
-        h: Option<f32>,
-    },
-    SetSelectionConnectorColor {
-        l: Option<f32>,
-        c: Option<f32>,
-        h: Option<f32>,
-    },
+    SetSelectionSectionFill(OklchArgs),
+    SetSelectionConnectorColor(OklchArgs),
     AdjustSelectionConnectorWidth {
         delta: Option<f32>,
     },
     SetSelectionConnectorCaps {
-        start_cap: String,
-        end_cap: String,
+        start_cap: EnumOrFallback<ConnectorCap>,
+        end_cap: EnumOrFallback<ConnectorCap>,
     },
-    VisibleConnectors {
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
-    },
+    VisibleConnectors(ViewportArgs),
     SetConnectorLabel {
         node_id: String,
         label: String,
@@ -193,8 +283,8 @@ pub(crate) enum ClientCall {
         node_id: Option<String>,
     },
     PrepareContextMenuAt {
-        screen_x: Option<f64>,
-        screen_y: Option<f64>,
+        #[serde(flatten)]
+        pos: ScreenPosArgs,
         is_apple: bool,
     },
     SetHtmlInCanvasEnabled {
@@ -212,10 +302,7 @@ pub(crate) enum ClientCall {
     InspectViewport,
     SemanticTree,
     ExportFlightTrace,
-    VisibleWidgets {
-        viewport_w: Option<f64>,
-        viewport_h: Option<f64>,
-    },
+    VisibleWidgets(ViewportArgs),
     WidgetHtml {
         node_id: String,
     },

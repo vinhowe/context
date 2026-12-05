@@ -387,19 +387,3 @@ pub fn compute_live_widget_slice(req: &LiveWidgetSliceRequest) -> LiveWidgetSlic
     }
     next
 }
-
-/// JSON wrapper over `compute_live_widget_slice` for FFI/WASM callers.
-#[must_use]
-pub fn compute_live_widget_slice_json(request_json: &str) -> String {
-    let Ok(req) = serde_json::from_str::<LiveWidgetSliceRequest>(request_json) else {
-        return "null".to_owned();
-    };
-    serde_json::to_string(&compute_live_widget_slice(&req)).unwrap_or_else(|_| "null".to_owned())
-}
-
-/// JSON wrapper over `remap_quad_uvs_for_slice` for FFI/WASM callers.
-#[must_use]
-pub fn remap_quad_uvs_for_slice_json(u0: f64, v0: f64, u1: f64, v1: f64) -> String {
-    let remap = remap_quad_uvs_for_slice(LiveWidgetUvRect { u0, v0, u1, v1 });
-    serde_json::to_string(&remap).unwrap_or_else(|_| "{}".to_owned())
-}

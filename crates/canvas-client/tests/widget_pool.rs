@@ -1,6 +1,6 @@
 use canvas_client::{
     LiveWidgetCandidate, LiveWidgetPoolMode, LiveWidgetPoolReconcileRequest,
-    is_widget_live_eligible, reconcile_live_widget_pool, reconcile_live_widget_pool_json,
+    is_widget_live_eligible, reconcile_live_widget_pool, static_call_json,
 };
 
 fn candidate(id: &str) -> LiveWidgetCandidate {
@@ -109,17 +109,18 @@ fn reconciles_web_lru_and_ipad_top_n_modes() {
     assert_eq!(r2.live_ids, vec!["w3", "w4", "w1", "w5"]);
     assert_eq!(r2.evicted_ids, vec!["w2"]);
 
-    let r_ipad_json = reconcile_live_widget_pool_json(
-        &serde_json::to_string(&LiveWidgetPoolReconcileRequest {
-            max_count: 2,
-            mode: LiveWidgetPoolMode::IpadRestingTiles,
-            read_only: false,
-            defer_new_mounts: false,
-            active_id: Some("w1".into()),
-            current_live: vec!["w1".into(), "w5".into()],
-            widgets,
-        })
-        .unwrap(),
+    let req_json = serde_json::to_string(&LiveWidgetPoolReconcileRequest {
+        max_count: 2,
+        mode: LiveWidgetPoolMode::IpadRestingTiles,
+        read_only: false,
+        defer_new_mounts: false,
+        active_id: Some("w1".into()),
+        current_live: vec!["w1".into(), "w5".into()],
+        widgets,
+    })
+    .unwrap();
+    let r_ipad_json = static_call_json(
+        &serde_json::json!({"op":"reconcile_live_widget_pool","request_json":req_json}).to_string(),
     );
     let r_ipad: canvas_client::LiveWidgetPoolReconcileResult =
         serde_json::from_str(&r_ipad_json).unwrap();

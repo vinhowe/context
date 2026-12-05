@@ -8,8 +8,6 @@ mod macros;
 pub use generated::*;
 
 use canvas_client::CanvasClientCore;
-#[cfg(test)]
-use canvas_math::{Rect, Vec2};
 use wasm_bindgen::prelude::*;
 
 /// Browser-owned handle to a headless Rust `CanvasClientCore`.

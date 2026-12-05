@@ -409,28 +409,3 @@ const fn classify_terminal_close(
     }
     None
 }
-
-/// JSON FFI/WASM entrypoint: initialize a [`SyncTransportFsm`] from [`SyncTransportConfig`] JSON.
-#[must_use]
-pub fn sync_fsm_init_json(config_json: &str) -> String {
-    let config = serde_json::from_str::<SyncTransportConfig>(config_json).unwrap_or_default();
-    serde_json::to_string(&SyncTransportFsm::new(config)).unwrap_or_else(|_| "{}".to_owned())
-}
-
-/// JSON FFI/WASM entrypoint: step a serialized [`SyncTransportFsm`] with a [`SyncTransportEvent`] JSON.
-#[must_use]
-pub fn sync_fsm_step_json(state_json: &str, event_json: &str) -> String {
-    let Ok(mut state) = serde_json::from_str::<SyncTransportFsm>(state_json) else {
-        return "{\"state\":null,\"effects\":[]}".to_owned();
-    };
-    let Ok(event) = serde_json::from_str::<SyncTransportEvent>(event_json) else {
-        return serde_json::to_string(&SyncTransportStepOutput {
-            state,
-            effects: Vec::new(),
-        })
-        .unwrap_or_else(|_| "{\"state\":null,\"effects\":[]}".to_owned());
-    };
-    let effects = state.step(event);
-    serde_json::to_string(&SyncTransportStepOutput { state, effects })
-        .unwrap_or_else(|_| "{\"state\":null,\"effects\":[]}".to_owned())
-}

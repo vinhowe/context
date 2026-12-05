@@ -3,10 +3,38 @@
 use canvas_engine::CanvasEngine;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{BlobHash, Command, MediaSource, Node, NodeId, NodeKind};
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_MEDIA_SEQ: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Deserialize)]
+struct RawMediaItem {
+    source: Option<MediaSource>,
+    kind: Option<String>,
+    #[serde(alias = "sha256")]
+    blob: Option<String>,
+    mime: Option<String>,
+    page_index: Option<u32>,
+    bounds: Option<Rect>,
+    width: Option<f64>,
+    height: Option<f64>,
+    x: Option<f64>,
+    y: Option<f64>,
+    is_locked: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct RawMediaSpec {
+    items: Option<Vec<RawMediaItem>>,
+    #[serde(flatten)]
+    single: RawMediaItem,
+    screen_x: Option<f64>,
+    screen_y: Option<f64>,
+    gap: Option<f64>,
+    select_created: Option<bool>,
+}
 
 struct ParsedMediaItem {
     source: MediaSource,
@@ -14,6 +42,59 @@ struct ParsedMediaItem {
     width: f64,
     height: f64,
     is_locked: bool,
+}
+
+impl RawMediaItem {
+    fn parse(self) -> Option<ParsedMediaItem> {
+        let source = if let Some(src) = self.source {
+            src
+        } else {
+            let blob = BlobHash(self.blob?);
+            match self.kind.as_deref()? {
+                "image" => MediaSource::Image {
+                    blob,
+                    mime: self.mime?,
+                },
+                "pdf_page" => MediaSource::PdfPage {
+                    blob,
+                    page_index: self.page_index?,
+                },
+                _ => return None,
+            }
+        };
+        if !source.is_valid() {
+            return None;
+        }
+        let is_locked = self.is_locked.unwrap_or(false);
+        if let Some(rect) = self.bounds {
+            return (rect.is_valid() && rect.width > 0.0 && rect.height > 0.0).then_some(
+                ParsedMediaItem {
+                    source,
+                    explicit_bounds: Some(rect),
+                    width: rect.width,
+                    height: rect.height,
+                    is_locked,
+                },
+            );
+        }
+        let width = self.width.filter(|v| v.is_finite() && *v > 0.0)?;
+        let height = self.height.filter(|v| v.is_finite() && *v > 0.0)?;
+        let explicit_bounds = match (
+            self.x.filter(|v| v.is_finite()),
+            self.y.filter(|v| v.is_finite()),
+        ) {
+            (Some(px), Some(py)) => Some(Rect::new(px, py, width, height)),
+            (None, None) => None,
+            _ => return None,
+        };
+        Some(ParsedMediaItem {
+            source,
+            explicit_bounds,
+            width,
+            height,
+            is_locked,
+        })
+    }
 }
 
 fn alloc_media_node_id(eng: &CanvasEngine, prefix: &str, batch_ids: &[NodeId]) -> NodeId {
@@ -65,94 +146,15 @@ pub fn alloc_monotonic_z_orders(eng: &CanvasEngine, count: usize) -> Vec<String>
     out
 }
 
-fn parse_media_source(item: &serde_json::Value) -> Option<MediaSource> {
-    let source = if let Some(src_val) = item.get("source") {
-        serde_json::from_value::<MediaSource>(src_val.clone()).ok()?
-    } else {
-        let kind = item.get("kind").and_then(serde_json::Value::as_str)?;
-        let hex = item
-            .get("blob")
-            .or_else(|| item.get("sha256"))
-            .and_then(serde_json::Value::as_str)?;
-        let blob = BlobHash(hex.to_owned());
-        match kind {
-            "image" => {
-                let mime = item.get("mime").and_then(serde_json::Value::as_str)?;
-                MediaSource::Image {
-                    blob,
-                    mime: mime.to_owned(),
-                }
-            }
-            "pdf_page" => {
-                let raw_idx = item.get("page_index").and_then(serde_json::Value::as_u64)?;
-                let page_index = u32::try_from(raw_idx).ok()?;
-                MediaSource::PdfPage { blob, page_index }
-            }
-            _ => return None,
-        }
-    };
-    source.is_valid().then_some(source)
-}
-
-fn parse_media_item(item: &serde_json::Value) -> Option<ParsedMediaItem> {
-    let source = parse_media_source(item)?;
-    let is_locked = item
-        .get("is_locked")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false);
-    if let Some(b) = item.get("bounds") {
-        let rect = serde_json::from_value::<Rect>(b.clone()).ok()?;
-        if !rect.is_valid() || rect.width <= 0.0 || rect.height <= 0.0 {
-            return None;
-        }
-        return Some(ParsedMediaItem {
-            source,
-            explicit_bounds: Some(rect),
-            width: rect.width,
-            height: rect.height,
-            is_locked,
-        });
-    }
-    let width = item
-        .get("width")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite() && *v > 0.0)?;
-    let height = item
-        .get("height")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite() && *v > 0.0)?;
-    let x = item
-        .get("x")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite());
-    let y = item
-        .get("y")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite());
-    let explicit_bounds = match (x, y) {
-        (Some(px), Some(py)) => Some(Rect::new(px, py, width, height)),
-        (None, None) => None,
-        _ => return None,
-    };
-    Some(ParsedMediaItem {
-        source,
-        explicit_bounds,
-        width,
-        height,
-        is_locked,
-    })
-}
-
-fn resolve_media_anchor(eng: &CanvasEngine, val: &serde_json::Value) -> (Vec2, bool) {
-    let sx = val
-        .get("screen_x")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite());
-    let sy = val
-        .get("screen_y")
-        .and_then(serde_json::Value::as_f64)
-        .filter(|v| v.is_finite());
-    if let (Some(x), Some(y)) = (sx, sy) {
+fn resolve_media_anchor(
+    eng: &CanvasEngine,
+    screen_x: Option<f64>,
+    screen_y: Option<f64>,
+) -> (Vec2, bool) {
+    if let (Some(x), Some(y)) = (
+        screen_x.filter(|v| v.is_finite()),
+        screen_y.filter(|v| v.is_finite()),
+    ) {
         return (eng.camera.screen_to_world(Vec2::new(x, y)), true);
     }
     let vp = eng.viewport();
@@ -162,15 +164,15 @@ fn resolve_media_anchor(eng: &CanvasEngine, val: &serde_json::Value) -> (Vec2, b
 
 fn build_media_nodes(
     eng: &CanvasEngine,
-    val: &serde_json::Value,
+    screen_anchor: (Option<f64>, Option<f64>),
+    gap_opt: Option<f64>,
     items: Vec<ParsedMediaItem>,
 ) -> Vec<Node> {
-    let gap = val
-        .get("gap")
-        .and_then(serde_json::Value::as_f64)
+    let gap = gap_opt
         .filter(|g| g.is_finite() && *g >= 0.0)
         .unwrap_or(24.0);
-    let (anchor_world, has_screen_anchor) = resolve_media_anchor(eng, val);
+    let (anchor_world, has_screen_anchor) =
+        resolve_media_anchor(eng, screen_anchor.0, screen_anchor.1);
     let auto_first_h = items
         .iter()
         .find(|item| item.explicit_bounds.is_none())
@@ -222,31 +224,24 @@ fn build_media_nodes(
 /// Create one or more `NodeKind::Media` nodes atomically from JSON; returns JSON array of created IDs or empty string.
 #[must_use]
 pub fn create_media_from_json(eng: &mut CanvasEngine, spec_json: &str) -> String {
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(spec_json) else {
+    let Ok(spec) = serde_json::from_str::<RawMediaSpec>(spec_json) else {
         return String::new();
     };
-    let mut parsed_items = Vec::new();
-    if let Some(arr) = val.get("items").and_then(serde_json::Value::as_array) {
-        if arr.is_empty() {
-            return String::new();
-        }
-        for raw_item in arr {
-            let Some(parsed) = parse_media_item(raw_item) else {
-                return String::new();
-            };
-            parsed_items.push(parsed);
-        }
-    } else if let Some(single) = parse_media_item(&val) {
-        parsed_items.push(single);
-    } else {
+    let raw_items = match spec.items {
+        Some(arr) if !arr.is_empty() => arr,
+        Some(_) => return String::new(),
+        None => vec![spec.single],
+    };
+    let Some(parsed_items) = raw_items
+        .into_iter()
+        .map(RawMediaItem::parse)
+        .collect::<Option<Vec<_>>>()
+    else {
         return String::new();
-    }
+    };
 
-    let select_created = val
-        .get("select_created")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(true);
-    let nodes = build_media_nodes(eng, &val, parsed_items);
+    let select_created = spec.select_created.unwrap_or(true);
+    let nodes = build_media_nodes(eng, (spec.screen_x, spec.screen_y), spec.gap, parsed_items);
     if nodes.iter().any(|n| !n.has_valid_geometry()) {
         return String::new();
     }

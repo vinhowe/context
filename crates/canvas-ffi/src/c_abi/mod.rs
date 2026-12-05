@@ -1,21 +1,10 @@
 mod generated;
 mod macros;
 #[cfg(test)]
-mod media {
-    pub use canvas_client::media_create::{alloc_monotonic_z_orders, parse_z_suffix};
-}
-#[cfg(test)]
 mod tests;
 
 pub use crate::ffi_bindings;
 pub use generated::*;
-
-#[cfg(test)]
-use canvas_engine::CanvasEngine;
-#[cfg(test)]
-use canvas_math::Rect;
-#[cfg(test)]
-use canvas_schema::BoardId;
 
 use canvas_client::CanvasClientCore;
 use core::ffi::{CStr, c_char};
@@ -226,7 +215,7 @@ pub unsafe extern "C" fn canvas_needs_redraw(handle: *const CanvasHandle) -> boo
     if handle.is_null() {
         return false;
     }
-    unsafe { &(*handle).core }.needs_redraw()
+    unsafe { &(*handle).core }.engine.needs_redraw()
 }
 
 /// Return whether the engine needs a redraw and clear the flag.
@@ -235,7 +224,7 @@ pub unsafe extern "C" fn canvas_needs_redraw(handle: *const CanvasHandle) -> boo
 /// `handle` must be null or point to a valid `CanvasHandle`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_take_needs_redraw(handle: *mut CanvasHandle) -> bool {
-    with_handle(handle, CanvasClientCore::take_needs_redraw)
+    with_handle(handle, |c| c.engine.take_needs_redraw())
 }
 
 /// Prepare flat 48-byte aligned GPU buffers and return a borrowed zero-copy view.

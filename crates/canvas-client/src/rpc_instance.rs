@@ -3,160 +3,181 @@
 //! Collapses ~100 cold C-ABI / WASM instance methods into one `call_json` entrypoint while
 //! 120Hz frame/input/GPU-pointer/binary-bytes methods stay direct zero-copy bindings.
 
-use crate::CanvasClientCore;
-use crate::rpc_schema::{ClientCall, ModeArg};
-use canvas_math::Vec2;
+use crate::media_create::create_media_from_json;
+use crate::rpc_schema::{ClientCall as C, EnumOrFallback, OcrItemPayload};
+use crate::widget_spec::parse_widget_create_spec;
+use crate::{CanvasClientCore, finite_ms};
+use canvas_engine::{
+    ActionId, CanvasEngine, InputModality, InvocationSource, KeyPress, MediaAssetStatus,
+    SelectionHandleHit, ToolMode,
+};
+use canvas_layout::{MathLayouter, RatexMathLayouter};
+use canvas_math::{Rect, Vec2};
+use canvas_schema::{ClientId, Command, EraserMode, NodeId, SyncServerMsg, ToolPreferences};
+use canvas_sync::Utf16Splice;
 
-fn to_json<T: serde::Serialize>(val: &T) -> String {
+fn to_json<T: serde::Serialize + ?Sized>(val: &T) -> String {
     serde_json::to_string(val).unwrap_or_else(|_| "null".to_owned())
 }
 
-const fn f64_or_nan(v: Option<f64>) -> f64 {
-    match v {
-        Some(x) => x,
-        None => f64::NAN,
-    }
-}
-
-const fn f32_or_nan(v: Option<f32>) -> f32 {
-    match v {
-        Some(x) => x,
-        None => f32::NAN,
-    }
+fn to_json_or<T: serde::Serialize + ?Sized>(val: &T, fallback: &str) -> String {
+    serde_json::to_string(val).unwrap_or_else(|_| fallback.to_owned())
 }
 
 fn null_json() -> String {
     "null".to_owned()
 }
 
+macro_rules! void {
+    ($expr:expr) => {{
+        $expr;
+        null_json()
+    }};
+}
+
+fn non_empty_node_id(raw: Option<String>) -> Option<NodeId> {
+    raw.filter(|s| !s.is_empty()).map(NodeId)
+}
+
+fn create_card_centered(engine: &mut CanvasEngine, vp: Vec2, label: &str) -> Option<String> {
+    let stagger = f64::from(u32::try_from(engine.doc().nodes.len() % 5).unwrap_or(0)) * 24.0;
+    let center = engine
+        .camera
+        .screen_to_world(Vec2::new(vp.x * 0.5, vp.y * 0.5));
+    let bounds = Rect::new(
+        center.x - 150.0 + stagger,
+        center.y - 75.0 + stagger,
+        300.0,
+        150.0,
+    );
+    engine.create_card(bounds, label).ok().map(|id| {
+        engine.selection.clear();
+        engine.selection.insert(id.clone());
+        let _ = engine.begin_editing_node(&id);
+        id.0
+    })
+}
+
+fn apply_ink_ocr_batch(engine: &mut CanvasEngine, payload_json: &str) -> usize {
+    let batch: Vec<_> = serde_json::from_str::<Vec<serde_json::Value>>(payload_json)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|v| {
+            serde_json::from_value::<OcrItemPayload>(v)
+                .ok()?
+                .into_entry()
+        })
+        .collect();
+    if batch.is_empty() {
+        0
+    } else {
+        engine.apply_ink_ocr_batch(batch)
+    }
+}
+
 impl CanvasClientCore {
     /// Dispatch any cold instance method via a tagged JSON request (`{"op":"..."}`) and return JSON.
     #[must_use]
     pub fn call_json(&mut self, req_json: &str) -> String {
-        let Ok(req) = serde_json::from_str::<ClientCall>(req_json) else {
+        let Ok(req) = serde_json::from_str::<C>(req_json) else {
             return null_json();
         };
         self.dispatch_tools_and_prefs(req)
     }
 
-    fn dispatch_tools_and_prefs(&mut self, req: ClientCall) -> String {
+    fn dispatch_tools_and_prefs(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::SetToolMode { mode } => {
-                match mode {
-                    ModeArg::Str(s) => self.set_tool_mode_str(&s),
-                    ModeArg::Code(u) => self.set_tool_mode_u8(u),
-                }
-                null_json()
+            C::SetToolMode { mode } => {
+                void!(e.set_tool_mode(mode.resolve(ToolMode::from_u8, |_| ToolMode::Select)))
             }
-            ClientCall::ToolMode => to_json(&self.tool_mode_str()),
-            ClientCall::SetPrimaryInputCoarse { coarse } => {
-                self.set_primary_input_coarse(coarse);
-                null_json()
+            C::ToolMode => to_json(e.tool_mode.as_str()),
+            C::SetPrimaryInputCoarse { coarse } => void!(e.set_input_modality(if coarse {
+                InputModality::Coarse
+            } else {
+                InputModality::Fine
+            })),
+            C::ToggleEraser => to_json(&e.toggle_eraser().to_u8()),
+            C::TogglePreviousTool => to_json(&e.toggle_previous_tool().to_u8()),
+            C::SelectPenPreset { index } => void!(e.prefs.select_pen_preset(index)),
+            C::SetPenPresetWidth { index, width } => {
+                void!(
+                    e.prefs
+                        .set_pen_preset_width(index, width.unwrap_or(f32::NAN))
+                )
             }
-            ClientCall::ToggleEraser => to_json(&self.toggle_eraser_u8()),
-            ClientCall::TogglePreviousTool => to_json(&self.toggle_previous_tool_u8()),
-            ClientCall::SelectPenPreset { index } => {
-                self.select_pen_preset(index);
-                null_json()
+            C::SelectEraserPreset { index } => void!(e.prefs.select_eraser_preset(index)),
+            C::SetEraserPresetRadius { index, radius } => void!(
+                e.prefs
+                    .set_eraser_preset_radius(index, radius.unwrap_or(f32::NAN))
+            ),
+            C::SetEraserMode { mode } => {
+                void!(
+                    e.prefs.eraser_mode =
+                        mode.resolve(EraserMode::from_u8, |_| EraserMode::VectorSplit)
+                )
             }
-            ClientCall::SetPenPresetWidth { index, width } => {
-                self.set_pen_preset_width(index, f32_or_nan(width));
-                null_json()
+            C::SelectColor { index } => void!(e.prefs.select_color(index)),
+            C::AddColorOklch(oklch) => {
+                let idx = oklch
+                    .sanitize(1.0)
+                    .map_or(e.prefs.active_color_index, |c| e.prefs.add_color(c));
+                to_json(&idx)
             }
-            ClientCall::SelectEraserPreset { index } => {
-                self.select_eraser_preset(index);
-                null_json()
+            C::ApplyToolPrefs { prefs_json } => {
+                let ok = serde_json::from_str::<ToolPreferences>(&prefs_json)
+                    .map(|p| e.prefs = p)
+                    .is_ok();
+                to_json(&ok)
             }
-            ClientCall::SetEraserPresetRadius { index, radius } => {
-                self.set_eraser_preset_radius(index, f32_or_nan(radius));
-                null_json()
-            }
-            ClientCall::SetEraserMode { mode } => {
-                match mode {
-                    ModeArg::Str(s) => self.set_eraser_mode_str(&s),
-                    ModeArg::Code(u) => self.set_eraser_mode_u8(u),
-                }
-                null_json()
-            }
-            ClientCall::SelectColor { index } => {
-                self.select_color(index);
-                null_json()
-            }
-            ClientCall::AddColorOklch { l, c, h } => {
-                to_json(&self.add_color_oklch(f32_or_nan(l), f32_or_nan(c), f32_or_nan(h)))
-            }
-            ClientCall::ApplyToolPrefs { prefs_json } => {
-                to_json(&self.apply_tool_prefs_json(&prefs_json))
-            }
-            ClientCall::ToolPrefs => self.tool_prefs_json(),
-            ClientCall::ResetCamera => {
-                self.reset_camera();
-                null_json()
-            }
-            ClientCall::SetReadOnly { read_only } => {
-                self.set_read_only(read_only);
-                null_json()
-            }
-            ClientCall::IsReadOnly => to_json(&self.is_read_only()),
+            C::ToolPrefs => to_json_or(&e.prefs, "{}"),
+            C::ResetCamera => void!(e.reset_camera()),
+            C::SetReadOnly { read_only } => void!(e.set_read_only(read_only)),
+            C::IsReadOnly => to_json(&e.is_read_only()),
             other => self.dispatch_actions(other),
         }
     }
 
-    fn dispatch_actions(&mut self, req: ClientCall) -> String {
+    fn dispatch_actions(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::CreateCardCentered {
-                viewport_w,
-                viewport_h,
-                label,
-            } => to_json(
-                &self
-                    .create_card_centered_with_label(
-                        f64_or_nan(viewport_w),
-                        f64_or_nan(viewport_h),
-                        &label,
-                    )
-                    .ok(),
+            C::CreateCardCentered { vp, label } => {
+                to_json(&create_card_centered(e, vp.vec2(), &label))
+            }
+            C::Undo => to_json(&e.undo()),
+            C::Redo => to_json(&e.redo()),
+            C::CanUndo => to_json(&e.undo.can_undo()),
+            C::CanRedo => to_json(&e.undo.can_redo()),
+            C::NodeCount => to_json(&e.doc().nodes.len()),
+            C::Dispatch { command_json } => to_json(
+                &serde_json::from_str::<Command>(&command_json)
+                    .is_ok_and(|cmd| e.dispatch(&cmd).is_ok()),
             ),
-            ClientCall::Undo => to_json(&self.undo()),
-            ClientCall::Redo => to_json(&self.redo()),
-            ClientCall::CanUndo => to_json(&self.engine.undo.can_undo()),
-            ClientCall::CanRedo => to_json(&self.engine.undo.can_redo()),
-            ClientCall::NodeCount => to_json(&self.engine.doc().nodes.len()),
-            ClientCall::Dispatch { command_json } => {
-                to_json(&self.dispatch_json(&command_json).is_ok())
+            C::SearchActions { query, is_apple } => {
+                to_json_or(&e.search_actions(&query, is_apple), "[]")
             }
-            ClientCall::SearchActions { query, is_apple } => {
-                self.search_actions_json(&query, is_apple)
+            C::RunAction { action_id, vp } => {
+                let eff = ActionId::from_key(&action_id)
+                    .map_or("ignored", |id| e.run_action(id, vp.vec2()).as_str());
+                to_json(eff)
             }
-            ClientCall::RunAction {
-                action_id,
-                viewport_w,
-                viewport_h,
-            } => to_json(&self.run_action_str(
-                &action_id,
-                f64_or_nan(viewport_w),
-                f64_or_nan(viewport_h),
-            )),
-            ClientCall::RunActionWithSource {
+            C::RunActionWithSource {
                 action_id,
                 source,
-                viewport_w,
-                viewport_h,
-            } => match source {
-                ModeArg::Str(s) => self.run_action_with_source_str_json(
-                    &action_id,
-                    &s,
-                    f64_or_nan(viewport_w),
-                    f64_or_nan(viewport_h),
-                ),
-                ModeArg::Code(u) => self.run_action_with_source_u8_json(
-                    &action_id,
-                    u,
-                    f64_or_nan(viewport_w),
-                    f64_or_nan(viewport_h),
-                ),
-            },
-            ClientCall::HandleKeyDown {
+                vp,
+            } => {
+                const FB: &str =
+                    r#"{"effect":"ignored","handled":false,"prefs_changed":false,"toast":null}"#;
+                ActionId::from_key(&action_id).map_or_else(
+                    || FB.to_owned(),
+                    |id| {
+                        let src =
+                            source.resolve(InvocationSource::from_u8, InvocationSource::parse);
+                        to_json_or(&e.execute_action_with_source(id, vp.vec2(), src), FB)
+                    },
+                )
+            }
+            C::HandleKeyDown {
                 key,
                 code,
                 mods,
@@ -164,243 +185,229 @@ impl CanvasClientCore {
                 viewport_w,
                 viewport_h,
             } => {
-                let vp = match (viewport_w, viewport_h) {
-                    (Some(w), Some(h)) => Vec2::new(w, h),
-                    _ => self.last_viewport,
+                const FB: &str = r#"{"handled":false,"effect":"ignored","action_id":null,"space_pan":null,"prefs_changed":false,"toast":null}"#;
+                let vp = viewport_w
+                    .zip(viewport_h)
+                    .map_or(self.last_viewport, |(w, h)| Vec2::new(w, h));
+                let kp = KeyPress {
+                    key: &key,
+                    code: &code,
+                    mods,
+                    now_ms: finite_ms(now_ms.unwrap_or(f64::NAN)),
                 };
-                self.handle_key_down_json((&key, &code), mods, f64_or_nan(now_ms), vp)
+                to_json_or(&e.handle_key_down(&kp, vp), FB)
             }
-            ClientCall::HandleKeyUp { code, now_ms } => {
-                self.handle_key_up_json(&code, f64_or_nan(now_ms))
-            }
-            ClientCall::HitTestSelectionHandle { screen_x, screen_y } => to_json(
-                &self.hit_test_selection_handle_str(f64_or_nan(screen_x), f64_or_nan(screen_y)),
+            C::HandleKeyUp { code, now_ms } => to_json_or(
+                &e.handle_key_up(&code, finite_ms(now_ms.unwrap_or(f64::NAN))),
+                r#"{"handled":false}"#,
             ),
-            ClientCall::ResolveDoubleClickAt { screen_x, screen_y } => {
-                self.resolve_double_click_at_json(f64_or_nan(screen_x), f64_or_nan(screen_y))
+            C::HitTestSelectionHandle(pos) => to_json(
+                &e.hit_test_selection_handle(pos.vec2())
+                    .map(SelectionHandleHit::as_str),
+            ),
+            C::ResolveDoubleClickAt(pos) => {
+                to_json_or(&e.resolve_double_click_at(pos.vec2()), r#"{"kind":"none"}"#)
             }
             other => self.dispatch_sync_and_editing(other),
         }
     }
 
-    fn dispatch_sync_and_editing(&mut self, req: ClientCall) -> String {
+    fn dispatch_sync_and_editing(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::SetClientIdentity {
+            C::SetClientIdentity {
                 client_id,
                 display_name,
                 client_kind,
-            } => {
-                self.set_client_identity(&client_id, &display_name, &client_kind);
-                null_json()
-            }
-            ClientCall::SyncConnected => {
-                self.sync_connected();
-                null_json()
-            }
-            ClientCall::SyncDisconnected => {
-                self.sync_disconnected();
-                null_json()
-            }
-            ClientCall::DrainSyncOutbox => self.drain_sync_outbox_json(),
-            ClientCall::ReceiveSyncMsg { msg_json } => {
-                to_json(&self.receive_sync_msg_json(&msg_json).unwrap_or(false))
-            }
-            ClientCall::RemotePeersScreen => self.remote_peers_screen_json(),
-            ClientCall::EndEditing => {
-                self.end_editing();
-                null_json()
-            }
-            ClientCall::ActiveEditSession => self.active_edit_session_json(),
-            ClientCall::ApplyTextSplice {
+            } => void!(e.set_client_identity(
+                ClientId(client_id),
+                display_name,
+                client_kind.resolve()
+            )),
+            C::SyncConnected => void!(e.sync_connected()),
+            C::SyncDisconnected => void!(e.sync_disconnected()),
+            C::DrainSyncOutbox => to_json_or(&e.drain_sync_outbox(), "[]"),
+            C::ReceiveSyncMsg { msg_json } => to_json(
+                &serde_json::from_str::<SyncServerMsg>(&msg_json)
+                    .is_ok_and(|msg| e.receive_sync_msg(msg)),
+            ),
+            C::RemotePeersScreen => to_json_or(&e.remote_peers_screen(), "[]"),
+            C::EndEditing => void!(e.end_editing()),
+            C::ActiveEditSession => to_json(&e.active_edit_session()),
+            C::ApplyTextSplice {
                 node_id,
                 utf16_start,
                 utf16_delete_len,
                 insert_text,
                 next_caret,
-            } => to_json(&self.apply_text_splice(
-                &node_id,
-                (utf16_start, utf16_delete_len),
-                &insert_text,
+            } => to_json(&e.apply_text_splice(
+                &NodeId(node_id),
+                &Utf16Splice {
+                    utf16_start,
+                    utf16_delete_len,
+                    insert_text,
+                },
                 next_caret,
             )),
-            ClientCall::LayoutMath {
+            C::LayoutMath {
                 latex,
                 display_mode,
-            } => Self::layout_math_json(&latex, display_mode),
-            ClientCall::SelectionOverlay => self.selection_overlay_json(),
-            ClientCall::PrepareContextMenuAt {
-                screen_x,
-                screen_y,
-                is_apple,
-            } => self.prepare_context_menu_at_json(
-                f64_or_nan(screen_x),
-                f64_or_nan(screen_y),
-                is_apple,
-            ),
+            } => to_json_or(&RatexMathLayouter.layout_math(&latex, display_mode), "{}"),
+            C::SelectionOverlay => to_json_or(&e.selection_overlay(), "{}"),
+            C::PrepareContextMenuAt { pos, is_apple } => {
+                to_json_or(&e.prepare_context_menu_at(pos.vec2(), is_apple), "[]")
+            }
             other => self.dispatch_style_and_containers(other),
         }
     }
 
-    fn dispatch_style_and_containers(&mut self, req: ClientCall) -> String {
+    fn dispatch_style_and_containers(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::SetSelectionFont { font } => {
-                self.set_selection_font(&font);
-                null_json()
+            C::SetSelectionFont { font } => void!(e.set_selection_font(font.into_or_default())),
+            C::SetSelectionAlign { align } => void!(e.set_selection_align(align.into_or_default())),
+            C::SetSelectedTextSizing { sizing } => {
+                void!(if let EnumOrFallback::Known(s) = sizing {
+                    e.set_selected_text_sizing(s);
+                })
             }
-            ClientCall::SetSelectionAlign { align } => {
-                self.set_selection_align(&align);
-                null_json()
+            C::SetSelectedTextSize { size_px } => {
+                void!(e.set_selected_text_size(size_px.unwrap_or(f64::NAN)))
             }
-            ClientCall::SetSelectedTextSizing { sizing } => {
-                self.set_selected_text_sizing(&sizing);
-                null_json()
+            C::AdjustSelectionFontSize { delta_px } => {
+                void!(e.adjust_selection_font_size(delta_px.unwrap_or(f64::NAN)))
             }
-            ClientCall::SetSelectedTextSize { size_px } => {
-                self.set_selected_text_size(f64_or_nan(size_px));
-                null_json()
+            C::SetSelectionInkColor(oklch) => void!(if let Some(c) = oklch.sanitize(1.0) {
+                e.set_selection_ink_color(c);
+            }),
+            C::AdjustSelectionInkWidth { delta } => {
+                void!(e.adjust_selection_ink_width(delta.unwrap_or(f32::NAN)))
             }
-            ClientCall::AdjustSelectionFontSize { delta_px } => {
-                self.adjust_selection_font_size(f64_or_nan(delta_px));
-                null_json()
+            C::VisibleSections(vp) => to_json_or(&e.visible_sections(vp.vec2()), "[]"),
+            C::SetSectionTitle { node_id, title } => {
+                to_json(&e.set_section_title(&NodeId(node_id), &title))
             }
-            ClientCall::SetSelectionInkColor { l, c, h } => {
-                self.set_selection_ink_color(f32_or_nan(l), f32_or_nan(c), f32_or_nan(h));
-                null_json()
+            C::SetEditingSection { node_id } => {
+                void!(e.set_editing_section(non_empty_node_id(node_id)))
             }
-            ClientCall::AdjustSelectionInkWidth { delta } => {
-                self.adjust_selection_ink_width(f32_or_nan(delta));
-                null_json()
+            C::SetSelectionSectionFill(oklch) => void!(if let Some(c) = oklch.sanitize(0.16) {
+                e.set_selection_section_fill(c);
+            }),
+            C::SetSelectionConnectorColor(oklch) => void!(if let Some(c) = oklch.sanitize(1.0) {
+                e.set_selection_connector_color(c);
+            }),
+            C::AdjustSelectionConnectorWidth { delta } => {
+                void!(e.adjust_selection_connector_width(delta.unwrap_or(f32::NAN)))
             }
-            ClientCall::VisibleSections {
-                viewport_w,
-                viewport_h,
-            } => self.visible_sections_json(f64_or_nan(viewport_w), f64_or_nan(viewport_h)),
-            ClientCall::SetSectionTitle { node_id, title } => {
-                to_json(&self.set_section_title(&node_id, &title))
+            C::SetSelectionConnectorCaps { start_cap, end_cap } => {
+                void!(e.set_selection_connector_caps(
+                    start_cap.into_or_default(),
+                    end_cap.into_or_default()
+                ))
             }
-            ClientCall::SetEditingSection { node_id } => {
-                self.set_editing_section(node_id.as_deref());
-                null_json()
+            C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
+            C::SetConnectorLabel { node_id, label } => {
+                to_json(&e.set_connector_label(&NodeId(node_id), &label))
             }
-            ClientCall::SetSelectionSectionFill { l, c, h } => {
-                self.set_selection_section_fill(f32_or_nan(l), f32_or_nan(c), f32_or_nan(h));
-                null_json()
-            }
-            ClientCall::SetSelectionConnectorColor { l, c, h } => {
-                self.set_selection_connector_color(f32_or_nan(l), f32_or_nan(c), f32_or_nan(h));
-                null_json()
-            }
-            ClientCall::AdjustSelectionConnectorWidth { delta } => {
-                self.adjust_selection_connector_width(f32_or_nan(delta));
-                null_json()
-            }
-            ClientCall::SetSelectionConnectorCaps { start_cap, end_cap } => {
-                self.set_selection_connector_caps(&start_cap, &end_cap);
-                null_json()
-            }
-            ClientCall::VisibleConnectors {
-                viewport_w,
-                viewport_h,
-            } => self.visible_connectors_json(f64_or_nan(viewport_w), f64_or_nan(viewport_h)),
-            ClientCall::SetConnectorLabel { node_id, label } => {
-                to_json(&self.set_connector_label(&node_id, &label))
-            }
-            ClientCall::SetEditingConnector { node_id } => {
-                self.set_editing_connector(node_id.as_deref());
-                null_json()
+            C::SetEditingConnector { node_id } => {
+                void!(e.set_editing_connector(non_empty_node_id(node_id)))
             }
             other => self.dispatch_widgets_and_media(other),
         }
     }
 
-    fn dispatch_widgets_and_media(&mut self, req: ClientCall) -> String {
+    fn dispatch_widgets_and_media(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::SetHtmlInCanvasEnabled { enabled } => {
-                self.set_html_in_canvas_enabled(enabled);
-                null_json()
-            }
-            ClientCall::SetMediaAssetStatus {
+            C::SetHtmlInCanvasEnabled { enabled } => void!(e.set_html_in_canvas_enabled(enabled)),
+            C::SetMediaAssetStatus {
                 sha256,
                 page_index,
                 status,
-            } => {
-                self.set_media_asset_status(&sha256, page_index, &status);
-                null_json()
+            } => void!(if let Some(parsed) = MediaAssetStatus::parse(&status) {
+                e.set_media_asset_status(&sha256, page_index, parsed);
+            }),
+            C::ImageAssets => to_json_or(e.scratch().image_assets(), "[]"),
+            C::ImageAssetDataUrl { texture_id } => to_json(&e.image_asset_data_url(texture_id)),
+            C::InspectViewport => to_json_or(&e.inspect_viewport(), "{}"),
+            C::SemanticTree => to_json_or(&e.semantic_tree(), r#"{"reading_order":[]}"#),
+            C::ExportFlightTrace => to_json_or(&e.export_flight_trace(), "[]"),
+            C::VisibleWidgets(vp) => to_json_or(&e.visible_widgets(vp.vec2()), "[]"),
+            C::WidgetHtml { node_id } => to_json(&e.widget_html(&node_id)),
+            C::ActiveWidgetSession => to_json(&e.active_widget_session()),
+            C::BeginWidgetInteraction { node_id } => {
+                to_json(&e.begin_widget_interaction(&NodeId(node_id)))
             }
-            ClientCall::ImageAssets => self.image_assets_json(),
-            ClientCall::ImageAssetDataUrl { texture_id } => {
-                to_json(&self.image_asset_data_url(texture_id))
+            C::BeginWidgetInteractionAt { world_x, world_y } => {
+                to_json(&e.begin_widget_interaction_at(Vec2::new(
+                    world_x.unwrap_or(f64::NAN),
+                    world_y.unwrap_or(f64::NAN),
+                )))
             }
-            ClientCall::InspectViewport => self.inspect_viewport_json(),
-            ClientCall::SemanticTree => self.semantic_tree_json(),
-            ClientCall::ExportFlightTrace => self.export_flight_trace_json(),
-            ClientCall::VisibleWidgets {
-                viewport_w,
-                viewport_h,
-            } => self.visible_widgets_json(f64_or_nan(viewport_w), f64_or_nan(viewport_h)),
-            ClientCall::WidgetHtml { node_id } => to_json(&self.widget_html(&node_id)),
-            ClientCall::ActiveWidgetSession => self.active_widget_session_json(),
-            ClientCall::BeginWidgetInteraction { node_id } => {
-                self.begin_widget_interaction_json(&node_id)
-            }
-            ClientCall::BeginWidgetInteractionAt { world_x, world_y } => {
-                self.begin_widget_interaction_at_json(f64_or_nan(world_x), f64_or_nan(world_y))
-            }
-            ClientCall::EndWidgetInteraction => {
-                self.end_widget_interaction();
-                null_json()
-            }
+            C::EndWidgetInteraction => void!(e.end_widget_interaction()),
             other => self.dispatch_widgets_tail(other),
         }
     }
 
-    fn dispatch_widgets_tail(&mut self, req: ClientCall) -> String {
+    fn dispatch_widgets_tail(&mut self, req: C) -> String {
+        let e = &mut self.engine;
         match req {
-            ClientCall::SetWidgetPaused { node_id, paused } => {
-                to_json(&self.set_widget_paused(&node_id, paused))
+            C::SetWidgetPaused { node_id, paused } => {
+                to_json(&e.set_widget_paused(&NodeId(node_id), paused))
             }
-            ClientCall::ToggleWidgetPaused { node_id } => {
-                to_json(&self.toggle_widget_paused(&node_id))
+            C::ToggleWidgetPaused { node_id } => to_json(&e.toggle_widget_paused(&NodeId(node_id))),
+            C::SetWidgetTitle { node_id, title } => {
+                to_json(&e.set_widget_title(&NodeId(node_id), &title))
             }
-            ClientCall::SetWidgetTitle { node_id, title } => {
-                to_json(&self.set_widget_title(&node_id, &title))
+            C::SetEditingWidget { node_id } => {
+                void!(e.set_editing_widget(non_empty_node_id(node_id)))
             }
-            ClientCall::SetEditingWidget { node_id } => {
-                self.set_editing_widget(node_id.as_deref());
-                null_json()
+            C::CreateWidget { spec_json } => {
+                let id = parse_widget_create_spec(&spec_json, self.last_viewport, e.camera)
+                    .ok()
+                    .and_then(|(bounds, spec)| e.create_widget(bounds, spec).ok())
+                    .map(|id| id.0);
+                to_json(&id)
             }
-            ClientCall::CreateWidget { spec_json } => {
-                to_json(&self.create_widget_json(&spec_json).ok())
-            }
-            ClientCall::CreateMedia { spec_json } => {
-                let s = self.create_media_json(&spec_json);
+            C::CreateMedia { spec_json } => {
+                let s = create_media_from_json(e, &spec_json);
                 if s.is_empty() { null_json() } else { s }
             }
-            ClientCall::ResizeNode {
+            C::ResizeNode {
                 node_id,
                 width,
                 height,
-            } => to_json(&self.resize_node(&node_id, f64_or_nan(width), f64_or_nan(height))),
-            ClientCall::UpdateWidgetState {
+            } => to_json(&e.resize_node(
+                &NodeId(node_id),
+                width.unwrap_or(f64::NAN),
+                height.unwrap_or(f64::NAN),
+            )),
+            C::UpdateWidgetState {
                 node_id,
                 state_json,
                 summary,
-            } => to_json(&self.update_widget_state(&node_id, &state_json, summary)),
-            ClientCall::UpdateWidgetRuntime {
+            } => to_json(&e.update_widget_state(&NodeId(node_id), &state_json, summary)),
+            C::UpdateWidgetRuntime {
                 node_id,
                 snapshot_data_url,
                 error_message,
-            } => to_json(&self.update_widget_runtime(&node_id, snapshot_data_url, error_message)),
-            ClientCall::PendingOcrCount => to_json(&self.pending_ocr_count()),
-            ClientCall::PendingOcrStrokesLimited { max_strokes } => {
-                self.pending_ocr_strokes_limited_json(max_strokes)
+            } => to_json(&e.update_widget_runtime(
+                &NodeId(node_id),
+                snapshot_data_url,
+                error_message,
+            )),
+            C::PendingOcrCount => to_json(&e.pending_ocr_count()),
+            C::PendingOcrStrokesLimited { max_strokes } => {
+                to_json_or(&e.pending_ocr_strokes_limited(max_strokes), "[]")
             }
-            ClientCall::ApplyInkOcr { payload_json } => {
-                to_json(&self.apply_ink_ocr_json(&payload_json))
+            C::ApplyInkOcr { payload_json } => {
+                let ok = serde_json::from_str::<OcrItemPayload>(&payload_json)
+                    .ok()
+                    .and_then(OcrItemPayload::into_entry)
+                    .is_some_and(|(id, res)| e.apply_ink_ocr(&id, res));
+                to_json(&ok)
             }
-            ClientCall::ApplyInkOcrBatch { payload_json } => {
-                to_json(&self.apply_ink_ocr_batch_json(&payload_json))
-            }
+            C::ApplyInkOcrBatch { payload_json } => to_json(&apply_ink_ocr_batch(e, &payload_json)),
             _ => null_json(),
         }
     }

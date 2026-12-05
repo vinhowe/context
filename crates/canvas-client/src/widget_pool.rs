@@ -278,28 +278,3 @@ pub fn reconcile_live_widget_pool(
         reconcile_lru_pool(req, &eligible_map)
     }
 }
-
-/// JSON FFI/WASM entrypoint for [`is_widget_live_eligible`].
-#[must_use]
-pub fn is_widget_live_eligible_json(request_json: &str) -> bool {
-    let Ok(req) = serde_json::from_str::<LiveWidgetEligibilityRequest>(request_json) else {
-        return false;
-    };
-    is_widget_live_eligible(
-        &req.widget,
-        req.read_only,
-        req.already_live,
-        req.use_deep_zoom_for_snapshot,
-    )
-}
-
-/// JSON FFI/WASM entrypoint for [`reconcile_live_widget_pool`].
-#[must_use]
-pub fn reconcile_live_widget_pool_json(request_json: &str) -> String {
-    let Ok(req) = serde_json::from_str::<LiveWidgetPoolReconcileRequest>(request_json) else {
-        return "{\"live_ids\":[],\"evicted_ids\":[],\"deferred_newcomers\":false}".to_owned();
-    };
-    serde_json::to_string(&reconcile_live_widget_pool(&req)).unwrap_or_else(|_| {
-        "{\"live_ids\":[],\"evicted_ids\":[],\"deferred_newcomers\":false}".to_owned()
-    })
-}
