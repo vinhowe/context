@@ -159,6 +159,7 @@ fn apply_single_resize(
         ),
         NodeKind::Media { .. }
         | NodeKind::Widget { .. }
+        | NodeKind::LinkUnfurl { .. }
         | NodeKind::Group
         | NodeKind::Connector { .. } => {
             resize_single_rotated(orig.bounds, effective_node_rotation(orig), opts)
@@ -223,7 +224,8 @@ fn apply_multi_resize(
             NodeKind::Section { .. }
             | NodeKind::Group
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => {}
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => {}
         }
         next.bounds = b;
         doc.nodes.insert(id.clone(), next);

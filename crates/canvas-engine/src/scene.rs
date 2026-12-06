@@ -118,7 +118,10 @@ impl<'a> EffectiveScene<'a> {
             | NodeKind::Group
             | NodeKind::Section { .. }
             | NodeKind::Connector { .. } => 0.0,
-            NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => self
+            NodeKind::Card { .. }
+            | NodeKind::Media { .. }
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => self
                 .remote_pose(&node.id)
                 .map_or(node.rotation_rad, |pose| pose.rotation_rad),
         }
@@ -237,7 +240,8 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Ink(_)
             | NodeKind::Section { .. }
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => raw,
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => raw,
         }
     }
 

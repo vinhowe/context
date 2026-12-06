@@ -4,15 +4,18 @@
 //! 120Hz frame/input/GPU-pointer/binary-bytes methods stay direct zero-copy bindings.
 
 use crate::media_create::create_media_from_json;
+use crate::rpc_helpers::{
+    apply_ink_ocr_batch, create_card_centered, create_link_unfurl_rpc, update_link_unfurl_rpc,
+};
 use crate::rpc_schema::{ClientCall as C, EnumOrFallback, OcrItemPayload};
 use crate::widget_spec::parse_widget_create_spec;
 use crate::{CanvasClientCore, finite_ms};
 use canvas_engine::{
-    ActionId, CanvasEngine, InputModality, InvocationSource, KeyPress, MediaAssetStatus,
-    SelectionHandleHit, ToolMode,
+    ActionId, InputModality, InvocationSource, KeyPress, MediaAssetStatus, SelectionHandleHit,
+    ToolMode,
 };
 use canvas_layout::{MathLayouter, RatexMathLayouter};
-use canvas_math::{Rect, Vec2};
+use canvas_math::Vec2;
 use canvas_schema::{ClientId, Command, EraserMode, NodeId, SyncServerMsg, ToolPreferences};
 use canvas_sync::Utf16Splice;
 
@@ -37,42 +40,6 @@ macro_rules! void {
 
 fn non_empty_node_id(raw: Option<String>) -> Option<NodeId> {
     raw.filter(|s| !s.is_empty()).map(NodeId)
-}
-
-fn create_card_centered(engine: &mut CanvasEngine, vp: Vec2, label: &str) -> Option<String> {
-    let stagger = f64::from(u32::try_from(engine.doc().nodes.len() % 5).unwrap_or(0)) * 24.0;
-    let center = engine
-        .camera
-        .screen_to_world(Vec2::new(vp.x * 0.5, vp.y * 0.5));
-    let bounds = Rect::new(
-        center.x - 150.0 + stagger,
-        center.y - 75.0 + stagger,
-        300.0,
-        150.0,
-    );
-    engine.create_card(bounds, label).ok().map(|id| {
-        engine.selection.clear();
-        engine.selection.insert(id.clone());
-        let _ = engine.begin_editing_node(&id);
-        id.0
-    })
-}
-
-fn apply_ink_ocr_batch(engine: &mut CanvasEngine, payload_json: &str) -> usize {
-    let batch: Vec<_> = serde_json::from_str::<Vec<serde_json::Value>>(payload_json)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|v| {
-            serde_json::from_value::<OcrItemPayload>(v)
-                .ok()?
-                .into_entry()
-        })
-        .collect();
-    if batch.is_empty() {
-        0
-    } else {
-        engine.apply_ink_ocr_batch(batch)
-    }
 }
 
 impl CanvasClientCore {
@@ -440,6 +407,15 @@ impl CanvasClientCore {
             }
             C::HitTestLinkAt(pos) => to_json(&e.hit_test_link_at(pos.vec2())),
             C::VisibleLinkHosts(vp) => to_json_or(&e.visible_link_hosts(vp.vec2()), "[]"),
+            C::CreateLinkUnfurl {
+                url,
+                screen_x,
+                screen_y,
+                meta,
+            } => to_json(&create_link_unfurl_rpc(e, &url, (screen_x, screen_y), meta)),
+            C::UpdateLinkUnfurl { node_id, meta } => {
+                to_json(&update_link_unfurl_rpc(e, node_id, meta))
+            }
             _ => null_json(),
         }
     }

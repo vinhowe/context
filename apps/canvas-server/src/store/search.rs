@@ -94,6 +94,7 @@ fn collect_node_searchable_parts(node: &canvas_schema::SemanticNode, parts: &mut
         SemanticRole::Connector => collect_connector_parts(node, parts),
         SemanticRole::Widget => collect_widget_parts(node, parts),
         SemanticRole::Media => collect_non_placeholder_label(node, "Media", parts),
+        SemanticRole::LinkUnfurl => collect_non_placeholder_label(node, "Link", parts),
         SemanticRole::Group => {
             let trimmed = node.label.trim();
             if !trimmed.is_empty() && trimmed != "Group" && !trimmed.starts_with("Group (") {

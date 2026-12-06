@@ -139,4 +139,12 @@ impl crate::CanvasEngine {
     pub fn cycle_selection_connector_caps(&mut self) {
         super::cycle_selection_connector_caps(self);
     }
+
+    pub fn set_section_title(&mut self, node_id: &canvas_schema::NodeId, title: &str) -> bool {
+        crate::hierarchy::set_section_title(self, node_id, title)
+    }
+
+    pub fn set_connector_label(&mut self, node_id: &canvas_schema::NodeId, label: &str) -> bool {
+        crate::hierarchy::set_connector_label(self, node_id, label)
+    }
 }

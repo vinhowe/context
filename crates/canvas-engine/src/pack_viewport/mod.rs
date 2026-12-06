@@ -2,6 +2,7 @@ pub(crate) mod cache;
 mod cards;
 mod chrome;
 mod inline_cache;
+mod link_unfurl;
 mod peer_chrome;
 mod shapes;
 mod text_emit;
@@ -284,6 +285,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                         error_message: error_message.as_deref(),
                     },
                 );
+            }
+            NodeKind::LinkUnfurl { .. } => {
+                self.pack_link_unfurl_kind((raw_bounds, rot), &node.kind);
             }
             NodeKind::Section { .. } | NodeKind::Group => {}
         }

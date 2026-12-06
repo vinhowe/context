@@ -33,6 +33,7 @@ mod ink;
 mod inspect;
 mod keymap;
 mod layout_cache;
+mod link_unfurl;
 mod pack_media;
 mod pack_viewport;
 #[cfg(feature = "raster")]
@@ -86,6 +87,7 @@ pub use inspect::{
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, MOD_STYLUS, SpringHold};
 pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
+pub use link_unfurl::LinkUnfurlMeta;
 pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };
@@ -717,19 +719,10 @@ impl CanvasEngine {
         self.input_modality = modality;
     }
 
-    pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
-        hierarchy::set_section_title(self, node_id, title)
-    }
-
     /// Project all visible `FigJam` Sections with header pill screen geometry.
     #[must_use]
     pub fn visible_sections(&self, viewport: Vec2) -> Vec<VisibleSection> {
         editing::visible_sections(self, viewport)
-    }
-
-    /// Set or clear a Connector's mid-line label atomically.
-    pub fn set_connector_label(&mut self, node_id: &NodeId, label: &str) -> bool {
-        hierarchy::set_connector_label(self, node_id, label)
     }
 
     /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.

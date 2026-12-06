@@ -257,6 +257,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/api/blobs/{hash}", get(blobs::get_owner_blob_handler))
         .route("/api/favicon", get(links::get_favicon_handler))
+        .route("/api/unfurl", post(links::unfurl_link_handler))
         .route("/api/snapshot/{id}", get(api::get_owner_snapshot_handler))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))

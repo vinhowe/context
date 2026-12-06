@@ -28,13 +28,30 @@ pub(super) fn extract_board_blob_hashes<'a>(
 ) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for node in nodes {
-        if let NodeKind::Media { source, .. } = &node.kind {
-            let raw = match source {
-                MediaSource::Image { blob, .. } | MediaSource::PdfPage { blob, .. } => &blob.0,
-            };
-            if let Some(norm) = normalize_sha256(raw) {
-                out.insert(norm);
+        match &node.kind {
+            NodeKind::Media { source, .. } => {
+                let raw = match source {
+                    MediaSource::Image { blob, .. } | MediaSource::PdfPage { blob, .. } => &blob.0,
+                };
+                if let Some(norm) = normalize_sha256(raw) {
+                    out.insert(norm);
+                }
             }
+            NodeKind::LinkUnfurl {
+                favicon_blob,
+                thumbnail_blob,
+                ..
+            } => {
+                for b in [favicon_blob.as_ref(), thumbnail_blob.as_ref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(norm) = normalize_sha256(&b.0) {
+                        out.insert(norm);
+                    }
+                }
+            }
+            _ => {}
         }
     }
     out

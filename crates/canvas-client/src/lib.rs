@@ -14,6 +14,7 @@ pub mod media_create;
 pub mod media_import;
 pub mod perf_metrics;
 pub mod png_hdr;
+mod rpc_helpers;
 mod rpc_instance;
 mod rpc_schema;
 mod rpc_static;

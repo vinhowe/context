@@ -383,4 +383,18 @@ pub(crate) enum ClientCall {
     },
     HitTestLinkAt(ScreenPosArgs),
     VisibleLinkHosts(ViewportArgs),
+    CreateLinkUnfurl {
+        url: String,
+        #[serde(default)]
+        screen_x: Option<f64>,
+        #[serde(default)]
+        screen_y: Option<f64>,
+        #[serde(flatten)]
+        meta: crate::rpc_helpers::LinkUnfurlMetaArgs,
+    },
+    UpdateLinkUnfurl {
+        node_id: String,
+        #[serde(flatten)]
+        meta: crate::rpc_helpers::LinkUnfurlMetaArgs,
+    },
 }

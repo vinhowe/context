@@ -23,6 +23,7 @@ use std::time::Duration;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(6);
 const MAX_HTML_BYTES: usize = 256 * 1024;
 const MAX_ICON_BYTES: usize = 512 * 1024;
+const MAX_THUMBNAIL_BYTES: usize = 4 * 1024 * 1024;
 const NEGATIVE_CACHE_TTL_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 const USER_AGENT: &str = "ContextCanvas/1.0 (+https://context.local)";
 
@@ -36,6 +37,95 @@ pub struct FaviconResponse {
     pub host: String,
     pub sha256: Option<String>,
     pub mime: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UnfurlRequest {
+    pub url: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UnfurlResponse {
+    pub url: String,
+    pub host: String,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub provider: Option<String>,
+    pub favicon_blob: Option<String>,
+    pub favicon_mime: Option<String>,
+    pub thumbnail_blob: Option<String>,
+    pub thumbnail_mime: Option<String>,
+}
+
+/// Owner-only `POST /api/unfurl`: SSRF-safe site-direct metadata, favicon, and `og:image` extractor.
+///
+/// # Errors
+/// Returns `400` if `url` is not a valid public `http(s)` URL.
+pub async fn unfurl_link_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<UnfurlRequest>,
+) -> Result<Json<UnfurlResponse>, ApiError> {
+    let url = req.url.trim().to_owned();
+    let raw_host = extract_http_host(&url)
+        .ok_or_else(|| api_err(StatusCode::BAD_REQUEST, "invalid http(s) url"))?;
+    let host = normalize_public_host(&raw_host)
+        .ok_or_else(|| api_err(StatusCode::BAD_REQUEST, "non-public host blocked"))?;
+
+    let meta = fetch_bounded_text(&state, &url, MAX_HTML_BYTES)
+        .await
+        .map(|html| parse_html_head_meta(&html, &url))
+        .unwrap_or_default();
+
+    let (favicon_blob, favicon_mime) = resolve_cached_or_fetched_favicon(&state, &host).await;
+    let (thumbnail_blob, thumbnail_mime) = match meta.image_url.as_deref() {
+        Some(img_url) => match fetch_bounded_bytes(&state, img_url, MAX_THUMBNAIL_BYTES).await {
+            Some(bytes) => match store_raster_image_or_ico(&state, &bytes).await {
+                Some((sha, mime)) => (Some(sha), Some(mime)),
+                None => (None, None),
+            },
+            None => (None, None),
+        },
+        None => (None, None),
+    };
+
+    Ok(Json(UnfurlResponse {
+        url,
+        host,
+        title: meta.title,
+        description: meta.description,
+        provider: meta.provider,
+        favicon_blob,
+        favicon_mime,
+        thumbnail_blob,
+        thumbnail_mime,
+    }))
+}
+
+async fn resolve_cached_or_fetched_favicon(
+    state: &AppState,
+    host: &str,
+) -> (Option<String>, Option<String>) {
+    let now = now_unix_ms();
+    if let Ok(Some(cached)) = state.store.get_host_favicon(host) {
+        if let (Some(sha), Some(mime)) = (&cached.sha256, &cached.mime)
+            && state.store.get_blob(sha).ok().flatten().is_some()
+        {
+            return (Some(sha.clone()), Some(mime.clone()));
+        }
+        if cached.sha256.is_none()
+            && now.saturating_sub(cached.updated_at_ms) < NEGATIVE_CACHE_TTL_MS
+        {
+            return (None, None);
+        }
+    }
+    let (sha256, mime) = match fetch_and_store_host_favicon(state, host).await {
+        Some((s, m)) => (Some(s), Some(m)),
+        None => (None, None),
+    };
+    let _ = state
+        .store
+        .upsert_host_favicon(host, sha256.as_deref(), mime.as_deref(), now);
+    (sha256, mime)
 }
 
 /// Owner-only `GET /api/favicon?host=<hostname>`: site-direct favicon lookup cached in `SQLite` + blob store.

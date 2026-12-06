@@ -8,6 +8,7 @@ mod media;
 mod node;
 mod prefs;
 mod semantic;
+mod snapshot_url;
 mod sync;
 mod text_style;
 
@@ -19,10 +20,11 @@ pub use input::{InputEvent, StylusSample};
 pub use media::detect_media_mime;
 pub use node::{
     AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaSource, Node, NodeId,
-    NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_safe_widget_snapshot_url, is_valid_media_mime,
+    NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};
+pub use snapshot_url::{is_safe_widget_snapshot_url, is_valid_http_link_url};
 pub use sync::{
     ClientId, ClientKind, DraftRectKind, EphemeralDraft, EphemeralScene, InkLiveTransform,
     LiveNodePose, MAX_PRESENCE_SELECTED_IDS, OpId, PeerPresence, SyncClientMsg, SyncServerMsg,

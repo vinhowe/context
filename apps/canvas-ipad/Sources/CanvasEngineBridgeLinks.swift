@@ -8,6 +8,18 @@ private struct FaviconApiResponse: Decodable {
   let mime: String?
 }
 
+private struct UnfurlApiResponse: Decodable {
+  let url: String
+  let host: String
+  let title: String?
+  let description: String?
+  let provider: String?
+  let favicon_blob: String?
+  let favicon_mime: String?
+  let thumbnail_blob: String?
+  let thumbnail_mime: String?
+}
+
 private struct ResolvedFavicon: Sendable {
   let sha256: String
   let mime: String
@@ -123,6 +135,68 @@ extension CanvasEngineBridge {
         if changed {
           self.onNeedsRedraw?()
         }
+      }
+    }
+  }
+
+  func createLinkUnfurlAndHydrate(url rawUrl: String, screenPoint: CGPoint? = nil) {
+    let trimmed = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let parsed = URL(string: trimmed),
+      let scheme = parsed.scheme?.lowercased(),
+      scheme == "https" || scheme == "http",
+      let host = parsed.host,
+      host.contains("."),
+      let ffi
+    else {
+      return
+    }
+    var args: [String: Any] = ["url": trimmed, "title": host, "provider": host]
+    if let pt = screenPoint {
+      args["screen_x"] = Double(pt.x)
+      args["screen_y"] = Double(pt.y)
+    }
+    guard let nodeId = ffi.call("create_link_unfurl", args, as: String.self), !nodeId.isEmpty else {
+      return
+    }
+    refreshSelectionOverlay()
+    refreshSemanticTree()
+    flushSyncOutbox()
+    onNeedsRedraw?()
+
+    Task { [weak self] in
+      let base = CanvasSyncClient.httpBaseString().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+      guard let endpoint = URL(string: "\(base)/api/unfurl"),
+        let body = try? JSONSerialization.data(withJSONObject: ["url": trimmed])
+      else { return }
+      var req = URLRequest(url: endpoint)
+      req.httpMethod = "POST"
+      req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      req.httpBody = body
+      guard let (data, resp) = try? await URLSession.shared.data(for: req),
+        let http = resp as? HTTPURLResponse,
+        (200..<300).contains(http.statusCode),
+        let meta = try? JSONDecoder().decode(UnfurlApiResponse.self, from: data),
+        let self,
+        let ffi = self.ffi
+      else { return }
+      var patch: [String: Any] = ["node_id": nodeId]
+      if let title = meta.title { patch["title"] = title }
+      if let desc = meta.description { patch["description"] = desc }
+      patch["provider"] = meta.provider ?? meta.host
+      if let fb = meta.favicon_blob, let fm = meta.favicon_mime {
+        patch["favicon_blob"] = fb
+        patch["favicon_mime"] = fm
+      }
+      if let tb = meta.thumbnail_blob, let tm = meta.thumbnail_mime {
+        patch["thumbnail_blob"] = tb
+        patch["thumbnail_mime"] = tm
+      }
+      let updated = ffi.call("update_link_unfurl", patch, as: Bool.self) ?? false
+      if updated {
+        self.refreshSelectionOverlay()
+        self.refreshSemanticTree()
+        self.flushSyncOutbox()
+        self.onNeedsRedraw?()
       }
     }
   }

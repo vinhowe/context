@@ -10,6 +10,7 @@ import {
   syntaxTreeChanged,
 } from "@context/editor";
 import { getCM } from "@replit/codemirror-vim";
+import { handleEditorUrlPaste } from "./link-unfurl.ts";
 import { type LayoutMathFn, LiveMathWidget } from "./live-preview-math.ts";
 import { buildLivePreviewTheme } from "./live-preview-theme.ts";
 import type { CardStyle } from "#lib/wasm/bridge";
@@ -219,9 +220,19 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
     ]),
   );
 
+  const pasteUrl = EditorView.domEventHandlers({
+    paste: (event, view) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!handleEditorUrlPaste(view, text)) return false;
+      event.preventDefault();
+      return true;
+    },
+  });
+
   return [
     createMarkdownParser(),
     closeKeys,
+    pasteUrl,
     vimCompartment.of(config.vimMode ? createVimExtension({ status: false }) : []),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),

@@ -1,7 +1,5 @@
-//! Resting Markdown hyperlink hit-testing, visible-host discovery, and inline site-favicon quads.
-//!
-//! Strictly Sans-IO: hosts fetch favicons via `GET /api/favicon?host=<host>` (which stores icons in
-//! the content-addressed blob store) and register `(host, sha256, mime)` via `register_favicon`.
+//! Resting Markdown hyperlink hit-testing, visible-host discovery, and inline site-favicon /
+//! thumbnail `DRAW_OP_IMAGE` quads.
 
 use crate::CanvasEngine;
 use crate::frame::{
@@ -14,7 +12,7 @@ use crate::geometry::{
 use crate::pack_media::{AssetKeySpec, MediaAssetStatus, allocate_texture_id};
 use crate::pack_viewport::{FrameBuffers, PackEnv};
 use crate::state::{ToolMode, ToolState};
-use canvas_layout::{LayoutLink, is_safe_http_url};
+use canvas_layout::{LayoutLink, extract_http_host, is_safe_http_url};
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Node, NodeKind, TextSizing};
 use canvas_sync::TextCrdt;
@@ -64,7 +62,7 @@ impl CanvasEngine {
         changed
     }
 
-    /// Hit-test resting Markdown hyperlinks at `screen` in `Select` mode (returns safe `http(s)` URL).
+    /// Hit-test resting Markdown hyperlinks and `LinkUnfurl` footer links at `screen` in `Select` mode.
     #[must_use]
     pub fn hit_test_link_at(&self, screen: Vec2) -> Option<String> {
         if self.tool_mode != ToolMode::Select
@@ -82,34 +80,44 @@ impl CanvasEngine {
         nodes.sort_by(|a, b| b.z_order.cmp(&a.z_order).then_with(|| b.id.cmp(&a.id)));
 
         for node in nodes {
-            let NodeKind::Card {
-                text_key, style, ..
-            } = &node.kind
-            else {
-                continue;
-            };
-            let raw = scene.node_bounds_raw(node);
-            let rot = scene.node_rotation(node);
-            let body = self.sync.text.get_text(text_key);
-            let layout = layout_card_cached(&body, raw.width, style, scene.layout);
-            if layout.links.is_empty() {
-                continue;
+            match &node.kind {
+                NodeKind::Card {
+                    text_key, style, ..
+                } => {
+                    let raw = scene.node_bounds_raw(node);
+                    let rot = scene.node_rotation(node);
+                    let body = self.sync.text.get_text(text_key);
+                    let layout = layout_card_cached(&body, raw.width, style, scene.layout);
+                    let (w, h) = effective_card_size(raw, *style, &layout);
+                    let eff = Rect::new(raw.x, raw.y, w, h);
+                    let local = world_to_node_local(world, eff, rot);
+                    if local.x < 0.0 || local.y < 0.0 || local.x > eff.width || local.y > eff.height
+                    {
+                        continue;
+                    }
+                    return hit_layout_link(&layout.links, local);
+                }
+                NodeKind::LinkUnfurl { url, .. } => {
+                    let bounds = scene.node_bounds_raw(node);
+                    let rot = scene.node_rotation(node);
+                    let local = world_to_node_local(world, bounds, rot);
+                    if local.x < 0.0
+                        || local.y < 0.0
+                        || local.x > bounds.width
+                        || local.y > bounds.height
+                    {
+                        continue;
+                    }
+                    let on_footer = bounds.height <= 64.0 || local.y >= bounds.height - 32.0;
+                    return (on_footer && is_safe_http_url(url)).then(|| url.clone());
+                }
+                _ => {}
             }
-            let (w, h) = effective_card_size(raw, *style, &layout);
-            let eff = Rect::new(raw.x, raw.y, w, h);
-            let local = world_to_node_local(world, eff, rot);
-            if local.x < 0.0 || local.y < 0.0 || local.x > eff.width || local.y > eff.height {
-                continue;
-            }
-            if let Some(url) = hit_layout_link(&layout.links, local) {
-                return Some(url);
-            }
-            return None;
         }
         None
     }
 
-    /// Return sorted unique hostnames for resting Markdown links currently intersecting `viewport`.
+    /// Return sorted unique hostnames for resting Markdown links and `LinkUnfurl` cards intersecting `viewport`.
     #[must_use]
     pub fn visible_link_hosts(&self, viewport: Vec2) -> Vec<String> {
         let zoom = Camera::clamped_zoom(self.camera.zoom);
@@ -122,39 +130,64 @@ impl CanvasEngine {
         let scene = self.effective_scene();
         let mut hosts = BTreeSet::new();
         for node in self.sync.view_doc.nodes.values() {
-            let NodeKind::Card {
-                text_key, style, ..
-            } = &node.kind
-            else {
-                continue;
-            };
-            let raw = scene.node_bounds_raw(node);
-            let rot = scene.node_rotation(node);
-            if style.sizing == TextSizing::Fixed
-                && !rotated_rect_aabb(raw, rot).intersects(view_world)
-            {
-                continue;
-            }
-            let body = self.sync.text.get_text(text_key);
-            if !body.contains("http://") && !body.contains("https://") {
-                continue;
-            }
-            let layout = layout_card_cached(&body, raw.width, style, scene.layout);
-            if layout.links.is_empty() {
-                continue;
-            }
-            let (w, h) = effective_card_size(raw, *style, &layout);
-            let eff = Rect::new(raw.x, raw.y, w, h);
-            if !rotated_rect_aabb(eff, rot).intersects(view_world) {
-                continue;
-            }
-            for link in &layout.links {
-                if let Some(host) = &link.host {
-                    hosts.insert(host.clone());
+            match &node.kind {
+                NodeKind::Card {
+                    text_key, style, ..
+                } => collect_card_hosts(
+                    (&scene, &self.sync.text),
+                    node,
+                    (text_key, *style),
+                    view_world,
+                    &mut hosts,
+                ),
+                NodeKind::LinkUnfurl {
+                    url, favicon_blob, ..
+                } if favicon_blob.is_none() => {
+                    let raw = scene.node_bounds_raw(node);
+                    if rotated_rect_aabb(raw, scene.node_rotation(node)).intersects(view_world)
+                        && let Some(h) = extract_http_host(url)
+                    {
+                        hosts.insert(h);
+                    }
                 }
+                _ => {}
             }
         }
         hosts.into_iter().collect()
+    }
+}
+
+fn collect_card_hosts<T: TextCrdt>(
+    ctx: (&crate::scene::EffectiveScene<'_>, &T),
+    node: &Node,
+    card: (&str, canvas_schema::CardStyle),
+    view_world: Rect,
+    hosts: &mut BTreeSet<String>,
+) {
+    let (scene, text) = ctx;
+    let (text_key, style) = card;
+    let raw = scene.node_bounds_raw(node);
+    let rot = scene.node_rotation(node);
+    if style.sizing == TextSizing::Fixed && !rotated_rect_aabb(raw, rot).intersects(view_world) {
+        return;
+    }
+    let body = text.get_text(text_key);
+    if !body.contains("http://") && !body.contains("https://") {
+        return;
+    }
+    let layout = layout_card_cached(&body, raw.width, &style, scene.layout);
+    if layout.links.is_empty() {
+        return;
+    }
+    let (w, h) = effective_card_size(raw, style, &layout);
+    let eff = Rect::new(raw.x, raw.y, w, h);
+    if !rotated_rect_aabb(eff, rot).intersects(view_world) {
+        return;
+    }
+    for link in &layout.links {
+        if let Some(host) = &link.host {
+            hosts.insert(host.clone());
+        }
     }
 }
 
@@ -174,9 +207,7 @@ fn hit_layout_link(links: &[LayoutLink], local: Vec2) -> Option<String> {
 }
 
 /// Emit one `DRAW_OP_IMAGE` quad for an inline site favicon if `host` is registered in `env.favicons`.
-/// Returns `true` when an image quad was emitted (caller draws a fallback dot when `false`).
 #[expect(clippy::cast_possible_truncation, reason = "GPU quad f32")]
-#[expect(clippy::cast_sign_loss, reason = "clamped positive pixel size")]
 pub(crate) fn try_pack_inline_favicon<T: TextCrdt>(
     card: (Rect, f64),
     icon_local: Rect,
@@ -187,6 +218,27 @@ pub(crate) fn try_pack_inline_favicon<T: TextCrdt>(
     let Some((sha256, mime)) = env.favicons.get(host) else {
         return false;
     };
+    pack_local_blob_image(
+        (card, icon_local),
+        (sha256, mime),
+        (icon_local.width * 0.22) as f32,
+        env,
+        bufs,
+    )
+}
+
+/// Emit one `DRAW_OP_IMAGE` quad in card-local coordinates for any verified image blob `(sha256, mime)`.
+#[expect(clippy::cast_possible_truncation, reason = "GPU quad f32")]
+#[expect(clippy::cast_sign_loss, reason = "clamped positive pixel size")]
+pub(crate) fn pack_local_blob_image<T: TextCrdt>(
+    geom: ((Rect, f64), Rect),
+    blob: (&str, &str),
+    corner_radius: f32,
+    env: &PackEnv<'_, T>,
+    bufs: &mut FrameBuffers,
+) -> bool {
+    let (card, local_rect) = geom;
+    let (sha256, mime) = blob;
     let status = env
         .media_statuses
         .get(&(sha256.to_owned(), None))
@@ -198,26 +250,27 @@ pub(crate) fn try_pack_inline_favicon<T: TextCrdt>(
     let (eff, rot) = card;
     let world_rect = if rot.abs() < 1e-6 {
         Rect::new(
-            eff.x + icon_local.x,
-            eff.y + icon_local.y,
-            icon_local.width,
-            icon_local.height,
+            eff.x + local_rect.x,
+            eff.y + local_rect.y,
+            local_rect.width,
+            local_rect.height,
         )
     } else {
         let c_local = Vec2::new(
-            icon_local.x + icon_local.width * 0.5,
-            icon_local.y + icon_local.height * 0.5,
+            local_rect.x + local_rect.width * 0.5,
+            local_rect.y + local_rect.height * 0.5,
         );
         let c_world = node_local_to_world(c_local, eff, rot);
         Rect::new(
-            c_world.x - icon_local.width * 0.5,
-            c_world.y - icon_local.height * 0.5,
-            icon_local.width,
-            icon_local.height,
+            c_world.x - local_rect.width * 0.5,
+            c_world.y - local_rect.height * 0.5,
+            local_rect.width,
+            local_rect.height,
         )
     };
     let scale = Camera::clamped_zoom(env.camera.zoom) * env.dpr.clamp(1.0, 4.0);
-    let px = (icon_local.width * scale).ceil().clamp(16.0, 128.0) as u32;
+    let px_w = (local_rect.width * scale).ceil().clamp(16.0, 2048.0) as u32;
+    let px_h = (local_rect.height * scale).ceil().clamp(16.0, 2048.0) as u32;
     let tid = allocate_texture_id(
         &AssetKeySpec {
             kind: ImageAssetKind::MediaImage,
@@ -228,8 +281,8 @@ pub(crate) fn try_pack_inline_favicon<T: TextCrdt>(
             data_url: None,
             world_width: world_rect.width,
             world_height: world_rect.height,
-            target_px_w: px,
-            target_px_h: px,
+            target_px_w: px_w,
+            target_px_h: px_h,
         },
         &mut bufs.image_assets,
         &mut bufs.image_dedup,
@@ -248,7 +301,7 @@ pub(crate) fn try_pack_inline_favicon<T: TextCrdt>(
         uv_max_x: 1.0,
         uv_max_y: 1.0,
         rotation_rad: if rot.is_finite() { rot as f32 } else { 0.0 },
-        corner_radius: (world_rect.width * 0.22) as f32,
+        corner_radius,
         flags_bits: ImageQuadInstance::pack_flags(status.as_u32()),
         texture_id_bits: ImageQuadInstance::pack_texture_id(tid),
         tint_r: 1.0,

@@ -299,7 +299,7 @@ fn expand_rect(r: Rect, amount: f64) -> Rect {
 pub(super) fn node_outline_corner_radius(node: &Node, zoom: f64) -> f32 {
     match &node.kind {
         NodeKind::Section { .. } => 14.0,
-        NodeKind::Widget { .. } | NodeKind::Media { .. } => 12.0,
+        NodeKind::Widget { .. } | NodeKind::Media { .. } | NodeKind::LinkUnfurl { .. } => 12.0,
         NodeKind::Card { style, .. } if style.chrome == CardChrome::Card => 12.0,
         _ => (2.0 / zoom) as f32,
     }

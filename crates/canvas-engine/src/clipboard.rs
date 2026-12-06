@@ -38,6 +38,7 @@ pub(crate) fn prefix_for_kind(kind: &NodeKind) -> &'static str {
         NodeKind::Connector { .. } => "conn",
         NodeKind::Media { .. } => "media",
         NodeKind::Widget { .. } => "widget",
+        NodeKind::LinkUnfurl { .. } => "link",
     }
 }
 
