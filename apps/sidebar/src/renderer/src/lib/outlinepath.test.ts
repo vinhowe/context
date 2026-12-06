@@ -73,8 +73,8 @@ describe("outlinepath", () => {
     const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
     const hit = resolvePath(m, "ctx/id", { roots: validRoots })!;
     expect(hit.matches.map((x) => x.entry.id)).toEqual(["ideas"]);
-    expect(hit.create!.name).toBe("id");
-    expect(hit.create!.parent.id).toBe("ctx");
+    expect(hit.create!.names).toEqual(["id"]);
+    expect(hit.create!.parent!.id).toBe("ctx");
 
     const exact = resolvePath(m, "ctx/ideas", { roots: validRoots })!;
     expect(exact.matches.map((x) => x.entry.id)).toEqual(["ideas"]);
@@ -90,5 +90,40 @@ describe("outlinepath", () => {
 
     const rel = resolvePath(m, "/bug", { roots: validRoots, current: m.get("ctx")! });
     expect(rel?.matches.map((x) => x.entry.id)).toEqual(["empty"]);
+  });
+
+  it("offers creating missing multi-segment suffixes under the deepest existing ancestor", () => {
+    const { m, roots } = seedHierarchy();
+    const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
+
+    const leafOnly = resolvePath(m, "ctx / ideas / onboarding", { roots: validRoots })!;
+    expect(leafOnly.matches).toEqual([]);
+    expect(leafOnly.create!.names).toEqual(["onboarding"]);
+    expect(leafOnly.create!.parent!.id).toBe("ideas");
+    expect(leafOnly.create!.trail!.map((t) => t.id)).toEqual(["ctx", "ideas"]);
+
+    const twoMissing = resolvePath(m, "ctx / design / onboarding", { roots: validRoots })!;
+    expect(twoMissing.matches).toEqual([]);
+    expect(twoMissing.create!.names).toEqual(["design", "onboarding"]);
+    expect(twoMissing.create!.parent!.id).toBe("ctx");
+    expect(twoMissing.create!.trail!.map((t) => t.id)).toEqual(["ctx"]);
+  });
+
+  it("offers creating all-new roots, relative missing paths, and ignores incomplete slashes", () => {
+    const { m, roots } = seedHierarchy();
+    const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
+
+    const allNew = resolvePath(m, "alpha / beta / gamma", { roots: validRoots })!;
+    expect(allNew.matches).toEqual([]);
+    expect(allNew.create!.names).toEqual(["alpha", "beta", "gamma"]);
+    expect(allNew.create!.parent).toBeUndefined();
+
+    const relMissing = resolvePath(m, "/design/onboarding", { roots: validRoots, current: m.get("ctx")! })!;
+    expect(relMissing.create!.names).toEqual(["design", "onboarding"]);
+    expect(relMissing.create!.parent!.id).toBe("ctx");
+
+    expect(resolvePath(m, "ctx / design /", { roots: validRoots })!.create).toBeUndefined();
+    expect(resolvePath(m, "alpha/", { roots: validRoots })!.create).toBeUndefined();
+    expect(resolvePath(m, "ctx//onboarding", { roots: validRoots })!.create).toBeUndefined();
   });
 });

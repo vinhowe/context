@@ -18,11 +18,20 @@ interface PathMatch {
   trail: readonly Entry[];
 }
 
+interface PathCreate {
+  /** Missing path segment names to create in sequence (1+ non-empty names). */
+  names: readonly string[];
+  /** Deepest existing ancestor to nest under (omitted when the root itself is new). */
+  parent?: Entry;
+  /** Existing ancestor chain down to `parent` (omitted when the root itself is new). */
+  trail?: readonly Entry[];
+}
+
 interface PathResult {
   matches: PathMatch[];
-  /** Best resolved parent for creating a missing leaf child, if the leaf segment is non-empty
-   *  and doesn't already exact-match a direct child of that parent. */
-  create?: { name: string; parent: Entry; trail: readonly Entry[] };
+  /** Missing suffix to create (either under the deepest matched ancestor or from the root),
+   *  when the leaf segment is non-empty and doesn't already exact-match a direct child. */
+  create?: PathCreate;
 }
 
 interface ResolvePathOpts {
@@ -128,13 +137,25 @@ function advanceBranches(model: Model, branches: readonly Branch[], segment: str
   return next.slice(0, 4);
 }
 
-function walkMiddle(model: Model, start: Branch[], segments: readonly string[], filter?: ChildFilter): Branch[] {
+interface MiddleWalk {
+  branches: Branch[];
+  stopped?: { branch: Branch; rest: string[] };
+}
+
+function walkMiddle(model: Model, start: Branch[], segments: readonly string[], filter?: ChildFilter): MiddleWalk {
   let branches = start;
-  for (const seg of segments) {
-    if (!seg.trim() || !branches.length) return [];
-    branches = advanceBranches(model, branches, seg, filter);
+  for (let i = 0; i < segments.length; i++) {
+    const seg = (segments[i] ?? "").trim();
+    if (!seg || !branches.length) return { branches: [] };
+    const next = advanceBranches(model, branches, seg, filter);
+    if (!next.length) {
+      const top = branches[0];
+      const rest = segments.slice(i).map((s) => s.trim());
+      return top ? { branches: [], stopped: { branch: top, rest } } : { branches: [] };
+    }
+    branches = next;
   }
-  return branches;
+  return { branches };
 }
 
 function collectLeafMatches(
@@ -157,23 +178,64 @@ function collectLeafMatches(
   return matches;
 }
 
-function createOffer(model: Model, top: Branch | undefined, leaf: string, filter?: ChildFilter): PathResult["create"] {
+function createOffer(
+  model: Model,
+  top: Branch | undefined,
+  leaf: string,
+  filter?: ChildFilter,
+): PathCreate | undefined {
   if (!top || !leaf) return undefined;
   if (exactMatch(leaf, liveChildren(model, top.node, filter), titleOf)) return undefined;
-  return { name: leaf, parent: top.node, trail: top.trail };
+  return { names: [leaf], parent: top.node, trail: top.trail };
+}
+
+interface ParsedPath {
+  first: string;
+  middle: string[];
+  leaf: string;
+}
+
+function parsePath(query: string): ParsedPath | null {
+  const parts = query.split("/");
+  const middle = parts.slice(1, -1).map((s) => s.trim());
+  if (middle.some((s) => !s)) return null;
+  return { first: (parts[0] ?? "").trim(), middle, leaf: (parts.at(-1) ?? "").trim() };
+}
+
+function missingPath(names: string[], branch?: Branch): PathResult {
+  const create: PathCreate = branch ? { names, parent: branch.node, trail: branch.trail } : { names };
+  return { matches: [], create };
+}
+
+function resolveParents(
+  model: Model,
+  parsed: ParsedPath,
+  opts: ResolvePathOpts,
+  filter: ChildFilter,
+): Branch[] | PathResult {
+  const start = startingBranches(model, parsed.first, opts);
+  if (!start.length) {
+    return parsed.first && parsed.leaf ? missingPath([parsed.first, ...parsed.middle, parsed.leaf]) : { matches: [] };
+  }
+  const { branches, stopped } = walkMiddle(model, start, parsed.middle, filter);
+  if (stopped) {
+    return parsed.leaf ? missingPath([...stopped.rest, parsed.leaf], stopped.branch) : { matches: [] };
+  }
+  return branches.length ? branches : { matches: [] };
 }
 
 /** Resolve a `/`-delimited outline path query (e.g. `ctx/id`, `context app/ideas`, `/ideas`,
  *  `ctx/id/sub`) into matching child nodes with their ancestor trails, plus an optional create
- *  offer under the top-ranked parent. Returns `null` if `query` does not contain `/`. */
+ *  offer for any missing suffix (whether 1 leaf or multiple missing segments like `a / b / c`).
+ *  Returns `null` if `query` does not contain `/`. */
 export function resolvePath(model: Model, query: string, opts: ResolvePathOpts): PathResult | null {
   if (!query.includes("/")) return null;
-  const parts = query.split("/");
-  const leaf = (parts.at(-1) ?? "").trim();
+  const parsed = parsePath(query);
+  if (!parsed) return { matches: [] };
   const filter: ChildFilter = { ...(opts.hidden ? { hidden: opts.hidden } : {}), exclude: opts.exclude };
-  const branches = walkMiddle(model, startingBranches(model, parts[0] ?? "", opts), parts.slice(1, -1), filter);
-  if (!branches.length) return { matches: [] };
-  const matches = collectLeafMatches(model, branches, leaf, { ...filter, limit: opts.limit ?? 8 });
-  const create = createOffer(model, branches[0], leaf, filter);
+  const parents = resolveParents(model, parsed, opts, filter);
+  if (!Array.isArray(parents)) return parents;
+  const matches = collectLeafMatches(model, parents, parsed.leaf, { ...filter, limit: opts.limit ?? 8 });
+  const create = createOffer(model, parents[0], parsed.leaf, filter);
   return create ? { matches, create } : { matches };
 }

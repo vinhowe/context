@@ -57,7 +57,7 @@
   type Row =
     | { kind: "command"; action: OutlinerAction }
     | { kind: "thread"; entry: Entry; trail?: readonly Entry[] }
-    | { kind: "create"; name: string; parent?: Entry }
+    | { kind: "create"; names: readonly string[]; parent?: Entry; trail?: readonly Entry[] }
     | { kind: "none"; count: number };
 
   const bareItems = $derived(
@@ -70,9 +70,9 @@
 
   function withCreate(out: Row[], q: string): Row[] {
     // A sub-thread is usually new: offer creating it first, existing threads after.
-    if (picker.createFirst) return [{ kind: "create", name: q }, ...out];
+    if (picker.createFirst) return [{ kind: "create", names: [q] }, ...out];
     const taken = exactMatch(q, [...bareItems, ...(picker.exactOnly ?? [])], titleOf);
-    if (picker.createLabel && !taken) return [...out, { kind: "create", name: q }];
+    if (picker.createLabel && !taken) return [...out, { kind: "create", names: [q] }];
     return out;
   }
 
@@ -92,8 +92,9 @@
     });
     if (!res) return [];
     const out: Row[] = res.matches.map(({ entry, trail }) => ({ kind: "thread", entry, trail }));
-    if (res.create && picker.createLabel)
-      out.push({ kind: "create", name: res.create.name, parent: res.create.parent });
+    if (res.create && picker.createLabel) {
+      out.push({ kind: "create", names: res.create.names, parent: res.create.parent, trail: res.create.trail });
+    }
     return out;
   }
 
@@ -186,7 +187,7 @@
     if (row.kind === "command") {
       if (!row.action.opensOverlay) closeOverlay();
       void row.action.run();
-    } else if (row.kind === "create") void picker.create(row.name, row.parent?.id);
+    } else if (row.kind === "create") void picker.create(row.names, row.parent?.id);
     else if (row.kind === "none") picker.noThread?.choose();
     else void picker.choose(row.entry.id);
   }
@@ -200,8 +201,8 @@
     const q = query.trim();
     if (q && (create || !rows.length) && picker.createLabel) {
       const offer = rows.find((r): r is Extract<Row, { kind: "create" }> => r.kind === "create");
-      if (offer) void picker.create(offer.name, offer.parent?.id);
-      else if (!q.includes("/")) void picker.create(q);
+      if (offer) void picker.create(offer.names, offer.parent?.id);
+      else if (!q.includes("/")) void picker.create([q]);
     } else if (rows.length) choose(sel);
   }
 
@@ -346,9 +347,13 @@
             <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
             <span class="shrink-0 text-3xs font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
           {:else if row.kind === "create"}
+            {@const display = row.names.join(" / ")}
             {@const label = row.parent
-              ? { copy: "sidebar.picker.new_child" as const, params: { name: row.name, parent: titleOf(row.parent) } }
-              : picker.createLabel?.(row.name)}
+              ? {
+                  copy: "sidebar.picker.new_child" as const,
+                  params: { name: display, parent: (row.trail ?? [row.parent]).map(titleOf).join(" / ") },
+                }
+              : picker.createLabel?.(display)}
             <Icon name="plus" class="size-3 shrink-0 text-primary" />
             <span class="min-w-0 flex-1 truncate">
               {#if label}<Copy

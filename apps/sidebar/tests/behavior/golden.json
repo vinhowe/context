@@ -7840,5 +7840,47 @@
    "append [{\"type\":\"edit\",\"data\":{\"entry\":\"<id62>\",\"text\":\"Pantry list\"}},{\"type\":\"title\",\"data\":{\"entry\":\"<id62>\",\"title\":null}}]"
   ],
   "dom": "b751fc32178c"
+ },
+ {
+  "i": 619,
+  "label": "f, Groceries / bulk / spices: Switcher offers creating missing path `bulk / spices` in Groceries",
+  "scroll": "0,0,0",
+  "text": "Add title…\n5\nin\nGroceries\nRecipes\n_\nyour order\n\nyeast\n\nolive oil\n\nPantry list\n\nSelection deleted\nWrite an entry…\n\nAX off\ndocked\n?\nNew “bulk / spices” in Groceries\nChecking machines",
+  "focus": "input \"File entry into…\"",
+  "input": "Groceries / bulk / spices",
+  "selected": [
+   "<id62>"
+  ],
+  "calls": [],
+  "dom": "f8a9d750b52e"
+ },
+ {
+  "i": 620,
+  "label": "⇧↵: creates named `# bulk` and `# spices` under Groceries and formally files the row into spices",
+  "scroll": "0,0",
+  "text": "Add title…\n5\nin\nGroceries\nRecipes\n_\nyour order\n\nyeast\n\nolive oil\n\nspices\n\nPantry list\n\nSelection deleted\nWrite an entry…\n\nAlso in spices\ndocked\n?\nChecking machines",
+  "focus": "div",
+  "selected": [
+   "<id62>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id63>\",\"text\":\"# bulk\"}},{\"type\":\"title\",\"data\":{\"entry\":\"<id63>\",\"title\":\"bulk\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id63>\",\"thread\":\"groc\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id64>\",\"text\":\"# spices\"}},{\"type\":\"title\",\"data\":{\"entry\":\"<id64>\",\"title\":\"spices\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id64>\",\"thread\":\"<id63>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id62>\",\"thread\":\"<id64>\"}}]"
+  ],
+  "dom": "58306707cf92"
+ },
+ {
+  "i": 621,
+  "label": "o, cardamon #groc / cold / dairy ⇧↵, Esc Esc: `#a / b / c` + ⇧↵ creates named path and formally files",
+  "scroll": "0,0",
+  "text": "Add title…\n5\nin\nGroceries\nRecipes\n_\nyour order\n\nyeast\n\nolive oil\n\nspices\n\nPantry list\n\nspices\n,\ndairy\n\ncardamom\n\nSelection deleted\nWrite an entry…\n\nAlso in spices\ndocked\n?\nChecking machines",
+  "focus": "div",
+  "selected": [
+   "<id67>"
+  ],
+  "calls": [
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id65>\",\"text\":\"# cold\"}},{\"type\":\"title\",\"data\":{\"entry\":\"<id65>\",\"title\":\"cold\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id65>\",\"thread\":\"groc\"}},{\"type\":\"create\",\"data\":{\"entry\":\"<id66>\",\"text\":\"# dairy\"}},{\"type\":\"title\",\"data\":{\"entry\":\"<id66>\",\"title\":\"dairy\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id66>\",\"thread\":\"<id65>\"}}]",
+   "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id67>\",\"text\":\"cardamom\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id67>\",\"thread\":\"<id57>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id67>\",\"thread\":\"<id64>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id67>\",\"thread\":\"<id66>\"}}]"
+  ],
+  "dom": "060b02dbc0dc"
  }
 ]

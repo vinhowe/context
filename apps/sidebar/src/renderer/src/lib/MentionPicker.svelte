@@ -56,8 +56,11 @@
             <span class="min-w-0 flex-1 truncate">
               {#if item.parent}<Copy
                   id="sidebar.mention.new_child"
-                  params={{ name: item.name, parent: titleOf(item.parent) }}
-                />{:else}<Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />{/if}
+                  params={{
+                    name: item.names.join(" / "),
+                    parent: (item.trail ?? [item.parent]).map(titleOf).join(" / "),
+                  }}
+                />{:else}<Copy id="sidebar.mention.new_thread" params={{ name: item.names.join(" / ") }} />{/if}
             </span>
           {:else}
             <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">
