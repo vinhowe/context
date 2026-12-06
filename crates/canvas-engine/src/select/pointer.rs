@@ -19,6 +19,7 @@ use crate::geometry::{
 };
 use crate::hierarchy::finish_create_section;
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
+use crate::scene::EffectiveScene;
 use crate::state::{CreatingConnectorState, SelectionHandleHit, ToolMode, ToolState};
 use crate::widget_header::{
     WidgetHeaderPart, hit_visible_widget_header_bridge, hit_visible_widget_header_part,
@@ -163,13 +164,9 @@ fn pointer_down_connector(engine: &mut CanvasEngine, world: Vec2) {
     engine.selection.clear();
     engine.entered_group = None;
     let empty = BTreeSet::new();
-    let snapped = nearest_anchor_at(
-        &engine.sync.view_doc,
-        &engine.sync.text,
-        world,
-        engine.camera.zoom,
-        &empty,
-    );
+    let scene =
+        EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
+    let snapped = nearest_anchor_at(&scene, &engine.sync.text, world, engine.camera.zoom, &empty);
     let start = snapped
         .as_ref()
         .map_or(ConnectorEndpoint::Free { pos: world }, |(ep, _)| ep.clone());

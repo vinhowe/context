@@ -14,6 +14,10 @@ export interface CanvasClientDelegates {
 
 let activeDelegates: CanvasClientDelegates | null = null;
 
+export function hasCanvasClientDelegates(): boolean {
+  return activeDelegates !== null;
+}
+
 export function requireCanvasClientDelegates(): CanvasClientDelegates {
   if (!activeDelegates) {
     throw new Error(

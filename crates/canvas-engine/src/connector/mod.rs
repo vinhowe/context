@@ -8,9 +8,9 @@ mod route;
 mod tests;
 
 pub use binding::{
-    AnchorQuery, endpoint_reference_in_doc, nearest_anchor_at, nearest_anchor_with_query,
-    node_cardinal_ports, point_inside_node_bounds, resolve_endpoint_pair,
-    resolve_endpoint_pair_in_scene, resolve_endpoint_pair_static,
+    AnchorQuery, endpoint_reference_in_scene, nearest_anchor_at, nearest_anchor_with_query,
+    node_cardinal_ports, point_inside_node_bounds, resolve_endpoint_pair_in_scene,
+    resolve_endpoint_pair_static,
 };
 pub use route::route_between;
 
@@ -18,7 +18,9 @@ use crate::geometry::seg_dist_sq;
 use crate::scene::EffectiveScene;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{ConnectorCap, ConnectorEndpoint, Node, NodeKind};
-use canvas_sync::{BoardDoc, TextCrdt};
+#[cfg(test)]
+use canvas_sync::BoardDoc;
+use canvas_sync::TextCrdt;
 use polyline::{trim_polyline_end, trim_polyline_start};
 
 /// Resolved world-space endpoint with optional outward cardinal exit normal and source box.
@@ -72,6 +74,7 @@ pub fn route_connector_in_scene(
 }
 
 /// Deterministically route a `NodeKind::Connector` into rounded orthogonal `FigJam` elbow segments.
+#[cfg(test)]
 #[must_use]
 pub fn route_connector(
     doc: &BoardDoc,
@@ -96,12 +99,6 @@ pub fn connector_bounds_in_scene(
         return scene.node_bounds_raw(node);
     };
     polyline_bounds(&route.points, pad)
-}
-
-/// Tight world AABB of a routed connector padded by its stroke width.
-#[must_use]
-pub fn connector_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
-    connector_bounds_in_scene(&EffectiveScene::durable(doc), text, node)
 }
 
 /// Compute tight AABB around a polyline padded by `pad`.
@@ -158,7 +155,7 @@ pub fn connector_midpoint(route: &ConnectorRoute) -> Vec2 {
 /// Check if `world` hits a connector polyline (or its mid-line label pill) within `tol`.
 #[must_use]
 pub fn connector_near_point(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     node: &Node,
     world: Vec2,
@@ -167,7 +164,7 @@ pub fn connector_near_point(
     let NodeKind::Connector { width, label, .. } = &node.kind else {
         return false;
     };
-    let Some(route) = route_connector(doc, text, node) else {
+    let Some(route) = route_connector_in_scene(scene, text, node) else {
         return false;
     };
     let r = (f64::from(*width) * 0.5 + tol).max(tol);

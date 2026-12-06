@@ -14,7 +14,6 @@ import {
 import { verifySlice3B } from "./verify-canvas-3b.ts";
 import { verifySlice3C } from "./verify-canvas-3c.ts";
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:5175";
 const SHOT_PATH = process.env.CANVAS_VERIFY_SHOT ?? "/tmp/canvas-web-verify.png";
 const BOARD_ID = `verify-${Date.now()}`;
 const SAMPLE_CARD =
@@ -192,13 +191,6 @@ async function runVerification(session: BrowserSession): Promise<void> {
 async function resolveTargetStack(): Promise<{ baseUrl: string; stop: () => Promise<void> }> {
   if (process.env.CANVAS_WEB_URL) {
     return { baseUrl: process.env.CANVAS_WEB_URL, stop: () => Promise.resolve() };
-  }
-  try {
-    const res = await fetch(`${DEFAULT_BASE_URL}/`, { signal: AbortSignal.timeout(500) });
-    await res.body?.cancel();
-    if (res.ok) return { baseUrl: DEFAULT_BASE_URL, stop: () => Promise.resolve() };
-  } catch {
-    // No external dev server running on 5175; spin up an isolated stack below.
   }
   const repoRoot = resolve(import.meta.dirname, "..");
   const stack = await startIsolatedStack(repoRoot);

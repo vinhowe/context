@@ -271,7 +271,7 @@ fn project_connector_target_chrome_with<T: TextCrdt>(
                 let world = cam.screen_to_world(screen);
                 crate::is_bounded_world(world).then(|| {
                     let empty = BTreeSet::new();
-                    nearest_anchor_at(input.scene.doc, input.text, world, cam.zoom, &empty)
+                    nearest_anchor_at(input.scene, input.text, world, cam.zoom, &empty)
                 })?
             })
         }

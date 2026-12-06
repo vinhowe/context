@@ -75,6 +75,10 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
     }
 
     let mut updated_nodes: Vec<Node> = Vec::with_capacity(per_node_delta.len());
+    let scene = crate::scene::EffectiveScene::durable_with_layout(
+        &engine.sync.view_doc,
+        Some(engine.layout_hook()),
+    );
     for (id, delta) in per_node_delta {
         let Some(orig) = engine.sync.view_doc.nodes.get(&id) else {
             continue;
@@ -83,12 +87,7 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
             continue;
         }
         let mut next = orig.clone();
-        detach_external_connector_endpoints(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            &mut next,
-            &moving_ids,
-        );
+        detach_external_connector_endpoints(&scene, &engine.sync.text, &mut next, &moving_ids);
         translate_node(&mut next, delta);
         updated_nodes.push(next);
     }

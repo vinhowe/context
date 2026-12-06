@@ -390,8 +390,9 @@ fn card_inside_section_takes_anchor_snap_priority_over_section() {
         .create_card(Rect::new(120.0, 110.0, 160.0, 100.0), "Inner")
         .unwrap();
     let empty = BTreeSet::new();
+    let scene = engine.effective_scene();
     let (ep, _) = nearest_anchor_at(
-        engine.doc(),
+        &scene,
         &engine.sync.text,
         Vec2::new(200.0, 160.0),
         1.0,
@@ -400,6 +401,55 @@ fn card_inside_section_takes_anchor_snap_priority_over_section() {
     .expect("expected snap inside card");
     assert_eq!(ep.bound_node_id(), Some(&card));
     assert!(ep.is_auto_bound());
+}
+
+#[test]
+fn connector_drag_binds_to_registered_font_auto_width_loose_text_edge() {
+    let mut engine = CanvasEngine::new(BoardId("conn-font-loose".to_owned()));
+    let mono_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/fonts/ibm-plex-mono-latin-400-normal.ttf");
+    let mono_bytes = std::fs::read(&mono_path).expect("read IBM Plex Mono font");
+    assert!(engine.register_font("ibm-plex-mono-latin-400-normal.ttf".to_owned(), mono_bytes));
+
+    let card_a = engine
+        .create_card(Rect::new(330.0, 245.0, 300.0, 150.0), "# Card Verify")
+        .unwrap();
+    let mut loose_style = canvas_schema::CardStyle::loose(canvas_schema::TextSizing::AutoWidth);
+    loose_style.font = canvas_schema::TextFont::Mono;
+    let card_b = engine
+        .create_styled_card(
+            Rect::new(110.0, 169.0, 16.0, 22.0),
+            "Loose IBM Plex Mono",
+            loose_style,
+        )
+        .unwrap();
+
+    let eff_b = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, engine.doc().nodes.get(&card_b).unwrap());
+    let start_pt = Vec2::new(330.0, 320.0);
+    let end_pt = Vec2::new(eff_b.x + eff_b.width, eff_b.y + eff_b.height * 0.5);
+
+    engine.set_tool_mode(ToolMode::Connector);
+    engine.pointer_down_unified(sample(start_pt.x, start_pt.y, 1), 0, false);
+    engine.pointer_move_unified(
+        &[sample(
+            (start_pt.x + end_pt.x) * 0.5,
+            (start_pt.y + end_pt.y) * 0.5,
+            2,
+        )],
+        0,
+    );
+    engine.pointer_move_unified(&[sample(end_pt.x, end_pt.y, 3)], 0);
+    engine.pointer_up_unified(sample(end_pt.x, end_pt.y, 4));
+
+    let conn_id = engine.selection.iter().next().expect("connector selected");
+    let NodeKind::Connector { start, end, .. } = &engine.doc().nodes.get(conn_id).unwrap().kind
+    else {
+        panic!("expected connector");
+    };
+    assert_eq!(start.bound_node_id(), Some(&card_a));
+    assert_eq!(end.bound_node_id(), Some(&card_b));
 }
 
 #[test]

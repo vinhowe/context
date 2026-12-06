@@ -4,7 +4,7 @@
 //! All subsystems (`resolve.rs`, `select.rs`, `editing.rs`, `connector.rs`, `lib.rs`) delegate
 //! here so Card, Loose Text, Ink, Group, Section, and Connector never diverge.
 
-use crate::connector::{connector_near_point, route_connector};
+use crate::connector::{connector_near_point, route_connector_in_scene};
 use crate::layout_cache::LayoutRuntime;
 use crate::scene::EffectiveScene;
 use canvas_layout::CardLayout;
@@ -564,21 +564,20 @@ fn node_contains_world(
     tol: f64,
 ) -> bool {
     let (text, layout) = text_and_layout;
+    let scene = EffectiveScene::durable_with_layout(doc, layout);
     match &node.kind {
         NodeKind::Ink(stroke) => ink_near_point(stroke, world, tol),
-        NodeKind::Connector { .. } => connector_near_point(doc, text, node, world, tol),
+        NodeKind::Connector { .. } => connector_near_point(&scene, text, node, world, tol),
         NodeKind::Group => false,
         NodeKind::Card { .. }
         | NodeKind::Section { .. }
         | NodeKind::Media { .. }
         | NodeKind::Widget { .. } => {
-            let bounds = effective_node_bounds_with_layout(doc, text, node, layout);
+            let bounds = scene.effective_node_bounds(text, node);
             let local = world_to_node_local(world, bounds, effective_node_rotation(node));
             let pad = tol.min(6.0);
-            local.x >= -pad
-                && local.x <= bounds.width + pad
-                && local.y >= -pad
-                && local.y <= bounds.height + pad
+            (-pad..=bounds.width + pad).contains(&local.x)
+                && (-pad..=bounds.height + pad).contains(&local.y)
         }
     }
 }
@@ -596,17 +595,18 @@ pub(crate) fn polygon_intersects_node_with_layout(
     if poly.len() < 3 {
         return false;
     }
+    let scene = EffectiveScene::durable_with_layout(doc, layout);
     match &node.kind {
         NodeKind::Group => false,
         NodeKind::Ink(stroke) => polygon_hits_ink(stroke, poly),
-        NodeKind::Connector { .. } => route_connector(doc, text, node)
+        NodeKind::Connector { .. } => route_connector_in_scene(&scene, text, node)
             .is_some_and(|route| polygon_hits_polyline(&route.points, poly)),
         NodeKind::Section { .. } => {
             polygon_hits_rect(section_header_rect(node), 0.0, poly)
                 || polygon_crosses_rect_border(node.bounds, poly)
         }
         NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
-            let b = effective_node_bounds_with_layout(doc, text, node, layout);
+            let b = scene.effective_node_bounds(text, node);
             polygon_hits_rect(b, effective_node_rotation(node), poly)
         }
     }

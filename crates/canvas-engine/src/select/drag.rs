@@ -174,16 +174,15 @@ fn build_pre_detached_bases(
     originals: &BTreeMap<NodeId, Node>,
 ) -> BTreeMap<NodeId, Node> {
     let covered_ids: BTreeSet<NodeId> = originals.keys().cloned().collect();
+    let scene = crate::scene::EffectiveScene::durable_with_layout(
+        &engine.sync.view_doc,
+        Some(engine.layout_hook()),
+    );
     let mut detached = BTreeMap::new();
     for (id, orig) in originals {
         if matches!(orig.kind, NodeKind::Connector { .. }) {
             let mut copy = orig.clone();
-            detach_external_connector_endpoints(
-                &engine.sync.view_doc,
-                &engine.sync.text,
-                &mut copy,
-                &covered_ids,
-            );
+            detach_external_connector_endpoints(&scene, &engine.sync.text, &mut copy, &covered_ids);
             if copy.kind != orig.kind {
                 detached.insert(id.clone(), copy);
             }

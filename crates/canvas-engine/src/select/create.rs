@@ -2,10 +2,11 @@ use super::drag::sync_snapshot_links;
 use super::rect_from_points;
 use crate::CanvasEngine;
 use crate::connector::{
-    AnchorQuery, endpoint_reference_in_doc, nearest_anchor_with_query, point_inside_node_bounds,
-    polyline_bounds, resolve_endpoint_pair, route_between, route_connector,
+    AnchorQuery, endpoint_reference_in_scene, nearest_anchor_with_query, point_inside_node_bounds,
+    polyline_bounds, resolve_endpoint_pair_in_scene, route_between, route_connector_in_scene,
 };
 use crate::geometry::hit_test_node_with_layout;
+use crate::scene::EffectiveScene;
 use crate::state::{CreatingConnectorState, DraggingConnectorEndState, ToolMode, ToolState};
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{
@@ -25,21 +26,23 @@ pub(super) fn pointer_move_creating_connector(engine: &mut CanvasEngine, world: 
         ToolState::CreatingConnector(cc) => cc.start.clone(),
         _ => return,
     };
+    let scene =
+        EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
     let mut exclude = BTreeSet::new();
     let start_nid = start.bound_node_id();
     if let Some(sid) = start_nid
-        && point_inside_node_bounds(&engine.sync.view_doc, &engine.sync.text, sid, world)
+        && point_inside_node_bounds(&scene, &engine.sync.text, sid, world)
     {
         exclude.insert(sid.clone());
     }
-    let other_ref = Some(endpoint_reference_in_doc(
-        &engine.sync.view_doc,
+    let other_ref = Some(endpoint_reference_in_scene(
+        &scene,
         &engine.sync.text,
         &start,
         world,
     ));
     let snapped = nearest_anchor_with_query(
-        &engine.sync.view_doc,
+        &scene,
         &engine.sync.text,
         &AnchorQuery {
             world,
@@ -71,22 +74,26 @@ pub(super) fn pointer_move_connector_end(engine: &mut CanvasEngine, world: Vec2)
             }
             _ => None,
         });
-    let other_ref = other_ep
-        .as_ref()
-        .map(|ep| endpoint_reference_in_doc(&engine.sync.view_doc, &engine.sync.text, ep, world));
-    let mut exclude = BTreeSet::new();
-    exclude.insert(node_id.clone());
-    let snapped = nearest_anchor_with_query(
-        &engine.sync.view_doc,
-        &engine.sync.text,
-        &AnchorQuery {
-            world,
-            zoom: engine.camera.zoom,
-            exclude: &exclude,
-            other_ref,
-            forbid_auto_node: other_ep.as_ref().and_then(ConnectorEndpoint::bound_node_id),
-        },
-    );
+    let snapped = {
+        let scene =
+            EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
+        let other_ref = other_ep
+            .as_ref()
+            .map(|ep| endpoint_reference_in_scene(&scene, &engine.sync.text, ep, world));
+        let mut exclude = BTreeSet::new();
+        exclude.insert(node_id.clone());
+        nearest_anchor_with_query(
+            &scene,
+            &engine.sync.text,
+            &AnchorQuery {
+                world,
+                zoom: engine.camera.zoom,
+                exclude: &exclude,
+                other_ref,
+                forbid_auto_node: other_ep.as_ref().and_then(ConnectorEndpoint::bound_node_id),
+            },
+        )
+    };
     let next_ep = snapped
         .as_ref()
         .map_or(ConnectorEndpoint::Free { pos: world }, |(ep, _)| ep.clone());
@@ -127,16 +134,18 @@ pub(super) fn finish_create_connector(
     cc: CreatingConnectorState,
     end_world: Vec2,
 ) {
+    let scene =
+        EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
     let empty = BTreeSet::new();
-    let other_ref = Some(endpoint_reference_in_doc(
-        &engine.sync.view_doc,
+    let other_ref = Some(endpoint_reference_in_scene(
+        &scene,
         &engine.sync.text,
         &cc.start,
         end_world,
     ));
     let end_snap = cc.hover_target.or_else(|| {
         nearest_anchor_with_query(
-            &engine.sync.view_doc,
+            &scene,
             &engine.sync.text,
             &AnchorQuery {
                 world: end_world,
@@ -148,8 +157,8 @@ pub(super) fn finish_create_connector(
         )
     });
     let end = end_snap.map_or(ConnectorEndpoint::Free { pos: end_world }, |(ep, _)| ep);
-    let (r_s, r_e) = resolve_endpoint_pair(
-        &engine.sync.view_doc,
+    let (r_s, r_e) = resolve_endpoint_pair_in_scene(
+        &scene,
         &engine.sync.text,
         (&cc.start, &end),
         (end_world, end_world),
@@ -197,7 +206,9 @@ pub(super) fn commit_connector_end(engine: &mut CanvasEngine, mut st: DraggingCo
         return;
     };
     sync_snapshot_links(&mut st.original, &engine.sync.view_doc.nodes);
-    if let Some(route) = route_connector(&engine.sync.view_doc, &engine.sync.text, &cur) {
+    let scene =
+        EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
+    if let Some(route) = route_connector_in_scene(&scene, &engine.sync.text, &cur) {
         cur.bounds = polyline_bounds(&route.points, 8.0);
     }
     let changed = cur.kind != st.original.kind;

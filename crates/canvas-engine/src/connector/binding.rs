@@ -3,8 +3,8 @@
 use super::ResolvedEndpoint;
 use super::route::dominant_cardinal;
 use crate::geometry::{
-    effective_node_bounds, effective_node_rotation, node_local_to_world, rotate_vec,
-    rotated_rect_aabb, world_to_node_local,
+    effective_node_rotation, node_local_to_world, rotate_vec, rotated_rect_aabb,
+    world_to_node_local,
 };
 use crate::scene::EffectiveScene;
 use canvas_math::{Camera, Rect, Vec2};
@@ -171,26 +171,16 @@ pub fn resolve_endpoint_pair_in_scene(
     (pose_s.resolve(ref_e), pose_e.resolve(ref_s))
 }
 
-/// Resolve a pair of connector endpoints against a durable `BoardDoc`.
+/// World-space reference position for an endpoint (exact anchor for explicit/free, center for auto)
+/// evaluated through `EffectiveScene` so registered font metrics govern auto-sized cards.
 #[must_use]
-pub fn resolve_endpoint_pair(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    endpoints: (&ConnectorEndpoint, &ConnectorEndpoint),
-    fallbacks: (Vec2, Vec2),
-) -> (ResolvedEndpoint, ResolvedEndpoint) {
-    resolve_endpoint_pair_in_scene(&EffectiveScene::durable(doc), text, endpoints, fallbacks)
-}
-
-/// World-space reference position for an endpoint (exact anchor for explicit/free, center for auto).
-#[must_use]
-pub fn endpoint_reference_in_doc(
-    doc: &BoardDoc,
+pub fn endpoint_reference_in_scene(
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     ep: &ConnectorEndpoint,
     fallback: Vec2,
 ) -> Vec2 {
-    EndpointPose::from_scene(&EffectiveScene::durable(doc), text, ep, fallback).reference_world()
+    EndpointPose::from_scene(scene, text, ep, fallback).reference_world()
 }
 
 /// Resolve a pair of endpoints using only stored `Node.bounds` (used by `resolve.rs` without `TextCrdt`).
@@ -211,23 +201,24 @@ pub fn resolve_endpoint_pair_static(
 }
 
 /// Magnetic anchor snapping supporting cardinal edge ports, edge-pinned anchors, and interior
-/// auto-center binding `(0.5, 0.5)`.
+/// auto-center binding `(0.5, 0.5)`, evaluated through `EffectiveScene` so registered font
+/// metrics match visual rendered node bounds.
 #[must_use]
 pub fn nearest_anchor_with_query(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     query: &AnchorQuery<'_>,
 ) -> Option<(ConnectorEndpoint, Vec2)> {
     let mut best: Option<AnchorCandidate<'_>> = None;
 
-    for node in doc.nodes.values() {
+    for node in scene.doc.nodes.values() {
         if query.exclude.contains(&node.id)
             || matches!(node.kind, NodeKind::Connector { .. } | NodeKind::Group)
         {
             continue;
         }
-        let bounds = effective_node_bounds(doc, text, node);
-        let rot = effective_node_rotation(node);
+        let bounds = scene.effective_node_bounds(text, node);
+        let rot = scene.node_rotation(node);
         let Some(cand) = evaluate_node_anchor(node, bounds, rot, query) else {
             continue;
         };
@@ -242,14 +233,14 @@ pub fn nearest_anchor_with_query(
 /// Convenience wrapper for `nearest_anchor_with_query` with no opposite-end reference.
 #[must_use]
 pub fn nearest_anchor_at(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     world: Vec2,
     zoom: f64,
     exclude: &BTreeSet<NodeId>,
 ) -> Option<(ConnectorEndpoint, Vec2)> {
     nearest_anchor_with_query(
-        doc,
+        scene,
         text,
         &AnchorQuery {
             world,
@@ -261,19 +252,19 @@ pub fn nearest_anchor_at(
     )
 }
 
-/// Check if `world` lies strictly inside `node`'s oriented bounds.
+/// Check if `world` lies strictly inside `node`'s oriented effective bounds.
 #[must_use]
 pub fn point_inside_node_bounds(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     node_id: &NodeId,
     world: Vec2,
 ) -> bool {
-    let Some(node) = doc.nodes.get(node_id) else {
+    let Some(node) = scene.doc.nodes.get(node_id) else {
         return false;
     };
-    let bounds = effective_node_bounds(doc, text, node);
-    let rot = effective_node_rotation(node);
+    let bounds = scene.effective_node_bounds(text, node);
+    let rot = scene.node_rotation(node);
     let local = world_to_node_local(world, bounds, rot);
     local.x >= 0.0 && local.x <= bounds.width && local.y >= 0.0 && local.y <= bounds.height
 }

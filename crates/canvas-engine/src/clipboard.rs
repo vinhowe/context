@@ -2,8 +2,9 @@
 
 use crate::CanvasEngine;
 use crate::actions::ActionEffect;
-use crate::connector::resolve_endpoint_pair;
+use crate::connector::resolve_endpoint_pair_in_scene;
 use crate::geometry::{descendants_of, translate_node};
+use crate::scene::EffectiveScene;
 use canvas_math::Vec2;
 use canvas_schema::{Command, ConnectorEndpoint, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt, Utf16Splice};
@@ -85,7 +86,7 @@ pub(crate) fn collect_selected_subtree(
 }
 
 pub(crate) fn detach_external_connector_endpoints(
-    doc: &BoardDoc,
+    scene: &EffectiveScene<'_>,
     text: &impl TextCrdt,
     node: &mut Node,
     covered_ids: &BTreeSet<NodeId>,
@@ -98,7 +99,7 @@ pub(crate) fn detach_external_connector_endpoints(
     let NodeKind::Connector { start, end, .. } = &mut node.kind else {
         return;
     };
-    let (r_s, r_e) = resolve_endpoint_pair(doc, text, (start, end), (fb_s, fb_e));
+    let (r_s, r_e) = resolve_endpoint_pair_in_scene(scene, text, (start, end), (fb_s, fb_e));
     if start
         .bound_node_id()
         .is_some_and(|tid| !covered_ids.contains(tid))
@@ -199,12 +200,11 @@ pub(crate) fn clone_node_subtree<'a>(
                 }),
         };
         if opts.detach_external {
-            detach_external_connector_endpoints(
+            let scene = EffectiveScene::durable_with_layout(
                 &engine.sync.view_doc,
-                &engine.sync.text,
-                &mut copy,
-                &covered_ids,
+                Some(engine.layout_hook()),
             );
+            detach_external_connector_endpoints(&scene, &engine.sync.text, &mut copy, &covered_ids);
         }
         if opts.delta != Vec2::ZERO {
             translate_node(&mut copy, opts.delta);
@@ -261,6 +261,8 @@ pub fn copy_selection(engine: &mut CanvasEngine) -> ActionEffect {
 
     let mut nodes = Vec::with_capacity(orig_map.len());
     let mut text_snapshots = BTreeMap::new();
+    let scene =
+        EffectiveScene::durable_with_layout(&engine.sync.view_doc, Some(engine.layout_hook()));
     for orig in orig_map.values() {
         let mut copy = orig.clone();
         if copy
@@ -270,12 +272,7 @@ pub fn copy_selection(engine: &mut CanvasEngine) -> ActionEffect {
         {
             copy.parent = None;
         }
-        detach_external_connector_endpoints(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            &mut copy,
-            &copied_ids,
-        );
+        detach_external_connector_endpoints(&scene, &engine.sync.text, &mut copy, &copied_ids);
         if let NodeKind::Card { text_key, .. } = &copy.kind {
             text_snapshots.insert(copy.id.clone(), engine.sync.text.get_text(text_key));
         }

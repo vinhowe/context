@@ -5,6 +5,7 @@
   import { getCanvasHostConfig } from "#lib/host-config";
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
   import type { PerfHitchRecord } from "#lib/perf-telemetry";
+  import { hasCanvasClientDelegates } from "#lib/wasm/client-delegates";
 
   const {
     active = true,
@@ -95,6 +96,7 @@
   $effect(() => {
     if (!visible) return;
     const sampleAndDraw = (): void => {
+      if (!hasCanvasClientDelegates()) return;
       const snap = window.__canvasPerf?.snapshot();
       if (!snap) return;
       stats = {

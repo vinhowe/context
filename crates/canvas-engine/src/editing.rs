@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::connector::{connector_bounds, connector_midpoint, route_connector};
+use crate::connector::{connector_bounds_in_scene, connector_midpoint, route_connector_in_scene};
 use crate::geometry::{hit_test_leaf_node, selectable_unit_for, world_to_node_local};
 use crate::state::ToolState;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -309,17 +309,18 @@ pub fn visible_connectors(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleC
         .collect();
     conns.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
 
+    let scene = engine.effective_scene();
     conns
         .into_iter()
         .filter_map(|node| {
             let NodeKind::Connector { color, label, .. } = &node.kind else {
                 return None;
             };
-            let bounds = connector_bounds(&engine.sync.view_doc, &engine.sync.text, node);
+            let bounds = connector_bounds_in_scene(&scene, &engine.sync.text, node);
             if !bounds.intersects(view_world) {
                 return None;
             }
-            let route = route_connector(&engine.sync.view_doc, &engine.sync.text, node)?;
+            let route = route_connector_in_scene(&scene, &engine.sync.text, node)?;
             let mid_world = connector_midpoint(&route);
             let mid_screen = engine.camera.world_to_screen(mid_world);
             Some(VisibleConnector {

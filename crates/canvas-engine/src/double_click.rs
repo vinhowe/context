@@ -1,5 +1,5 @@
 use crate::CanvasEngine;
-use crate::connector::{connector_midpoint, route_connector};
+use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::editing::EditSessionView;
 use crate::geometry::{hit_test_deep_node_with_layout, hit_test_leaf_node};
 use crate::select::hit_test_selection_handle;
@@ -63,6 +63,7 @@ fn hit_connector_label_at(engine: &CanvasEngine, screen_pos: Vec2) -> Option<Str
         .filter(|n| matches!(n.kind, NodeKind::Connector { .. }))
         .collect();
     conns.sort_by(|a, b| b.z_order.cmp(&a.z_order).then_with(|| b.id.0.cmp(&a.id.0)));
+    let scene = engine.effective_scene();
     for node in conns {
         let NodeKind::Connector {
             label: Some(label), ..
@@ -73,7 +74,7 @@ fn hit_connector_label_at(engine: &CanvasEngine, screen_pos: Vec2) -> Option<Str
         if label.is_empty() {
             continue;
         }
-        let Some(route) = route_connector(&engine.sync.view_doc, &engine.sync.text, node) else {
+        let Some(route) = route_connector_in_scene(&scene, &engine.sync.text, node) else {
             continue;
         };
         let mid_screen = engine.camera.world_to_screen(connector_midpoint(&route));
