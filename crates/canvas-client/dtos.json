@@ -343,6 +343,8 @@
           "fields": [
             { "name": "pen_presets", "tsTy": "[number, number, number]", "swiftTy": "[Float]" },
             { "name": "active_pen_preset", "ty": "int" },
+            { "name": "highlighter_presets", "tsTy": "[number, number, number]", "swiftTy": "[Float]", "optional": true, "swiftDefault": "[16.0, 24.0, 40.0]" },
+            { "name": "active_highlighter_preset", "ty": "int", "optional": true, "swiftDefault": "1" },
             { "name": "eraser_presets", "tsTy": "[number, number, number]", "swiftTy": "[Float]" },
             { "name": "active_eraser_preset", "ty": "int" },
             { "name": "eraser_mode", "tsTy": "EraserMode", "swiftTy": "String" },

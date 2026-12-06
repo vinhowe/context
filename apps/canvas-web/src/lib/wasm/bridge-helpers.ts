@@ -39,6 +39,8 @@ export interface FrameQuery {
 export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
   pen_presets: [2, 4, 8],
   active_pen_preset: 1,
+  highlighter_presets: [16, 24, 40],
+  active_highlighter_preset: 1,
   eraser_presets: [8, 16, 32],
   active_eraser_preset: 1,
   eraser_mode: "vector_split",

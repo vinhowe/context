@@ -28,6 +28,13 @@ pub(crate) fn create_card_centered(
     })
 }
 
+pub(crate) fn apply_single_ink_ocr(engine: &mut CanvasEngine, payload_json: &str) -> bool {
+    serde_json::from_str::<OcrItemPayload>(payload_json)
+        .ok()
+        .and_then(OcrItemPayload::into_entry)
+        .is_some_and(|(id, res)| engine.apply_ink_ocr(&id, res))
+}
+
 pub(crate) fn apply_ink_ocr_batch(engine: &mut CanvasEngine, payload_json: &str) -> usize {
     let batch: Vec<_> = serde_json::from_str::<Vec<serde_json::Value>>(payload_json)
         .unwrap_or_default()

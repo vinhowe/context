@@ -761,7 +761,7 @@ impl CanvasEngine {
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
-            ToolMode::Ink | ToolMode::Eraser => {
+            ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser => {
                 self.handle_input(&InputEvent::PointerDown(sample));
                 if let ToolState::DrawingInk(wet) = &mut self.tool {
                     wet.is_stylus = (mods & MOD_STYLUS) != 0;
@@ -1236,15 +1236,14 @@ impl CanvasEngine {
             return;
         }
         match self.tool_mode {
-            ToolMode::Ink => {
+            ToolMode::Ink | ToolMode::Highlighter => {
                 let world = self.camera.screen_to_world(sample.screen);
                 if !is_bounded_world(world) {
                     return;
                 }
                 let id = self.alloc_node_id("ink");
-                let (color, width) = (self.prefs.active_color(), self.prefs.active_pen_width());
-                let wet = begin_wet_stroke(id, self.camera, sample, color, width);
-                self.tool = ToolState::DrawingInk(wet);
+                let (c, w) = self.prefs.active_brush(self.tool_mode.is_highlighter());
+                self.tool = ToolState::DrawingInk(begin_wet_stroke(id, self.camera, sample, c, w));
             }
             ToolMode::Eraser => {
                 let world = self.camera.screen_to_world(sample.screen);

@@ -197,7 +197,7 @@ function attachInputLatencyListeners(
   const pointerGesture = (buttons: number): PerfGesture => {
     if (buttons === 0) return "other";
     const mode = getToolMode?.();
-    if (mode === "ink" || mode === "eraser") return "ink";
+    if (mode === "ink" || mode === "highlighter" || mode === "eraser") return "ink";
     return mode === "hand" ? "pan_zoom" : "drag";
   };
   const onWheel = (e: WheelEvent): void => profiler.noteInput(e.timeStamp, "pan_zoom");

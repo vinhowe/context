@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { hexToOklch } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
@@ -12,6 +12,9 @@
     prefs: ToolPrefsSnapshot;
     onSelectPenPreset: (index: number) => void;
     onSetPenPresetWidth: (index: number, width: number) => void;
+    onSelectHighlighterPreset: (index: number) => void;
+    onSetHighlighterPresetWidth: (index: number, width: number) => void;
+    onRunAction: (actionId: string) => void;
     onSelectEraserPreset: (index: number) => void;
     onSetEraserPresetRadius: (index: number, radius: number) => void;
     onSetEraserMode: (mode: EraserMode) => void;
@@ -24,6 +27,9 @@
     prefs,
     onSelectPenPreset,
     onSetPenPresetWidth,
+    onSelectHighlighterPreset,
+    onSetHighlighterPresetWidth,
+    onRunAction,
     onSelectEraserPreset,
     onSetEraserPresetRadius,
     onSetEraserMode,
@@ -31,15 +37,23 @@
     onAddColorOklch,
   }: Props = $props();
 
+  const copyStore = getCopyStore();
   let editingPenSlot = $state<number | null>(null);
   let editingEraserSlot = $state<number | null>(null);
 
+  const isHighlighter = $derived(toolMode === "highlighter");
+  const drawPresets = $derived(isHighlighter ? (prefs.highlighter_presets ?? [16, 24, 40]) : prefs.pen_presets);
+  const activeDrawSlot = $derived(isHighlighter ? (prefs.active_highlighter_preset ?? 1) : prefs.active_pen_preset);
+  const penModeLabel = $derived(copyText(copyStore, "tool.pen_mode").text);
+  const highlighterModeLabel = $derived(copyText(copyStore, "tool.highlighter_mode").text);
+
   function handlePenPresetClick(idx: number): void {
-    if (prefs.active_pen_preset === idx) {
+    if (activeDrawSlot === idx) {
       editingPenSlot = editingPenSlot === idx ? null : idx;
     } else {
       editingPenSlot = null;
-      onSelectPenPreset(idx);
+      if (isHighlighter) onSelectHighlighterPreset(idx);
+      else onSelectPenPreset(idx);
     }
   }
 
@@ -59,44 +73,88 @@
   }
 </script>
 
-{#if toolMode === "ink"}
+{#if toolMode === "ink" || toolMode === "highlighter"}
   <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
     {#if editingPenSlot !== null}
       {@const slot = editingPenSlot}
-      {@const val = prefs.pen_presets[slot] ?? 4}
+      {@const val = drawPresets[slot] ?? (isHighlighter ? 24 : 4)}
       <div
         class="surface-pod flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-pod border p-3 [@media(max-height:520px)]:p-2"
       >
         <div class="flex items-baseline justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.pen_size" /></span>
+          <span class="font-medium"><Copy id={isHighlighter ? "tool.highlighter_size" : "tool.pen_size"} /></span>
           <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
         </div>
         <input
           type="range"
-          min="1"
-          max="24"
-          step="0.5"
+          min={isHighlighter ? "8" : "1"}
+          max={isHighlighter ? "64" : "24"}
+          step={isHighlighter ? "2" : "0.5"}
           value={val}
           class="w-full accent-foreground"
-          oninput={(e) => onSetPenPresetWidth(slot, Number(e.currentTarget.value))}
+          oninput={(e) => {
+            const w = Number(e.currentTarget.value);
+            if (isHighlighter) onSetHighlighterPresetWidth(slot, w);
+            else onSetPenPresetWidth(slot, w);
+          }}
         />
       </div>
     {/if}
 
     <div data-pod-plane class="flex max-w-full items-center gap-1.5 sm:gap-2">
       <FloatingBar class="shrink-0 gap-0.5">
-        {#each prefs.pen_presets as width, idx (idx)}
-          {@const active = prefs.active_pen_preset === idx}
-          {@const diameter = Math.max(4, Math.min(16, width * 1.15 + 2.5))}
-          <CanvasTooltip label="Pen {width.toFixed(1)} px" side="top">
+        <CanvasTooltip label={penModeLabel} shortcut="P" side="top">
+          <Button
+            data-draw-mode="pen"
+            variant={!isHighlighter ? "default" : "ghost"}
+            aria-pressed={!isHighlighter}
+            aria-label={penModeLabel}
+            class="w-7 px-0"
+            onclick={() => {
+              editingPenSlot = null;
+              onRunAction("tool.ink");
+            }}
+          >
+            <Icon name="pen" class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+        <CanvasTooltip label={highlighterModeLabel} shortcut="⇧P" side="top">
+          <Button
+            data-draw-mode="highlighter"
+            variant={isHighlighter ? "default" : "ghost"}
+            aria-pressed={isHighlighter}
+            aria-label={highlighterModeLabel}
+            class="w-7 px-0"
+            onclick={() => {
+              editingPenSlot = null;
+              onRunAction("tool.highlighter");
+            }}
+          >
+            <Icon name="highlighter" class="size-3.5" />
+          </Button>
+        </CanvasTooltip>
+      </FloatingBar>
+
+      <FloatingBar class="shrink-0 gap-0.5">
+        {#each drawPresets as width, idx (idx)}
+          {@const active = activeDrawSlot === idx}
+          {@const diameter = isHighlighter
+            ? Math.max(6, Math.min(18, width * 0.35 + 4))
+            : Math.max(4, Math.min(16, width * 1.15 + 2.5))}
+          <CanvasTooltip label="{isHighlighter ? 'Highlighter' : 'Pen'} {width.toFixed(1)} px" side="top">
             <Button
               variant={active ? "default" : "ghost"}
               aria-pressed={active}
-              aria-label="Pen preset {idx + 1}: {width.toFixed(1)} px"
+              aria-label="{isHighlighter ? 'Highlighter' : 'Pen'} preset {idx + 1}: {width.toFixed(1)} px"
               class="w-7 px-0"
               onclick={() => handlePenPresetClick(idx)}
             >
-              <span class="block rounded-full bg-current" style:width="{diameter}px" style:height="{diameter}px"></span>
+              <span
+                class="block rounded-full bg-current"
+                class:opacity-55={isHighlighter}
+                style:width="{diameter}px"
+                style:height="{diameter}px"
+              ></span>
             </Button>
           </CanvasTooltip>
         {/each}

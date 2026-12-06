@@ -30,6 +30,7 @@ pub enum ToolMode {
     Section,
     Connector,
     Card,
+    Highlighter,
 }
 
 impl ToolMode {
@@ -45,6 +46,7 @@ impl ToolMode {
             Self::Section => 6,
             Self::Connector => 7,
             Self::Card => 8,
+            Self::Highlighter => 9,
         }
     }
 
@@ -59,8 +61,14 @@ impl ToolMode {
             6 => Self::Section,
             7 => Self::Connector,
             8 => Self::Card,
+            9 => Self::Highlighter,
             _ => Self::Select,
         }
+    }
+
+    #[must_use]
+    pub const fn is_highlighter(self) -> bool {
+        matches!(self, Self::Highlighter)
     }
 
     #[must_use]
@@ -75,6 +83,7 @@ impl ToolMode {
             Self::Section => "section",
             Self::Connector => "connector",
             Self::Card => "card",
+            Self::Highlighter => "highlighter",
         }
     }
 }

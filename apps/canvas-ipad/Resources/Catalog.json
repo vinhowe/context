@@ -155,6 +155,10 @@
     "status": "approved",
     "template": "Hand / Pan Tool"
   },
+  "action.tool_highlighter": {
+    "status": "draft",
+    "template": "Highlighter Tool"
+  },
   "action.tool_ink": {
     "status": "approved",
     "template": "Ink Pen Tool"
@@ -1509,6 +1513,18 @@
   "tool.eraser_radius": {
     "status": "approved",
     "template": "Eraser size"
+  },
+  "tool.highlighter_mode": {
+    "status": "draft",
+    "template": "Highlighter"
+  },
+  "tool.highlighter_size": {
+    "status": "draft",
+    "template": "Highlighter size"
+  },
+  "tool.pen_mode": {
+    "status": "draft",
+    "template": "Pen"
   },
   "tool.pen_size": {
     "status": "approved",

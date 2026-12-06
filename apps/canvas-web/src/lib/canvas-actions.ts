@@ -172,6 +172,8 @@ export function executeCanvasAction(
 export interface PrefsActions {
   selectPenPreset: (index: number) => void;
   setPenPresetWidth: (index: number, width: number) => void;
+  selectHighlighterPreset: (index: number) => void;
+  setHighlighterPresetWidth: (index: number, width: number) => void;
   selectEraserPreset: (index: number) => void;
   setEraserPresetRadius: (index: number, radius: number) => void;
   setEraserMode: (mode: EraserMode) => void;
@@ -209,6 +211,9 @@ export function createPrefsActions(update: (fn: (c: CanvasBridge["canvas"]) => v
   return {
     selectPenPreset: (index) => update((c) => canvasCallVoid(c, "select_pen_preset", { index })),
     setPenPresetWidth: (index, width) => update((c) => canvasCallVoid(c, "set_pen_preset_width", { index, width })),
+    selectHighlighterPreset: (index) => update((c) => canvasCallVoid(c, "select_highlighter_preset", { index })),
+    setHighlighterPresetWidth: (index, width) =>
+      update((c) => canvasCallVoid(c, "set_highlighter_preset_width", { index, width })),
     selectEraserPreset: (index) => update((c) => canvasCallVoid(c, "select_eraser_preset", { index })),
     setEraserPresetRadius: (index, radius) =>
       update((c) => canvasCallVoid(c, "set_eraser_preset_radius", { index, radius })),

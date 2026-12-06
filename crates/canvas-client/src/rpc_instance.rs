@@ -7,7 +7,7 @@ use crate::media_create::create_media_from_json;
 use crate::rpc_helpers::{
     apply_ink_ocr_batch, create_card_centered, create_link_unfurl_rpc, update_link_unfurl_rpc,
 };
-use crate::rpc_schema::{ClientCall as C, EnumOrFallback, OcrItemPayload};
+use crate::rpc_schema::{ClientCall as C, EnumOrFallback};
 use crate::widget_spec::parse_widget_create_spec;
 use crate::{CanvasClientCore, finite_ms};
 use canvas_engine::{
@@ -71,6 +71,13 @@ impl CanvasClientCore {
                 void!(
                     e.prefs
                         .set_pen_preset_width(index, width.unwrap_or(f32::NAN))
+                )
+            }
+            C::SelectHighlighterPreset { index } => void!(e.prefs.select_highlighter_preset(index)),
+            C::SetHighlighterPresetWidth { index, width } => {
+                void!(
+                    e.prefs
+                        .set_highlighter_preset_width(index, width.unwrap_or(f32::NAN))
                 )
             }
             C::SelectEraserPreset { index } => void!(e.prefs.select_eraser_preset(index)),
@@ -421,11 +428,7 @@ impl CanvasClientCore {
                 to_json_or(&e.pending_ocr_strokes_limited(max_strokes), "[]")
             }
             C::ApplyInkOcr { payload_json } => {
-                let ok = serde_json::from_str::<OcrItemPayload>(&payload_json)
-                    .ok()
-                    .and_then(OcrItemPayload::into_entry)
-                    .is_some_and(|(id, res)| e.apply_ink_ocr(&id, res));
-                to_json(&ok)
+                to_json(&crate::rpc_helpers::apply_single_ink_ocr(e, &payload_json))
             }
             C::ApplyInkOcrBatch { payload_json } => to_json(&apply_ink_ocr_batch(e, &payload_json)),
             C::RegisterFavicon { host, sha256, mime } => {

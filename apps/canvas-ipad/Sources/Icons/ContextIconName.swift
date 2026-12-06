@@ -79,6 +79,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case hand
   case hardDrive = "hard-drive"
   case hash
+  case highlighter
   case image
   case images
   case inbox

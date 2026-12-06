@@ -213,16 +213,20 @@ struct CanvasKeyOutcome: Codable, Equatable, Sendable {
 struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
   let pen_presets: [Float]
   let active_pen_preset: Int
+  var highlighter_presets: [Float] = [16.0, 24.0, 40.0]
+  var active_highlighter_preset: Int = 1
   let eraser_presets: [Float]
   let active_eraser_preset: Int
   let eraser_mode: String
   let color_presets: [OklchColor]
   let active_color_index: Int
   var vim_mode: Bool = false
-  enum CodingKeys: String, CodingKey { case pen_presets, active_pen_preset, eraser_presets, active_eraser_preset, eraser_mode, color_presets, active_color_index, vim_mode }
-  init(pen_presets: [Float], active_pen_preset: Int, eraser_presets: [Float], active_eraser_preset: Int, eraser_mode: String, color_presets: [OklchColor], active_color_index: Int, vim_mode: Bool = false) {
+  enum CodingKeys: String, CodingKey { case pen_presets, active_pen_preset, highlighter_presets, active_highlighter_preset, eraser_presets, active_eraser_preset, eraser_mode, color_presets, active_color_index, vim_mode }
+  init(pen_presets: [Float], active_pen_preset: Int, highlighter_presets: [Float] = [16.0, 24.0, 40.0], active_highlighter_preset: Int = 1, eraser_presets: [Float], active_eraser_preset: Int, eraser_mode: String, color_presets: [OklchColor], active_color_index: Int, vim_mode: Bool = false) {
     self.pen_presets = pen_presets
     self.active_pen_preset = active_pen_preset
+    self.highlighter_presets = highlighter_presets
+    self.active_highlighter_preset = active_highlighter_preset
     self.eraser_presets = eraser_presets
     self.active_eraser_preset = active_eraser_preset
     self.eraser_mode = eraser_mode
@@ -234,6 +238,8 @@ struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     pen_presets = try c.decode([Float].self, forKey: .pen_presets)
     active_pen_preset = try c.decode(Int.self, forKey: .active_pen_preset)
+    highlighter_presets = try c.decodeIfPresent([Float].self, forKey: .highlighter_presets) ?? [16.0, 24.0, 40.0]
+    active_highlighter_preset = try c.decodeIfPresent(Int.self, forKey: .active_highlighter_preset) ?? 1
     eraser_presets = try c.decode([Float].self, forKey: .eraser_presets)
     active_eraser_preset = try c.decode(Int.self, forKey: .active_eraser_preset)
     eraser_mode = try c.decode(String.self, forKey: .eraser_mode)

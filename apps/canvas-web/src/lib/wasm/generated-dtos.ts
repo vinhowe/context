@@ -186,6 +186,8 @@ export interface ActionDescriptor {
 export interface ToolPrefsSnapshot {
   pen_presets: [number, number, number];
   active_pen_preset: number;
+  highlighter_presets?: [number, number, number] | undefined;
+  active_highlighter_preset?: number | undefined;
   eraser_presets: [number, number, number];
   active_eraser_preset: number;
   eraser_mode: EraserMode;

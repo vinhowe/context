@@ -154,7 +154,7 @@ struct CanvasChromeOverlay: View {
 
   private var bottomChromeStack: some View {
     let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
-    let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
+    let showToolConfig = bridge.editSession == nil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser)
     let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
       if let agentTurn = bridge.activeAgentTurn {

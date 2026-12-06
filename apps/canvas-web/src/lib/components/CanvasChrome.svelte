@@ -62,7 +62,7 @@
   const showToolConfig = $derived(
     !session.bootSession.readOnly &&
       !session.isEditingAny &&
-      (session.toolMode === "ink" || session.toolMode === "eraser"),
+      (session.toolMode === "ink" || session.toolMode === "highlighter" || session.toolMode === "eraser"),
   );
 
   const showSelectionBar = $derived(
@@ -125,6 +125,9 @@
         prefs={session.toolPrefs}
         onSelectPenPreset={session.prefsActions.selectPenPreset}
         onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
+        onSelectHighlighterPreset={session.prefsActions.selectHighlighterPreset}
+        onSetHighlighterPresetWidth={session.prefsActions.setHighlighterPresetWidth}
+        onRunAction={session.runAction}
         onSelectEraserPreset={session.prefsActions.selectEraserPreset}
         onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
         onSetEraserMode={session.prefsActions.setEraserMode}

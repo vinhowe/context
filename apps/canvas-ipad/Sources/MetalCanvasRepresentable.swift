@@ -602,7 +602,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       lastHoverPoint = pt
       let mods = Self.pointerMods(from: recognizer.modifierFlags)
       bridge.pointerHoverUnified(x: pt.x, y: pt.y, mods: mods, force: recognizer.state == .began)
-      if bridge.toolMode == .ink || bridge.toolMode == .eraser {
+      if bridge.toolMode.isInkLike || bridge.toolMode == .eraser {
         if activePointerTouch == nil || bridge.toolMode == .eraser {
           renderer?.hoverPoint = pt
         }
@@ -657,7 +657,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    let g = (bridge.toolMode.isInkLike || bridge.toolMode == .eraser) ? "ink" : "drag"
     renderer?.noteInput(timestamp: event?.timestamp ?? CACurrentMediaTime(), gesture: g)
     renderer?.markActive()
     pruneEndedTrackedTouches(event: event)
@@ -729,7 +729,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       if bridge.toolMode == .hand {
         bridge.setToolMode(.ink)
       }
-    } else if seenApplePencil && (bridge.toolMode == .ink || bridge.toolMode == .eraser) {
+    } else if seenApplePencil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser) {
       // Palm/finger rejection while Apple Pencil is active in drawing modes: route finger as hand pan!
       let pt = touch.location(in: self)
       beginActivePointer(touch: touch, at: pt, allowTouchLongPress: false)
@@ -776,7 +776,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       super.touchesMoved(touches, with: event)
       return
     }
-    let g = (bridge.toolMode == .ink || bridge.toolMode == .eraser) ? "ink" : "drag"
+    let g = (bridge.toolMode.isInkLike || bridge.toolMode == .eraser) ? "ink" : "drag"
     renderer?.noteInput(timestamp: event?.timestamp ?? active.timestamp, gesture: g)
     let currentPt = active.location(in: self)
     if !pointerMovedBeyondSlop,
@@ -860,7 +860,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private func updatePredictedTip(from active: UITouch, event: UIEvent?) {
     guard let renderer else { return }
     renderer.predictedInkFloats.removeAll(keepingCapacity: true)
-    guard bridge.toolMode == .ink, active.type == .pencil || !seenApplePencil else { return }
+    guard bridge.toolMode.isInkLike, active.type == .pencil || !seenApplePencil else { return }
     guard let predicted = event?.predictedTouches(for: active), !predicted.isEmpty else { return }
     renderer.predictedInkFloats.reserveCapacity(predicted.count * 12)
     var prev = active.location(in: self)

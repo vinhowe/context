@@ -147,6 +147,13 @@ pub(crate) enum ClientCall {
         index: u8,
         width: Option<f32>,
     },
+    SelectHighlighterPreset {
+        index: u8,
+    },
+    SetHighlighterPresetWidth {
+        index: u8,
+        width: Option<f32>,
+    },
     SelectEraserPreset {
         index: u8,
     },

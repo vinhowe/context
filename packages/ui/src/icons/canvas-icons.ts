@@ -287,4 +287,11 @@ export const CANVAS_ICONS = {
       ["M72,80H184V176H72Z", 1],
     ],
   },
+  highlighter: {
+    strokes: [
+      ["M88,128L24,192L96,216L144,168", 2],
+      ["M184,160L96,72L144,24L232,112Z", 1],
+      ["M40,216H216", 2],
+    ],
+  },
 } as const satisfies Record<string, IconDef>;

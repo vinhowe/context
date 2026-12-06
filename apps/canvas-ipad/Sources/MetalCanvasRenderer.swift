@@ -448,9 +448,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private func encodeReticleIfVisible(enc: MTLRenderCommandEncoder, uniforms: inout CameraUniforms, frame: CanvasFrameView) {
     guard let pt = hoverPoint else { return }
     let mode = CanvasToolMode(rawValue: frame.tool_mode) ?? .select
-    guard mode == .ink || mode == .eraser else { return }
-    let kind: Float = mode == .ink ? 1.0 : 2.0
-    let radiusPt: Float = mode == .ink ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0) : max(frame.active_eraser_radius, 4.0)
+    guard mode.isInkLike || mode == .eraser else { return }
+    let kind: Float = mode.isInkLike ? 1.0 : 2.0
+    let radiusPt: Float = mode.isInkLike ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0) : max(frame.active_eraser_radius, 4.0)
     var reticle = ReticleUniforms(
       posPt: SIMD2<Float>(Float(pt.x), Float(pt.y)), radiusPt: radiusPt, kind: kind,
       color: SIMD4<Float>(frame.active_color_r, frame.active_color_g, frame.active_color_b, frame.active_color_a)

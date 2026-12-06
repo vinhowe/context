@@ -3202,6 +3202,22 @@ template = "Hide contents"
 status = "draft"
 template = "Show contents"
 
+[entries."action.tool_highlighter"]
+status = "draft"
+template = "Highlighter Tool"
+
+[entries."tool.pen_mode"]
+status = "draft"
+template = "Pen"
+
+[entries."tool.highlighter_mode"]
+status = "draft"
+template = "Highlighter"
+
+[entries."tool.highlighter_size"]
+status = "draft"
+template = "Highlighter size"
+
 # === Track 3: Slice 4 ===
 
 [entries."widget.preview_badge"]
