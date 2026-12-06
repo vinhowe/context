@@ -19,7 +19,7 @@ import { refTo } from "$shared/refs";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
-import { isAddressable, resolvePath } from "./outlinepath";
+import { ancestorTrail, isAddressable, resolvePath } from "./outlinepath";
 import { chosen, onRow, rowThread } from "./rowchoices";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
@@ -172,7 +172,10 @@ function ranked(q: string, words = false): MentionItem[] {
           (m) => m.item,
         );
   const order = [...exact, ...matches.filter((t) => !exact.includes(t))];
-  return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
+  return order.slice(0, 6).map((entry) => {
+    const trail = ancestorTrail(store.model, entry, view.current?.id);
+    return { kind: "thread", entry, added: added.includes(entry.id), ...(trail.length ? { trail } : {}) };
+  });
 }
 
 interface MentionAt {

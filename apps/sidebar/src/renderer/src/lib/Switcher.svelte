@@ -12,7 +12,7 @@
   import { fuzzyFilter, fuzzyMatch, listStep } from "@context/ui/keys";
   import { exactMatch } from "$shared/fuzzy";
   import { nameKey, sharedNames, whereIn } from "$shared/names";
-  import { isAddressable, resolvePath } from "./outlinepath";
+  import { ancestorTrail, isAddressable, resolvePath, segmentLabel } from "./outlinepath";
   import { store } from "./store.svelte";
   import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
@@ -102,7 +102,10 @@
     if (q.includes("/")) return rankPath(q);
     const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
     const ranked = q ? fuzzyFilter(bareItems, q, titleOf, { bias: sink, minScore: 0 }).map((m) => m.item) : bareItems;
-    const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
+    const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => {
+      const trail = ancestorTrail(store.model, entry, view.current?.id);
+      return trail.length ? { kind: "thread", entry, trail } : { kind: "thread", entry };
+    });
     return q ? withCreate(threads, q) : threads;
   }
 
@@ -254,7 +257,7 @@
       : ''}"
   >
     {#if trail?.length}<span class="text-muted-foreground/75">
-        {`${trail.map(titleOf).join(" / ")} / `}
+        {`${trail.map(segmentLabel).join(" / ")} / `}
       </span>{/if}{titleOf(e)}
   </span>
   {@const home = trail?.length ? undefined : homeIfTwin(e)}
@@ -351,7 +354,7 @@
             {@const label = row.parent
               ? {
                   copy: "sidebar.picker.new_child" as const,
-                  params: { name: display, parent: (row.trail ?? [row.parent]).map(titleOf).join(" / ") },
+                  params: { name: display, parent: (row.trail ?? [row.parent]).map(segmentLabel).join(" / ") },
                 }
               : picker.createLabel?.(display)}
             <Icon name="plus" class="size-3 shrink-0 text-primary" />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newId } from "$shared/ids";
 import { localModel, type Draft, type Model } from "$shared/model";
-import { isAddressable, localParentOf, resolvePath } from "./outlinepath";
+import { ancestorTrail, isAddressable, qualifiedTitle, resolvePath, segmentLabel } from "./outlinepath";
 
 let clock = Date.parse("2026-12-05T12:00:00.000Z");
 function build(...drafts: Draft[]): Model {
@@ -37,9 +37,42 @@ describe("outlinepath", () => {
     expect(isAddressable(m, m.get("ctx")!)).toBe(true);
     expect(isAddressable(m, m.get("ideas")!)).toBe(false);
     expect(isAddressable(m, m.get("today_note")!)).toBe(false);
-    expect(localParentOf(m, m.get("ideas")!)?.id).toBe("ctx");
-    expect(localParentOf(m, m.get("today_note")!)).toBeUndefined();
-    expect(localParentOf(m, m.get("ctx")!)).toBeUndefined();
+    expect(ancestorTrail(m, m.get("ideas")!).map((e) => e.id)).toEqual(["ctx"]);
+    expect(ancestorTrail(m, m.get("idea1")!).map((e) => e.id)).toEqual(["ctx", "ideas"]);
+    expect(ancestorTrail(m, m.get("idea1")!, "ctx").map((e) => e.id)).toEqual(["ideas"]);
+    expect(ancestorTrail(m, m.get("ideas")!, "ctx")).toEqual([]);
+    expect(ancestorTrail(m, m.get("today_note")!)).toEqual([]);
+    expect(ancestorTrail(m, m.get("ctx")!)).toEqual([]);
+  });
+
+  it("qualifies nested titled and untitled entries outside their parent and caps long prose segments", () => {
+    const m = build(
+      { type: "create", data: { entry: "ctx", text: "# Context app" } },
+      { type: "title", data: { entry: "ctx", title: "Context app" } },
+      { type: "create", data: { entry: "agents", text: "# agents" } },
+      { type: "title", data: { entry: "agents", title: "agents" } },
+      { type: "file", data: { entry: "agents", thread: "ctx" } },
+      { type: "create", data: { entry: "sub", text: "# runs" } },
+      { type: "title", data: { entry: "sub", title: "runs" } },
+      { type: "file", data: { entry: "sub", thread: "agents" } },
+      {
+        type: "create",
+        data: { entry: "prose", text: "The anxiety of course is that if I say lasts a day it clogs" },
+      },
+      { type: "create", data: { entry: "child", text: "# child" } },
+      { type: "title", data: { entry: "child", title: "child" } },
+      { type: "file", data: { entry: "child", thread: "prose" } },
+    );
+
+    expect(qualifiedTitle(m, m.get("ctx")!)).toBe("Context app");
+    expect(qualifiedTitle(m, m.get("agents")!)).toBe("Context app / agents");
+    expect(qualifiedTitle(m, m.get("agents")!, "ctx")).toBe("agents");
+    expect(qualifiedTitle(m, m.get("sub")!)).toBe("Context app / agents / runs");
+    expect(qualifiedTitle(m, m.get("sub")!, "ctx")).toBe("agents / runs");
+    expect(qualifiedTitle(m, m.get("sub")!, "agents")).toBe("runs");
+    expect(segmentLabel(m.get("prose")!).length).toBeLessThanOrEqual(32);
+    expect(segmentLabel(m.get("prose")!).endsWith("…")).toBe(true);
+    expect(qualifiedTitle(m, m.get("child")!)).toBe(`${segmentLabel(m.get("prose")!)} / child`);
   });
 
   function seedHierarchy(): { m: Model; roots: ReturnType<Model["get"]>[] } {

@@ -57,16 +57,52 @@ export function isAddressable(model: Model, entry: Entry): boolean {
   return entry.members.size > 0 && entry.filings.size === 0;
 }
 
-/** Primary live non-buffer parent of a local (non-addressable) child, if any. */
-export function localParentOf(model: Model, entry: Entry): Entry | undefined {
-  if (isAddressable(model, entry)) return undefined;
+const MAX_TRAIL_DEPTH = 4;
+const MAX_SEGMENT_LEN = 32;
+
+/** Short label for an ancestor segment: explicit titles stay full; long untitled prose is capped. */
+export function segmentLabel(entry: Entry): string {
+  const t = titleOf(entry);
+  if (entry.title || t.length <= MAX_SEGMENT_LEN) return t;
+  return `${t.slice(0, MAX_SEGMENT_LEN - 1).trimEnd()}…`;
+}
+
+/** Primary (earliest-filed) live non-buffer parent of `entry`, if any. */
+function primaryParentOf(model: Model, entry: Entry): Entry | undefined {
   const filings = [...entry.filings.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   for (const f of filings) {
     if (model.buffers.has(f.thread)) continue;
     const p = model.get(f.thread);
-    if (p && !p.deleted) return p;
+    if (p && !p.deleted && titleOf(p).trim()) return p;
   }
   return undefined;
+}
+
+/** Ancestor chain `[root, ..., immediateParent]` for `entry`, omitting any ancestor at or above
+ *  `stopAt` (the current thread/context so already-visible scope isn't repeated). */
+export function ancestorTrail(model: Model, entry: Entry, stopAt?: Id | null): Entry[] {
+  if (stopAt && entry.filings.has(stopAt)) return [];
+  const trail: Entry[] = [];
+  const seen = new Set<Id>([entry.id]);
+  let cur = entry;
+  while (trail.length < MAX_TRAIL_DEPTH) {
+    const parent = primaryParentOf(model, cur);
+    if (!parent || seen.has(parent.id) || parent.id === stopAt) break;
+    seen.add(parent.id);
+    trail.unshift(parent);
+    if (stopAt && parent.filings.has(stopAt)) break;
+    cur = parent;
+  }
+  return trail;
+}
+
+/** Path-qualified display label (`Context app / agents`, or `Groceries / bulk / spices`) when
+ *  `entry` lives inside a non-buffer parent outside `context`, else its plain `titleOf(entry)`. */
+export function qualifiedTitle(model: Model, entry: Entry, context?: Id | null): string {
+  const base = titleOf(entry) || "(empty)";
+  if (!entry.title && base.length > 40) return base;
+  const trail = ancestorTrail(model, entry, context);
+  return trail.length ? `${trail.map(segmentLabel).join(" / ")} / ${base}` : base;
 }
 
 interface ChildFilter {

@@ -9,6 +9,7 @@
   import type { EditorView } from "@codemirror/view";
   import { titleOf } from "$shared/model";
   import { nameContext, nameKey, sharedNames } from "$shared/names";
+  import { segmentLabel } from "./outlinepath";
   import { store } from "./store.svelte";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
@@ -58,14 +59,14 @@
                   id="sidebar.mention.new_child"
                   params={{
                     name: item.names.join(" / "),
-                    parent: (item.trail ?? [item.parent]).map(titleOf).join(" / "),
+                    parent: (item.trail ?? [item.parent]).map(segmentLabel).join(" / "),
                   }}
                 />{:else}<Copy id="sidebar.mention.new_thread" params={{ name: item.names.join(" / ") }} />{/if}
             </span>
           {:else}
             <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">
               {#if item.trail?.length}<span class="text-muted-foreground/75">
-                  {`${item.trail.map(titleOf).join(" / ")} / `}
+                  {`${item.trail.map(segmentLabel).join(" / ")} / `}
                 </span>{/if}{titleOf(item.entry)}
             </span>
             {#if !item.trail?.length && twins.has(nameKey(titleOf(item.entry)))}<span
