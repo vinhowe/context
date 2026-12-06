@@ -24,7 +24,7 @@
 
 {#if chips.length > 0}
   <div class="flex flex-wrap items-center gap-1.5" data-attachment-cite-strip="true">
-    <span class="inline-flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
+    <span class="inline-flex items-center gap-1 text-2xs text-muted-foreground">
       <Icon name="image" class="size-3 shrink-0" />
       <span>Cite</span>
     </span>
@@ -36,7 +36,7 @@
           data-attachment-chip={chip.name}
           title={`Insert ${formatAttachmentCitation(chip)}`}
           onclick={() => onCite(chip)}
-          class="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-[0.6875rem] text-foreground hover:text-primary"
+          class="inline-flex items-center gap-1.5 px-1.5 py-0.5 text-2xs text-foreground hover:text-primary"
         >
           <img
             src={thumbUrl(chip)}

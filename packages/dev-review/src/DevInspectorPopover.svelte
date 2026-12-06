@@ -31,7 +31,7 @@
   let later = $state(false);
   const shots = createReactiveShots();
   let saving = $state(false);
-  let popoverEl: HTMLDivElement | undefined = $state();
+  let popoverEl: HTMLDialogElement | undefined = $state();
   let noteEl: HTMLTextAreaElement | undefined = $state();
 
   $effect(() => {
@@ -80,13 +80,13 @@
   }
 </script>
 
-<div
+<dialog
   bind:this={popoverEl}
+  open
   data-dev-overlay="true"
-  role="dialog"
   tabindex="-1"
   aria-label="Dev element review and feedback"
-  class="fixed z-95 flex w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
+  class="fixed z-95 m-0 flex w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
   style="left: {popoverPos.x}px; top: {popoverPos.y}px;"
   onkeydown={onKeydown}
 >
@@ -148,4 +148,4 @@
       </button>
     </div>
   </div>
-</div>
+</dialog>

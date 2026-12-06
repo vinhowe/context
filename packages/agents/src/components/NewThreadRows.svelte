@@ -49,7 +49,7 @@
   {#if !hasProviders}
     <p class="text-muted-foreground"><Text text={copy("agents.form.no_providers")} /></p>
   {/if}
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.6875rem] text-muted-foreground">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
     <span class="flex items-center gap-1">
       {#each rows as rowItem (rowItem.id)}<Kbd>{rowItem.key}</Kbd>{/each}<Text text={copy("agents.picker.or")} /><Kbd>
         Enter

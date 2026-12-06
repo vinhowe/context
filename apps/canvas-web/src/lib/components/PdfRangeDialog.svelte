@@ -122,7 +122,7 @@
         </label>
 
         {#if parsedPages === null}
-          <p role="alert" class="text-xs text-red-500">
+          <p role="alert" class="text-xs text-destructive">
             <Copy id="media.pdf_range_invalid" params={{ count: p.prompt.pageCount }} />
           </p>
         {/if}

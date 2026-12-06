@@ -16,17 +16,17 @@
 
 <footer
   data-status
-  class="col-span-full flex h-6 min-w-0 items-center gap-2 overflow-hidden border-t bg-sidebar pr-3 text-[0.6875rem] text-muted-foreground sm:gap-3"
+  class="col-span-full flex h-6 min-w-0 items-center gap-2 overflow-hidden border-t bg-sidebar pr-3 text-2xs text-muted-foreground sm:gap-3"
 >
   <span
     data-status-mode
     class={cn(
       "flex h-full shrink-0 items-center px-2 font-semibold tracking-wide uppercase",
       kind === "nav" && "bg-muted text-foreground",
-      kind === "pick" && "bg-sky-600 text-white",
+      kind === "pick" && "bg-info text-white",
       kind === "normal" && "bg-primary text-primary-foreground",
-      (kind === "insert" || kind === "replace") && "bg-emerald-600 text-white",
-      kind === "visual" && "bg-amber-500 text-black",
+      (kind === "insert" || kind === "replace") && "bg-success text-white",
+      kind === "visual" && "bg-warning text-black",
     )}
   >
     <Text text={modeText} />
@@ -36,7 +36,7 @@
   {/if}
   {#if pending}<span class="shrink-0 text-foreground">{pending}</span>{/if}
   {#if nav.confirm}
-    <span class="min-w-0 truncate font-medium text-amber-600 dark:text-amber-400">
+    <span class="min-w-0 truncate font-medium text-warning">
       <Text text={nav.confirm.message} />
     </span>
   {:else if nav.message}
@@ -44,7 +44,7 @@
   {/if}
   <span class="min-w-0 flex-1"></span>
   {#if requestsWaiting}
-    <span class="flex shrink-0 items-center gap-1.5 text-amber-600 dark:text-amber-400">
+    <span class="flex shrink-0 items-center gap-1.5 text-warning">
       <Text text={copy("agents.status.request_waiting")} />
       <Kbd>gr</Kbd>
     </span>

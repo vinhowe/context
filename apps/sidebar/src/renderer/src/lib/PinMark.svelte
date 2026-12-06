@@ -6,11 +6,11 @@
   import { Badge, Icon } from "@context/ui";
 
   const { pinned, original }: { pinned: { due: boolean; title: string }; original: boolean } = $props();
-  const tone = $derived(pinned.due ? "text-amber-600 dark:text-amber-400" : "");
+  const tone = $derived(pinned.due ? "text-warning" : "");
 </script>
 
 {#if original}
-  <Badge variant="outline" class="h-4 gap-0.5 rounded-sm px-1 font-normal {tone}" title={pinned.title}>
+  <Badge variant="outline" size="xs" class="font-normal {tone}" title={pinned.title}>
     <Icon name="pin" class="size-2.5" /><Copy id="sidebar.pin.badge" />
   </Badge>
 {:else}

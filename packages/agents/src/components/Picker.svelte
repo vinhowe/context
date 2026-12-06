@@ -35,7 +35,7 @@
 >
   {#snippet header()}
     <Icon name="search" class="size-3.5 text-muted-foreground" />
-    <span class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
+    <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
       <Text text={picker.title} />
     </span>
     <span class="flex min-w-0 flex-1 items-center text-xs" data-picker-query>
@@ -47,7 +47,7 @@
       {/if}
     </span>
     {#if !picker.source}
-      <span class="text-[0.625rem] text-muted-foreground tabular-nums">{matches.length}/{picker.items.length}</span>
+      <span class="text-3xs text-muted-foreground tabular-nums">{matches.length}/{picker.items.length}</span>
     {/if}
   {/snippet}
 
@@ -85,7 +85,7 @@
         {/each}
       </span>
       {#if match.item.detail}
-        <span class="ml-auto truncate pl-3 text-[0.6875rem] text-muted-foreground">
+        <span class="ml-auto truncate pl-3 text-2xs text-muted-foreground">
           <Text text={match.item.detail} />
         </span>
       {/if}

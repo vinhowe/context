@@ -294,15 +294,15 @@ void describe("ratchetDesign", () => {
     const oldProblem = {
       file: "a.svelte",
       line: 10,
-      rule: "design/no-raw-values" as const,
-      subject: "div:p-[12px]",
+      rule: "design/no-hardcoded-copy" as const,
+      subject: "div:Save",
       message: "old",
     };
     const newProblem = {
       file: "a.svelte",
       line: 25,
-      rule: "design/no-raw-values" as const,
-      subject: "div:p-[12px]",
+      rule: "design/no-hardcoded-copy" as const,
+      subject: "div:Save",
       message: "second occurrence",
     };
     assert.deepEqual(ratchetDesign([oldProblem], [{ ...oldProblem, line: 12 }]), []);
@@ -317,9 +317,12 @@ void describe("ratchetDesign", () => {
       "design/button-has-type",
       "design/svelte-ignore-reason",
       "design/no-important",
+      "design/no-raw-values",
+      "design/layout-only-class",
       "web/no-legacy-css-prefixes",
       "web/no-non-passive-scroll-touch",
       "web/no-clickable-div",
+      "web/no-custom-dialog-div",
       "web/require-reduced-motion",
       "web/no-mega-zindex",
     ] as const;
@@ -330,10 +333,7 @@ void describe("ratchetDesign", () => {
       assert.deepEqual(ratchetDesign([problem], [problem]), [problem]);
     }
 
-    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-raw-values"));
     assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-hardcoded-copy"));
     assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-native-title-tooltip"));
-    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/layout-only-class"));
-    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("web/no-custom-dialog-div"));
   });
 });

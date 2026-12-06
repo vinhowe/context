@@ -124,7 +124,7 @@
       {/if}
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="flex items-center gap-1 text-[0.6875rem] text-muted-foreground">
+      <span class="flex items-center gap-1 text-2xs text-muted-foreground">
         <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
       </span>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -152,15 +152,15 @@
           {#if busy}<Icon name="loader" class="animate-spin motion-reduce:animate-none" /><Text
               text={copy("agents.composer.sending")}
             />{:else if sendKind === "queue"}<Icon name="list-plus" /><Text text={primaryLabel} /><Kbd
-              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
+              class="hidden @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{:else if sendKind === "steer"}<Icon name="corner-up-right" /><Text text={primaryLabel} /><Kbd
-              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
+              class="hidden @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{:else}<Icon name="corner-down-left" /><Text text={primaryLabel} /><Kbd
-              class="hidden bg-primary-foreground/15 text-primary-foreground @[32rem]:inline-flex"
+              class="hidden @[32rem]:inline-flex"
             >
               Cmd+Enter
             </Kbd>{/if}

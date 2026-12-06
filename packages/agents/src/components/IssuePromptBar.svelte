@@ -242,7 +242,7 @@
 >
   <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
     <span class="font-medium text-foreground">{heading}</span>
-    <span class="flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+    <span class="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
       {#if isCommitMode}<Kbd>@</Kbd> app{/if}
       <Kbd>#</Kbd> issue <Kbd>![</Kbd> cite <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
       {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}

@@ -11,7 +11,7 @@
     onApproveCopy: (decision: CopyDecision) => void;
   } = $props();
 
-  const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
+  const metaBadge = "px-1.5 text-2xs leading-none";
 </script>
 
 <div class="flex min-w-0 flex-col gap-4 @[47.5rem]:max-w-3xl">
@@ -22,7 +22,7 @@
       </Badge>
       <span class="font-mono leading-5 break-all text-muted-foreground">{copyItem.copyId}</span>
       {#if copyItem.app}
-        <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+        <Badge variant="muted" class={metaBadge}>
           {copyItem.app}
         </Badge>
       {/if}
@@ -39,7 +39,7 @@
   {/if}
   {#if copyItem.variants}
     <div class="rounded-panel border bg-card p-3">
-      <div class="mb-2 text-[0.6875rem] font-medium text-muted-foreground uppercase">Variants</div>
+      <div class="mb-2 text-2xs font-medium text-muted-foreground uppercase">Variants</div>
       <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
         {#each Object.entries(copyItem.variants) as [k, v] (k)}
           <dt class="font-mono text-muted-foreground">{k}</dt>

@@ -22,7 +22,7 @@
   <div class="mx-auto flex w-full max-w-3xl flex-col px-6 pb-2" data-queued-messages>
     <section class="overflow-hidden rounded-panel border bg-muted/30">
       <div
-        class="flex h-7 items-center gap-1.5 border-b px-3 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
+        class="flex h-7 items-center gap-1.5 border-b px-3 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
       >
         <Icon name="list-ordered" class="size-3.5" />
         <Text text={copy("agents.thread.queued_header", { count: queued.length })} />

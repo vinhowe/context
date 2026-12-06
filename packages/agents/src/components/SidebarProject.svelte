@@ -41,7 +41,7 @@
 
 <section class="mt-2">
   <h3
-    class="truncate px-3 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
+    class="truncate px-3 pb-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
     title={group.project.workspaceRoot}
   >
     {group.project.title}
@@ -94,7 +94,7 @@
     <button
       type="button"
       class={cn(
-        "mt-0.5 flex h-6 w-full items-center gap-1.5 border-l-2 border-transparent px-2.5 text-left text-[0.6875rem] text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+        "mt-0.5 flex h-6 w-full items-center gap-1.5 border-l-2 border-transparent px-2.5 text-left text-2xs text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
         cursorBorder(group.archiveKey),
       )}
       data-nav-id={group.archiveKey}
@@ -107,7 +107,7 @@
       <Icon name="chevron-right" class={cn("size-3 shrink-0 transition-transform", archiveExpanded && "rotate-90")} />
       <Icon name="archive" class="size-3 shrink-0" />
       <span class="truncate"><Text text={copy("agents.sidebar.archived_section")} /></span>
-      <span class="ml-auto shrink-0 text-[0.625rem] tabular-nums">{group.archivedEntries.length}</span>
+      <span class="ml-auto shrink-0 text-3xs tabular-nums">{group.archivedEntries.length}</span>
     </button>
 
     {#if archiveExpanded}

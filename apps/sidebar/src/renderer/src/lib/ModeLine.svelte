@@ -69,7 +69,7 @@
       {#if quietEcho}
         <span
           class="min-w-0 truncate py-0.5 leading-normal {quietEcho.tone === 'warn'
-            ? 'text-amber-600 dark:text-amber-400'
+            ? 'text-warning'
             : 'text-foreground/80'}"
         >
           <Rich text={quietEcho.text} />
@@ -78,7 +78,7 @@
         <span class="font-mono font-semibold text-foreground">{ui.pending}</span>
       {:else}
         {#if ui.status && ui.status.native && !ui.status.trusted}
-          <span class="text-amber-600 dark:text-amber-400" title={copyPlain("sidebar.mode.ax_off_title")}>
+          <span class="text-warning" title={copyPlain("sidebar.mode.ax_off_title")}>
             <Copy id="sidebar.mode.ax_off" />
           </span>
         {/if}

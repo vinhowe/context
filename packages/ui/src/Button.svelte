@@ -10,6 +10,8 @@
         default: "btn-primary-surface",
         outline:
           "border-border bg-surface text-foreground hover:bg-muted dark:bg-input/30 dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground",
+        floating:
+          "border-border bg-popover/90 text-foreground shadow-md hover:bg-muted dark:bg-popover/90 dark:hover:bg-popover",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--color-secondary),var(--color-foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

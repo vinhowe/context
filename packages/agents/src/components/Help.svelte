@@ -75,7 +75,7 @@
     <div class="columns-1 gap-8 p-4 md:columns-2">
       {#each [...groups, { name: copy("agents.help.composer"), rows: EDITOR_ROWS }] as group (group.name.copy)}
         <section class="mb-4 break-inside-avoid">
-          <h2 class="mb-1.5 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
+          <h2 class="mb-1.5 text-3xs font-medium tracking-wider text-muted-foreground uppercase">
             <Text text={group.name} />
           </h2>
           <table class="w-full border-collapse">

@@ -19,18 +19,18 @@
   } = $props();
 
   const PILL_BASE =
-    "inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1.5 text-[0.6875rem] leading-none font-medium";
+    "inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1.5 text-2xs leading-none font-medium";
   const STAGED_ACTION =
-    "cursor-pointer border-amber-500/40 bg-amber-500/15 text-amber-700 transition hover:bg-amber-500/25 disabled:opacity-60 dark:text-amber-300";
+    "cursor-pointer border-warning/40 bg-warning/15 text-warning transition hover:bg-warning/25 disabled:opacity-60";
   const PILL_META: Record<
     VerifyBuildState,
     { readonly icon: IconName; readonly tone: string; readonly iconCls?: string }
   > = {
-    live: { icon: "check-circle", tone: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" },
-    staged: { icon: "refresh", tone: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
+    live: { icon: "check-circle", tone: "bg-success/15 text-success" },
+    staged: { icon: "refresh", tone: "bg-warning/15 text-warning" },
     not_deployed: {
       icon: "clock",
-      tone: "border-amber-500/30 bg-muted/60 text-muted-foreground",
+      tone: "border-warning/30 bg-muted/60 text-muted-foreground",
       iconCls: "text-warning",
     },
     unknown: { icon: "circle-dashed", tone: "bg-muted/60 text-muted-foreground" },

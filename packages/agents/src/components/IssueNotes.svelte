@@ -30,17 +30,17 @@
 
 {#if notes.length > 0}
   <section class="flex flex-col gap-1.5">
-    <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+    <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
       Notes ({notes.length})
     </h3>
     {#each notes as note, idx (idx)}
       {@const agent = isAgentActor(note.actor)}
       <div class="min-w-0 rounded-control border bg-card px-3 py-2">
-        <div class="mb-1 flex min-h-5 items-start justify-between gap-x-3 text-[0.6875rem] text-muted-foreground">
+        <div class="mb-1 flex min-h-5 items-start justify-between gap-x-3 text-2xs text-muted-foreground">
           <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
             {#if agent}
               <span
-                class="inline-flex h-5 max-w-full items-center gap-1 rounded-control border bg-muted/60 px-1.5 font-mono text-[0.625rem] leading-none font-medium text-foreground"
+                class="inline-flex h-5 max-w-full items-center gap-1 rounded-control border bg-muted/60 px-1.5 font-mono text-3xs leading-none font-medium text-foreground"
                 title={note.session ? `Session ${note.session}` : note.actor}
               >
                 <Icon name="bot" class="size-2.5 shrink-0 text-muted-foreground" />
@@ -53,7 +53,7 @@
               <button
                 type="button"
                 tabindex={-1}
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 font-mono text-[0.625rem] leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 font-mono text-3xs leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
                 title={`Copy commit SHA: ${note.commit}`}
                 onclick={() => copyProvenance(note.commit ?? "", "commit SHA")}
               >
@@ -65,7 +65,7 @@
               <button
                 type="button"
                 tabindex={-1}
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 text-[0.625rem] leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 text-3xs leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
                 title={`Copy transcript path: ${note.transcript}`}
                 onclick={() => copyProvenance(note.transcript ?? "", "transcript path")}
               >
@@ -76,7 +76,7 @@
               <button
                 type="button"
                 tabindex={-1}
-                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 font-mono text-[0.625rem] leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
+                class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 font-mono text-3xs leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
                 title={`Copy session ID: ${note.session}`}
                 onclick={() => copyProvenance(note.session ?? "", "session id")}
               >

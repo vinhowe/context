@@ -46,7 +46,7 @@
 </script>
 
 {#if lines.length}
-  <section class="flex shrink-0 flex-col gap-1 border-t border-border/50 px-2 pt-1.5 pb-1.5 text-[13px]">
+  <section class="flex shrink-0 flex-col gap-1 border-t border-border/50 px-2 pt-1.5 pb-1.5 text-body">
     <div class="flex items-center gap-1 px-0.5 text-2xs font-medium text-foreground/70">
       <Copy id="sidebar.pinned_strip.heading" /><span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
     </div>

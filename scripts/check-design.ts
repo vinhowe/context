@@ -26,9 +26,12 @@ export const ALWAYS_CLEAN_DESIGN_RULES: ReadonlySet<DesignProblem["rule"]> = new
   "design/button-has-type",
   "design/svelte-ignore-reason",
   "design/no-important",
+  "design/no-raw-values",
+  "design/layout-only-class",
   "web/no-legacy-css-prefixes",
   "web/no-non-passive-scroll-touch",
   "web/no-clickable-div",
+  "web/no-custom-dialog-div",
   "web/require-reduced-motion",
   "web/no-mega-zindex",
 ]);

@@ -106,7 +106,7 @@
         >
           <AppIcon id={spec.id} class="size-3.5 shrink-0 text-muted-foreground" />
           <span>{spec.label}</span>
-          <span class="ml-auto text-[0.6875rem] text-muted-foreground">{spec.mention}</span>
+          <span class="ml-auto text-2xs text-muted-foreground">{spec.mention}</span>
           {#if selected}<Icon name="check" class="size-3 shrink-0 text-primary" />{/if}
         </button>
       {/each}

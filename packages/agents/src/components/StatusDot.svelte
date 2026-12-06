@@ -5,9 +5,9 @@
 
   const tone = $derived(
     ["running", "starting", "preparing", "queued"].includes(status)
-      ? "bg-sky-500 animate-pulse"
+      ? "bg-info animate-pulse"
       : status === "waiting"
-        ? "bg-amber-500"
+        ? "bg-warning"
         : status === "failed"
           ? "bg-destructive"
           : "bg-muted-foreground/30",

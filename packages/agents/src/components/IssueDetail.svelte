@@ -63,7 +63,7 @@
     if (scrollEl) scrollEl.scrollTop = 0;
   });
 
-  const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
+  const metaBadge = "px-1.5 text-2xs leading-none";
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -98,7 +98,7 @@
               </Badge>
               <span class="font-mono leading-5 text-muted-foreground">{issue.id}</span>
               {#if issue.app}
-                <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+                <Badge variant="muted" class={metaBadge}>
                   {issue.app}
                 </Badge>
               {/if}
@@ -125,7 +125,7 @@
                 <button
                   type="button"
                   tabindex={-1}
-                  class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+                  class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-muted hover:text-foreground"
                   title={`Copy transcript path: ${issue.claimedBy.transcript}`}
                   onclick={() => {
                     void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
@@ -142,9 +142,7 @@
         </div>
 
         {#if problems.length > 0}
-          <div
-            class="flex items-start gap-2 rounded-panel border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300"
-          >
+          <div class="flex items-start gap-2 rounded-panel border border-warning/40 bg-warning/10 p-3 text-warning">
             <Icon name="alert-triangle" class="mt-0.5 size-3.5 shrink-0" />
             <div class="flex min-w-0 flex-col gap-1">
               <span class="font-medium">Upstream reopened</span>
@@ -163,12 +161,9 @@
         {/if}
 
         {#if issue.reopenNote}
-          <div class="rounded-panel border border-amber-500/30 bg-card px-3 py-2 text-amber-700 dark:text-amber-300">
-            <div class="mb-0.5 text-[0.6875rem] font-medium uppercase">Reopened</div>
-            <Markdown
-              source={issue.reopenNote}
-              class="min-w-0 text-xs wrap-break-word text-amber-700 dark:text-amber-300"
-            />
+          <div class="rounded-panel border border-warning/30 bg-card px-3 py-2 text-warning">
+            <div class="mb-0.5 text-2xs font-medium uppercase">Reopened</div>
+            <Markdown source={issue.reopenNote} class="min-w-0 text-xs wrap-break-word text-warning" />
           </div>
         {/if}
 
@@ -184,7 +179,7 @@
 
         {#if (issue.threads?.length ?? 0) > 0}
           <section class="flex min-w-0 flex-col gap-1.5">
-            <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+            <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
               Linked Threads (<Kbd>Enter</Kbd>)
             </h3>
             {#each issue.threads ?? [] as ref (`${ref.environmentId}/${ref.threadId}`)}
@@ -204,7 +199,7 @@
 
         {#if issue.blockedBy.length > 0 || dependents.length > 0}
           <section class="flex min-w-0 flex-col gap-1.5">
-            <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">Dependencies</h3>
+            <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">Dependencies</h3>
             {#each issue.blockedBy as blockerId (blockerId)}
               {@const blocker = issuesStore.byId.get(blockerId)}
               <button

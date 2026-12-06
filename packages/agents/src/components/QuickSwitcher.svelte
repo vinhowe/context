@@ -228,7 +228,7 @@
         pendingG = false;
       }}
       class={cn(
-        "min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground",
+        "min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground",
         vimMode === "normal" ? "text-muted-foreground" : "text-foreground",
       )}
     />
@@ -247,27 +247,25 @@
       </button>
     {/if}
     {#if pendingText}
-      <span data-switcher-pending class="shrink-0 text-[0.6875rem] font-medium text-foreground tabular-nums">
+      <span data-switcher-pending class="shrink-0 text-2xs font-medium text-foreground tabular-nums">
         {pendingText}
       </span>
     {/if}
     <span
       data-switcher-mode-pill
       class={cn(
-        "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase",
+        "shrink-0 rounded-sm px-1.5 py-0.5 text-3xs font-semibold tracking-wide uppercase",
         vimMode === "insert" ? "surface-pod-active" : "bg-muted text-foreground",
       )}
     >
       <Text text={copy(vimMode === "insert" ? "agents.switcher.mode_insert" : "agents.switcher.mode_normal")} />
     </span>
-    <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
+    <span class="shrink-0 text-2xs text-muted-foreground tabular-nums">{rows.length}</span>
   {/snippet}
 
   {#each rows as entry, idx (entry.item.key)}
     {#if grouped && (idx === 0 || rows[idx - 1]?.section !== entry.section)}
-      <div
-        class="px-2.5 pt-2 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase first:pt-1"
-      >
+      <div class="px-2.5 pt-2 pb-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase first:pt-1">
         <Text text={SECTION_COPY[entry.section]} />
       </div>
     {/if}

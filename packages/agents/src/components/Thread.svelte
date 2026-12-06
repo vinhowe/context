@@ -222,7 +222,7 @@
         onclick={() => interrupt(environmentId, threadId, runId)}
       >
         <Icon name="square" /><Text text={copy("agents.thread.stop")} />
-        <Kbd class="hidden bg-destructive/15 text-destructive @[34rem]:inline-flex">Ctrl+C</Kbd>
+        <Kbd class="hidden @[34rem]:inline-flex">Ctrl+C</Kbd>
       </Button>
     {/if}
     {#if archived}

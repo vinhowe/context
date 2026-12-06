@@ -70,12 +70,12 @@
       <div class="flex min-w-0 items-center gap-2">
         <span class="truncate font-medium text-foreground">{current.caption ?? current.label}</span>
         {#if multiple}
-          <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground tabular-nums">
+          <span class="rounded-sm bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground tabular-nums">
             {index + 1} / {items.length}
           </span>
         {/if}
       </div>
-      <div class="flex shrink-0 items-center gap-3 text-[0.6875rem] text-muted-foreground">
+      <div class="flex shrink-0 items-center gap-3 text-2xs text-muted-foreground">
         {#if multiple}
           <span class="hidden items-center gap-1 sm:flex">
             <Kbd>h</Kbd><Kbd>l</Kbd>
@@ -101,11 +101,11 @@
     >
       {#if multiple}
         <Button
-          variant="outline"
+          variant="floating"
           size="icon"
           tabindex={-1}
           aria-label="Previous image"
-          class="absolute left-4 z-10 bg-popover/90 shadow-md"
+          class="absolute left-4 z-10"
           onclick={() => step(-1)}
         >
           <Icon name="chevron-left" />
@@ -120,11 +120,11 @@
 
       {#if multiple}
         <Button
-          variant="outline"
+          variant="floating"
           size="icon"
           tabindex={-1}
           aria-label="Next image"
-          class="absolute right-4 z-10 bg-popover/90 shadow-md"
+          class="absolute right-4 z-10"
           onclick={() => step(1)}
         >
           <Icon name="chevron-right" />

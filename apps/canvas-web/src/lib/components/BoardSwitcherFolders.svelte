@@ -30,7 +30,7 @@
       >
         <Icon name="folder" class="size-3" />
         <span>{folder.name}</span>
-        <span class="text-[11px] opacity-65 tabular-nums">{folder.board_count}</span>
+        <span class="text-2xs opacity-65 tabular-nums">{folder.board_count}</span>
       </Button>
       <Button size="icon" variant="ghost" class="size-6" title="Rename folder" onclick={() => onRenameFolder(folder)}>
         <Icon name="pencil" class="size-3" />

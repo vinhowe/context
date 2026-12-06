@@ -359,7 +359,7 @@
     {:else if p.status?.phase === "offline" || p.status?.phase === "error"}
       <div
         data-live-frame-offline
-        class="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-md border border-amber-500/40 bg-surface/95 px-2.5 py-1.5 text-xs text-foreground shadow-sm backdrop-blur-sm"
+        class="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-md border border-warning/40 bg-surface/95 px-2.5 py-1.5 text-xs text-foreground shadow-sm backdrop-blur-sm"
       >
         <Icon name="shield-alert" class="size-3.5 shrink-0 text-draft" />
         <span class="min-w-0 truncate">

@@ -66,7 +66,7 @@
     <button
       type="button"
       tabindex={-1}
-      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-[0.625rem] leading-none text-foreground transition hover:bg-muted"
+      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-3xs leading-none text-foreground transition hover:bg-muted"
       title={`Copy verified commit SHA: ${issue.verifiedCommit}`}
       onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
     >
@@ -76,7 +76,7 @@
   {/if}
   {#if verifications.length > 1}
     <span
-      class="inline-flex h-5 shrink-0 items-center rounded-control border border-transparent bg-muted px-1.5 text-[0.625rem] leading-none"
+      class="inline-flex h-5 shrink-0 items-center rounded-control border border-transparent bg-muted px-1.5 text-3xs leading-none"
     >
       round {verifications.length}
     </span>
@@ -85,7 +85,7 @@
 
 {#if showVerifyCard}
   <div
-    class="flex min-w-0 flex-col gap-1.5 rounded-panel border bg-card px-3 py-2 text-[0.6875rem] text-muted-foreground"
+    class="flex min-w-0 flex-col gap-1.5 rounded-panel border bg-card px-3 py-2 text-2xs text-muted-foreground"
     data-verify-card
   >
     {#if hasVerifyBadge}
@@ -123,10 +123,7 @@
       </div>
     {/if}
     {#if verifications.length > 1}
-      <div
-        class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5 text-[0.625rem]"
-        data-verify-earlier
-      >
+      <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5 text-3xs" data-verify-earlier>
         <span class="shrink-0 leading-4">Earlier attempts:</span>
         {#each verifications.slice(0, -1) as prev, idx (idx)}
           <span class="inline-flex h-4.5 items-center gap-1 rounded-sm bg-muted/50 px-1.5 font-mono leading-none">
@@ -141,16 +138,16 @@
 
 {#if filedContext}
   <div
-    class="flex min-w-0 flex-col gap-1 rounded-panel border bg-card px-3 py-2 font-mono text-[0.6875rem] break-all text-muted-foreground"
+    class="flex min-w-0 flex-col gap-1 rounded-panel border bg-card px-3 py-2 font-mono text-2xs break-all text-muted-foreground"
     data-filed-context
   >
     {#if Boolean(filedContext.commit) || Boolean(filedContext.branch)}
-      <div class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-[0.6875rem]">
+      <div class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-2xs">
         {#if filedContext.commit}
           <button
             type="button"
             tabindex={-1}
-            class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/40 px-1.5 font-mono text-[0.625rem] leading-none whitespace-nowrap text-foreground transition hover:bg-muted"
+            class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/40 px-1.5 font-mono text-3xs leading-none whitespace-nowrap text-foreground transition hover:bg-muted"
             title={`Filed on commit ${filedContext.commit} (click to copy)`}
             onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
           >

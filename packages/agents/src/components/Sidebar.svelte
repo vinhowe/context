@@ -231,15 +231,13 @@
             {@const note = machineNote(section.machine)}
             {@const meta = section.phase === "connected" ? note : section.phase}
             <h2
-              class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
+              class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-2xs font-semibold"
               title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
             >
               <span
                 class={cn(
                   "size-1.5 shrink-0",
-                  section.phase === "connected"
-                    ? "bg-emerald-500"
-                    : "animate-pulse motion-reduce:animate-none bg-amber-500",
+                  section.phase === "connected" ? "bg-success" : "animate-pulse motion-reduce:animate-none bg-warning",
                 )}
               ></span>
               <span class="truncate">{section.machine.label}</span>

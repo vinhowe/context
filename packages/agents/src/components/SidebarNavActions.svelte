@@ -45,12 +45,12 @@
       <Icon name="list-checks" />
       <span><Text text={copy("agents.region.issues")} /></span>
       {#if issuesStore.verify.length > 0}
-        <span class="rounded bg-amber-500/15 px-1 font-mono text-[0.625rem] text-amber-600 dark:text-amber-400">
+        <span class="rounded bg-warning/15 px-1 font-mono text-3xs text-warning">
           {issuesStore.verify.length}v
         </span>
       {/if}
       {#if issuesStore.ready.length > 0}
-        <span class="font-mono text-[0.625rem] text-muted-foreground">{issuesStore.ready.length}</span>
+        <span class="font-mono text-3xs text-muted-foreground">{issuesStore.ready.length}</span>
       {/if}
     </span>
     <Kbd>gi</Kbd>

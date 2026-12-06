@@ -186,7 +186,7 @@
                     {#if check?.kind === "checkbox"}
                       <span
                         data-palette-checkbox={checkMixed ? "mixed" : check.checked ? "checked" : "unchecked"}
-                        class="flex size-3.5 items-center justify-center rounded-[4px] border transition-colors {check.checked ||
+                        class="flex size-3.5 items-center justify-center rounded-sm border transition-colors {check.checked ||
                         checkMixed
                           ? 'border-foreground bg-foreground text-background'
                           : 'border-foreground/30 bg-transparent'}"
@@ -205,13 +205,13 @@
                   </span>
                   <span class="truncate font-medium"><Copy id={item.action.copy_id} /></span>
                   {#if !item.action.enabled && item.action.disabled_reason_copy_id}
-                    <span class="truncate text-[11px] text-muted-foreground">
+                    <span class="truncate text-2xs text-muted-foreground">
                       <Copy id={item.action.disabled_reason_copy_id} />
                     </span>
                   {/if}
                 </span>
                 <span class="flex shrink-0 items-center gap-2">
-                  <span class="ui-trim text-[11px] text-muted-foreground">{item.action.category}</span>
+                  <span class="ui-trim text-2xs text-muted-foreground">{item.action.category}</span>
                   {#if item.action.shortcut}
                     <ShortcutHint shortcut={item.action.shortcut} />
                   {/if}
@@ -228,18 +228,18 @@
                     </span>
                   {/if}
                 </span>
-                <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.board_badge" /></span>
+                <span class="shrink-0 text-2xs text-muted-foreground"><Copy id="search.board_badge" /></span>
               {:else}
                 <span class="flex min-w-0 flex-1 items-center gap-2 truncate">
                   <Icon name="file-search" class="size-3.5 shrink-0 text-muted-foreground" />
                   <span class="flex min-w-0 flex-1 flex-col truncate">
                     <span class="truncate font-medium">{item.hit.board_title}</span>
                     {#if item.hit.snippet}
-                      <span class="truncate text-[11px] text-muted-foreground">{item.hit.snippet}</span>
+                      <span class="truncate text-2xs text-muted-foreground">{item.hit.snippet}</span>
                     {/if}
                   </span>
                 </span>
-                <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.hit_badge" /></span>
+                <span class="shrink-0 text-2xs text-muted-foreground"><Copy id="search.hit_badge" /></span>
               {/if}
             </button>
           {/each}

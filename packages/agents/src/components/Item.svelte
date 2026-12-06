@@ -30,10 +30,9 @@
   const summary =
     "flex h-7 cursor-default list-none items-center gap-2 px-2 text-xs select-none hover:bg-muted/50 [&::-webkit-details-marker]:hidden";
   const chevron = "size-3 shrink-0 text-muted-foreground transition-transform group-open/work:rotate-90";
-  const pre =
-    "max-h-80 overflow-auto border-t bg-muted/40 p-2.5 font-mono text-[0.6875rem]/relaxed whitespace-pre-wrap";
-  const note = "text-[0.6875rem] text-muted-foreground";
-  const empty = "border-t px-3 py-1.5 text-[0.6875rem] text-muted-foreground";
+  const pre = "max-h-80 overflow-auto border-t bg-muted/40 p-2.5 font-mono text-2xs/relaxed whitespace-pre-wrap";
+  const note = "text-2xs text-muted-foreground";
+  const empty = "border-t px-3 py-1.5 text-2xs text-muted-foreground";
 
   function splitPath(path: string) {
     const index = path.lastIndexOf("/");
@@ -46,7 +45,7 @@
   checkpoints, notices, types added upstream later) falls through to a one-line summary.
 -->
 {#if item.type === "user_message"}
-  <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-[0.8125rem]/relaxed whitespace-pre-wrap">
+  <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-body/relaxed whitespace-pre-wrap">
     {#if (item.textOmitted ?? false) || item.text.length > 0}
       <div>{item.textOmitted ? omitted : item.text}</div>
     {/if}
@@ -92,7 +91,7 @@
     <summary class={summary} tabindex="-1">
       <Icon name="chevron-right" class={chevron} />
       <Icon name="terminal" class="size-3.5 text-muted-foreground" />
-      <code class="min-w-0 flex-1 truncate font-mono text-[0.6875rem]">{item.input.split("\n")[0]}</code>
+      <code class="min-w-0 flex-1 truncate font-mono text-2xs">{item.input.split("\n")[0]}</code>
       {#if item.status === "running"}
         <Badge variant="outline" class="animate-pulse motion-reduce:animate-none">
           <Text text={copy("agents.item.running")} />
@@ -120,20 +119,20 @@
     <summary class={summary} tabindex="-1">
       <Icon name="chevron-right" class={chevron} />
       <Icon name="file-diff" class="size-3.5 text-muted-foreground" />
-      <code class="flex min-w-0 flex-1 font-mono text-[0.6875rem]" title={item.fileName}>
+      <code class="flex min-w-0 flex-1 font-mono text-2xs" title={item.fileName}>
         <span class="truncate text-muted-foreground">{path.dir}</span><span class="shrink-0">{path.name}</span>
       </code>
       {#if item.additions !== undefined}
-        <span class="font-mono text-[0.6875rem] text-emerald-600 dark:text-emerald-400">+{item.additions}</span>
+        <span class="font-mono text-2xs text-success">+{item.additions}</span>
       {/if}
       {#if item.deletions !== undefined}
-        <span class="font-mono text-[0.6875rem] text-destructive">-{item.deletions}</span>
+        <span class="font-mono text-2xs text-destructive">-{item.deletions}</span>
       {/if}
     </summary>
     {#if item.diffStr}
       <pre class={pre}>{#each item.diffStr.split("\n") as line, i (i)}<span
             class={cn(
-              line.startsWith("+") && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              line.startsWith("+") && "bg-success/10 text-success",
               line.startsWith("-") && "bg-destructive/10 text-destructive",
               line.startsWith("@@") && "text-muted-foreground",
             )}>{`${line}\n`}</span
@@ -145,7 +144,7 @@
 {:else if item.type === "proposed_plan"}
   <div class="overflow-hidden rounded-panel border bg-card">
     <div
-      class="flex h-7 items-center gap-2 border-b px-2 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
+      class="flex h-7 items-center gap-2 border-b px-2 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
     >
       <Icon name="list-checks" class="size-3.5" /><Text text={copy("agents.item.plan")} />
     </div>
@@ -159,7 +158,7 @@
           class={cn(
             "mt-1 size-2 shrink-0 border",
             step.status === "completed" && "border-foreground bg-foreground",
-            step.status === "running" && "animate-pulse motion-reduce:animate-none border-sky-500 bg-sky-500",
+            step.status === "running" && "animate-pulse motion-reduce:animate-none border-info bg-info",
           )}
         ></span>
         <span

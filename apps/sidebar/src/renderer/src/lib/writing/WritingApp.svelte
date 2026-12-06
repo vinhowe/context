@@ -85,7 +85,7 @@
             }}
           >
             <div class="min-w-0 flex-1">
-              <div class="truncate text-[0.8125rem] leading-5">
+              <div class="truncate text-body leading-5">
                 {#if r.untitled}<Copy id="sidebar.writing.untitled" />{:else}{r.title}{/if}
               </div>
               <div class="truncate text-2xs text-muted-foreground">

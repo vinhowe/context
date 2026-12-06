@@ -281,7 +281,7 @@
         </button>
       {/if}
       {#if stance}
-        <Badge class="h-4 rounded-sm px-1 tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
+        <Badge size="xs" class="tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
       {/if}
       {#if pinned}<PinMark {pinned} {original} />{/if}
       <AgentMark id={entry.id} />

@@ -63,7 +63,7 @@
 
 {#if attachments.length > 0}
   <section class="flex flex-col gap-2">
-    <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+    <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
       Attachments ({attachments.length})
     </h3>
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -83,7 +83,7 @@
               data-attachment-name={name}
               title={onCite ? `Insert ${formatAttachmentCitation(att)}` : `Copy ${formatAttachmentCitation(att)}`}
               onclick={(e) => handleCiteClick(e, att)}
-              class="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-control border bg-popover/90 px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground opacity-0 shadow-xs backdrop-blur-xs transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent"
+              class="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-control border bg-popover/90 px-1.5 py-0.5 text-2xs font-medium text-foreground opacity-0 shadow-xs backdrop-blur-xs transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent"
             >
               {#if copiedName === name}
                 <Icon name="check" class="size-3 text-success" />

@@ -54,12 +54,7 @@
       >
         <span>{TAB_LABELS[item]}</span>
         {#if count > 0}
-          <span
-            class={cn(
-              "text-[0.6875rem] tabular-nums",
-              item === "verify" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
-            )}
-          >
+          <span class={cn("text-2xs tabular-nums", item === "verify" ? "text-warning" : "text-muted-foreground")}>
             {count}
           </span>
         {/if}
@@ -98,7 +93,7 @@
       )}
     >
       <span>All</span>
-      <span class="text-[0.6875rem] text-muted-foreground tabular-nums">{tabTotal}</span>
+      <span class="text-2xs text-muted-foreground tabular-nums">{tabTotal}</span>
     </button>
     {#each ISSUE_APPS as spec (spec.id)}
       {@const count = appCounts[spec.id]}
@@ -125,7 +120,7 @@
         <span>{spec.label}</span>
         <span
           class={cn(
-            "text-[0.6875rem] tabular-nums",
+            "text-2xs tabular-nums",
             active ? "text-accent-foreground/80" : count > 0 ? "text-muted-foreground" : "text-muted-foreground/50",
           )}
         >
@@ -134,7 +129,7 @@
       </button>
     {/each}
     <span
-      class="ml-auto hidden items-center gap-1 text-[0.625rem] text-muted-foreground @[28rem]:inline-flex"
+      class="ml-auto hidden items-center gap-1 text-3xs text-muted-foreground @[28rem]:inline-flex"
       title={appFilterTooltip}
     >
       {#each appFilterKeys as key (key)}<Kbd>{key}</Kbd>{/each}

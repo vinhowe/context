@@ -3,7 +3,7 @@
 /* Agent markdown, on the theme's tokens. */
 @layer components {
   .prose {
-    @apply text-[0.8125rem]/relaxed text-foreground;
+    @apply text-body/relaxed text-foreground;
   }
   .prose > :first-child {
     @apply mt-0;
@@ -23,7 +23,7 @@
   .prose h2,
   .prose h3,
   .prose h4 {
-    @apply mt-4 mb-1.5 text-[0.8125rem] font-semibold;
+    @apply mt-4 mb-1.5 text-body font-semibold;
   }
   .prose h1 {
     @apply text-sm;
@@ -59,10 +59,10 @@
     overflow-x: auto;
   }
   .prose code {
-    @apply bg-muted px-1 py-px font-mono text-[0.75rem];
+    @apply bg-muted px-1 py-px font-mono text-xs;
   }
   .prose pre {
-    @apply overflow-x-auto rounded-control border bg-muted/50 p-2.5 font-mono text-[0.75rem]/relaxed;
+    @apply overflow-x-auto rounded-control border bg-muted/50 p-2.5 font-mono text-xs/relaxed;
   }
   .prose pre code {
     @apply bg-transparent p-0;
@@ -81,7 +81,7 @@
     @apply my-4;
   }
   .prose .md-img {
-    @apply my-2 block max-h-[28rem] max-w-full cursor-zoom-in rounded-panel border bg-card object-contain;
+    @apply my-2 block max-h-112 max-w-full cursor-zoom-in rounded-panel border bg-card object-contain;
   }
   .prose .md-img-loading {
     @apply my-1 inline-flex animate-pulse items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
@@ -90,7 +90,7 @@
     @apply my-1 inline-flex items-center gap-1.5 rounded-control border bg-muted/40 px-2 py-1 text-xs text-muted-foreground;
   }
   .prose .md-issue-ref {
-    @apply inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm border bg-muted/60 px-1.5 py-px align-baseline text-[0.75rem] leading-[1.35] text-foreground no-underline transition-colors hover:bg-accent;
+    @apply inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm border bg-muted/60 px-1.5 py-px align-baseline text-xs leading-[1.35] text-foreground no-underline transition-colors hover:bg-accent;
   }
   .prose .md-issue-ref-dot {
     @apply size-1.5 shrink-0 rounded-full bg-muted-foreground;

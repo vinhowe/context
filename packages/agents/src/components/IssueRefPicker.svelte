@@ -30,10 +30,10 @@
     <Icon name={icon.name} class={`size-3.5 shrink-0 ${icon.cls}`} />
     <span class="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
     {#if issue.app}
-      <span class="shrink-0 rounded-sm bg-muted px-1 py-0.5 text-[0.625rem] text-muted-foreground">
+      <span class="shrink-0 rounded-sm bg-muted px-1 py-0.5 text-3xs text-muted-foreground">
         {issue.app}
       </span>
     {/if}
-    <span class="shrink-0 text-[0.6875rem] text-muted-foreground">#{issue.id}</span>
+    <span class="shrink-0 text-2xs text-muted-foreground">#{issue.id}</span>
   {/snippet}
 </EditorPopupList>

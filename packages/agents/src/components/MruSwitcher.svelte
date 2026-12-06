@@ -70,7 +70,7 @@
       <Icon name="clock" class="size-3.5 text-muted-foreground" />
       <Text text={copy("agents.mru.title")} />
     </span>
-    <span class="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
+    <span class="flex items-center gap-2 text-2xs text-muted-foreground">
       {#if pending}
         <span data-mru-pending class="font-medium text-foreground tabular-nums">{pending}</span>
       {/if}

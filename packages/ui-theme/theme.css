@@ -135,7 +135,9 @@
   --color-pod-inverted-fg: light-dark(oklch(0.985 0 0), oklch(0.165 0 0));
   --color-pod-inverted-rim: light-dark(oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.55));
 
-  /* Micro-typography scale below Tailwind's text-xs (12px) for dense badges, keycaps, and metadata */
+  /* Compact body & micro-typography scale for outlines, dense badges, keycaps, and metadata */
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.45;
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
   --text-3xs: 0.625rem;

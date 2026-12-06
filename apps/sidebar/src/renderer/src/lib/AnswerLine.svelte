@@ -72,7 +72,7 @@
   }
 </script>
 
-<div class="mt-0.5 flex min-w-0 flex-col gap-0.5 text-[13px]">
+<div class="mt-0.5 flex min-w-0 flex-col gap-0.5 text-body">
   <input
     use:focusIn
     bind:value={words}

@@ -290,7 +290,7 @@
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.active_links" /></span>
           {#if links.length > 1}
-            <Button variant="ghost" class="h-6 px-2 text-[11px] text-muted-foreground" onclick={handleRevokeAll}>
+            <Button variant="ghost" class="h-6 px-2 text-2xs text-muted-foreground" onclick={handleRevokeAll}>
               <Copy id="share.revoke_all" />
             </Button>
           {/if}
@@ -316,7 +316,7 @@
                       <Copy id="share.untitled" />
                     {/if}
                   </span>
-                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <div class="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
                     <span class="rounded bg-muted px-1.5 py-0.25 font-medium text-foreground">
                       {item.role === "edit" ? "Edit" : "View"}
                     </span>

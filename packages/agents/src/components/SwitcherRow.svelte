@@ -43,7 +43,7 @@
   {/each}
 {/snippet}
 
-{#snippet currentTag(cls = "text-[0.625rem]")}
+{#snippet currentTag(cls = "text-3xs")}
   <span class={cn("shrink-0 font-medium text-primary", cls)}>
     <Text text={copy("agents.switcher.current")} />
   </span>
@@ -104,24 +104,17 @@
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     <Icon name={icon.name} class={cn("size-3.5", icon.cls)} />
   </span>
-  <span
-    class="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground tabular-nums"
-  >
+  <span class="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground tabular-nums">
     {target.issueId}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">{@render titleRuns()}</span>
   {#if isCurrent}{@render currentTag()}{/if}
   {#if target.app}
-    <span class="shrink-0 rounded-sm bg-muted/70 px-1.5 py-0.5 text-[0.625rem] text-muted-foreground">
+    <span class="shrink-0 rounded-sm bg-muted/70 px-1.5 py-0.5 text-3xs text-muted-foreground">
       {target.app}
     </span>
   {/if}
-  <span
-    class={cn(
-      "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-medium uppercase",
-      issueStatusTone(target.status),
-    )}
-  >
+  <span class={cn("shrink-0 rounded-sm px-1.5 py-0.5 text-3xs font-medium uppercase", issueStatusTone(target.status))}>
     {issueStatusLabel(target.status)}
   </span>
 {:else}
@@ -131,12 +124,12 @@
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">{@render titleRuns()}</span>
   {#if isCurrent}{@render currentTag()}{/if}
-  <span class="max-w-36 shrink-0 truncate rounded-sm bg-muted px-1.5 py-0.5 text-[0.625rem] text-muted-foreground">
+  <span class="max-w-36 shrink-0 truncate rounded-sm bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">
     {target.projectTitle}
   </span>
   {#if target.machineLabel}
     <span
-      class="max-w-28 shrink-0 truncate rounded-sm border border-border px-1.5 py-0.5 text-[0.625rem] text-muted-foreground"
+      class="max-w-28 shrink-0 truncate rounded-sm border border-border px-1.5 py-0.5 text-3xs text-muted-foreground"
     >
       {target.machineLabel}
     </span>
