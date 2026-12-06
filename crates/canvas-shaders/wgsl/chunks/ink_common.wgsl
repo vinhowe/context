@@ -22,8 +22,17 @@
   let aa = 0.65 / max(cam.dpr, 1.0);
   let pad = max(r0, r1) + aa + 2.0;
 
-  let lo = min(min(a, b), ctrl) - vec2<f32>(pad);
-  let hi = max(max(a, b), ctrl) + vec2<f32>(pad);
+  let chord = b - a;
+  let chord_len = length(chord);
+  let dir = select(vec2<f32>(1.0, 0.0), chord / max(chord_len, 1e-4), chord_len > 1e-4);
+  let nrm = vec2<f32>(-dir.y, dir.x);
+  let dc = ctrl - a;
+  let c_u = dot(dc, dir);
+  let c_v = dot(dc, nrm);
+  let min_u = min(0.0, min(chord_len, c_u)) - pad;
+  let max_u = max(0.0, max(chord_len, c_u)) + pad;
+  let min_v = min(0.0, c_v) - pad;
+  let max_v = max(0.0, c_v) + pad;
 // @section vs_return
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.screen_px = screen;

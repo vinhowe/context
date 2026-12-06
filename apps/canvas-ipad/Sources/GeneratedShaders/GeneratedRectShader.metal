@@ -232,10 +232,11 @@ static float sd_round_box(
     }
     float u = q.x / lead;
     float v_4 = q.y / lead;
-    float s_1 = metal::pow(metal::pow(u, exp_p) + metal::pow(v_4, exp_p), 1.0 / exp_p);
-    float du = metal::pow(u / s_1, exp_p - 1.0);
-    float dv = metal::pow(v_4 / s_1, exp_p - 1.0);
-    float grad = metal::max(metal::length(metal::float2(du, dv)), 0.001);
+    float up = metal::pow(u, exp_p);
+    float vp = metal::pow(v_4, exp_p);
+    float sp = up + vp;
+    float s_1 = metal::pow(sp, 1.0 / exp_p);
+    float grad = metal::max((s_1 / metal::max(sp, 0.000000000001)) * metal::length(metal::float2(up / u, vp / v_4)), 0.001);
     return ((s_1 - 1.0) * lead) / grad;
 }
 

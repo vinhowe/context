@@ -32,11 +32,11 @@ struct SlugVsOut {
   @location(0) em_pos: vec2<f32>,
   @location(1) @interpolate(flat) color: vec4<f32>,
   @location(2) @interpolate(flat) em_min: vec2<f32>,
-  @location(3) @interpolate(flat) em_max: vec2<f32>,
+  @location(3) @interpolate(flat) inv_em_extent: vec2<f32>,
   @location(4) @interpolate(flat) ppe: vec2<f32>,
   @location(5) @interpolate(flat) band_offset_bits: u32,
   @location(6) @interpolate(flat) band_meta_bits: u32,
-  @location(7) @interpolate(flat) is_linear: f32,
+  @location(7) @interpolate(flat) edr_percep_l: f32,
 };
 
 @vertex
@@ -65,7 +65,7 @@ fn slug_vs(
     abs(det_px) / max(length(inv_row_y), 1e-12),
   ) * dpr;
 
-  let pad_em = vec2<f32>(1.5) / max(ppe, vec2<f32>(1e-4));
+  let pad_em = vec2<f32>(0.75) / max(ppe, vec2<f32>(1e-4));
   let em = mix(inst.em_min - pad_em, inst.em_max + pad_em, quad[vid]);
   let world_rel = inst.origin_rel + vec2<f32>(dot(inst.m_row0, em), dot(inst.m_row1, em));
   let screen = world_rel * cam.zoom;
@@ -74,16 +74,18 @@ fn slug_vs(
     1.0 - (screen.y / cam.viewport.y) * 2.0,
   );
 
+  let encoded_rgb = encode_surface_rgb(vec3<f32>(inst.color_rg, inst.color_ba.x), cam.is_linear);
+  let lum = clamp(dot(max(encoded_rgb, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
   var out: SlugVsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
   out.em_pos = em;
-  out.color = vec4<f32>(encode_surface_rgb(vec3<f32>(inst.color_rg, inst.color_ba.x), cam.is_linear), inst.color_ba.y);
+  out.color = vec4<f32>(encoded_rgb, inst.color_ba.y);
   out.em_min = inst.em_min;
-  out.em_max = inst.em_max;
+  out.inv_em_extent = vec2<f32>(1.0) / max(inst.em_max - inst.em_min, vec2<f32>(1e-6));
   out.ppe = ppe;
   out.band_offset_bits = inst.band_offset_bits;
   out.band_meta_bits = inst.band_meta_bits;
-  out.is_linear = cam.is_linear;
+  out.edr_percep_l = select(-1.0, pow(lum, 1.0 / 2.2), cam.is_linear > 2.5);
   return out;
 }
 
@@ -195,8 +197,7 @@ fn slug_fs(in: SlugVsOut) -> @location(0) vec4<f32> {
     discard;
   }
 
-  let em_extent = max(in.em_max - in.em_min, vec2<f32>(1e-6));
-  let em_norm = clamp((in.em_pos - in.em_min) / em_extent, vec2<f32>(0.0), vec2<f32>(0.999999));
+  let em_norm = clamp((in.em_pos - in.em_min) * in.inv_em_extent, vec2<f32>(0.0), vec2<f32>(0.999999));
   let h_idx = min(u32(floor(em_norm.y * f32(h_bands))), h_bands - 1u);
   let v_idx = min(u32(floor(em_norm.x * f32(v_bands))), v_bands - 1u);
 
@@ -208,10 +209,9 @@ fn slug_fs(in: SlugVsOut) -> @location(0) vec4<f32> {
   let weighted = abs(xh.x * xh.y + yv.x * yv.y) / max(xh.y + yv.y, 1.0 / 65536.0);
   let raw_cov = clamp(max(weighted, min(abs(xh.x), abs(yv.x))), 0.0, 1.0);
   var cov = raw_cov;
-  if (in.is_linear > 2.5) {
+  if (in.edr_percep_l >= 0.0) {
     // Extended linear target (iPad Metal rgba16Float EDR): gamma-compensate coverage so glyph stem weights match sRGB.
-    let lum = clamp(dot(max(in.color.rgb, vec3<f32>(0.0)), vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-    let percep_l = pow(lum, 1.0 / 2.2);
+    let percep_l = in.edr_percep_l;
     let cov_dark = 1.0 - pow(max(1.0 - raw_cov, 0.0), 2.2);
     let cov_light = pow(raw_cov, 2.2);
     cov = mix(cov_dark, cov_light, percep_l);

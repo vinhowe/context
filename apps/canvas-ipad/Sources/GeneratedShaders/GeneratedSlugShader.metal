@@ -46,11 +46,11 @@ struct SlugVsOut {
     char _pad2[8];
     metal::float4 color;
     metal::float2 em_min;
-    metal::float2 em_max;
+    metal::float2 inv_em_extent;
     metal::float2 ppe;
     uint band_offset_bits;
     uint band_meta_bits;
-    float is_linear;
+    float edr_percep_l;
     char _pad9[12];
 };
 struct type_9 {
@@ -393,11 +393,11 @@ struct slug_vsOutput {
     metal::float2 em_pos [[user(loc0), center_perspective]];
     metal::float4 color [[user(loc1), flat]];
     metal::float2 em_min [[user(loc2), flat]];
-    metal::float2 em_max [[user(loc3), flat]];
+    metal::float2 inv_em_extent [[user(loc3), flat]];
     metal::float2 ppe [[user(loc4), flat]];
     uint band_offset_bits [[user(loc5), flat]];
     uint band_meta_bits [[user(loc6), flat]];
-    float is_linear [[user(loc7), flat]];
+    float edr_percep_l [[user(loc7), flat]];
 };
 vertex slug_vsOutput slug_vs(
   uint vid [[vertex_id]]
@@ -432,7 +432,7 @@ vertex slug_vsOutput slug_vs(
         empty_out.band_meta_bits = 0u;
         SlugVsOut _e76 = empty_out;
         const auto _tmp = _e76;
-        return slug_vsOutput { _tmp.pos, _tmp.em_pos, _tmp.color, _tmp.em_min, _tmp.em_max, _tmp.ppe, _tmp.band_offset_bits, _tmp.band_meta_bits, _tmp.is_linear };
+        return slug_vsOutput { _tmp.pos, _tmp.em_pos, _tmp.color, _tmp.em_min, _tmp.inv_em_extent, _tmp.ppe, _tmp.band_offset_bits, _tmp.band_meta_bits, _tmp.edr_percep_l };
     }
     float _e79 = cam.zoom;
     metal::float2 inv_row_x = _e79 * metal::float2(inst.m_row1_.y, -(inst.m_row0_.y));
@@ -441,7 +441,7 @@ vertex slug_vsOutput slug_vs(
     float _e99 = cam.dpr;
     float dpr = metal::max(_e99, 1.0);
     metal::float2 ppe = metal::float2(metal::abs(det_px) / metal::max(metal::length(inv_row_x), 0.000000000001), metal::abs(det_px) / metal::max(metal::length(inv_row_y), 0.000000000001)) * dpr;
-    metal::float2 pad_em = metal::float2(1.5) / metal::max(ppe, metal::float2(0.0001));
+    metal::float2 pad_em = metal::float2(0.75) / metal::max(ppe, metal::float2(0.0001));
     metal::float2 _e125 = quad_.inner[vid];
     metal::float2 em_2 = metal::mix(inst.em_min - pad_em, inst.em_max + pad_em, _e125);
     metal::float2 world_rel = inst.origin_rel + metal::float2(metal::dot(inst.m_row0_, em_2), metal::dot(inst.m_row1_, em_2));
@@ -450,21 +450,22 @@ vertex slug_vsOutput slug_vs(
     float _e142 = cam.viewport.x;
     float _e152 = cam.viewport.y;
     metal::float2 ndc = metal::float2(((screen.x / _e142) * 2.0) - 1.0, 1.0 - ((screen.y / _e152) * 2.0));
+    float _e165 = cam.is_linear;
+    metal::float3 _e166 = encode_surface_rgb(metal::float3(inst.color_rg, inst.color_ba.x), _e165);
+    float lum = metal::clamp(metal::dot(metal::max(_e166, metal::float3(0.0)), metal::float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     out.pos = metal::float4(ndc, 0.0, 1.0);
     out.em_pos = em_2;
-    float _e172 = cam.is_linear;
-    metal::float3 _e173 = encode_surface_rgb(metal::float3(inst.color_rg, inst.color_ba.x), _e172);
-    out.color = metal::float4(_e173, inst.color_ba.y);
+    out.color = metal::float4(_e166, inst.color_ba.y);
     out.em_min = inst.em_min;
-    out.em_max = inst.em_max;
+    out.inv_em_extent = metal::float2(1.0) / metal::max(inst.em_max - inst.em_min, metal::float2(0.000001));
     out.ppe = ppe;
     out.band_offset_bits = inst.band_offset_bits;
     out.band_meta_bits = inst.band_meta_bits;
-    float _e189 = cam.is_linear;
-    out.is_linear = _e189;
-    SlugVsOut _e190 = out;
-    const auto _tmp_1 = _e190;
-    return slug_vsOutput { _tmp_1.pos, _tmp_1.em_pos, _tmp_1.color, _tmp_1.em_min, _tmp_1.em_max, _tmp_1.ppe, _tmp_1.band_offset_bits, _tmp_1.band_meta_bits, _tmp_1.is_linear };
+    float _e210 = cam.is_linear;
+    out.edr_percep_l = (_e210 > 2.5) ? metal::pow(lum, 0.45454547) : -1.0;
+    SlugVsOut _e215 = out;
+    const auto _tmp_1 = _e215;
+    return slug_vsOutput { _tmp_1.pos, _tmp_1.em_pos, _tmp_1.color, _tmp_1.em_min, _tmp_1.inv_em_extent, _tmp_1.ppe, _tmp_1.band_offset_bits, _tmp_1.band_meta_bits, _tmp_1.edr_percep_l };
 }
 
 static uint naga_f2u32(float value) {
@@ -476,11 +477,11 @@ struct slug_fsInput {
     metal::float2 em_pos [[user(loc0), center_perspective]];
     metal::float4 color [[user(loc1), flat]];
     metal::float2 em_min [[user(loc2), flat]];
-    metal::float2 em_max [[user(loc3), flat]];
+    metal::float2 inv_em_extent [[user(loc3), flat]];
     metal::float2 ppe [[user(loc4), flat]];
     uint band_offset_bits [[user(loc5), flat]];
     uint band_meta_bits [[user(loc6), flat]];
-    float is_linear [[user(loc7), flat]];
+    float edr_percep_l [[user(loc7), flat]];
 };
 struct slug_fsOutput {
     metal::float4 member_1 [[color(0)]];
@@ -492,7 +493,7 @@ fragment slug_fsOutput slug_fs(
 , device type_8 const& bands [[buffer(2)]]
 , constant _mslBufferSizes& _buffer_sizes [[buffer(30)]]
 ) {
-    const SlugVsOut in = { pos, varyings_1.em_pos, {}, varyings_1.color, varyings_1.em_min, varyings_1.em_max, varyings_1.ppe, varyings_1.band_offset_bits, varyings_1.band_meta_bits, varyings_1.is_linear };
+    const SlugVsOut in = { pos, varyings_1.em_pos, {}, varyings_1.color, varyings_1.em_min, varyings_1.inv_em_extent, varyings_1.ppe, varyings_1.band_offset_bits, varyings_1.band_meta_bits, varyings_1.edr_percep_l };
     bool local_2 = {};
     float cov = {};
     if (in.band_meta_bits == 0u) {
@@ -510,30 +511,28 @@ fragment slug_fsOutput slug_fs(
     if (_e23) {
         metal::discard_fragment();
     }
-    metal::float2 em_extent = metal::max(in.em_max - in.em_min, metal::float2(0.000001));
-    metal::float2 em_norm = metal::clamp((in.em_pos - in.em_min) / em_extent, metal::float2(0.0), metal::float2(0.999999));
+    metal::float2 em_norm = metal::clamp((in.em_pos - in.em_min) * in.inv_em_extent, metal::float2(0.0), metal::float2(0.999999));
     uint h_idx = metal::min(naga_f2u32(metal::floor(em_norm.y * static_cast<float>(h_bands))), h_bands - 1u);
     uint v_idx = metal::min(naga_f2u32(metal::floor(em_norm.x * static_cast<float>(v_bands))), v_bands - 1u);
     uint h_hdr = band_offset + (h_idx * 2u);
     uint v_hdr = band_offset + ((h_bands + v_idx) * 2u);
-    uint _e67 = bands[h_hdr];
-    uint _e72 = bands[h_hdr + 1u];
-    metal::float2 _e73 = eval_h_band(in.em_pos, in.ppe.x, _e67, _e72, curves, bands, _buffer_sizes);
-    uint _e79 = bands[v_hdr];
-    uint _e84 = bands[v_hdr + 1u];
-    metal::float2 _e85 = eval_v_band(in.em_pos, in.ppe.y, _e79, _e84, curves, bands, _buffer_sizes);
-    float weighted = metal::abs((_e73.x * _e73.y) + (_e85.x * _e85.y)) / metal::max(_e73.y + _e85.y, 0.000015258789);
-    float raw_cov = metal::clamp(metal::max(weighted, metal::min(metal::abs(_e73.x), metal::abs(_e85.x))), 0.0, 1.0);
+    uint _e62 = bands[h_hdr];
+    uint _e67 = bands[h_hdr + 1u];
+    metal::float2 _e68 = eval_h_band(in.em_pos, in.ppe.x, _e62, _e67, curves, bands, _buffer_sizes);
+    uint _e74 = bands[v_hdr];
+    uint _e79 = bands[v_hdr + 1u];
+    metal::float2 _e80 = eval_v_band(in.em_pos, in.ppe.y, _e74, _e79, curves, bands, _buffer_sizes);
+    float weighted = metal::abs((_e68.x * _e68.y) + (_e80.x * _e80.y)) / metal::max(_e68.y + _e80.y, 0.000015258789);
+    float raw_cov = metal::clamp(metal::max(weighted, metal::min(metal::abs(_e68.x), metal::abs(_e80.x))), 0.0, 1.0);
     cov = raw_cov;
-    if (in.is_linear > 2.5) {
-        float lum = metal::clamp(metal::dot(metal::max(in.color.xyz, metal::float3(0.0)), metal::float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-        float percep_l = metal::pow(lum, 0.45454547);
+    if (in.edr_percep_l >= 0.0) {
+        float percep_l = in.edr_percep_l;
         float cov_dark = 1.0 - metal::pow(metal::max(1.0 - raw_cov, 0.0), 2.2);
         float cov_light = metal::pow(raw_cov, 2.2);
         cov = metal::mix(cov_dark, cov_light, percep_l);
     }
-    float _e141 = cov;
-    float out_a = metal::clamp(in.color.w * _e141, 0.0, 1.0);
+    float _e122 = cov;
+    float out_a = metal::clamp(in.color.w * _e122, 0.0, 1.0);
     if (out_a < 0.002) {
         metal::discard_fragment();
     }

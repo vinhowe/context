@@ -44,6 +44,10 @@ struct MeshVSOut {
     uint instIdx;
     float tubeR;
     char _pad6[8];
+    metal::float3 lightDir;
+    metal::float3 fillDir;
+    metal::float2 lightXy;
+    char _pad9[8];
 };
 struct type_10 {
     metal::float2 inner[6];
@@ -212,6 +216,9 @@ struct vs_toolbar_meshOutput {
     metal::float4 z_cross [[user(loc2), centroid_perspective]];
     uint instIdx [[user(loc3), flat]];
     float tubeR [[user(loc4), centroid_perspective]];
+    metal::float3 lightDir [[user(loc5), flat]];
+    metal::float3 fillDir [[user(loc6), flat]];
+    metal::float2 lightXy [[user(loc7), flat]];
 };
 vertex vs_toolbar_meshOutput vs_toolbar_mesh(
   uint vid_1 [[vertex_id]]
@@ -250,16 +257,21 @@ vertex vs_toolbar_meshOutput vs_toolbar_mesh(
     float px_1 = inst_2.rect.x + (c_1.x * inst_2.rect.z);
     float py_1 = inst_2.rect.y + (c_1.y * inst_2.rect.w);
     float ndc_z = metal::clamp(0.5 - (_e45.z * 0.005), 0.001, 0.999);
+    metal::float3 _e110 = rot_xy(metal::normalize(inst_2.light.xyz), rotX_1, rotY_1);
+    metal::float3 L = metal::normalize(_e110);
     out_1.pos = metal::float4((px_1 * 2.0) - 1.0, 1.0 - (py_1 * 2.0), ndc_z, 1.0);
     out_1.norm = v_2.norm_r.xyz;
-    metal::float3 _e123 = V_loc;
-    out_1.viewDir = _e123;
+    metal::float3 _e128 = V_loc;
+    out_1.viewDir = _e128;
     out_1.z_cross = metal::float4(v_2.pos_z.w, v_2.cross_info.x, v_2.cross_info.y, v_2.cross_info.z);
     out_1.instIdx = iid_1;
     out_1.tubeR = v_2.norm_r.w;
-    MeshVSOut _e138 = out_1;
-    const auto _tmp_1 = _e138;
-    return vs_toolbar_meshOutput { _tmp_1.pos, _tmp_1.norm, _tmp_1.viewDir, _tmp_1.z_cross, _tmp_1.instIdx, _tmp_1.tubeR };
+    out_1.lightDir = L;
+    out_1.fillDir = metal::normalize(metal::float3(-(L.x), -(L.y), 0.38));
+    out_1.lightXy = metal::normalize(L.xy);
+    MeshVSOut _e155 = out_1;
+    const auto _tmp_1 = _e155;
+    return vs_toolbar_meshOutput { _tmp_1.pos, _tmp_1.norm, _tmp_1.viewDir, _tmp_1.z_cross, _tmp_1.instIdx, _tmp_1.tubeR, _tmp_1.lightDir, _tmp_1.fillDir, _tmp_1.lightXy };
 }
 
 
@@ -269,6 +281,9 @@ struct fs_toolbar_meshInput {
     metal::float4 z_cross [[user(loc2), centroid_perspective]];
     uint instIdx [[user(loc3), flat]];
     float tubeR [[user(loc4), centroid_perspective]];
+    metal::float3 lightDir [[user(loc5), flat]];
+    metal::float3 fillDir [[user(loc6), flat]];
+    metal::float2 lightXy [[user(loc7), flat]];
 };
 struct fs_toolbar_meshOutput {
     metal::float4 member_3 [[color(0)]];
@@ -280,24 +295,20 @@ fragment fs_toolbar_meshOutput fs_toolbar_mesh(
 , constant Globals& globals [[buffer(1)]]
 , constant _mslBufferSizes& _buffer_sizes [[buffer(30)]]
 ) {
-    const MeshVSOut in_1 = { pos_1, varyings_3.norm, varyings_3.viewDir, varyings_3.z_cross, varyings_3.instIdx, varyings_3.tubeR };
+    const MeshVSOut in_1 = { pos_1, varyings_3.norm, varyings_3.viewDir, varyings_3.z_cross, varyings_3.instIdx, varyings_3.tubeR, {}, varyings_3.lightDir, varyings_3.fillDir, varyings_3.lightXy };
     IconInst inst_3 = instances[in_1.instIdx];
-    float rotX_2 = inst_3.rot_lift_press.x;
-    float rotY_2 = inst_3.rot_lift_press.y;
-    metal::float3 L_world = metal::normalize(inst_3.light.xyz);
-    metal::float3 _e12 = rot_xy(L_world, rotX_2, rotY_2);
-    metal::float3 L = metal::normalize(_e12);
-    metal::float3 F = metal::normalize(metal::float3(-(L.x), -(L.y), 0.38));
-    float _e24 = globals.flags.x;
-    bool isLightTheme_1 = _e24 > 0.5;
+    metal::float3 L_1 = in_1.lightDir;
+    metal::float3 F = in_1.fillDir;
+    float _e10 = globals.flags.x;
+    bool isLightTheme_1 = _e10 > 0.5;
     metal::float3 N = metal::normalize(in_1.norm);
     metal::float3 V = metal::normalize(in_1.viewDir);
-    metal::float3 H = metal::normalize(L + V);
+    metal::float3 H = metal::normalize(L_1 + V);
     float z_norm = in_1.z_cross.x;
     float cast_sh = in_1.z_cross.y;
     float crease_sh = in_1.z_cross.z;
     float has_under = in_1.z_cross.w;
-    float ndotl = metal::dot(N, L);
+    float ndotl = metal::dot(N, L_1);
     float wrap_diff = metal::clamp((ndotl + 0.25) / 1.25, 0.0, 1.0);
     float ndoth = metal::clamp(metal::dot(N, H), 0.0, 1.0);
     float nv = metal::clamp(metal::dot(N, V), 0.0, 1.0);
@@ -318,8 +329,7 @@ fragment fs_toolbar_meshOutput fs_toolbar_mesh(
     float rim_w_px = metal::max(0.5, metal::min(metal::mix(3.3, 3.8, awake), r_px * 0.44));
     float glass_lip = 1.0 - metal::smoothstep(rim_w_px * 0.1, rim_w_px, edge_px);
     metal::float2 n_xy = N.xy / metal::float2(metal::max(metal::length(N.xy), 0.0001));
-    metal::float2 l_xy = metal::normalize(L.xy);
-    float diag_align = metal::abs(metal::dot(n_xy, l_xy));
+    float diag_align = metal::abs(metal::dot(n_xy, in_1.lightXy));
     float rim_dir = 0.52 + (0.48 * metal::pow(diag_align, 1.6));
     float glass_rim = (glass_lip * rim_dir) * metal::mix(0.92, 1.0, awake);
     float spec_w_rest = ((metal::pow(ndoth, 56.0) * 0.18) * (1.0 - awake)) * (1.0 - (0.5 * cast_sh));

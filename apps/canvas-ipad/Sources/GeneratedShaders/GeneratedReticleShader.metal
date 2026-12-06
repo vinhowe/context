@@ -27,8 +27,9 @@ struct ReticleVsOut {
     float kind;
     metal::float4 color;
     float is_dark;
-    float is_linear;
-    char _pad7[8];
+    char _pad6[12];
+    metal::float3 contrast;
+    metal::float3 halo;
 };
 struct type_6 {
     metal::float2 inner[6];
@@ -208,7 +209,8 @@ struct reticle_vsOutput {
     float kind [[user(loc2), flat]];
     metal::float4 color [[user(loc3), flat]];
     float is_dark [[user(loc4), flat]];
-    float is_linear [[user(loc5), flat]];
+    metal::float3 contrast [[user(loc5), flat]];
+    metal::float3 halo [[user(loc6), flat]];
 };
 vertex reticle_vsOutput reticle_vs(
   uint vid [[vertex_id]]
@@ -226,24 +228,30 @@ vertex reticle_vsOutput reticle_vs(
     float _e39 = cam.viewport.x;
     float _e49 = cam.viewport.y;
     metal::float2 ndc = metal::float2(((screen.x / _e39) * 2.0) - 1.0, 1.0 - ((screen.y / _e49) * 2.0));
+    float _e58 = cam.is_dark;
+    bool dark = _e58 > 0.5;
     out.pos = metal::float4(ndc, 0.0, 1.0);
     out.local_px = local_2;
-    float _e65 = ret.radius_px;
-    out.radius_px = _e65;
-    float _e69 = ret.kind;
-    out.kind = _e69;
-    metal::float4 _e73 = ret.color;
-    float _e77 = cam.is_linear;
-    metal::float3 _e78 = encode_surface_rgb(_e73.xyz, _e77);
-    float _e82 = ret.color.w;
-    out.color = metal::float4(_e78, _e82);
-    float _e87 = cam.is_dark;
-    out.is_dark = _e87;
-    float _e91 = cam.is_linear;
-    out.is_linear = _e91;
-    ReticleVsOut _e92 = out;
-    const auto _tmp = _e92;
-    return reticle_vsOutput { _tmp.pos, _tmp.local_px, _tmp.radius_px, _tmp.kind, _tmp.color, _tmp.is_dark, _tmp.is_linear };
+    float _e70 = ret.radius_px;
+    out.radius_px = _e70;
+    float _e74 = ret.kind;
+    out.kind = _e74;
+    metal::float4 _e78 = ret.color;
+    float _e82 = cam.is_linear;
+    metal::float3 _e83 = encode_surface_rgb(_e78.xyz, _e82);
+    float _e87 = ret.color.w;
+    out.color = metal::float4(_e83, _e87);
+    float _e92 = cam.is_dark;
+    out.is_dark = _e92;
+    float _e101 = cam.is_linear;
+    metal::float3 _e102 = encode_srgb_const(dark ? metal::float3(0.94) : metal::float3(0.14), _e101);
+    out.contrast = _e102;
+    float _e111 = cam.is_linear;
+    metal::float3 _e112 = encode_srgb_const(dark ? metal::float3(0.08) : metal::float3(0.98), _e111);
+    out.halo = _e112;
+    ReticleVsOut _e113 = out;
+    const auto _tmp = _e113;
+    return reticle_vsOutput { _tmp.pos, _tmp.local_px, _tmp.radius_px, _tmp.kind, _tmp.color, _tmp.is_dark, _tmp.contrast, _tmp.halo };
 }
 
 
@@ -253,7 +261,8 @@ struct reticle_fsInput {
     float kind [[user(loc2), flat]];
     metal::float4 color [[user(loc3), flat]];
     float is_dark [[user(loc4), flat]];
-    float is_linear [[user(loc5), flat]];
+    metal::float3 contrast [[user(loc5), flat]];
+    metal::float3 halo [[user(loc6), flat]];
 };
 struct reticle_fsOutput {
     metal::float4 member_1 [[color(0)]];
@@ -262,11 +271,11 @@ fragment reticle_fsOutput reticle_fs(
   reticle_fsInput varyings_1 [[stage_in]]
 , metal::float4 pos [[position]]
 ) {
-    const ReticleVsOut in = { pos, varyings_1.local_px, varyings_1.radius_px, varyings_1.kind, varyings_1.color, varyings_1.is_dark, varyings_1.is_linear };
+    const ReticleVsOut in = { pos, varyings_1.local_px, varyings_1.radius_px, varyings_1.kind, varyings_1.color, varyings_1.is_dark, {}, varyings_1.contrast, varyings_1.halo };
     float dist = metal::length(in.local_px);
-    bool dark = in.is_dark > 0.5;
-    metal::float3 _e13 = encode_srgb_const(dark ? metal::float3(0.94) : metal::float3(0.14), in.is_linear);
-    metal::float3 _e20 = encode_srgb_const(dark ? metal::float3(0.08) : metal::float3(0.98), in.is_linear);
+    bool dark_1 = in.is_dark > 0.5;
+    metal::float3 contrast = in.contrast;
+    metal::float3 halo = in.halo;
     if (in.kind < 1.5) {
         float r = metal::max(in.radius_px, 1.75);
         float fill_cov = 1.0 - metal::smoothstep(r - 0.85, r + 0.85, dist);
@@ -275,16 +284,16 @@ fragment reticle_fsOutput reticle_fs(
         if (out_a < 0.002) {
             metal::discard_fragment();
         }
-        return reticle_fsOutput { metal::float4(metal::mix(_e13, in.color.xyz, fill_cov), out_a) };
+        return reticle_fsOutput { metal::float4(metal::mix(contrast, in.color.xyz, fill_cov), out_a) };
     }
     float r_1 = metal::max(in.radius_px, 4.0);
     float ring_dist = metal::abs(dist - r_1);
     float ring_cov_1 = 1.0 - metal::smoothstep(0.9, 0.9 + 0.85, ring_dist);
     float halo_cov = 1.0 - metal::smoothstep(1.9, 1.9 + 0.85, ring_dist);
-    float fill_cov_1 = (1.0 - metal::smoothstep(r_1 - 0.85, r_1 + 0.85, dist)) * (dark ? 0.09 : 0.06);
+    float fill_cov_1 = (1.0 - metal::smoothstep(r_1 - 0.85, r_1 + 0.85, dist)) * (dark_1 ? 0.09 : 0.06);
     float out_a_1 = metal::clamp(metal::max(metal::max(fill_cov_1, halo_cov * 0.35), ring_cov_1 * 0.88), 0.0, 1.0);
     if (out_a_1 < 0.002) {
         metal::discard_fragment();
     }
-    return reticle_fsOutput { metal::float4(metal::mix(_e20, _e13, ring_cov_1), out_a_1) };
+    return reticle_fsOutput { metal::float4(metal::mix(halo, contrast, ring_cov_1), out_a_1) };
 }

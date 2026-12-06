@@ -1,3 +1,4 @@
+mod batch;
 pub(crate) mod cache;
 mod cards;
 mod chrome;
@@ -128,16 +129,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 self.pack_section_surface(vn.node);
             }
         }
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Section { .. }) {
-                self.pack_section_header_pill(vn.node);
-            }
-        }
-        for vn in visible {
-            if !matches!(vn.node.kind, NodeKind::Section { .. }) {
-                self.pack_content_node(vn);
-            }
-        }
+        self.pack_section_headers_batched(visible);
+        self.pack_content_nodes_batched(visible);
         self.pack_ephemeral_and_wet();
         self.pack_widget_headers_and_paused_frames(visible);
         let chrome = project_frame_selection_chrome(&SelectionChromeInput {

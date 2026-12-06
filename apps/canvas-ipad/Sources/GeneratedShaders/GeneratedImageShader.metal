@@ -47,6 +47,7 @@ struct ImageVsOut {
     float stroke_px;
     uint flags;
     char _pad8[4];
+    metal::float3 border_rgb;
 };
 struct type_9 {
     metal::float2 inner[6];
@@ -244,10 +245,11 @@ static float sd_round_box(
     }
     float u = q.x / lead;
     float v_4 = q.y / lead;
-    float s_1 = metal::pow(metal::pow(u, exp_p) + metal::pow(v_4, exp_p), 1.0 / exp_p);
-    float du = metal::pow(u / s_1, exp_p - 1.0);
-    float dv = metal::pow(v_4 / s_1, exp_p - 1.0);
-    float grad = metal::max(metal::length(metal::float2(du, dv)), 0.001);
+    float up = metal::pow(u, exp_p);
+    float vp = metal::pow(v_4, exp_p);
+    float sp = up + vp;
+    float s_1 = metal::pow(sp, 1.0 / exp_p);
+    float grad = metal::max((s_1 / metal::max(sp, 0.000000000001)) * metal::length(metal::float2(up / u, vp / v_4)), 0.001);
     return ((s_1 - 1.0) * lead) / grad;
 }
 
@@ -370,6 +372,7 @@ struct image_vsOutput {
     float radius_px [[user(loc4), flat]];
     float stroke_px [[user(loc5), flat]];
     uint flags [[user(loc6), flat]];
+    metal::float3 border_rgb [[user(loc7), flat]];
 };
 vertex image_vsOutput image_vs(
   uint vid [[vertex_id]]
@@ -400,15 +403,21 @@ vertex image_vsOutput image_vs(
     out.local_px = local_5;
     out.half_size_px = half_px_2;
     out.uv = metal::mix(inst.uv_min, inst.uv_max, uv_frac);
-    out.tint = inst.tint;
-    float _e113 = cam.zoom;
-    out.radius_px = metal::min(inst.corner_radius * _e113, metal::min(half_px_2.x, half_px_2.y));
-    float _e122 = cam.zoom;
-    out.stroke_px = metal::max(1.0, metal::min(_e122, 1.5));
+    float _e112 = cam.is_linear;
+    metal::float3 _e113 = encode_surface_rgb(inst.tint.xyz, _e112);
+    out.tint = metal::float4(_e113, inst.tint.w);
+    float _e121 = cam.zoom;
+    out.radius_px = metal::min(inst.corner_radius * _e121, metal::min(half_px_2.x, half_px_2.y));
+    float _e130 = cam.zoom;
+    out.stroke_px = metal::max(1.0, metal::min(_e130, 1.5));
     out.flags = inst.flags_bits;
-    ImageVsOut _e129 = out;
-    const auto _tmp = _e129;
-    return image_vsOutput { _tmp.pos, _tmp.local_px, _tmp.half_size_px, _tmp.uv, _tmp.tint, _tmp.radius_px, _tmp.stroke_px, _tmp.flags };
+    float _e140 = cam.is_dark;
+    float _e150 = cam.is_linear;
+    metal::float3 _e151 = oklch_to_surface((_e140 > 0.5) ? 0.34 : 0.82, 0.0, 0.0, _e150);
+    out.border_rgb = _e151;
+    ImageVsOut _e152 = out;
+    const auto _tmp = _e152;
+    return image_vsOutput { _tmp.pos, _tmp.local_px, _tmp.half_size_px, _tmp.uv, _tmp.tint, _tmp.radius_px, _tmp.stroke_px, _tmp.flags, _tmp.border_rgb };
 }
 
 
@@ -420,6 +429,7 @@ struct image_fsInput {
     float radius_px [[user(loc4), flat]];
     float stroke_px [[user(loc5), flat]];
     uint flags [[user(loc6), flat]];
+    metal::float3 border_rgb [[user(loc7), flat]];
 };
 struct image_fsOutput {
     metal::float4 member_1 [[color(0)]];
@@ -432,7 +442,7 @@ fragment image_fsOutput image_fs(
 , metal::texture2d<float, metal::access::sample> img_tex [[texture(0)]]
 , metal::sampler img_samp [[sampler(0)]]
 ) {
-    const ImageVsOut in = { pos, varyings_1.local_px_2, varyings_1.half_size_px, varyings_1.uv, {}, varyings_1.tint, varyings_1.radius_px, varyings_1.stroke_px, varyings_1.flags };
+    const ImageVsOut in = { pos, varyings_1.local_px_2, varyings_1.half_size_px, varyings_1.uv, {}, varyings_1.tint, varyings_1.radius_px, varyings_1.stroke_px, varyings_1.flags, {}, varyings_1.border_rgb };
     metal::float4 out_1 = metal::float4(0.0);
     metal::float4 surf_tex = {};
     bool local = {};
@@ -488,34 +498,30 @@ fragment image_fsOutput image_fs(
                 surf_tex = _e121;
             }
         }
-        float _e126 = cam.is_linear;
-        metal::float3 _e127 = encode_surface_rgb(in.tint.xyz, _e126);
         float mask = alpha_mul * fill_cov_1;
-        metal::float4 _e129 = surf_tex;
-        float _e134 = surf_tex.w;
-        out_1 = metal::float4((_e129.xyz * _e127) * mask, _e134 * mask);
+        metal::float4 _e123 = surf_tex;
+        float _e130 = surf_tex.w;
+        out_1 = metal::float4((_e123.xyz * in.tint.xyz) * mask, _e130 * mask);
         if (has_border) {
-            float _e144 = cam.is_linear;
-            metal::float3 _e145 = oklch_to_surface(dark_2 ? 0.34 : 0.82, 0.0, 0.0, _e144);
-            metal::float4 _e146 = out_1;
-            metal::float4 _e150 = over_premult(_e146, _e145, (border_cov_1 * 0.65) * alpha_mul);
-            out_1 = _e150;
+            metal::float4 _e133 = out_1;
+            metal::float4 _e138 = over_premult(_e133, in.border_rgb, (border_cov_1 * 0.65) * alpha_mul);
+            out_1 = _e138;
         }
     } else {
-        float _e155 = cam.is_linear;
-        metal::float4 _e156 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e155);
-        out_1 = _e156;
+        float _e143 = cam.is_linear;
+        metal::float4 _e144 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e143);
+        out_1 = _e144;
     }
     if (has_locked) {
-        metal::float4 _e157 = out_1;
-        float _e162 = cam.is_linear;
-        metal::float4 _e163 = apply_locked_badge(_e157, in.local_px, in.half_size_px, dark_2, alpha_mul, _e162);
-        out_1 = _e163;
+        metal::float4 _e145 = out_1;
+        float _e150 = cam.is_linear;
+        metal::float4 _e151 = apply_locked_badge(_e145, in.local_px, in.half_size_px, dark_2, alpha_mul, _e150);
+        out_1 = _e151;
     }
-    float _e165 = out_1.w;
-    if (_e165 < 0.002) {
+    float _e153 = out_1.w;
+    if (_e153 < 0.002) {
         metal::discard_fragment();
     }
-    metal::float4 _e168 = out_1;
-    return image_fsOutput { _e168 };
+    metal::float4 _e156 = out_1;
+    return image_fsOutput { _e156 };
 }

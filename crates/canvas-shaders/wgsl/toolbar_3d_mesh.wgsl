@@ -42,6 +42,9 @@ struct MeshVSOut {
   @location(2) @interpolate(perspective, centroid) z_cross: vec4<f32>,
   @location(3) @interpolate(flat) instIdx: u32,
   @location(4) @interpolate(perspective, centroid) tubeR: f32,
+  @location(5) @interpolate(flat) lightDir: vec3<f32>,
+  @location(6) @interpolate(flat) fillDir: vec3<f32>,
+  @location(7) @interpolate(flat) lightXy: vec2<f32>,
 };
 
 fn rot_xy(v: vec3<f32>, rx: f32, ry: f32) -> vec3<f32> {
@@ -155,6 +158,7 @@ fn vs_toolbar_mesh(
   let py = inst.rect.y + c.y * inst.rect.w;
   let ndc_z = clamp(0.5 - P_cam.z * 0.005, 0.001, 0.999);
 
+  let L = normalize(rot_xy(normalize(inst.light.xyz), rotX, rotY));
   var out: MeshVSOut;
   out.pos = vec4<f32>(px * 2.0 - 1.0, 1.0 - py * 2.0, ndc_z, 1.0);
   out.norm = v.norm_r.xyz;
@@ -162,17 +166,17 @@ fn vs_toolbar_mesh(
   out.z_cross = vec4<f32>(v.pos_z.w, v.cross_info.x, v.cross_info.y, v.cross_info.z);
   out.instIdx = iid;
   out.tubeR = v.norm_r.w;
+  out.lightDir = L;
+  out.fillDir = normalize(vec3<f32>(-L.x, -L.y, 0.38));
+  out.lightXy = normalize(L.xy);
   return out;
 }
 
 @fragment
 fn fs_toolbar_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let inst = instances[in.instIdx];
-  let rotX = inst.rot_lift_press.x;
-  let rotY = inst.rot_lift_press.y;
-  let L_world = normalize(inst.light.xyz);
-  let L = normalize(rot_xy(L_world, rotX, rotY));
-  let F = normalize(vec3<f32>(-L.x, -L.y, 0.38));
+  let L = in.lightDir;
+  let F = in.fillDir;
   let isLightTheme = globals.flags.x > 0.5;
 
   let N = normalize(in.norm);
@@ -206,8 +210,7 @@ fn fs_toolbar_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let rim_w_px = max(0.5, min(mix(3.30, 3.80, awake), r_px * 0.44));
   let glass_lip = 1.0 - smoothstep(rim_w_px * 0.10, rim_w_px, edge_px);
   let n_xy = N.xy / max(length(N.xy), 1e-4);
-  let l_xy = normalize(L.xy);
-  let diag_align = abs(dot(n_xy, l_xy));
+  let diag_align = abs(dot(n_xy, in.lightXy));
   let rim_dir = 0.52 + 0.48 * pow(diag_align, 1.6);
   let glass_rim = glass_lip * rim_dir * mix(0.92, 1.00, awake);
   let spec_w_rest = pow(ndoth, 56.0) * 0.18 * (1.0 - awake) * (1.0 - 0.50 * cast_sh);
