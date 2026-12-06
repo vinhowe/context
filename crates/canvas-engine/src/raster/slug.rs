@@ -86,8 +86,8 @@ fn draw_one_slug_glyph(
     if em_max[0] <= em_min[0] || em_max[1] <= em_min[1] {
         return;
     }
-    let ox = inst[0] * zoom;
-    let oy = inst[1] * zoom;
+    let ox = (inst[0] + buf.anchor_offset_rel[0]) * zoom;
+    let oy = (inst[1] + buf.anchor_offset_rel[1]) * zoom;
     let Some((x0, x1, y0, y1)) =
         slug_glyph_pixel_box(buf, [ox, oy], [a00, a01, a10, a11], em_min, em_max)
     else {

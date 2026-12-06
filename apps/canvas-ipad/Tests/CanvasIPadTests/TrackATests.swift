@@ -9,7 +9,9 @@ private struct TestCameraUniforms {
   var zoom: Float
   var dpr: Float
   var isDark: Float
-  var pad: Float = 0
+  var isLinear: Float = 0
+  var anchorOffsetRel: SIMD2<Float> = .zero
+  var pad: SIMD2<Float> = .zero
 }
 
 @MainActor

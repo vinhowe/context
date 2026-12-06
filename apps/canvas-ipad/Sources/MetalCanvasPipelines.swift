@@ -8,6 +8,70 @@ struct CameraUniforms {
   var dpr: Float
   var isDark: Float
   var isLinear: Float = 0
+  var anchorOffsetRel: SIMD2<Float> = .zero
+  var pad: SIMD2<Float> = .zero
+}
+
+/// Triple-buffered shared Metal storage ring that skips copying the immutable static prefix
+/// (`0..<staticFloatLen`) whenever a slot already holds `staticEpoch`.
+struct PrefixTailRingBuffer {
+  private var buffers: [MTLBuffer?] = [nil, nil, nil]
+  private var epochs: [UInt64] = [0, 0, 0]
+  private var staticLens: [Int] = [0, 0, 0]
+
+  mutating func upload(
+    device: MTLDevice,
+    slot: Int,
+    ptr: UnsafePointer<Float>?,
+    baseFloats: Int,
+    staticFloats: Int,
+    staticEpoch: UInt64,
+    extraTail: [Float] = []
+  ) -> MTLBuffer? {
+    let totalFloats = baseFloats + extraTail.count
+    guard totalFloats > 0 else { return nil }
+    let totalBytes = totalFloats * MemoryLayout<Float>.stride
+    let idx = ((slot % 3) + 3) % 3
+    var reallocated = false
+    if buffers[idx] == nil || (buffers[idx]?.length ?? 0) < totalBytes {
+      var cap = max(4096, buffers[idx]?.length ?? 4096)
+      while cap < totalBytes { cap *= 2 }
+      buffers[idx] = device.makeBuffer(length: cap, options: .storageModeShared)
+      reallocated = true
+    }
+    guard let buf = buffers[idx] else { return nil }
+    let clampedStatic = min(max(0, staticFloats), baseFloats)
+    let skipStatic =
+      !reallocated && staticEpoch > 0 && epochs[idx] == staticEpoch && staticLens[idx] == clampedStatic
+    let dst = buf.contents()
+    if let ptr, baseFloats > 0 {
+      if skipStatic {
+        let tailFloats = baseFloats - clampedStatic
+        if tailFloats > 0 {
+          memcpy(
+            dst.advanced(by: clampedStatic * MemoryLayout<Float>.stride),
+            ptr.advanced(by: clampedStatic),
+            tailFloats * MemoryLayout<Float>.stride
+          )
+        }
+      } else {
+        memcpy(dst, ptr, baseFloats * MemoryLayout<Float>.stride)
+        epochs[idx] = staticEpoch
+        staticLens[idx] = clampedStatic
+      }
+    } else {
+      epochs[idx] = staticEpoch
+      staticLens[idx] = 0
+    }
+    if !extraTail.isEmpty {
+      extraTail.withUnsafeBytes { raw in
+        if let src = raw.baseAddress {
+          memcpy(dst.advanced(by: baseFloats * MemoryLayout<Float>.stride), src, raw.count)
+        }
+      }
+    }
+    return buf
+  }
 }
 
 struct ReticleUniforms {

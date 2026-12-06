@@ -32,12 +32,13 @@ struct CanvasBuf {
     w: usize,
     h: usize,
     zoom: f32,
+    anchor_offset_rel: [f32; 2],
     is_dark: bool,
     rgba: Vec<u8>,
 }
 
 impl CanvasBuf {
-    fn new(w: u32, h: u32, zoom: f32, is_dark: bool) -> Self {
+    fn new(w: u32, h: u32, zoom: f32, anchor_offset_rel: [f32; 2], is_dark: bool) -> Self {
         let uw = w as usize;
         let uh = h as usize;
         let bg = oklch_gray_u8(if is_dark { 0.165 } else { 0.985 });
@@ -54,6 +55,7 @@ impl CanvasBuf {
             w: uw,
             h: uh,
             zoom,
+            anchor_offset_rel,
             is_dark,
             rgba,
         }
@@ -87,7 +89,7 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
     let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
     let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
     let zoom = frame.zoom.max(1e-4);
-    let mut buf = CanvasBuf::new(w, h, zoom, opts.is_dark);
+    let mut buf = CanvasBuf::new(w, h, zoom, frame.anchor_offset_rel, opts.is_dark);
 
     if opts.show_grid {
         draw_dot_grid(&mut buf, camera);
@@ -203,8 +205,9 @@ fn draw_ink_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usiz
 #[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
 fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     let zoom = buf.zoom;
-    let p0 = (seg[0] * zoom, seg[1] * zoom);
-    let p1 = (seg[2] * zoom, seg[3] * zoom);
+    let [ax, ay] = buf.anchor_offset_rel;
+    let p0 = ((seg[0] + ax) * zoom, (seg[1] + ay) * zoom);
+    let p1 = ((seg[2] + ax) * zoom, (seg[3] + ay) * zoom);
     let ctrl = (
         (p0.0 + p1.0) * 0.5 + seg[10] * zoom,
         (p0.1 + p1.1) * 0.5 + seg[11] * zoom,

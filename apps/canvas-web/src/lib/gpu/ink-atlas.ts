@@ -130,7 +130,14 @@ export class TranslucentStrokeAtlas {
     }
     const result = packStrokeAtlas(
       ops,
-      { w: Math.max(1, frame.viewportW), h: Math.max(1, frame.viewportH), dpr: Math.max(1, frame.dpr) },
+      {
+        w: Math.max(1, frame.viewportW),
+        h: Math.max(1, frame.viewportH),
+        dpr: Math.max(1, frame.dpr),
+        zoom: frame.zoom,
+        anchorOffsetRelX: frame.anchorOffsetRelX,
+        anchorOffsetRelY: frame.anchorOffsetRelY,
+      },
       this.maxAtlasDim,
     );
     this.packed = result;

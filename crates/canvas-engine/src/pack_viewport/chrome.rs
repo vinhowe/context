@@ -33,7 +33,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 &mut self.bufs.draw_ops,
                 &mut self.bufs.rect_floats,
                 RectOpSpec {
-                    bounds: screen_box_to_world(hb, self.env.camera, zoom),
+                    bounds: screen_box_to_world(hb, self.env.view_camera, zoom),
                     rotation_rad: hb.rotation_rad,
                     color: safe_linear_srgb(Oklch::new(fg.l, fg.c, fg.h, 0.30)),
                     #[expect(clippy::cast_possible_truncation, reason = "GPU corner radius f32")]
@@ -50,7 +50,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             self.pack_selection_box_and_handles(sb, &chrome.handles);
         }
         if let Some(rh) = chrome.rotate_handle {
-            let c = self.env.camera.screen_to_world(rh);
+            let c = self.env.view_camera.screen_to_world(rh);
             let dia = 28.0 / zoom;
             self.emit_filled_bordered_rect(
                 Rect::new(c.x - dia * 0.5, c.y - dia * 0.5, dia, dia),
@@ -75,7 +75,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             &mut self.bufs.draw_ops,
             &mut self.bufs.rect_floats,
             RectOpSpec {
-                bounds: screen_box_to_world(sb, self.env.camera, zoom),
+                bounds: screen_box_to_world(sb, self.env.view_camera, zoom),
                 rotation_rad: sb.rotation_rad,
                 color: safe_linear_srgb(Oklch::new(fg.l, fg.c, fg.h, 0.85)),
                 corner_radius: 0.0,
@@ -92,7 +92,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let fill_lin = safe_linear_srgb(surf);
         let border_lin = safe_linear_srgb(fg);
         for h in handles {
-            let c = self.env.camera.screen_to_world(Vec2::new(h.x, h.y));
+            let c = self.env.view_camera.screen_to_world(Vec2::new(h.x, h.y));
             self.emit_filled_bordered_rect(
                 Rect::new(c.x - h_w * 0.5, c.y - h_w * 0.5, h_w, h_w),
                 sb.rotation_rad,
@@ -118,7 +118,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 &mut self.bufs.draw_ops,
                 &mut self.bufs.rect_floats,
                 RectOpSpec {
-                    bounds: screen_box_to_world(tb, self.env.camera, zoom),
+                    bounds: screen_box_to_world(tb, self.env.view_camera, zoom),
                     rotation_rad: tb.rotation_rad,
                     color: safe_linear_srgb(Oklch::new(0.62, 0.19, 255.0, 0.72)),
                     corner_radius: (8.0 / zoom) as f32,
@@ -134,7 +134,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             let port_bw = (1.25 / zoom) as f32;
             let port_border = safe_linear_srgb(Oklch::new(0.62, 0.19, 255.0, 0.80));
             for &pt in &chrome.connector_target_ports {
-                let c = self.env.camera.screen_to_world(pt);
+                let c = self.env.view_camera.screen_to_world(pt);
                 self.emit_filled_bordered_rect(
                     Rect::new(
                         c.x - port_dia * 0.5,
@@ -171,7 +171,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             (ch.end, ch.end_bound, SelectionHandleHit::ConnectorEnd),
         ];
         for (pt, bound, kind) in endpoints {
-            let c = self.env.camera.screen_to_world(pt);
+            let c = self.env.view_camera.screen_to_world(pt);
             if chrome.hovered_connector_handle == Some(kind) {
                 let halo = (dia_px + 7.0) / zoom;
                 let halo_col = if bound {
@@ -201,7 +201,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             return;
         };
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let c = self.env.camera.screen_to_world(sp);
+        let c = self.env.view_camera.screen_to_world(sp);
         self.emit_circle_fill(c, 18.0 / zoom, Oklch::new(0.62, 0.19, 255.0, 0.20));
         let dia = 10.0 / zoom;
         self.emit_filled_bordered_rect(
@@ -239,7 +239,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let surf = surface_oklch(self.env.is_dark);
 
         if let Some(mq) = chrome.marquee {
-            let wr = screen_rect_to_world(mq, self.env.camera, zoom);
+            let wr = screen_rect_to_world(mq, self.env.view_camera, zoom);
             self.emit_filled_bordered_rect(
                 wr,
                 0.0,
@@ -278,7 +278,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             let world_pts: Vec<Vec2> = chrome
                 .lasso_polygon
                 .iter()
-                .map(|&p| self.env.camera.screen_to_world(p))
+                .map(|&p| self.env.view_camera.screen_to_world(p))
                 .collect();
             self.emit_dashed_closed_polyline(
                 &world_pts,
@@ -300,7 +300,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let (dash_px, border_alpha) = dash_and_alpha;
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg = foreground_oklch(self.env.is_dark);
-        let wr = screen_rect_to_world(screen_rect, self.env.camera, zoom);
+        let wr = screen_rect_to_world(screen_rect, self.env.view_camera, zoom);
         push_rect_op_with_mode(
             &mut self.bufs.draw_ops,
             &mut self.bufs.rect_floats,
@@ -326,8 +326,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let r = (0.5 / zoom) as f32;
         for g in guides {
-            let p1 = self.env.camera.screen_to_world(Vec2::new(g.x1, g.y1));
-            let p2 = self.env.camera.screen_to_world(Vec2::new(g.x2, g.y2));
+            let p1 = self.env.view_camera.screen_to_world(Vec2::new(g.x1, g.y1));
+            let p2 = self.env.view_camera.screen_to_world(Vec2::new(g.x2, g.y2));
             if g.is_gap {
                 let col = safe_linear_srgb(Oklch::new(0.62, 0.21, 25.0, 1.0));
                 self.emit_dashed_segment((p1, p2), (3.0 / zoom, 2.0 / zoom), r, col);

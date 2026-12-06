@@ -2,10 +2,11 @@
 //! and section header pills coalesce into minimal `DrawOp` runs while preserving exact
 //! pixel-level z-order whenever bounding boxes intersect.
 
+use super::ink_ops::pack_connector_route;
 use super::text_emit::InlineDraw;
 use super::{InlineRole, ViewportPacker, VisibleNode};
 use crate::connector::{ConnectorRoute, connector_midpoint, route_connector_in_scene};
-use crate::frame::{pack_connector_route, safe_linear_srgb, surface_oklch};
+use crate::frame::{safe_linear_srgb, surface_oklch};
 use crate::geometry::rotated_rect_aabb;
 use crate::inspect::connector_label_pill_screen_size;
 use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};

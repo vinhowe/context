@@ -226,8 +226,8 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.syncHdrPromotion(frame, t0);
     const tImg = performance.now();
     writeFrameUniforms(this.device, this.core.uniforms, frame, this.surfaceConfig.surfaceMode);
-    this.rectStore.upload(frame.rects);
-    this.inkStore.upload(frame.inkSegments);
+    this.rectStore.upload(frame.rects, frame.staticRectFloats ?? 0, frame.staticEpoch);
+    this.inkStore.upload(frame.inkSegments, frame.staticInkFloats ?? 0, frame.staticEpoch);
     const tUp = performance.now();
     this.slugPass.prepare(frame);
     const tSlug = performance.now();

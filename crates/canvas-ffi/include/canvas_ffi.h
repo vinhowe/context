@@ -44,6 +44,13 @@ typedef struct CanvasFrameView {
   const float *image_quad_ptr;
   size_t image_quad_float_len;
   uint64_t image_assets_epoch;
+  float anchor_offset_rel_x;
+  float anchor_offset_rel_y;
+  uint64_t static_epoch;
+  size_t static_rect_float_len;
+  size_t static_ink_float_len;
+  size_t static_glyph_float_len;
+  size_t static_image_quad_float_len;
 } CanvasFrameView;
 
 CanvasHandle *canvas_create(const char *board_id);

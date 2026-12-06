@@ -17,6 +17,8 @@ struct CameraUniforms {
     float dpr;
     float is_dark;
     float is_linear;
+    metal::float2 anchor_offset_rel;
+    metal::float2 _pad;
 };
 struct RectInstance {
     metal::float2 origin_rel;
@@ -271,27 +273,28 @@ vertex rect_vsOutput rect_vs(
     float c_4 = metal::cos(inst.params.y);
     float s_2 = metal::sin(inst.params.y);
     metal::float2 rotated = metal::float2((local_4.x * c_4) - (local_4.y * s_2), (local_4.x * s_2) + (local_4.y * c_4));
-    float _e67 = cam.zoom;
-    metal::float2 center_px = (inst.origin_rel + (inst.size * 0.5)) * _e67;
+    metal::float2 _e63 = cam.anchor_offset_rel;
+    float _e71 = cam.zoom;
+    metal::float2 center_px = ((inst.origin_rel + _e63) + (inst.size * 0.5)) * _e71;
     metal::float2 screen = center_px + rotated;
-    float _e74 = cam.viewport.x;
-    float _e84 = cam.viewport.y;
-    metal::float2 ndc = metal::float2(((screen.x / _e74) * 2.0) - 1.0, 1.0 - ((screen.y / _e84) * 2.0));
-    float _e95 = cam.is_linear;
-    metal::float3 _e96 = encode_surface_rgb(inst.color.xyz, _e95);
-    metal::float3 _e99 = linear_to_srgb(inst.color.xyz);
-    float _e115 = cam.is_dark;
-    metal::float3 border_srgb = (_e115 > 0.5) ? metal::min((_e99 * 1.18) + metal::float3(0.08), metal::float3(1.0)) : metal::max(_e99 * 0.86, metal::float3(0.0));
-    metal::float3 _e119 = srgb_to_linear(border_srgb);
-    float _e122 = cam.is_linear;
-    metal::float3 _e123 = encode_surface_rgb(_e119, _e122);
+    float _e78 = cam.viewport.x;
+    float _e88 = cam.viewport.y;
+    metal::float2 ndc = metal::float2(((screen.x / _e78) * 2.0) - 1.0, 1.0 - ((screen.y / _e88) * 2.0));
+    float _e99 = cam.is_linear;
+    metal::float3 _e100 = encode_surface_rgb(inst.color.xyz, _e99);
+    metal::float3 _e103 = linear_to_srgb(inst.color.xyz);
+    float _e119 = cam.is_dark;
+    metal::float3 border_srgb = (_e119 > 0.5) ? metal::min((_e103 * 1.18) + metal::float3(0.08), metal::float3(1.0)) : metal::max(_e103 * 0.86, metal::float3(0.0));
+    metal::float3 _e123 = srgb_to_linear(border_srgb);
+    float _e126 = cam.is_linear;
+    metal::float3 _e127 = encode_surface_rgb(_e123, _e126);
     out.pos = metal::float4(ndc, 0.0, 1.0);
     out.local_px = local_4;
     out.half_size_px = half_px;
-    out.fill_color = metal::float4(_e96, inst.color.w);
-    out.border_rgb = _e123;
-    float _e141 = cam.zoom;
-    out.radius_px = metal::min(inst.params.x * _e141, metal::min(half_px.x, half_px.y));
+    out.fill_color = metal::float4(_e100, inst.color.w);
+    out.border_rgb = _e127;
+    float _e145 = cam.zoom;
+    out.radius_px = metal::min(inst.params.x * _e145, metal::min(half_px.x, half_px.y));
     if (inst.params.z > 0.0) {
         local = inst.params.w >= 0.5;
     } else {
@@ -303,15 +306,15 @@ vertex rect_vsOutput rect_vs(
         out.stroke_px = 0.0;
     } else {
         if (is_hollow) {
-            float _e174 = cam.zoom;
-            out.stroke_px = metal::max(0.5, inst.params.z * _e174);
+            float _e178 = cam.zoom;
+            out.stroke_px = metal::max(0.5, inst.params.z * _e178);
         } else {
-            float _e183 = cam.zoom;
-            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e183, 1.5));
+            float _e187 = cam.zoom;
+            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e187, 1.5));
         }
     }
-    RectVsOut _e189 = out;
-    const auto _tmp = _e189;
+    RectVsOut _e193 = out;
+    const auto _tmp = _e193;
     return rect_vsOutput { _tmp.pos, _tmp.local_px, _tmp.half_size_px, _tmp.fill_color, _tmp.border_rgb, _tmp.radius_px, _tmp.stroke_px, _tmp.stroke_mode };
 }
 

@@ -29,8 +29,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private static let maxInFlightFrames = 3
   private let frameSemaphore = DispatchSemaphore(value: maxInFlightFrames)
   private var frameSlot: Int = 0
-  private var rectBuffers: [MTLBuffer?] = [nil, nil, nil]
-  private var inkBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private var rectRing = PrefixTailRingBuffer()
+  private var inkRing = PrefixTailRingBuffer()
   private let mainPassDesc = MTLRenderPassDescriptor()
   private let scratchPassDesc = MTLRenderPassDescriptor()
   private let resumePassDesc = MTLRenderPassDescriptor()
@@ -207,7 +207,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0,
+      anchorOffsetRel: SIMD2<Float>(frame.anchor_offset_rel_x, frame.anchor_offset_rel_y)
     )
 
     enc.setRenderPipelineState(pipelines.grid)
@@ -261,32 +262,24 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func uploadRectBuffer(frame: CanvasFrameView, slot: Int) -> MTLBuffer? {
-    let rectCount = Int(frame.rect_float_len) / floatsPerInstance
-    guard rectCount > 0, let ptr = frame.rect_ptr else { return nil }
-    let bytes = Int(frame.rect_float_len) * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&rectBuffers[slot], bytes: bytes) else { return nil }
-    memcpy(buf.contents(), ptr, bytes)
-    return buf
+    guard Int(frame.rect_float_len) / floatsPerInstance > 0 else { return nil }
+    return rectRing.upload(
+      device: device, slot: slot, ptr: frame.rect_ptr,
+      baseFloats: Int(frame.rect_float_len), staticFloats: Int(frame.static_rect_float_len),
+      staticEpoch: frame.static_epoch
+    )
   }
 
   private func uploadInkBuffer(frame: CanvasFrameView, slot: Int) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
     let baseInkFloats = Int(frame.ink_float_len)
     let predFloats = predictedInkFloats.count
-    let totalInkFloats = baseInkFloats + predFloats
-    guard totalInkFloats / floatsPerInstance > 0 else { return nil }
-    let totalBytes = totalInkFloats * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&inkBuffers[slot], bytes: totalBytes) else { return nil }
-    let baseBytes = baseInkFloats * MemoryLayout<Float>.stride
-    if baseInkFloats > 0, let ptr = frame.ink_ptr {
-      memcpy(buf.contents(), ptr, baseBytes)
-    }
-    if predFloats > 0 {
-      predictedInkFloats.withUnsafeBytes { raw in
-        if let src = raw.baseAddress {
-          memcpy(buf.contents().advanced(by: baseBytes), src, raw.count)
-        }
-      }
-    }
+    guard (baseInkFloats + predFloats) / floatsPerInstance > 0,
+      let buf = inkRing.upload(
+        device: device, slot: slot, ptr: frame.ink_ptr,
+        baseFloats: baseInkFloats, staticFloats: Int(frame.static_ink_float_len),
+        staticEpoch: frame.static_epoch, extraTail: predictedInkFloats
+      )
+    else { return nil }
     return (buf, baseInkFloats / floatsPerInstance, predFloats / floatsPerInstance)
   }
 
@@ -331,7 +324,13 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
             }
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
           } else {
-            let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5]); let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
+            let rawMin = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5])
+            let rawMax = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
+            let pMin = (rawMin + uniforms.anchorOffsetRel) * uniforms.zoom
+            let pMax = (rawMax + uniforms.anchorOffsetRel) * uniforms.zoom
+            let finite = pMin.x.isFinite && pMin.y.isFinite && pMax.x.isFinite && pMax.y.isFinite
+            let minPt = finite ? simd_clamp(pMin, .zero, uniforms.viewport) : .zero
+            let maxPt = finite ? simd_clamp(pMax, minPt, uniforms.viewport) : .zero
             encodeIsolatedInkBatch(
               cmdBuf: cmdBuf, drawableTex: drawableTex, enc: &enc, uniforms: &uniforms, inkBuf: iBuf,
               startSeg: start, segCount: count, opacity: opacity, minPt: minPt, maxPt: maxPt
@@ -353,10 +352,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
 
     if let ink = uploadedInk, ink.predSegs > 0 {
-      if boundKind != drawOpInk {
-        enc.setRenderPipelineState(pipelines.ink); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-        enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
-      }
+      var predUniforms = uniforms
+      predUniforms.anchorOffsetRel = .zero
+      enc.setRenderPipelineState(pipelines.ink)
+      enc.setVertexBytes(&predUniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+      enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
       enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: ink.predSegs, baseInstance: ink.baseSegs)
     }
     return imgMs
@@ -466,13 +466,5 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
   private func publishFrameGapSnapshot() {
     bridge.applyPerfHudSnapshot(perfTracker.hudSnapshot())
-  }
-
-  private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {
-    if let existing = slot, existing.length >= bytes { return existing }
-    var capacity = max(4096, slot?.length ?? 4096)
-    while capacity < bytes { capacity *= 2 }
-    slot = device.makeBuffer(length: capacity, options: .storageModeShared)
-    return slot
   }
 }

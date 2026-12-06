@@ -203,6 +203,8 @@ pub(crate) fn is_safe_raster_snapshot_url(url: &str) -> bool {
 pub(crate) struct ImageAssetDedup {
     index_by_hash: FastMap<u64, usize>,
     used_texture_ids: FastSet<u32>,
+    inserted_log: Vec<(u64, u32)>,
+    static_checkpoint: usize,
     snap_cache: DocRevCache<Option<SharedStr>>,
 }
 
@@ -210,6 +212,21 @@ impl ImageAssetDedup {
     pub(crate) fn clear(&mut self) {
         self.index_by_hash.clear();
         self.used_texture_ids.clear();
+        self.inserted_log.clear();
+        self.static_checkpoint = 0;
+    }
+
+    pub(crate) fn checkpoint_static(&mut self) {
+        self.static_checkpoint = self.inserted_log.len();
+    }
+
+    pub(crate) fn rollback_to_static(&mut self) {
+        while self.inserted_log.len() > self.static_checkpoint {
+            if let Some((probe_hash, tid)) = self.inserted_log.pop() {
+                self.index_by_hash.remove(&probe_hash);
+                self.used_texture_ids.remove(&tid);
+            }
+        }
     }
 
     pub(crate) fn sync_doc(&mut self, doc: &BoardDoc) {
@@ -319,6 +336,7 @@ pub(super) fn allocate_texture_id(
         target_px_h: spec.target_px_h,
     });
     dedup.index_by_hash.insert(probe_hash, idx);
+    dedup.inserted_log.push((probe_hash, tid));
     tid
 }
 

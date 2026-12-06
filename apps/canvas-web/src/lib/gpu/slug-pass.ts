@@ -65,6 +65,8 @@ export class SlugPass {
   private readonly bandBuf: AppendOnlyStorageBuffer;
   private bindGroup: unknown;
   private uploadedGlyphCount = 0;
+  private uploadedStaticEpoch: bigint | null = null;
+  private uploadedStaticFloats = 0;
 
   constructor(device: GpuDeviceLike, format: string, uniformBuf: GpuBufferLike) {
     this.device = device;
@@ -87,7 +89,7 @@ export class SlugPass {
   prepare(frame: FrameView): void {
     const curveRealloc = this.curveBuf.sync(frame.slugCurves, frame.slugEpoch);
     const bandRealloc = this.bandBuf.sync(frame.slugBands, frame.slugEpoch);
-    const glyphRealloc = this.syncGlyphs(frame.glyphs);
+    const glyphRealloc = this.syncGlyphs(frame.glyphs, frame.staticGlyphFloats ?? 0, frame.staticEpoch);
     if (curveRealloc || bandRealloc || glyphRealloc) {
       this.bindGroup = this.makeBindGroup();
     }
@@ -107,9 +109,16 @@ export class SlugPass {
     this.bandBuf.destroy();
   }
 
-  private syncGlyphs(glyphs: Float32Array): boolean {
+  private canSkipStaticGlyphs(dataLen: number, staticFloats: number, staticEpoch?: bigint): boolean {
+    if (staticEpoch === undefined || staticEpoch <= 0n || this.uploadedStaticEpoch !== staticEpoch) return false;
+    return staticFloats >= 0 && staticFloats <= dataLen && this.uploadedStaticFloats === staticFloats;
+  }
+
+  private syncGlyphs(glyphs: Float32Array, staticFloats: number, staticEpoch?: bigint): boolean {
     if (glyphs.length === 0) {
       this.uploadedGlyphCount = 0;
+      this.uploadedStaticEpoch = staticEpoch ?? null;
+      this.uploadedStaticFloats = 0;
       return false;
     }
     let reallocated = false;
@@ -120,7 +129,15 @@ export class SlugPass {
       this.glyphBuf = this.device.createBuffer({ size: next, usage: USAGE_STORAGE | USAGE_COPY_DST });
       reallocated = true;
     }
-    this.device.queue.writeBuffer(this.glyphBuf, 0, glyphs);
+    if (!reallocated && this.canSkipStaticGlyphs(glyphs.length, staticFloats, staticEpoch)) {
+      if (glyphs.length > staticFloats) {
+        this.device.queue.writeBuffer(this.glyphBuf, staticFloats * 4, glyphs.subarray(staticFloats));
+      }
+    } else {
+      this.device.queue.writeBuffer(this.glyphBuf, 0, glyphs);
+      this.uploadedStaticEpoch = staticEpoch ?? null;
+      this.uploadedStaticFloats = staticFloats;
+    }
     this.uploadedGlyphCount = Math.floor(glyphs.length / GLYPH_FLOATS_PER_INSTANCE);
     return reallocated;
   }

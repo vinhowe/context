@@ -27,8 +27,8 @@ pub(super) fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) 
     if half_w <= 0.1 || half_h <= 0.1 {
         return;
     }
-    let cx = (inst[0] + inst[2] * 0.5) * zoom;
-    let cy = (inst[1] + inst[3] * 0.5) * zoom;
+    let cx = (inst[0] + buf.anchor_offset_rel[0] + inst[2] * 0.5) * zoom;
+    let cy = (inst[1] + buf.anchor_offset_rel[1] + inst[3] * 0.5) * zoom;
     let rot = inst[9];
     let (sin_r, cos_r) = rot.sin_cos();
     let ext_x = half_w * cos_r.abs() + half_h * sin_r.abs() + 2.0;

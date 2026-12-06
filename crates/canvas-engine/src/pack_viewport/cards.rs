@@ -3,7 +3,7 @@ use super::cache::fnv1a_bytes;
 use super::shapes::{destructive_oklch, foreground_oklch, muted_oklch, srgb_to_linear_rgba};
 use crate::frame::{
     DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, emit_capsule,
-    project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op, safe_linear_srgb,
+    pack_anchor_bounds, push_draw_op_span, push_ink_op, push_rect_op, safe_linear_srgb,
     surface_oklch,
 };
 use crate::geometry::node_local_to_world;
@@ -104,7 +104,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             );
         }
         let seg_count = self.bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-        let bounds = project_screen_bounds(eff, self.env.camera, self.env.viewport, 4.0);
+        let bounds = pack_anchor_bounds(eff, self.env.camera, 4.0 / zoom);
         push_ink_op(
             &mut self.bufs.draw_ops,
             (start_seg, seg_count),

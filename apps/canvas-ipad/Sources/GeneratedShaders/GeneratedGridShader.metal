@@ -13,6 +13,8 @@ struct CameraUniforms {
     float dpr;
     float is_dark;
     float is_linear;
+    metal::float2 anchor_offset_rel;
+    metal::float2 _pad;
 };
 struct GridVsOut {
     metal::float4 pos;

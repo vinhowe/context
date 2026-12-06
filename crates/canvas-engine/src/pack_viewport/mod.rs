@@ -2,8 +2,11 @@ mod batch;
 pub(crate) mod cache;
 mod cards;
 mod chrome;
+pub(crate) mod cull;
+pub(crate) mod ink_ops;
 mod inline_cache;
 mod peer_chrome;
+pub(crate) mod retained;
 mod shapes;
 mod text_emit;
 mod widget_header;
@@ -12,11 +15,10 @@ mod widgets;
 use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::fonts::FontRegistry;
 use crate::frame::{
-    ImageAssetDescriptor, SlugBuffers, pack_connector_route, pack_creating_connector,
-    pack_ink_node, pack_remote_draft, pack_wet_slice, push_rect_op, safe_linear_srgb,
+    DRAW_OP_FLOATS, ImageAssetDescriptor, SlugBuffers, push_rect_op, safe_linear_srgb,
     surface_oklch,
 };
-use crate::ink::InkTessCache;
+use crate::ink::{InkTessCache, WetInkCache};
 use crate::inspect::connector_label_pill_screen_size;
 use crate::pack_media::{ImageAssetDedup, MediaAssetStatus, pack_media_node};
 use crate::presence::PeerTracker;
@@ -28,6 +30,9 @@ use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind, TextFont};
 use canvas_sync::TextCrdt;
+use ink_ops::{
+    pack_connector_route, pack_creating_connector, pack_ink_node, pack_remote_draft, pack_wet_local,
+};
 use shapes::{border_oklch, foreground_oklch, section_pill_colors};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -56,6 +61,7 @@ pub(crate) struct FrameBuffers {
     pub remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
     pub inline_cache: InlineTextCache,
     pub ink_cache: InkTessCache,
+    pub wet_ink_cache: WetInkCache,
     pub needed_fallback_scripts: u32,
 }
 
@@ -71,6 +77,23 @@ impl FrameBuffers {
         self.image_dedup.clear();
         self.needed_fallback_scripts = 0;
     }
+
+    pub(crate) fn rollback_to_static(&mut self, prefix: &retained::StaticPrefixLens) {
+        self.rect_floats.truncate(prefix.rect_floats);
+        self.ink_floats.truncate(prefix.ink_floats);
+        self.draw_ops.truncate(prefix.draw_ops);
+        if let Some(last) = prefix.last_static_draw_op
+            && let Some(slot) = self.draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
+        {
+            *slot = last;
+        }
+        self.overlay_draw_op_start = prefix.overlay_draw_op_start;
+        self.glyph_floats.truncate(prefix.glyph_floats);
+        self.image_quad_floats.truncate(prefix.image_quad_floats);
+        self.image_assets.truncate(prefix.image_assets);
+        self.image_dedup.rollback_to_static();
+        self.needed_fallback_scripts = prefix.needed_fallback_scripts;
+    }
 }
 
 pub(crate) struct PackEnv<'a, T: TextCrdt> {
@@ -78,7 +101,10 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub text: &'a T,
     pub tool: &'a ToolState,
     pub peers: &'a PeerTracker,
+    /// Anchor-shifted packing camera (`origin == scene_anchor`, `zoom == view_camera.zoom`).
     pub camera: Camera,
+    /// Real viewport camera (`origin == input.camera.origin`) for screen-to-world conversions.
+    pub view_camera: Camera,
     pub viewport: Vec2,
     pub dpr: f64,
     pub active_color: Oklch,
@@ -104,14 +130,15 @@ pub(super) struct ViewportPacker<'a, T: TextCrdt> {
     pub(super) isolated_passes: usize,
 }
 
-/// Pack the entire Figma-grade viewport frame in exact z-order.
-pub(crate) fn pack_viewport_frame<T: TextCrdt>(
+/// Pack static scene geometry (sections, headers, content nodes) into the prefix of `bufs`.
+/// Returns the `isolated_passes` count accumulated during the static pass.
+pub(crate) fn pack_static_viewport_frame<T: TextCrdt>(
     visible: &[VisibleNode<'_>],
     env: &PackEnv<'_, T>,
     slug: &mut SlugBuffers,
     slug_cache: &mut SlugGlyphCache,
     bufs: &mut FrameBuffers,
-) {
+) -> usize {
     let mut packer = ViewportPacker {
         env,
         slug,
@@ -119,11 +146,32 @@ pub(crate) fn pack_viewport_frame<T: TextCrdt>(
         bufs,
         isolated_passes: 0,
     };
-    packer.pack_all(visible);
+    packer.pack_static(visible);
+    packer.isolated_passes
+}
+
+/// Pack dynamic overlay geometry (actively manipulated nodes, ephemeral drafts, wet ink,
+/// widget headers, peer selections/cursors, selection chrome) into the tail of `bufs`.
+pub(crate) fn pack_dynamic_viewport_frame<T: TextCrdt>(
+    excluded_visible: &[VisibleNode<'_>],
+    widget_visible: &[VisibleNode<'_>],
+    env: &PackEnv<'_, T>,
+    gpu: (&mut SlugBuffers, &mut SlugGlyphCache, &mut FrameBuffers),
+    static_isolated_passes: usize,
+) {
+    let (slug, slug_cache, bufs) = gpu;
+    let mut packer = ViewportPacker {
+        env,
+        slug,
+        slug_cache,
+        bufs,
+        isolated_passes: static_isolated_passes,
+    };
+    packer.pack_dynamic(excluded_visible, widget_visible);
 }
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
-    fn pack_all(&mut self, visible: &[VisibleNode<'_>]) {
+    fn pack_static(&mut self, visible: &[VisibleNode<'_>]) {
         for vn in visible {
             if matches!(vn.node.kind, NodeKind::Section { .. }) {
                 self.pack_section_surface(vn.node);
@@ -131,15 +179,31 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
         self.pack_section_headers_batched(visible);
         self.pack_content_nodes_batched(visible);
+    }
+
+    fn pack_dynamic(
+        &mut self,
+        excluded_visible: &[VisibleNode<'_>],
+        widget_visible: &[VisibleNode<'_>],
+    ) {
+        if !excluded_visible.is_empty() {
+            for vn in excluded_visible {
+                if matches!(vn.node.kind, NodeKind::Section { .. }) {
+                    self.pack_section_surface(vn.node);
+                }
+            }
+            self.pack_section_headers_batched(excluded_visible);
+            self.pack_content_nodes_batched(excluded_visible);
+        }
         self.pack_ephemeral_and_wet();
-        self.pack_widget_headers_and_paused_frames(visible);
+        self.pack_widget_headers_and_paused_frames(widget_visible);
         let chrome = project_frame_selection_chrome(&SelectionChromeInput {
             scene: self.env.scene,
             text: self.env.text,
             tool: self.env.tool,
             tool_mode: self.env.tool_mode,
             input_modality: self.env.input_modality,
-            camera: self.env.camera,
+            camera: self.env.view_camera,
             selection: self.env.selection,
             hovered_node: self.env.hovered_node,
             hover_screen: self.env.hover_screen,
@@ -362,15 +426,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             );
         }
         if let ToolState::DrawingInk(wet) = self.env.tool {
-            pack_wet_slice(
-                wet.origin,
-                wet.color,
-                wet.base_width,
-                &wet.points,
-                (self.env.camera, self.env.viewport),
-                self.bufs,
-                &mut self.isolated_passes,
-            );
+            pack_wet_local(wet, self.env.camera, self.bufs, &mut self.isolated_passes);
+        } else {
+            self.bufs.wet_ink_cache.clear();
         }
         if let ToolState::CreatingConnector(cc) = self.env.tool {
             pack_creating_connector(

@@ -273,6 +273,34 @@
     {
       "name": "camera_zoom",
       "wasm": { "js": "cameraZoom", "mut": false, "args": [], "ret": "f64", "body": "c.engine().camera.zoom" }
+    },
+    {
+      "name": "anchor_offset_rel_x",
+      "wasm": { "js": "anchorOffsetRelX", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[0]" }
+    },
+    {
+      "name": "anchor_offset_rel_y",
+      "wasm": { "js": "anchorOffsetRelY", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[1]" }
+    },
+    {
+      "name": "static_epoch",
+      "wasm": { "js": "staticEpoch", "mut": false, "args": [], "ret": "u64", "body": "c.engine().scratch().static_epoch()" }
+    },
+    {
+      "name": "static_rect_float_count",
+      "wasm": { "js": "staticRectFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().static_rect_floats()" }
+    },
+    {
+      "name": "static_ink_float_count",
+      "wasm": { "js": "staticInkFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().static_ink_floats()" }
+    },
+    {
+      "name": "static_glyph_float_count",
+      "wasm": { "js": "staticGlyphFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().static_glyph_floats()" }
+    },
+    {
+      "name": "static_image_quad_float_count",
+      "wasm": { "js": "staticImageQuadFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().static_image_quad_floats()" }
     }
   ]
 }

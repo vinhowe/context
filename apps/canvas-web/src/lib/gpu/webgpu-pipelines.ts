@@ -70,10 +70,10 @@ export function createCorePipelines(
   format: string,
   shaders: { grid: string; rect: string; ink: string; reticle: string },
 ): CorePipelines {
-  const uniformBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
+  const uniformBuf = device.createBuffer({ size: 48, usage: USAGE_UNIFORM | HELPER_COPY_DST });
   const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
   const core: CorePipelines = {
-    uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(8), reticleScratch: new Float32Array(8) },
+    uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(12), reticleScratch: new Float32Array(8) },
     gridPipeline: createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none"),
     rectPipeline: createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight"),
     inkPipeline: createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight"),

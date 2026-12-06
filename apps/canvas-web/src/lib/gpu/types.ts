@@ -31,6 +31,13 @@ export interface FrameView {
   viewportH: number;
   dpr: number;
   isDark: boolean;
+  anchorOffsetRelX?: number | undefined;
+  anchorOffsetRelY?: number | undefined;
+  staticEpoch?: bigint | undefined;
+  staticRectFloats?: number | undefined;
+  staticInkFloats?: number | undefined;
+  staticGlyphFloats?: number | undefined;
+  staticImageQuadFloats?: number | undefined;
   rects: Float32Array;
   inkSegments: Float32Array;
   drawOps: Float32Array;

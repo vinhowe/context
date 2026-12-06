@@ -60,6 +60,13 @@ pub struct CanvasFrameView {
     pub image_quad_ptr: *const f32,
     pub image_quad_float_len: usize,
     pub image_assets_epoch: u64,
+    pub anchor_offset_rel_x: f32,
+    pub anchor_offset_rel_y: f32,
+    pub static_epoch: u64,
+    pub static_rect_float_len: usize,
+    pub static_ink_float_len: usize,
+    pub static_glyph_float_len: usize,
+    pub static_image_quad_float_len: usize,
 }
 
 impl CanvasFrameView {
@@ -95,6 +102,13 @@ impl CanvasFrameView {
             image_quad_ptr: ptr::null(),
             image_quad_float_len: 0,
             image_assets_epoch: 0,
+            anchor_offset_rel_x: 0.0,
+            anchor_offset_rel_y: 0.0,
+            static_epoch: 0,
+            static_rect_float_len: 0,
+            static_ink_float_len: 0,
+            static_glyph_float_len: 0,
+            static_image_quad_float_len: 0,
         }
     }
 }
@@ -252,6 +266,12 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         let (image_quad_ptr, image_quad_float_len) = slice_ptr_len(frame.image_quad_floats);
         let slug_epoch = frame.slug_epoch;
         let image_assets_epoch = frame.image_assets_epoch;
+        let anchor_offset_rel = frame.anchor_offset_rel;
+        let static_epoch = frame.static_epoch;
+        let static_rect_float_len = frame.static_rect_floats;
+        let static_ink_float_len = frame.static_ink_floats;
+        let static_glyph_float_len = frame.static_glyph_floats;
+        let static_image_quad_float_len = frame.static_image_quad_floats;
         let eng = h.core.engine();
         let active_col = eng.prefs.active_color().to_extended_linear_srgb();
         CanvasFrameView {
@@ -285,6 +305,13 @@ pub unsafe extern "C" fn canvas_prepare_frame(
             image_quad_ptr,
             image_quad_float_len,
             image_assets_epoch,
+            anchor_offset_rel_x: anchor_offset_rel[0],
+            anchor_offset_rel_y: anchor_offset_rel[1],
+            static_epoch,
+            static_rect_float_len,
+            static_ink_float_len,
+            static_glyph_float_len,
+            static_image_quad_float_len,
         }
     }))
     .unwrap_or_else(|_| CanvasFrameView::empty())

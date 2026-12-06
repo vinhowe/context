@@ -66,9 +66,38 @@ export function collectTranslucentInkOps(ops: Float32Array): TranslucentInkOp[] 
   return out;
 }
 
+export interface AtlasPackViewport {
+  readonly w: number;
+  readonly h: number;
+  readonly dpr: number;
+  readonly zoom?: number | undefined;
+  readonly anchorOffsetRelX?: number | undefined;
+  readonly anchorOffsetRelY?: number | undefined;
+}
+
+function projectOpScreenBounds(
+  op: TranslucentInkOp,
+  viewport: AtlasPackViewport,
+  proj: { zoom: number; ax: number; ay: number },
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const minX = clamp(Math.floor((op.minX + proj.ax) * proj.zoom), 0, viewport.w);
+  const minY = clamp(Math.floor((op.minY + proj.ay) * proj.zoom), 0, viewport.h);
+  const maxX = clamp(Math.ceil((op.maxX + proj.ax) * proj.zoom), minX, viewport.w);
+  const maxY = clamp(Math.ceil((op.maxY + proj.ay) * proj.zoom), minY, viewport.h);
+  return maxX > minX && maxY > minY ? { minX, minY, maxX, maxY } : null;
+}
+
+function resolveAtlasProjection(viewport: AtlasPackViewport): { zoom: number; ax: number; ay: number } {
+  return {
+    zoom: Math.max(viewport.zoom ?? 1, 1e-4),
+    ax: viewport.anchorOffsetRelX ?? 0,
+    ay: viewport.anchorOffsetRelY ?? 0,
+  };
+}
+
 function tryShelfPack(
   ops: readonly TranslucentInkOp[],
-  viewport: { w: number; h: number; dpr: number },
+  viewport: AtlasPackViewport,
   atlasDim: number,
 ): AtlasPackResult {
   const tiles: PackedAtlasTile[] = [];
@@ -77,16 +106,15 @@ function tryShelfPack(
   let cursorY = TILE_GUTTER_PX;
   let shelfH = 0;
   let hasOverflow = false;
+  const proj = resolveAtlasProjection(viewport);
 
   for (const op of ops) {
-    const minX = clamp(Math.floor(op.minX), 0, viewport.w);
-    const minY = clamp(Math.floor(op.minY), 0, viewport.h);
-    const maxX = clamp(Math.ceil(op.maxX), minX, viewport.w);
-    const maxY = clamp(Math.ceil(op.maxY), minY, viewport.h);
-    if (maxX <= minX || maxY <= minY) {
+    const rect = projectOpScreenBounds(op, viewport, proj);
+    if (!rect) {
       compToTile[op.compIdx] = ATLAS_TILE_OFFSCREEN;
       continue;
     }
+    const { minX, minY, maxX, maxY } = rect;
     const tileW = Math.max(1, Math.ceil((maxX - minX) * viewport.dpr));
     const tileH = Math.max(1, Math.ceil((maxY - minY) * viewport.dpr));
     if (tileW + TILE_GUTTER_PX * 2 > atlasDim || tileH + TILE_GUTTER_PX * 2 > atlasDim) {
@@ -128,7 +156,7 @@ function tryShelfPack(
 /** Shelf-pack translucent ink ops into a 2048px atlas (growing to `maxDim` if needed). */
 export function packStrokeAtlas(
   ops: readonly TranslucentInkOp[],
-  viewport: { w: number; h: number; dpr: number },
+  viewport: AtlasPackViewport,
   maxDim = MAX_ATLAS_DIM,
 ): AtlasPackResult {
   const initialDim = Math.min(INITIAL_ATLAS_DIM, maxDim);

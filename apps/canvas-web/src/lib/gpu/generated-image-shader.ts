@@ -13,6 +13,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct ImageEdrUniforms {
@@ -71,7 +73,7 @@ fn image_vs(
   let c = cos(inst.rotation_rad);
   let s = sin(inst.rotation_rad);
   let rotated = vec2<f32>(local.x * c - local.y * s, local.x * s + local.y * c);
-  let center_px = (inst.origin_rel + inst.size * 0.5) * cam.zoom;
+  let center_px = (inst.origin_rel + cam.anchor_offset_rel + inst.size * 0.5) * cam.zoom;
   let screen = center_px + rotated;
 
   let ndc = vec2<f32>(

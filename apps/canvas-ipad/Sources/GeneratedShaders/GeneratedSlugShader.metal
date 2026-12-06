@@ -19,6 +19,8 @@ struct CameraUniforms {
     float dpr;
     float is_dark;
     float is_linear;
+    metal::float2 anchor_offset_rel;
+    metal::float2 _pad;
 };
 struct GlyphInstance {
     metal::float2 origin_rel;
@@ -444,27 +446,28 @@ vertex slug_vsOutput slug_vs(
     metal::float2 pad_em = metal::float2(0.75) / metal::max(ppe, metal::float2(0.0001));
     metal::float2 _e125 = quad_.inner[vid];
     metal::float2 em_2 = metal::mix(inst.em_min - pad_em, inst.em_max + pad_em, _e125);
-    metal::float2 world_rel = inst.origin_rel + metal::float2(metal::dot(inst.m_row0_, em_2), metal::dot(inst.m_row1_, em_2));
-    float _e136 = cam.zoom;
-    metal::float2 screen = world_rel * _e136;
-    float _e142 = cam.viewport.x;
-    float _e152 = cam.viewport.y;
-    metal::float2 ndc = metal::float2(((screen.x / _e142) * 2.0) - 1.0, 1.0 - ((screen.y / _e152) * 2.0));
-    float _e165 = cam.is_linear;
-    metal::float3 _e166 = encode_surface_rgb(metal::float3(inst.color_rg, inst.color_ba.x), _e165);
-    float lum = metal::clamp(metal::dot(metal::max(_e166, metal::float3(0.0)), metal::float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    metal::float2 _e130 = cam.anchor_offset_rel;
+    metal::float2 world_rel = (inst.origin_rel + _e130) + metal::float2(metal::dot(inst.m_row0_, em_2), metal::dot(inst.m_row1_, em_2));
+    float _e140 = cam.zoom;
+    metal::float2 screen = world_rel * _e140;
+    float _e146 = cam.viewport.x;
+    float _e156 = cam.viewport.y;
+    metal::float2 ndc = metal::float2(((screen.x / _e146) * 2.0) - 1.0, 1.0 - ((screen.y / _e156) * 2.0));
+    float _e169 = cam.is_linear;
+    metal::float3 _e170 = encode_surface_rgb(metal::float3(inst.color_rg, inst.color_ba.x), _e169);
+    float lum = metal::clamp(metal::dot(metal::max(_e170, metal::float3(0.0)), metal::float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     out.pos = metal::float4(ndc, 0.0, 1.0);
     out.em_pos = em_2;
-    out.color = metal::float4(_e166, inst.color_ba.y);
+    out.color = metal::float4(_e170, inst.color_ba.y);
     out.em_min = inst.em_min;
     out.inv_em_extent = metal::float2(1.0) / metal::max(inst.em_max - inst.em_min, metal::float2(0.000001));
     out.ppe = ppe;
     out.band_offset_bits = inst.band_offset_bits;
     out.band_meta_bits = inst.band_meta_bits;
-    float _e210 = cam.is_linear;
-    out.edr_percep_l = (_e210 > 2.5) ? metal::pow(lum, 0.45454547) : -1.0;
-    SlugVsOut _e215 = out;
-    const auto _tmp_1 = _e215;
+    float _e214 = cam.is_linear;
+    out.edr_percep_l = (_e214 > 2.5) ? metal::pow(lum, 0.45454547) : -1.0;
+    SlugVsOut _e219 = out;
+    const auto _tmp_1 = _e219;
     return slug_vsOutput { _tmp_1.pos, _tmp_1.em_pos, _tmp_1.color, _tmp_1.em_min, _tmp_1.inv_em_extent, _tmp_1.ppe, _tmp_1.band_offset_bits, _tmp_1.band_meta_bits, _tmp_1.edr_percep_l };
 }
 

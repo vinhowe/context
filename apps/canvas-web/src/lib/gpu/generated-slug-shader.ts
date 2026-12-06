@@ -12,6 +12,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct GlyphInstance {
@@ -78,7 +80,7 @@ fn slug_vs(
 
   let pad_em = vec2<f32>(0.75) / max(ppe, vec2<f32>(1e-4));
   let em = mix(inst.em_min - pad_em, inst.em_max + pad_em, quad[vid]);
-  let world_rel = inst.origin_rel + vec2<f32>(dot(inst.m_row0, em), dot(inst.m_row1, em));
+  let world_rel = inst.origin_rel + cam.anchor_offset_rel + vec2<f32>(dot(inst.m_row0, em), dot(inst.m_row1, em));
   let screen = world_rel * cam.zoom;
   let ndc = vec2<f32>(
     (screen.x / cam.viewport.x) * 2.0 - 1.0,

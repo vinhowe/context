@@ -13,6 +13,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct InkSegment {
@@ -54,8 +56,8 @@ fn ink_atlas_vs(
   );
   let tile = tiles[vid / 6u];
   let seg = segs[iid];
-  let a = seg.p0 * cam.zoom;
-  let b = seg.p1 * cam.zoom;
+  let a = (seg.p0 + cam.anchor_offset_rel) * cam.zoom;
+  let b = (seg.p1 + cam.anchor_offset_rel) * cam.zoom;
   let ctrl = (a + b) * 0.5 + seg.radii.zw * cam.zoom;
   let r0 = max(abs(seg.radii.x) * cam.zoom, 0.6);
   let r1 = max(abs(seg.radii.y) * cam.zoom, 0.6);
@@ -119,6 +121,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct ReticleUniforms {

@@ -339,7 +339,14 @@ final class MetalImagePass {
         slug_epoch: 0,
         image_quad_ptr: ptr.baseAddress,
         image_quad_float_len: quads.count,
-        image_assets_epoch: assets.isEmpty ? 0 : 1
+        image_assets_epoch: assets.isEmpty ? 0 : 1,
+        anchor_offset_rel_x: 0,
+        anchor_offset_rel_y: 0,
+        static_epoch: 0,
+        static_rect_float_len: 0,
+        static_ink_float_len: 0,
+        static_glyph_float_len: 0,
+        static_image_quad_float_len: 0
       )
       prepareFrame(frame: view, assets: assets)
     }

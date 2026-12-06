@@ -200,6 +200,15 @@ impl PeerTracker {
             .any(|entry| entry.scene.is_dimmed(node_id))
     }
 
+    /// Visit every `NodeId` currently dimmed by a remote peer's whole-stroke eraser.
+    pub fn for_each_dimmed_id(&self, mut f: impl FnMut(&NodeId)) {
+        for entry in self.peers.values() {
+            for id in entry.scene.dimmed_ids() {
+                f(id);
+            }
+        }
+    }
+
     /// Iterate active remote ephemeral drafts paired with the acting peer's accent hue.
     pub fn remote_drafts(&self) -> impl Iterator<Item = (f32, ResolvedDraft<'_>)> {
         self.peers
