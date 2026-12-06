@@ -449,24 +449,24 @@ final class CanvasSyncClientTests: XCTestCase {
       enableHttpSnapshotHydration: false,
       initialBackoffSec: 0.05,
       maxBackoffSec: 0.4,
-      onBoardDeleted: { id in
-        deletedIds.append(id)
-      }
+      onBoardDeleted: { deletedIds.append($0) }
     )
     defer { client.stop() }
 
     client.start()
 
-    let notified = await waitUntil(timeoutSec: 5.0) {
-      !deletedIds.isEmpty
-    }
+    let notified = await waitUntil(timeoutSec: 5.0) { !deletedIds.isEmpty }
     XCTAssertTrue(notified, "Close code 4004 must fire onBoardDeleted")
     XCTAssertEqual(deletedIds, [boardId])
 
     try? await Task.sleep(for: .milliseconds(150))
     XCTAssertEqual(bridge.syncStatus, .offline)
+    XCTAssertEqual(client.terminalReason, .deleted)
     XCTAssertEqual(client.reconnectCount, 0, "Deleted board must never schedule reconnects")
     XCTAssertEqual(server.connectionCount, 1)
+    client.start()
+    try? await Task.sleep(for: .milliseconds(80))
+    XCTAssertEqual(server.connectionCount, 1, "Terminal deleted state must block subsequent start()")
   }
 
   /// Production hydration contract:
