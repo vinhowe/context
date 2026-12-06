@@ -117,12 +117,12 @@ function addressablePool(): Entry[] {
   );
 }
 
-function pathItems(q: string): MentionItem[] {
+function pathItems(q: string, root?: Entry): MentionItem[] {
   const self = mention.target?.entry ?? rowThread();
-  const roots = view.threads.filter((t) => t.state !== "resolved" && isAddressable(store.model, t));
-  const res = resolvePath(store.model, q, {
+  const roots = root ? [] : view.threads.filter((t) => t.state !== "resolved" && isAddressable(store.model, t));
+  const res = resolvePath(store.model, root ? `/${q}` : q, {
     roots,
-    current: view.current,
+    current: root ?? view.current,
     hidden: view.hidden,
     exclude: self,
     limit: 6,
@@ -173,56 +173,69 @@ function ranked(q: string, words = false): MentionItem[] {
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }
 
+interface MentionAt {
+  from: number;
+  to: number;
+  query: string;
+  root?: Entry;
+}
+
 class Mention {
-  /** The "#query" before the cursor while the picker is open. */
-  at = $state<{ from: number; to: number; query: string } | null>(null);
+  /** The "#query" or "[[ID]]/query" before the cursor while the picker is open. */
+  at = $state<MentionAt | null>(null);
   sel = $state(0);
   /** Where it's typed (the entry box: null). */
   target = $state.raw<Target>(null);
   items = $derived.by((): MentionItem[] => {
     track(store.rev);
-    return this.at ? itemsFor(this.at.query) : [];
+    if (!this.at) return [];
+    return this.at.root ? pathItems(this.at.query, this.at.root) : itemsFor(this.at.query);
   });
   /** On screen: something to pick, or the bare # (which says how to set a stance). */
-  shown = $derived(!!this.at && (this.items.length > 0 || !this.at.query));
+  shown = $derived(!!this.at && (this.items.length > 0 || (!this.at.root && !this.at.query)));
 }
 
 export const mention = new Mention();
 
 let dismissed = -1; // Esc closes the picker for that "#" until the text changes
 
-/** The "#query" just before the cursor, if there's one. (A pin's term can take a word or two after
- *  it: "#pin oct 31"; a quoted name, any words.) */
-function queryAt(editor: EditorView, head: number): string | undefined {
+/** The "#query" or "[[ID]] /child" drill-down just before the cursor, if there's one. */
+function matchAt(editor: EditorView, head: number): MentionAt | null {
   const line = editor.state.doc.lineAt(head);
-  return /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(
-    line.text.slice(0, head - line.from),
-  )?.[2];
+  const before = line.text.slice(0, head - line.from);
+  const hash = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(before);
+  if (hash?.[2] !== undefined) {
+    const query = hash[2];
+    return { from: head - query.length - 1, to: head, query };
+  }
+  const drill = /\[\[([A-Za-z0-9_-]{1,64})\]\] ?\/([^\s#"]*(?: [^\s#"]+)* ?)$/.exec(before);
+  const root = drill?.[1] ? store.model.get(drill[1]) : undefined;
+  if (!drill || !root || root.deleted) return null;
+  return { from: line.from + drill.index, to: head, query: drill[2] ?? "", root };
 }
 
-const isSpacedProse = (query: string): boolean =>
-  !query.includes("/") && query.trim().includes(" ") && !itemsFor(query).length;
+const isSpacedProse = (at: MentionAt): boolean =>
+  !at.root && !at.query.includes("/") && at.query.trim().includes(" ") && !itemsFor(at.query).length;
 
 /** The text or cursor moved in the entry box (or in `entry` edited in place; null: a row being
  *  written): open, follow or close the picker. */
 export function watchMention(editor: EditorView, entry?: Id | null): void {
   mention.target = entry === undefined ? null : { entry, editor };
   const { head } = editor.state.selection.main;
-  const query = queryAt(editor, head);
-  if (query === undefined || !editor.hasFocus) {
+  const hit = matchAt(editor, head);
+  if (!hit || !editor.hasFocus) {
     mention.at = null;
-    if (query === undefined) dismissed = -1; // that "#" is gone (or you've moved off it): forget the Esc
+    if (!hit) dismissed = -1; // that trigger is gone (or you've moved off it): forget the Esc
     return;
   }
-  const from = head - query.length - 1;
   // Words after a # that no thread's name starts with are prose: no picker, open or hidden.
-  if (from === dismissed || isSpacedProse(query)) {
+  if (hit.from === dismissed || isSpacedProse(hit)) {
     mention.at = null;
     return;
   }
   dismissed = -1;
-  if (mention.at?.from !== from) mention.sel = 0;
-  mention.at = { from, to: head, query };
+  if (mention.at?.from !== hit.from) mention.sel = 0;
+  mention.at = hit;
 }
 
 /** Each kind of # pick, as the feature it is (usage.ts). */

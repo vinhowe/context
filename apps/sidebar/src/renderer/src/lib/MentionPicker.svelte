@@ -87,7 +87,7 @@
             <Keys keys="⇧↵" class="h-3.5" /><Copy id="sidebar.mention.file_hint" />
           </span>
         </div>
-      {:else if !mention.at.query}
+      {:else if !mention.at.root && !mention.at.query}
         <div
           class="mt-1 flex items-center gap-1 border-t border-pod-border px-2 pt-1.5 pb-1 text-2xs text-muted-foreground/70"
         >
