@@ -66,6 +66,7 @@ fn make_bound_connector(id: &str, from: &NodeId, to: &NodeId) -> Node {
             width: 2.0,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: Some("links".to_owned()),
         },
         extra: BTreeMap::new(),

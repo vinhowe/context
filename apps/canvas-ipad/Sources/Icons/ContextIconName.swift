@@ -87,6 +87,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case lasso
   case layers
   case layoutGrid = "layout-grid"
+  case lineStraight = "line-straight"
   case link
   case listChecks = "list-checks"
   case listFilter = "list-filter"

@@ -299,6 +299,9 @@ impl CanvasClientCore {
                     end_cap.into_or_default()
                 ))
             }
+            C::SetSelectionConnectorRouting { routing } => {
+                void!(e.set_selection_connector_routing(routing.into_or_default()))
+            }
             C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
             C::SetConnectorLabel { node_id, label } => {
                 to_json(&e.set_connector_label(&NodeId(node_id), &label))

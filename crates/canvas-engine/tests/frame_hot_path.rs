@@ -128,6 +128,7 @@ fn capless_and_arrowed_connectors_emit_exact_capsule_counts() {
             width: 3.0,
             start_cap,
             end_cap,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

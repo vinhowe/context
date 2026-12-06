@@ -645,13 +645,12 @@ fn seed_section_and_bound_connector(
                     z_order: "a000010".to_owned(),
                     kind: NodeKind::Connector {
                         start: ConnectorEndpoint::bound_fixed(card_a.clone(), Vec2::new(1.0, 0.5)),
-                        end: ConnectorEndpoint::Free {
-                            pos: Vec2::new(360.0, 160.0),
-                        },
+                        end: ConnectorEndpoint::free(Vec2::new(360.0, 160.0)),
                         color: Oklch::new(0.5, 0.1, 240.0, 1.0),
                         width: 2.5,
                         start_cap: ConnectorCap::None,
                         end_cap: ConnectorCap::Arrow,
+                        routing: canvas_schema::ConnectorRouting::Elbow,
                         label: Some("to".to_owned()),
                     },
                     extra: BTreeMap::new(),

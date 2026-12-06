@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { copyText, getCopyStore } from "@context/dev-review";
   import type { OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import { Button, Icon, Separator } from "@context/ui";
   import { connectorCapPreset, formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
-  import type { ConnectorCap, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
+  import type { ConnectorCap, ConnectorRouting, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
 
   interface Props {
     sectionStyle: SectionStyleView | null;
@@ -15,13 +16,17 @@
     onSetConnectorColor: (l: number, c: number, h: number) => void;
     onAdjustConnectorWidth: (delta: number) => void;
     onSetConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
+    onSetConnectorRouting: (routing: ConnectorRouting) => void;
     onEditConnectorLabel: () => void;
   }
 
   const p: Props = $props();
+  const copyStore = getCopyStore();
 
   const SWATCH_TOL = { l: 0.04, c: 0.04, h: 8 };
   const capPreset = $derived(p.connectorStyle ? connectorCapPreset(p.connectorStyle) : null);
+  const elbowLabel = $derived(copyText(copyStore, "connector.routing_elbow").text);
+  const straightLabel = $derived(copyText(copyStore, "connector.routing_straight").text);
 </script>
 
 {#if p.sectionStyle}
@@ -108,6 +113,31 @@
       onclick={() => p.onSetConnectorCaps("arrow", "arrow")}
     >
       <Icon name="move-h" class="size-3.5" />
+    </Button>
+  </CanvasTooltip>
+  <Separator />
+  <CanvasTooltip label={elbowLabel} side="top">
+    <Button
+      data-connector-routing="elbow"
+      variant={p.connectorStyle.routing === "elbow" ? "default" : "ghost"}
+      aria-pressed={p.connectorStyle.routing === "elbow"}
+      aria-label={elbowLabel}
+      class="px-1.5"
+      onclick={() => p.onSetConnectorRouting("elbow")}
+    >
+      <Icon name="connector" class="size-3.5" />
+    </Button>
+  </CanvasTooltip>
+  <CanvasTooltip label={straightLabel} side="top">
+    <Button
+      data-connector-routing="straight"
+      variant={p.connectorStyle.routing === "straight" ? "default" : "ghost"}
+      aria-pressed={p.connectorStyle.routing === "straight"}
+      aria-label={straightLabel}
+      class="px-1.5"
+      onclick={() => p.onSetConnectorRouting("straight")}
+    >
+      <Icon name="line-straight" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <CanvasTooltip label="Edit connector label" side="top">

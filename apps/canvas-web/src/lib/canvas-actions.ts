@@ -10,6 +10,7 @@ import {
   canvasCallVoid,
   type CardShape,
   type ConnectorCap,
+  type ConnectorRouting,
   type EraserMode,
   type TextAlign,
   type TextFont,
@@ -193,6 +194,7 @@ export interface SelectionStyleActions {
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
   setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
+  setConnectorRouting: (routing: ConnectorRouting) => void;
   setConnectorLabel: (nodeId: string, label: string) => void;
   setWidgetTitle: (nodeId: string, title: string) => void;
 }
@@ -241,6 +243,7 @@ export function createSelectionStyleActions(
     adjustConnectorWidth: (delta) => mutate((c) => canvasCallVoid(c, "adjust_selection_connector_width", { delta })),
     setConnectorCaps: (startCap, endCap) =>
       mutate((c) => canvasCallVoid(c, "set_selection_connector_caps", { start_cap: startCap, end_cap: endCap })),
+    setConnectorRouting: (routing) => mutate((c) => canvasCallVoid(c, "set_selection_connector_routing", { routing })),
     setConnectorLabel: (nodeId, label) =>
       mutate((c) => canvasCallVoid(c, "set_connector_label", { node_id: nodeId, label })),
     setWidgetTitle: (nodeId, title) => mutate((c) => canvasCallVoid(c, "set_widget_title", { node_id: nodeId, title })),

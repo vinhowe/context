@@ -693,16 +693,13 @@ mod tests {
                 rotation_rad: 0.0,
                 z_order: "a1".to_owned(),
                 kind: NodeKind::Connector {
-                    start: ConnectorEndpoint::Free {
-                        pos: Vec2::new(60.0, 60.0),
-                    },
-                    end: ConnectorEndpoint::Free {
-                        pos: Vec2::new(300.0, 200.0),
-                    },
+                    start: ConnectorEndpoint::free(Vec2::new(60.0, 60.0)),
+                    end: ConnectorEndpoint::free(Vec2::new(300.0, 200.0)),
                     color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                     width: 2.5,
                     start_cap: ConnectorCap::None,
                     end_cap: ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: Some("links".to_owned()),
                 },
                 extra: BTreeMap::new(),

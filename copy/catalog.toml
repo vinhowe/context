@@ -3162,6 +3162,14 @@ template = "Label"
 status = "draft"
 template = "Add label"
 
+[entries."connector.routing_elbow"]
+status = "draft"
+template = "Elbow line"
+
+[entries."connector.routing_straight"]
+status = "draft"
+template = "Straight line"
+
 # === Track 3: Slice 4 ===
 
 [entries."widget.preview_badge"]

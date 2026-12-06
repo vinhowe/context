@@ -184,6 +184,7 @@ pub(super) fn finish_create_connector(
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

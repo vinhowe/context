@@ -71,6 +71,7 @@ fn detects_and_repairs_dangling_and_self_bound_connectors() {
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

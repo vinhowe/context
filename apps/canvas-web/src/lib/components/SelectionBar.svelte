@@ -170,6 +170,7 @@
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
       onSetConnectorCaps={p.styleActions.setConnectorCaps}
+      onSetConnectorRouting={p.styleActions.setConnectorRouting}
       onEditConnectorLabel={p.onEditConnectorLabel}
     />
 

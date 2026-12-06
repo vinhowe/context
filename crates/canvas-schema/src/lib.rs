@@ -14,7 +14,8 @@ mod text_style;
 
 pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
 pub use connector::{
-    AUTO_ANCHOR, AnchorMode, ConnectorCap, ConnectorEndpoint, is_legacy_auto_anchor,
+    AUTO_ANCHOR, AnchorMode, ConnectorCap, ConnectorEndpoint, ConnectorRouting,
+    is_legacy_auto_anchor,
 };
 pub use input::{InputEvent, StylusSample};
 pub use media::detect_media_mime;

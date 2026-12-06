@@ -248,6 +248,10 @@ extension CanvasEngineBridge {
     mutateSelection { $0.callVoid("set_selection_connector_caps", ["start_cap": startCap, "end_cap": endCap]) }
   }
 
+  func setSelectionConnectorRouting(_ routing: String) {
+    mutateSelection { $0.callVoid("set_selection_connector_routing", ["routing": routing]) }
+  }
+
   func setConnectorLabel(nodeId: String, label: String) {
     setEditingConnector(nil)
     mutateSelection { $0.callVoid("set_connector_label", ["node_id": nodeId, "label": label]) }

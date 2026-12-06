@@ -125,6 +125,7 @@ fn sample_non_ink_nodes() -> Vec<Node> {
                 width: 2.0,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
+                routing: canvas_schema::ConnectorRouting::Elbow,
                 label: Some("ref".to_owned()),
             },
             extra: BTreeMap::new(),

@@ -474,6 +474,7 @@ fn explicit_fixed_center_anchor_stays_pinned_instead_of_auto_routing() {
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

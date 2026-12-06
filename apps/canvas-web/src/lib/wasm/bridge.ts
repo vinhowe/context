@@ -53,6 +53,7 @@ export type {
   CardStyleView,
   ClientKind,
   ConnectorCap,
+  ConnectorRouting,
   ConnectorStyleView,
   EditSessionView,
   EraserMode,

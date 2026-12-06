@@ -15,6 +15,8 @@ export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
 
 export type ConnectorCap = "none" | "arrow";
 
+export type ConnectorRouting = "elbow" | "straight";
+
 interface CardStroke {
   color: OklchColor;
   width: number;
@@ -59,4 +61,5 @@ export interface ConnectorStyleView {
   width: number | null;
   start_cap: ConnectorCap | null;
   end_cap: ConnectorCap | null;
+  routing: ConnectorRouting | null;
 }

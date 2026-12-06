@@ -37,6 +37,7 @@ struct SelectionBarView: View {
   let onSetConnectorColor: (OklchColor) -> Void
   let onAdjustConnectorWidth: (Float) -> Void
   let onSetConnectorCaps: (String, String) -> Void
+  var onSetConnectorRouting: (String) -> Void = { _ in }
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
@@ -215,6 +216,19 @@ struct SelectionBarView: View {
       icon: .moveH, active: activeCaps == "both", selectable: true,
       label: "Both arrows", identifier: "selection-connector-caps-both", tooltipId: "selection.selection-connector-caps-both"
     ) { onSetConnectorCaps("arrow", "arrow") }
+
+    Divider().frame(height: 18)
+
+    barIconButton(
+      icon: .connector, active: connector.routing == "elbow", selectable: true,
+      label: CanvasCopy.text("connector.routing_elbow"),
+      identifier: "selection-connector-routing-elbow", tooltipId: "selection.connector.routing_elbow"
+    ) { onSetConnectorRouting("elbow") }
+    barIconButton(
+      icon: .lineStraight, active: connector.routing == "straight", selectable: true,
+      label: CanvasCopy.text("connector.routing_straight"),
+      identifier: "selection-connector-routing-straight", tooltipId: "selection.connector.routing_straight"
+    ) { onSetConnectorRouting("straight") }
     barIconButton(
       icon: .tag, label: "Edit Connector Label", tooltipLabel: "Edit connector label",
       identifier: "selection-edit-connector-label", tooltipId: "selection.connector.edit_label",

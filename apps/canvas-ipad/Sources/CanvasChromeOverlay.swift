@@ -417,6 +417,7 @@ struct CanvasChromeOverlay: View {
       onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
       onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
       onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
+      onSetConnectorRouting: { bridge.setSelectionConnectorRouting($0) },
       onEditConnectorLabel: {
         bridge.runAction(
           id: "connector.edit_label",

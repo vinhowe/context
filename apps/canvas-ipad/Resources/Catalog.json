@@ -915,6 +915,14 @@
     "status": "draft",
     "template": "Label"
   },
+  "connector.routing_elbow": {
+    "status": "draft",
+    "template": "Elbow line"
+  },
+  "connector.routing_straight": {
+    "status": "draft",
+    "template": "Straight line"
+  },
   "dev.build.branch": {
     "status": "draft",
     "template": "Branch"

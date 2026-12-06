@@ -110,6 +110,7 @@ fn add_connector(
                 width,
                 start_cap: caps.0,
                 end_cap: caps.1,
+                routing: canvas_schema::ConnectorRouting::Elbow,
                 label: None,
             },
             extra: BTreeMap::new(),

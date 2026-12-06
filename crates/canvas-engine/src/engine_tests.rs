@@ -1366,6 +1366,7 @@ fn make_bound_conn(
             width: 2.5,
             start_cap: canvas_schema::ConnectorCap::None,
             end_cap: canvas_schema::ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: label.map(str::to_owned),
         },
         extra: BTreeMap::new(),
@@ -2682,6 +2683,9 @@ fn setup_g5_bound_connector(engine: &mut CanvasEngine, board_id: &str) -> (NodeI
         .create_card(Rect::new(340.0, 40.0, 140.0, 100.0), "Target")
         .unwrap();
     let conn1 = NodeId("conn-g5".to_owned());
+    let start = canvas_schema::ConnectorEndpoint::bound_fixed(card1.clone(), Vec2::new(1.0, 0.5));
+    let end =
+        canvas_schema::ConnectorEndpoint::bound_fixed(card_other.clone(), Vec2::new(0.0, 0.5));
     engine
         .dispatch(&Command::CreateNode {
             node: Node {
@@ -2691,18 +2695,13 @@ fn setup_g5_bound_connector(engine: &mut CanvasEngine, board_id: &str) -> (NodeI
                 rotation_rad: 0.0,
                 z_order: "a00099".to_owned(),
                 kind: NodeKind::Connector {
-                    start: canvas_schema::ConnectorEndpoint::bound_fixed(
-                        card1.clone(),
-                        Vec2::new(1.0, 0.5),
-                    ),
-                    end: canvas_schema::ConnectorEndpoint::bound_fixed(
-                        card_other.clone(),
-                        Vec2::new(0.0, 0.5),
-                    ),
+                    start,
+                    end,
                     color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                     width: 2.5,
                     start_cap: canvas_schema::ConnectorCap::None,
                     end_cap: canvas_schema::ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: None,
                 },
                 extra: BTreeMap::new(),

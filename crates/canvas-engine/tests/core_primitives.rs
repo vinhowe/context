@@ -60,6 +60,7 @@ fn insert_connector(
             width: 2.0,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: label.map(str::to_owned),
         },
         extra: BTreeMap::new(),

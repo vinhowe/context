@@ -269,4 +269,10 @@ export const CANVAS_ICONS = {
       ],
     ],
   },
+  "line-straight": {
+    strokes: [
+      ["M48,208L208,48", 2],
+      ["M136,48H208V120", 1],
+    ],
+  },
 } as const satisfies Record<string, IconDef>;

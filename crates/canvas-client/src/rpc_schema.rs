@@ -3,7 +3,8 @@
 use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{
-    CardShape, ClientKind, ConnectorCap, EraserMode, NodeId, TextAlign, TextFont, TextSizing,
+    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, NodeId, TextAlign, TextFont,
+    TextSizing,
 };
 use serde::Deserialize;
 
@@ -289,6 +290,9 @@ pub(crate) enum ClientCall {
     SetSelectionConnectorCaps {
         start_cap: EnumOrFallback<ConnectorCap>,
         end_cap: EnumOrFallback<ConnectorCap>,
+    },
+    SetSelectionConnectorRouting {
+        routing: EnumOrFallback<ConnectorRouting>,
     },
     VisibleConnectors(ViewportArgs),
     SetConnectorLabel {

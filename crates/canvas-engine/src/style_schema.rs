@@ -136,6 +136,10 @@ impl crate::CanvasEngine {
         super::set_selection_connector_caps(self, start_cap, end_cap);
     }
 
+    pub fn set_selection_connector_routing(&mut self, routing: canvas_schema::ConnectorRouting) {
+        super::set_selection_connector_routing(self, routing);
+    }
+
     pub fn cycle_selection_connector_caps(&mut self) {
         super::cycle_selection_connector_caps(self);
     }

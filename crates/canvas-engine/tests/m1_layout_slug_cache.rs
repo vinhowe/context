@@ -731,13 +731,8 @@ fn populate_sections_and_cards(engine: &mut CanvasEngine) -> Option<Vec<NodeId>>
 }
 
 fn populate_connectors_and_ink(engine: &mut CanvasEngine, card_ids: &[NodeId]) -> Option<()> {
-    for k in 0..20_usize {
-        let (Some(a), Some(b)) = (
-            card_ids.get(k * 2).cloned(),
-            card_ids.get(k * 2 + 1).cloned(),
-        ) else {
-            break;
-        };
+    for pair in card_ids.chunks_exact(2).take(20).enumerate() {
+        let (k, [a, b]) = (pair.0, pair.1) else { break };
         engine
             .dispatch(&Command::CreateNode {
                 node: Node {
@@ -747,12 +742,13 @@ fn populate_connectors_and_ink(engine: &mut CanvasEngine, card_ids: &[NodeId]) -
                     rotation_rad: 0.0,
                     z_order: format!("c{k:03}"),
                     kind: NodeKind::Connector {
-                        start: ConnectorEndpoint::bound_fixed(a, Vec2::new(1.0, 0.5)),
-                        end: ConnectorEndpoint::bound_fixed(b, Vec2::new(0.0, 0.5)),
+                        start: ConnectorEndpoint::bound_fixed(a.clone(), Vec2::new(1.0, 0.5)),
+                        end: ConnectorEndpoint::bound_fixed(b.clone(), Vec2::new(0.0, 0.5)),
                         color: Oklch::new(0.7, 0.12, 220.0, 1.0),
                         width: 2.0,
                         start_cap: ConnectorCap::None,
                         end_cap: ConnectorCap::Arrow,
+                        routing: canvas_schema::ConnectorRouting::Elbow,
                         label: Some(format!("edge {k}")),
                     },
                     extra: BTreeMap::new(),

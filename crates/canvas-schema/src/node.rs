@@ -120,7 +120,7 @@ impl MediaSource {
     }
 }
 
-use crate::connector::{ConnectorCap, ConnectorEndpoint};
+use crate::connector::{ConnectorCap, ConnectorEndpoint, ConnectorRouting};
 use crate::text_style::CardStyle;
 
 const fn default_connector_end_cap() -> ConnectorCap {
@@ -149,7 +149,7 @@ pub enum NodeKind {
         title: String,
         fill: Oklch,
     },
-    /// `FigJam` elbow connector (`A`) routed deterministically at render, hit-test, and semantic-tree time.
+    /// `FigJam` connector (`A`) routed deterministically (elbow or straight) at render, hit-test, and semantic-tree time.
     Connector {
         start: ConnectorEndpoint,
         end: ConnectorEndpoint,
@@ -160,6 +160,8 @@ pub enum NodeKind {
         start_cap: ConnectorCap,
         #[serde(default = "default_connector_end_cap")]
         end_cap: ConnectorCap,
+        #[serde(default)]
+        routing: ConnectorRouting,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },

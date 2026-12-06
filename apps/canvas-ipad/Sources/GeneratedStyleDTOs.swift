@@ -69,4 +69,5 @@ struct CanvasConnectorStyle: Codable, Equatable, Sendable {
   let width: Float?
   let start_cap: String?
   let end_cap: String?
+  let routing: String?
 }

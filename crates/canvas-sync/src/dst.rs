@@ -149,11 +149,8 @@ impl SimPeer {
                 width: 2.5,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
-                label: if rng.range(3) == 0 {
-                    Some("edge".to_owned())
-                } else {
-                    None
-                },
+                routing: canvas_schema::ConnectorRouting::Elbow,
+                label: (rng.range(3) == 0).then(|| "edge".to_owned()),
             },
             extra: BTreeMap::new(),
         }
