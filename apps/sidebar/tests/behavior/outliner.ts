@@ -27,6 +27,8 @@ S("u: back under Linked from", k("u"));
 S("G, m: moved straight into Groceries from Blog renamed", k("G", "m"));
 S("u: back in Blog renamed and Linked from", k("u"));
 S("G, gd on it: to where it lives, Blog renamed, it selected there", k("G", "g", "d"));
+S("gr on it: jumps into Groceries with Linked from opened and it selected", k("g", "r"));
+S("gf on it in Linked from: bounces back to Blog renamed with it selected", k("g", "f"));
 S("_: back up to Groceries, where it came from", k("_"));
 
 // ---- A window of its own (popout.ts): ⌃w T pops the pane you're in out (main opens it).

@@ -99,7 +99,8 @@ export const AREAS = {
     "open.image": "gx, or double-clicking an image",
     "open.link": "clicking a link",
     "ref.insert": "[[ in an editor: a reference to an entry, found by what it says",
-    "ref.follow": "clicking a reference's chip, or gd on it while editing",
+    "ref.follow":
+      "gr on a row (opens Linked from with it selected), clicking a reference's chip, or gd on it while editing",
   },
   "The day": {
     "plan.commit": "c: the selected row on today's thread",
@@ -124,7 +125,7 @@ export const AREAS = {
     "pin.unpin": ":unpin",
     "pin.jump": "gp, or clicking a pin in the strip at the top",
     "goto.entry": "gd: to where the selected entry lives, selected there; in its own thread, into it",
-    "goto.parent": "gf: to another thread the selected entry is in, selected there",
+    "goto.parent": "gf: to another thread the selected entry is in or links to, selected there",
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
     "threads.view": 'gt, :threads, or "N in no thread": Recent, By area and No thread',

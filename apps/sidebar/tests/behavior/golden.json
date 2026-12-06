@@ -1472,11 +1472,11 @@
   "i": 118,
   "label": ":help",
   "scroll": "0,0",
-  "text": "Fresh\n2\n\no\n write\nN\n sub-thread\n\nWrite an entry…\n\nHELP\nusage: :width <px ≥ 240>\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in (with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
+  "text": "Fresh\n2\n\no\n write\nN\n sub-thread\n\nWrite an entry…\n\nHELP\nusage: :width <px ≥ 240>\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in or links to (with it selected)\ngr\nfollow a #tag or reference on this row (opens Linked from with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
   "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "609c6bf41545"
+  "dom": "c423c7374321"
  },
  {
   "i": 119,
@@ -1704,11 +1704,11 @@
   "i": 138,
   "label": "? help",
   "scroll": "0,0",
-  "text": "Fresh\n2\n\no\n write\nN\n sub-thread\n\nWrite an entry…\n\nHELP\nAlready at Today\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in (with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
+  "text": "Fresh\n2\n\no\n write\nN\n sub-thread\n\nWrite an entry…\n\nHELP\nAlready at Today\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in or links to (with it selected)\ngr\nfollow a #tag or reference on this row (opens Linked from with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
   "focus": "input \"Search keys…\"",
   "selected": [],
   "calls": [],
-  "dom": "9a17b8c9b06f"
+  "dom": "a12c23c8b580"
  },
  {
   "i": 139,
@@ -1993,13 +1993,13 @@
   "i": 162,
   "label": "help button",
   "scroll": "0,0",
-  "text": "Job apps\n2\nin\nBlog renamed\n_\nBlog renamed\n\nbridge entry\n\n2\nSub one\nLinked from\n1\ndraftedit \nJob apps\nHELP\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in (with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
+  "text": "Job apps\n2\nin\nBlog renamed\n_\nBlog renamed\n\nbridge entry\n\n2\nSub one\nLinked from\n1\ndraftedit \nJob apps\nHELP\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in or links to (with it selected)\ngr\nfollow a #tag or reference on this row (opens Linked from with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
   "focus": "input \"Search keys…\"",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "a5d79c0dfd30"
+  "dom": "ffaec17ce0bd"
  },
  {
   "i": 163,
@@ -3568,26 +3568,26 @@
   "i": 287,
   "label": "? opens with the search box",
   "scroll": "0,0",
-  "text": "Glance\n3\nNovember\nWeek of November 15\nToday, Sat Nov 21\nFresh\n\nrootless\n\ncap one\n\ndrafted section one\n\npinned\n\nrootless entry\n\nemail Sam about the framing\n\nRecipes\n\nbuy flour\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nHELP\nToday,\n-\nto go back\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in (with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
+  "text": "Glance\n3\nNovember\nWeek of November 15\nToday, Sat Nov 21\nFresh\n\nrootless\n\ncap one\n\ndrafted section one\n\npinned\n\nrootless entry\n\nemail Sam about the framing\n\nRecipes\n\nbuy flour\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nHELP\nToday,\n-\nto go back\ndocked\n?\nANYWHERE\nright\nthe sidebar, from anywhere (o to write): right ⌘, tapped twice on its own\nEsc\nback to your app from anywhere\nswitch thread (hold, tap, release)\nS\ncapture into current thread\nP\ndock to the side / float\nP\nH\nhide / bring back (right ⌘⌘ also brings it back)\nTHREADS\nSpace\n;\nfind / create thread\n6\nprevious thread\nN\nnew thread inside this one\nS\nsplit this entry off into a thread of its own, and go in\nV\na run of entries for S (j k stretch it, Esc lets go)\n-\nback (again: further back)\n_\nup to the thread you came from (or another it's in)\nF\nput this thread in another (↵ toggles)\n:e name\ngo to or create\n:rename\nrename\n:names\nwhich threads' first lines are names\nx\nin a thread, on an entry: cross it off (under “N closed” at the top); again: not\n:finish\n:letgo\nfinish for good / let go\nTODAY\nq\nleave the thread, to Today: glance, the week and the day open\n[\n]\nthe day before / after\nc\ncommit to the day (45m 15:00 what done means)\nwd\nww\nwm\nmove to the day, the week, the month (off where it was)\nC\nmake a line a to-do (x ticks it), or plain again\nr\nR\nstart the row (R: alongside); on a row under Done: keep it going\nx\na to-do: done that day / not done\nX\n:done\ndone, saying what happened (written in the thread)\ndd\nin the day: off the plan, the week or the month, not that day, skip\n:commit\n:defer\nthe same, typed\n:today\nsomething onto the day's plan in one go (Breakfast 30m)\n:due\nwhen it's due (fri, oct 20 5d), and so when it starts to ask; none: not due\nL\n:lead\nhow long before it's due you'd start (5d), whosever the date\n:open\na finished thread, open again\nl\non “N quiet threads” (By area): open it like a fold\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in or links to (with it selected)\ngr\nfollow a #tag or reference on this row (opens Linked from with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nOUTLINE\nj\nk\ngg\nG\nmove\nd\nu\nhalf page\nl\nh\nopen / fold a thread or a long entry\nza\nzR\nzM\ntoggle, open all, close all\ngo into thread / append to entry\nFILTER\n/\nthis thread and everything inside it (at Today: everything), as one log\ng/\nonly this thread's own entries (at Today: those in no thread)\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\n=word\nwords must all match, fuzzily; =word exactly\nin /: past filters; empty ↵ clears\nENTRIES\ni\na\nedit in place (start / end)\ne\nedit in normal mode\no\nO\na new row after this one (O: before), written in place; ↵ the next, ⇧↵ new line\nn\nwrite in the entry box\na level in, under the row above, or out (>> <<; writing too)\nb\nedit thread notes (at Today: the day's, week's or month's)\ns\ncapture into this thread\nf\nalso file into… (Linked from: file here)\nm\nmove to another thread (Linked from: move here)\ndd\nremove from thread\nJ\nK\nmove an entry down or up: the thread in your order (:bytime: as written)\nD\ndelete (entry, or a thread row)\nu\nr\nZ\nZ\nundo / redo\n1–5\n0\nstance / clear\nyy\ngx\ncopy text / open image\nEDITING (VIM)\n:w\nsave\nEsc\ninsert, then normal, then the outline\nj\nk\npast the edge: next / previous entry\n:q!\ndiscard\n:plain\nmarkdown as typed, or (again) live preview\n:pin 2w\npin what you're editing (saves it too)\n#1\n#5\nstance for the new entry (↵)\nwith a stance: filter the thread to the other side\n#\nfile into another thread (pick, ↵)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nT\nfind any thread to file into\nWINDOW\n:dock\n:float\n:side left|right\n:width 300\nEsc to close\nChecking machines",
   "focus": "input \"Search keys…\"",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "b94f27a0574b"
+  "dom": "5ae16545a7c5"
  },
  {
   "i": 288,
   "label": "typing narrows it: pin",
   "scroll": "0,0",
-  "text": "Glance\n3\nNovember\nWeek of November 15\nToday, Sat Nov 21\nFresh\n\nrootless\n\ncap one\n\ndrafted section one\n\npinned\n\nrootless entry\n\nemail Sam about the framing\n\nRecipes\n\nbuy flour\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nHELP\nToday,\n-\nto go back\ndocked\n?\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in (with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close\nChecking machines",
+  "text": "Glance\n3\nNovember\nWeek of November 15\nToday, Sat Nov 21\nFresh\n\nrootless\n\ncap one\n\ndrafted section one\n\npinned\n\nrootless entry\n\nemail Sam about the framing\n\nRecipes\n\nbuy flour\n\nTomorrow, Sun Nov 22\nMon Nov 23\nWrite an entry…\n\nHELP\nToday,\n-\nto go back\ndocked\n?\nPINS\nP\n:pin\npin in the thread it's shown under (at Today: overall), or renew (2w, oct 31, always)\n:unpin\nunpin\ngp\nto a pin in the strip at the top (again: the next)\ngd\nto where the selected entry lives; already there, into it\ngf\nswitch to another thread this entry is in or links to (with it selected)\ngr\nfollow a #tag or reference on this row (opens Linked from with it selected)\ng'\nevery pin, due first, then overall, then by stance (↵ goes there)\ngt\nthe threads: Recent, By area, and what's in no thread\ngL\nthe day's log: everything written that day (again, or q: back to the Plan)\ngl\nglance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)\non a glance heading: into that thread on its own\nw s\nsplit the pane you're in: the same below it\nw j\nw k\nj\nk\ninto the pane below / above (wide: ⌃w h, ⌃w l; ⌃w w: round)\nw p\nback to the pane you were in last (⌃w t, ⌃w b: the first, the last)\nw\nw\nany ⌃w command works with ⌃ still held, as in vim\nw c\nw o\nclose the pane you're in / only the one you're in\nw T\n:window\nthe pane you're in, in a window of its own\ndd\non a pin in g': unpin\nFILTER\n'\neverything emotionally relevant, #1-5 #pin (again: off)\n\"\npins only, #pin (again: off)\n#2\n#<3\n#>=4\n#1-2\nstance as filed; #pin: pinned there; any of them\nEDITING (VIM)\n:pin 2w\npin what you're editing (saves it too)\n#\"…\"\nonly threads, spaces allowed: one named like #pin or #3 too\n#pin\npin it there once sent, or overall at Today (#pin 2w, #pin always; ⌘↵ takes it as is)\nEsc to close\nChecking machines",
   "focus": "input \"Search keys…\"",
   "input": "pin",
   "selected": [
    "heading"
   ],
   "calls": [],
-  "dom": "da4e19aadd8c"
+  "dom": "add448abc86b"
  },
  {
   "i": 289,
@@ -7043,6 +7043,30 @@
  },
  {
   "i": 558,
+  "label": "gr on it: jumps into Groceries with Linked from opened and it selected",
+  "scroll": "0,229",
+  "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\nBlog renamed\n\nthe shopping list is in Groceries\n\nSelection deleted\nWrite an entry…\n\nUndid move\ndocked\n?\nChecking machines",
+  "focus": "div",
+  "selected": [
+   "lk"
+  ],
+  "calls": [],
+  "dom": "45262515158c"
+ },
+ {
+  "i": 559,
+  "label": "gf on it in Linked from: bounces back to Blog renamed with it selected",
+  "scroll": "0,355",
+  "text": "Blog renamed\n6\nin\nGroceries\n_\nPinned\ngp\n\nsteady now\n\ndue Nov 28, 2026\n\nproud of how this reads\n\ndue Dec 5, 2026\n\nkeep the reader in mind\n\ndue Dec 5, 2026\n+1 more pinned\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nSelection deleted\nWrite an entry…\n\nJob apps\nBlog renamed\nUndid move\ndocked\n?\nChecking machines",
+  "focus": "div",
+  "selected": [
+   "lk"
+  ],
+  "calls": [],
+  "dom": "4195636eb23b"
+ },
+ {
+  "i": 560,
   "label": "_: back up to Groceries, where it came from",
   "scroll": "0,180",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nUndid move\ndocked\n?\nChecking machines",
@@ -7051,10 +7075,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "10331e78bed9"
+  "dom": "f3f6e6a2834e"
  },
  {
-  "i": 559,
+  "i": 561,
   "label": "⌃w T: Groceries, in a window of its own (one pane: the sidebar keeps it)",
   "scroll": "0,180",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nUndid move\ndocked\n?\nChecking machines",
@@ -7065,10 +7089,10 @@
   "calls": [
    "popOut \"groc\""
   ],
-  "dom": "10331e78bed9"
+  "dom": "f3f6e6a2834e"
  },
  {
-  "i": 560,
+  "i": 562,
   "label": ":window at glance: glance in one",
   "scroll": "42",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7079,10 +7103,10 @@
   "calls": [
    "popOut \"\""
   ],
-  "dom": "bf541ced03d9"
+  "dom": "f8fdae9b3886"
  },
  {
-  "i": 561,
+  "i": 563,
   "label": "into Groceries; G, o: a new row after the last, being written",
   "scroll": "0,180",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\n\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7091,10 +7115,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "372698c183e4"
+  "dom": "5f33dda4a678"
  },
  {
-  "i": 562,
+  "i": 564,
   "label": "words, ↵: kept, and the next row started after it",
   "scroll": "0,198",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\n\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7105,10 +7129,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id49>\",\"text\":\"eggs\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id49>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "4c9f502818ee"
+  "dom": "67a607fde753"
  },
  {
-  "i": 563,
+  "i": 565,
   "label": "words, ⇧↵ a second line, Esc Esc: kept, two lines",
   "scroll": "0,216",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7119,10 +7143,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id50>\",\"text\":\"bread\\nthe seeded one\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id50>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "e5f4f4bb6974"
+  "dom": "2ee9049ae9a3"
  },
  {
-  "i": 564,
+  "i": 566,
   "label": "gg, O, words, Esc Esc: a row before the first, the thread in your order",
   "scroll": "0,0",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\n\nfirst of all\n\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7133,10 +7157,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id51>\",\"text\":\"first of all\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id51>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"<id51>\",\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\"]}}]"
   ],
-  "dom": "832083940cea"
+  "dom": "25aa7f7e02a2"
  },
  {
-  "i": 565,
+  "i": 567,
   "label": "u: gone again",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7147,10 +7171,10 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[]}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id51>\"}}]"
   ],
-  "dom": "9688353d8dd6"
+  "dom": "f4a6c9077db5"
  },
  {
-  "i": 566,
+  "i": 568,
   "label": "o, Esc with nothing written: straight back to outline normal mode",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n1\nSelection deleted\nWrite an entry…\n\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7159,10 +7183,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "9688353d8dd6"
+  "dom": "f4a6c9077db5"
  },
  {
-  "i": 567,
+  "i": 569,
   "label": "i on a row, ↵: kept as it was, a new row after it",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7171,10 +7195,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "5801eb6862c7"
+  "dom": "ffec6da4586e"
  },
  {
-  "i": 568,
+  "i": 570,
   "label": "q, gg, o on the month's heading: its first row",
   "scroll": "0",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\n\nthis month, first\n\nblog posts\n\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nSelection deleted\npack for the trip\nJanuary 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7185,10 +7209,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id52>\",\"text\":\"this month, first\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id52>\",\"thread\":\"<id35>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id35>\",\"order\":[\"<id52>\",\"<id36>\"]}}]"
   ],
-  "dom": "cf45e24f27c7"
+  "dom": "c62b2c471104"
  },
  {
-  "i": 569,
+  "i": 571,
   "label": "u: gone again",
   "scroll": "1426",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\n\nproud of how this reads\n\npinned\n\nsteady now\n\n3\npinned\nRecipes\ndough\nrest it an hour\npinned\n\npasta recipe\n\nboil water\n\nGroceries\n\nscreenshot\n\nbuy flour\n\nmilk\n\npinned\n\neggs\n\nRecipes\n\nscreenshot\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nBlog post\n\nRead the paper\n\nHome\n\ncall the plumber\n\nhalf a thoughbook the dentist t\n\ncall the bank\n\nTomorrow, Sun Jan 31\nMon Feb 1\nSelection deleted\npack for the trip\nMonday, February 1, 2027\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7199,10 +7223,10 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id35>\",\"order\":[]}},{\"type\":\"delete\",\"data\":{\"entry\":\"<id52>\"}}]"
   ],
-  "dom": "7e828754f206"
+  "dom": "6dd8d69ec8ee"
  },
  {
-  "i": 570,
+  "i": 572,
   "label": "into Groceries, G, o, words, Esc, k: kept, and editing the row above",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\nt\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7213,10 +7237,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id53>\",\"text\":\"butter\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "5767ab9d20fd"
+  "dom": "3634e2b9ff26"
  },
  {
-  "i": 571,
+  "i": 573,
   "label": "j: down into it again; k k: up two rows",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\nb\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7225,10 +7249,10 @@
    "<id50>"
   ],
   "calls": [],
-  "dom": "d7a9ee95c7a2"
+  "dom": "360da40327b9"
  },
  {
-  "i": 572,
+  "i": 574,
   "label": "Esc: back to moving between rows",
   "scroll": "0,245",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7237,10 +7261,10 @@
    "<id50>"
   ],
   "calls": [],
-  "dom": "50ccca4ff1ed"
+  "dom": "12e8dd501f00"
  },
  {
-  "i": 573,
+  "i": 575,
   "label": "G, o, Esc with nothing written: nothing kept, straight back to normal mode",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid new entry\ndocked\n?\nChecking machines",
@@ -7249,10 +7273,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d34e6dde69dc"
+  "dom": "7f824ba104b2"
  },
  {
-  "i": 574,
+  "i": 576,
   "label": "Tab on butter: under the row above it, its last",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7263,10 +7287,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"<id50>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id50>\",\"order\":[\"<id53>\"]}}]"
   ],
-  "dom": "9972fef4b8f4"
+  "dom": "667263570165"
  },
  {
-  "i": 575,
+  "i": 577,
   "label": "⇧Tab: out again, right after that row",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7277,10 +7301,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"<id50>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\"]}}]"
   ],
-  "dom": "8a21018e0c5f"
+  "dom": "e3c204e51e46"
  },
  {
-  "i": 576,
+  "i": 578,
   "label": ">> in, << out",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7292,10 +7316,10 @@
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"<id50>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id50>\",\"order\":[\"<id53>\"]}}]",
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id53>\",\"thread\":\"<id50>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\"]}}]"
   ],
-  "dom": "8a21018e0c5f"
+  "dom": "e3c204e51e46"
  },
  {
-  "i": 577,
+  "i": 579,
   "label": "gg, Tab on the first row: nothing above it to go under, said",
   "scroll": "0,0",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?\nChecking machines",
@@ -7304,10 +7328,10 @@
    "blog"
   ],
   "calls": [],
-  "dom": "193c956be406"
+  "dom": "ffb4d528292d"
  },
  {
-  "i": 578,
+  "i": 580,
   "label": "G, o, words, Tab: the row being written goes under the one above",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?\nChecking machines",
@@ -7316,10 +7340,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "b44e1d1fe169"
+  "dom": "8afe5fd02537"
  },
  {
-  "i": 579,
+  "i": 581,
   "label": "⇧Tab: out again, still being written; Esc Esc: kept",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?\nChecking machines",
@@ -7330,10 +7354,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id54>\",\"text\":\"salt\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "6caae43a1e30"
+  "dom": "5759cd48a19f"
  },
  {
-  "i": 580,
+  "i": 582,
   "label": "i, Tab: saved, a level in, still editing it",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNothing above it at its level to go under\ndocked\n?\nChecking machines",
@@ -7344,10 +7368,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"<id53>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id53>\",\"order\":[\"<id54>\"]}}]"
   ],
-  "dom": "d6abed487b59"
+  "dom": "f2337695e583"
  },
  {
-  "i": 581,
+  "i": 583,
   "label": "Esc Esc, u: out a level again",
   "scroll": "0,268",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nUndid in a level\ndocked\n?\nChecking machines",
@@ -7358,10 +7382,10 @@
   "calls": [
    "append [{\"type\":\"order\",\"data\":{\"thread\":\"<id53>\",\"order\":[]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id54>\",\"thread\":\"<id53>\"}}]"
   ],
-  "dom": "16c8bc6e54e9"
+  "dom": "ae8f03691bb3"
  },
  {
-  "i": 582,
+  "i": 584,
   "label": "q, Tab on Morning run: under the row above it, its fold open",
   "scroll": "42",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7372,10 +7396,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"run\",\"thread\":\"report\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"run\",\"thread\":\"dayt\"}},{\"type\":\"order\",\"data\":{\"thread\":\"report\",\"order\":[\"run\"]}}]"
   ],
-  "dom": "72e7d50c35c8"
+  "dom": "bcf100d637af"
  },
  {
-  "i": 583,
+  "i": 585,
   "label": "⇧Tab: out again, right after it",
   "scroll": "42",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\nSelection deleted\npack for the trip\nSaturday, January 30, 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7386,10 +7410,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"run\",\"thread\":\"dayt\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"run\",\"thread\":\"report\"}},{\"type\":\"order\",\"data\":{\"thread\":\"dayt\",\"order\":[\"<id24>\",\"ana\",\"report\",\"run\",\"groc\",\"blogpost\",\"paper\",\"<id33>\",\"<id34>\",\"<id38>\"]}}]"
   ],
-  "dom": "dafa34e7ff81"
+  "dom": "8966a81d93c3"
  },
  {
-  "i": 584,
+  "i": 586,
   "label": "into Groceries, G, o, words and #reci: Recipes offered",
   "scroll": "0,290",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nReceipts\nNew thread “reci”\nlink\nfile\nflour for the bread #reci\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7398,10 +7422,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "31e9961a0a95"
+  "dom": "e894b5f9cc5b"
  },
  {
-  "i": 585,
+  "i": 587,
   "label": "⇧↵: Recipes chosen to file, a chip under the row, #reci gone from its words",
   "scroll": "0,290",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nflour for the bread\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7410,10 +7434,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "9d6eda513003"
+  "dom": "302360f41b9a"
  },
  {
-  "i": 586,
+  "i": 588,
   "label": "#3 ↵: stance 3; #pin 2w ↵: a pin",
   "scroll": "0,308",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\ncheck the pantry first\n\nuntil Feb 6\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n3\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\nflour for the bread\nstance 3\npin 2w\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7422,10 +7446,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "fea2a6cd837f"
+  "dom": "edbf254252ae"
  },
  {
-  "i": 587,
+  "i": 589,
   "label": "Esc Esc: kept, in Groceries and Recipes, felt, pinned",
   "scroll": "0,353",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7436,10 +7460,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id55>\",\"text\":\"flour for the bread\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"reci\"}},{\"type\":\"feel\",\"data\":{\"entry\":\"<id55>\",\"stance\":3}},{\"type\":\"pin\",\"data\":{\"entry\":\"<id55>\",\"thread\":\"groc\",\"until\":\"2027-02-13\"}}]"
   ],
-  "dom": "50d70c760097"
+  "dom": "85a7995f37ba"
  },
  {
-  "i": 588,
+  "i": 590,
   "label": "the hub out of reach: offline in the mode line",
   "scroll": "0,353",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7448,10 +7472,10 @@
    "<id55>"
   ],
   "calls": [],
-  "dom": "7e4ecf464b14"
+  "dom": "e02c64e57d13"
  },
  {
-  "i": 589,
+  "i": 591,
   "label": "a line written meanwhile: kept here, one not confirmed",
   "scroll": "0,381",
   "text": "Groceries\n2\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7460,10 +7484,10 @@
    "<id56>"
   ],
   "calls": [],
-  "dom": "75e302e5ffb6"
+  "dom": "194873abb017"
  },
  {
-  "i": 590,
+  "i": 592,
   "label": "the hub back: it goes, and the count with it",
   "scroll": "0,381",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7474,10 +7498,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id56>\",\"text\":\"written offline\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "9f00162e0601"
+  "dom": "b5ced9f4db5f"
  },
  {
-  "i": 591,
+  "i": 593,
   "label": "O: new row above is active/selected, previous row not highlighted",
   "scroll": "0,381",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\n\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7486,10 +7510,10 @@
    "new"
   ],
   "calls": [],
-  "dom": "241c9451707f"
+  "dom": "45acafe3a527"
  },
  {
-  "i": 592,
+  "i": 594,
   "label": "Esc with nothing written: highlight returns to previous row",
   "scroll": "0,381",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7498,10 +7522,10 @@
    "<id56>"
   ],
   "calls": [],
-  "dom": "9f00162e0601"
+  "dom": "b5ced9f4db5f"
  },
  {
-  "i": 593,
+  "i": 595,
   "label": "Tab on a saved plain row below a Recipes row: joins Recipes",
   "scroll": "0,381",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n5\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAlso in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7512,10 +7536,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "d798693ebe8f"
+  "dom": "6c241e51f0b8"
  },
  {
-  "i": 594,
+  "i": 596,
   "label": "⇧Tab on that saved cross-posted row: unfiles Recipes, stays in Groceries",
   "scroll": "0,381",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n4\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7526,10 +7550,10 @@
   "calls": [
    "append [{\"type\":\"unfile\",\"data\":{\"entry\":\"<id56>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "db2eeb1b7752"
+  "dom": "172a590fb46e"
  },
  {
-  "i": 595,
+  "i": 597,
   "label": "o, #reci ⇧↵, ↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
   "scroll": "0,448",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n5\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\n\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7540,10 +7564,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id57>\",\"text\":\"yeast\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id57>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id57>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "024fd05ae615"
+  "dom": "5bd266eb5653"
  },
  {
-  "i": 596,
+  "i": 598,
   "label": "words, ↵, ↵ (empty): second row joins under one Recipes header; empty ↵ steps out to plain Groceries",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n6\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\n\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7554,10 +7578,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id58>\",\"text\":\"olive oil\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "3e19c77eb87c"
+  "dom": "26d903500ea8"
  },
  {
-  "i": 597,
+  "i": 599,
   "label": "words, Esc Esc: kept in Groceries alone",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n6\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7568,10 +7592,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id59>\",\"text\":\"napkins\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id59>\",\"thread\":\"groc\"}}]"
   ],
-  "dom": "28577d96defa"
+  "dom": "daeeb66735e2"
  },
  {
-  "i": 598,
+  "i": 600,
   "label": "k, o (inherits Recipes directly), words, Esc Esc: grouped under the same Recipes header",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7582,10 +7606,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id60>\",\"text\":\"garlic\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}}]"
   ],
-  "dom": "89043bf4bc6c"
+  "dom": "310b9e37754a"
  },
  {
-  "i": 599,
+  "i": 601,
   "label": "O on a cross-posted row inherits Recipes; ⇧Tab steps out to plain Groceries; empty ↵ exits",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nNo longer in Recipes, u to undo\ndocked\n?\nChecking machines",
@@ -7594,10 +7618,10 @@
    "<id60>"
   ],
   "calls": [],
-  "dom": "89043bf4bc6c"
+  "dom": "310b9e37754a"
  },
  {
-  "i": 600,
+  "i": 602,
   "label": "Tab on garlic under Recipes: Recipes GroupLine stays visible while garlic nests under olive oil",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n6\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7608,10 +7632,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id58>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id58>\",\"order\":[\"<id60>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "4cc74e0aebf5"
+  "dom": "f93d3391d7ab"
  },
  {
-  "i": 601,
+  "i": 603,
   "label": "⇧Tab on nested garlic: steps back out into the Recipes GroupLine",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7622,10 +7646,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id58>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "79c699e81c48"
+  "dom": "1645ac0c95ce"
  },
  {
-  "i": 602,
+  "i": 604,
   "label": "k up to Recipes GroupLine and zc: folds the entire Recipes run with its count",
   "scroll": "0,453",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n3\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7634,10 +7658,10 @@
    "group"
   ],
   "calls": [],
-  "dom": "ef4796a1717f"
+  "dom": "da15e7f4da7c"
  },
  {
-  "i": 603,
+  "i": 605,
   "label": "zo on folded Recipes GroupLine: reopens the entire Recipes run",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7646,10 +7670,10 @@
    "group"
   ],
   "calls": [],
-  "dom": "ca10bf283755"
+  "dom": "391155b59037"
  },
  {
-  "i": 604,
+  "i": 606,
   "label": "V on olive oil..garlic, Tab: batch nests both under yeast in one undo while keeping VISUAL active",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n5\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7661,10 +7685,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id57>\",\"order\":[\"<id58>\",\"<id60>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "f57354332772"
+  "dom": "297ee216bd65"
  },
  {
-  "i": 605,
+  "i": 607,
   "label": "⇧Tab in VISUAL: steps both back into Recipes; o swaps ends; Esc exits VISUAL",
   "scroll": "0,470",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7675,20 +7699,20 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"groc\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"<id57>\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id58>\",\"<id60>\",\"<id59>\"]}},{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id60>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "08b7a51a8148"
+  "dom": "a72c3067a0be"
  },
  {
-  "i": 606,
+  "i": 608,
   "label": "⌘. zooms into a bullet as the new parent",
   "scroll": "0,0",
   "text": "6\nin\nGroceries\nRecipes\n_\nyour order\n\nolive oil\n\no\n write\nN\n sub-thread\n\nSelection deleted\nWrite an entry…\n\nAX off\ndocked\n?\nChecking machines",
   "focus": "div",
   "selected": [],
   "calls": [],
-  "dom": "c5d32382bbdb"
+  "dom": "e0b2a6f59bf8"
  },
  {
-  "i": 607,
+  "i": 609,
   "label": "⌘, zooms back out to the parent thread",
   "scroll": "0,522",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7697,10 +7721,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d2d83ec06629"
+  "dom": "b59acbc46efa"
  },
  {
-  "i": 608,
+  "i": 610,
   "label": "↵ on a parent bullet enters edit mode (uniform with leaf bullets)",
   "scroll": "0,522",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n6\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7711,10 +7735,10 @@
   "calls": [
    "append [{\"type\":\"file\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"<id57>\"}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"groc\"}},{\"type\":\"order\",\"data\":{\"thread\":\"<id57>\",\"order\":[\"<id58>\"]}},{\"type\":\"unfile\",\"data\":{\"entry\":\"<id58>\",\"thread\":\"reci\"}}]"
   ],
-  "dom": "188da96b370a"
+  "dom": "4891b6ea191f"
  },
  {
-  "i": 609,
+  "i": 611,
   "label": "Esc Esc exits edit mode back to normal mode",
   "scroll": "0,522",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n6\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7723,10 +7747,10 @@
    "<id57>"
   ],
   "calls": [],
-  "dom": "b54bbf5a3c68"
+  "dom": "887fa429cf34"
  },
  {
-  "i": 610,
+  "i": 612,
   "label": "o, ⌘B, words, Esc Esc: wraps in **bold** and renders bold in the outline",
   "scroll": "0,522",
   "text": "Groceries\n6\nin\nSaturday, January 30, 2027\n_\nyour order\ntoday\nPinned\ngp\n\nmilk\n\ndue Nov 20, 2026\n\nRecipes\n\ndough\nrest it an hour\ndue Nov 28, 2026\n\nflour for the bread\n\nuntil Feb 13\n+1 more pinned\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n11\n\nNotes about the blog plus\n\nRecipes\n7\ndough\nrest it an hour\npinned\n\nmilk\n\npinned\n\neggs\n\nRecipes\n1\n\nitem 1\n\nitem 2\n\nitem 3\n\nitem 4\n\nitem 5\n\nitem 6\n\nitem 7\n\nitem 8\n\ncheck the pantry first\n\npinned\n\nbuy what check the pantry first says\n\neggs\n\nbread\nthe seeded one\n\nbutter\n\nsalt\n\nRecipes\n\nflour for the bread\n\n3\npinned\n\nwritten offline\n\nRecipes\n\nyeast\n\nolive oil\n\nimportant\n\ngarlic\n\nnapkins\n\nLinked from\n1\nSelection deleted\n\n\nafter that\nGroceries\nAX off\ndocked\n?\nChecking machines",
@@ -7737,10 +7761,10 @@
   "calls": [
    "append [{\"type\":\"create\",\"data\":{\"entry\":\"<id61>\",\"text\":\"**important**\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id61>\",\"thread\":\"groc\"}},{\"type\":\"file\",\"data\":{\"entry\":\"<id61>\",\"thread\":\"reci\"}},{\"type\":\"order\",\"data\":{\"thread\":\"groc\",\"order\":[\"blog\",\"reci\",\"e3\",\"e4\",\"e9\",\"g1\",\"g2\",\"g3\",\"g4\",\"g5\",\"g6\",\"g7\",\"g8\",\"<id31>\",\"<id39>\",\"<id49>\",\"<id50>\",\"<id53>\",\"<id54>\",\"<id55>\",\"<id56>\",\"<id57>\",\"<id61>\",\"<id60>\",\"<id59>\"]}}]"
   ],
-  "dom": "87f8d107e855"
+  "dom": "50d0a5ffe889"
  },
  {
-  "i": 611,
+  "i": 613,
   "label": "q, n, #groc/yeas: path picker finds local child Groceries / yeast",
   "scroll": "42",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\nGroceries / yeast\nNew “yeas” in Groceries\nlink\nfile\nSelection deleted\ncheck #groc/yeas\nSaturday, January 30, 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7749,10 +7773,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "d15fa296db31"
+  "dom": "9b66ea06f223"
  },
  {
-  "i": 612,
+  "i": 614,
   "label": "↵: inserts parent-qualified link chip Groceries / yeast",
   "scroll": "42",
   "text": "Glance\n6\nPinned\ngp\n\nxthe whole point of all this\n\ndue Nov 28, 2026\nJanuary\nWeek of January 24\nToday, Sat Jan 30\n\na long entry that goes on and on, well past the^ width of the sidebar, so that it wraps onto rows\n\n4\n\nLunch with Ana\n\nWrite the report\n\nMorning run\n\nGroceries\n\nPlan: one shop on Saturday.\n\noat milk\nthe pantry, first\nAsk at the front desk\nBlog renamed\n\nNotes about the blog plus\n\nJob apps\nBlog renamed\n\nbridge entry\n\n2\npinned\nSub one\n\nwaiting on Sam\n\nX First thought about the blog more\n\n4\npinned\n\nline 1 of a long entry\nline 2 of a long entry\nline 3 of a long entry\nline 4 of a long entry\nline 5 of a long entry\nline 6 of a long entry\nline 7 of a long entry\nline 8 of a long entry\nline 9 of a long entry\nline 10 of a long entry\nline 11 of a long entry\nline 12 of a long entry\nline 13 of a long entry\nline 14 of a long entry\nline 15 of a long entry\nline 16 of a long entry\nline 17 of a long entry\nline 18 of a long entry\nline 19 of a long entry\nline 20 of a long entry\nline 21 of a long entry\nline 22 of a long entry\nline 23 of a long entry\nline 24 of a long entry\nline 25 of a long entry\nline 26 of a long entry\nline 27 of a long entry\nline 28 of a long entry\nline 29 of a long entry\nline 30 of a long entry\n\n17 more lines\nl\nJob apps\n\nbridge entry\n\n2\n\nthe shopping list is in Groceries\n\nnew entry Job apps #x Newthing\n\n3\nkid\n\nframing first\n\n2\n\nkeep the reader in mind\n\npinned\nSelection deleted\ncheck Groceries / yeast \nSaturday, January 30, 2027\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7761,10 +7785,10 @@
    "heading"
   ],
   "calls": [],
-  "dom": "4b890f7280b9"
+  "dom": "0776dea00bfd"
  },
  {
-  "i": 613,
+  "i": 615,
   "label": "Esc Esc, Space groc/yeas ↵: navigates straight into Groceries / yeast",
   "scroll": "0,0",
   "text": "6\nin\nGroceries\nRecipes\n_\nyour order\n\nyeast\n\nolive oil\n\nSelection deleted\nWrite an entry…\n\nToday,\n-\nto go back\ndocked\n?\nChecking machines",
@@ -7773,6 +7797,6 @@
    "<id58>"
   ],
   "calls": [],
-  "dom": "45263fe5436b"
+  "dom": "bc47b4119c57"
  }
 ]

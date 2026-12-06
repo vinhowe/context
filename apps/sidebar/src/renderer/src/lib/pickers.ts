@@ -422,11 +422,17 @@ function upPicker(): Picker {
   };
 }
 
-/** gf (2+ other parents): pick another thread `entry` is filed in, and land with it selected. */
+/** gf / gr (2+ targets): pick a thread to jump into, landing with `entry` selected. */
 function parentPicker(entry: Id, parents: Id[]): Picker {
   const allowed = new Set(parents);
+  const fromThreads = view.threads.filter((t) => allowed.has(t.id));
+  const listed = new Set(fromThreads.map((t) => t.id));
+  const extra = parents
+    .filter((id) => !listed.has(id))
+    .map((id) => store.model.get(id))
+    .filter((e): e is Entry => !!e && e.deleted !== true);
   return {
-    items: view.threads.filter((t) => allowed.has(t.id)),
+    items: [...fromThreads, ...extra],
     prompt: copyRef("sidebar.picker.parent_prompt"),
     keepLocal: true,
     choose: (id) => into(id, entry),

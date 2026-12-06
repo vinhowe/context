@@ -17,6 +17,8 @@ const state = vi.hoisted(() => ({
   flashed: [] as { text: string; tone?: string }[],
   focused: 0,
   used: [] as string[],
+  linksFolded: true,
+  shut: [] as string[],
 }));
 
 vi.mock("svelte", () => ({
@@ -50,6 +52,7 @@ vi.mock("./view.svelte", () => ({
   },
   switchTo(id: Id) {
     state.currentId = id;
+    state.linksFolded = true;
     // Simulate Outline.svelte arriving at the tail of the new thread before selectEntry runs.
     const members = state.model.members(id);
     state.selectedEntry = members.at(-1)?.id ?? null;
@@ -60,10 +63,24 @@ vi.mock("./view.svelte", () => ({
   createAndGo: vi.fn(),
 }));
 
+vi.mock("./sections.svelte", () => ({
+  folds: {
+    set(section: string, fold: boolean) {
+      if (section === "links") state.linksFolded = fold;
+    },
+  },
+}));
+
 vi.mock("./selection.svelte", () => ({
   outline: {
     get selRow() {
       return state.selRow;
+    },
+    get shut() {
+      return state.shut;
+    },
+    set shut(v: string[]) {
+      state.shut = v;
     },
     rows: [],
     selectedKey: null,
@@ -131,7 +148,7 @@ vi.mock("./parents", () => ({
   toggleInAll: vi.fn(),
 }));
 
-import { goToOtherParent } from "./goto";
+import { goToOtherParent, goToRef, linkedTargetsOf } from "./goto";
 import { pickerFor } from "./pickers";
 
 function apply(m: Model, ...drafts: Draft[]): void {
@@ -150,7 +167,7 @@ const thread = (id: Id, title: string): Draft[] => [
 const note = (id: Id, text: string): Draft => ({ type: "create", data: { entry: id, text } });
 const file = (entry: Id, parent: Id): Draft => ({ type: "file", data: { entry, thread: parent } });
 
-function rowOf(m: Model, entryId: Id, context: Id | null): Row {
+function rowOf(m: Model, entryId: Id, context: Id | null, section: Row["section"] = null): Row {
   const entry = m.get(entryId);
   if (!entry) throw new Error(`missing entry ${entryId}`);
   return {
@@ -161,7 +178,7 @@ function rowOf(m: Model, entryId: Id, context: Id | null): Row {
     context,
     thread: false,
     expanded: false,
-    section: null,
+    section,
   };
 }
 
@@ -176,6 +193,8 @@ function reset(): Model {
   state.flashed = [];
   state.focused = 0;
   state.used = [];
+  state.linksFolded = true;
+  state.shut = [];
   return m;
 }
 
@@ -238,7 +257,7 @@ describe("gf (goToOtherParent)", () => {
 
     expect(state.currentId).toBe("tA");
     expect(state.overlay).toBeNull();
-    expect(state.flashed).toEqual([{ text: "Not cross-posted anywhere else", tone: undefined }]);
+    expect(state.flashed).toEqual([{ text: "Not filed or linked anywhere else", tone: undefined }]);
   });
 
   it("jumps directly to the single other parent with that entry selected, and gf bounces back", async () => {
@@ -332,5 +351,143 @@ describe("gf (goToOtherParent)", () => {
 
     expect(state.currentId).toBe("tA");
     expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(true);
+  });
+
+  it("jumps via #tag link into target's Linked from (unfolded) and bounces back to day origin", async () => {
+    const m = state.model;
+    apply(
+      m,
+      ...thread("tRes", "Research"),
+      { type: "create", data: { entry: "dayBuf", text: "" } },
+      { type: "buffer", data: { thread: "dayBuf", span: "day", of: "2026-11-21" } },
+      note("e1", "read paper [[tRes]]"),
+      file("e1", "dayBuf"),
+    );
+    state.currentId = "dayBuf";
+    state.selRow = rowOf(m, "e1", "dayBuf");
+
+    await goToOtherParent();
+    expect(state.currentId).toBe("tRes");
+    expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(false);
+
+    // Pressing gf again on the backlink in Linked from bounces back to the day buffer.
+    state.selRow = rowOf(m, "e1", null, "links");
+    await goToOtherParent();
+    expect(state.currentId).toBe("dayBuf");
+    expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(true);
+  });
+
+  it("combines filed parents and #tag links into Switcher without duplicates", async () => {
+    const m = state.model;
+    apply(
+      m,
+      ...thread("tA", "Alpha"),
+      ...thread("tB", "Beta"),
+      ...thread("tRes", "Research"),
+      note("e1", "note [[tB]] [[tRes]]"),
+      file("e1", "tA"),
+      file("e1", "tB"),
+    );
+    state.currentId = "tA";
+    state.selRow = rowOf(m, "e1", "tA");
+
+    await goToOtherParent();
+    expect(state.overlay).toEqual({
+      kind: "switcher",
+      purpose: "parent",
+      entry: "e1",
+      parents: ["tB", "tRes"],
+      back: "root",
+    });
+
+    if (!state.overlay) throw new Error("expected switcher overlay");
+    const picker = pickerFor(state.overlay);
+    await picker.choose("tRes");
+    expect(state.currentId).toBe("tRes");
+    expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(false);
+  });
+});
+
+describe("gr (goToRef)", () => {
+  beforeEach(() => {
+    reset();
+  });
+
+  it("deduplicates live refs and skips deleted, self, and excluded ids", () => {
+    const m = state.model;
+    apply(
+      m,
+      ...thread("tRes", "Research"),
+      ...thread("tDel", "Deleted"),
+      { type: "delete", data: { entry: "tDel" } },
+      note("leaf", "plain leaf"),
+      note("e1", "[[tRes]] [[tDel]] [[e1]] [[leaf]] [[tRes]] [[missing]]"),
+    );
+    const ids = linkedTargetsOf(m, m.get("e1")!, "tRes").map((e) => e.id);
+    expect(ids).toEqual(["leaf"]);
+  });
+
+  it("flashes when a row has no links or only links the current thread", async () => {
+    const m = state.model;
+    apply(m, ...thread("tRes", "Research"), note("e0", "plain"), note("e1", "only [[tRes]]"));
+    state.currentId = "tRes";
+    state.selRow = rowOf(m, "e0", "tRes");
+    await goToRef();
+    expect(state.flashed).toEqual([{ text: "No links on this row", tone: undefined }]);
+
+    state.flashed = [];
+    state.selRow = rowOf(m, "e1", null, "links");
+    await goToRef();
+    expect(state.flashed).toEqual([{ text: "No other links on this row", tone: undefined }]);
+  });
+
+  it("jumps directly to a single #tag ref with Linked from unfolded and source selected", async () => {
+    const m = state.model;
+    apply(m, ...thread("tA", "Alpha"), ...thread("tRes", "Research"), note("e1", "idea [[tRes]]"), file("e1", "tA"));
+    state.currentId = "tA";
+    state.selRow = rowOf(m, "e1", "tA");
+    state.shut = ["section:links/@group:tA", "tOther/@group:tB"];
+
+    await goToRef();
+    expect(state.currentId).toBe("tRes");
+    expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(false);
+    expect(state.shut).toEqual(["tOther/@group:tB"]);
+  });
+
+  it("opens Switcher for 2+ refs including non-thread entries and lands with Linked from open", async () => {
+    const m = state.model;
+    apply(
+      m,
+      ...thread("tA", "Alpha"),
+      ...thread("tRes", "Research"),
+      note("leaf", "non-thread target"),
+      note("e1", "see [[tRes]] and [[leaf]]"),
+      file("e1", "tA"),
+    );
+    state.currentId = "tA";
+    state.selRow = rowOf(m, "e1", "tA");
+
+    await goToRef();
+    expect(state.overlay).toEqual({
+      kind: "switcher",
+      purpose: "parent",
+      entry: "e1",
+      parents: ["tRes", "leaf"],
+      back: "root",
+    });
+
+    if (!state.overlay) throw new Error("expected switcher overlay");
+    const picker = pickerFor(state.overlay);
+    expect(picker.items.map((t) => t.id)).toEqual(["tRes", "leaf"]);
+
+    await picker.choose("leaf");
+    expect(state.currentId).toBe("leaf");
+    expect(state.selectedEntry).toBe("e1");
+    expect(state.linksFolded).toBe(false);
   });
 });

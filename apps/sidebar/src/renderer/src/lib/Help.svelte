@@ -77,6 +77,7 @@
         [["gp"], "sidebar.help.item.pins_jump"],
         [["gd"], "sidebar.help.item.pins_goto"],
         [["gf"], "sidebar.help.item.pins_goto_parent"],
+        [["gr"], "sidebar.help.item.pins_goto_ref"],
         [["g'"], "sidebar.help.item.pins_all"],
         [["gt"], "sidebar.help.item.pins_threads"],
         [["gL"], "sidebar.help.item.pins_log"],

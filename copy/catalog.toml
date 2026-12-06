@@ -1918,7 +1918,11 @@ template = "to where the selected entry lives; already there, into it"
 
 [entries."sidebar.help.item.pins_goto_parent"]
 status = "draft"
-template = "switch to another thread this entry is in (with it selected)"
+template = "switch to another thread this entry is in or links to (with it selected)"
+
+[entries."sidebar.help.item.pins_goto_ref"]
+status = "draft"
+template = "follow a #tag or reference on this row (opens Linked from with it selected)"
 
 [entries."sidebar.help.item.pins_jump"]
 status = "draft"
