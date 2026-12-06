@@ -288,6 +288,13 @@ pub(crate) fn widget_header_bridge_rect(
 }
 
 fn visible_unlocked_widgets_desc(engine: &CanvasEngine) -> Vec<&Node> {
+    if !engine
+        .scratch
+        .spatial_index
+        .has_widgets(&engine.sync.view_doc)
+    {
+        return Vec::new();
+    }
     let vis = WidgetHeaderVisibility::from_engine(engine);
     let mut widgets: Vec<&Node> = engine
         .sync

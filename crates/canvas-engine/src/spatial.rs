@@ -43,20 +43,8 @@ impl IndexedNode {
         }
     }
 
-    const fn is_alive(&self) -> bool {
-        (self.flags & FLAG_ALIVE) != 0
-    }
-
-    const fn is_section(&self) -> bool {
-        (self.flags & FLAG_SECTION) != 0
-    }
-
-    const fn is_widget(&self) -> bool {
-        (self.flags & FLAG_WIDGET) != 0
-    }
-
-    const fn in_always_check(&self) -> bool {
-        (self.flags & FLAG_ALWAYS_CHECK) != 0
+    const fn has_flag(&self, mask: u8) -> bool {
+        (self.flags & mask) != 0
     }
 
     fn set_flag(&mut self, mask: u8, on: bool) {
@@ -153,12 +141,12 @@ impl SpatialIndex {
         let Some(entry) = self.ordered.get_mut(rank as usize) else {
             return;
         };
-        if !entry.is_alive() {
+        if !entry.has_flag(FLAG_ALIVE) {
             return;
         }
         let old_aabb = entry.static_aabb;
-        let was_always = entry.in_always_check();
-        let was_widget = entry.is_widget();
+        let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
+        let was_widget = entry.has_flag(FLAG_WIDGET);
         entry.set_flag(FLAG_ALIVE, false);
         entry.set_flag(FLAG_ALWAYS_CHECK, false);
         self.tombstones = self.tombstones.saturating_add(1);
@@ -181,7 +169,7 @@ impl SpatialIndex {
         if let Some(&rank) = self.rank_by_id.get(&node.id) {
             return self.update_existing_rank(rank, node, (is_section, is_widget, dynamic), aabb);
         }
-        if let Some(last) = self.ordered.iter().rev().find(|e| e.is_alive())
+        if let Some(last) = self.ordered.iter().rev().find(|e| e.has_flag(FLAG_ALIVE))
             && !sort_key_gt(node, is_section, last)
         {
             return false;
@@ -189,22 +177,26 @@ impl SpatialIndex {
         let Ok(rank) = u32::try_from(self.ordered.len()) else {
             return false;
         };
-        let placed_in_grid = !dynamic && self.try_insert_into_grid(rank, aabb);
-        let in_always_check = !placed_in_grid;
+        self.register_new_rank(rank, node, aabb);
+        self.seen_gen.push(0);
+        true
+    }
+
+    fn register_new_rank(&mut self, rank: u32, node: &Node, aabb: Rect) {
+        let in_always_check =
+            is_dynamic_bounds_node(node) || !self.try_insert_into_grid(rank, aabb);
         if in_always_check {
             self.always_check.push(rank);
         }
         if matches!(node.kind, NodeKind::Media { .. }) {
             self.media_ranks.push(rank);
         }
-        if is_widget {
+        if matches!(node.kind, NodeKind::Widget { .. }) {
             self.widget_count = self.widget_count.saturating_add(1);
         }
         self.rank_by_id.insert(node.id.clone(), rank);
         self.ordered
             .push(IndexedNode::from_node(node, in_always_check, aabb));
-        self.seen_gen.push(0);
-        true
     }
 
     fn update_existing_rank(
@@ -218,20 +210,22 @@ impl SpatialIndex {
         let Some(entry) = self.ordered.get(rank as usize) else {
             return false;
         };
-        if !entry.is_alive() || entry.is_section() != is_section || entry.z_order != node.z_order {
+        if !entry.has_flag(FLAG_ALIVE)
+            || entry.has_flag(FLAG_SECTION) != is_section
+            || entry.z_order != node.z_order
+        {
             return false;
         }
         let old_aabb = entry.static_aabb;
-        let was_always = entry.in_always_check();
-        let was_widget = entry.is_widget();
+        let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
+        let was_widget = entry.has_flag(FLAG_WIDGET);
 
         if was_always {
             self.always_check.retain(|&r| r != rank);
         } else {
             self.remove_from_grid(rank, old_aabb);
         }
-        let placed_in_grid = !dynamic && self.try_insert_into_grid(rank, aabb);
-        let in_always_check = !placed_in_grid;
+        let in_always_check = dynamic || !self.try_insert_into_grid(rank, aabb);
         if in_always_check {
             self.always_check.push(rank);
         }
@@ -275,22 +269,7 @@ impl SpatialIndex {
             let Ok(rank) = u32::try_from(idx) else {
                 break;
             };
-            let aabb = static_node_aabb(node);
-            let is_widget = matches!(node.kind, NodeKind::Widget { .. });
-            let placed = !is_dynamic_bounds_node(node) && self.try_insert_into_grid(rank, aabb);
-            let in_always_check = !placed;
-            if in_always_check {
-                self.always_check.push(rank);
-            }
-            if matches!(node.kind, NodeKind::Media { .. }) {
-                self.media_ranks.push(rank);
-            }
-            if is_widget {
-                self.widget_count = self.widget_count.saturating_add(1);
-            }
-            self.rank_by_id.insert(node.id.clone(), rank);
-            self.ordered
-                .push(IndexedNode::from_node(node, in_always_check, aabb));
+            self.register_new_rank(rank, node, static_node_aabb(node));
         }
 
         self.seen_gen.resize(self.ordered.len(), 0);
@@ -331,6 +310,20 @@ impl SpatialIndex {
                 }
             }
         }
+    }
+
+    /// Query candidate ranks intersecting `area` (syncing first unless `sync_if_stale == false` and already on `doc.id`).
+    pub(crate) fn query_area_ranks(
+        &mut self,
+        doc: &BoardDoc,
+        area: Rect,
+        sync_if_stale: bool,
+        out_ranks: &mut Vec<u32>,
+    ) {
+        if sync_if_stale || self.synced_board.as_ref() != Some(&doc.id) {
+            self.sync(doc);
+        }
+        self.query_visible_ranks(area, &[], out_ranks);
     }
 
     /// Populate `out_ranks` with candidate visible node ranks in exact sorted z-order.
@@ -394,7 +387,7 @@ impl SpatialIndex {
             }
         }
         for (idx, item) in self.ordered.iter().enumerate() {
-            if !item.is_alive() {
+            if !item.has_flag(FLAG_ALIVE) {
                 continue;
             }
             let Ok(rank) = u32::try_from(idx) else {
@@ -420,7 +413,7 @@ impl SpatialIndex {
     pub(crate) fn node_id_at(&self, rank: u32) -> Option<&NodeId> {
         self.ordered
             .get(rank as usize)
-            .filter(|item| item.is_alive())
+            .filter(|item| item.has_flag(FLAG_ALIVE))
             .map(|item| &item.id)
     }
 
@@ -432,7 +425,7 @@ impl SpatialIndex {
 
 fn sort_key_gt(node: &Node, is_section: bool, prev: &IndexedNode) -> bool {
     let a_sec = usize::from(!is_section);
-    let b_sec = usize::from(!prev.is_section());
+    let b_sec = usize::from(!prev.has_flag(FLAG_SECTION));
     (a_sec, node.z_order.as_str(), node.id.0.as_str())
         > (b_sec, prev.z_order.as_str(), prev.id.0.as_str())
 }
