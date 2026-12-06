@@ -521,8 +521,7 @@ impl CanvasEngine {
         match msg {
             SyncServerMsg::PeerPresence { peers } => {
                 self.peers
-                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc));
-                true
+                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc))
             }
             SyncServerMsg::Committed {
                 server_seq,

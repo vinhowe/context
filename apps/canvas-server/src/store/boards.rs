@@ -7,7 +7,7 @@ use super::{
     is_valid_resource_id, normalize_tags, normalize_title, now_unix_ms, parse_tags_json,
     row_exists, to_i64_ms, to_u64_ms,
 };
-use canvas_schema::{BoardId, FolderId, Node};
+use canvas_schema::{BoardId, FolderId};
 use rusqlite::{OptionalExtension, Transaction, params};
 
 impl BoardStore {
@@ -176,6 +176,20 @@ impl BoardStore {
         raw.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
     }
 
+    /// Return total count of non-archived boards without loading rows or node JSON.
+    #[must_use]
+    pub fn count_active_boards(&self) -> usize {
+        let Ok(conn) = self.conn.lock() else {
+            return 0;
+        };
+        conn.query_row("SELECT COUNT(*) FROM boards WHERE archived = 0", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .ok()
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0)
+    }
+
     /// Fetch a single board's metadata summary from `SQLite`.
     ///
     /// # Errors
@@ -187,7 +201,7 @@ impl BoardStore {
         self.with_conn(|conn| {
             conn.query_row(
                 "SELECT board_id, title, parent_folder_id, tags_json, archived,
-                        server_seq, nodes_json, created_at_ms, updated_at_ms
+                        server_seq, node_count, created_at_ms, updated_at_ms
                  FROM boards WHERE board_id = ?1",
                 params![&board_id.0],
                 parse_board_summary_row,
@@ -305,7 +319,7 @@ impl BoardStore {
         let include_archived = i64::from(filter.include_archived);
         let Ok(mut stmt) = conn.prepare(
             "SELECT board_id, title, parent_folder_id, tags_json, archived,
-                    server_seq, nodes_json, created_at_ms, updated_at_ms
+                    server_seq, node_count, created_at_ms, updated_at_ms
              FROM boards
              WHERE (?1 = 1 OR archived = 0)
                AND (?2 = 0
@@ -338,7 +352,7 @@ fn get_board_summary_tx(
 ) -> Result<Option<BoardSummary>, StoreError> {
     tx.query_row(
         "SELECT board_id, title, parent_folder_id, tags_json, archived,
-                server_seq, nodes_json, created_at_ms, updated_at_ms
+                server_seq, node_count, created_at_ms, updated_at_ms
          FROM boards WHERE board_id = ?1",
         params![board_id],
         parse_board_summary_row,
@@ -379,10 +393,9 @@ fn parse_board_summary_row(r: &rusqlite::Row<'_>) -> Result<BoardSummary, rusqli
     let tags_json: String = r.get(3)?;
     let archived: i64 = r.get(4)?;
     let seq: i64 = r.get(5)?;
-    let nodes_json: String = r.get(6)?;
+    let node_count: i64 = r.get(6)?;
     let created_ms: i64 = r.get(7)?;
     let updated_ms: i64 = r.get(8)?;
-    let nodes: Vec<Node> = serde_json::from_str(&nodes_json).unwrap_or_default();
     Ok(BoardSummary {
         id,
         title,
@@ -390,7 +403,7 @@ fn parse_board_summary_row(r: &rusqlite::Row<'_>) -> Result<BoardSummary, rusqli
         tags: parse_tags_json(&tags_json),
         archived: archived != 0,
         server_seq: u64::try_from(seq).unwrap_or(0),
-        node_count: nodes.len(),
+        node_count: usize::try_from(node_count).unwrap_or(0),
         created_at_ms: to_u64_ms(created_ms),
         updated_at_ms: to_u64_ms(updated_ms),
     })

@@ -189,31 +189,31 @@ impl SocketSession {
     }
 
     async fn clear_peer_ephemeral(&self) {
-        let Some(cid) = self.client_id.as_ref() else {
-            return;
-        };
-        let cleared = {
+        if let Some(cid) = self.client_id.as_ref() {
             let mut peers = self.room.peers.lock().await;
-            peers
+            let cleared = peers
                 .get_mut(cid)
-                .is_some_and(|entry| entry.ephemeral.take().is_some())
-        };
-        if cleared {
-            self.room.broadcast_presence().await;
+                .is_some_and(|e| e.ephemeral.take().is_some());
+            let notify = cleared && peers.len() > 1;
+            drop(peers);
+            if notify {
+                self.room.broadcast_presence().await;
+            }
         }
     }
 
     async fn on_presence(&self, msg: SyncClientMsg) {
-        let Some(cid) = self.client_id.as_ref() else {
-            return;
-        };
-        {
+        if let Some(cid) = self.client_id.as_ref() {
             let mut peers = self.room.peers.lock().await;
             if let Some(entry) = peers.get_mut(cid) {
                 let _ = entry.apply_client_presence(msg, self.policy.can_write);
             }
+            let notify = peers.len() > 1;
+            drop(peers);
+            if notify {
+                self.room.broadcast_presence().await;
+            }
         }
-        self.room.broadcast_presence().await;
     }
 
     fn revoke_close_frame(&self, event: &RevokeEvent) -> Option<(u16, &'static str)> {
