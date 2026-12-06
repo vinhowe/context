@@ -128,7 +128,7 @@ impl LoroTextCrdt {
     /// Export a base64-encoded full `Loro` snapshot (or `None` when empty).
     #[must_use]
     pub fn export_snapshot_b64(&self) -> Option<String> {
-        if self.all_texts().is_empty() {
+        if self.doc.get_map(TEXTS_ROOT).is_empty() {
             return None;
         }
         let bytes = self.export_snapshot();

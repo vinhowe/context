@@ -531,6 +531,7 @@ impl CanvasEngine {
             } => {
                 let remote_peer =
                     (op_id.client != self.sync.client_id).then(|| op_id.client.clone());
+                let patch_ops = matches!(self.tool, ToolState::Erasing(_)).then(|| ops.clone());
                 let changed = self.sync.receive_server_msg(SyncServerMsg::Committed {
                     server_seq,
                     op_id,
@@ -541,7 +542,7 @@ impl CanvasEngine {
                     if let Some(cid) = remote_peer {
                         self.peers.on_peer_committed(&cid);
                     }
-                    self.reconcile_tool_after_sync(true);
+                    self.reconcile_after_committed(patch_ops.as_deref());
                 }
                 changed
             }
@@ -617,12 +618,7 @@ impl CanvasEngine {
     pub fn frame_overlay_flags(&self) -> u32 {
         let mut flags = 0_u32;
         if matches!(self.tool, ToolState::InteractingWidget { .. })
-            || self
-                .sync
-                .view_doc
-                .nodes
-                .values()
-                .any(|n| matches!(n.kind, NodeKind::Widget { .. }))
+            || self.scratch.spatial_index.has_widgets(&self.sync.view_doc)
         {
             flags |= 1;
         }

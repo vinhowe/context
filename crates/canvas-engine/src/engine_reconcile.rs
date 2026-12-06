@@ -129,6 +129,16 @@ impl CanvasEngine {
         self.reconcile_tool_after_sync(false);
     }
 
+    pub(crate) fn reconcile_after_committed(&mut self, ops: Option<&[canvas_schema::NodeOp]>) {
+        if self.sync.last_view_rebuilt() {
+            self.reconcile_tool_after_sync(true);
+        } else if let Some(applied) = ops {
+            self.reconcile_after_patch(applied);
+        } else {
+            self.reconcile_tool_after_sync(false);
+        }
+    }
+
     pub(crate) fn reconcile_tool_after_sync(&mut self, view_rebuilt: bool) {
         if view_rebuilt && let ToolState::Erasing(erase) = &mut self.tool {
             reconcile_erasing_after_sync(erase, &mut self.sync.view_doc);

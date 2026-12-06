@@ -327,7 +327,7 @@ pub struct FrameScratch {
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
     text_memo_backing: HashMap<String, String>,
-    spatial_index: SpatialIndex,
+    pub(crate) spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
     live_override_scratch: Vec<NodeId>,
 }

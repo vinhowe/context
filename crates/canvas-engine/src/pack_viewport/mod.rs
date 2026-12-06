@@ -15,13 +15,13 @@ use crate::frame::{
     pack_ink_node, pack_remote_draft, pack_wet_slice, push_rect_op, safe_linear_srgb,
     surface_oklch,
 };
+use crate::ink::InkTessCache;
 use crate::inspect::connector_label_pill_screen_size;
 use crate::pack_media::{ImageAssetDedup, MediaAssetStatus, pack_media_node};
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::select::{SelectionChromeInput, project_frame_selection_chrome};
 use crate::slug::SlugGlyphCache;
-use crate::spatial::InkTessCache;
 use crate::state::{InlineEditState, InputModality, ToolMode, ToolState};
 use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
