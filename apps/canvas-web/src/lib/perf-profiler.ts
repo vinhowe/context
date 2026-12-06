@@ -65,6 +65,7 @@ export class CanvasFrameProfiler {
   private fastCadenceHits = 0;
   private cachedBudgetMs = 16.67;
   private activeGesture: PerfGesture = "other";
+  private lastInputAtMs = 0;
   private lastLoaf: { endTsMs: number; script: string } | null = null;
   private onFrameCallback: (() => void) | null = null;
 
@@ -86,8 +87,9 @@ export class CanvasFrameProfiler {
 
   noteInput(eventTsMs: number, gesture: PerfGesture): void {
     this.activeGesture = gesture;
-    if (eventTsMs > 0 && (this.pendingInputTs === 0 || eventTsMs < this.pendingInputTs)) {
-      this.pendingInputTs = eventTsMs;
+    if (eventTsMs > 0) {
+      this.lastInputAtMs = Math.max(this.lastInputAtMs, eventTsMs);
+      if (this.pendingInputTs === 0 || eventTsMs < this.pendingInputTs) this.pendingInputTs = eventTsMs;
     }
   }
 
@@ -162,6 +164,12 @@ export class CanvasFrameProfiler {
     }
   }
 
+  private resolveHitchGesture(nowMs: number): PerfGesture {
+    if (this.activeGesture === "other") return "other";
+    if (this.lastInputAtMs > 0 && nowMs - this.lastInputAtMs > IDLE_THRESHOLD_MS) return "other";
+    return this.activeGesture;
+  }
+
   private pushHitch(sample: FrameRecordInput, gapMs: number, inputMs: number): void {
     const loaf =
       this.lastLoaf && Math.abs(sample.nowMs - this.lastLoaf.endTsMs) <= LOAF_OVERLAP_WINDOW_MS
@@ -174,7 +182,7 @@ export class CanvasFrameProfiler {
       cpuMs: Number(sample.cpuMs.toFixed(1)),
       wasmMs: Number(sample.wasmPrepMs.toFixed(1)),
       gpuMs: Number(sample.gpuRenderMs.toFixed(1)),
-      gesture: this.activeGesture,
+      gesture: this.resolveHitchGesture(sample.nowMs),
       zoom: Number((sample.zoom ?? 1).toFixed(2)),
       ...(loaf ? { loafScript: loaf } : {}),
       ...(sample.renderPhase ? { renderPhase: sample.renderPhase } : {}),
@@ -213,6 +221,8 @@ export class CanvasFrameProfiler {
     this.scheduledAtMs = 0;
     this.idleSleepMs = 0;
     this.pendingInputTs = 0;
+    this.lastInputAtMs = 0;
+    this.activeGesture = "other";
     this.fastCadenceHits = 0;
     this.cachedBudgetMs = 16.67;
     this.hitchLog.length = 0;

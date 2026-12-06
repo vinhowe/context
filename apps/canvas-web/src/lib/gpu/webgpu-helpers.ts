@@ -41,6 +41,18 @@ type BlendKind = "none" | "straight" | "premult";
 
 export type ShaderSource = string | { readonly code: string; readonly vs: string; readonly fs: string };
 
+const shaderModuleCache = new WeakMap<GpuDeviceLike, Map<string, unknown>>();
+const pipelineCache = new WeakMap<GpuDeviceLike, Map<string, GpuPipelineLike>>();
+
+function getOrCreateCache<V>(root: WeakMap<GpuDeviceLike, Map<string, V>>, device: GpuDeviceLike): Map<string, V> {
+  let map = root.get(device);
+  if (!map) {
+    map = new Map();
+    root.set(device, map);
+  }
+  return map;
+}
+
 export function createPipeline(
   device: GpuDeviceLike,
   shader: ShaderSource,
@@ -50,9 +62,19 @@ export function createPipeline(
   const code = typeof shader === "string" ? shader : shader.code;
   const vs = typeof shader === "string" ? "vs_main" : shader.vs;
   const fs = typeof shader === "string" ? "fs_main" : shader.fs;
-  const module = device.createShaderModule({ code });
+  const pipelines = getOrCreateCache(pipelineCache, device);
+  const pipeKey = `${format}\0${blend}\0${vs}\0${fs}\0${code}`;
+  const cached = pipelines.get(pipeKey);
+  if (cached) return cached;
+
+  const modules = getOrCreateCache(shaderModuleCache, device);
+  let module = modules.get(code);
+  if (!module) {
+    module = device.createShaderModule({ code });
+    modules.set(code, module);
+  }
   const blendState = blend === "straight" ? STRAIGHT_BLEND : blend === "premult" ? PREMULT_BLEND : undefined;
-  return device.createRenderPipeline({
+  const pipeline = device.createRenderPipeline({
     layout: "auto",
     vertex: { module, entryPoint: vs },
     fragment: {
@@ -62,6 +84,8 @@ export function createPipeline(
     },
     primitive: { topology: "triangle-list" },
   });
+  pipelines.set(pipeKey, pipeline);
+  return pipeline;
 }
 
 export interface ExtraUniformBinding {

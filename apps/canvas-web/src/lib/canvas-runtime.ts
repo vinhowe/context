@@ -55,6 +55,7 @@ export interface CanvasRuntimeSession {
   hoverPos: { x: number; y: number } | null;
   isDrawingInk: boolean;
   dirty: boolean;
+  viewportSize?: { width: number; height: number } | undefined;
   view: CanvasOverlaySnapshot;
   wakeLoop: () => void;
   reportEmbeddedPresence?: ((screenX: number, screenY: number) => void) | undefined;
@@ -87,7 +88,11 @@ function stepHostFrame(
   el: HTMLCanvasElement,
   frame: { dtSecs: number; isDark: boolean; frameStartMs?: number | undefined },
   session: CanvasRuntimeSession,
-  perf: { viewportSize: { width: number; height: number }; profiler: CanvasFrameProfiler },
+  perf: {
+    viewportSize: { width: number; height: number };
+    profiler: CanvasFrameProfiler;
+    cam: ReturnType<typeof createCameraProjectionScheduler>;
+  },
 ): boolean {
   const res = stepCanvasFrame({
     el,
@@ -106,6 +111,7 @@ function stepHostFrame(
     onPeers: session.setPeers,
     onOverlayChanged: session.refreshOverlayProjection,
   });
+  perf.cam.flushDragOverlay();
   session.dirty = res.dirty;
   return session.renderer !== null && (res.dirty || res.presenceActive);
 }
@@ -137,6 +143,7 @@ function createRuntimeInput(
       hooks.markDirty();
     },
     onOverlayChanged: session.refreshOverlayProjection,
+    onDragOverlayMoved: () => hooks.cam.onDragMoved(),
     onHoverChanged: () => hooks.cam.onHoverChanged(),
     onCommitUi: session.commitAndDirty,
     markDirty: hooks.markDirty,
@@ -267,10 +274,15 @@ function mountPaletteHost(session: CanvasRuntimeSession, getBoot: () => Resolved
   return () => paletteHost.registerSource(null);
 }
 
-function createHostCameraScheduler(el: HTMLCanvasElement, session: CanvasRuntimeSession) {
+function createHostCameraScheduler(
+  el: HTMLCanvasElement,
+  session: CanvasRuntimeSession,
+  getViewportSize: () => { width: number; height: number },
+) {
   return createCameraProjectionScheduler({
     getBridge: () => session.bridge,
     getCanvasEl: () => el,
+    getViewportSize,
     getView: () => session.view,
     setView: (next) => {
       session.view = next;
@@ -327,7 +339,8 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   const media = { blobCache: new BlobCache(), pdfRasterizer: new PdfRasterizer() };
   const profiler = new CanvasFrameProfiler();
   const vp = observeCanvasViewportSize(el);
-  const cam = createHostCameraScheduler(el, session);
+  session.viewportSize = vp.size;
+  const cam = createHostCameraScheduler(el, session, () => vp.size);
   let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
@@ -357,7 +370,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     onDirty: markDirty,
     onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
     onStep: (dtSecs, isDark, frameStartMs) =>
-      stepHostFrame(el, { dtSecs, isDark, frameStartMs }, session, { viewportSize: vp.size, profiler }),
+      stepHostFrame(el, { dtSecs, isDark, frameStartMs }, session, { viewportSize: vp.size, profiler, cam }),
   });
   session.wakeLoop = () => loop.schedule();
   void mgr.start(el).then((ok) => {
@@ -374,6 +387,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     mgr.destroy();
     media.pdfRasterizer.dispose();
     media.blobCache.dispose();
+    session.viewportSize = undefined;
     session.wakeLoop = () => undefined;
     session.sessionManager = null;
   };

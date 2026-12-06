@@ -25,6 +25,7 @@ export interface CanvasEditState {
 export interface CameraHudSchedulerDeps {
   getBridge: () => CanvasBridge | null;
   getCanvasEl: () => HTMLCanvasElement | undefined;
+  getViewportSize?: (() => { width: number; height: number }) | undefined;
   getView: () => CanvasOverlaySnapshot;
   setView: (next: CanvasOverlaySnapshot) => void;
   setZoomPercent: (pct: number) => void;
@@ -37,73 +38,135 @@ export interface CameraHudSchedulerDeps {
 const ZOOM_HUD_THROTTLE_MS = 80;
 const CAMERA_SETTLE_DELAY_MS = 120;
 
+function syncDragOverlaySnapshot(deps: CameraHudSchedulerDeps): void {
+  const bridge = deps.getBridge();
+  if (!bridge) return;
+  const edit = deps.getEditState();
+  let next = deps.getView();
+  const nextSel = bridge.readSelectionOverlay();
+  if (!selectionOverlayUnchanged(next.selectionOverlay, nextSel)) {
+    next = { ...next, selectionOverlay: nextSel };
+  }
+  const el = deps.getCanvasEl();
+  if (edit.isEditingAny && el) {
+    next = patchActiveEditOverlay(bridge, el, next, { ...edit, viewportSize: deps.getViewportSize?.() });
+  }
+  if (next !== deps.getView()) deps.setView(next);
+  if (edit.hasActiveWidget) deps.refreshWidgets();
+}
+
+function selectionOverlayUnchanged(
+  prev: CanvasOverlaySnapshot["selectionOverlay"],
+  next: CanvasOverlaySnapshot["selectionOverlay"],
+): boolean {
+  if (prev.hover_cursor !== next.hover_cursor) return false;
+  if (prev.selected_ids.length !== next.selected_ids.length) return false;
+  if (prev.can_group !== next.can_group || prev.can_ungroup !== next.can_ungroup) return false;
+  for (let i = 0; i < prev.selected_ids.length; i++) {
+    if (prev.selected_ids[i] !== next.selected_ids[i]) return false;
+  }
+  return true;
+}
+
+function syncCameraActiveOverlays(deps: CameraHudSchedulerDeps): void {
+  const edit = deps.getEditState();
+  if (edit.isEditingAny) {
+    const bridge = deps.getBridge();
+    const el = deps.getCanvasEl();
+    if (bridge && el) {
+      deps.setView(
+        patchActiveEditOverlay(bridge, el, deps.getView(), { ...edit, viewportSize: deps.getViewportSize?.() }),
+      );
+    }
+  }
+  if (edit.hasActiveWidget) deps.refreshWidgets();
+}
+
+function createZoomEmitter(deps: Pick<CameraHudSchedulerDeps, "getBridge" | "setZoomPercent">) {
+  let lastPct = -1;
+  let lastEmitMs = 0;
+  return {
+    flush(force: boolean): void {
+      const bridge = deps.getBridge();
+      if (!bridge) return;
+      const pct = Math.round(bridge.canvas.cameraZoom() * 100);
+      if (pct === lastPct) return;
+      const now = performance.now();
+      if (!force && now - lastEmitMs < ZOOM_HUD_THROTTLE_MS) return;
+      lastPct = pct;
+      lastEmitMs = now;
+      deps.setZoomPercent(pct);
+    },
+    sync(pct: number): void {
+      lastPct = pct;
+      lastEmitMs = performance.now();
+    },
+  };
+}
+
 /**
- * Decouples high-frequency 120Hz camera pan/zoom from Svelte DOM reconciliation & WASM JSON round-trips:
- * throttles HUD zoom percentage, skips inactive overlay serialization while moving, and flushes once on settle.
+ * Decouples high-frequency 120Hz camera pan/zoom and pointer drags from Svelte DOM reconciliation & WASM JSON
+ * round-trips: throttles HUD zoom percentage, coalesces drag overlay reads to 1/frame, and flushes once on settle.
  */
 export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
-  let lastZoomPct = -1;
-  let lastZoomEmitMs = 0;
+  const zoom = createZoomEmitter(deps);
   let settleTimer: ReturnType<typeof setTimeout> | null = null;
   let isMoving = false;
+  let dragOverlayPending = false;
 
   const setMoving = (next: boolean): void => {
     if (isMoving === next) return;
     isMoving = next;
     deps.onCameraMovingChange?.(next);
   };
-
-  const flushZoom = (force: boolean): void => {
-    const bridge = deps.getBridge();
-    if (!bridge) return;
-    const pct = Math.round(bridge.canvas.cameraZoom() * 100);
-    if (pct === lastZoomPct) return;
-    const now = performance.now();
-    if (!force && now - lastZoomEmitMs < ZOOM_HUD_THROTTLE_MS) return;
-    lastZoomPct = pct;
-    lastZoomEmitMs = now;
-    deps.setZoomPercent(pct);
-  };
-
   const clearTimer = (): void => {
-    if (settleTimer !== null) {
-      clearTimeout(settleTimer);
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
+  };
+  const scheduleSettle = (): void => {
+    clearTimer();
+    settleTimer = setTimeout(() => {
       settleTimer = null;
-    }
+      setMoving(false);
+      zoom.flush(true);
+      deps.refreshFullOverlay();
+    }, CAMERA_SETTLE_DELAY_MS);
   };
 
   return {
-    onCameraMoved(): void {
+    onCameraMoved: (): void => {
       setMoving(true);
-      flushZoom(false);
-      const edit = deps.getEditState();
-      if (edit.isEditingAny) {
-        const bridge = deps.getBridge();
-        const el = deps.getCanvasEl();
-        if (bridge && el) deps.setView(patchActiveEditOverlay(bridge, el, deps.getView(), edit));
-      }
-      if (edit.hasActiveWidget) deps.refreshWidgets();
-      clearTimer();
-      settleTimer = setTimeout(() => {
-        settleTimer = null;
-        setMoving(false);
-        flushZoom(true);
-        deps.refreshFullOverlay();
-      }, CAMERA_SETTLE_DELAY_MS);
+      zoom.flush(false);
+      syncCameraActiveOverlays(deps);
+      scheduleSettle();
     },
-    onHoverChanged(): void {
+    onDragMoved: (): void => void (dragOverlayPending = true),
+    flushDragOverlay: (): void => {
+      if (!dragOverlayPending) return;
+      dragOverlayPending = false;
+      syncDragOverlaySnapshot(deps);
+    },
+    onHoverChanged: (): void => {
       const bridge = deps.getBridge();
       if (bridge) deps.setView(patchHoverCursorOverlay(bridge, deps.getView()));
     },
-    syncZoomNow(pct: number): void {
-      lastZoomPct = pct;
-      lastZoomEmitMs = performance.now();
-    },
-    dispose(): void {
+    syncZoomNow: (pct: number): void => zoom.sync(pct),
+    dispose: (): void => {
       clearTimer();
+      dragOverlayPending = false;
       setMoving(false);
     },
   };
+}
+
+/** Resolve viewport CSS dimensions preferring a ResizeObserver-cached size over forced layout reads. */
+export function resolveViewportDims(
+  canvasEl: HTMLCanvasElement,
+  viewportSize?: { width: number; height: number },
+): { w: number; h: number } {
+  const w = viewportSize && viewportSize.width > 0 ? viewportSize.width : canvasEl.clientWidth;
+  const h = viewportSize && viewportSize.height > 0 ? viewportSize.height : canvasEl.clientHeight;
+  return { w, h };
 }
 
 /** Observe a canvas element's CSS dimensions without triggering layout reads in the RAF render loop. */
@@ -156,15 +219,20 @@ function patchActiveEditOverlay(
   bridge: CanvasBridge,
   canvasEl: HTMLCanvasElement,
   cur: CanvasOverlaySnapshot,
-  active: { editingSectionId: string | null; editingConnectorId: string | null },
+  active: {
+    editingSectionId: string | null;
+    editingConnectorId: string | null;
+    viewportSize?: { width: number; height: number } | undefined;
+  },
 ): CanvasOverlaySnapshot {
   let next = cur;
+  const { w, h } = resolveViewportDims(canvasEl, active.viewportSize);
   if (cur.editSession !== null) next = { ...next, editSession: bridge.readActiveEditSession() };
   if (active.editingSectionId !== null) {
-    next = { ...next, visibleSections: bridge.readVisibleSections(canvasEl.clientWidth, canvasEl.clientHeight) };
+    next = { ...next, visibleSections: bridge.readVisibleSections(w, h) };
   }
   if (active.editingConnectorId !== null) {
-    next = { ...next, visibleConnectors: bridge.readVisibleConnectors(canvasEl.clientWidth, canvasEl.clientHeight) };
+    next = { ...next, visibleConnectors: bridge.readVisibleConnectors(w, h) };
   }
   return next;
 }
@@ -202,6 +270,7 @@ function attachInputLatencyListeners(
   };
   const onWheel = (e: WheelEvent): void => profiler.noteInput(e.timeStamp, "pan_zoom");
   el.addEventListener("wheel", onWheel, { passive: true, signal });
+  el.addEventListener("gesturechange", (e) => profiler.noteInput(e.timeStamp, "pan_zoom"), { passive: true, signal });
   el.addEventListener("pointerdown", (e) => profiler.noteInput(e.timeStamp, pointerGesture(e.buttons || 1)), {
     passive: true,
     signal,
