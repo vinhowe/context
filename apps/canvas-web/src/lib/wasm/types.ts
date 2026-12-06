@@ -27,6 +27,7 @@ import type {
   VisibleConnector,
   VisibleSection,
 } from "./generated-dtos.ts";
+import type { TextVerticalAlign } from "./generated-style-dtos.ts";
 
 export type {
   ActionDescriptor,
@@ -53,6 +54,7 @@ export type {
   TextFont,
   TextSizing,
   TextStyleView,
+  TextVerticalAlign,
   ToolPrefsSnapshot,
   VisibleConnector,
   VisibleSection,

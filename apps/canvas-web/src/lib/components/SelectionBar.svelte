@@ -111,8 +111,11 @@
     {#if p.textStyle}
       <SelectionTextControls
         textStyle={p.textStyle}
+        verticalAlign={p.cardStyle?.vertical_align}
+        showVerticalAlign={Boolean(p.cardStyle)}
         onSetFont={p.styleActions.setFont}
         onSetAlign={p.styleActions.setAlign}
+        onSetVerticalAlign={p.styleActions.setVerticalAlign}
         onSetTextSizing={p.styleActions.setTextSizing}
         onSetTextSize={p.styleActions.setTextSize}
         onAdjustSize={p.styleActions.adjustSize}

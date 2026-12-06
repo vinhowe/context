@@ -252,6 +252,9 @@ pub(crate) enum ClientCall {
     SetSelectionAlign {
         align: EnumOrFallback<TextAlign>,
     },
+    SetSelectionVerticalAlign {
+        vertical_align: EnumOrFallback<canvas_schema::TextVerticalAlign>,
+    },
     SetSelectedTextSizing {
         sizing: EnumOrFallback<TextSizing>,
     },

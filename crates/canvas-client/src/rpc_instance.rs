@@ -240,6 +240,9 @@ impl CanvasClientCore {
         match req {
             C::SetSelectionFont { font } => void!(e.set_selection_font(font.into_or_default())),
             C::SetSelectionAlign { align } => void!(e.set_selection_align(align.into_or_default())),
+            C::SetSelectionVerticalAlign { vertical_align } => {
+                void!(e.set_selection_vertical_align(vertical_align.into_or_default()))
+            }
             C::SetSelectedTextSizing { sizing } => {
                 void!(if let EnumOrFallback::Known(s) = sizing {
                     e.set_selected_text_sizing(s);

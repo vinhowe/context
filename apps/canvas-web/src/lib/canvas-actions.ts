@@ -17,6 +17,7 @@ import {
   type TextFont,
   type TextSizing,
   type TextSpliceInput,
+  type TextVerticalAlign,
   type ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
 
@@ -184,6 +185,7 @@ export interface PrefsActions {
 export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
+  setVerticalAlign: (verticalAlign: TextVerticalAlign) => void;
   setTextSizing: (sizing: TextSizing) => void;
   setTextSize: (sizePx: number) => void;
   adjustSize: (deltaPx: number) => void;
@@ -230,6 +232,8 @@ export function createSelectionStyleActions(
   return {
     setFont: (font) => mutate((c) => canvasCallVoid(c, "set_selection_font", { font })),
     setAlign: (align) => mutate((c) => canvasCallVoid(c, "set_selection_align", { align })),
+    setVerticalAlign: (verticalAlign) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_vertical_align", { vertical_align: verticalAlign })),
     setTextSizing: (sizing) => mutate((c) => canvasCallVoid(c, "set_selected_text_sizing", { sizing })),
     setTextSize: (sizePx) => mutate((c) => canvasCallVoid(c, "set_selected_text_size", { size_px: sizePx })),
     adjustSize: (deltaPx) => mutate((c) => canvasCallVoid(c, "adjust_selection_font_size", { delta_px: deltaPx })),

@@ -47,6 +47,7 @@ struct CanvasCardStyle: Codable, Equatable, Sendable {
 struct CanvasCardSurfaceStyle: Codable, Equatable, Sendable {
   let fill: OklchColor?
   let shape: String?
+  let vertical_align: String?
   let stroke_color: OklchColor?
   let stroke_width: Float?
 }

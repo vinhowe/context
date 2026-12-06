@@ -11,7 +11,7 @@ export type TextSizing = "auto_height" | "auto_width" | "fixed";
 
 export type TextAlign = "left" | "center" | "right";
 
-type TextVerticalAlign = "top" | "middle" | "bottom";
+export type TextVerticalAlign = "top" | "middle" | "bottom";
 
 export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
 
@@ -41,6 +41,7 @@ export interface CardStyle {
 export interface CardStyleView {
   fill: OklchColor | null;
   shape: CardShape | null;
+  vertical_align: TextVerticalAlign | null;
   stroke_color: OklchColor | null;
   stroke_width: number | null;
 }

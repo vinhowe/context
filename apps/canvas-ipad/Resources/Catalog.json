@@ -891,6 +891,22 @@
     "status": "draft",
     "template": "Rectangle"
   },
+  "card_style.valign_bottom": {
+    "status": "draft",
+    "template": "Align bottom"
+  },
+  "card_style.valign_group": {
+    "status": "draft",
+    "template": "Vertical alignment"
+  },
+  "card_style.valign_middle": {
+    "status": "draft",
+    "template": "Align middle"
+  },
+  "card_style.valign_top": {
+    "status": "draft",
+    "template": "Align top"
+  },
   "clipboard.copy": {
     "status": "draft",
     "template": "Copy"

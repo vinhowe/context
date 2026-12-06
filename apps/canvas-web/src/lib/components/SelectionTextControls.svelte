@@ -2,15 +2,18 @@
   import { copyText, getCopyStore } from "@context/dev-review";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import SelectionTextSizeControl from "#lib/components/SelectionTextSizeControl.svelte";
-  import { Button, Icon, Separator } from "@context/ui";
+  import { Button, Icon, type IconName, Separator } from "@context/ui";
   import { fontClassForVoice } from "#lib/live-preview-theme";
   import { capCenteredBaselinePx, getStyleSchema, TEXT_SIZING_OPTIONS } from "#lib/selection-style";
-  import type { TextAlign, TextFont, TextSizing, TextStyleView } from "#lib/wasm/bridge";
+  import type { TextAlign, TextFont, TextSizing, TextStyleView, TextVerticalAlign } from "#lib/wasm/bridge";
 
   interface Props {
     textStyle: TextStyleView;
+    verticalAlign?: TextVerticalAlign | null | undefined;
+    showVerticalAlign?: boolean;
     onSetFont: (font: TextFont) => void;
     onSetAlign: (align: TextAlign) => void;
+    onSetVerticalAlign?: (verticalAlign: TextVerticalAlign) => void;
     onSetTextSizing: (sizing: TextSizing) => void;
     onSetTextSize: (sizePx: number) => void;
     onAdjustSize: (deltaPx: number) => void;
@@ -20,6 +23,12 @@
   const copyStore = getCopyStore();
   const styleSchema = $derived(getStyleSchema());
   const voicePillBaselinePx = $derived(capCenteredBaselinePx(28, 12, styleSchema));
+  const valignGroupLabel = $derived(copyText(copyStore, "card_style.valign_group").text);
+  const verticalAlignOptions: { id: TextVerticalAlign; copyId: string; icon: IconName }[] = [
+    { id: "top", copyId: "card_style.valign_top", icon: "align-top" },
+    { id: "middle", copyId: "card_style.valign_middle", icon: "align-center-v" },
+    { id: "bottom", copyId: "card_style.valign_bottom", icon: "align-bottom" },
+  ];
 </script>
 
 {#each styleSchema.voices as f (f.id)}
@@ -83,6 +92,33 @@
     <Icon name="text-align-right" class="size-3.5" />
   </Button>
 </CanvasTooltip>
+
+{#if p.showVerticalAlign && p.onSetVerticalAlign}
+  <Separator />
+  <div
+    class="inline-flex shrink-0 items-center gap-0.5"
+    role="group"
+    aria-label={valignGroupLabel}
+    data-card-valign-group
+  >
+    {#each verticalAlignOptions as opt (opt.id)}
+      {@const active = p.verticalAlign === opt.id}
+      {@const label = copyText(copyStore, opt.copyId).text}
+      <CanvasTooltip copyId={opt.copyId} side="top">
+        <Button
+          data-card-valign={opt.id}
+          variant={active ? "default" : "ghost"}
+          aria-pressed={active}
+          aria-label={label}
+          class="px-1.5"
+          onclick={() => p.onSetVerticalAlign?.(opt.id)}
+        >
+          <Icon name={opt.icon} class="size-3.5" />
+        </Button>
+      </CanvasTooltip>
+    {/each}
+  </div>
+{/if}
 
 <Separator />
 

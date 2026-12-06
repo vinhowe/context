@@ -8,7 +8,7 @@
         { "name": "CardShape", "tsExport": true, "swift": false, "cases": ["rect", "ellipse", "diamond"] },
         { "name": "TextSizing", "tsExport": true, "swift": false, "cases": ["auto_height", "auto_width", "fixed"] },
         { "name": "TextAlign", "tsExport": true, "swift": false, "cases": ["left", "center", "right"] },
-        { "name": "TextVerticalAlign", "tsExport": false, "swift": false, "cases": ["top", "middle", "bottom"] },
+        { "name": "TextVerticalAlign", "tsExport": true, "swift": false, "cases": ["top", "middle", "bottom"] },
         { "name": "TextFont", "tsExport": true, "swift": false, "cases": ["serif", "sans", "rounded", "sketch", "mono"] },
         { "name": "ConnectorCap", "tsExport": true, "swift": false, "cases": ["none", "arrow"] },
         { "name": "ConnectorRouting", "tsExport": true, "swift": false, "cases": ["elbow", "straight"] },
@@ -45,6 +45,7 @@
           "fields": [
             { "name": "fill", "ty": "OklchColor", "nullable": true },
             { "name": "shape", "tsTy": "CardShape", "swiftTy": "String", "nullable": true },
+            { "name": "vertical_align", "tsTy": "TextVerticalAlign", "swiftTy": "String", "nullable": true },
             { "name": "stroke_color", "ty": "OklchColor", "nullable": true },
             { "name": "stroke_width", "ty": "f32", "nullable": true }
           ]

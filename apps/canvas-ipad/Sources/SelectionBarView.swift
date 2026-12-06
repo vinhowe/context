@@ -26,6 +26,7 @@ struct SelectionBarView: View {
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
+  var onSetVerticalAlign: (String) -> Void = { _ in }
   let onSetTextSizing: (String) -> Void
   let onSetTextSize: (Double) -> Void
   let onAdjustSize: (Double) -> Void
@@ -156,6 +157,12 @@ struct SelectionBarView: View {
       icon: .textAlignRight, active: style.align == "right", selectable: true,
       label: "Align right", identifier: "selection-align-right", tooltipId: "selection.align.right"
     ) { onSetAlign("right") }
+    if let cardStyle {
+      Divider().frame(height: 18)
+      barIconButton(icon: .alignTop, active: cardStyle.vertical_align == "top", selectable: true, label: "Align top", identifier: "selection-valign-top", tooltipId: "selection.valign.top") { onSetVerticalAlign("top") }
+      barIconButton(icon: .alignCenterV, active: cardStyle.vertical_align == "middle", selectable: true, label: "Align middle", identifier: "selection-valign-middle", tooltipId: "selection.valign.middle") { onSetVerticalAlign("middle") }
+      barIconButton(icon: .alignBottom, active: cardStyle.vertical_align == "bottom", selectable: true, label: "Align bottom", identifier: "selection-valign-bottom", tooltipId: "selection.valign.bottom") { onSetVerticalAlign("bottom") }
+    }
 
     Divider().frame(height: 18)
 

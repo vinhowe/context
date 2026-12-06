@@ -184,6 +184,10 @@ extension CanvasEngineBridge {
     mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_align", ["align": align]) }
   }
 
+  func setSelectionVerticalAlign(_ align: String) {
+    mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_vertical_align", ["vertical_align": align]) }
+  }
+
   func setSelectedTextSizing(_ sizing: String) {
     mutateSelection(refreshEdit: true) { $0.callVoid("set_selected_text_sizing", ["sizing": sizing]) }
   }

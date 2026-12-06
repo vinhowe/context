@@ -70,6 +70,7 @@ export type {
   TextSizing,
   TextSpliceInput,
   TextStyleView,
+  TextVerticalAlign,
   ToolPrefsSnapshot,
   VisibleConnector,
   VisibleSection,

@@ -251,6 +251,62 @@ fn selection_card_style_projects_and_mutates_with_undo() {
 }
 
 #[test]
+fn selection_vertical_align_projects_mutates_and_undoes() {
+    use canvas_schema::TextVerticalAlign;
+    let mut engine = CanvasEngine::new(BoardId("b-valign-sel".to_owned()));
+    engine
+        .dispatch(&Command::CreateNode {
+            node: make_card(
+                "c1",
+                Rect::new(0.0, 0.0, 200.0, 140.0),
+                CARD_FILL_DEFAULT,
+                CardStyle::card(),
+            ),
+            agent_turn: None,
+        })
+        .expect("c1");
+
+    click_select(&mut engine, Vec2::new(100.0, 70.0));
+    assert_eq!(
+        engine
+            .selection_overlay()
+            .active_card_style
+            .expect("initial")
+            .vertical_align,
+        PropertyState::Same(TextVerticalAlign::Top)
+    );
+
+    engine.set_selection_vertical_align(TextVerticalAlign::Middle);
+    assert_eq!(
+        engine
+            .selection_overlay()
+            .active_card_style
+            .expect("middle")
+            .vertical_align,
+        PropertyState::Same(TextVerticalAlign::Middle)
+    );
+
+    engine.set_selection_vertical_align(TextVerticalAlign::Bottom);
+    assert_eq!(
+        engine
+            .selection_overlay()
+            .active_card_style
+            .expect("bottom")
+            .vertical_align,
+        PropertyState::Same(TextVerticalAlign::Bottom)
+    );
+    assert!(engine.undo());
+    assert_eq!(
+        engine
+            .selection_overlay()
+            .active_card_style
+            .expect("undone")
+            .vertical_align,
+        PropertyState::Same(TextVerticalAlign::Middle)
+    );
+}
+
+#[test]
 fn edit_session_carries_theme_resolved_fill_for_colored_card() {
     let mut engine = CanvasEngine::new(BoardId("b-edit-fill".to_owned()));
     let coral = CARD_FILL_PRESETS

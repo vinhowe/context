@@ -406,6 +406,7 @@ struct CanvasChromeOverlay: View {
       colors: bridge.colors,
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
+      onSetVerticalAlign: { bridge.setSelectionVerticalAlign($0) },
       onSetTextSizing: { bridge.setSelectedTextSizing($0) },
       onSetTextSize: { bridge.setSelectedTextSize($0) },
       onAdjustSize: { bridge.adjustSelectionFontSize($0) },

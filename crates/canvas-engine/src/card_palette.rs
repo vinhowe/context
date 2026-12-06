@@ -212,6 +212,7 @@ pub fn card_shape_contains_local(shape: CardShape, bounds: Rect, local: Vec2, pa
 pub struct CardStyleView {
     pub fill: PropertyState<Oklch>,
     pub shape: PropertyState<CardShape>,
+    pub vertical_align: PropertyState<canvas_schema::TextVerticalAlign>,
     pub stroke_color: PropertyState<Oklch>,
     pub stroke_width: PropertyState<f32>,
 }
@@ -225,6 +226,7 @@ pub fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyleView> {
     }
     let mut fill: Option<PropertyState<Oklch>> = None;
     let mut shape: Option<PropertyState<CardShape>> = None;
+    let mut vertical_align: Option<PropertyState<canvas_schema::TextVerticalAlign>> = None;
     let mut stroke_color: Option<PropertyState<Oklch>> = None;
     let mut stroke_width: Option<PropertyState<f32>> = None;
 
@@ -245,6 +247,7 @@ pub fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyleView> {
         }
         fold_prop(&mut fill, *node_fill, oklch_eq);
         fold_prop(&mut shape, style.shape, |a, b| a == b);
+        fold_prop(&mut vertical_align, style.vertical_align, |a, b| a == b);
         let (sc, sw) = style
             .stroke
             .map_or((NO_STROKE_COLOR, 0.0), |st| (st.color, st.width));
@@ -255,6 +258,7 @@ pub fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyleView> {
     Some(CardStyleView {
         fill: fill?,
         shape: shape?,
+        vertical_align: vertical_align?,
         stroke_color: stroke_color?,
         stroke_width: stroke_width?,
     })
@@ -308,6 +312,18 @@ pub fn set_selection_card_shape(engine: &mut CanvasEngine, shape: CardShape) {
     });
 }
 
+/// Set vertical text alignment (`Top`, `Middle`, `Bottom`) across all selected framed `Card` nodes.
+pub fn set_selection_vertical_align(
+    engine: &mut CanvasEngine,
+    vertical_align: canvas_schema::TextVerticalAlign,
+) {
+    mutate_selected_card_style(engine, |style| {
+        if style.chrome == CardChrome::Card {
+            style.vertical_align = vertical_align;
+        }
+    });
+}
+
 /// Set or clear explicit outline stroke across all selected framed `Card` nodes.
 /// Passing `color.a <= 0.01` or `width <= 0.0` clears `style.stroke` back to `None`.
 pub fn set_selection_card_stroke(engine: &mut CanvasEngine, color: Oklch, width: f32) {
@@ -336,6 +352,14 @@ impl CanvasEngine {
     /// Set geometric shape (`Rect`, `Ellipse`, `Diamond`) across selected framed `Card` nodes.
     pub fn set_selection_card_shape(&mut self, shape: CardShape) {
         set_selection_card_shape(self, shape);
+    }
+
+    /// Set vertical text alignment (`Top`, `Middle`, `Bottom`) across selected framed `Card` nodes.
+    pub fn set_selection_vertical_align(
+        &mut self,
+        vertical_align: canvas_schema::TextVerticalAlign,
+    ) {
+        set_selection_vertical_align(self, vertical_align);
     }
 
     /// Set or clear explicit outline stroke across selected framed `Card` nodes.

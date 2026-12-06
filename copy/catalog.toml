@@ -4082,3 +4082,19 @@ template = "Remove outline"
 [entries."card_style.outline_color"]
 status = "draft"
 template = "Outline color"
+
+[entries."card_style.valign_top"]
+status = "draft"
+template = "Align top"
+
+[entries."card_style.valign_middle"]
+status = "draft"
+template = "Align middle"
+
+[entries."card_style.valign_bottom"]
+status = "draft"
+template = "Align bottom"
+
+[entries."card_style.valign_group"]
+status = "draft"
+template = "Vertical alignment"
