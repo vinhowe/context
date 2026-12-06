@@ -162,46 +162,6 @@ function simplifyPolyline(pts: Point2D[], minStep = 0.35): Point2D[] {
   return out;
 }
 
-function pushCornerPoint(prev: Point2D, cur: Point2D, next: Point2D, out: Point2D[]): void {
-  const ux = cur.x - prev.x;
-  const uy = cur.y - prev.y;
-  const vx = next.x - cur.x;
-  const vy = next.y - cur.y;
-  const lu = Math.hypot(ux, uy);
-  const lv = Math.hypot(vx, vy);
-  const cosTurn = lu > 1e-4 && lv > 1e-4 ? (ux * vx + uy * vy) / (lu * lv) : 1;
-  if (cosTurn >= 0.42) {
-    out.push(cur);
-    return;
-  }
-  if (lu > 3) {
-    const d = Math.min(1.5, lu * 0.25);
-    out.push({ x: cur.x - (ux / lu) * d, y: cur.y - (uy / lu) * d });
-  }
-  out.push(cur);
-  if (lv > 3) {
-    const d = Math.min(1.5, lv * 0.25);
-    out.push({ x: cur.x + (vx / lv) * d, y: cur.y + (vy / lv) * d });
-  }
-}
-
-/** Add tight guard points near sharp polyline corners so quadratic midpoint splines don't shave peaks. */
-function preserveSharpCorners(pts: Point2D[]): Point2D[] {
-  if (pts.length <= 2) return pts;
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  if (!first || !last) return pts;
-  const out: Point2D[] = [first];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const prev = pts[i - 1];
-    const cur = pts[i];
-    const next = pts[i + 1];
-    if (prev && cur && next) pushCornerPoint(prev, cur, next, out);
-  }
-  out.push(last);
-  return out;
-}
-
 /** Convert FigJam `vectorPaths` positioned inside `box` into world-space `InkStroke` polylines. */
 export function vectorPathsToInkPolylines(paths: FigJamVectorPath[], box: VectorBox): Point2D[][] {
   const cos = Math.cos(box.rotationRad);
@@ -215,7 +175,7 @@ export function vectorPathsToInkPolylines(paths: FigJamVectorPath[], box: Vector
   const out: Point2D[][] = [];
   for (const vp of paths) {
     for (const raw of parseSvgPathToPolylines(vp.data)) {
-      const simplified = preserveSharpCorners(simplifyPolyline(raw));
+      const simplified = simplifyPolyline(raw);
       if (simplified.length === 0) continue;
       out.push(
         simplified.map((p) => {

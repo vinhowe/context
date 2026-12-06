@@ -230,7 +230,14 @@ void describe("convertFigJamDump", () => {
 
     const corner = findNode(res.nodes, "fj_v2");
     const cornerPts = corner.kind.points as { dx: number; dy: number }[];
-    assert.ok(cornerPts.length >= 5, "sharp 90-deg corner should insert guard samples around vertex");
+    assert.deepEqual(
+      cornerPts.map((p) => [p.dx, p.dy]),
+      [
+        [0, 0],
+        [20, 0],
+        [0, 30],
+      ],
+    );
     const endX = cornerPts.reduce((acc, p) => acc + p.dx, (corner.kind.origin as { x: number }).x);
     const endY = cornerPts.reduce((acc, p) => acc + p.dy, (corner.kind.origin as { y: number }).y);
     assert.ok(Math.abs(endX - 70) < 1e-4 && Math.abs(endY - 40) < 1e-4);

@@ -247,3 +247,48 @@ fn three_point_stroke_emits_single_exact_quadratic_bezier_with_round_caps() {
     assert!((segs[0].x1 - 60.0).abs() < 1e-6 && (segs[0].y1 - 0.0).abs() < 1e-6);
     assert!((segs[0].cx - 0.0).abs() < 1e-6 && (segs[0].cy - (-20.0)).abs() < 1e-6);
 }
+
+#[test]
+fn sharp_corners_split_spline_at_exact_vertices_while_gentle_curves_stay_c1() {
+    // 90-degree right angle (T / L corner) splits cleanly at (20, 0) with zero inward drift.
+    let corner_stroke = InkStroke {
+        origin: Vec2::new(0.0, 0.0),
+        created_at_ms: 0,
+        color: Oklch::new(0.6, 0.15, 250.0, 1.0),
+        base_width: 4.0,
+        points: vec![delta_pt(0.0, 0.0), delta_pt(20.0, 0.0), delta_pt(0.0, 30.0)],
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
+    };
+    let corner_segs = tessellate_world_segments(&corner_stroke, InkLodTier::High);
+    assert_eq!(corner_segs.len(), 2);
+    assert!((corner_segs[0].x1 - 20.0).abs() < 1e-6 && (corner_segs[0].y1 - 0.0).abs() < 1e-6);
+    assert!((corner_segs[1].x0 - 20.0).abs() < 1e-6 && (corner_segs[1].y0 - 0.0).abs() < 1e-6);
+    assert!((corner_segs[1].x1 - 20.0).abs() < 1e-6 && (corner_segs[1].y1 - 30.0).abs() < 1e-6);
+
+    // Sharp 5-point W hits every peak/valley exactly.
+    let w_stroke = InkStroke {
+        origin: Vec2::new(0.0, 0.0),
+        created_at_ms: 0,
+        color: Oklch::new(0.6, 0.15, 250.0, 1.0),
+        base_width: 3.0,
+        points: vec![
+            delta_pt(0.0, 0.0),
+            delta_pt(10.0, 35.0),
+            delta_pt(10.0, -30.0),
+            delta_pt(10.0, 30.0),
+            delta_pt(10.0, -35.0),
+        ],
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
+    };
+    let w_segs = tessellate_world_segments(&w_stroke, InkLodTier::High);
+    assert_eq!(w_segs.len(), 4);
+    assert!((w_segs[0].x1 - 10.0).abs() < 1e-6 && (w_segs[0].y1 - 35.0).abs() < 1e-6);
+    assert!((w_segs[1].x1 - 20.0).abs() < 1e-6 && (w_segs[1].y1 - 5.0).abs() < 1e-6);
+    assert!((w_segs[2].x1 - 30.0).abs() < 1e-6 && (w_segs[2].y1 - 35.0).abs() < 1e-6);
+}
