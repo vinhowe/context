@@ -147,7 +147,19 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         wgsl_source: include_str!("../wgsl/ink_atlas.wgsl"),
         ts_const_name: "INK_ATLAS_WGSL",
         ts_bundle: TsBundle::Overlay,
-        metal: None,
+        metal: Some(MetalTarget {
+            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkAtlasShader.metal",
+            entry_points: &[
+                EntryPointBindings {
+                    entry_point: "ink_atlas_vs",
+                    bindings: &[buf(0, 0, 0), buf(0, 1, 1), buf(0, 2, 2)],
+                },
+                EntryPointBindings {
+                    entry_point: "ink_atlas_fs",
+                    bindings: &[],
+                },
+            ],
+        }),
     },
     ShaderSpec {
         name: "reticle",

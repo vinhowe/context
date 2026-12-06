@@ -99,6 +99,22 @@ struct CompositeEntry {
     self.viewport = viewport
     self.opacity = opacity
   }
+
+  init(
+    minPt: SIMD2<Float>,
+    maxPt: SIMD2<Float>,
+    uvMin: SIMD2<Float>,
+    uvMax: SIMD2<Float>,
+    viewport: SIMD2<Float>,
+    opacity: Float
+  ) {
+    self.minPt = minPt
+    self.maxPt = maxPt
+    self.uvMin = uvMin
+    self.uvMax = uvMax
+    self.viewport = viewport
+    self.opacity = opacity
+  }
 }
 
 enum CanvasMetalBlendMode {
@@ -118,6 +134,7 @@ struct MetalCanvasPipelines {
   let grid: MTLRenderPipelineState
   let rect: MTLRenderPipelineState
   let ink: MTLRenderPipelineState
+  let inkAtlas: MTLRenderPipelineState
   let reticle: MTLRenderPipelineState
   let composite: MTLRenderPipelineState
   let compositeSampler: MTLSamplerState
@@ -141,6 +158,10 @@ struct MetalCanvasPipelines {
       )
       ink = try Self.makePipeline(
         device: device, library: library, vs: "ink_vs", fs: "ink_fs",
+        format: pixelFormat, blend: .straightAlpha
+      )
+      inkAtlas = try Self.makePipeline(
+        device: device, library: library, vs: "ink_atlas_vs", fs: "ink_atlas_fs",
         format: pixelFormat, blend: .straightAlpha
       )
       reticle = try Self.makePipeline(
