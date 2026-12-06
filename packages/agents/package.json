@@ -20,7 +20,8 @@
     "build": "vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",
     "test": "vitest run --since-last-run",
-    "test:all": "vitest run"
+    "test:all": "vitest run",
+    "test:smoke": "T3_SMOKE=1 vitest run"
   },
   "dependencies": {
     "@codemirror/commands": "catalog:",

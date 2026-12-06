@@ -43,14 +43,15 @@ for dir in packages/dev-review packages/editor packages/issues packages/ui packa
   rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \
     "$ROOT/$dir/" "$REMOTE:dev/note-agent/$dir/"
 done
-( cd "$ROOT" && rsync -azR \
-  vendor/t3code/package.json vendor/t3code/pnpm-lock.yaml vendor/t3code/pnpm-workspace.yaml vendor/t3code/.pnpmfile.cjs \
-  vendor/t3code/tsconfig.base.json vendor/t3code/tsconfig.effect.json \
-  vendor/t3code/patches \
-  vendor/t3code/apps/*/package.json \
-  vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
-  vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \
-  "$REMOTE":dev/note-agent/ )
+if [ -d "$ROOT/vendor/t3code/patches" ]; then
+  rsync -az --delete "$ROOT/vendor/t3code/patches/" "$REMOTE":dev/note-agent/vendor/t3code/patches/
+fi
+# Discover vendor/t3code workspace manifests dynamically so upstream package renames/additions
+# never break `pnpm -C vendor/t3code install --frozen-lockfile` on photon.
+git -C "$ROOT/vendor/t3code" ls-files -z -- \
+  'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.pnpmfile.*' 'tsconfig*.json' \
+  '*/package.json' ':!.repos/**' ':!packages/**' \
+  | rsync -az --from0 --files-from=- "$ROOT/vendor/t3code/" "$REMOTE":dev/note-agent/vendor/t3code/
 ( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts hub/src/pagemeta.ts hub/src/pagefetch.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 

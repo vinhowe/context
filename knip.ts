@@ -33,6 +33,10 @@ const config: KnipConfig = {
       // Invoked as binaries by oxlint --type-aware and svelte-check --tsgo / tsgo.
       ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
     },
+    "packages/agents": {
+      // Opt-in real-binary T3 contract smoke test (`pnpm smoke:t3`).
+      entry: ["src/desktop/contract.smoke.ts"],
+    },
     "packages/context": {
       // Built separately via CONTEXT_SCRIPT=content in vite.config.ts.
       entry: ["src/content.ts!"],

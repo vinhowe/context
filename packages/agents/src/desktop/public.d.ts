@@ -8,6 +8,7 @@ export interface AgentsPasswordPromptRequest {
 
 export interface AgentsDesktopBackendOptions {
   readonly t3LauncherPath: string;
+  readonly t3Version?: string | undefined;
   readonly t3Home: string;
   readonly runtimeHome?: string | undefined;
   readonly launcherIdPath: string;
