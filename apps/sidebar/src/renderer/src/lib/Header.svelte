@@ -22,6 +22,7 @@
   import { track } from "./track";
   import { openSwitcher } from "./pickers";
   import { ui } from "./ui.svelte";
+  import HeaderTitle from "./HeaderTitle.svelte";
   import ViewName from "./ViewName.svelte";
 
   const pane = thisPane();
@@ -79,15 +80,11 @@
       {/if}
       <FloatingBar class="min-w-0 shrink gap-0.5">
         <div class="flex h-7 min-w-0 items-center gap-1.5 rounded-pod-control pr-1 pl-1.5">
-          {#if view.head}
+          {#if view.head && view.current}
             <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
-            <h1
-              class="ui-trim min-w-0 truncate font-sans text-xs font-medium {(many && !here) || name?.derived
-                ? 'text-muted-foreground'
-                : 'text-foreground'}"
-            >
-              {name?.text ?? ""}
-            </h1>
+            {#key view.current.id}
+              <HeaderTitle entry={view.current} {name} dim={many && !here} />
+            {/key}
           {:else if view.pins}
             <ViewName name="sidebar.view.pins" icon="pin" count={pinsTotal || undefined} />
           {:else if view.threadsView}

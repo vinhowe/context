@@ -5,6 +5,7 @@
   // in-place editor.
   import { tick, untrack } from "svelte";
   import { pinOf } from "$shared/pins";
+  import { editableText } from "$shared/titles";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
   import { arrivalKey, isGroup, isPinSection, isRow, type Line, type Row } from "./outline";
@@ -148,10 +149,11 @@
      sits in its own box, so the first heading is said, not found with first:.) -->
 {#snippet entryEditor()}
   {#if ui.editing?.kind === "entry"}
+    {@const target = store.model.get(ui.editing.id)}
     <Editor
       bind:this={ui.editor}
       entry={ui.editing.id}
-      doc={store.model.get(ui.editing.id)?.text ?? ""}
+      doc={target ? editableText(target, store.model.buffers.has(target.id)) : ""}
       insert={ui.editing.insert}
       cursor={ui.editing.cursor}
       onsave={save}

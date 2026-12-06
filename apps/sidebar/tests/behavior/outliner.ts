@@ -170,3 +170,15 @@ S(
   t("groc/yeas"),
   k("Enter"),
 );
+// ---- In-text `# Title` naming (titles.ts): promote, rename, and demote without :rename.
+S(
+  "o, # Pantry, Esc Esc: `# Title` on line 1 creates a named thread in place",
+  k("o"),
+  t("# Pantry"),
+  k("Escape", "Escape"),
+);
+S("a, ' list', Esc Esc: editing `# Pantry` in place renames the thread", k("a"), t(" list"), k("Escape", "Escape"));
+S(
+  "I, Delete Delete, Esc Esc: removing `# ` demotes Pantry list back to a plain bullet",
+  k("I", "Delete", "Delete", "Escape", "Escape"),
+);

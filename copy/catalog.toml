@@ -1650,6 +1650,14 @@ status = "draft"
 folded = "Folded: open it (l or za), ↵ to go in"
 open = "Fold it (h or za), ↵ to go in"
 
+[entries."sidebar.header.add_title"]
+status = "draft"
+template = "Add title…"
+
+[entries."sidebar.header.edit_title_tooltip"]
+status = "draft"
+template = "Click to name or rename"
+
 [entries."sidebar.header.in"]
 status = "draft"
 template = "in"
@@ -2014,7 +2022,7 @@ template = "a run of entries for S (j k stretch it, Esc lets go)"
 
 [entries."sidebar.help.item.threads_rename"]
 status = "draft"
-template = "rename"
+template = "name or rename an entry on line 1 (delete # to clear)"
 
 [entries."sidebar.help.item.threads_split"]
 status = "draft"
@@ -2524,6 +2532,10 @@ template = "Merged “{from}” into “{to}”"
 [entries."sidebar.thread.renamed"]
 status = "draft"
 template = "Renamed to “{title}”"
+
+[entries."sidebar.thread.unnamed"]
+status = "draft"
+template = "Title removed"
 
 [entries."sidebar.switcher.current"]
 status = "approved"

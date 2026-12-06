@@ -30,6 +30,20 @@ describe("Model", () => {
     expect(stanceOf(m.get("e1")!)).toBe(2);
   });
 
+  it("an explicitly titled entry is a thread (even with no members) and demotes when untitled", () => {
+    const m = run(
+      { type: "create", data: { entry: "H", text: "# Ideas" } },
+      { type: "title", data: { entry: "H", title: "Ideas" } },
+    );
+    expect(isThread(m.get("H")!)).toBe(true);
+    expect(m.threads().map((e) => e.id)).toEqual(["H"]);
+    expect(m.unfiled()).toEqual([]);
+    m.apply(stamp({ type: "title", data: { entry: "H", title: null } }));
+    expect(isThread(m.get("H")!)).toBe(false);
+    expect(m.threads()).toEqual([]);
+    expect(m.unfiled().map((e) => e.id)).toEqual(["H"]);
+  });
+
   it("multi-filing puts one entry in several threads; unfile removes one", () => {
     const m = run(
       { type: "create", data: { entry: "A", text: "Blog" } },

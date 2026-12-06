@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { bodyOf, picturesName, renaming, titleOf, withBody } from "./titles";
+import {
+  bodyOf,
+  editableText,
+  headingTitle,
+  picturesName,
+  renaming,
+  textEditDrafts,
+  titleOf,
+  unnaming,
+  withBody,
+} from "./titles";
 
 const photo = { ext: "jpg" };
 const sketch = { ext: "png" };
@@ -66,5 +76,68 @@ describe("a name apart from the text (title, docs/outliner.md)", () => {
       { type: "title", data: { entry: "E", title: "Idea" } },
     ]);
     expect(renaming(e("Gym", "Gym"), "Gym")).toHaveLength(1);
+    expect(renaming(e("# Old\n\nnotes", "Old"), "New")).toEqual([
+      { type: "title", data: { entry: "E", title: "New" } },
+      { type: "edit", data: { entry: "E", text: "# New\n\nnotes" } },
+    ]);
+  });
+
+  it("headingTitle: single `# ` on line 1 names an entry; `##` and `#tag` do not", () => {
+    expect(headingTitle("# Ideas")).toBe("Ideas");
+    expect(headingTitle("# Ideas\nrough notes")).toBe("Ideas");
+    expect(headingTitle("\n#   Spaced title  \n\nbody")).toBe("Spaced title");
+    expect(headingTitle("## Subheading")).toBeNull();
+    expect(headingTitle("### H3")).toBeNull();
+    expect(headingTitle("#tag note")).toBeNull();
+    expect(headingTitle("#   ")).toBeNull();
+    expect(headingTitle("plain line\n# not line 1")).toBeNull();
+  });
+
+  it("editableText: prefixes `# ` on titled non-buffer entries for unified in-text editing", () => {
+    expect(editableText(e("plain bullet"))).toBe("plain bullet");
+    expect(editableText(e("# Ideas\nnotes", "Ideas"))).toBe("# Ideas\nnotes");
+    expect(editableText(e("Context app", "Context app"))).toBe("# Context app");
+    expect(editableText(e("Context app\n\nnotes", "Context app"))).toBe("# Context app\n\nnotes");
+    expect(editableText(e("a thought\nmore", "Thought"))).toBe("# Thought\n\na thought\nmore");
+    expect(editableText(e("Sat, Dec 5", "Sat, Dec 5"), true)).toBe("Sat, Dec 5");
+  });
+
+  it("textEditDrafts: promotes, renames, and demotes via `# Title` in text", () => {
+    expect(textEditDrafts(e("ideas"), "# Ideas\nsome notes", { syncTitle: true })).toEqual([
+      { type: "edit", data: { entry: "E", text: "# Ideas\nsome notes" } },
+      { type: "title", data: { entry: "E", title: "Ideas" } },
+    ]);
+    expect(textEditDrafts(e("# Ideas\nnotes", "Ideas"), "# Context Ideas\nnotes", { syncTitle: true })).toEqual([
+      { type: "edit", data: { entry: "E", text: "# Context Ideas\nnotes" } },
+      { type: "title", data: { entry: "E", title: "Context Ideas" } },
+    ]);
+    expect(textEditDrafts(e("# Ideas\nnotes", "Ideas"), "Ideas\nnotes", { syncTitle: true })).toEqual([
+      { type: "edit", data: { entry: "E", text: "Ideas\nnotes" } },
+      { type: "title", data: { entry: "E", title: null } },
+    ]);
+    // Deleting `# ` from a legacy thread whose stored text had no `# ` only clears the title.
+    expect(textEditDrafts(e("Context app", "Context app"), "Context app", { syncTitle: true })).toEqual([
+      { type: "title", data: { entry: "E", title: null } },
+    ]);
+    // Notes-only edits (`syncTitle: false`) never strip a legacy title, but still sync `# Title`.
+    expect(textEditDrafts(e("Context app\n\nold", "Context app"), "Context app\n\nnew")).toEqual([
+      { type: "edit", data: { entry: "E", text: "Context app\n\nnew" } },
+    ]);
+    expect(textEditDrafts(e("rough notes"), "# Ideas\n\nrough notes")).toEqual([
+      { type: "edit", data: { entry: "E", text: "# Ideas\n\nrough notes" } },
+      { type: "title", data: { entry: "E", title: "Ideas" } },
+    ]);
+    // Date buffers never get their title mutated by text edits.
+    expect(textEditDrafts(e("notes", "Today"), "# Not a rename", { syncTitle: true, isBuffer: true })).toEqual([
+      { type: "edit", data: { entry: "E", text: "# Not a rename" } },
+    ]);
+  });
+
+  it("unnaming: clears title and strips leading `# ` without losing text", () => {
+    expect(unnaming(e("# Ideas\nnotes", "Ideas"))).toEqual([
+      { type: "title", data: { entry: "E", title: null } },
+      { type: "edit", data: { entry: "E", text: "Ideas\nnotes" } },
+    ]);
+    expect(unnaming(e("Context app", "Context app"))).toEqual([{ type: "title", data: { entry: "E", title: null } }]);
   });
 });

@@ -203,7 +203,8 @@ let dismissed = -1; // Esc closes the picker for that "#" until the text changes
 function matchAt(editor: EditorView, head: number): MentionAt | null {
   const line = editor.state.doc.lineAt(head);
   const before = line.text.slice(0, head - line.from);
-  const hash = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|[^\s#"]*(?: [^\s#"]+)* ?)$/i.exec(before);
+  // Require a non-space after `#` when any text follows so `# Heading` never triggers the tag picker.
+  const hash = /(^|\s)#(pin(?: [^\s#]*){1,2}|"[^"]*"?|(?:[^\s#"]+(?: [^\s#"]+)* ?)?)$/i.exec(before);
   if (hash?.[2] !== undefined) {
     const query = hash[2];
     return { from: head - query.length - 1, to: head, query };

@@ -5,7 +5,7 @@ import { titleOf, type AgentSessionRef, type Draft, type Id, type Outcome, type 
 import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
-import { namedEntry } from "$shared/titles";
+import { headingTitle, namedEntry, textEditDrafts } from "$shared/titles";
 
 /** A new thread, so named (docs/outliner.md), open. `parent`: filed inside that thread. */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
@@ -43,6 +43,8 @@ export interface EntryChoices {
 export function newEntryFacts(entry: Id, text: string, dests: Id[], choices: EntryChoices = {}): Draft[] {
   const { stance = null, pin, today, before = [] } = choices;
   const drafts: Draft[] = [...before, { type: "create", data: { entry, text } }];
+  const title = headingTitle(text);
+  if (title) drafts.push({ type: "title", data: { entry, title } });
   for (const thread of dests) drafts.push({ type: "file", data: { entry, thread } });
   if (stance) drafts.push({ type: "feel", data: { entry, stance } });
   if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall
@@ -58,8 +60,14 @@ export async function addEntry(text: string, dests: Id[], choices: EntryChoices 
   return entry;
 }
 
-export function editText(entry: Id, text: string): Promise<string[]> {
-  return perform("edit", [{ type: "edit", data: { entry, text } }]);
+export function editText(entry: Id, text: string, opts: { syncTitle?: boolean } = {}): Promise<string[]> {
+  const existing = store.model.get(entry);
+  if (!existing) return perform("edit", [{ type: "edit", data: { entry, text } }]);
+  const drafts = textEditDrafts(existing, text, {
+    syncTitle: opts.syncTitle,
+    isBuffer: store.model.buffers.has(entry),
+  });
+  return drafts.length ? perform("edit", drafts) : Promise.resolve([]);
 }
 
 /** :rename: its name (and its first line, where that's its name: titles.ts renaming). */

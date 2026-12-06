@@ -41,7 +41,7 @@
         [["_"], "sidebar.help.item.threads_up"],
         [["F"], "sidebar.help.item.threads_in"],
         [[":e name"], "sidebar.help.item.threads_go_cmd"],
-        [[":rename"], "sidebar.help.item.threads_rename"],
+        [["# Title"], "sidebar.help.item.threads_rename"],
         [[":names"], "sidebar.help.item.threads_names"],
         [["x"], "sidebar.help.item.threads_cross"],
         [[":finish", ":letgo"], "sidebar.help.item.threads_finish"],
