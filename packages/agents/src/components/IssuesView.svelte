@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
@@ -28,7 +30,7 @@
   import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "../lib/issues.svelte";
   import { layout, startEscapeListener } from "../lib/layout.svelte";
   import { route } from "../lib/route.svelte";
-  import { cn } from "@context/ui";
+  import { cn, watch } from "@context/ui";
   import { groupVerifyIssues, verifyBucketFor, verifyBucketForNavId, visibleVerifyIssues } from "../lib/verify-groups";
   import IssueDetail from "./IssueDetail.svelte";
   import IssueList from "./IssueList.svelte";
@@ -61,9 +63,9 @@
   let appFilter = $state<IssueAppId | null>(null);
   let stagedOverride = $state<boolean | null>(null);
   let notDeployedExpanded = $state(false);
-  let detailOpen = $state(false);
 
   const compact = $derived(layout.issuesCompact);
+  let detailOpen = $derived(compact ? false : false);
   const showList = $derived(!compact || !detailOpen);
   const showDetail = $derived(!compact || detailOpen);
 
@@ -94,7 +96,7 @@
   );
 
   function switchTab(next: IssueTab, focusId?: string): void {
-    detailOpen = Boolean(focusId);
+    detailOpen = compact && Boolean(focusId);
     route.openIssues(next, focusId);
     if (focusId) nav.place("issues", focusId);
   }
@@ -189,17 +191,17 @@
     });
   }
 
-  $effect(() => {
-    if (!compact) detailOpen = false;
-    else if (detailOpen) return startEscapeListener(canHandleShortcut, () => (detailOpen = false));
-  });
+  watch(
+    () => compact && detailOpen,
+    (listening) => (listening ? startEscapeListener(canHandleShortcut, () => (detailOpen = false)) : undefined),
+  );
   $effect(() => startIssueUndoShortcut(canHandleShortcut, runUndo));
 
   const openIssuePrompt = (kind: "reject" | "note", target: Issue | null): void => {
     if (target) openPrompt({ kind, issueId: target.id, title: target.title });
   };
 
-  $effect(() =>
+  onMount(() =>
     nav.register("issues", {
       ids: () => ids,
       reveal: (id) => listEl && reveal(listEl, id),

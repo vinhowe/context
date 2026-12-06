@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from "@context/ui";
   import type { ModelSelection, ProjectId, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
 
   import { nav } from "../keys/nav.svelte";
@@ -62,12 +63,11 @@
   const ssh = new SshConnect(selectMachine);
 
   const remembered = $derived(loadChoice(environmentId, localId));
-  let projectId = $state("");
+  let pickedProjectId = $state<string | null>(null);
   let workspaceMode = $state<WorkspaceMode>("local");
   let workspacePickedFor = $state<string | null>(null);
-  let baseRef = $state("");
-  let instanceId = $state("");
-  let model = $state("");
+  let pickedInstanceId = $state<string | null>(null);
+  let pickedModel = $state<string | null>(null);
   const initialMode = loadRuntimeMode();
   let runtimeMode = $state(
     initialMode !== undefined && ACCESS.some((entry) => entry.value === initialMode) ? initialMode : "full-access",
@@ -79,49 +79,51 @@
   const projects = $derived(orderProjects(shell, scratchRoot));
   /** A project just added, kept chosen until the server's list shows it. */
   let arriving = $state<string | null>(null);
+  const projectValid = (id: string | undefined) =>
+    id === SCRATCH ? scratchRoot !== null : projects.some((project) => project.id === id);
+  const projectId = $derived.by(() => {
+    if (arriving !== null && pickedProjectId === arriving) return arriving;
+    if (pickedProjectId !== null && projectValid(pickedProjectId)) return pickedProjectId;
+    const saved = remembered.projectId;
+    return saved !== undefined && projectValid(saved) ? saved : (projects[0]?.id ?? (scratchRoot ? SCRATCH : ""));
+  });
   const selectedProject = $derived(projects.find((project) => project.id === projectId));
   const git = $derived(selectedProject ? repoRefs(environmentId, selectedProject.workspaceRoot) : null);
   const isGitProject = $derived(selectedProject !== undefined && git?.isRepo === true);
   const refs = $derived(git?.refs ?? []);
+  let pickedBaseRef = $derived<string | null>(projectId ? null : null);
+  const baseRef = $derived.by(() => {
+    if (!isGitProject) return "";
+    if (pickedBaseRef !== null && refs.some((ref) => ref.name === pickedBaseRef)) return pickedBaseRef;
+    const saved = remembered.baseRef;
+    return saved !== undefined && refs.some((ref) => ref.name === saved) ? saved : resolveDefaultBaseRef(refs);
+  });
   const startFromOrigin = $derived(worktreesStartFromOrigin(selectedProject, config));
   const available = $derived(providers(environmentId));
-  const models = $derived(available.find((entry) => entry.instanceId === instanceId)?.models ?? []);
-
-  const projectValid = (id: string | undefined) =>
-    id === SCRATCH ? scratchRoot !== null : projects.some((project) => project.id === id);
-
-  $effect(() => {
-    if (arriving !== null) {
-      if (projects.some((project) => project.id === arriving)) arriving = null;
-      return;
+  const instanceId = $derived.by(() => {
+    if (pickedInstanceId !== null && available.some((entry) => entry.instanceId === pickedInstanceId)) {
+      return pickedInstanceId;
     }
-    if (projectValid(projectId)) return;
-    const saved = remembered.projectId;
-    projectId = saved !== undefined && projectValid(saved) ? saved : (projects[0]?.id ?? (scratchRoot ? SCRATCH : ""));
+    const saved = available.find((entry) => entry.instanceId === remembered.instanceId);
+    return (saved ?? available[0])?.instanceId ?? "";
   });
+  const models = $derived(available.find((entry) => entry.instanceId === instanceId)?.models ?? []);
+  const model = $derived.by(() => {
+    if (pickedModel !== null && models.some((entry) => entry.slug === pickedModel)) return pickedModel;
+    const saved = instanceId === remembered.instanceId && models.find((entry) => entry.slug === remembered.model);
+    return saved ? saved.slug : defaultModel(models);
+  });
+
+  watch(
+    () => projects,
+    (list) => {
+      if (arriving !== null && list.some((project) => project.id === arriving)) arriving = null;
+    },
+  );
   $effect(() => {
     if (workspacePickedFor === environmentId) return;
     const saved = remembered.workspaceMode;
     workspaceMode = isWorkspaceMode(saved) ? saved : defaultWorkspaceMode(selectedProject, config);
-  });
-  $effect(() => {
-    if (!isGitProject) {
-      baseRef = "";
-      return;
-    }
-    if (refs.some((ref) => ref.name === baseRef)) return;
-    const saved = remembered.baseRef;
-    baseRef = saved !== undefined && refs.some((ref) => ref.name === saved) ? saved : resolveDefaultBaseRef(refs);
-  });
-  $effect(() => {
-    if (available.some((entry) => entry.instanceId === instanceId)) return;
-    const saved = available.find((entry) => entry.instanceId === remembered.instanceId);
-    instanceId = (saved ?? available[0])?.instanceId ?? "";
-  });
-  $effect(() => {
-    if (models.some((entry) => entry.slug === model)) return;
-    const saved = instanceId === remembered.instanceId && models.find((entry) => entry.slug === remembered.model);
-    model = saved ? saved.slug : defaultModel(models);
   });
   $effect(() => {
     if (projectId && instanceId && model) {
@@ -158,9 +160,9 @@
         machine: chooseMachine,
         project: chooseProject,
         workspace: chooseWorkspace,
-        branch: (value) => (baseRef = value),
+        branch: (value) => (pickedBaseRef = value),
         provider: chooseProvider,
-        model: (value) => (model = value),
+        model: (value) => (pickedModel = value),
         access: (value) => (runtimeMode = value),
       },
     }),
@@ -176,7 +178,10 @@
 
   function chooseProject(value: string) {
     if (value === ADD) addFolder();
-    else projectId = value;
+    else {
+      arriving = null;
+      pickedProjectId = value;
+    }
   }
 
   function chooseWorkspace(value: string) {
@@ -187,8 +192,8 @@
 
   function chooseProvider(value: string) {
     if (value === instanceId) return;
-    instanceId = value;
-    model = defaultModel(available.find((entry) => entry.instanceId === value)?.models ?? []);
+    pickedInstanceId = value;
+    pickedModel = defaultModel(available.find((entry) => entry.instanceId === value)?.models ?? []);
   }
 
   function chosen(row: FormRowSpec) {
@@ -239,8 +244,8 @@
       baseDirectory: config?.settings.addProjectBaseDirectory,
       projects: () => shell.projects,
       onProject: (id) => {
-        arriving = id;
-        projectId = id;
+        pickedProjectId = id;
+        arriving = projects.some((project) => project.id === id) ? null : id;
       },
       onFailed: () => (arriving = null),
     });

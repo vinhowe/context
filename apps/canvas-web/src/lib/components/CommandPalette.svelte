@@ -24,16 +24,16 @@
   const placeholderCopy = $derived(copyText(copyStore, isGuest ? "palette.placeholder" : "search.placeholder"));
 
   let query = $state("");
-  let selectedIndex = $state(0);
   let searchHits = $state<BoardSearchHit[]>([]);
   let searching = $state(false);
   let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
   let searchSeq = 0;
-  let lastQuery = "";
 
   const actions = $derived(open ? search(query) : []);
   const items = $derived(open ? buildPaletteItems({ actions, boards, searchHits, query, isGuest }) : []);
+  let rawSelectedIndex = $derived(open && query ? 0 : 0);
+  const selectedIndex = $derived(items.length === 0 ? 0 : Math.min(rawSelectedIndex, items.length - 1));
 
   $effect(() => {
     const el = dialogEl;
@@ -45,30 +45,11 @@
   });
 
   $effect(() => {
-    if (!open) {
-      lastQuery = "";
-      return;
-    }
+    if (!open) return;
     query = "";
-    lastQuery = "";
     searchHits = [];
     searching = false;
-    selectedIndex = 0;
     void tick().then(() => inputEl?.focus());
-  });
-
-  $effect(() => {
-    if (!open) return;
-    if (query !== lastQuery) {
-      lastQuery = query;
-      selectedIndex = 0;
-    }
-  });
-
-  $effect(() => {
-    if (selectedIndex >= items.length) {
-      selectedIndex = Math.max(0, items.length - 1);
-    }
   });
 
   watch(
@@ -133,10 +114,10 @@
     const action = resolvePaletteKeyAction(e, document.activeElement === inputEl);
     if (action === "next") {
       e.preventDefault();
-      selectedIndex = stepPaletteIndex(selectedIndex, 1, items.length);
+      rawSelectedIndex = stepPaletteIndex(selectedIndex, 1, items.length);
     } else if (action === "prev") {
       e.preventDefault();
-      selectedIndex = stepPaletteIndex(selectedIndex, -1, items.length);
+      rawSelectedIndex = stepPaletteIndex(selectedIndex, -1, items.length);
     } else if (action === "execute") {
       e.preventDefault();
       executeItem(items[selectedIndex]);
@@ -195,8 +176,8 @@
                 : 'text-foreground/90 hover:bg-pod-hover'} {disabled
                 ? 'cursor-not-allowed opacity-45'
                 : 'cursor-pointer'}"
-              onpointermove={() => (selectedIndex = idx)}
-              onfocus={() => (selectedIndex = idx)}
+              onpointermove={() => (rawSelectedIndex = idx)}
+              onfocus={() => (rawSelectedIndex = idx)}
               onclick={() => executeItem(item)}
             >
               {#if item.kind === "action"}

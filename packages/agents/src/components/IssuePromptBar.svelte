@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
-  import { Kbd } from "@context/ui";
+  import { Kbd, watch } from "@context/ui";
   import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
   import type { IssueAppId } from "../lib/issueApps";
   import { promptChipAttachments } from "../lib/issueAttachments";
@@ -142,19 +142,23 @@
     }
   }
 
-  $effect(() => {
-    if (mode === lastMode) return;
-    lastMode = mode;
-    text = initialTextForMode(mode);
-    app = initialAppForMode(mode);
-    later = mode.kind === "new" ? mode.defaultLater : false;
-    blockedBySelected = mode.kind === "new" ? Boolean(mode.blocker && mode.defaultBlocked) : false;
-    resetDraftImages();
-    shotMode = "highlight";
-    editorHandle?.clearPopups();
-    editorHandle?.setText(text);
-    if (autoFocus) editorHandle?.enter();
-  });
+  watch(
+    () => mode,
+    (nextMode) => {
+      if (nextMode === lastMode) return;
+      lastMode = nextMode;
+      const nextText = initialTextForMode(nextMode);
+      text = nextText;
+      app = initialAppForMode(nextMode);
+      later = nextMode.kind === "new" ? nextMode.defaultLater : false;
+      blockedBySelected = nextMode.kind === "new" ? Boolean(nextMode.blocker && nextMode.defaultBlocked) : false;
+      resetDraftImages();
+      shotMode = "highlight";
+      editorHandle?.clearPopups();
+      editorHandle?.setText(nextText);
+      if (autoFocus) editorHandle?.enter();
+    },
+  );
 
   $effect(() => {
     const attachments = toDraftAttachments(pendingAttachments);

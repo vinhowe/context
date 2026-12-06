@@ -42,16 +42,14 @@ void describe("board-switcher Svelte 5 reactivity guards", () => {
     assert.match(effectSlice, /if\s*\(key\s*===\s*lastFormKey\)\s*return;/);
   });
 
-  void it("CommandPalette lastQuery $effect does not track searchHits or items", () => {
+  void it("CommandPalette rawSelectedIndex $derived resets on open/query without tracking searchHits or items", () => {
     const js = compileClient("CommandPalette.svelte");
-    const lastQueryAssign = js.indexOf("lastQuery = $.get(query)");
-    assert.notEqual(lastQueryAssign, -1, "expected lastQuery assignment in CommandPalette");
+    const derivedLine = js.split("\n").find((line) => line.includes("let rawSelectedIndex = $.derived("));
+    assert.ok(derivedLine, "expected writable $derived for rawSelectedIndex in CommandPalette");
 
-    const effectStart = js.lastIndexOf("$.user_effect(", lastQueryAssign);
-    const effectEnd = js.indexOf("});", lastQueryAssign);
-    const effectSlice = js.slice(effectStart, effectEnd + 3);
-
-    assert.equal(effectSlice.includes("searchHits"), false);
-    assert.equal(effectSlice.includes("items"), false);
+    assert.equal(derivedLine.includes("$$props.open"), true);
+    assert.equal(derivedLine.includes("$.get(query)"), true);
+    assert.equal(derivedLine.includes("searchHits"), false);
+    assert.equal(derivedLine.includes("items"), false);
   });
 });

@@ -20,7 +20,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
-  import { cn } from "@context/ui";
+  import { cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
@@ -176,15 +176,18 @@
   });
 
   // Close transient menu or inline rename if its target thread disappears or sidebar hides.
-  $effect(() => {
-    if (!layout.sidebarVisible) {
-      contextMenu = null;
-      renamingKey = null;
-      return;
-    }
-    if (contextMenu && !navIndex.threadsByKey.has(contextMenu.entry.key)) contextMenu = null;
-    if (renamingKey && !navIndex.threadsByKey.has(renamingKey)) renamingKey = null;
-  });
+  watch(
+    () => ({ visible: layout.sidebarVisible, threads: navIndex.threadsByKey }),
+    ({ visible, threads }) => {
+      if (!visible) {
+        contextMenu = null;
+        renamingKey = null;
+        return;
+      }
+      if (contextMenu && !threads.has(contextMenu.entry.key)) contextMenu = null;
+      if (renamingKey && !threads.has(renamingKey)) renamingKey = null;
+    },
+  );
 
   // The cursor starts on the open thread and moves to each thread that opens, once it is listed.
   let placedFor: string | null = null;

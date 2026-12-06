@@ -101,6 +101,7 @@
 
 <div
   bind:this={menuEl}
+  role="presentation"
   class="fixed z-50"
   style={`left: ${pos.x}px; top: ${pos.y}px;`}
   onpointerdown={(event) => event.stopPropagation()}

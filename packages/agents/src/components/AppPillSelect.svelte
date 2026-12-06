@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ISSUE_APPS, issueAppSpec, type IssueAppId } from "../lib/issueApps";
-  import { FloatingSurface, Icon, cn } from "@context/ui";
+  import { FloatingSurface, Icon, cn, watch } from "@context/ui";
   import AppIcon from "./AppIcon.svelte";
 
   const {
@@ -21,25 +21,28 @@
     open = false;
   }
 
-  $effect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (rootEl && event.target instanceof Node && !rootEl.contains(event.target)) open = false;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        open = false;
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  });
+  watch(
+    () => open,
+    (isOpen) => {
+      if (!isOpen) return;
+      const onPointerDown = (event: PointerEvent) => {
+        if (rootEl && event.target instanceof Node && !rootEl.contains(event.target)) open = false;
+      };
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          open = false;
+        }
+      };
+      window.addEventListener("pointerdown", onPointerDown, true);
+      window.addEventListener("keydown", onKeyDown, true);
+      return () => {
+        window.removeEventListener("pointerdown", onPointerDown, true);
+        window.removeEventListener("keydown", onKeyDown, true);
+      };
+    },
+  );
 </script>
 
 <div class="relative inline-flex items-center" bind:this={rootEl}>

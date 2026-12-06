@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
   import { copy, plain, type CopyRef } from "../lib/copy";
@@ -85,24 +85,16 @@
 
   const rows = $derived(rankQuickItems({ targets, actions, mruKeys: mruStore.entries, query, providers, asyncHits }));
   const grouped = $derived(query.trim() === "");
-  let lastQuery: string | null = null;
-  let selected = $state(0);
+  let rawSelected = $derived.by(() => {
+    const currentQuery = query;
+    return untrack(() => initialQuickIndex(rows, currentQuery, currentKey));
+  });
+  const selected = $derived(rows.length === 0 ? 0 : Math.min(rawSelected, rows.length - 1));
   let lastPointerX = -1;
   let lastPointerY = -1;
   const pendingText = $derived(describeQuickPending({ count: pendingCount, pendingG }));
 
   $effect(() => scheduleProviderSearch(providers, query, (hits) => (asyncHits = hits)));
-
-  $effect.pre(() => {
-    const currentQuery = query;
-    const count = rows.length;
-    if (lastQuery !== currentQuery) {
-      lastQuery = currentQuery;
-      selected = initialQuickIndex(rows, currentQuery, currentKey);
-    } else if (selected >= count) {
-      selected = Math.max(0, count - 1);
-    }
-  });
 
   const SECTION_COPY: Record<QuickSection, CopyRef> = {
     commands: copy("agents.switcher.section_commands"),
@@ -148,7 +140,7 @@
     if (event.clientX === lastPointerX && event.clientY === lastPointerY) return;
     lastPointerX = event.clientX;
     lastPointerY = event.clientY;
-    if (selected !== idx) selected = idx;
+    if (selected !== idx) rawSelected = idx;
   }
 
   function clearQuery(focus: boolean): void {
@@ -162,7 +154,7 @@
     if (outcome.kind === "close") return close();
     if (outcome.kind === "choose") return choose(outcome.index);
     if (outcome.kind === "pass") return;
-    selected = outcome.state.selected;
+    rawSelected = outcome.state.selected;
     vimMode = outcome.state.mode;
     pendingCount = outcome.state.count;
     pendingG = outcome.state.pendingG;

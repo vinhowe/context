@@ -147,6 +147,7 @@
 <!-- design-ignore: web/no-clickable-div -- container coordinates drag vs click across child buttons -->
 <div
   bind:this={pillEl}
+  role="presentation"
   data-dev-overlay="true"
   data-dev-pill="true"
   data-custom-pos={savedAnchor ? "true" : undefined}

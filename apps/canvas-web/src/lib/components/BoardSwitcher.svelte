@@ -55,8 +55,8 @@
 
   let query = $state("");
   let archiveExpanded = $state<boolean | null>(null);
-  let folderFilter = $state<FolderFilter>({ kind: "all" });
-  let selectedIndex = $state(0);
+  let requestedFolderFilter = $state<FolderFilter>({ kind: "all" });
+  let rawSelectedIndex = $state(0);
   let form = $state<SwitcherFormState | null>(null);
   let busy = $state(false);
   let errorMsg = $state<string | null>(null);
@@ -66,6 +66,7 @@
   let wasOpen = false;
   let wasFormOpen = false;
 
+  const folderFilter = $derived(resolveNextFolderFilter(requestedFolderFilter, folders));
   const queryRes = $derived(
     open ? queryBoardSwitcher(boards, folders, { query, folderFilter }) : { sections: [], archivedBoards: [] },
   );
@@ -77,6 +78,7 @@
     archiveExpanded ?? (activeIsArchived || (query.trim().length > 0 && activeRowCount === 0)),
   );
   const flatRows = $derived(flattenBoardRows(sections, showArchivedRows ? archivedBoards : []));
+  const selectedIndex = $derived(flatRows.length === 0 ? 0 : Math.min(rawSelectedIndex, flatRows.length - 1));
   const rowIndexMap = $derived(new Map(flatRows.map((b, i) => [b.id, i])));
 
   $effect(() => {
@@ -100,7 +102,7 @@
       form = null;
       errorMsg = null;
       archiveExpanded = null;
-      selectedIndex = Math.max(
+      rawSelectedIndex = Math.max(
         0,
         flatRows.findIndex((b) => b.id === activeBoardId),
       );
@@ -119,15 +121,6 @@
       void tick().then(() => (filterEl ?? dialogEl)?.focus());
     }
     wasFormOpen = hasForm;
-  });
-
-  $effect(() => {
-    const next = resolveNextFolderFilter(folderFilter, folders);
-    if (next !== folderFilter) folderFilter = next;
-  });
-
-  $effect(() => {
-    if (selectedIndex >= flatRows.length) selectedIndex = Math.max(0, flatRows.length - 1);
   });
 
   function toggleArchivedSection(): void {
@@ -153,7 +146,7 @@
         folderFilter.kind === "folder" &&
         folderFilter.folderId === submittedForm.folder.id
       ) {
-        folderFilter = { kind: "all" };
+        requestedFolderFilter = { kind: "all" };
       }
       form = null;
       if (outcome.switchedBoardId) {
@@ -233,7 +226,7 @@
       }
     } else if (action.kind === "move") {
       e.preventDefault();
-      selectedIndex = stepSwitcherIndex(selectedIndex, action.delta, flatRows.length);
+      rawSelectedIndex = stepSwitcherIndex(selectedIndex, action.delta, flatRows.length);
     } else if (action.kind === "open") {
       const row = flatRows[selectedIndex];
       if (!row) return;
@@ -366,7 +359,7 @@
       <BoardSwitcherFolders
         {folders}
         {folderFilter}
-        onSelectFilter={(next: FolderFilter) => (folderFilter = next)}
+        onSelectFilter={(next: FolderFilter) => (requestedFolderFilter = next)}
         onRenameFolder={(folder: FolderSummary) => (form = { kind: "rename_folder", folder, name: folder.name })}
         onDeleteFolder={(folder: FolderSummary) => (form = { kind: "confirm_delete_folder", folder })}
       />
@@ -394,7 +387,7 @@
                 {board}
                 isCurrent={board.id === activeBoardId}
                 highlighted={idx === selectedIndex}
-                onHover={() => (selectedIndex = idx)}
+                onHover={() => (rawSelectedIndex = idx)}
                 onOpen={() => openBoard(board.id)}
                 onEdit={() => (form = makeEditBoardForm(board))}
                 onToggleArchive={() => void handleToggleArchive(board)}
@@ -428,7 +421,7 @@
                       {board}
                       isCurrent={board.id === activeBoardId}
                       highlighted={idx === selectedIndex}
-                      onHover={() => (selectedIndex = idx)}
+                      onHover={() => (rawSelectedIndex = idx)}
                       onOpen={() => openBoard(board.id)}
                       onEdit={() => (form = makeEditBoardForm(board))}
                       onToggleArchive={() => void handleToggleArchive(board)}

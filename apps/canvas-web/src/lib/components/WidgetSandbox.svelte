@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { watch } from "@context/ui";
   import { onDestroy, untrack } from "svelte";
   import type { LiveHtmlInCanvasHost } from "#lib/canvas-widget-bindings";
   import { needsCaptureElementCanvasScaleShim } from "#lib/gpu/html-in-canvas";
@@ -165,58 +166,55 @@
     return () => ro.disconnect();
   }
 
-  // invariant-ignore: no-unreasoned-effect -- mounts imperative `<div drawable><iframe>` host inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool
-  $effect(() => {
-    const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
-    const id = widgetId;
-    const canvas = host?.getCanvasEl();
-    if (!host || !canvas) {
-      liveHostPair = undefined;
-      return;
-    }
-    const pair = createLiveDrawableHost(
-      id,
-      untrack(() => p.widget.title ?? p.widget.bundle_id),
-    );
-    canvas.appendChild(pair.hostEl);
-    host.registerElement(id, pair.hostEl, { waitForReady: true });
-    loadedKey = "";
-    activeSlice = null;
-    const stopResize = untrack(() =>
-      observeCanvasSize(canvas, (w, h) => {
-        const cur = untrack(() => viewportSize);
-        if (w !== cur.w || h !== cur.h) viewportSize = { w, h };
-      }),
-    );
-    const stopActivity = attachLiveDrawableActivityListeners(
-      pair.hostEl,
-      (active) => {
-        pointerActive = active;
-      },
-      () => {
-        if (p.widget.is_paused) host.setPaused(id, false);
-        host.notifyInteracted(id);
-      },
-    );
-    const onHostEnter = (e: PointerEvent): void => {
-      host.notifyHoverClient?.(e.clientX, e.clientY);
-    };
-    pair.hostEl.addEventListener("pointerenter", onHostEnter, { passive: true });
-    liveHostPair = pair;
-    return () => {
-      pair.hostEl.removeEventListener("pointerenter", onHostEnter);
-      stopActivity();
-      stopResize();
-      stopRepaintObs?.();
-      stopRepaintObs = null;
-      host.unregisterElement(id, pair.hostEl);
-      pair.hostEl.remove();
+  // Mounts imperative `<div drawable><iframe>` host inside `<canvas content="drawable">` and registers it with WebGPU HtmlInCanvasPool.
+  watch(
+    () => {
+      const host = p.liveInCanvas ? p.liveCanvasHost : undefined;
+      return { host, id: widgetId, canvas: host?.getCanvasEl() };
+    },
+    ({ host, id, canvas }) => {
+      if (!host || !canvas) {
+        liveHostPair = undefined;
+        return;
+      }
+      const pair = createLiveDrawableHost(id, p.widget.title ?? p.widget.bundle_id);
+      canvas.appendChild(pair.hostEl);
+      host.registerElement(id, pair.hostEl, { waitForReady: true });
       loadedKey = "";
       activeSlice = null;
-      pointerActive = false;
-      if (liveHostPair === pair) liveHostPair = undefined;
-    };
-  });
+      const stopResize = observeCanvasSize(canvas, (w, h) => {
+        if (w !== viewportSize.w || h !== viewportSize.h) viewportSize = { w, h };
+      });
+      const stopActivity = attachLiveDrawableActivityListeners(
+        pair.hostEl,
+        (active) => {
+          pointerActive = active;
+        },
+        () => {
+          if (p.widget.is_paused) host.setPaused(id, false);
+          host.notifyInteracted(id);
+        },
+      );
+      const onHostEnter = (e: PointerEvent): void => {
+        host.notifyHoverClient?.(e.clientX, e.clientY);
+      };
+      pair.hostEl.addEventListener("pointerenter", onHostEnter, { passive: true });
+      liveHostPair = pair;
+      return () => {
+        pair.hostEl.removeEventListener("pointerenter", onHostEnter);
+        stopActivity();
+        stopResize();
+        stopRepaintObs?.();
+        stopRepaintObs = null;
+        host.unregisterElement(id, pair.hostEl);
+        pair.hostEl.remove();
+        loadedKey = "";
+        activeSlice = null;
+        pointerActive = false;
+        if (liveHostPair === pair) liveHostPair = undefined;
+      };
+    },
+  );
 
   // Selected-but-not-interacting widgets yield hit-testing to `<canvas>` so resize/rotate handles never slip into the iframe.
   const surfaceInteractive = $derived(p.interactive && isReady && (!p.widget.is_selected || p.widget.is_interacting));
