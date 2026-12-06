@@ -54,7 +54,7 @@ struct ToolConfigBar: View {
           editingPenSlot = nil
           bridge.setToolMode(.highlighter)
         } label: {
-          CanvasIconView(icon: .highlighter, size: 15)
+          ContextIcon(.highlighter, size: 15)
         }
         .buttonStyle(ConcentricBarButtonStyle(active: isHighlighter, horizontalPadding: 0, minWidth: 36))
         .accessibilityLabel(CanvasCopy.text("tool.highlighter_mode"))

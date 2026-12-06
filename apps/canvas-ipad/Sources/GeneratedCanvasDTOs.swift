@@ -113,12 +113,12 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let connector_handles: CanvasConnectorHandles?
   let connector_snap_point: CanvasScreenPoint?
   let snap_guides: [CanvasSnapGuide]
-  let active_text_style: TextStyleView?
-  let active_card_style: CardStyleView?
-  let active_ink_style: InkStyleView?
-  let active_section_style: SectionStyleView?
-  let active_connector_style: ConnectorStyleView?
-  let active_media_style: MediaStyleView?
+  let active_text_style: CanvasTextStyle?
+  let active_card_style: CanvasCardSurfaceStyle?
+  let active_ink_style: CanvasInkStyle?
+  let active_section_style: CanvasSectionStyle?
+  let active_connector_style: CanvasConnectorStyle?
+  let active_media_style: CanvasMediaStyle?
   let active_media_lock: Bool?
   let active_aspect_lock: Bool?
   let can_group: Bool
@@ -138,7 +138,7 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
   let zoom: Double
   let text: String
   let caret_utf16: Int
-  let style: CardStyle
+  let style: CanvasCardStyle
   var fill: OklchColor? = nil
 }
 

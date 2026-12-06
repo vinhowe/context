@@ -20,7 +20,7 @@ private struct UnfurlApiResponse: Decodable {
   let thumbnail_mime: String?
 }
 
-private struct ResolvedFavicon: Sendable {
+struct ResolvedFavicon: Sendable {
   let sha256: String
   let mime: String
 }

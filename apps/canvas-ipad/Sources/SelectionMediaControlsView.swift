@@ -34,22 +34,22 @@ struct SelectionMediaControlsView: View {
     }
   }
 
-  private func frameButton(_ id: String, icon: CanvasIcon, copyId: String) -> some View {
+  private func frameButton(_ id: String, icon: ContextIconName, copyId: String) -> some View {
     controlButton(icon: icon, active: mediaStyle.frame == id, label: CanvasCopy.text(copyId), id: "selection-media-frame-\(id)") {
       onSetMediaFrame(id)
     }
   }
 
-  private func controlButton(icon: CanvasIcon, active: Bool, label: String, id: String, action: @escaping () -> Void) -> some View {
+  private func controlButton(icon: ContextIconName, active: Bool, label: String, id: String, action: @escaping () -> Void) -> some View {
     Button {
       tooltipCoordinator?.dismiss()
       action()
     } label: {
-      CanvasIconView(icon: icon, size: 15)
+      ContextIcon(icon, size: 15)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active))
     .accessibilityLabel(label)
     .accessibilityIdentifier(id)
-    .canvasTooltip(id: "selection.\(id)", label: label)
+    .canvasHoverTooltip(id: "selection.\(id)", label: label, placement: .top)
   }
 }

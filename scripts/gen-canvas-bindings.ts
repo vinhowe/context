@@ -15,6 +15,7 @@ export function generateAllBindings(repoRoot: string): readonly GeneratedFile[] 
   if (!coreDtos || !styleDtos || !inspectDtos) {
     throw new Error("crates/canvas-client/dtos.json must define core, style, and inspect groups");
   }
+  const allGroups = [coreDtos, styleDtos, inspectDtos];
   return [
     { relPath: "crates/canvas-ffi/include/canvas_ffi.h", content: emitCHeader(manifest) },
     { relPath: "crates/canvas-ffi/src/c_abi/generated.rs", content: emitFfiRust(manifest) },
@@ -24,9 +25,9 @@ export function generateAllBindings(repoRoot: string): readonly GeneratedFile[] 
     { relPath: "apps/canvas-web/src/lib/wasm/generated-style-dtos.ts", content: emitTsDtos(styleDtos) },
     { relPath: "apps/canvas-web/src/lib/wasm/generated-dtos.ts", content: emitTsDtos(coreDtos) },
     { relPath: "apps/canvas-web/src/lib/wasm/generated-inspect-dtos.ts", content: emitTsDtos(inspectDtos) },
-    { relPath: "apps/canvas-ipad/Sources/GeneratedStyleDTOs.swift", content: emitSwiftDtos(styleDtos) },
-    { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasDTOs.swift", content: emitSwiftDtos(coreDtos) },
-    { relPath: "apps/canvas-ipad/Sources/GeneratedInspectDTOs.swift", content: emitSwiftDtos(inspectDtos) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedStyleDTOs.swift", content: emitSwiftDtos(styleDtos, allGroups) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedCanvasDTOs.swift", content: emitSwiftDtos(coreDtos, allGroups) },
+    { relPath: "apps/canvas-ipad/Sources/GeneratedInspectDTOs.swift", content: emitSwiftDtos(inspectDtos, allGroups) },
   ];
 }
 
