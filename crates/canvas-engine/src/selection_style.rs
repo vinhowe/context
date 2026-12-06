@@ -95,7 +95,7 @@ fn approx_eq_f32(a: f32, b: f32) -> bool {
     (a - b).abs() < FLOAT_EPS_F32
 }
 
-fn oklch_eq(a: Oklch, b: Oklch) -> bool {
+pub(crate) fn oklch_eq(a: Oklch, b: Oklch) -> bool {
     if (a.l - b.l).abs() >= FLOAT_EPS_F32
         || (a.c - b.c).abs() >= FLOAT_EPS_F32
         || (a.a - b.a).abs() >= FLOAT_EPS_F32
@@ -161,7 +161,7 @@ pub(crate) fn selected_style_target_ids(engine: &CanvasEngine) -> BTreeSet<NodeI
     ids
 }
 
-fn is_selection_style_active(engine: &CanvasEngine) -> bool {
+pub(crate) fn is_selection_style_active(engine: &CanvasEngine) -> bool {
     !engine.selection.is_empty() && !matches!(engine.tool, ToolState::EditingText { .. })
 }
 
@@ -390,7 +390,7 @@ pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
     mutate_selected_card_style(engine, |style| style.align = align);
 }
 
-fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
+pub(crate) fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
     if !(color.l.is_finite() && color.c.is_finite() && color.h.is_finite() && color.a.is_finite()) {
         return None;
     }

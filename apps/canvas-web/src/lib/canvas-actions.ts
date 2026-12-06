@@ -1,3 +1,4 @@
+import type { OklchColor } from "#lib/color";
 import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state";
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
@@ -7,6 +8,7 @@ import {
   type CanvasBridge,
   canvasCallRaw,
   canvasCallVoid,
+  type CardShape,
   type ConnectorCap,
   type EraserMode,
   type TextAlign,
@@ -185,6 +187,9 @@ export interface SelectionStyleActions {
   adjustInkWidth: (delta: number) => void;
   setSectionTitle: (nodeId: string, title: string) => void;
   setSectionFill: (l: number, c: number, h: number) => void;
+  setCardFill: (color: OklchColor) => void;
+  setCardShape: (shape: CardShape) => void;
+  setCardStroke: (color: OklchColor | null, width: number) => void;
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
   setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
@@ -221,6 +226,17 @@ export function createSelectionStyleActions(
     setSectionTitle: (nodeId, title) =>
       mutate((c) => canvasCallVoid(c, "set_section_title", { node_id: nodeId, title })),
     setSectionFill: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_section_fill", { l, c: ch, h })),
+    setCardFill: (color) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_card_fill", { l: color.l, c: color.c, h: color.h, a: color.a })),
+    setCardShape: (shape) => mutate((c) => canvasCallVoid(c, "set_selection_card_shape", { shape })),
+    setCardStroke: (color, width) =>
+      mutate((c) =>
+        canvasCallVoid(
+          c,
+          "set_selection_card_stroke",
+          color ? { l: color.l, c: color.c, h: color.h, a: color.a, width } : { l: 0, c: 0, h: 0, a: 0, width: 0 },
+        ),
+      ),
     setConnectorColor: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_connector_color", { l, c: ch, h })),
     adjustConnectorWidth: (delta) => mutate((c) => canvasCallVoid(c, "adjust_selection_connector_width", { delta })),
     setConnectorCaps: (startCap, endCap) =>

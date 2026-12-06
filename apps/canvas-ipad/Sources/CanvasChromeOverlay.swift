@@ -398,6 +398,7 @@ struct CanvasChromeOverlay: View {
       maxWidth: availableBarWidth,
       textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
         ?? bridge.selectionOverlay.active_text_style,
+      cardStyle: inlineEditing ? nil : bridge.selectionOverlay.active_card_style,
       inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
       sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
       connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
@@ -407,6 +408,9 @@ struct CanvasChromeOverlay: View {
       onSetTextSizing: { bridge.setSelectedTextSizing($0) },
       onSetTextSize: { bridge.setSelectedTextSize($0) },
       onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+      onSetCardFill: { bridge.setSelectionCardFill($0) },
+      onSetCardShape: { bridge.setSelectionCardShape($0) },
+      onSetCardStroke: { bridge.setSelectionCardStroke($0, width: $1) },
       onSetInkColor: { bridge.setSelectionInkColor($0) },
       onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
       onSetSectionFill: { bridge.setSelectionSectionFill($0) },

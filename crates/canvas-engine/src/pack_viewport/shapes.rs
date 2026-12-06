@@ -353,7 +353,7 @@ pub(super) fn oklch_mix(color_a: Oklch, color_b: Oklch, t_b: f32) -> Oklch {
     )
 }
 
-pub(super) const fn foreground_oklch(is_dark: bool) -> Oklch {
+pub(crate) const fn foreground_oklch(is_dark: bool) -> Oklch {
     if is_dark {
         Oklch::new(0.945, 0.0, 0.0, 1.0)
     } else {

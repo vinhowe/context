@@ -25,6 +25,13 @@ export interface TextSizePreset {
   readonly sizePx: number;
 }
 
+interface CardFillPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly light: OklchColor;
+  readonly dark: OklchColor;
+}
+
 export interface StyleSchema {
   readonly textFontSizeMinPx: number;
   readonly textFontSizeMaxPx: number;
@@ -33,6 +40,7 @@ export interface StyleSchema {
   readonly proseLineHeightEm: number;
   readonly headingScales: readonly [number, number, number];
   readonly voices: readonly VoiceSpec[];
+  readonly cardFillPresets: readonly CardFillPreset[];
 }
 
 const EMPTY_STYLE_SCHEMA: StyleSchema = {
@@ -43,6 +51,7 @@ const EMPTY_STYLE_SCHEMA: StyleSchema = {
   proseLineHeightEm: 1.4,
   headingScales: [1.5, 1.25, 1.08],
   voices: [],
+  cardFillPresets: [],
 };
 
 let activeStyleSchema: StyleSchema = EMPTY_STYLE_SCHEMA;
@@ -63,6 +72,12 @@ interface StyleSchemaWire {
     descent: number;
     bold_weight: number;
     heading_tracking_em: number;
+  }[];
+  card_fill_presets?: {
+    id: string;
+    label: string;
+    light: OklchColor;
+    dark: OklchColor;
   }[];
 }
 
@@ -107,6 +122,9 @@ export function parseStyleSchema(rawJson: string): StyleSchema | null {
       boldWeight: v.bold_weight,
       headingTrackingEm: v.heading_tracking_em,
     })),
+    cardFillPresets: Array.isArray(w.card_fill_presets)
+      ? w.card_fill_presets.map((p) => ({ id: p.id, label: p.label, light: p.light, dark: p.dark }))
+      : [],
   };
 }
 

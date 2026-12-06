@@ -47,7 +47,9 @@ export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 export type {
   ActionDescriptor,
   CanvasContextMenuState,
+  CardShape,
   CardStyle,
+  CardStyleView,
   ClientKind,
   ConnectorCap,
   ConnectorStyleView,

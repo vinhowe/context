@@ -859,6 +859,34 @@
     "status": "draft",
     "template": "New browser tab"
   },
+  "card_style.add_outline": {
+    "status": "draft",
+    "template": "Add outline"
+  },
+  "card_style.no_fill": {
+    "status": "draft",
+    "template": "No fill"
+  },
+  "card_style.outline_color": {
+    "status": "draft",
+    "template": "Outline color"
+  },
+  "card_style.remove_outline": {
+    "status": "draft",
+    "template": "Remove outline"
+  },
+  "card_style.shape_diamond": {
+    "status": "draft",
+    "template": "Diamond"
+  },
+  "card_style.shape_ellipse": {
+    "status": "draft",
+    "template": "Ellipse"
+  },
+  "card_style.shape_rect": {
+    "status": "draft",
+    "template": "Rectangle"
+  },
   "clipboard.copy": {
     "status": "draft",
     "template": "Copy"

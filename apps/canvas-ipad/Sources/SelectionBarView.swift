@@ -18,6 +18,7 @@ struct SelectionBarView: View {
   var hasUnlockedSelection: Bool = true
   var maxWidth: CGFloat? = nil
   let textStyle: CanvasTextStyle?
+  var cardStyle: CanvasCardSurfaceStyle? = nil
   let inkStyle: CanvasInkStyle?
   let sectionStyle: CanvasSectionStyle?
   let connectorStyle: CanvasConnectorStyle?
@@ -27,6 +28,9 @@ struct SelectionBarView: View {
   let onSetTextSizing: (String) -> Void
   let onSetTextSize: (Double) -> Void
   let onAdjustSize: (Double) -> Void
+  var onSetCardFill: (OklchColor) -> Void = { _ in }
+  var onSetCardShape: (String) -> Void = { _ in }
+  var onSetCardStroke: (OklchColor?, Float) -> Void = { _, _ in }
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
   let onSetSectionFill: (OklchColor) -> Void
@@ -41,7 +45,7 @@ struct SelectionBarView: View {
   }
 
   private var hasStyleSection: Bool {
-    textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil
+    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil
   }
 
   var body: some View {
@@ -55,12 +59,22 @@ struct SelectionBarView: View {
       if let style = textStyle {
         textSection(style: style)
       }
-      if let ink = inkStyle {
+      if let card = cardStyle {
         if textStyle != nil { Divider().frame(height: 18) }
+        SelectionCardControlsView(
+          cardStyle: card,
+          colors: colors,
+          onSetCardFill: onSetCardFill,
+          onSetCardShape: onSetCardShape,
+          onSetCardStroke: onSetCardStroke
+        )
+      }
+      if let ink = inkStyle {
+        if textStyle != nil || cardStyle != nil { Divider().frame(height: 18) }
         inkSection(ink: ink)
       }
       if let sec = sectionStyle {
-        if textStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
+        if textStyle != nil || cardStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
         swatchRow(
           current: sec.fill,
           tolL: 0.04,

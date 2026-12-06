@@ -1,5 +1,14 @@
+#[path = "card_palette.rs"]
+pub mod card_palette;
+
 use canvas_layout::{
     HEADING_SCALES, PROSE_LINE_HEIGHT_EM, TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
+};
+pub use card_palette::{
+    CARD_FILL_DEFAULT, CARD_FILL_NONE, CARD_FILL_PRESETS, CardFillPreset, CardStyleView,
+    card_shape_contains_local, node_local_contains, resolve_card_fill_oklch,
+    resolve_card_stroke_oklch, resolve_card_text_oklch, selected_card_style,
+    set_selection_card_fill, set_selection_card_shape, set_selection_card_stroke,
 };
 use serde::Serialize;
 
@@ -58,6 +67,7 @@ pub struct StyleSchema {
     pub prose_line_height_em: f64,
     pub heading_scales: [f64; 3],
     pub voices: &'static [VoiceSpec],
+    pub card_fill_presets: &'static [CardFillPreset],
 }
 
 pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
@@ -68,6 +78,7 @@ pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
     prose_line_height_em: PROSE_LINE_HEIGHT_EM,
     heading_scales: HEADING_SCALES,
     voices: VOICE_SPECS,
+    card_fill_presets: CARD_FILL_PRESETS,
 };
 
 /// Serialize canonical `STYLE_SCHEMA` to JSON for Web/iPad runtime hydration.

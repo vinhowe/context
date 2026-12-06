@@ -101,6 +101,7 @@ pub struct SelectionOverlayView {
     pub connector_snap_point: Option<Vec2>,
     pub snap_guides: Vec<ScreenSnapGuide>,
     pub active_text_style: Option<TextStyleView>,
+    pub active_card_style: Option<crate::CardStyleView>,
     pub active_ink_style: Option<InkStyleView>,
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,

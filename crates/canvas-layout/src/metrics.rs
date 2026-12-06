@@ -5,8 +5,21 @@
 //! `font-size-adjust: 0.52` and iPad `CanvasFonts`.
 
 use crate::markdown::RunKind;
-use canvas_schema::TextFont;
+use canvas_schema::{CardChrome, CardShape, CardStyle, TextFont};
 use serde::Serialize;
+
+/// Shape-aware inner padding `(pad_x, pad_y)` for framed cards and loose canvas text.
+#[must_use]
+pub const fn card_padding(style: &CardStyle) -> (f64, f64) {
+    match style.chrome {
+        CardChrome::Card => match style.shape {
+            CardShape::Rect => (16.0, 14.0),
+            CardShape::Ellipse => (28.0, 22.0),
+            CardShape::Diamond => (36.0, 28.0),
+        },
+        CardChrome::Loose => (2.0, 0.0),
+    }
+}
 
 /// Canonical target x-height ratio (`sxHeight / UPM`) normalizing all 5 typography voices
 /// across Rust `canvas-layout` (including direct-on-canvas GPU text), Web CSS

@@ -213,6 +213,29 @@ extension CanvasEngineBridge {
     mutateSelection { $0.callVoid("set_selection_section_fill", ["l": color.l, "c": color.c, "h": color.h]) }
   }
 
+  func setSelectionCardFill(_ color: OklchColor) {
+    mutateSelection(refreshEdit: true) {
+      $0.callVoid("set_selection_card_fill", ["l": color.l, "c": color.c, "h": color.h, "a": color.a])
+    }
+  }
+
+  func setSelectionCardShape(_ shape: String) {
+    mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_card_shape", ["shape": shape]) }
+  }
+
+  func setSelectionCardStroke(_ color: OklchColor?, width: Float) {
+    mutateSelection(refreshEdit: true) {
+      if let color, width > 0 {
+        $0.callVoid(
+          "set_selection_card_stroke",
+          ["l": color.l, "c": color.c, "h": color.h, "a": color.a, "width": width]
+        )
+      } else {
+        $0.callVoid("set_selection_card_stroke", ["l": 0, "c": 0, "h": 0, "a": 0, "width": 0])
+      }
+    }
+  }
+
   func setSelectionConnectorColor(_ color: OklchColor) {
     mutateSelection { $0.callVoid("set_selection_connector_color", ["l": color.l, "c": color.c, "h": color.h]) }
   }

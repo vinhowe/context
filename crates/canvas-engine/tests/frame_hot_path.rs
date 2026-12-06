@@ -24,6 +24,7 @@ fn make_card(id: &str, x: f64, y: f64, sizing: TextSizing) -> Node {
                 font: TextFont::Sans,
                 base_font_size: 16.0,
                 text_color: None,
+                ..CardStyle::default()
             },
         },
         extra: BTreeMap::new(),

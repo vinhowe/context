@@ -1,16 +1,19 @@
 use super::ViewportPacker;
 use super::cache::fnv1a_bytes;
-use super::shapes::{destructive_oklch, foreground_oklch, muted_oklch, srgb_to_linear_rgba};
+use super::shapes::{destructive_oklch, muted_oklch, srgb_to_linear_rgba};
 use crate::frame::{
-    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, emit_capsule,
-    project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op, safe_linear_srgb,
-    surface_oklch,
+    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, RectOpSpec, emit_capsule,
+    project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op_with_mode,
+    safe_linear_srgb,
 };
 use crate::geometry::node_local_to_world;
+use crate::selection_style::style_schema::{
+    resolve_card_fill_oklch, resolve_card_stroke_oklch, resolve_card_text_oklch,
+};
 use crate::slug::CachedSlugGlyph;
 use canvas_layout::{CardLayout, RunKind};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::{CardChrome, CardStyle};
+use canvas_schema::{CardChrome, CardShape, CardStyle};
 use canvas_sync::TextCrdt;
 use ratex_font::FontId;
 use skrifa::{FontRef, MetadataProvider};
@@ -20,30 +23,63 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         &mut self,
         pose: (Rect, f64),
         layout: &CardLayout,
+        fill: Oklch,
         style: CardStyle,
     ) {
         self.bufs.needed_fallback_scripts |= layout.needed_fallback_scripts;
         let (eff, rot) = pose;
+        let resolved_fill = if style.chrome == CardChrome::Card {
+            resolve_card_fill_oklch(fill, self.env.is_dark)
+        } else {
+            None
+        };
         if style.chrome == CardChrome::Card {
-            push_rect_op(
-                &mut self.bufs.draw_ops,
-                &mut self.bufs.rect_floats,
-                eff,
-                rot,
-                surface_oklch(self.env.is_dark),
-                12.0,
-                1.0,
-                self.env.camera,
-            );
+            let shape_base = style.shape.shader_code() * 2.0;
+            let corner_radius = match style.shape {
+                CardShape::Rect => 12.0,
+                CardShape::Ellipse => 0.0,
+                CardShape::Diamond => 8.0,
+            };
+            if let Some(surface) = resolved_fill {
+                push_rect_op_with_mode(
+                    &mut self.bufs.draw_ops,
+                    &mut self.bufs.rect_floats,
+                    RectOpSpec {
+                        bounds: eff,
+                        rotation_rad: rot,
+                        color: safe_linear_srgb(surface),
+                        corner_radius,
+                        stroke_width: if style.stroke.is_some() { 0.0 } else { 1.0 },
+                        stroke_mode: shape_base,
+                    },
+                    self.env.camera,
+                );
+            }
+            if let Some(stroke) = style.stroke {
+                let stroke_col = resolve_card_stroke_oklch(stroke.color, self.env.is_dark);
+                push_rect_op_with_mode(
+                    &mut self.bufs.draw_ops,
+                    &mut self.bufs.rect_floats,
+                    RectOpSpec {
+                        bounds: eff,
+                        rotation_rad: rot,
+                        color: safe_linear_srgb(stroke_col),
+                        corner_radius,
+                        stroke_width: stroke.width,
+                        stroke_mode: shape_base + 1.0,
+                    },
+                    self.env.camera,
+                );
+            }
         }
-        self.pack_card_decorations(eff, rot, layout);
-        self.pack_card_glyphs(eff, rot, style, layout);
+        let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
+        self.pack_card_decorations(eff, rot, layout, text_oklch);
+        self.pack_card_glyphs(eff, rot, text_oklch, layout);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU deco f32")]
-    fn pack_card_decorations(&mut self, eff: Rect, rot: f64, layout: &CardLayout) {
+    fn pack_card_decorations(&mut self, eff: Rect, rot: f64, layout: &CardLayout, fg: Oklch) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let fg = foreground_oklch(self.env.is_dark);
         let fg_lin = safe_linear_srgb(fg);
         let muted = muted_oklch(self.env.is_dark);
         let muted_pill = safe_linear_srgb(Oklch::new(muted.l, muted.c, muted.h, 0.90));
@@ -106,9 +142,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
-    fn pack_card_glyphs(&mut self, eff: Rect, rot: f64, style: CardStyle, layout: &CardLayout) {
-        let fg_lin = safe_linear_srgb(foreground_oklch(self.env.is_dark));
-        let text_lin = style.text_color.map_or(fg_lin, safe_linear_srgb);
+    fn pack_card_glyphs(&mut self, eff: Rect, rot: f64, text_oklch: Oklch, layout: &CardLayout) {
+        let text_lin = safe_linear_srgb(text_oklch);
+        let fg_lin = text_lin;
         let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
         let is_axis_aligned = rot.abs() < 1e-6;
         let (s_rot, c_rot) = if is_axis_aligned {

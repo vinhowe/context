@@ -1,4 +1,5 @@
-import type { EditSessionView } from "#lib/wasm/types";
+import { oklchToCss } from "./color.ts";
+import type { EditSessionView } from "./wasm/types.ts";
 
 /**
  * Identity & typographic mount key for `CardEditorOverlay`.
@@ -17,6 +18,12 @@ function editorDimDecls(isAutoWidth: boolean, isFixed: boolean, width: number, h
   return `${wDecl}${hDecl}`;
 }
 
+function editorFillDecl(session: EditSessionView): string {
+  if (session.style.chrome === "loose" || !session.fill) return "";
+  const fg = session.fill.l >= 0.58 ? "oklch(0.18 0 0)" : "oklch(0.945 0 0)";
+  return `background-color:${oklchToCss(session.fill)};color:${fg};`;
+}
+
 /**
  * Compute GPU-composited (`translate3d`) inline CSS for the Focus-Swap `CardEditorOverlay` container.
  * Pairs with `fixed top-0 left-0` so 60/120Hz remote peer drags avoid layout reflow.
@@ -32,13 +39,14 @@ export function editorBoxStyle(session: EditSessionView): string {
   const minH = isLoose || isFixed ? session.screen_height : 120 * z;
   const width = Math.max(session.screen_width, minW);
   const height = Math.max(session.screen_height, minH);
+  const fillDecl = editorFillDecl(session);
   if (session.use_upright_lens) {
     const dims = editorDimDecls(isAutoWidth, isFixed, Math.max(width, 280), Math.max(height, 44));
     const cx = session.screen_x + session.screen_width * 0.5;
     const cy = session.screen_y + session.screen_height * 0.5;
-    return `${dims}border-radius:${radius}px;transform:translate3d(${cx}px,${cy}px,0) translate(-50%,-50%);`;
+    return `${dims}${fillDecl}border-radius:${radius}px;transform:translate3d(${cx}px,${cy}px,0) translate(-50%,-50%);`;
   }
   const rotSuffix = Math.abs(session.rotation_rad) > 1e-4 ? ` rotate(${session.rotation_rad}rad)` : "";
   const dims = editorDimDecls(isAutoWidth, isFixed, width, height);
-  return `${dims}border-radius:${radius}px;transform:translate3d(${session.screen_x}px,${session.screen_y}px,0)${rotSuffix};`;
+  return `${dims}${fillDecl}border-radius:${radius}px;transform:translate3d(${session.screen_x}px,${session.screen_y}px,0)${rotSuffix};`;
 }

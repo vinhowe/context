@@ -453,8 +453,17 @@ impl Node {
         }
         match &self.kind {
             NodeKind::Ink(stroke) => stroke.is_valid(),
-            NodeKind::Card { style, .. } => {
-                style.base_font_size.is_finite() && style.base_font_size > 0.0
+            NodeKind::Card { fill, style, .. } => {
+                fill.l.is_finite()
+                    && fill.c.is_finite()
+                    && fill.h.is_finite()
+                    && fill.a.is_finite()
+                    && style.base_font_size.is_finite()
+                    && style.base_font_size > 0.0
+                    && style
+                        .stroke
+                        .as_ref()
+                        .is_none_or(crate::text_style::CardStroke::is_valid)
             }
             NodeKind::Group | NodeKind::Section { .. } => true,
             NodeKind::Media { source, .. } => {

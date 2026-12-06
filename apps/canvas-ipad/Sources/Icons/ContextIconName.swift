@@ -35,6 +35,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case chevronLeft = "chevron-left"
   case chevronRight = "chevron-right"
   case chevronUp = "chevron-up"
+  case circle
   case circleAlert = "circle-alert"
   case circleDashed = "circle-dashed"
   case circleDot = "circle-dot"
@@ -53,6 +54,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case cornerUpRight = "corner-up-right"
   case cpu
   case cursor
+  case diamond
   case distributeH = "distribute-h"
   case distributeV = "distribute-v"
   case download

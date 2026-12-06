@@ -293,6 +293,33 @@ impl CanvasClientCore {
             C::SetSelectionSectionFill(oklch) => void!(if let Some(c) = oklch.sanitize(0.16) {
                 e.set_selection_section_fill(c);
             }),
+            C::SetSelectionCardFill { l, c, h, a } => {
+                void!(if let Some(col) = crate::sanitize_oklch(
+                    l.unwrap_or(0.0),
+                    c.unwrap_or(0.0),
+                    h.unwrap_or(0.0),
+                    a.unwrap_or(1.0),
+                ) {
+                    e.set_selection_card_fill(col);
+                })
+            }
+            C::SetSelectionCardShape { shape } => {
+                void!(e.set_selection_card_shape(shape.into_or_default()))
+            }
+            C::SetSelectionCardStroke { l, c, h, a, width } => void!({
+                let alpha = a.unwrap_or(1.0);
+                let w = width.unwrap_or(0.0);
+                if alpha <= 0.01 || w <= 0.0 {
+                    e.set_selection_card_stroke(canvas_math::Oklch::new(0.0, 0.0, 0.0, 0.0), 0.0);
+                } else if let Some(col) = crate::sanitize_oklch(
+                    l.unwrap_or(f32::NAN),
+                    c.unwrap_or(f32::NAN),
+                    h.unwrap_or(f32::NAN),
+                    alpha,
+                ) {
+                    e.set_selection_card_stroke(col, w);
+                }
+            }),
             C::SetSelectionConnectorColor(oklch) => void!(if let Some(c) = oklch.sanitize(1.0) {
                 e.set_selection_connector_color(c);
             }),

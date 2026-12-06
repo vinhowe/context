@@ -23,6 +23,7 @@ pub struct EditSessionView {
     pub text: String,
     pub caret_utf16: usize,
     pub style: CardStyle,
+    pub fill: Option<Oklch>,
 }
 
 /// Visible `FigJam` Section header pill projected to screen coords for thin Web/iPad label overlays.
@@ -176,6 +177,13 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     };
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
+    let raw_fill = match &node.kind {
+        NodeKind::Card { fill, .. } => *fill,
+        _ => Oklch::new(0.0, 0.0, 0.0, 0.0),
+    };
+    let fill = (style.chrome == CardChrome::Card)
+        .then(|| crate::resolve_card_fill_oklch(raw_fill, engine.is_dark))
+        .flatten();
     let text = engine.sync.text.get_text(text_key);
     let scene = engine.effective_scene();
     let eff = scene.effective_node_bounds(&engine.sync.text, node);
@@ -194,6 +202,7 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         text,
         caret_utf16: *caret_utf16,
         style,
+        fill,
     })
 }
 

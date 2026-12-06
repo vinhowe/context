@@ -1,6 +1,8 @@
 import type {
   ActionDescriptor,
+  CardShape,
   CardStyle,
+  CardStyleView,
   ClientKind,
   ConnectorCap,
   ConnectorStyleView,
@@ -25,7 +27,9 @@ import type {
 
 export type {
   ActionDescriptor,
+  CardShape,
   CardStyle,
+  CardStyleView,
   ClientKind,
   ConnectorCap,
   ConnectorStyleView,
@@ -109,6 +113,7 @@ export const EMPTY_SELECTION_OVERLAY: SelectionOverlayView = {
   connector_snap_point: null,
   snap_guides: [],
   active_text_style: null,
+  active_card_style: null,
   active_ink_style: null,
   active_section_style: null,
   active_connector_style: null,

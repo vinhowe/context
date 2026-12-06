@@ -29,5 +29,6 @@ pub use sync::{
     deterministic_peer_hue,
 };
 pub use text_style::{
-    CardChrome, CardStyle, DEFAULT_NEW_TEXT_FONT_SIZE, TextAlign, TextFont, TextSizing,
+    CardChrome, CardShape, CardStroke, CardStyle, DEFAULT_NEW_TEXT_FONT_SIZE, TextAlign, TextFont,
+    TextSizing,
 };

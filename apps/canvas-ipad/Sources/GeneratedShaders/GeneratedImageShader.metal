@@ -131,10 +131,10 @@ static metal::float3 oklch_to_linear(
 ) {
     float h = h_deg * 0.017453292;
     float a_2 = c * metal::cos(h);
-    float b_1 = c * metal::sin(h);
-    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_1);
-    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_1);
-    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_1);
+    float b_4 = c * metal::sin(h);
+    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_4);
+    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_4);
+    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_4);
     float l3_ = (l_3 * l_3) * l_3;
     float m3_ = (m * m) * m;
     float s3_ = (s * s) * s;
@@ -251,6 +251,57 @@ static float sd_round_box(
     return ((s_1 - 1.0) * lead) / grad;
 }
 
+static float sd_ellipse(
+    metal::float2 p_1,
+    metal::float2 b_1
+) {
+    metal::float2 sb = metal::max(b_1, metal::float2(0.001));
+    float k0_ = metal::length(p_1 / sb);
+    if (k0_ < 0.00001) {
+        return -(metal::min(sb.x, sb.y));
+    }
+    float k1_ = metal::length(p_1 / (sb * sb));
+    return (k0_ * (k0_ - 1.0)) / metal::max(k1_, 0.000001);
+}
+
+static float sd_diamond(
+    metal::float2 p_2,
+    metal::float2 b_2,
+    float r_1
+) {
+    metal::float2 sb_1 = metal::max(b_2, metal::float2(0.001));
+    float edge_len = metal::length(sb_1);
+    float area = metal::max(sb_1.x * sb_1.y, 0.0001);
+    float rc_1 = metal::min(metal::max(r_1, 0.0), (0.25 * area) / metal::max(edge_len, 0.0001));
+    float scale = metal::max(0.05, 1.0 - ((rc_1 * edge_len) / area));
+    metal::float2 bs = sb_1 * scale;
+    metal::float2 q_1 = metal::abs(p_2);
+    metal::float2 pa = q_1 - metal::float2(bs.x, 0.0);
+    metal::float2 ba = metal::float2(-(bs.x), bs.y);
+    float h_1 = metal::clamp(metal::dot(pa, ba) / metal::max(metal::dot(ba, ba), 0.000001), 0.0, 1.0);
+    float dist = metal::length(pa - (ba * h_1));
+    bool inside = ((q_1.x * bs.y) + (q_1.y * bs.x)) < (bs.x * bs.y);
+    return (inside ? -(dist) : dist) - rc_1;
+}
+
+static float sd_card_shape(
+    float shape_kind,
+    metal::float2 p_3,
+    metal::float2 b_3,
+    float r_2
+) {
+    if (shape_kind >= 1.5) {
+        float _e6 = sd_diamond(p_3, b_3, r_2);
+        return _e6;
+    }
+    if (shape_kind >= 0.5) {
+        float _e9 = sd_ellipse(p_3, b_3);
+        return _e9;
+    }
+    float _e10 = sd_round_box(p_3, b_3, r_2);
+    return _e10;
+}
+
 static metal::float4 over_premult(
     metal::float4 dst,
     metal::float3 src_col,
@@ -277,9 +328,9 @@ static metal::float3 tonemap_edr(
         return rgb_5;
     }
     float a_3 = metal::max(dst_h - knee, 0.001);
-    float b_2 = metal::max(src_h - knee, a_3 + 0.001);
-    float u_1 = metal::min(peak - knee, b_2);
-    float mapped = knee + ((a_3 * u_1) / (a_3 + (u_1 * (1.0 - (a_3 / b_2)))));
+    float b_5 = metal::max(src_h - knee, a_3 + 0.001);
+    float u_1 = metal::min(peak - knee, b_5);
+    float mapped = knee + ((a_3 * u_1) / (a_3 + (u_1 * (1.0 - (a_3 / b_5)))));
     return rgb_5 * (mapped / peak);
 }
 
@@ -352,8 +403,8 @@ static metal::float4 apply_locked_badge(
         return dst_1;
     }
     metal::float2 badge_center = metal::float2(half_px_1.x - 10.0, -(half_px_1.y) + 10.0);
-    float dist = metal::length(local_px_1 - badge_center);
-    float badge_cov = 1.0 - metal::smoothstep(3.2, 4.4, dist);
+    float dist_1 = metal::length(local_px_1 - badge_center);
+    float badge_cov = 1.0 - metal::smoothstep(3.2, 4.4, dist_1);
     metal::float3 _e31 = oklch_to_surface(dark_1 ? 0.72 : 0.55, 0.14, 240.0, is_linear_1);
     metal::float4 _e35 = over_premult(dst_1, _e31, (badge_cov * 0.85) * alpha_1);
     return _e35;

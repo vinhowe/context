@@ -576,8 +576,7 @@ fn node_contains_world(
             let bounds = scene.effective_node_bounds(text, node);
             let local = world_to_node_local(world, bounds, effective_node_rotation(node));
             let pad = tol.min(6.0);
-            (-pad..=bounds.width + pad).contains(&local.x)
-                && (-pad..=bounds.height + pad).contains(&local.y)
+            crate::node_local_contains(&node.kind, bounds, local, pad)
         }
     }
 }

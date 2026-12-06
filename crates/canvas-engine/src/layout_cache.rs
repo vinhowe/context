@@ -259,6 +259,7 @@ fn hash_card_style(style: &CardStyle) -> u64 {
         style.sizing,
         style.align,
         style.font,
+        style.shape,
         style.base_font_size.to_bits(),
         style
             .text_color

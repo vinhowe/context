@@ -27,13 +27,14 @@ use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind, TextFont};
 use canvas_sync::TextCrdt;
-use shapes::{border_oklch, foreground_oklch, section_pill_colors};
+use shapes::{border_oklch, section_pill_colors};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use text_emit::InlineDraw;
 use widgets::WidgetPayload;
 
 pub(crate) use inline_cache::{InlineRole, InlineTextCache};
+pub(crate) use shapes::foreground_oklch;
 pub(crate) use text_emit::{InlineLabelSpec, emit_centered_inline_label};
 
 pub(crate) struct VisibleNode<'a> {
@@ -221,11 +222,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let raw_bounds = self.env.scene.node_bounds_raw(node);
         let rot = self.env.scene.node_rotation(node);
         match &node.kind {
-            NodeKind::Card { style, .. } => {
+            NodeKind::Card { fill, style, .. } => {
                 if self.env.editing_id != Some(&node.id)
                     && let Some((layout, eff)) = &vn.card_layout
                 {
-                    self.pack_card_node((*eff, rot), layout, *style);
+                    self.pack_card_node((*eff, rot), layout, *fill, *style);
                 }
             }
             NodeKind::Ink(stroke) => pack_ink_node(

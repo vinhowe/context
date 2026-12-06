@@ -3998,3 +3998,31 @@ template = "Pin Issue"
 [entries."dev.copy_review.close"]
 status = "draft"
 template = "Close"
+
+[entries."card_style.no_fill"]
+status = "draft"
+template = "No fill"
+
+[entries."card_style.shape_rect"]
+status = "draft"
+template = "Rectangle"
+
+[entries."card_style.shape_ellipse"]
+status = "draft"
+template = "Ellipse"
+
+[entries."card_style.shape_diamond"]
+status = "draft"
+template = "Diamond"
+
+[entries."card_style.add_outline"]
+status = "draft"
+template = "Add outline"
+
+[entries."card_style.remove_outline"]
+status = "draft"
+template = "Remove outline"
+
+[entries."card_style.outline_color"]
+status = "draft"
+template = "Outline color"

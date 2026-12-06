@@ -3,6 +3,7 @@
 //! Zero GPU driver or Chromium dependency; 100% deterministic panic-free Rust.
 
 mod bezier;
+mod sdf;
 mod slug;
 #[cfg(test)]
 mod tests;
@@ -206,7 +207,8 @@ fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) {
 
     let radius = (inst[8] * zoom).min(half_w.min(half_h)).max(0.0);
     let stroke_raw = inst[10];
-    let is_hollow = stroke_raw > 0.0 && inst[11] >= 0.5;
+    let (shape_kind, hollow_flag) = sdf::decode_shape_mode(inst[11]);
+    let is_hollow = stroke_raw > 0.0 && hollow_flag;
     let stroke_px = if stroke_raw <= 0.0 {
         0.0
     } else if is_hollow {
@@ -236,7 +238,7 @@ fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) {
             let dx = (px as f32 + 0.5) - cx;
             let lx = dx * cos_r + dy * sin_r;
             let ly = -dx * sin_r + dy * cos_r;
-            let d = sd_round_box(lx, ly, half_w, half_h, radius);
+            let d = sdf::sd_card_shape(shape_kind, (lx, ly), (half_w, half_h), radius);
             let fill_cov = 1.0 - smoothstep(-1.0, 1.0, d);
             if fill_cov <= 0.002 {
                 continue;
@@ -354,14 +356,6 @@ fn clamp_pixel_box(
     let y0 = non_neg_usize(min_y.floor().min(max_h));
     let y1 = non_neg_usize(max_y.ceil().min(max_h));
     (x0 <= x1 && y0 <= y1).then_some((x0, x1, y0, y1))
-}
-
-fn sd_round_box(px: f32, py: f32, bx: f32, by: f32, r: f32) -> f32 {
-    let qx = px.abs() - bx + r;
-    let qy = py.abs() - by + r;
-    let mx = qx.max(0.0);
-    let my = qy.max(0.0);
-    (mx * mx + my * my).sqrt() + qx.max(qy).min(0.0) - r
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {

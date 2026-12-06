@@ -149,6 +149,7 @@
         activeAspectLock={selectionOverlay.active_aspect_lock}
         contextActions={selectionOverlay.context_actions}
         textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
+        cardStyle={session.isEditingAny ? null : selectionOverlay.active_card_style}
         inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
         sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
         connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}

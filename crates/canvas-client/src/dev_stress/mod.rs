@@ -204,6 +204,7 @@ fn build_text_zone(spec: PresetSpec, z: &mut ZGen) -> (Vec<Node>, Vec<StressCard
                 },
                 base_font_size: 14.0,
                 text_color: None,
+                ..CardStyle::default()
             },
         };
         let rect = Rect::new(

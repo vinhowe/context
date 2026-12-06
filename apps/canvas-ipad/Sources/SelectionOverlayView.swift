@@ -35,6 +35,7 @@ extension CanvasSelectionOverlay {
     connector_snap_point: nil,
     snap_guides: [],
     active_text_style: nil,
+    active_card_style: nil,
     active_ink_style: nil,
     active_section_style: nil,
     active_connector_style: nil,

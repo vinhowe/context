@@ -246,6 +246,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         connector_snap_point: chrome.connector_snap_point,
         snap_guides: chrome.snap_guides,
         active_text_style: selected_text_style(engine),
+        active_card_style: crate::selected_card_style(engine),
         active_ink_style: selected_ink_style(engine),
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),

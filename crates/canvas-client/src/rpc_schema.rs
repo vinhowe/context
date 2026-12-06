@@ -3,7 +3,7 @@
 use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{
-    ClientKind, ConnectorCap, EraserMode, NodeId, TextAlign, TextFont, TextSizing,
+    CardShape, ClientKind, ConnectorCap, EraserMode, NodeId, TextAlign, TextFont, TextSizing,
 };
 use serde::Deserialize;
 
@@ -266,6 +266,22 @@ pub(crate) enum ClientCall {
         node_id: Option<String>,
     },
     SetSelectionSectionFill(OklchArgs),
+    SetSelectionCardFill {
+        l: Option<f32>,
+        c: Option<f32>,
+        h: Option<f32>,
+        a: Option<f32>,
+    },
+    SetSelectionCardShape {
+        shape: EnumOrFallback<CardShape>,
+    },
+    SetSelectionCardStroke {
+        l: Option<f32>,
+        c: Option<f32>,
+        h: Option<f32>,
+        a: Option<f32>,
+        width: Option<f32>,
+    },
     SetSelectionConnectorColor(OklchArgs),
     AdjustSelectionConnectorWidth {
         delta: Option<f32>,

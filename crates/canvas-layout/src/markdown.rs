@@ -1,7 +1,9 @@
 use crate::math::{
     MathGlyphItem, MathLayout, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment,
 };
-use crate::metrics::{FontSpec, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, heading_scale};
+use crate::metrics::{
+    FontSpec, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, card_padding, heading_scale,
+};
 use crate::parley_shaper::{
     BlockShapeParams, FontBlobMap, InlinePiece, ParleyShaper, ShapedGlyph, ShapedOutput,
 };
@@ -15,11 +17,6 @@ use canvas_schema::{CardChrome, CardStyle, TextFont, TextSizing};
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-
-const CARD_PAD_X: f64 = 16.0;
-const CARD_PAD_Y: f64 = 14.0;
-const LOOSE_PAD_X: f64 = 2.0;
-const LOOSE_PAD_Y: f64 = 0.0;
 
 thread_local! {
     static DEFAULT_SHAPER: RefCell<ParleyShaper> = RefCell::new(ParleyShaper::new());
@@ -234,10 +231,7 @@ fn layout_card_with_shaper(
     shaper: &mut ParleyShaper,
     math: &dyn MathLayouter,
 ) -> CardLayout {
-    let (pad_x, pad_y) = match style.chrome {
-        CardChrome::Card => (CARD_PAD_X, CARD_PAD_Y),
-        CardChrome::Loose => (LOOSE_PAD_X, LOOSE_PAD_Y),
-    };
+    let (pad_x, pad_y) = card_padding(style);
     let safe_max_w = if max_width.is_finite() {
         max_width
     } else {

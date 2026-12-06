@@ -55,43 +55,11 @@ struct CanvasSnapGuide: Codable, Equatable, Sendable {
   let is_gap: Bool
 }
 
-struct CanvasCardStyle: Codable, Equatable, Sendable {
-  let chrome: String
-  let sizing: String
-  let align: String
-  let font: String
-  let base_font_size: Double
-  var text_color: OklchColor? = nil
-}
-
-struct CanvasTextStyle: Codable, Equatable, Sendable {
-  let sizing: String?
-  let align: String?
-  let font: String?
-  let base_font_size: Double?
-}
-
-struct CanvasInkStyle: Codable, Equatable, Sendable {
-  let color: OklchColor?
-  let base_width: Float?
-}
-
 struct CanvasConnectorHandles: Codable, Equatable, Sendable {
   let start: CanvasScreenPoint
   let end: CanvasScreenPoint
   let start_bound: Bool
   let end_bound: Bool
-}
-
-struct CanvasSectionStyle: Codable, Equatable, Sendable {
-  let fill: OklchColor?
-}
-
-struct CanvasConnectorStyle: Codable, Equatable, Sendable {
-  let color: OklchColor?
-  let width: Float?
-  let start_cap: String?
-  let end_cap: String?
 }
 
 struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
@@ -144,10 +112,11 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let connector_handles: CanvasConnectorHandles?
   let connector_snap_point: CanvasScreenPoint?
   let snap_guides: [CanvasSnapGuide]
-  let active_text_style: CanvasTextStyle?
-  let active_ink_style: CanvasInkStyle?
-  let active_section_style: CanvasSectionStyle?
-  let active_connector_style: CanvasConnectorStyle?
+  let active_text_style: TextStyleView?
+  let active_card_style: CardStyleView?
+  let active_ink_style: InkStyleView?
+  let active_section_style: SectionStyleView?
+  let active_connector_style: ConnectorStyleView?
   let active_media_lock: Bool?
   let active_aspect_lock: Bool?
   let can_group: Bool
@@ -167,7 +136,8 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
   let zoom: Double
   let text: String
   let caret_utf16: Int
-  let style: CanvasCardStyle
+  let style: CardStyle
+  var fill: OklchColor? = nil
 }
 
 struct CanvasActionCheckState: Codable, Equatable, Sendable {

@@ -1,15 +1,92 @@
 {
   "groups": {
-    "core": {
+    "style": {
       "tsHeader": "import type { OklchColor } from \"../color.ts\";\n",
       "swiftHeader": "import Foundation\n",
       "enums": [
         { "name": "CardChrome", "tsExport": false, "swift": false, "cases": ["card", "loose"] },
+        { "name": "CardShape", "tsExport": true, "swift": false, "cases": ["rect", "ellipse", "diamond"] },
         { "name": "TextSizing", "tsExport": true, "swift": false, "cases": ["auto_height", "auto_width", "fixed"] },
         { "name": "TextAlign", "tsExport": true, "swift": false, "cases": ["left", "center", "right"] },
         { "name": "TextFont", "tsExport": true, "swift": false, "cases": ["serif", "sans", "rounded", "sketch", "mono"] },
+        { "name": "ConnectorCap", "tsExport": true, "swift": false, "cases": ["none", "arrow"] }
+      ],
+      "structs": [
+        {
+          "name": "CardStroke",
+          "swiftName": "CanvasCardStroke",
+          "tsExport": false,
+          "fields": [
+            { "name": "color", "ty": "OklchColor" },
+            { "name": "width", "ty": "f32" }
+          ]
+        },
+        {
+          "name": "CardStyle",
+          "swiftName": "CanvasCardStyle",
+          "fields": [
+            { "name": "chrome", "tsTy": "CardChrome", "swiftTy": "String" },
+            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String" },
+            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String" },
+            { "name": "font", "tsTy": "TextFont", "swiftTy": "String" },
+            { "name": "base_font_size", "ty": "f64" },
+            { "name": "text_color", "ty": "OklchColor", "optional": true, "nullable": true, "swiftDefault": "nil" },
+            { "name": "shape", "tsTy": "CardShape", "swiftTy": "String", "optional": true, "swiftDefault": "\"rect\"" },
+            { "name": "stroke", "ty": "CardStroke", "optional": true, "nullable": true, "swiftDefault": "nil" }
+          ]
+        },
+        {
+          "name": "CardStyleView",
+          "swiftName": "CanvasCardSurfaceStyle",
+          "fields": [
+            { "name": "fill", "ty": "OklchColor", "nullable": true },
+            { "name": "shape", "tsTy": "CardShape", "swiftTy": "String", "nullable": true },
+            { "name": "stroke_color", "ty": "OklchColor", "nullable": true },
+            { "name": "stroke_width", "ty": "f32", "nullable": true }
+          ]
+        },
+        {
+          "name": "TextStyleView",
+          "swiftName": "CanvasTextStyle",
+          "fields": [
+            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String", "nullable": true },
+            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String", "nullable": true },
+            { "name": "font", "tsTy": "TextFont", "swiftTy": "String", "nullable": true },
+            { "name": "base_font_size", "ty": "f64", "nullable": true }
+          ]
+        },
+        {
+          "name": "InkStyleView",
+          "swiftName": "CanvasInkStyle",
+          "fields": [
+            { "name": "color", "ty": "OklchColor", "nullable": true },
+            { "name": "base_width", "ty": "f32", "nullable": true }
+          ]
+        },
+        {
+          "name": "SectionStyleView",
+          "swiftName": "CanvasSectionStyle",
+          "fields": [
+            { "name": "fill", "ty": "OklchColor", "nullable": true }
+          ]
+        },
+        {
+          "name": "ConnectorStyleView",
+          "swiftName": "CanvasConnectorStyle",
+          "fields": [
+            { "name": "color", "ty": "OklchColor", "nullable": true },
+            { "name": "width", "ty": "f32", "nullable": true },
+            { "name": "start_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true },
+            { "name": "end_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true }
+          ]
+        }
+      ]
+    },
+    "core": {
+      "tsHeader": "import type { OklchColor } from \"../color.ts\";\nimport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorStyleView,\n  InkStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n} from \"./generated-style-dtos.ts\";\nexport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorStyleView,\n  InkStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n};\n",
+      "swiftHeader": "import Foundation\n",
+      "enums": [
         { "name": "ResizeHandle", "tsExport": false, "swift": false, "cases": ["nw", "n", "ne", "e", "se", "s", "sw", "w"] },
-        { "name": "ConnectorCap", "tsExport": true, "swift": false, "cases": ["none", "arrow"] },
         { "name": "EraserMode", "tsExport": true, "swift": false, "cases": ["vector_split", "whole_stroke"] },
         { "name": "ClientKind", "tsExport": true, "swift": false, "cases": ["web", "ipad", "desktop", "agent", "guest"] },
         { "name": "ActionCheckKind", "swiftName": "CanvasActionCheckKind", "tsExport": false, "swift": true, "cases": ["checkbox", "radio"] },
@@ -79,36 +156,6 @@
           ]
         },
         {
-          "name": "CardStyle",
-          "swiftName": "CanvasCardStyle",
-          "fields": [
-            { "name": "chrome", "tsTy": "CardChrome", "swiftTy": "String" },
-            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String" },
-            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String" },
-            { "name": "font", "tsTy": "TextFont", "swiftTy": "String" },
-            { "name": "base_font_size", "ty": "f64" },
-            { "name": "text_color", "ty": "OklchColor", "optional": true, "nullable": true, "swiftDefault": "nil" }
-          ]
-        },
-        {
-          "name": "TextStyleView",
-          "swiftName": "CanvasTextStyle",
-          "fields": [
-            { "name": "sizing", "tsTy": "TextSizing", "swiftTy": "String", "nullable": true },
-            { "name": "align", "tsTy": "TextAlign", "swiftTy": "String", "nullable": true },
-            { "name": "font", "tsTy": "TextFont", "swiftTy": "String", "nullable": true },
-            { "name": "base_font_size", "ty": "f64", "nullable": true }
-          ]
-        },
-        {
-          "name": "InkStyleView",
-          "swiftName": "CanvasInkStyle",
-          "fields": [
-            { "name": "color", "ty": "OklchColor", "nullable": true },
-            { "name": "base_width", "ty": "f32", "nullable": true }
-          ]
-        },
-        {
           "name": "ConnectorHandlesView",
           "swiftName": "CanvasConnectorHandles",
           "tsExport": false,
@@ -117,23 +164,6 @@
             { "name": "end", "ty": "ScreenPoint" },
             { "name": "start_bound", "ty": "bool" },
             { "name": "end_bound", "ty": "bool" }
-          ]
-        },
-        {
-          "name": "SectionStyleView",
-          "swiftName": "CanvasSectionStyle",
-          "fields": [
-            { "name": "fill", "ty": "OklchColor", "nullable": true }
-          ]
-        },
-        {
-          "name": "ConnectorStyleView",
-          "swiftName": "CanvasConnectorStyle",
-          "fields": [
-            { "name": "color", "ty": "OklchColor", "nullable": true },
-            { "name": "width", "ty": "f32", "nullable": true },
-            { "name": "start_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true },
-            { "name": "end_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true }
           ]
         },
         {
@@ -200,6 +230,7 @@
             { "name": "connector_snap_point", "ty": "ScreenPoint", "nullable": true },
             { "name": "snap_guides", "ty": "ScreenSnapGuide[]" },
             { "name": "active_text_style", "ty": "TextStyleView", "nullable": true },
+            { "name": "active_card_style", "ty": "CardStyleView", "nullable": true },
             { "name": "active_ink_style", "ty": "InkStyleView", "nullable": true },
             { "name": "active_section_style", "ty": "SectionStyleView", "nullable": true },
             { "name": "active_connector_style", "ty": "ConnectorStyleView", "nullable": true },
@@ -225,7 +256,8 @@
             { "name": "zoom", "ty": "f64" },
             { "name": "text", "ty": "string" },
             { "name": "caret_utf16", "ty": "int" },
-            { "name": "style", "ty": "CardStyle" }
+            { "name": "style", "ty": "CardStyle" },
+            { "name": "fill", "ty": "OklchColor", "optional": true, "nullable": true, "swiftDefault": "nil" }
           ]
         },
         {
