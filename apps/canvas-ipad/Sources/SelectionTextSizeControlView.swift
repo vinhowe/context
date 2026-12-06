@@ -28,6 +28,14 @@ struct CanvasStyleSchema: Decodable, Sendable {
     let dark: OklchColor
   }
 
+  struct CardShapePaddingSpec: Decodable, Sendable {
+    let rect: [Double]
+    let ellipse: [Double]
+    let diamond: [Double]
+    let loose: [Double]
+    let narrow_pad_x_ratio: Double
+  }
+
   let text_font_size_min_px: Double
   let text_font_size_max_px: Double
   let text_size_presets: [TextSizePreset]
@@ -36,6 +44,7 @@ struct CanvasStyleSchema: Decodable, Sendable {
   let heading_scales: [Double]
   let voices: [VoiceSpec]
   let card_fill_presets: [CardFillPreset]?
+  let card_shape_padding: CardShapePaddingSpec?
 
   static let shared: CanvasStyleSchema = loadFromRust()
 
@@ -47,7 +56,8 @@ struct CanvasStyleSchema: Decodable, Sendable {
     prose_line_height_em: 1.4,
     heading_scales: [1.5, 1.25, 1.08],
     voices: [],
-    card_fill_presets: []
+    card_fill_presets: [],
+    card_shape_padding: nil
   )
 
   func voice(_ id: String) -> VoiceSpec? {

@@ -39,6 +39,8 @@ fn card_fill_palette_adapts_cleanly_for_light_and_dark_themes() {
         .as_array()
         .expect("card_fill_presets array");
     assert_eq!(presets.len(), CARD_FILL_PRESETS.len());
+    assert_eq!(parsed["card_shape_padding"]["ellipse"][0], 28.0);
+    assert_eq!(parsed["card_shape_padding"]["narrow_pad_x_ratio"], 0.22);
 
     assert!(resolve_card_fill_oklch(CARD_FILL_NONE, false).is_none());
     assert!(resolve_card_fill_oklch(CARD_FILL_NONE, true).is_none());

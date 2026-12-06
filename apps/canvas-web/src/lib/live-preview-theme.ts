@@ -1,6 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { getStyleSchema, getVoiceSpec } from "./selection-style.ts";
+import { getStyleSchema, getVoiceSpec, resolveCardPadPx } from "./selection-style.ts";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -43,15 +43,8 @@ function headingStyle(
   return { fontFamily: "inherit", fontSize: `${px}px`, fontWeight, letterSpacing, lineHeight };
 }
 
-function shapePadPx(style: CardStyle): { x: number; y: number } {
-  if (style.chrome === "loose") return { x: 2, y: 0 };
-  if (style.shape === "ellipse") return { x: 28, y: 22 };
-  if (style.shape === "diamond") return { x: 36, y: 28 };
-  return { x: 16, y: 14 };
-}
-
 function verticalLayoutRules(style: CardStyle, zoom: number) {
-  const rawPad = shapePadPx(style);
+  const rawPad = resolveCardPadPx(style);
   const vAlign = style.chrome === "loose" ? "top" : (style.vertical_align ?? "top");
   const padX = rawPad.x * zoom;
   const padY = (vAlign === "middle" ? 0 : rawPad.y) * zoom;
@@ -96,7 +89,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     },
     ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
     ".cm-content": {
-      padding: `${padY}px ${padX}px`,
+      padding: `${padY}px var(--card-pad-x, ${padX}px)`,
       ...contentMargin,
       caretColor: "var(--color-foreground)",
     },

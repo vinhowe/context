@@ -172,8 +172,12 @@ struct NativeCardTextView: UIViewRepresentable {
     tv.typingAttributes = attrs
   }
 
+  private var sessionWorldWidth: Double {
+    session.screen_width / max(session.zoom, 0.01)
+  }
+
   func reapplyTypingAttributes(to tv: UITextView) {
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     tv.font = layout.font
     tv.textColor = .label
     tv.textAlignment = layout.alignment
@@ -192,7 +196,7 @@ struct NativeCardTextView: UIViewRepresentable {
     tv.bounces = false
     tv.textContainer.lineFragmentPadding = 0
 
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     configureGeometry(for: tv, style: session.style, insets: layout.insets)
     setContent(on: tv, text: session.text, caretUtf16: session.caret_utf16, layout: layout)
 
@@ -229,7 +233,7 @@ struct NativeCardTextView: UIViewRepresentable {
 
     guard styleChanged || nodeChanged || remoteTextChanged else { return }
 
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     configureGeometry(for: tv, style: session.style, insets: layout.insets)
     context.coordinator.lastStyle = session.style
     context.coordinator.lastZoom = session.zoom

@@ -30,10 +30,11 @@ pub use math::{
     MathStrokeSegment,
 };
 pub use metrics::{
-    HEADING_SCALES, PROSE_LINE_HEIGHT_EM, TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
-    baseline_from_top, baseline_from_top_for_font, card_padding, card_padding_for_width,
-    card_vertical_offset, heading_scale, optical_font_size, resolve_run_voice, voice_cap_height,
-    voice_scale, voice_spec, voice_vertical_metrics, voice_x_height,
+    CARD_SHAPE_PADDING, CardShapePaddingSpec, HEADING_SCALES, PROSE_LINE_HEIGHT_EM,
+    TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec, baseline_from_top, baseline_from_top_for_font,
+    card_padding, card_padding_for_width, card_vertical_offset, heading_scale, optical_font_size,
+    resolve_run_voice, voice_cap_height, voice_scale, voice_spec, voice_vertical_metrics,
+    voice_x_height,
 };
 pub use parley_shaper::ParleyShaper;
 pub use ratex_adapter::RatexMathLayouter;

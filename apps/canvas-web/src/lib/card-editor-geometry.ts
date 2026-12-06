@@ -1,4 +1,5 @@
 import { oklchToCss } from "./color.ts";
+import { resolveCardPadPx } from "./selection-style.ts";
 import type { EditSessionView } from "./wasm/types.ts";
 
 /**
@@ -39,14 +40,16 @@ export function editorBoxStyle(session: EditSessionView): string {
   const minH = isLoose || isFixed ? session.screen_height : 120 * z;
   const width = Math.max(session.screen_width, minW);
   const height = Math.max(session.screen_height, minH);
+  const worldWidth = width / Math.max(z, 0.01);
+  const padXDecl = `--card-pad-x:${resolveCardPadPx(session.style, worldWidth).x * z}px;`;
   const fillDecl = editorFillDecl(session);
   if (session.use_upright_lens) {
     const dims = editorDimDecls(isAutoWidth, isFixed, Math.max(width, 280), Math.max(height, 44));
     const cx = session.screen_x + session.screen_width * 0.5;
     const cy = session.screen_y + session.screen_height * 0.5;
-    return `${dims}${fillDecl}border-radius:${radius}px;transform:translate3d(${cx}px,${cy}px,0) translate(-50%,-50%);`;
+    return `${dims}${padXDecl}${fillDecl}border-radius:${radius}px;transform:translate3d(${cx}px,${cy}px,0) translate(-50%,-50%);`;
   }
   const rotSuffix = Math.abs(session.rotation_rad) > 1e-4 ? ` rotate(${session.rotation_rad}rad)` : "";
   const dims = editorDimDecls(isAutoWidth, isFixed, width, height);
-  return `${dims}${fillDecl}border-radius:${radius}px;transform:translate3d(${session.screen_x}px,${session.screen_y}px,0)${rotSuffix};`;
+  return `${dims}${padXDecl}${fillDecl}border-radius:${radius}px;transform:translate3d(${session.screen_x}px,${session.screen_y}px,0)${rotSuffix};`;
 }

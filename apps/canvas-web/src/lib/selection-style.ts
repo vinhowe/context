@@ -1,5 +1,5 @@
 import type { OklchColor } from "#lib/color";
-import type { ConnectorStyleView, MixedValue, TextFont, TextSizing } from "#lib/wasm/types";
+import type { CardStyle, ConnectorStyleView, MixedValue, TextFont, TextSizing } from "#lib/wasm/types";
 
 export interface VoiceSpec {
   readonly id: TextFont;
@@ -32,6 +32,22 @@ interface CardFillPreset {
   readonly dark: OklchColor;
 }
 
+interface CardShapePaddingSpec {
+  readonly rect: readonly [number, number];
+  readonly ellipse: readonly [number, number];
+  readonly diamond: readonly [number, number];
+  readonly loose: readonly [number, number];
+  readonly narrowPadXRatio: number;
+}
+
+const DEFAULT_CARD_SHAPE_PADDING: CardShapePaddingSpec = {
+  rect: [16, 14],
+  ellipse: [28, 22],
+  diamond: [36, 28],
+  loose: [2, 0],
+  narrowPadXRatio: 0.22,
+};
+
 export interface StyleSchema {
   readonly textFontSizeMinPx: number;
   readonly textFontSizeMaxPx: number;
@@ -41,6 +57,7 @@ export interface StyleSchema {
   readonly headingScales: readonly [number, number, number];
   readonly voices: readonly VoiceSpec[];
   readonly cardFillPresets: readonly CardFillPreset[];
+  readonly cardShapePadding: CardShapePaddingSpec;
 }
 
 const EMPTY_STYLE_SCHEMA: StyleSchema = {
@@ -52,6 +69,7 @@ const EMPTY_STYLE_SCHEMA: StyleSchema = {
   headingScales: [1.5, 1.25, 1.08],
   voices: [],
   cardFillPresets: [],
+  cardShapePadding: DEFAULT_CARD_SHAPE_PADDING,
 };
 
 let activeStyleSchema: StyleSchema = EMPTY_STYLE_SCHEMA;
@@ -79,6 +97,13 @@ interface StyleSchemaWire {
     light: OklchColor;
     dark: OklchColor;
   }[];
+  card_shape_padding?: {
+    rect: [number, number];
+    ellipse: [number, number];
+    diamond: [number, number];
+    loose: [number, number];
+    narrow_pad_x_ratio: number;
+  };
 }
 
 const hasItems = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
@@ -125,7 +150,31 @@ export function parseStyleSchema(rawJson: string): StyleSchema | null {
     cardFillPresets: Array.isArray(w.card_fill_presets)
       ? w.card_fill_presets.map((p) => ({ id: p.id, label: p.label, light: p.light, dark: p.dark }))
       : [],
+    cardShapePadding: w.card_shape_padding
+      ? {
+          rect: w.card_shape_padding.rect,
+          ellipse: w.card_shape_padding.ellipse,
+          diamond: w.card_shape_padding.diamond,
+          loose: w.card_shape_padding.loose,
+          narrowPadXRatio: w.card_shape_padding.narrow_pad_x_ratio,
+        }
+      : DEFAULT_CARD_SHAPE_PADDING,
   };
+}
+
+/** Resolve shape- and width-aware inner card padding matching Rust `canvas_layout::card_padding_for_width`. */
+export function resolveCardPadPx(
+  style: CardStyle,
+  worldWidth?: number,
+  schema: StyleSchema = activeStyleSchema,
+): { x: number; y: number } {
+  const pad = schema.cardShapePadding;
+  if (style.chrome === "loose") return { x: pad.loose[0], y: pad.loose[1] };
+  const [baseX, baseY] = style.shape === "ellipse" ? pad.ellipse : style.shape === "diamond" ? pad.diamond : pad.rect;
+  if (worldWidth !== undefined && Number.isFinite(worldWidth) && worldWidth > 0) {
+    return { x: Math.min(baseX, Math.max(4, worldWidth * pad.narrowPadXRatio)), y: baseY };
+  }
+  return { x: baseX, y: baseY };
 }
 
 /** Hydrate the runtime style schema from Rust WASM (`styleSchemaJson()`). */

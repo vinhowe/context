@@ -70,6 +70,27 @@ void describe("CardEditorOverlay live pose tracking", () => {
     assert.ok(lens.includes("transform:translate3d(320px,170px,0) translate(-50%,-50%);"));
   });
 
+  void it("clamps --card-pad-x on narrow fixed shapes to match Rust at-rest layout 1:1", () => {
+    const narrowEllipse = editorBoxStyle(
+      makeSession({
+        screen_width: 96,
+        screen_height: 96,
+        zoom: 1,
+        style: { chrome: "card", sizing: "fixed", align: "center", font: "sans", base_font_size: 16, shape: "ellipse" },
+      }),
+    );
+    const wideEllipse = editorBoxStyle(
+      makeSession({
+        screen_width: 200,
+        screen_height: 120,
+        zoom: 1,
+        style: { chrome: "card", sizing: "fixed", align: "center", font: "sans", base_font_size: 16, shape: "ellipse" },
+      }),
+    );
+    assert.ok(narrowEllipse.includes("--card-pad-x:21.12px;"), `expected 22% clamped padX, got: ${narrowEllipse}`);
+    assert.ok(wideEllipse.includes("--card-pad-x:28px;"), `expected full 28px ellipse padX, got: ${wideEllipse}`);
+  });
+
   void it("wires CardEditorOverlay.svelte to editorMountKey and editorBoxStyle with absolute top-0 left-0", () => {
     const filename = resolve(import.meta.dirname, "components", "CardEditorOverlay.svelte");
     const source = readFileSync(filename, "utf8");

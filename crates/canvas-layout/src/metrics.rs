@@ -8,17 +8,37 @@ use crate::markdown::RunKind;
 use canvas_schema::{CardChrome, CardShape, CardStyle, TextFont, TextSizing, TextVerticalAlign};
 use serde::Serialize;
 
+/// Canonical shape padding presets exported from Rust to Web/iPad via `STYLE_SCHEMA`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CardShapePaddingSpec {
+    pub rect: [f64; 2],
+    pub ellipse: [f64; 2],
+    pub diamond: [f64; 2],
+    pub loose: [f64; 2],
+    pub narrow_pad_x_ratio: f64,
+}
+
+/// Single source of truth for card/shape horizontal and vertical inner padding across Rust, Web, and iPad.
+pub const CARD_SHAPE_PADDING: CardShapePaddingSpec = CardShapePaddingSpec {
+    rect: [16.0, 14.0],
+    ellipse: [28.0, 22.0],
+    diamond: [36.0, 28.0],
+    loose: [2.0, 0.0],
+    narrow_pad_x_ratio: 0.22,
+};
+
 /// Shape-aware inner padding `(pad_x, pad_y)` for framed cards and loose canvas text.
 #[must_use]
 pub const fn card_padding(style: &CardStyle) -> (f64, f64) {
-    match style.chrome {
+    let [x, y] = match style.chrome {
         CardChrome::Card => match style.shape {
-            CardShape::Rect => (16.0, 14.0),
-            CardShape::Ellipse => (28.0, 22.0),
-            CardShape::Diamond => (36.0, 28.0),
+            CardShape::Rect => CARD_SHAPE_PADDING.rect,
+            CardShape::Ellipse => CARD_SHAPE_PADDING.ellipse,
+            CardShape::Diamond => CARD_SHAPE_PADDING.diamond,
         },
-        CardChrome::Loose => (2.0, 0.0),
-    }
+        CardChrome::Loose => CARD_SHAPE_PADDING.loose,
+    };
+    (x, y)
 }
 
 /// Width-clamped shape padding so narrow fixed shapes keep symmetric horizontal margins around `width / 2`.
@@ -28,7 +48,7 @@ pub fn card_padding_for_width(style: &CardStyle, width: f64) -> (f64, f64) {
     if style.chrome == CardChrome::Loose || !width.is_finite() || width <= 0.0 {
         return (base_x, base_y);
     }
-    let pad_x = base_x.min((width * 0.22).max(4.0));
+    let pad_x = base_x.min((width * CARD_SHAPE_PADDING.narrow_pad_x_ratio).max(4.0));
     (pad_x, base_y)
 }
 

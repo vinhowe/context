@@ -2,7 +2,8 @@
 pub mod card_palette;
 
 use canvas_layout::{
-    HEADING_SCALES, PROSE_LINE_HEIGHT_EM, TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
+    CARD_SHAPE_PADDING, CardShapePaddingSpec, HEADING_SCALES, PROSE_LINE_HEIGHT_EM,
+    TARGET_X_HEIGHT, VOICE_SPECS, VoiceSpec,
 };
 pub use card_palette::{
     CARD_FILL_DEFAULT, CARD_FILL_NONE, CARD_FILL_PRESETS, CardFillPreset, CardStyleView,
@@ -68,6 +69,7 @@ pub struct StyleSchema {
     pub heading_scales: [f64; 3],
     pub voices: &'static [VoiceSpec],
     pub card_fill_presets: &'static [CardFillPreset],
+    pub card_shape_padding: CardShapePaddingSpec,
 }
 
 pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
@@ -79,6 +81,7 @@ pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
     heading_scales: HEADING_SCALES,
     voices: VOICE_SPECS,
     card_fill_presets: CARD_FILL_PRESETS,
+    card_shape_padding: CARD_SHAPE_PADDING,
 };
 
 /// Serialize canonical `STYLE_SCHEMA` to JSON for Web/iPad runtime hydration.
