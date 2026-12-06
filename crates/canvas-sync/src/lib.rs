@@ -1,3 +1,4 @@
+#![allow(unexpected_cfgs, reason = "Kani verifier sets cfg(kani)")]
 //! Sans-IO board state, authoritative LWW sync state machines, forward-op undo stack,
 //! `TextCrdt` boundary, and Deterministic Simulation Testing (DST) chaos fuzzer.
 
@@ -5,6 +6,10 @@ mod client;
 mod crdt;
 #[cfg(test)]
 mod dst;
+#[cfg(test)]
+mod formal_invariant_tests;
+#[cfg(kani)]
+mod kani_proofs;
 mod server;
 mod snapshot_bin;
 mod undo;
@@ -145,24 +150,23 @@ impl BoardDoc {
     }
 
     fn repair_parent_links(&mut self) -> Vec<NodeOp> {
-        let present: BTreeSet<NodeId> = self.nodes.keys().cloned().collect();
-        let ids: Vec<NodeId> = present.iter().cloned().collect();
+        let ids: Vec<NodeId> = self.nodes.keys().cloned().collect();
+        let len = ids.len();
+        let mut parents: Vec<Option<usize>> = ids
+            .iter()
+            .map(|id| {
+                self.nodes
+                    .get(id)
+                    .and_then(|n| n.parent.as_ref())
+                    .map(|p| ids.binary_search(p).unwrap_or(len))
+            })
+            .collect();
+        repair_parent_indices(&mut parents);
         let mut repairs = Vec::new();
-        // Pass 1: detach only direct dangling/self parents so valid nested children keep their parent
-        // regardless of lexicographic ID order when an outer ancestor is removed.
-        for id in &ids {
-            if let Some(node) = self.nodes.get_mut(id)
-                && let Some(parent) = &node.parent
-                && (parent == id || !present.contains(parent))
-            {
-                node.parent = None;
-                repairs.push(NodeOp::Upsert(node.clone()));
-            }
-        }
-        // Pass 2: deterministically break any remaining parent cycles.
-        for id in ids {
-            if self.check_parent_chain(&id).is_err()
-                && let Some(node) = self.nodes.get_mut(&id)
+        for (id, new_parent) in ids.iter().zip(parents) {
+            if new_parent.is_none()
+                && let Some(node) = self.nodes.get_mut(id)
+                && node.parent.is_some()
             {
                 node.parent = None;
                 repairs.push(NodeOp::Upsert(node.clone()));
@@ -248,6 +252,82 @@ impl BoardDoc {
     }
 }
 
+pub(crate) fn parent_chain_reaches_cycle_or_dangling(
+    parents: &[Option<usize>],
+    start: usize,
+) -> bool {
+    let len = parents.len();
+    let mut cur = start;
+    for _ in 0..len {
+        let Some(&next_opt) = parents.get(cur) else {
+            return true;
+        };
+        let Some(next) = next_opt else {
+            return false;
+        };
+        if next >= len {
+            return true;
+        }
+        cur = next;
+    }
+    true
+}
+
+pub(crate) fn repair_parent_indices(parents: &mut [Option<usize>]) -> bool {
+    let len = parents.len();
+    let mut changed = false;
+    // Pass 1: detach direct dangling/self parents so valid nested children preserve their parent.
+    for i in 0..len {
+        if let Some(slot) = parents.get_mut(i)
+            && let Some(p) = *slot
+            && (p == i || p >= len)
+        {
+            *slot = None;
+            changed = true;
+        }
+    }
+    // Pass 2: deterministically break any remaining parent cycles in canonical index order.
+    for i in 0..len {
+        if parent_chain_reaches_cycle_or_dangling(parents, i)
+            && let Some(slot) = parents.get_mut(i)
+        {
+            *slot = None;
+            changed = true;
+        }
+    }
+    changed
+}
+
+pub(crate) fn compute_detached_pos(rect: Rect, anchor: Vec2) -> Vec2 {
+    let ax = if anchor.x.is_finite() {
+        anchor.x.clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    let ay = if anchor.y.is_finite() {
+        anchor.y.clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    let x = rect.x + rect.width * ax;
+    let y = rect.y + rect.height * ay;
+    let safe_x = if x.is_finite() {
+        x
+    } else if rect.x.is_finite() {
+        rect.x
+    } else {
+        0.0
+    };
+    let safe_y = if y.is_finite() {
+        y
+    } else if rect.y.is_finite() {
+        rect.y
+    } else {
+        0.0
+    };
+    Vec2::new(safe_x, safe_y)
+}
+
 fn detach_if_invalid(
     connector_id: &NodeId,
     endpoint: &mut ConnectorEndpoint,
@@ -268,10 +348,8 @@ fn detach_if_invalid(
         .get(node_id)
         .copied()
         .unwrap_or(fallback_bounds);
-    let ax = anchor.x.clamp(0.0, 1.0);
-    let ay = anchor.y.clamp(0.0, 1.0);
     *endpoint = ConnectorEndpoint::Free {
-        pos: Vec2::new(rect.x + rect.width * ax, rect.y + rect.height * ay),
+        pos: compute_detached_pos(rect, *anchor),
     };
     true
 }

@@ -1,9 +1,12 @@
+#![allow(unexpected_cfgs, reason = "Kani verifier sets cfg(kani)")]
 //! Canonical canvas document schema: typed IDs, nodes, ink strokes,
 //! commands, input events (Flight Recorder), and the unified Semantic A11y/AI tree.
 
 mod command;
 mod connector;
 mod input;
+#[cfg(kani)]
+mod kani_proofs;
 mod media;
 mod node;
 mod prefs;
