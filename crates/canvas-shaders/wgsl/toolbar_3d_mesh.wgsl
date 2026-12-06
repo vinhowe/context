@@ -237,3 +237,8 @@ fn fs_toolbar_mesh(in: MeshVSOut) -> @location(0) vec4<f32> {
   let alpha = mix(alpha_w, 1.0, obsMix);
   return vec4<f32>(vec3<f32>(lum * alpha), alpha);
 }
+
+@fragment
+fn fs_toolbar_depth() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.0);
+}

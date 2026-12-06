@@ -42,6 +42,8 @@ export class Logo3DRenderer {
   private mouseX = -9999;
   private mouseY = -9999;
   private mouseInside = false;
+  private wasNearPointer = false;
+  private cachedRect: DOMRect | null = null;
   private rafId: number | null = null;
   private lastTs = 0;
   private disposed = false;
@@ -78,6 +80,8 @@ export class Logo3DRenderer {
 
     window.addEventListener("pointermove", this.handlePointerMove, { passive: true });
     window.addEventListener("pointerleave", this.handlePointerLeave, { passive: true });
+    window.addEventListener("resize", this.handleViewportChange, { passive: true });
+    window.addEventListener("scroll", this.handleViewportChange, { passive: true, capture: true });
 
     this.syncSize();
     this.wake();
@@ -99,6 +103,8 @@ export class Logo3DRenderer {
     this.mediaDark?.removeEventListener("change", this.handleThemeChange);
     window.removeEventListener("pointermove", this.handlePointerMove);
     window.removeEventListener("pointerleave", this.handlePointerLeave);
+    window.removeEventListener("resize", this.handleViewportChange);
+    window.removeEventListener("scroll", this.handleViewportChange, true);
     this.recovery.dispose();
     this.releaseGpuResources();
   }
@@ -153,6 +159,7 @@ export class Logo3DRenderer {
   private syncSize(): void {
     if (this.disposed) return;
     const rect = this.canvas.getBoundingClientRect();
+    this.cachedRect = rect;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pw = Math.max(2, Math.round(rect.width * dpr));
     const ph = Math.max(2, Math.round(rect.height * dpr));
@@ -173,20 +180,34 @@ export class Logo3DRenderer {
     this.syncTheme();
   };
 
+  private readonly handleViewportChange = (): void => {
+    this.cachedRect = null;
+  };
+
   private readonly handlePointerMove = (e: PointerEvent): void => {
     this.mouseX = e.clientX;
     this.mouseY = e.clientY;
     this.mouseInside = true;
+    const rect = this.cachedRect ?? this.canvas.getBoundingClientRect();
+    this.cachedRect = rect;
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const near = Math.hypot(e.clientX - cx, e.clientY - cy) <= PROXIMITY_RADIUS + 48;
+    if (!near && !this.wasNearPointer) return;
+    this.wasNearPointer = near;
     this.wake();
   };
 
   private readonly handlePointerLeave = (): void => {
     this.mouseInside = false;
+    if (!this.wasNearPointer) return;
+    this.wasNearPointer = false;
     this.wake();
   };
 
   private fillInput(icon: ToolbarMeshPack["icons"][number]): void {
-    const rect = this.mouseInside ? this.canvas.getBoundingClientRect() : null;
+    const rect = this.mouseInside ? (this.cachedRect ?? this.canvas.getBoundingClientRect()) : null;
+    if (rect) this.cachedRect = rect;
     const hasPtr = rect !== null && rect.width >= 1 && rect.height >= 1;
     let dx = 0;
     let dy = 0;

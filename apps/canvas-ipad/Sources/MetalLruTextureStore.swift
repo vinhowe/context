@@ -71,7 +71,8 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
   private let onEvict: @MainActor (MTLTexture) -> Void
 
   private var entries: [Key: Entry] = [:]
-  private var lru: [Key] = []
+  private var lastUsedTick: [Key: UInt64] = [:]
+  private var accessTick: UInt64 = 0
   private var failures: [Key: FailureStatus] = [:]
   private(set) var totalBytes: Int = 0
 
@@ -95,9 +96,8 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
   func markCorrupt(_ key: Key) { failures[key] = .corrupt }
 
   func touch(_ key: Key) {
-    if lru.last == key { return }
-    lru.removeAll { $0 == key }
-    lru.append(key)
+    accessTick &+= 1
+    lastUsedTick[key] = accessTick
   }
 
   func store(_ texture: MTLTexture, meta: Meta, for key: Key, protectedKeys: Set<Key> = []) {
@@ -125,17 +125,16 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
   }
 
   func evictDownTo(_ targetCount: Int, protectedKeys: Set<Key> = []) {
-    var idx = 0
-    while lru.count > targetCount && idx < lru.count {
-      if !protectedKeys.contains(lru[idx]) { evict(lru[idx]) } else { idx += 1 }
+    while entries.count > targetCount {
+      guard let victim = selectVictim(protectedKeys: protectedKeys) else { break }
+      evict(victim)
     }
-    while lru.count > targetCount, let oldest = lru.first { evict(oldest) }
   }
 
   func removeAllTextures() {
     for entry in entries.values { onEvict(entry.texture) }
     entries.removeAll()
-    lru.removeAll()
+    lastUsedTick.removeAll()
     totalBytes = 0
   }
 
@@ -144,22 +143,30 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
     failures.removeAll()
   }
 
-  private func enforceBudget(protectedKeys: Set<Key>) {
-    while lru.count > maxCount
-      || (maxBytes.map { totalBytes > $0 && lru.count > minCountForByteEviction } ?? false)
-    {
-      if let offscreenIdx = lru.firstIndex(where: { !protectedKeys.contains($0) }) {
-        evict(lru[offscreenIdx])
-      } else if let oldest = lru.first {
-        evict(oldest)
-      } else {
-        break
+  private func selectVictim(protectedKeys: Set<Key>) -> Key? {
+    var bestUnprotected: (Key, UInt64)?
+    var bestAny: (Key, UInt64)?
+    for key in entries.keys {
+      let tick = lastUsedTick[key] ?? 0
+      if bestAny == nil || tick < bestAny!.1 { bestAny = (key, tick) }
+      if !protectedKeys.contains(key), bestUnprotected == nil || tick < bestUnprotected!.1 {
+        bestUnprotected = (key, tick)
       }
+    }
+    return bestUnprotected?.0 ?? bestAny?.0
+  }
+
+  private func enforceBudget(protectedKeys: Set<Key>) {
+    while entries.count > maxCount
+      || (maxBytes.map { totalBytes > $0 && entries.count > minCountForByteEviction } ?? false)
+    {
+      guard let victim = selectVictim(protectedKeys: protectedKeys) else { break }
+      evict(victim)
     }
   }
 
   private func evict(_ key: Key) {
-    lru.removeAll { $0 == key }
+    lastUsedTick.removeValue(forKey: key)
     if let evicted = entries.removeValue(forKey: key) {
       totalBytes = max(0, totalBytes - evicted.bytes)
       onEvict(evicted.texture)

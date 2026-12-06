@@ -352,3 +352,12 @@ fragment fs_toolbar_meshOutput fs_toolbar_mesh(
     float alpha = metal::mix(alpha_w, 1.0, obsMix_1);
     return fs_toolbar_meshOutput { metal::float4(metal::float3(lum * alpha), alpha) };
 }
+
+
+struct fs_toolbar_depthOutput {
+    metal::float4 member_4 [[color(0)]];
+};
+fragment fs_toolbar_depthOutput fs_toolbar_depth(
+) {
+    return fs_toolbar_depthOutput { metal::float4(0.0) };
+}

@@ -82,7 +82,7 @@ function buildRenderPipelines(
   const meshDepthPipe = device.createRenderPipeline({
     layout: "auto",
     vertex: { module: meshMod, entryPoint: "vs_toolbar_mesh" },
-    fragment: { module: meshMod, entryPoint: "fs_toolbar_mesh", targets: [{ format, writeMask: 0 }] },
+    fragment: { module: meshMod, entryPoint: "fs_toolbar_depth", targets: [{ format, writeMask: 0 }] },
     primitive: { topology: "triangle-list", cullMode: "none" },
     depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
     multisample: { count: 4 },
@@ -245,6 +245,10 @@ function buildRuntimeBindGroups(
     { binding: 0, resource: { buffer: res.instBuf } },
     { binding: 1, resource: { buffer: res.globalsBuf } },
   ];
+  const meshDepthEntries = [
+    { binding: 0, resource: { buffer: res.instBuf } },
+    { binding: 4, resource: { buffer: res.meshVertBuf } },
+  ];
   const meshEntries = [...commonEntries, { binding: 4, resource: { buffer: res.meshVertBuf } }];
   return {
     shadowBG: device.createBindGroup({
@@ -255,7 +259,7 @@ function buildRuntimeBindGroups(
         { binding: 3, resource: shadowSamp },
       ],
     }),
-    meshDepthBG: device.createBindGroup({ layout: meshDepthPipe.getBindGroupLayout(0), entries: meshEntries }),
+    meshDepthBG: device.createBindGroup({ layout: meshDepthPipe.getBindGroupLayout(0), entries: meshDepthEntries }),
     meshBG: device.createBindGroup({ layout: meshPipe.getBindGroupLayout(0), entries: meshEntries }),
   };
 }

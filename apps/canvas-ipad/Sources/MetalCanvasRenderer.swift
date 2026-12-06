@@ -21,6 +21,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let commandQueue: MTLCommandQueue
   private var pipelineFormat: MTLPixelFormat
   private var pipelines: MetalCanvasPipelines
+  private var pipelinesByFormat: [MTLPixelFormat: MetalCanvasPipelines] = [:]
   private let slugPass: MetalSlugPass
   private let imagePass: MetalImagePass
   private var hdrPromotion = CanvasHdrPromotionTracker()
@@ -84,6 +85,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else { return nil }
     self.pipelineFormat = pixelFormat
     self.pipelines = initialPipelines
+    self.pipelinesByFormat[pixelFormat] = initialPipelines
     self.slugPass = sPass
     self.imagePass = pass
     super.init()
@@ -149,14 +151,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func syncPipelineFormat(to format: MTLPixelFormat) {
-    guard format != pipelineFormat,
-      let rebuilt = MetalCanvasPipelines(device: device, library: library, pixelFormat: format)
-    else { return }
-    pipelineFormat = format
-    pipelines = rebuilt
-    slugPass.setTargetPixelFormat(format)
-    imagePass.setTargetPixelFormat(format)
-    scratchTexture = nil
+    guard format != pipelineFormat else { return }
+    guard let target = pipelinesByFormat[format] ?? MetalCanvasPipelines(device: device, library: library, pixelFormat: format) else { return }
+    pipelinesByFormat[format] = target; pipelineFormat = format; pipelines = target
+    slugPass.setTargetPixelFormat(format); imagePass.setTargetPixelFormat(format); scratchTexture = nil
   }
 
   private func renderFrame(in view: MTKView, preacquiredDrawable: (any CAMetalDrawable)?) {
@@ -309,6 +307,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let imgMs = (CACurrentMediaTime() - tImg0) * 1000.0
 
     let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
+    var boundKind = -1
     if opCount > 0, let opPtr = frame.draw_op_ptr {
       for opIdx in 0..<opCount {
         let base = opIdx * floatsPerDrawOp
@@ -319,66 +318,45 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
         guard count > 0 else { continue }
 
         if kind == drawOpRect, let rBuf = uploadedRectBuf {
-          enc.setRenderPipelineState(pipelines.rect)
-          enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-          enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-          enc.setVertexBuffer(rBuf, offset: 0, index: 1)
+          if boundKind != drawOpRect {
+            enc.setRenderPipelineState(pipelines.rect); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+            enc.setVertexBuffer(rBuf, offset: 0, index: 1); boundKind = drawOpRect
+          }
           enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
         } else if kind == drawOpInk, let iBuf = uploadedInk?.buf {
           if opacity >= 0.999 {
-            enc.setRenderPipelineState(pipelines.ink)
-            enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-            enc.setVertexBuffer(iBuf, offset: 0, index: 1)
+            if boundKind != drawOpInk {
+              enc.setRenderPipelineState(pipelines.ink); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+              enc.setVertexBuffer(iBuf, offset: 0, index: 1); boundKind = drawOpInk
+            }
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
           } else {
-            let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5])
-            let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
+            let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5]); let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
             encodeIsolatedInkBatch(
-              cmdBuf: cmdBuf,
-              drawableTex: drawableTex,
-              enc: &enc,
-              uniforms: &uniforms,
-              inkBuf: iBuf,
-              startSeg: start,
-              segCount: count,
-              opacity: opacity,
-              minPt: minPt,
-              maxPt: maxPt
+              cmdBuf: cmdBuf, drawableTex: drawableTex, enc: &enc, uniforms: &uniforms, inkBuf: iBuf,
+              startSeg: start, segCount: count, opacity: opacity, minPt: minPt, maxPt: maxPt
             )
+            boundKind = -1
           }
         } else if kind == drawOpGlyph {
-          withUnsafeBytes(of: uniforms) { rawUniforms in
-            if let uPtr = rawUniforms.baseAddress {
-              slugPass.encode(
-                enc: enc,
-                uniformsBytes: uPtr,
-                uniformsLength: rawUniforms.count,
-                startGlyph: start,
-                glyphCount: count
-              )
-            }
+          withUnsafeBytes(of: uniforms) { u in
+            if let p = u.baseAddress { slugPass.encode(enc: enc, uniformsBytes: p, uniformsLength: u.count, startGlyph: start, glyphCount: count) }
           }
+          boundKind = -1
         } else if kind == drawOpImage {
-          withUnsafeBytes(of: uniforms) { rawUniforms in
-            if let uPtr = rawUniforms.baseAddress {
-              imagePass.encode(
-                enc: enc,
-                uniformsBytes: uPtr,
-                uniformsLength: rawUniforms.count,
-                startQuad: start,
-                quadCount: count,
-                displayHeadroom: edrHeadroom
-              )
-            }
+          withUnsafeBytes(of: uniforms) { u in
+            if let p = u.baseAddress { imagePass.encode(enc: enc, uniformsBytes: p, uniformsLength: u.count, startQuad: start, quadCount: count, displayHeadroom: edrHeadroom) }
           }
+          boundKind = -1
         }
       }
     }
 
     if let ink = uploadedInk, ink.predSegs > 0 {
-      enc.setRenderPipelineState(pipelines.ink)
-      enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-      enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
+      if boundKind != drawOpInk {
+        enc.setRenderPipelineState(pipelines.ink); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+        enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
+      }
       enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: ink.predSegs, baseInstance: ink.baseSegs)
     }
     return imgMs
