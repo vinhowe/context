@@ -63,9 +63,11 @@ impl core::fmt::Debug for LoroTextCrdt {
 impl Clone for LoroTextCrdt {
     fn clone(&self) -> Self {
         let mut copy = Self::new(self.peer_id);
-        let snap = self.export_snapshot();
-        if !snap.is_empty() {
-            let _ = copy.import_bytes(&snap);
+        if !self.doc.oplog_vv().is_empty() {
+            let snap = self.export_snapshot();
+            if !snap.is_empty() {
+                let _ = copy.import_bytes(&snap);
+            }
         }
         copy
     }
@@ -204,6 +206,9 @@ impl LoroTextCrdt {
     /// Deterministic snapshot of all `(key, text)` entries (used for canonical hashing & DST).
     #[must_use]
     pub fn all_texts(&self) -> BTreeMap<String, String> {
+        if self.doc.oplog_vv().is_empty() {
+            return BTreeMap::new();
+        }
         let mut out = BTreeMap::new();
         let map = self.doc.get_map(TEXTS_ROOT);
         let deep = map.get_deep_value();

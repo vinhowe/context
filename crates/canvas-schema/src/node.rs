@@ -87,7 +87,9 @@ enum EventAttrState {
 fn step_event_attr_state(state: EventAttrState, b: u8) -> Option<EventAttrState> {
     let is_boundary = !b.is_ascii_alphanumeric() && b != b'_' && b != b'-';
     match state {
-        EventAttrState::Boundary if b == b'o' => Some(EventAttrState::SawO),
+        EventAttrState::Boundary | EventAttrState::AfterSpace if b == b'o' => {
+            Some(EventAttrState::SawO)
+        }
         EventAttrState::SawO if b == b'n' => Some(EventAttrState::InName(0)),
         EventAttrState::InName(n) if b.is_ascii_lowercase() => Some(EventAttrState::InName(n + 1)),
         EventAttrState::InName(n) if n > 0 && b == b'=' => None,
@@ -101,7 +103,7 @@ fn step_event_attr_state(state: EventAttrState, b: u8) -> Option<EventAttrState>
     }
 }
 
-fn has_event_handler_attr(lower: &str) -> bool {
+pub(crate) fn has_event_handler_attr(lower: &str) -> bool {
     let mut state = EventAttrState::Boundary;
     for b in lower.bytes() {
         let Some(next) = step_event_attr_state(state, b) else {
@@ -112,7 +114,7 @@ fn has_event_handler_attr(lower: &str) -> bool {
     false
 }
 
-fn has_xml_ns_prefix_tag(lower: &str) -> bool {
+pub(crate) fn has_xml_ns_prefix_tag(lower: &str) -> bool {
     let bytes = lower.as_bytes();
     let mut i = 0;
     while i < bytes.len() {

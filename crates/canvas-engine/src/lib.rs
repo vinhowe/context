@@ -937,9 +937,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_agent_turn(turn) else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1099,9 +1097,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_undo() else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1109,9 +1105,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_redo() else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1393,7 +1387,7 @@ impl CanvasEngine {
                 }
                 if let Some(patch) = finalize_erase_patch(&erase, &mut self.sync.view_doc) {
                     self.undo.record(&patch);
-                    let _ = self.sync.queue_local_patch(patch);
+                    self.apply_reconciled_patch(patch);
                 }
             }
             ToolState::Idle

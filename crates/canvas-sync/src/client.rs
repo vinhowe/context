@@ -276,10 +276,11 @@ impl SyncClient {
         }
         let expected = self.last_seen_seq.saturating_add(1);
         if server_seq > expected {
-            // Buffer out-of-order commit and ask server to catch us up if connected.
+            // Buffer out-of-order commit and ask server to catch us up once per gap.
+            let already_waiting_gap = !self.buffered.is_empty();
             self.buffered
                 .insert(server_seq, BufferedCommit { op_id, ops });
-            if self.connected {
+            if self.connected && !already_waiting_gap {
                 self.outbox.push_back(self.hello_msg());
             }
             return false;
@@ -288,6 +289,9 @@ impl SyncClient {
         let _ = self.server_doc.apply_ops_sanitized(&ops);
         self.last_seen_seq = server_seq;
         let _ = self.drain_buffered_commits();
+        if self.connected && !self.buffered.is_empty() {
+            self.outbox.push_back(self.hello_msg());
+        }
         self.rebuild_view();
         true
     }

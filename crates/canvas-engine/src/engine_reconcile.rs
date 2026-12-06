@@ -116,6 +116,12 @@ impl CanvasEngine {
         }
     }
 
+    pub(crate) fn apply_reconciled_patch(&mut self, patch: canvas_schema::AtomicPatch) {
+        let ops = patch.ops.clone();
+        let _ = self.sync.queue_local_patch(patch);
+        self.reconcile_after_patch(&ops);
+    }
+
     pub(crate) fn reconcile_after_patch(&mut self, ops: &[canvas_schema::NodeOp]) {
         if let ToolState::Erasing(erase) = &mut self.tool {
             reconcile_erasing_after_patch(erase, ops, &mut self.sync.view_doc);

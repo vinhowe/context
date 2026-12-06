@@ -402,4 +402,85 @@ void describe("CanvasSyncTransport close code handling", () => {
     assert.deepEqual(authErrors, []);
     assert.equal(timers.length, timersBefore);
   });
+
+  void it("aborts hydration on dispose, blocks post-terminal callbacks, and reconnects after ws_send_failed close", async () => {
+    const timers: number[] = [];
+    installGlobals(timers);
+    let hydrateSignal: AbortSignal | undefined;
+    let resolveHydrate!: (res: Response) => void;
+    const tHydrate = new CanvasSyncTransport(
+      makeFakeBridge(),
+      "brd_abort",
+      { onStatusChange: noop, onRemoteUpdate: noop },
+      {
+        snapshotCache: {
+          load: () => Promise.resolve(null),
+          save: () => Promise.resolve(),
+          remove: () => Promise.resolve(),
+        },
+        fetchFn: (_input, init) => {
+          hydrateSignal = init?.signal ?? undefined;
+          return new Promise<Response>((r) => {
+            resolveHydrate = r;
+          });
+        },
+      },
+    );
+    tHydrate.start();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    assert.ok(hydrateSignal);
+    assert.equal(hydrateSignal.aborted, false);
+    tHydrate.dispose();
+    assert.equal(hydrateSignal.aborted, true);
+    resolveHydrate(new Response(null, { status: 200 }));
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    assert.equal(FakeWebSocket.instances.length, 0);
+
+    // Terminal board_deleted blocks duplicate close, stale open, and sendPresence.
+    let deletedCount = 0;
+    let presenceQueued = 0;
+    const bridge = {
+      canvas: {
+        callJson: () => "null",
+        syncPendingCount: () => 0,
+        queuePresence: () => {
+          presenceQueued += 1;
+        },
+      },
+      drainSyncOutbox: () => ['{"type":"op"}'],
+      receiveSyncMsg: () => false,
+    } as unknown as CanvasBridge;
+    const tTerm = new CanvasSyncTransport(bridge, "brd_term", {
+      onStatusChange: noop,
+      onRemoteUpdate: noop,
+      onBoardDeleted: () => {
+        deletedCount += 1;
+      },
+    });
+    tTerm.start();
+    const wsTerm = FakeWebSocket.instances[0]!;
+    wsTerm.emitClose(4004);
+    wsTerm.emitOpen();
+    wsTerm.emitClose(4004);
+    wsTerm.emitClose(1006);
+    tTerm.sendPresence(10, 20, true, true);
+    assert.equal(deletedCount, 1);
+    assert.equal(presenceQueued, 0);
+    assert.equal(timers.length, 0);
+
+    // ws_send_failed enters closing; async browser close event on that socket schedules backoff.
+    const tSend = new CanvasSyncTransport(bridge, "brd_send", { onStatusChange: noop, onRemoteUpdate: noop });
+    tSend.start();
+    const wsSend = FakeWebSocket.instances[1]!;
+    wsSend.send = () => {
+      throw new Error("closing");
+    };
+    tSend.flushOutbox();
+    assert.equal(wsSend.closed, true);
+    assert.equal(timers.length, 0);
+    wsSend.emitOpen();
+    wsSend.emitClose(1006);
+    assert.equal(timers.length, 1);
+    tSend.dispose();
+  });
 });

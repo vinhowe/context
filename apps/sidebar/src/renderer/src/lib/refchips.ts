@@ -2,8 +2,8 @@
 // struck through when it's crossed off, done or let go. Text with a reference to no entry (or a
 // deleted one) shows as written. A click on a chip goes to the entry (rowclick.ts, goto.ts).
 import { refsIn } from "$shared/refs";
-import { titleOf, type Id, type Model } from "$shared/model";
-import { localParentOf } from "./outlinepath";
+import type { Id, Model } from "$shared/model";
+import { ancestorTrail, qualifiedTitle } from "./outlinepath";
 
 /** How a reference shows its entry: its title now, and whether it's finished with. */
 export interface RefLook {
@@ -20,10 +20,9 @@ export const chipClass = (look: RefLook | undefined): string =>
 export function refLook(m: Model, entry: string, context?: Id | null): RefLook | undefined {
   const e = m.get(entry);
   if (!e || e.deleted) return undefined;
-  const base = titleOf(e) || "(empty)";
-  const parent = localParentOf(m, e);
-  const title = parent && parent.id !== context && base.length <= 40 ? `${titleOf(parent)} / ${base}` : base;
-  return { title, done: e.crossed === true || e.state === "resolved", named: !!e.title || !!parent };
+  const title = qualifiedTitle(m, e, context);
+  const hasParent = ancestorTrail(m, e, context).length > 0;
+  return { title, done: e.crossed === true || e.state === "resolved", named: !!e.title || hasParent };
 }
 
 const escape = (s: string): string =>

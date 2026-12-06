@@ -4,10 +4,11 @@
 // outline building (selection.svelte.ts), rendering (Outline.svelte / CrossPosts.svelte /
 // NewRow.svelte), in-place writing (newrow.ts), nesting (nesting.ts), and gf (goto.ts).
 import { nameOf, type Span } from "$shared/buffers";
-import { titleOf, type Entry, type Id, type Model } from "$shared/model";
+import type { Entry, Id, Model } from "$shared/model";
 import { isGlance } from "./glance";
 import { isGroup, isRow, type CrossPost, type GroupLine, type Line } from "./lines";
 import type { Row, Section } from "./outline";
+import { qualifiedTitle } from "./outlinepath";
 import { dayTitle } from "./plantext";
 
 export type { CrossPost };
@@ -56,7 +57,10 @@ function bufferOriginOf(model: Model, entry: Entry, today?: string): CrossPost[]
  *  backlinks from Today or past days show a clean day origin header. */
 export function crossPostsOf(model: Model, row: Row, today?: string): CrossPost[] {
   if (SUPPRESSED_SECTIONS.has(row.section)) return [];
-  const parents = otherParentsOf(model, row.entry, row.context).map((t) => ({ id: t.id, title: titleOf(t) }));
+  const parents = otherParentsOf(model, row.entry, row.context).map((t) => ({
+    id: t.id,
+    title: qualifiedTitle(model, t, row.context),
+  }));
   if (parents.length || row.section !== "links") return parents;
   return bufferOriginOf(model, row.entry, today);
 }
@@ -70,7 +74,7 @@ export function crossPostsFromIds(model: Model, ids: readonly Id[], context: Id 
     const parent = model.get(id);
     if (!parent || parent.deleted === true) continue;
     seen.add(id);
-    out.push({ id, title: titleOf(parent) });
+    out.push({ id, title: qualifiedTitle(model, parent, context) });
   }
   return out;
 }

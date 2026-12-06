@@ -245,9 +245,22 @@ pub fn nudge_selection(engine: &mut CanvasEngine, dx: f64, dy: f64) {
     }
 }
 
+fn background_z_prefix(min_z: &str) -> String {
+    let zeros = min_z.bytes().take_while(|&b| b == b'0').count();
+    if min_z.as_bytes().get(zeros).is_some_and(|&b| b > b'0') {
+        return "0".repeat(zeros + 1);
+    }
+    let min_byte = min_z.bytes().next().unwrap_or(b'a');
+    let lo = min_byte.saturating_sub(1).max(b'!');
+    if lo < min_byte {
+        String::from(char::from(lo))
+    } else {
+        format!("!{min_z}")
+    }
+}
+
 /// Move selected nodes to the front (`forward = true`) or back (`forward = false`) of `z_order`.
 pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
-    let mut updated = Vec::new();
     let (min_z, max_z) = engine.sync.view_doc.nodes.values().fold(
         (None::<String>, None::<String>),
         |(lo, hi), n| {
@@ -262,27 +275,30 @@ pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
             (next_lo, next_hi)
         },
     );
-    for id in &engine.selection {
-        let Some(existing) = engine.sync.view_doc.nodes.get(id) else {
-            continue;
-        };
-        if existing.is_locked() {
-            continue;
-        }
-        let mut next = existing.clone();
-        next.z_order = if forward {
-            let seq = engine.next_id_seq;
-            engine.next_id_seq = engine.next_id_seq.saturating_add(1);
-            format!("{}z{:06}", max_z.as_deref().unwrap_or("a"), seq)
+    let mut selected: Vec<Node> = engine
+        .selection
+        .iter()
+        .filter_map(|id| engine.sync.view_doc.nodes.get(id))
+        .filter(|n| !n.is_locked())
+        .cloned()
+        .collect();
+    if selected.is_empty() {
+        return;
+    }
+    selected.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+    let back_prefix = (!forward).then(|| background_z_prefix(min_z.as_deref().unwrap_or("a")));
+    let hi_base = max_z.as_deref().unwrap_or("a");
+    for next in &mut selected {
+        let seq = engine.next_id_seq;
+        engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+        next.z_order = if let Some(prefix) = back_prefix.as_deref() {
+            format!("{prefix}{seq:06}a")
         } else {
-            format!("0{}", min_z.as_deref().unwrap_or("a"))
+            format!("{hi_base}z{seq:06}")
         };
-        updated.push(next);
     }
-    if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
-    }
+    let _ = engine.dispatch(&Command::UpdateNodes {
+        nodes: selected,
+        agent_turn: None,
+    });
 }

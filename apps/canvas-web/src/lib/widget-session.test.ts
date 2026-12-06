@@ -42,56 +42,41 @@ function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
 
 void describe("isSafeImageDataUrl", () => {
   void it("accepts safe raster and inline SVG data URLs and rejects XSS/script/oversized payloads", () => {
-    assert.equal(isSafeImageDataUrl("data:image/png;base64,iVBORw0KGgo="), true);
-    assert.equal(isSafeImageDataUrl("data:image/jpeg;base64,/9j/4AAQSkZJRg=="), true);
-    assert.equal(isSafeImageDataUrl("data:image/webp;base64,UklGRh4AAABXRUJQ"), true);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"), true);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E"), true);
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22/%3E"),
-      true,
-    );
+    for (const safe of [
+      "data:image/png;base64,iVBORw0KGgo=",
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      "data:image/webp;base64,UklGRh4AAABXRUJQ",
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
+      "data:image/svg+xml;charset=utf-8,%3Csvg%20version%3D%221.1%22/%3E",
+      "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22/%3E",
+    ]) {
+      assert.equal(isSafeImageDataUrl(safe), true, safe);
+    }
 
-    assert.equal(isSafeImageDataUrl(""), false);
-    assert.equal(isSafeImageDataUrl("javascript:alert(1)"), false);
-    assert.equal(isSafeImageDataUrl("https://evil.example/a.png"), false);
-    assert.equal(isSafeImageDataUrl("data:text/html,<p>hi</p>"), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><script>alert(1)</script></svg>"), false);
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"),
-      false,
-    );
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml;charset=utf-8; base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"),
-      false,
-    );
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml; base64,PHN2Zz4="), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8;base64 ,PHN2Zz4="), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E"), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,%253Cscript%253Ealert(1)%253C/script%253E"), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg onload=alert(1)/>"), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E"), false);
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml,<svg><foreignObject><body>hi</body></foreignObject></svg>"),
-      false,
-    );
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>"), false);
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><a href='&#x6a;avascript:alert(1)'/></svg>"), false);
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml,<svg><use href='data:image/svg+xml;base64,PHN2Zz4='/></svg>"),
-      false,
-    );
-    assert.equal(
-      isSafeImageDataUrl("data:image/svg+xml,<svg><rect><set attributeName='onmouseover' to='alert(1)'/></rect></svg>"),
-      false,
-    );
-    assert.equal(
-      isSafeImageDataUrl(
-        "data:image/svg+xml,<svg><rect><animate attributeName='href' to='javascript:alert(1)'/></rect></svg>",
-      ),
-      false,
-    );
-    assert.equal(isSafeImageDataUrl(`data:image/png;base64,${"A".repeat(512 * 1024 + 1)}`), false);
+    for (const unsafe of [
+      "",
+      "javascript:alert(1)",
+      "https://evil.example/a.png",
+      "data:text/html,<p>hi</p>",
+      "data:image/svg+xml,<svg><script>alert(1)</script></svg>",
+      "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+      "data:image/svg+xml;charset=utf-8; base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+      "data:image/svg+xml; base64,PHN2Zz4=",
+      "data:image/svg+xml;charset=utf-8;base64 ,PHN2Zz4=",
+      "data:image/svg+xml,%3Cscript%3Ealert(1)%3C/script%3E",
+      "data:image/svg+xml,%253Cscript%253Ealert(1)%253C/script%253E",
+      "data:image/svg+xml,<svg onload=alert(1)/>",
+      "data:image/svg+xml;charset=utf-8,%3Csvg%20onClick%20%3D%20alert(1)%3E",
+      "data:image/svg+xml,<svg><foreignObject><body>hi</body></foreignObject></svg>",
+      "data:image/svg+xml,<svg><a href='JAVASCRIPT:alert(1)'/></svg>",
+      "data:image/svg+xml,<svg><a href='&#x6a;avascript:alert(1)'/></svg>",
+      "data:image/svg+xml,<svg><use href='data:image/svg+xml;base64,PHN2Zz4='/></svg>",
+      "data:image/svg+xml,<svg><rect><set attributeName='onmouseover' to='alert(1)'/></rect></svg>",
+      "data:image/svg+xml,<svg><rect><animate attributeName='href' to='javascript:alert(1)'/></rect></svg>",
+      `data:image/png;base64,${"A".repeat(512 * 1024 + 1)}`,
+    ]) {
+      assert.equal(isSafeImageDataUrl(unsafe), false, unsafe);
+    }
   });
 });
 
@@ -529,5 +514,21 @@ void describe("createWidgetController & blast-radius isolation", () => {
     assert.deepEqual(liveCalls, ["w1"]);
     assert.deepEqual(offscreenCalls, []);
     assert.equal(committed.at(-1)?.snapshotDataUrl, "data:image/png;base64,iVBORw0KGgo=");
+  });
+
+  void it("isolates active session snapshot state from background widget snapshot messages", () => {
+    const h = makeWidgetHarness(
+      [makeWidget({ node_id: "w1", title: "Active" }), makeWidget({ node_id: "w2", title: "Bg", screen_x: 500 })],
+      (sx) => (sx < 400 ? "w1" : "w2"),
+    );
+    assert.equal(h.ctrl.activateAt(150, 150), true);
+    assert.equal(h.ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { step: 3 }, summary: "s3" }), true);
+    // Background live widget w2 posting snapshot must not suppress active w1's deactivation snapshot.
+    assert.equal(
+      h.ctrl.handleSandboxMessage("w2", { type: "snapshot", dataUrl: "data:image/png;base64,iVBORw0KGgo=" }),
+      true,
+    );
+    h.ctrl.deactivate();
+    assert.ok(h.commits.some((c) => c.nodeId === "w1" && isSafeImageDataUrl(c.snapshotDataUrl ?? "")));
   });
 });

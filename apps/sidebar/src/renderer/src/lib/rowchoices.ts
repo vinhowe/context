@@ -1,8 +1,7 @@
 // # in a row being written (newrow.ts): its choices, as the entry box keeps its draft's (more
 // threads, a stance, a pin, on today), shown under it as chips and applied as it's kept.
 import type { Id } from "$shared/model";
-import * as act from "./actions";
-import type { MentionItem } from "./mention.svelte";
+import { createMentionTarget, type MentionItem } from "./mention.svelte";
 import { ui, type NewRow, type RowChoices } from "./ui.svelte";
 
 /** The row being written, if one is. */
@@ -26,8 +25,7 @@ export async function onRow(item: MentionItem): Promise<void> {
   if (item.kind === "stance") c.stance = item.current ? null : item.value;
   else if (item.kind === "pin") c.pin = item.term;
   else if (item.kind === "today") c.today = !item.on;
-  else if (item.kind === "create")
-    c.extra = [...c.extra, await (item.parent ? act.newChild(item.name, item.parent.id) : act.newThread(item.name))];
+  else if (item.kind === "create") c.extra = [...c.extra, await createMentionTarget(item)];
   else
     c.extra = c.extra.includes(item.entry.id)
       ? c.extra.filter((id) => id !== item.entry.id)

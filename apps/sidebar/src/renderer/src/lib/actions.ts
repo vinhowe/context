@@ -17,15 +17,29 @@ export async function newThread(name: string, { parent }: { parent?: Id } = {}):
   return id;
 }
 
-/** A new local child entry inside `parent` (no global title/open, so it stays addressable via
- *  outline path `parent/name` rather than polluting bare `#name`). */
-export async function newChild(name: string, parent: Id): Promise<Id> {
-  const id = newId();
-  await perform(`new “${name}” in ${titleOf(store.model.get(parent))}`, [
-    { type: "create", data: { entry: id, text: name } },
-    { type: "file", data: { entry: id, thread: parent } },
-  ]);
-  return id;
+/** Create a nested sequence of named `# Title` entries (`a / b / c`), optionally filed under an
+ *  existing `parent`, in one atomic undoable batch. Returns the leaf entry's id. */
+export async function newPath(names: readonly string[], parent?: Id): Promise<Id> {
+  const drafts: Draft[] = [];
+  let cur = parent;
+  let leaf: Id = parent ?? "";
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const id = newId();
+    drafts.push(
+      { type: "create", data: { entry: id, text: `# ${name}` } },
+      { type: "title", data: { entry: id, title: name } },
+    );
+    if (cur) drafts.push({ type: "file", data: { entry: id, thread: cur } });
+    cur = id;
+    leaf = id;
+  }
+  if (!drafts.length) return leaf;
+  const label = names.join(" / ");
+  const where = parent ? ` in ${titleOf(store.model.get(parent))}` : "";
+  await perform(`new “${label}”${where}`, drafts);
+  return leaf;
 }
 
 /** What a new entry is said with, beyond its text and threads: #1–#5, #pin, #today. */

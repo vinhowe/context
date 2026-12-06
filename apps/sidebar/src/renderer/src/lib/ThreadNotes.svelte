@@ -74,7 +74,7 @@
       >
         <button
           type="button"
-          class="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          class="rounded-sm bg-background/90 p-0.5 text-muted-foreground backdrop-blur-xs hover:bg-muted hover:text-foreground"
           aria-label={copyPlain("sidebar.thread_notes.popout_title")}
           onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
         >

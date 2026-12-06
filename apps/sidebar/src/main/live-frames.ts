@@ -35,6 +35,12 @@ const ACTIVE_PAINT_INTERVAL_MS = 16;
 const RESTING_PAINT_INTERVAL_MS = 80;
 const SCROLL_RESYNC_MS = 32;
 
+type FrameSlotState =
+  | { kind: "launching"; loadGen: number }
+  | { kind: "ready"; loadGen: number; title: string }
+  | { kind: "failed"; loadGen: number; phase: "offline" | "error"; reason: string }
+  | { kind: "disposed" };
+
 interface ManagedFrame {
   frameId: string;
   url: string;
@@ -44,13 +50,12 @@ interface ManagedFrame {
   usingEmulation: boolean;
   applyingSlice: boolean;
   sliceGen: number;
-  loadGen: number;
   scrollTimer: ReturnType<typeof setTimeout> | null;
   win: BrowserWindow;
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
-  failed: boolean;
+  slot: FrameSlotState;
   consoleErrors: string[];
 }
 
@@ -72,28 +77,22 @@ export class LiveFrameManager {
       wanted.add(raw.frameId);
       const slice = resolveFrameSlice(raw);
       const existing = this.frames.get(raw.frameId);
-      if (existing && !existing.win.isDestroyed()) {
+      if (existing && existing.slot.kind !== "disposed" && !existing.win.isDestroyed()) {
         this.updateExistingFrame(existing, owner, { url: raw.url, slice, active: raw.active });
       } else {
-        if (existing) detachFrameDebugger(existing);
+        if (existing) this.transitionSlot(existing, { kind: "disposed" });
         this.spawnFrame(owner, { frameId: raw.frameId, url: raw.url, slice, active: raw.active });
       }
     }
     for (const [id, entry] of this.frames) {
-      if (!wanted.has(id)) this.destroyFrame(id, entry);
+      if (!wanted.has(id)) this.transitionSlot(entry, { kind: "disposed" });
     }
     this.enforcePoolLimit();
   }
 
-  private watchOwner(owner: WebContents): void {
-    if (owner.isDestroyed() || this.watchedOwners.has(owner)) return;
-    this.watchedOwners.add(owner);
-    owner.once("destroyed", () => this.disposeOwner(owner));
-  }
-
   sendInput(frameId: string, event: CanvasLiveFrameInput): void {
-    const entry = this.frames.get(frameId);
-    if (!entry || entry.win.isDestroyed()) return;
+    const entry = this.getLiveEntry(frameId);
+    if (!entry) return;
     dispatchLiveFrameInput(entry.win.webContents, event);
     if (event.type === "mouseWheel" && entry.usingEmulation && !entry.slice.isFull) {
       this.scheduleScrollResync(entry);
@@ -101,33 +100,33 @@ export class LiveFrameManager {
   }
 
   reload(frameId: string): void {
-    const entry = this.frames.get(frameId);
-    if (!entry || entry.win.isDestroyed()) return;
-    entry.failed = false;
-    entry.consoleErrors = [];
-    this.pushStatus(entry, "loading");
+    const entry = this.getLiveEntry(frameId);
+    if (!entry || entry.slot.kind === "disposed") return;
+    const nextGen = entry.slot.loadGen + 1;
+    if (!this.transitionSlot(entry, { kind: "launching", loadGen: nextGen })) return;
     entry.win.webContents.reload();
   }
 
   async captureSnapshot(frameId: string): Promise<string | null> {
-    const entry = this.frames.get(frameId);
-    if (!entry || entry.win.isDestroyed() || !isFullFrameUvRect(entry.committedUvRect)) return null;
+    const entry = this.getLiveEntry(frameId);
+    if (!entry || !isFullFrameUvRect(entry.committedUvRect)) return null;
     try {
       const image = await entry.win.webContents.capturePage();
-      return encodeBoundedNativeSnapshot(image);
+      return entry.slot.kind === "disposed" ? null : encodeBoundedNativeSnapshot(image);
     } catch {
       return null;
     }
   }
 
   async inspectDesign(frameId: string): Promise<CanvasLiveFrameLintReport | null> {
-    const entry = this.frames.get(frameId);
-    if (!entry || entry.win.isDestroyed()) return null;
+    const entry = this.getLiveEntry(frameId);
+    if (!entry) return null;
     try {
       const report = (await entry.win.webContents.executeJavaScript(
         DESIGN_LINT_SCRIPT,
         true,
       )) as CanvasLiveFrameLintReport;
+      if (entry.slot.kind === "disposed") return null;
       const consoleIssues = entry.consoleErrors.slice(0, 5).map((msg) => ({
         severity: "error" as const,
         kind: "console-error" as const,
@@ -144,14 +143,48 @@ export class LiveFrameManager {
   }
 
   disposeOwner(owner: WebContents): void {
-    for (const [id, entry] of this.frames) {
-      if (entry.owner === owner) this.destroyFrame(id, entry);
+    for (const entry of [...this.frames.values()]) {
+      if (entry.owner === owner) this.transitionSlot(entry, { kind: "disposed" });
     }
   }
 
   disposeAll(): void {
-    for (const [id, entry] of this.frames) this.destroyFrame(id, entry);
+    for (const entry of [...this.frames.values()]) this.transitionSlot(entry, { kind: "disposed" });
     this.frames.clear();
+  }
+
+  private getLiveEntry(frameId: string): ManagedFrame | null {
+    const entry = this.frames.get(frameId);
+    if (!entry || entry.slot.kind === "disposed" || entry.win.isDestroyed()) return null;
+    return entry;
+  }
+
+  private watchOwner(owner: WebContents): void {
+    if (owner.isDestroyed() || this.watchedOwners.has(owner)) return;
+    this.watchedOwners.add(owner);
+    owner.once("destroyed", () => this.disposeOwner(owner));
+  }
+
+  private transitionSlot(entry: ManagedFrame, next: FrameSlotState): boolean {
+    if (entry.slot.kind === "disposed") return false;
+    entry.slot = next;
+    switch (next.kind) {
+      case "launching":
+        entry.consoleErrors = [];
+        this.pushStatus(entry, "loading");
+        return true;
+      case "ready":
+        this.pushStatus(entry, "live", next.title);
+        return true;
+      case "failed":
+        this.pushStatus(entry, next.phase, undefined, next.reason);
+        return true;
+      case "disposed":
+        if (this.frames.get(entry.frameId) === entry) this.frames.delete(entry.frameId);
+        detachFrameDebugger(entry);
+        if (!entry.win.isDestroyed()) entry.win.destroy();
+        return true;
+    }
   }
 
   private spawnFrame(
@@ -183,13 +216,12 @@ export class LiveFrameManager {
       usingEmulation: false,
       applyingSlice: false,
       sliceGen: 0,
-      loadGen: 0,
       scrollTimer: null,
       win,
       owner,
       seq: 0,
       lastPaintMs: 0,
-      failed: false,
+      slot: { kind: "launching", loadGen: 0 },
       consoleErrors: [],
     };
     this.frames.set(spec.frameId, entry);
@@ -200,15 +232,15 @@ export class LiveFrameManager {
   }
 
   private loadFrameUrl(entry: ManagedFrame, url: string): void {
-    const gen = ++entry.loadGen;
+    if (entry.slot.kind === "disposed") return;
+    const gen = entry.slot.loadGen + 1;
     entry.url = url;
-    entry.failed = false;
-    entry.consoleErrors = [];
-    this.pushStatus(entry, "loading");
+    if (!this.transitionSlot(entry, { kind: "launching", loadGen: gen })) return;
     void entry.win.webContents.loadURL(url).catch((err: unknown) => {
-      if (gen !== entry.loadGen || entry.win.isDestroyed() || isAbortedLoadError(err)) return;
-      entry.failed = true;
-      this.pushStatus(entry, "offline", undefined, err instanceof Error ? err.message : String(err));
+      if (entry.slot.kind !== "launching" || entry.slot.loadGen !== gen) return;
+      if (entry.win.isDestroyed() || isAbortedLoadError(err)) return;
+      const reason = err instanceof Error ? err.message : String(err);
+      this.transitionSlot(entry, { kind: "failed", loadGen: gen, phase: "offline", reason });
     });
   }
 
@@ -219,30 +251,30 @@ export class LiveFrameManager {
       if (tex) this.handleSharedPaint(entry, tex);
     });
     wc.on("did-start-loading", () => {
-      entry.failed = false;
+      if (entry.slot.kind === "failed") entry.slot = { kind: "launching", loadGen: entry.slot.loadGen };
     });
     wc.on("did-finish-load", () => {
-      entry.failed = false;
+      if (entry.slot.kind === "disposed" || entry.win.isDestroyed()) return;
       if (entry.slice.needsEmulation) void applyOffscreenFrameSlice(entry, entry.slice);
-      this.pushStatus(entry, "live", wc.getTitle());
+      this.transitionSlot(entry, { kind: "ready", loadGen: entry.slot.loadGen, title: wc.getTitle() });
     });
     wc.on("did-fail-load", (_ev, code, desc, ...rest) => {
       const isMain = rest[1] as boolean | undefined;
-      if (!isMain || code === -3) return;
-      entry.failed = true;
-      this.pushStatus(entry, "offline", undefined, desc);
+      if (!isMain || code === -3 || entry.slot.kind === "disposed") return;
+      this.transitionSlot(entry, { kind: "failed", loadGen: entry.slot.loadGen, phase: "offline", reason: desc });
     });
     wc.on("render-process-gone", (_ev, details) => {
-      if (details.reason === "clean-exit") return;
-      entry.failed = true;
-      this.pushStatus(entry, "error", undefined, `Renderer exited: ${details.reason}`);
+      if (details.reason === "clean-exit" || entry.slot.kind === "disposed") return;
+      const reason = `Renderer exited: ${details.reason}`;
+      this.transitionSlot(entry, { kind: "failed", loadGen: entry.slot.loadGen, phase: "error", reason });
     });
     wc.on("console-message", (_ev, level, message) => {
-      if (level >= 3 && entry.consoleErrors.length < 20) entry.consoleErrors.push(message);
+      if (entry.slot.kind !== "disposed" && level >= 3 && entry.consoleErrors.length < 20) {
+        entry.consoleErrors.push(message);
+      }
     });
     entry.win.once("closed", () => {
-      if (this.frames.get(entry.frameId) === entry) this.frames.delete(entry.frameId);
-      detachFrameDebugger(entry);
+      this.transitionSlot(entry, { kind: "disposed" });
     });
   }
 
@@ -266,22 +298,22 @@ export class LiveFrameManager {
     if (entry.scrollTimer !== null) clearTimeout(entry.scrollTimer);
     entry.scrollTimer = setTimeout(() => {
       entry.scrollTimer = null;
-      if (!entry.win.isDestroyed() && entry.usingEmulation && !entry.slice.isFull) {
+      if (entry.slot.kind !== "disposed" && !entry.win.isDestroyed() && entry.usingEmulation && !entry.slice.isFull) {
         void applyOffscreenFrameSlice(entry, entry.slice);
       }
     }, SCROLL_RESYNC_MS);
   }
 
   private handleSharedPaint(entry: ManagedFrame, shared: OffscreenSharedTexture): void {
-    if (entry.owner.isDestroyed()) {
+    if (entry.slot.kind === "disposed" || entry.owner.isDestroyed()) {
       shared.release();
-      this.destroyFrame(entry.frameId, entry);
+      this.transitionSlot(entry, { kind: "disposed" });
       return;
     }
     const mainFrame = entry.owner.mainFrame as WebContents["mainFrame"] | null;
     const now = Date.now();
     const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
-    if (entry.failed || entry.applyingSlice || !mainFrame || now - entry.lastPaintMs < minInterval) {
+    if (entry.slot.kind === "failed" || entry.applyingSlice || !mainFrame || now - entry.lastPaintMs < minInterval) {
       shared.release();
       return;
     }
@@ -326,16 +358,9 @@ export class LiveFrameManager {
   }
 
   private enforcePoolLimit(): void {
-    for (const [id, entry] of this.frames) {
+    for (const entry of [...this.frames.values()]) {
       if (this.frames.size <= MAX_LIVE_FRAMES) break;
-      this.destroyFrame(id, entry);
+      this.transitionSlot(entry, { kind: "disposed" });
     }
-  }
-
-  private destroyFrame(id: string, entry: ManagedFrame): void {
-    entry.loadGen += 1;
-    this.frames.delete(id);
-    detachFrameDebugger(entry);
-    if (!entry.win.isDestroyed()) entry.win.destroy();
   }
 }

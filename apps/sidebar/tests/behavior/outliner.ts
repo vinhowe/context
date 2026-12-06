@@ -182,3 +182,16 @@ S(
   "I, Delete Delete, Esc Esc: removing `# ` demotes Pantry list back to a plain bullet",
   k("I", "Delete", "Delete", "Escape", "Escape"),
 );
+// ---- Multi-segment missing path creation + formal filing (`a / b / c`).
+S(
+  "f, Groceries / bulk / spices: Switcher offers creating missing path `bulk / spices` in Groceries",
+  k("f"),
+  t("Groceries / bulk / spices"),
+);
+S("⇧↵: creates named `# bulk` and `# spices` under Groceries and formally files the row into spices", k("Shift+Enter"));
+S(
+  "o, cardamon #groc / cold / dairy ⇧↵, Esc Esc: `#a / b / c` + ⇧↵ creates named path and formally files",
+  k("o"),
+  t("cardamom #groc / cold / dairy"),
+  k("Shift+Enter", "Escape", "Escape"),
+);
