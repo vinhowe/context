@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "@context/ui";
+  import { Tooltip, cn } from "@context/ui";
 
   const { status, class: className = "" }: { status: string; class?: string } = $props();
 
@@ -14,4 +14,6 @@
   );
 </script>
 
-<span class={cn("size-1.5 shrink-0", tone, className)} title={status}></span>
+<Tooltip label={status} side="top">
+  <span class={cn("size-1.5 shrink-0", tone, className)} aria-label={status}></span>
+</Tooltip>

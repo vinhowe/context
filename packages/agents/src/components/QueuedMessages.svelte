@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, Tooltip } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import type { QueuedMessage } from "../lib/t3";
   import type { RunId } from "@t3tools/contracts";
@@ -42,16 +42,17 @@
                 <Icon name="corner-up-right" /><Text text={copy("agents.thread.steer_now")} />
               </Button>
             {/if}
-            <Button
-              variant="ghost"
-              size="xs"
-              tabindex={-1}
-              data-action="cancel-queued"
-              title={plain(copy("agents.thread.cancel_queued"))}
-              onclick={() => onCancel(item.runId)}
-            >
-              <Icon name="x" /><Text text={copy("agents.thread.cancel_queued")} />
-            </Button>
+            <Tooltip label={plain(copy("agents.thread.cancel_queued"))} side="top" align="end">
+              <Button
+                variant="ghost"
+                size="xs"
+                tabindex={-1}
+                data-action="cancel-queued"
+                onclick={() => onCancel(item.runId)}
+              >
+                <Icon name="x" /><Text text={copy("agents.thread.cancel_queued")} />
+              </Button>
+            </Tooltip>
           </div>
         {/each}
       </div>

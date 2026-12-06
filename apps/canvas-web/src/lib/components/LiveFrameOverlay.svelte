@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { onDestroy, onMount, untrack } from "svelte";
   import { getCanvasHostConfig } from "#lib/host-config";
@@ -234,14 +234,15 @@
     onsubmit={submitUrl}
     class="flex shrink-0 items-center gap-1.5 border-b border-border bg-surface/95 px-2 py-1 text-xs backdrop-blur-sm"
   >
-    <span
-      class="inline-block size-2 shrink-0 rounded-full {p.status?.phase === 'live'
-        ? 'bg-emerald-500'
-        : p.status?.phase === 'offline' || p.status?.phase === 'error'
-          ? 'bg-amber-500'
-          : 'bg-muted-foreground/50'}"
-      title={p.status?.phase ?? (liveFrames ? "connecting" : "snapshot")}
-    ></span>
+    <Tooltip label={p.status?.phase ?? (liveFrames ? "connecting" : "snapshot")} side="bottom">
+      <span
+        class="inline-block size-2 shrink-0 rounded-full {p.status?.phase === 'live'
+          ? 'bg-success'
+          : p.status?.phase === 'offline' || p.status?.phase === 'error'
+            ? 'bg-warning'
+            : 'bg-muted-foreground/50'}"
+      ></span>
+    </Tooltip>
     <input
       bind:this={urlInputEl}
       type="text"

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // Cross-post group header: names the other threads a contiguous run of sibling rows is filed
   // into. Rendered as a first-class selectable/foldable GroupLine in Outline.svelte (za, h/zc,
   // l/zo, click to fold; ↵ or clicking a name to jump), and as an unsaved preview in NewRow.svelte
@@ -67,20 +67,26 @@
       {#each threads as t, i (t.id)}
         <span class="inline-flex min-w-0 max-w-44 items-baseline">
           {#if onjump}
-            <button
-              type="button"
-              class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium transition-colors {nameFontOf(
-                t.id,
-              )} decoration-muted-foreground/50 underline-offset-2 hover:text-foreground hover:underline"
-              title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, "filed")}
-              onclick={(e) => {
-                e.stopPropagation();
-                used("click.also-in", "click");
-                onjump(t.id);
-              }}
+            <Tooltip
+              label={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, "filed")}
+              side="top"
+              class="min-w-0"
             >
-              {t.title}
-            </button>
+              <button
+                type="button"
+                class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium transition-colors {nameFontOf(
+                  t.id,
+                )} decoration-muted-foreground/50 underline-offset-2 hover:text-foreground hover:underline"
+                aria-label={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, "filed")}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  used("click.also-in", "click");
+                  onjump(t.id);
+                }}
+              >
+                {t.title}
+              </button>
+            </Tooltip>
           {:else}
             <span class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium {nameFontOf(t.id)}">
               {t.title}

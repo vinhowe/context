@@ -22,7 +22,7 @@
     type ThreadId,
   } from "../lib/t3";
 
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import Editor from "./Editor.svelte";
 
   const {
@@ -204,18 +204,19 @@
                   {@const value = option.value ?? option.label}
                   {@const id = `${input.requestId}|${question.id}|${value}`}
                   {@const chosen = drafts[question.id]?.selectedOptionValues?.includes(value)}
-                  <Button
-                    size="sm"
-                    variant={chosen ? "secondary" : "outline"}
-                    class={cn(chosen && "border-foreground/40", cursorRing(id))}
-                    data-cursor={id === cursor || undefined}
-                    title={option.description}
-                    tabindex={-1}
-                    onpointerdown={() => nav.point("requests", id)}
-                    onclick={() => choose(question.id, value, question.multiSelect)}
-                  >
-                    {#if chosen}<Icon name="check" />{/if}{option.label}
-                  </Button>
+                  <Tooltip label={option.description} disabled={!option.description} side="top">
+                    <Button
+                      size="sm"
+                      variant={chosen ? "secondary" : "outline"}
+                      class={cn(chosen && "border-foreground/40", cursorRing(id))}
+                      data-cursor={id === cursor || undefined}
+                      tabindex={-1}
+                      onpointerdown={() => nav.point("requests", id)}
+                      onclick={() => choose(question.id, value, question.multiSelect)}
+                    >
+                      {#if chosen}<Icon name="check" />{/if}{option.label}
+                    </Button>
+                  </Tooltip>
                 {/each}
               </div>
               {#if question.allowCustomAnswer !== false}

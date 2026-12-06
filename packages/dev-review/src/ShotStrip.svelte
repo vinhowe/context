@@ -1,6 +1,6 @@
 <script lang="ts">
   import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { onDestroy } from "svelte";
   import type { PendingShot } from "./pending-shots.ts";
   import { formatVideoDuration } from "./video-recorder.ts";
@@ -100,33 +100,39 @@
           >
             {idx + 1}
             {#if shot.boxes.length > 0}
-              <span class="size-1.5 rounded-full bg-warning" title="{shot.boxes.length} highlight boxes"></span>
+              <span class="size-1.5 rounded-full bg-warning" aria-hidden="true"></span>
             {/if}
           </span>
         </button>
-        <button
-          type="button"
-          class="absolute top-0.5 right-0.5 inline-flex size-4 cursor-pointer items-center justify-center rounded-full bg-popover/85 p-0 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
-          aria-label="Remove shot {idx + 1}"
-          title="Remove shot {idx + 1}"
-          onclick={(e) => {
-            e.stopPropagation();
-            onRemove(shot.id);
-          }}
-        >
-          <Icon name="x" size={10} strokeWidth={2.4} />
-        </button>
+        <Tooltip label="Remove shot {idx + 1}" side="top" class="absolute top-0.5 right-0.5">
+          <button
+            type="button"
+            class="inline-flex size-4 cursor-pointer items-center justify-center rounded-full bg-popover/85 p-0 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+            aria-label="Remove shot {idx + 1}"
+            onclick={(e) => {
+              e.stopPropagation();
+              onRemove(shot.id);
+            }}
+          >
+            <Icon name="x" size={10} strokeWidth={2.4} />
+          </button>
+        </Tooltip>
       </div>
     {/each}
-    <button
-      type="button"
-      class="inline-flex h-9.5 w-12.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-px rounded-control border border-dashed border-border bg-muted/60 p-0 text-3xs font-medium text-muted-foreground hover:border-ring hover:bg-accent hover:text-accent-foreground"
-      data-shot-add="true"
-      title={canCapture ? "Capture another screenshot (or paste with ⌘V)" : "Attach another image (or paste with ⌘V)"}
-      onclick={onAdd}
+    <Tooltip
+      label={canCapture ? "Capture another screenshot (or paste)" : "Attach another image (or paste)"}
+      shortcut="⌘V"
+      side="top"
     >
-      <Icon name="plus" size={13} />
-      <span>Add</span>
-    </button>
+      <button
+        type="button"
+        class="inline-flex h-9.5 w-12.5 shrink-0 cursor-pointer flex-col items-center justify-center gap-px rounded-control border border-dashed border-border bg-muted/60 p-0 text-3xs font-medium text-muted-foreground hover:border-ring hover:bg-accent hover:text-accent-foreground"
+        data-shot-add="true"
+        onclick={onAdd}
+      >
+        <Icon name="plus" size={13} />
+        <span>Add</span>
+      </button>
+    </Tooltip>
   </div>
 </div>

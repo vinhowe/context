@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isVideoAssetExt } from "@context/issues/core";
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
   import { devFeedback } from "./feedback.svelte";
   import { bakePendingShots, readImageFiles } from "./pending-shots.ts";
@@ -164,47 +164,40 @@
   {/if}
   <div class="flex items-center gap-1">
     {#if devFeedback.canCapture}
-      <button
-        type="button"
-        class={DEV_BTN.sm}
-        data-add-shot-btn="true"
-        title={quickDraft.count > 0 ? "Capture and attach another screenshot" : "Capture a screenshot of this window"}
-        onclick={() => void addWindowShot()}
+      <Tooltip
+        label={quickDraft.count > 0 ? "Capture and attach another screenshot" : "Capture a screenshot of this window"}
+        side="top"
       >
-        <Icon
-          name={quickDraft.count > 0 ? "plus" : "camera"}
-          size={12}
-          strokeWidth={quickDraft.count > 0 ? 2.2 : 1.75}
-        />
-        <span>{quickDraft.count > 0 ? "Add shot" : "Shot"}</span>
-      </button>
-      <button
-        type="button"
-        class={DEV_BTN.sm}
-        data-add-region-btn="true"
-        title="Drag a region on the page to attach a highlighted screenshot"
-        onclick={addRegionShot}
-      >
-        <Icon name="scan" size={12} />
-        <span>Region</span>
-      </button>
+        <button type="button" class={DEV_BTN.sm} data-add-shot-btn="true" onclick={() => void addWindowShot()}>
+          <Icon
+            name={quickDraft.count > 0 ? "plus" : "camera"}
+            size={12}
+            strokeWidth={quickDraft.count > 0 ? 2.2 : 1.75}
+          />
+          <span>{quickDraft.count > 0 ? "Add shot" : "Shot"}</span>
+        </button>
+      </Tooltip>
+      <Tooltip label="Drag a region on the page to attach a highlighted screenshot" side="top">
+        <button type="button" class={DEV_BTN.sm} data-add-region-btn="true" onclick={addRegionShot}>
+          <Icon name="scan" size={12} />
+          <span>Region</span>
+        </button>
+      </Tooltip>
     {:else}
-      <button
-        type="button"
-        class={DEV_BTN.sm}
-        data-add-shot-btn="true"
-        title="Attach image files (or paste with ⌘V)"
-        onclick={() => fileInputEl?.click()}
-      >
-        <Icon name="plus" size={12} strokeWidth={2.2} />
-        <span>{quickDraft.count > 0 ? "Add image" : "Image"}</span>
-      </button>
+      <Tooltip label="Attach image files (or paste)" shortcut="⌘V" side="top">
+        <button type="button" class={DEV_BTN.sm} data-add-shot-btn="true" onclick={() => fileInputEl?.click()}>
+          <Icon name="plus" size={12} strokeWidth={2.2} />
+          <span>{quickDraft.count > 0 ? "Add image" : "Image"}</span>
+        </button>
+      </Tooltip>
     {/if}
     {#if devFeedback.canCaptureVideo}
-      <button type="button" class={DEV_BTN.sm} title="Record a short cropped video of an area" onclick={addVideoShot}>
-        <Icon name="video" size={12} />
-        <span>Video</span>
-      </button>
+      <Tooltip label="Record a short cropped video of an area" side="top">
+        <button type="button" class={DEV_BTN.sm} onclick={addVideoShot}>
+          <Icon name="video" size={12} />
+          <span>Video</span>
+        </button>
+      </Tooltip>
     {/if}
     <span class="flex-1"></span>
     <button

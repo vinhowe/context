@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, cn, type IconName } from "@context/ui";
+  import { Icon, Tooltip, cn, type IconName } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
@@ -176,20 +176,21 @@
             {@render chevronLabel(verifyExpanded.staged, "refresh", "Restart to test", verifyGroups.staged.length)}
           </button>
           {#if canRestartStaged}
-            <button
-              type="button"
-              tabindex={-1}
-              disabled={restarting}
-              title="Restart to apply staged update (R)"
-              onclick={triggerRestart}
-              class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-warning/40 bg-warning/20 px-1.5 py-0.5 text-2xs font-medium text-warning transition hover:bg-warning/30 disabled:opacity-60"
-            >
-              <Icon
-                name="refresh"
-                class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")}
-              />
-              <span>{restarting ? "Restarting" : "Restart"}</span>
-            </button>
+            <Tooltip label="Restart to apply staged update" shortcut="R" side="top" align="end">
+              <button
+                type="button"
+                tabindex={-1}
+                disabled={restarting}
+                onclick={triggerRestart}
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-warning/40 bg-warning/20 px-1.5 py-0.5 text-2xs font-medium text-warning transition hover:bg-warning/30 disabled:opacity-60"
+              >
+                <Icon
+                  name="refresh"
+                  class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")}
+                />
+                <span>{restarting ? "Restarting" : "Restart"}</span>
+              </button>
+            </Tooltip>
           {/if}
         </div>
         {#if verifyExpanded.staged}{@render verifyRows(verifyGroups.staged, true)}{/if}

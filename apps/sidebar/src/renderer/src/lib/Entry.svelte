@@ -23,7 +23,7 @@
   import { linkIcons } from "./linkicons";
   import { rowClick } from "./rowclick";
   import { track } from "./track";
-  import { Badge, Icon } from "@context/ui";
+  import { Badge, Icon, Tooltip } from "@context/ui";
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
   import { tally } from "./tally";
@@ -262,23 +262,28 @@
       {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
       {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
       {#if pinThread && "none" in pinThread}
-        <span class="rounded-sm bg-muted px-1" title={pinThread.title}>
-          <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
-        </span>
+        <Tooltip label={pinThread.title} side="top">
+          <span class="rounded-sm bg-muted px-1">
+            <Copy id="sidebar.entry.pin_none" variant={pinThread.none} />
+          </span>
+        </Tooltip>
       {:else if pinThread}
         {@const t = pinThread}
-        <button
-          type="button"
-          class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
-          title={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
-          use:tally={term ? "click.pin-thread" : "click.row-thread"}
-          onclick={(e) => {
-            e.stopPropagation();
-            onjump(t.id);
-          }}
-        >
-          {t.title}
-        </button>
+        {@const threadLabel = copyPlain("sidebar.entry.in_thread_title", { title: t.title }, term ? "pinned" : "filed")}
+        <Tooltip label={threadLabel} side="top">
+          <button
+            type="button"
+            class="max-w-40 truncate rounded-sm bg-muted px-1 {nameFontOf(t.id)} text-foreground/80 hover:bg-accent"
+            aria-label={threadLabel}
+            use:tally={term ? "click.pin-thread" : "click.row-thread"}
+            onclick={(e) => {
+              e.stopPropagation();
+              onjump(t.id);
+            }}
+          >
+            {t.title}
+          </button>
+        </Tooltip>
       {/if}
       {#if stance}
         <Badge size="xs" class="tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>

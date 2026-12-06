@@ -3,7 +3,7 @@
 // are over, due in Today; P where there's no thread; the pins view (g'); and the stance preview,
 // pins first. New steps go at the end of the last file drive.ts loads; how actions are written is
 // in script.ts.
-import { cmd, k, kd, remote, row, S, t } from "./script.ts";
+import { cmd, js, k, kd, remote, row, S, t } from "./script.ts";
 
 // ---- P in a thread (the script so far ends in Blog renamed)
 S("P on an entry in a thread: the line on pin 1w", row("X First thought about the blog more"), k("P"));
@@ -103,7 +103,7 @@ S(
   t("a thought #pin"),
   k("Enter"),
 );
-S("its ×: not pinned after all", { click: 'button[title="Don\'t pin it"]' });
+S("its ×: not pinned after all", { click: 'button[aria-label="Don\'t pin it"]' });
 S("clear and leave, gL: back to the day's Plan", k("Meta+a", "Backspace", "Escape", "Escape", "g", "L"));
 
 // ---- The pinned strip: pins stay in view at the top
@@ -111,7 +111,10 @@ S("Today's strip: the overall pins; gp to the first", k("g", "g"), k("g", "p"));
 S("gp again: the next", k("g", "p"));
 S("into Blog renamed: its three pins", k("Space"), t("blog"), k("Enter"));
 S("gp: the first, scrolled to", k("g", "p"));
-S("clicking the third pin in the strip", { click: "button[title='Pinned: go to it (gp)']:nth-of-type(3)" });
+S(
+  "clicking the third pin in the strip",
+  js('document.querySelectorAll("button[aria-label=\\"Pinned: go to it (gp)\\"]")[2]?.click()'),
+);
 S("a fourth pin: +1 more pinned", row("steady now"), k("P"), k("Enter"));
-S("+1 more pinned opens every pin", { click: 'button[title="Every pin (g\')"]' });
+S("+1 more pinned opens every pin", { click: 'button[aria-label="Every pin (g\')"]' });
 S("q back", k("q"));

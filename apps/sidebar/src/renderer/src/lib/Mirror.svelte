@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // In By area, a thread filed in several threads shows under each: this says where else, so it
   // reads as one thing in several places.
   import { Copy } from "@context/dev-review";
@@ -19,13 +19,18 @@
 </script>
 
 {#if others.length}
-  <span
-    class="flex max-w-[50%] min-w-0 shrink items-center gap-0.5 self-center text-3xs text-muted-foreground/70"
-    title={copyPlain("sidebar.mirror.title", { names })}
+  <Tooltip
+    label={copyPlain("sidebar.mirror.title", { names })}
+    side="top"
+    class="max-w-[50%] min-w-0 shrink self-center"
   >
-    <Icon name="link" class="size-3 shrink-0" /><span class="truncate">
-      <Copy id="sidebar.mirror.also_in" />
-      {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1 ? ", " : ""}{/each}
+    <span class="flex min-w-0 items-center gap-0.5 text-3xs text-muted-foreground/70">
+      <Icon name="link" class="size-3 shrink-0" /><span class="truncate">
+        <Copy id="sidebar.mirror.also_in" />
+        {#each list as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < list.length - 1
+            ? ", "
+            : ""}{/each}
+      </span>
     </span>
-  </span>
+  </Tooltip>
 {/if}

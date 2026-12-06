@@ -1,3 +1,47 @@
+<script lang="ts" module>
+  import { tooltipGroup as sharedTooltipGroup } from "./tooltip-state.ts";
+
+  /** Track real pointer movement so newly mounted elements under a parked cursor never open phantom tooltips. */
+  let lastPointer: { x: number; y: number } | null = null;
+  let pointerMoved = false;
+  let trackingAttached = false;
+
+  function samePoint(a: { x: number; y: number } | null, e: PointerEvent): boolean {
+    return a !== null && Math.abs(e.clientX - a.x) < 1 && Math.abs(e.clientY - a.y) < 1;
+  }
+
+  function ensurePointerTracking(): void {
+    if (trackingAttached || typeof window === "undefined") return;
+    trackingAttached = true;
+    window.addEventListener(
+      "pointermove",
+      (e: PointerEvent) => {
+        if (!samePoint(lastPointer, e)) {
+          lastPointer = { x: e.clientX, y: e.clientY };
+          pointerMoved = true;
+        }
+      },
+      { capture: true, passive: true },
+    );
+    window.addEventListener(
+      "pointerdown",
+      (e: PointerEvent) => {
+        lastPointer = { x: e.clientX, y: e.clientY };
+        pointerMoved = false;
+      },
+      { capture: true, passive: true },
+    );
+    window.addEventListener(
+      "keydown",
+      () => {
+        pointerMoved = false;
+        sharedTooltipGroup.dismiss();
+      },
+      { capture: true, passive: true },
+    );
+  }
+</script>
+
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
   import Icon from "./Icon.svelte";
@@ -40,6 +84,7 @@
   }: Props = $props();
 
   const tooltipId = $props.id();
+  ensurePointerTracking();
   let isOpen = $state(false);
   let triggerEl: HTMLDivElement | undefined = $state();
   let tooltipEl: HTMLDivElement | undefined = $state();
@@ -86,10 +131,12 @@
       }
     };
     window.addEventListener("scroll", onDismiss, { capture: true, passive: true });
+    if (!toggleOnClick) window.addEventListener("keydown", onDismiss, { capture: true, passive: true });
     if (toggleOnClick) window.addEventListener("pointerdown", onOutsidePointerDown, { capture: true, passive: true });
     window.addEventListener("resize", updatePlacement, { passive: true });
     return () => {
       window.removeEventListener("scroll", onDismiss, true);
+      if (!toggleOnClick) window.removeEventListener("keydown", onDismiss, true);
       if (toggleOnClick) window.removeEventListener("pointerdown", onOutsidePointerDown, true);
       window.removeEventListener("resize", updatePlacement);
     };
@@ -127,6 +174,12 @@
 
   function handlePointerEnter(e: PointerEvent): void {
     if (disabled || e.pointerType === "touch") return;
+    if (lastPointer !== null && !pointerMoved) return;
+    tooltipGroup.enter(tooltipId);
+  }
+
+  function handlePointerMove(e: PointerEvent): void {
+    if (disabled || e.pointerType === "touch" || !pointerMoved) return;
     tooltipGroup.enter(tooltipId);
   }
 
@@ -163,6 +216,7 @@
   use:observeTriggerClick={toggleOnClick}
   class={cn("relative inline-flex shrink-0", className)}
   onpointerenter={handlePointerEnter}
+  onpointermove={handlePointerMove}
   onpointerleave={handlePointerLeave}
   onpointerdown={handlePointerDown}
   onfocusin={handleFocusIn}

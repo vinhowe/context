@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { Copy } from "@context/dev-review";
 
   import { nav } from "../keys/nav.svelte";
@@ -63,16 +63,17 @@
     </span>
   {/if}
   {#if issue.verifiedCommit}
-    <button
-      type="button"
-      tabindex={-1}
-      class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-3xs leading-none text-foreground transition hover:bg-muted"
-      title={`Copy verified commit SHA: ${issue.verifiedCommit}`}
-      onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
-    >
-      <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
-      <span>{issue.verifiedCommit.slice(0, 7)}</span>
-    </button>
+    <Tooltip label={`Copy verified commit SHA: ${issue.verifiedCommit}`} side="top">
+      <button
+        type="button"
+        tabindex={-1}
+        class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/50 px-1.5 font-mono text-3xs leading-none text-foreground transition hover:bg-muted"
+        onclick={() => copyValue(issue.verifiedCommit ?? "", "verified commit SHA")}
+      >
+        <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
+        <span>{issue.verifiedCommit.slice(0, 7)}</span>
+      </button>
+    </Tooltip>
   {/if}
   {#if verifications.length > 1}
     <span
@@ -144,16 +145,17 @@
     {#if Boolean(filedContext.commit) || Boolean(filedContext.branch)}
       <div class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-2xs">
         {#if filedContext.commit}
-          <button
-            type="button"
-            tabindex={-1}
-            class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/40 px-1.5 font-mono text-3xs leading-none whitespace-nowrap text-foreground transition hover:bg-muted"
-            title={`Filed on commit ${filedContext.commit} (click to copy)`}
-            onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
-          >
-            <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
-            <span>filed on {filedContext.commit.slice(0, 7)}</span>
-          </button>
+          <Tooltip label={`Filed on commit ${filedContext.commit} (click to copy)`} side="top">
+            <button
+              type="button"
+              tabindex={-1}
+              class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border bg-muted/40 px-1.5 font-mono text-3xs leading-none whitespace-nowrap text-foreground transition hover:bg-muted"
+              onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
+            >
+              <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
+              <span>filed on {filedContext.commit.slice(0, 7)}</span>
+            </button>
+          </Tooltip>
         {/if}
         {#if filedContext.branch}
           <span class="inline-flex min-w-0 items-center gap-1 break-all text-muted-foreground">

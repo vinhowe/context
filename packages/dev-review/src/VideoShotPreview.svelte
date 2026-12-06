@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import MediaLightboxDialog from "./MediaLightboxDialog.svelte";
   import type { ReviewImageInput } from "./transport.ts";
   import { DEV_BTN } from "./ui-classes.ts";
@@ -53,7 +53,9 @@
     <span class="text-3xs text-muted-foreground tabular-nums">{sizeLabel}</span>
     <span class="flex-1"></span>
     {#if onReplace}
-      <button type="button" class={DEV_BTN.mini} title="Re-record this video clip" onclick={onReplace}>Retake</button>
+      <Tooltip label="Re-record this video clip" side="top">
+        <button type="button" class={DEV_BTN.mini} onclick={onReplace}>Retake</button>
+      </Tooltip>
     {/if}
     <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}>Expand</button>
     <button type="button" class={DEV_BTN.miniDanger} aria-label="Remove video" onclick={onRemove}>

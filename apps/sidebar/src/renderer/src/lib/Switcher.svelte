@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FloatingSurface, Icon } from "@context/ui";
+  import { FloatingSurface, Icon, Tooltip } from "@context/ui";
   // The thread finder, and the ⌥Tab switcher (no input there: releasing ⌥ switches). What it
   // lists and what picking does come from a picker (pickers.ts).
   import { Copy } from "@context/dev-review";
@@ -267,9 +267,11 @@
     <span class="max-w-[60%] shrink-0 truncate text-muted-foreground/70">{picker.detail.get(e.id)}</span>
   {:else}
     <span class="flex shrink-0 items-center gap-1 font-sans tabular-nums text-muted-foreground/70">
-      <span class="rounded-sm bg-muted px-1" title={copyPlain("sidebar.switcher.entries_title")}>
-        {e.members.size}
-      </span>{ago(e.activeAt, now)}
+      <Tooltip label={copyPlain("sidebar.switcher.entries_title")} side="top">
+        <span class="rounded-sm bg-muted px-1">
+          {e.members.size}
+        </span>
+      </Tooltip>{ago(e.activeAt, now)}
     </span>
   {/if}
 {/snippet}

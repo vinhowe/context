@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // The pinned strip, a band of its own under the header (and the thread's notes): the thread's
   // pins (at Today, the overall ones), due ones first, so they stay in view however far the log
   // scrolls. Each is a raised card (no border; its stance the pin's color, not a tint: it isn't a
@@ -51,47 +51,49 @@
       <Copy id="sidebar.pinned_strip.heading" /><span class="flex-1"></span><Keys keys="gp" class="h-3.5 font-normal" />
     </div>
     {#each lines as l (l.id)}
-      <button
-        type="button"
-        class="flex min-w-0 items-start gap-1.5 rounded-control border border-pod-border bg-surface/80 px-2 py-1 text-left transition-colors hover:bg-accent/60 {pinBorder(
-          l.stance,
-        )}"
-        title={copyPlain("sidebar.pinned_strip.item_title")}
-        use:tally={"pin.jump"}
-        onclick={(e) => followRef(e) || jumpToPin(l.id)}
-      >
-        <Icon
-          name="pin"
-          class="mt-0.5 size-3 shrink-0 {l.term.warn
-            ? 'text-warning'
-            : l.stance
-              ? STANCE_ICON[l.stance]
-              : 'text-muted-foreground'}"
-        />
-        <!-- Up to four lines of it, formatted as in the log. -->
-        <div class="prose-entry line-clamp-4 min-w-0 flex-1 text-foreground/90">
-          <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
-          {@html l.html}
-        </div>
-        <span
-          class="mt-px shrink-0 text-3xs tabular-nums {l.term.warn
-            ? 'text-amber-600 dark:text-amber-400'
-            : 'text-muted-foreground/70'}"
+      <Tooltip label={copyPlain("sidebar.pinned_strip.item_title")} side="bottom" class="flex min-w-0 w-full">
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 items-start gap-1.5 rounded-control border border-pod-border bg-surface/80 px-2 py-1 text-left transition-colors hover:bg-accent/60 {pinBorder(
+            l.stance,
+          )}"
+          aria-label={copyPlain("sidebar.pinned_strip.item_title")}
+          use:tally={"pin.jump"}
+          onclick={(e) => followRef(e) || jumpToPin(l.id)}
         >
-          {l.term.text}
-        </span>
-      </button>
+          <Icon
+            name="pin"
+            class="mt-0.5 size-3 shrink-0 {l.term.warn
+              ? 'text-warning'
+              : l.stance
+                ? STANCE_ICON[l.stance]
+                : 'text-muted-foreground'}"
+          />
+          <!-- Up to four lines of it, formatted as in the log. -->
+          <div class="prose-entry line-clamp-4 min-w-0 flex-1 text-foreground/90">
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
+            {@html l.html}
+          </div>
+          <span
+            class="mt-px shrink-0 text-3xs tabular-nums {l.term.warn ? 'text-warning' : 'text-muted-foreground/70'}"
+          >
+            {l.term.text}
+          </span>
+        </button>
+      </Tooltip>
     {/each}
     {#if more > 0}
-      <button
-        type="button"
-        class="self-start rounded-sm px-1 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground"
-        title={copyPlain("sidebar.pinned_strip.more_title")}
-        use:tally={"pins.view"}
-        onclick={togglePins}
-      >
-        <Copy id="sidebar.pinned_strip.more" params={{ count: more }} />
-      </button>
+      <Tooltip label={copyPlain("sidebar.pinned_strip.more_title")} side="bottom" align="start" class="self-start">
+        <button
+          type="button"
+          class="rounded-sm px-1 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={copyPlain("sidebar.pinned_strip.more_title")}
+          use:tally={"pins.view"}
+          onclick={togglePins}
+        >
+          <Copy id="sidebar.pinned_strip.more" params={{ count: more }} />
+        </button>
+      </Tooltip>
     {/if}
   </section>
 {/if}

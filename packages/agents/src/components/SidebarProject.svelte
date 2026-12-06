@@ -1,7 +1,7 @@
 <script lang="ts">
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
-  import { Icon, cn } from "@context/ui";
+  import { Icon, Tooltip, cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
   import ThreadRenameInput from "./ThreadRenameInput.svelte";
@@ -40,12 +40,11 @@
 </script>
 
 <section class="mt-2">
-  <h3
-    class="truncate px-3 pb-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
-    title={group.project.workspaceRoot}
-  >
-    {group.project.title}
-  </h3>
+  <Tooltip label={group.project.workspaceRoot} side="bottom" align="start" class="flex w-full min-w-0">
+    <h3 class="w-full truncate px-3 pb-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+      {group.project.title}
+    </h3>
+  </Tooltip>
 
   {#each group.entries as entry (entry.key)}
     {#if entry.key === renamingKey}
@@ -146,17 +145,18 @@
                 <StatusDot status={entry.thread.status} />
                 <span class="truncate">{entry.thread.title}</span>
               </button>
-              <button
-                type="button"
-                class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
-                tabindex="-1"
-                title={plain(copy("agents.sidebar.unarchive"))}
-                aria-label={plain(copy("agents.sidebar.unarchive"))}
-                data-action="unarchive-thread"
-                onclick={() => onUnarchive(entry)}
-              >
-                <Icon name="archive-restore" class="size-3" />
-              </button>
+              <Tooltip label={plain(copy("agents.sidebar.unarchive"))} side="top" align="end">
+                <button
+                  type="button"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
+                  tabindex="-1"
+                  aria-label={plain(copy("agents.sidebar.unarchive"))}
+                  data-action="unarchive-thread"
+                  onclick={() => onUnarchive(entry)}
+                >
+                  <Icon name="archive-restore" class="size-3" />
+                </button>
+              </Tooltip>
             {/if}
           </div>
         {/each}

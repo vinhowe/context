@@ -1,6 +1,6 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
-  import { Button, Icon, Kbd, cn } from "@context/ui";
+  import { Button, Icon, Kbd, Tooltip, cn } from "@context/ui";
   import { ISSUE_APPS, type IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
@@ -39,26 +39,33 @@
   <div data-no-drag class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
     {#each ISSUE_TABS as item (item)}
       {@const count = issuesStore.countForTab(item)}
-      <button
-        type="button"
-        tabindex={-1}
-        title={item === "verify" ? verifyTooltip : undefined}
-        onclick={() => {
-          onSelectTab(item);
-          nav.focus("issues");
-        }}
-        class={cn(
-          "flex h-6 shrink-0 items-center gap-1.5 rounded-control px-2 text-xs transition",
-          tab === item ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:text-foreground",
-        )}
+      <Tooltip
+        label={item === "verify" ? verifyTooltip : undefined}
+        disabled={item !== "verify" || !verifyTooltip}
+        side="bottom"
       >
-        <span>{TAB_LABELS[item]}</span>
-        {#if count > 0}
-          <span class={cn("text-2xs tabular-nums", item === "verify" ? "text-warning" : "text-muted-foreground")}>
-            {count}
-          </span>
-        {/if}
-      </button>
+        <button
+          type="button"
+          tabindex={-1}
+          onclick={() => {
+            onSelectTab(item);
+            nav.focus("issues");
+          }}
+          class={cn(
+            "flex h-6 shrink-0 items-center gap-1.5 rounded-control px-2 text-xs transition",
+            tab === item
+              ? "bg-accent font-medium text-accent-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <span>{TAB_LABELS[item]}</span>
+          {#if count > 0}
+            <span class={cn("text-2xs tabular-nums", item === "verify" ? "text-warning" : "text-muted-foreground")}>
+              {count}
+            </span>
+          {/if}
+        </button>
+      </Tooltip>
     {/each}
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-2">
@@ -72,7 +79,6 @@
   <div
     role="toolbar"
     aria-label="Filter by sub-service"
-    title={appFilterTooltip}
     data-app-filter-bar="true"
     class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 py-1 pr-(--issues-px) pl-[calc(var(--issues-px)-0.5rem)]"
   >
@@ -128,11 +134,10 @@
         </span>
       </button>
     {/each}
-    <span
-      class="ml-auto hidden items-center gap-1 text-3xs text-muted-foreground @[28rem]:inline-flex"
-      title={appFilterTooltip}
-    >
-      {#each appFilterKeys as key (key)}<Kbd>{key}</Kbd>{/each}
-    </span>
+    <Tooltip label={appFilterTooltip} side="bottom" align="end" class="ml-auto hidden @[28rem]:inline-flex">
+      <span class="inline-flex items-center gap-1 text-3xs text-muted-foreground">
+        {#each appFilterKeys as key (key)}<Kbd>{key}</Kbd>{/each}
+      </span>
+    </Tooltip>
   </div>
 {/if}

@@ -3020,6 +3020,10 @@ template = "Dismiss notice"
 status = "draft"
 template = "Delete"
 
+[entries."boards.edit"]
+status = "draft"
+template = "Edit board"
+
 [entries."boards.delete_confirm"]
 status = "draft"
 template = "Delete board “{title}”?"
@@ -3071,6 +3075,14 @@ template = "Rename folder"
 [entries."folders.delete_confirm"]
 status = "draft"
 template = "Delete folder “{name}”?"
+
+[entries."folders.delete"]
+status = "draft"
+template = "Delete folder"
+
+[entries."folders.rename"]
+status = "draft"
+template = "Rename folder"
 
 [entries."folders.empty"]
 status = "draft"

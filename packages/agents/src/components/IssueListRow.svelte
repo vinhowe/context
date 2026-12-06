@@ -2,7 +2,7 @@
   import { nav } from "../keys/nav.svelte";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type Issue } from "../lib/issues.svelte";
-  import { cn } from "@context/ui";
+  import { Tooltip, cn } from "@context/ui";
   import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
 
   const {
@@ -54,10 +54,9 @@
       <span class="shrink-0 text-3xs font-medium text-warning uppercase">warn</span>
     {/if}
     {#if verifyStatus && verifyStatus.state !== "unknown"}
-      <span
-        class={cn("ml-auto size-1.5 shrink-0 rounded-full", verifyDotTone(verifyStatus.state))}
-        title={verifyStatusTitle(verifyStatus)}
-      ></span>
+      <Tooltip label={verifyStatusTitle(verifyStatus)} side="top" class="ml-auto">
+        <span class={cn("size-1.5 shrink-0 rounded-full", verifyDotTone(verifyStatus.state))}></span>
+      </Tooltip>
       <span class="shrink-0 text-3xs text-muted-foreground uppercase">{issueStatusLabel(item.status)}</span>
     {:else}
       <span class="ml-auto shrink-0 text-3xs text-muted-foreground uppercase">

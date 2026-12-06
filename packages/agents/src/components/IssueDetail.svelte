@@ -2,7 +2,7 @@
   import type { IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
-  import { Badge, Icon, Kbd, cn } from "@context/ui";
+  import { Badge, Icon, Kbd, Tooltip, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel, issueStatusTone, shortTime } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
@@ -122,20 +122,21 @@
                   on <code class="font-mono break-all text-foreground">{issue.claimedBy.branch}</code>{/if}
               </span>
               {#if issue.claimedBy.transcript}
-                <button
-                  type="button"
-                  tabindex={-1}
-                  class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  title={`Copy transcript path: ${issue.claimedBy.transcript}`}
-                  onclick={() => {
-                    void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
-                      nav.message = "Copied transcript path";
-                    });
-                  }}
-                >
-                  <Icon name="file-text" class="size-2.5" />
-                  <span>transcript</span>
-                </button>
+                <Tooltip label={`Copy transcript path: ${issue.claimedBy.transcript}`} side="top">
+                  <button
+                    type="button"
+                    tabindex={-1}
+                    class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onclick={() => {
+                      void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
+                        nav.message = "Copied transcript path";
+                      });
+                    }}
+                  >
+                    <Icon name="file-text" class="size-2.5" />
+                    <span>transcript</span>
+                  </button>
+                </Tooltip>
               {/if}
             </div>
           {/if}

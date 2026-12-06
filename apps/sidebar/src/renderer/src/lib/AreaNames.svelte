@@ -2,6 +2,7 @@
   // The areas a thread in Today's Recent sits inside, named after its title, the biggest first
   // (areas.ts): a click on one goes into it. Kept quiet however many there are: two names at
   // most, each cut short, and "+N" for the rest (hovering names them all).
+  import { Tooltip } from "@context/ui";
   import { copyPlain } from "./copy";
   import { nameFontOf } from "./namefont";
   import { titleOf, type Id } from "$shared/model";
@@ -21,23 +22,22 @@
   const more = $derived(named.length - SHOWN);
 </script>
 
-<span
-  class="flex max-w-[45%] min-w-0 shrink items-baseline gap-0.5 text-3xs text-muted-foreground/70"
-  title={copyPlain("sidebar.areas.in_title", { areas: all })}
->
-  {#each named.slice(0, SHOWN) as a, i (a.id)}
-    <button
-      type="button"
-      class="min-w-0 max-w-24 truncate {nameFontOf(a.id)} hover:text-foreground hover:underline"
-      aria-label={copyPlain("sidebar.areas.into_label", { title: a.title })}
-      use:tally={"click.area-dot"}
-      onclick={(e) => {
-        e.stopPropagation();
-        onjump(a.id);
-      }}
-    >
-      {a.title}{i < Math.min(SHOWN, named.length) - 1 ? "," : ""}
-    </button>
-  {/each}
-  {#if more > 0}<span class="shrink-0 font-sans tabular-nums">+{more}</span>{/if}
-</span>
+<Tooltip label={copyPlain("sidebar.areas.in_title", { areas: all })} side="top" class="max-w-[45%] min-w-0 shrink">
+  <span class="flex min-w-0 items-baseline gap-0.5 text-3xs text-muted-foreground/70">
+    {#each named.slice(0, SHOWN) as a, i (a.id)}
+      <button
+        type="button"
+        class="min-w-0 max-w-24 truncate {nameFontOf(a.id)} hover:text-foreground hover:underline"
+        aria-label={copyPlain("sidebar.areas.into_label", { title: a.title })}
+        use:tally={"click.area-dot"}
+        onclick={(e) => {
+          e.stopPropagation();
+          onjump(a.id);
+        }}
+      >
+        {a.title}{i < Math.min(SHOWN, named.length) - 1 ? "," : ""}
+      </button>
+    {/each}
+    {#if more > 0}<span class="shrink-0 font-sans tabular-nums">+{more}</span>{/if}
+  </span>
+</Tooltip>

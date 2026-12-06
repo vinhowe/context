@@ -315,6 +315,10 @@
     "status": "draft",
     "template": "Dismiss notice"
   },
+  "boards.edit": {
+    "status": "draft",
+    "template": "Edit board"
+  },
   "boards.empty": {
     "status": "draft",
     "template": "No boards match"
@@ -1007,6 +1011,10 @@
     "status": "draft",
     "template": "Folder name"
   },
+  "folders.delete": {
+    "status": "draft",
+    "template": "Delete folder"
+  },
   "folders.delete_confirm": {
     "status": "draft",
     "template": "Delete folder “{name}”?"
@@ -1018,6 +1026,10 @@
   "folders.new_folder": {
     "status": "draft",
     "template": "New folder"
+  },
+  "folders.rename": {
+    "status": "draft",
+    "template": "Rename folder"
   },
   "folders.rename_placeholder": {
     "status": "draft",

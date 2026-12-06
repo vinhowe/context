@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, Tooltip } from "@context/ui";
   import type { IssueAppId } from "../lib/issueApps";
   import type { IssuePromptMode } from "../lib/issues-helpers";
   import AppPillSelect from "./AppPillSelect.svelte";
@@ -65,15 +65,17 @@
           <span>Park for later</span>
         </label>
         {#if mode.blocker}
-          <label class="flex cursor-pointer items-center gap-1.5 select-none" title={mode.blocker.title}>
-            <input
-              type="checkbox"
-              checked={blockedBySelected}
-              onchange={(e) => onBlockedChange(e.currentTarget.checked)}
-              class="accent-primary"
-            />
-            <span>Blocked by <span class="font-medium text-foreground">{mode.blocker.id}</span></span>
-          </label>
+          <Tooltip label={mode.blocker.title} side="top">
+            <label class="flex cursor-pointer items-center gap-1.5 select-none">
+              <input
+                type="checkbox"
+                checked={blockedBySelected}
+                onchange={(e) => onBlockedChange(e.currentTarget.checked)}
+                class="accent-primary"
+              />
+              <span>Blocked by <span class="font-medium text-foreground">{mode.blocker.id}</span></span>
+            </label>
+          </Tooltip>
         {/if}
       {/if}
     </div>

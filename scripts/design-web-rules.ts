@@ -76,7 +76,8 @@ const SVELTE_COPY_RULES: readonly RegexRule<DesignRule>[] = [
   {
     rule: "design/no-native-title-tooltip",
     target: "markup",
-    re: /<([a-z][a-z0-9-]*)\b[^>]*?(?:^|\s)title\s*=/gi,
+    // Match native HTML elements and UI primitives that forward `title` to HTML, not arbitrary PascalCase data props.
+    re: /<([a-z][a-z0-9-]*|Button|Badge|Kbd|GutterMark)\b[^>]*?(?:^|\s)title\s*=/g,
     // `<iframe title="...">` is required for accessibility, not a hover tooltip.
     filter: (m) => (m[1] ?? "").toLowerCase() !== "iframe",
     subject: (m) => `${(m[1] ?? "").toLowerCase()}:title`,

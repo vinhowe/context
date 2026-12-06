@@ -27,6 +27,7 @@ export const ALWAYS_CLEAN_DESIGN_RULES: ReadonlySet<DesignProblem["rule"]> = new
   "design/svelte-ignore-reason",
   "design/no-important",
   "design/no-raw-values",
+  "design/no-native-title-tooltip",
   "design/layout-only-class",
   "web/no-legacy-css-prefixes",
   "web/no-non-passive-scroll-touch",

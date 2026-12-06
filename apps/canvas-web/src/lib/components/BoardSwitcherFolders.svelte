@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import type { FolderFilter } from "#lib/board-switcher-model";
   import type { FolderSummary } from "#lib/boards-api";
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, Tooltip } from "@context/ui";
 
   interface Props {
     folders: FolderSummary[];
@@ -13,6 +13,9 @@
   }
 
   const { folders, folderFilter, onSelectFilter, onRenameFolder, onDeleteFolder }: Props = $props();
+  const copyStore = getCopyStore();
+  const renameFolderLabel = $derived(copyText(copyStore, "folders.rename").text);
+  const deleteFolderLabel = $derived(copyText(copyStore, "folders.delete").text);
 </script>
 
 <div class="flex flex-wrap items-center gap-1">
@@ -32,18 +35,28 @@
         <span>{folder.name}</span>
         <span class="text-2xs opacity-65 tabular-nums">{folder.board_count}</span>
       </Button>
-      <Button size="icon" variant="ghost" class="size-6" title="Rename folder" onclick={() => onRenameFolder(folder)}>
-        <Icon name="pencil" class="size-3" />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        class="size-6 text-muted-foreground hover:text-destructive"
-        title="Delete folder"
-        onclick={() => onDeleteFolder(folder)}
-      >
-        <Icon name="trash" class="size-3" />
-      </Button>
+      <Tooltip label={renameFolderLabel} side="bottom">
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-6"
+          aria-label={renameFolderLabel}
+          onclick={() => onRenameFolder(folder)}
+        >
+          <Icon name="pencil" class="size-3" />
+        </Button>
+      </Tooltip>
+      <Tooltip label={deleteFolderLabel} side="bottom">
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-6 text-muted-foreground hover:text-destructive"
+          aria-label={deleteFolderLabel}
+          onclick={() => onDeleteFolder(folder)}
+        >
+          <Icon name="trash" class="size-3" />
+        </Button>
+      </Tooltip>
     </div>
   {/each}
   <Button

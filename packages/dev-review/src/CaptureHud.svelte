@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { devFeedback } from "./feedback.svelte";
   import { quickDraft } from "./quick-draft.svelte.ts";
 
@@ -66,12 +66,13 @@
     {/if}
     <span class="text-xs text-muted-foreground">{captureHint}</span>
     {#if devFeedback.canCaptureVideo}
-      <kbd
-        class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-sm border border-border bg-muted px-1 font-sans text-3xs font-semibold text-muted-foreground"
-        title="Press V to toggle Screenshot / Video"
-      >
-        V
-      </kbd>
+      <Tooltip label="Toggle Screenshot / Video" shortcut="V" side="bottom">
+        <kbd
+          class="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-sm border border-border bg-muted px-1 font-sans text-3xs font-semibold text-muted-foreground"
+        >
+          V
+        </kbd>
+      </Tooltip>
     {/if}
     <button
       type="button"

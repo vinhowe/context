@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // A thread's text, at its top (docs/outliner.md, docs/outline.md): what it's about and its plan,
   // in its own words, foregrounded and whole (scrolling on its own when long); its name, if it has
   // one, is the header's. b, or a double-click, edits them in place with the
@@ -66,14 +66,21 @@
         <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by DOMPurify in md.ts -->
         {@html html}
       </div>
-      <button
-        type="button"
-        class="absolute top-1 right-1.5 hidden rounded-sm p-0.5 text-muted-foreground group-hover:block hover:bg-muted hover:text-foreground"
-        title={copyPlain("sidebar.thread_notes.popout_title")}
-        onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
+      <Tooltip
+        label={copyPlain("sidebar.thread_notes.popout_title")}
+        side="bottom"
+        align="end"
+        class="absolute top-1 right-1.5 hidden group-hover:inline-flex"
       >
-        <Icon name="maximize" class="size-3" />
-      </button>
+        <button
+          type="button"
+          class="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={copyPlain("sidebar.thread_notes.popout_title")}
+          onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
+        >
+          <Icon name="maximize" class="size-3" />
+        </button>
+      </Tooltip>
     {/if}
   </section>
 {/if}

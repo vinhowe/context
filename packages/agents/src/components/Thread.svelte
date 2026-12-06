@@ -26,7 +26,7 @@
   import { copy, isCopy, plain } from "../lib/copy";
   import { route } from "../lib/route.svelte";
 
-  import { Badge, Button, Icon, Kbd, cn, watch } from "@context/ui";
+  import { Badge, Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import MainTopbar from "./MainTopbar.svelte";
@@ -191,25 +191,33 @@
       </Badge>
     {/if}
     {#if shellThread?.branch}
-      <Badge
-        variant="outline"
-        class="hidden max-w-36 truncate @[38rem]:inline-flex"
-        title={shellThread.worktreePath ?? undefined}
-        data-worktree-badge={shellThread.worktreePath ? "" : undefined}
+      <Tooltip
+        label={shellThread.worktreePath ?? undefined}
+        disabled={!shellThread.worktreePath}
+        side="bottom"
+        class="hidden max-w-36 @[38rem]:inline-flex"
       >
-        <Icon name="git-branch" class="size-3 shrink-0" />
-        <span class="truncate">{shellThread.branch}</span>
-      </Badge>
+        <Badge
+          variant="outline"
+          class="max-w-full truncate"
+          data-worktree-badge={shellThread.worktreePath ? "" : undefined}
+        >
+          <Icon name="git-branch" class="size-3 shrink-0" />
+          <span class="truncate">{shellThread.branch}</span>
+        </Badge>
+      </Tooltip>
     {/if}
     {#if remote}
-      <Badge
-        variant="secondary"
-        class="hidden max-w-32 truncate @[34rem]:inline-flex"
-        title={remote.address ?? undefined}
-        data-machine-badge
+      <Tooltip
+        label={remote.address ?? undefined}
+        disabled={!remote.address}
+        side="bottom"
+        class="hidden max-w-32 @[34rem]:inline-flex"
       >
-        <Text text={copy("agents.thread.on_machine", { machine: remote.label })} />
-      </Badge>
+        <Badge variant="secondary" class="max-w-full truncate" data-machine-badge>
+          <Text text={copy("agents.thread.on_machine", { machine: remote.label })} />
+        </Badge>
+      </Tooltip>
     {/if}
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-1">
@@ -226,21 +234,33 @@
       </Button>
     {/if}
     {#if archived}
-      <Button
-        variant="ghost"
-        size="sm"
-        tabindex={-1}
-        title={plain(copy("agents.thread.unarchive"))}
-        onclick={unarchive}
-      >
-        <Icon name="archive-restore" /><span class="hidden @[28rem]:inline">
-          <Text text={copy("agents.thread.unarchive")} />
-        </span>
-      </Button>
+      <Tooltip label={plain(copy("agents.thread.unarchive"))} side="bottom" align="end">
+        <Button
+          variant="ghost"
+          size="sm"
+          tabindex={-1}
+          aria-label={plain(copy("agents.thread.unarchive"))}
+          onclick={unarchive}
+        >
+          <Icon name="archive-restore" /><span class="hidden @[28rem]:inline">
+            <Text text={copy("agents.thread.unarchive")} />
+          </span>
+        </Button>
+      </Tooltip>
     {:else}
-      <Button variant="ghost" size="sm" tabindex={-1} title={plain(copy("agents.thread.archive"))} onclick={archive}>
-        <Icon name="archive" /><span class="hidden @[28rem]:inline"><Text text={copy("agents.thread.archive")} /></span>
-      </Button>
+      <Tooltip label={plain(copy("agents.thread.archive"))} side="bottom" align="end">
+        <Button
+          variant="ghost"
+          size="sm"
+          tabindex={-1}
+          aria-label={plain(copy("agents.thread.archive"))}
+          onclick={archive}
+        >
+          <Icon name="archive" /><span class="hidden @[28rem]:inline">
+            <Text text={copy("agents.thread.archive")} />
+          </span>
+        </Button>
+      </Tooltip>
     {/if}
   </div>
 </MainTopbar>

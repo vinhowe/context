@@ -78,14 +78,18 @@
         <span class="font-mono font-semibold text-foreground">{ui.pending}</span>
       {:else}
         {#if ui.status && ui.status.native && !ui.status.trusted}
-          <span class="text-warning" title={copyPlain("sidebar.mode.ax_off_title")}>
-            <Copy id="sidebar.mode.ax_off" />
-          </span>
+          <Tooltip label={copyPlain("sidebar.mode.ax_off_title")} side="top" align="start">
+            <span class="text-warning">
+              <Copy id="sidebar.mode.ax_off" />
+            </span>
+          </Tooltip>
         {/if}
         {#if !store.ready}
-          <span data-loading title={copyPlain("sidebar.mode.loading_title")}>
-            <Copy id="sidebar.mode.loading" />
-          </span>
+          <Tooltip label={copyPlain("sidebar.mode.loading_title")} side="top" align="start">
+            <span data-loading>
+              <Copy id="sidebar.mode.loading" />
+            </span>
+          </Tooltip>
         {/if}
       {/if}
     </div>

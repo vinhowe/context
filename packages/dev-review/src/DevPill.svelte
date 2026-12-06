@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
   import DevBuildControls from "./DevBuildControls.svelte";
   import type { PillAnchor, PillOffset } from "./feedback.svelte";
@@ -161,43 +161,46 @@
   ondblclick={resetPos}
 >
   {#if !inspecting}
-    <button
-      type="button"
-      tabindex={-1}
-      aria-label="New issue with screenshot ({keyN})"
-      title="New issue + screenshot ({keyN}, drag pill to move)"
-      class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
-      onclick={onQuickIssue}
-    >
-      <Icon name="plus" size={14} strokeWidth={1.8} />
-      {#if openPinCount > 0}
-        <span
-          class="absolute -top-1 -right-1 h-3.5 min-w-3.5 rounded-full bg-warning px-0.5 text-center text-3xs leading-3.5 font-bold text-primary-foreground tabular-nums"
-        >
-          {openPinCount}
-        </span>
-      {/if}
-    </button>
-    <button
-      type="button"
-      tabindex={-1}
-      aria-label="Drag to highlight screenshot region ({keyS})"
-      title="Highlight region ({keyS})"
-      class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
-      onclick={onRegionCapture}
-    >
-      <Icon name="scan" size={14} strokeWidth={1.7} />
-    </button>
-    <button
-      type="button"
-      tabindex={-1}
-      aria-label="Inspect element or copy ({keyI})"
-      title="Inspect element or copy ({keyI}, drag to highlight)"
-      class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
-      onclick={onToggleInspect}
-    >
-      <Icon name="scan-search" size={14} strokeWidth={1.7} />
-    </button>
+    <Tooltip label="New issue + screenshot (drag pill to move)" shortcut={keyN} side="top">
+      <button
+        type="button"
+        tabindex={-1}
+        aria-label="New issue with screenshot ({keyN})"
+        class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
+        onclick={onQuickIssue}
+      >
+        <Icon name="plus" size={14} strokeWidth={1.8} />
+        {#if openPinCount > 0}
+          <span
+            class="absolute -top-1 -right-1 h-3.5 min-w-3.5 rounded-full bg-warning px-0.5 text-center text-3xs leading-3.5 font-bold text-primary-foreground tabular-nums"
+          >
+            {openPinCount}
+          </span>
+        {/if}
+      </button>
+    </Tooltip>
+    <Tooltip label="Highlight region" shortcut={keyS} side="top">
+      <button
+        type="button"
+        tabindex={-1}
+        aria-label="Drag to highlight screenshot region ({keyS})"
+        class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
+        onclick={onRegionCapture}
+      >
+        <Icon name="scan" size={14} strokeWidth={1.7} />
+      </button>
+    </Tooltip>
+    <Tooltip label="Inspect element or copy (drag to highlight)" shortcut={keyI} side="top">
+      <button
+        type="button"
+        tabindex={-1}
+        aria-label="Inspect element or copy ({keyI})"
+        class="relative inline-flex size-7 cursor-pointer touch-none items-center justify-center rounded-full bg-transparent text-inherit hover:bg-accent hover:text-accent-foreground"
+        onclick={onToggleInspect}
+      >
+        <Icon name="scan-search" size={14} strokeWidth={1.7} />
+      </button>
+    </Tooltip>
     <DevBuildControls
       branch={buildBranch}
       commit={buildCommit}
@@ -209,43 +212,46 @@
       {onRestartUpdate}
     />
   {:else}
-    <button
-      type="button"
-      tabindex={-1}
-      aria-pressed={inspecting}
-      title="Exit inspect (Esc or {keyI})"
-      class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-warning px-2.5 text-xs font-medium text-primary-foreground hover:bg-warning/90"
-      onpointerdown={(e) => e.preventDefault()}
-      onclick={onToggleInspect}
-    >
-      <span>Inspecting</span>
-      {#if draftCount > 0}
-        <span class="rounded-full bg-popover/85 px-1.5 py-0.5 text-3xs leading-none text-warning tabular-nums">
-          {draftCount}
-        </span>
-      {/if}
-    </button>
-    <button
-      type="button"
-      tabindex={-1}
-      title="Open issues drawer ({feedbackFileLabel})"
-      class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-transparent px-2.5 text-xs font-medium text-inherit hover:bg-accent hover:text-accent-foreground"
-      onpointerdown={(e) => e.preventDefault()}
-      onclick={onToggleDrawer}
-    >
-      <span class="tabular-nums">{openPinCount}</span>
-    </button>
-    {#if openPinCount > 0}
+    <Tooltip label="Exit inspect" shortcut={keyI} side="top">
       <button
         type="button"
         tabindex={-1}
-        title="Copy prompt for agent"
-        class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:bg-accent hover:text-accent-foreground"
+        aria-pressed={inspecting}
+        class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-warning px-2.5 text-xs font-medium text-primary-foreground hover:bg-warning/90"
         onpointerdown={(e) => e.preventDefault()}
-        onclick={onCopyPrompt}
+        onclick={onToggleInspect}
       >
-        <span>{copiedPrompt ? "Copied" : "Copy"}</span>
+        <span>Inspecting</span>
+        {#if draftCount > 0}
+          <span class="rounded-full bg-popover/85 px-1.5 py-0.5 text-3xs leading-none text-warning tabular-nums">
+            {draftCount}
+          </span>
+        {/if}
       </button>
+    </Tooltip>
+    <Tooltip label="Open issues drawer ({feedbackFileLabel})" side="top">
+      <button
+        type="button"
+        tabindex={-1}
+        class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-transparent px-2.5 text-xs font-medium text-inherit hover:bg-accent hover:text-accent-foreground"
+        onpointerdown={(e) => e.preventDefault()}
+        onclick={onToggleDrawer}
+      >
+        <span class="tabular-nums">{openPinCount}</span>
+      </button>
+    </Tooltip>
+    {#if openPinCount > 0}
+      <Tooltip label="Copy prompt for agent" side="top">
+        <button
+          type="button"
+          tabindex={-1}
+          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:bg-accent hover:text-accent-foreground"
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={onCopyPrompt}
+        >
+          <span>{copiedPrompt ? "Copied" : "Copy"}</span>
+        </button>
+      </Tooltip>
     {/if}
   {/if}
 </div>

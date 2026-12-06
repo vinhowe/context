@@ -1,6 +1,6 @@
 <script lang="ts">
   import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import MediaLightboxDialog from "./MediaLightboxDialog.svelte";
   import ShotCanvas from "./ShotCanvas.svelte";
   import type { NormBox, ShotMode } from "./shot-annotate.ts";
@@ -77,7 +77,9 @@
       {/if}
       <span class="flex-1"></span>
       {#if onReplace}
-        <button type="button" class={DEV_BTN.mini} title="Replace this screenshot" onclick={onReplace}>Retake</button>
+        <Tooltip label="Replace this screenshot" side="top">
+          <button type="button" class={DEV_BTN.mini} onclick={onReplace}>Retake</button>
+        </Tooltip>
       {/if}
       <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}>Expand</button>
       <button type="button" class={DEV_BTN.miniDanger} aria-label="Remove screenshot" onclick={onRemove}>

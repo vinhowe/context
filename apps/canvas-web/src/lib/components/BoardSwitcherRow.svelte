@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import type { BoardSummary } from "#lib/boards-api";
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, Tooltip } from "@context/ui";
 
   interface Props {
     board: BoardSummary;
@@ -15,6 +15,10 @@
   }
 
   const { board, isCurrent, highlighted, onHover, onOpen, onEdit, onToggleArchive, onDelete }: Props = $props();
+  const copyStore = getCopyStore();
+  const editBoardLabel = $derived(copyText(copyStore, "boards.edit").text);
+  const archiveLabel = $derived(copyText(copyStore, board.archived ? "boards.unarchive" : "boards.archive").text);
+  const deleteBoardLabel = $derived(copyText(copyStore, "boards.delete").text);
 </script>
 
 <div
@@ -56,30 +60,31 @@
     {/each}
   </button>
   <div class="flex shrink-0 items-center gap-0.5">
-    <Button size="icon" variant="ghost" title="Edit board" onclick={onEdit}>
-      <Icon name="pencil" class="size-3.5" />
-    </Button>
-    <Button
-      size="icon"
-      variant="ghost"
-      title={board.archived ? "Unarchive board" : "Archive board"}
-      onclick={onToggleArchive}
-    >
-      {#if board.archived}
-        <Icon name="archive-restore" class="size-3.5" />
-      {:else}
-        <Icon name="archive" class="size-3.5" />
-      {/if}
-    </Button>
-    <Button
-      size="icon"
-      variant="ghost"
-      data-board-delete={board.id}
-      class="text-muted-foreground hover:text-destructive"
-      title="Delete board"
-      onclick={onDelete}
-    >
-      <Icon name="trash" class="size-3.5" />
-    </Button>
+    <Tooltip label={editBoardLabel} side="top">
+      <Button size="icon" variant="ghost" aria-label={editBoardLabel} onclick={onEdit}>
+        <Icon name="pencil" class="size-3.5" />
+      </Button>
+    </Tooltip>
+    <Tooltip label={archiveLabel} side="top">
+      <Button size="icon" variant="ghost" aria-label={archiveLabel} onclick={onToggleArchive}>
+        {#if board.archived}
+          <Icon name="archive-restore" class="size-3.5" />
+        {:else}
+          <Icon name="archive" class="size-3.5" />
+        {/if}
+      </Button>
+    </Tooltip>
+    <Tooltip label={deleteBoardLabel} side="top">
+      <Button
+        size="icon"
+        variant="ghost"
+        data-board-delete={board.id}
+        class="text-muted-foreground hover:text-destructive"
+        aria-label={deleteBoardLabel}
+        onclick={onDelete}
+      >
+        <Icon name="trash" class="size-3.5" />
+      </Button>
+    </Tooltip>
   </div>
 </div>

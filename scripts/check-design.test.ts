@@ -318,6 +318,7 @@ void describe("ratchetDesign", () => {
       "design/svelte-ignore-reason",
       "design/no-important",
       "design/no-raw-values",
+      "design/no-native-title-tooltip",
       "design/layout-only-class",
       "web/no-legacy-css-prefixes",
       "web/no-non-passive-scroll-touch",
@@ -334,6 +335,5 @@ void describe("ratchetDesign", () => {
     }
 
     assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-hardcoded-copy"));
-    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-native-title-tooltip"));
   });
 });

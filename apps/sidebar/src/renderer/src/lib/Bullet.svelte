@@ -35,7 +35,7 @@
 
 <GutterMark
   {font}
-  title={ontoggle ? copyPlain("sidebar.bullet.toggle_title") : undefined}
+  tooltip={ontoggle ? copyPlain("sidebar.bullet.toggle_title") : undefined}
   tallyKey={ontoggle ? "fold.toggle" : undefined}
   onclick={ontoggle
     ? (e: MouseEvent) => {

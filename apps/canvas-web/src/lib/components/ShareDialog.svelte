@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, FloatingSurface, Icon, watch } from "@context/ui";
+  import { Button, FloatingSurface, Icon, Tooltip, watch } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
@@ -30,6 +30,8 @@
   const copyStore = getCopyStore();
   const nicknamePlaceholder = $derived(copyText(copyStore, "share.nickname_placeholder"));
   const copyMcpLabel = $derived(copyText(copyStore, "share.copy_mcp"));
+  const copyLinkLabel = $derived(copyText(copyStore, "share.copy"));
+  const revokeLinkLabel = $derived(copyText(copyStore, "share.revoke"));
 
   interface SessionShareCreds {
     url: string;
@@ -344,22 +346,31 @@
                     </Button>
                   {/if}
                   {#if rowUrl}
+                    <Tooltip label={copyLinkLabel.text} side="top">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={copyLinkLabel.text}
+                        onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
+                      >
+                        {#if copiedKey === `${item.jti}:url`}
+                          <Icon name="check" class="size-3.5" />
+                        {:else}
+                          <Icon name="copy" class="size-3.5" />
+                        {/if}
+                      </Button>
+                    </Tooltip>
+                  {/if}
+                  <Tooltip label={revokeLinkLabel.text} side="top">
                     <Button
                       size="icon"
                       variant="ghost"
-                      title="Copy link"
-                      onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
+                      aria-label={revokeLinkLabel.text}
+                      onclick={() => handleRevoke(item.jti)}
                     >
-                      {#if copiedKey === `${item.jti}:url`}
-                        <Icon name="check" class="size-3.5" />
-                      {:else}
-                        <Icon name="copy" class="size-3.5" />
-                      {/if}
+                      <Icon name="trash" class="size-3.5" />
                     </Button>
-                  {/if}
-                  <Button size="icon" variant="ghost" title="Revoke link" onclick={() => handleRevoke(item.jti)}>
-                    <Icon name="trash" class="size-3.5" />
-                  </Button>
+                  </Tooltip>
                 </div>
               </div>
             {/each}

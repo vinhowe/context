@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Badge, Icon, cn } from "@context/ui";
+  import { Badge, Icon, Tooltip, cn } from "@context/ui";
   import { copy, plain, variant } from "../lib/copy";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import Markdown from "./Markdown.svelte";
@@ -119,9 +119,11 @@
     <summary class={summary} tabindex="-1">
       <Icon name="chevron-right" class={chevron} />
       <Icon name="file-diff" class="size-3.5 text-muted-foreground" />
-      <code class="flex min-w-0 flex-1 font-mono text-2xs" title={item.fileName}>
-        <span class="truncate text-muted-foreground">{path.dir}</span><span class="shrink-0">{path.name}</span>
-      </code>
+      <Tooltip label={item.fileName} side="top" align="start" class="min-w-0 flex-1">
+        <code class="flex min-w-0 flex-1 font-mono text-2xs">
+          <span class="truncate text-muted-foreground">{path.dir}</span><span class="shrink-0">{path.name}</span>
+        </code>
+      </Tooltip>
       {#if item.additions !== undefined}
         <span class="font-mono text-2xs text-success">+{item.additions}</span>
       {/if}

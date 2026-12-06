@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // The writing window (main/writing.ts): its tabs down the left, as Obsidian's are, each an entry
   // (WritingTab.svelte): what it's called, the threads it's in, and a dot while it has typing not
   // saved yet. A click brings one to the front, its × closes it; the keys are main's (⌃⇥, ⌘1–9,
@@ -92,19 +92,22 @@
                 {#if r.threads.length}{r.threads.join(", ")}{:else}<Copy id="sidebar.writing.no_thread" />{/if}
               </div>
             </div>
-            {#if dirty[r.id]}<span
-                class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"
-                title={copyPlain("sidebar.writing.dirty_title")}
-              ></span>{/if}
+            {#if dirty[r.id]}
+              <Tooltip label={copyPlain("sidebar.writing.dirty_title")} side="top">
+                <span class="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/70"></span>
+              </Tooltip>
+            {/if}
           </button>
-          <button
-            type="button"
-            class="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
-            title={copyPlain("sidebar.writing.close_title")}
-            onclick={() => close(r.id, "click")}
-          >
-            <Icon name="x" class="size-3" />
-          </button>
+          <Tooltip label={copyPlain("sidebar.writing.close_title")} side="top" align="end">
+            <button
+              type="button"
+              class="mt-0.5 shrink-0 rounded-sm p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-muted hover:text-foreground"
+              aria-label={copyPlain("sidebar.writing.close_title")}
+              onclick={() => close(r.id, "click")}
+            >
+              <Icon name="x" class="size-3" />
+            </button>
+          </Tooltip>
         </div>
       {/each}
     </div>
