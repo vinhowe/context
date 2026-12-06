@@ -1,7 +1,7 @@
 // Glance's sections, and the threads view's and the pins view's (outline.ts lays their rows out):
 // what they're called, in what order, and which are about the days or are pins.
-/** Glance's sections (glance.ts): the month's thread, the week's, the day's and the next two. */
-export type DaySection = "month" | "week" | "today" | "next" | "after";
+/** Glance's sections (glance.ts): the month's thread, the week's, yesterday's, the day's and the next two. */
+export type DaySection = "month" | "week" | "yesterday" | "today" | "next" | "after";
 /** The pins view's groups: due, then by the entry's stance, then the pins of
  *  finished threads. */
 export type PinGroup =
@@ -22,6 +22,7 @@ const PIN_GROUP_ORDER: PinGroup[] = [
 export const SECTIONS: Section[] = [
   "month",
   "week",
+  "yesterday",
   "today",
   "next",
   "after",
@@ -33,7 +34,7 @@ export const SECTIONS: Section[] = [
   ...PIN_GROUP_ORDER,
 ];
 export const PIN_GROUPS = new Set<Section | null>(PIN_GROUP_ORDER);
-const DAY_SECTIONS = new Set<Section | null>(["month", "week", "today", "next", "after"]);
+const DAY_SECTIONS = new Set<Section | null>(["month", "week", "yesterday", "today", "next", "after"]);
 
 export const isDaySection = (s: Section | null): s is DaySection => DAY_SECTIONS.has(s);
 /** Rows that are pins (the pins view): each is its entry as filed in the thread it's pinned in,

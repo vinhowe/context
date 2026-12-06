@@ -139,8 +139,8 @@ export function onlyPane(): void {
   panes.wide = false;
 }
 
-/** gl: the month, the week, today, tomorrow and the day after, wide, you in today's; again: back
- *  to the panes you had before (collapsed glance, usually), each as you left it. */
+/** gl: the month, the week, yesterday, today, tomorrow and the day after, wide, you in today's;
+ *  again: back to the panes you had before (collapsed glance, usually), each as you left it. */
 export function glance(): void {
   const was = panes.before;
   if (panes.wide && was) {
@@ -157,10 +157,10 @@ export function glance(): void {
   }
   panes.before = { list: panes.list, at: panes.at };
   const day = (span: Span, n = 0): Pane => makePane({ span, day: n ? addDays(view.today, n) : null });
-  panes.list = [day("month"), day("week"), day("day"), day("day", 1), day("day", 2)];
+  panes.list = [day("month"), day("week"), day("day", -1), day("day"), day("day", 1), day("day", 2)];
   panes.last = -1;
   panes.wide = true;
-  focusPane(2);
+  focusPane(3);
 }
 
 /** ⌃w p: back to the pane you were in before this one. */

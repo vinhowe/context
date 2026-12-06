@@ -1934,7 +1934,7 @@ template = "on a glance heading: into that thread on its own"
 
 [entries."sidebar.help.item.pins_glance_wide"]
 status = "draft"
-template = "glance wide: the month, the week, today, tomorrow and the day after, side by side (again: back)"
+template = "glance wide: the month, the week, yesterday, today, tomorrow and the day after, side by side (again: back)"
 
 [entries."sidebar.help.item.pins_goto"]
 status = "draft"
@@ -2460,6 +2460,10 @@ template = "No thread"
 [entries."sidebar.section.week"]
 status = "approved"
 template = "This week"
+
+[entries."sidebar.section.yesterday"]
+status = "draft"
+template = "Yesterday"
 
 [entries."sidebar.section_chip.title"]
 status = "draft"

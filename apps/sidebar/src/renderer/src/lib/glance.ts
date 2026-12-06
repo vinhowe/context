@@ -21,6 +21,7 @@ interface Part {
 const PARTS: readonly Part[] = [
   { section: "month", span: "month", after: 0 },
   { section: "week", span: "week", after: 0 },
+  { section: "yesterday", span: "day", after: -1 },
   { section: "today", span: "day", after: 0 },
   { section: "next", span: "day", after: 1 },
   { section: "after", span: "day", after: 2 },
@@ -33,7 +34,7 @@ export const GLANCE: readonly DaySection[] = PARTS.map((p) => p.section);
 export const isGlance = (s: Section | null): boolean => GLANCE.some((g) => g === s);
 
 /** Closed until opened, each time you arrive (the user: "week and today" open). */
-export const FOLDED_ON_ARRIVAL: readonly DaySection[] = ["month", "next", "after"];
+export const FOLDED_ON_ARRIVAL: readonly DaySection[] = ["month", "yesterday", "next", "after"];
 
 /** Which thread a section is, for the day on screen: its span and its day. */
 export function spotOf(section: DaySection, date: string): { span: Span; day: string } {
