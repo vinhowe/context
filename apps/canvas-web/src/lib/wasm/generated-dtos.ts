@@ -10,6 +10,8 @@ import type {
   ConnectorRouting,
   ConnectorStyleView,
   InkStyleView,
+  MediaFrame,
+  MediaStyleView,
   SectionStyleView,
   TextAlign,
   TextFont,
@@ -24,6 +26,8 @@ export type {
   ConnectorRouting,
   ConnectorStyleView,
   InkStyleView,
+  MediaFrame,
+  MediaStyleView,
   SectionStyleView,
   TextAlign,
   TextFont,
@@ -135,6 +139,7 @@ export interface SelectionOverlayView {
   active_ink_style: InkStyleView | null;
   active_section_style: SectionStyleView | null;
   active_connector_style: ConnectorStyleView | null;
+  active_media_style: MediaStyleView | null;
   active_media_lock: boolean | null;
   active_aspect_lock: boolean | null;
   can_group: boolean;

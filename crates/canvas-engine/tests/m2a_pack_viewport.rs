@@ -238,13 +238,13 @@ fn seed_mixed_scene(engine: &mut CanvasEngine) -> Result<(NodeId, NodeId, NodeId
                 bounds: Rect::new(480.0, 220.0, 200.0, 140.0),
                 rotation_rad: 0.0,
                 z_order: "a000011".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::Image {
+                kind: NodeKind::media(
+                    MediaSource::Image {
                         blob: BlobHash("a".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,

@@ -577,7 +577,10 @@ fn project_media(
     nodes
         .iter()
         .filter_map(|node| {
-            let NodeKind::Media { source, is_locked } = &node.kind else {
+            let NodeKind::Media {
+                source, is_locked, ..
+            } = &node.kind
+            else {
                 return None;
             };
             let bounds = scene.node_bounds_raw(node);
@@ -589,11 +592,8 @@ fn project_media(
                 }
             };
             let status = if source.is_valid() {
-                engine
-                    .media_statuses
-                    .get(&(sha256.to_ascii_lowercase(), page_index))
-                    .copied()
-                    .unwrap_or(MediaAssetStatus::Loading)
+                let key = (sha256.to_ascii_lowercase(), page_index);
+                engine.media_statuses.get(&key).copied().unwrap_or_default()
             } else {
                 MediaAssetStatus::Error
             };
@@ -710,13 +710,13 @@ mod tests {
                 bounds: Rect::new(320.0, 40.0, 120.0, 90.0),
                 rotation_rad: 0.0,
                 z_order: "a2".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::Image {
+                kind: NodeKind::media(
+                    MediaSource::Image {
                         blob: hash_a,
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             Node {
@@ -725,13 +725,13 @@ mod tests {
                 bounds: Rect::new(320.0, 160.0, 120.0, 160.0),
                 rotation_rad: 0.0,
                 z_order: "a3".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::PdfPage {
+                kind: NodeKind::media(
+                    MediaSource::PdfPage {
                         blob: hash_b,
                         page_index: 2,
                     },
-                    is_locked: true,
-                },
+                    true,
+                ),
                 extra: BTreeMap::new(),
             },
         ]

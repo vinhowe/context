@@ -48,7 +48,7 @@ fn make_media_node(
         bounds,
         rotation_rad: 0.0,
         z_order: z_order.to_owned(),
-        kind: NodeKind::Media { source, is_locked },
+        kind: NodeKind::media(source, is_locked),
         extra: BTreeMap::new(),
     }
 }

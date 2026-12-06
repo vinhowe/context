@@ -173,13 +173,13 @@ fn alloc_monotonic_z_orders_edge_cases() {
                 bounds: Rect::new(0.0, 0.0, 100.0, 100.0),
                 rotation_rad: 0.0,
                 z_order: seed.to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::Image {
+                kind: NodeKind::media(
+                    MediaSource::Image {
                         blob: BlobHash("d".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,

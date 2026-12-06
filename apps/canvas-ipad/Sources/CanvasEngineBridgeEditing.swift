@@ -252,6 +252,18 @@ extension CanvasEngineBridge {
     mutateSelection { $0.callVoid("set_selection_connector_routing", ["routing": routing]) }
   }
 
+  func setSelectionMediaFrame(_ frame: String) {
+    mutateSelection { $0.callVoid("set_selection_media_frame", ["frame": frame]) }
+  }
+
+  func setMediaCropping(_ active: Bool) {
+    mutateSelection { $0.callVoid("set_media_cropping", ["active": active]) }
+  }
+
+  func resetSelectionMediaCrop() {
+    mutateSelection { $0.callVoid("reset_selection_media_crop", [:]) }
+  }
+
   func setConnectorLabel(nodeId: String, label: String) {
     setEditingConnector(nil)
     mutateSelection { $0.callVoid("set_connector_label", ["node_id": nodeId, "label": label]) }

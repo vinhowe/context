@@ -212,6 +212,7 @@ pub struct ResizingState {
     pub group_rotation: f64,
     pub originals: BTreeMap<NodeId, Node>,
     pub last_preview: Option<(Vec2, bool, bool)>,
+    pub crop_media: bool,
 }
 
 /// Active rotation gesture around `pivot_world` (supports 15-degree `Shift` snapping).
@@ -297,4 +298,5 @@ pub struct InlineEditState {
     pub section: Option<NodeId>,
     pub connector: Option<NodeId>,
     pub widget: Option<NodeId>,
+    pub cropping_media: Option<NodeId>,
 }

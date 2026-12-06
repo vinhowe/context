@@ -22,6 +22,7 @@ struct SelectionBarView: View {
   let inkStyle: CanvasInkStyle?
   let sectionStyle: CanvasSectionStyle?
   let connectorStyle: CanvasConnectorStyle?
+  var mediaStyle: CanvasMediaStyle? = nil
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
@@ -38,6 +39,9 @@ struct SelectionBarView: View {
   let onAdjustConnectorWidth: (Float) -> Void
   let onSetConnectorCaps: (String, String) -> Void
   var onSetConnectorRouting: (String) -> Void = { _ in }
+  var onSetMediaFrame: (String) -> Void = { _ in }
+  var onSetMediaCropping: (Bool) -> Void = { _ in }
+  var onResetMediaCrop: () -> Void = {}
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
@@ -46,7 +50,7 @@ struct SelectionBarView: View {
   }
 
   private var hasStyleSection: Bool {
-    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil
+    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil
   }
 
   var body: some View {
@@ -89,6 +93,16 @@ struct SelectionBarView: View {
       if let conn = connectorStyle {
         if textStyle != nil || inkStyle != nil || sectionStyle != nil { Divider().frame(height: 18) }
         connectorSection(connector: conn)
+      }
+      if let media = mediaStyle {
+        if textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil { Divider().frame(height: 18) }
+        SelectionMediaControlsView(
+          mediaStyle: media,
+          canCrop: selectedCount == 1 && activeMediaLock != true,
+          onSetMediaFrame: onSetMediaFrame,
+          onSetMediaCropping: onSetMediaCropping,
+          onResetMediaCrop: onResetMediaCrop
+        )
       }
       if !isEditing && hasSelection {
         if selectedCount >= 2 {

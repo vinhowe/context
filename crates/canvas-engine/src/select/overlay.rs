@@ -250,6 +250,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         active_ink_style: selected_ink_style(engine),
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),
+        active_media_style: crate::selection_style::selected_media_style(engine),
         active_media_lock: selected_media_lock(engine),
         active_aspect_lock: selected_aspect_lock(engine),
         can_group: can_group_selection(engine),

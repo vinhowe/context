@@ -12,6 +12,8 @@ use std::collections::BTreeSet;
 
 #[path = "selection_connector.rs"]
 pub mod selection_connector;
+#[path = "selection_media.rs"]
+pub mod selection_media;
 #[path = "style_schema.rs"]
 pub mod style_schema;
 
@@ -20,6 +22,7 @@ pub use selection_connector::{
     ConnectorStyleView, adjust_selection_connector_width, cycle_selection_connector_caps,
     set_selection_connector_caps, set_selection_connector_color, set_selection_connector_routing,
 };
+pub use selection_media::{MediaStyleView, selected_media_lock, selected_media_style};
 
 use style_schema::{TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX};
 
@@ -177,7 +180,7 @@ pub(crate) fn fold_selected_nodes<A: Default>(
     acc
 }
 
-fn fold_active_property<T: Copy>(
+pub(crate) fn fold_active_property<T: Copy>(
     engine: &CanvasEngine,
     extract: impl Fn(&Node) -> Option<T>,
     eq: impl Fn(T, T) -> bool,
@@ -288,19 +291,6 @@ pub fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleV
     is_selection_style_active(engine)
         .then(|| aggregate_connector_style(engine))
         .flatten()
-}
-
-/// Aggregated lock state projected when the selection targets one or more `Media` nodes.
-#[must_use]
-pub fn selected_media_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
-    fold_active_property(
-        engine,
-        |node| match &node.kind {
-            NodeKind::Media { is_locked, .. } => Some(*is_locked),
-            _ => None,
-        },
-        |a, b| a == b,
-    )
 }
 
 /// Aggregated aspect-ratio lock state projected when the selection targets resizable unlocked nodes.

@@ -301,13 +301,13 @@ fn build_media_zone(
                 blob_hashes.get(i % sdr_pool)
             };
             if let Some(blob) = hash {
-                let kind = NodeKind::Media {
-                    source: MediaSource::Image {
+                let kind = NodeKind::media(
+                    MediaSource::Image {
                         blob: BlobHash(blob.clone()),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                };
+                    false,
+                );
                 let mut node = node_shell(
                     format!("vstress-media-{i}"),
                     Some(sec_id),

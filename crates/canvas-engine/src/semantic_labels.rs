@@ -1,6 +1,19 @@
 //! Concise human-readable semantic labels for Media and Widget nodes.
 
 use canvas_schema::MediaSource;
+use std::hash::Hash;
+
+pub(super) fn hash_media_kind<H: std::hash::Hasher>(
+    source: &MediaSource,
+    is_locked: bool,
+    h: &mut H,
+) {
+    (6_u8, is_locked).hash(h);
+    match source {
+        MediaSource::Image { blob, mime } => (1_u8, &blob.0, mime).hash(h),
+        MediaSource::PdfPage { blob, page_index } => (2_u8, &blob.0, page_index).hash(h),
+    }
+}
 
 pub(super) fn describe_media_label(source: &MediaSource, is_locked: bool) -> String {
     let base = match source {

@@ -302,13 +302,6 @@ impl CanvasClientCore {
             C::SetSelectionConnectorRouting { routing } => {
                 void!(e.set_selection_connector_routing(routing.into_or_default()))
             }
-            C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
-            C::SetConnectorLabel { node_id, label } => {
-                to_json(&e.set_connector_label(&NodeId(node_id), &label))
-            }
-            C::SetEditingConnector { node_id } => {
-                void!(e.set_editing_connector(non_empty_node_id(node_id)))
-            }
             other => self.dispatch_widgets_and_media(other),
         }
     }
@@ -316,6 +309,30 @@ impl CanvasClientCore {
     fn dispatch_widgets_and_media(&mut self, req: C) -> String {
         let e = &mut self.engine;
         match req {
+            C::SetSelectionMediaFrame { frame } => {
+                void!(e.set_selection_media_frame(frame.into_or_default()))
+            }
+            C::SetSelectionMediaCrop {
+                x,
+                y,
+                width,
+                height,
+            } => void!(
+                e.set_selection_media_crop(
+                    x.zip(y)
+                        .zip(width.zip(height))
+                        .map(|((x, y), (w, h))| canvas_math::Rect::new(x, y, w, h))
+                )
+            ),
+            C::ResetSelectionMediaCrop => void!(e.reset_selection_media_crop()),
+            C::SetMediaCropping { active } => void!(e.set_media_cropping(active)),
+            C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
+            C::SetConnectorLabel { node_id, label } => {
+                to_json(&e.set_connector_label(&NodeId(node_id), &label))
+            }
+            C::SetEditingConnector { node_id } => {
+                void!(e.set_editing_connector(non_empty_node_id(node_id)))
+            }
             C::SetHtmlInCanvasEnabled { enabled } => void!(e.set_html_in_canvas_enabled(enabled)),
             C::SetMediaAssetStatus {
                 sha256,

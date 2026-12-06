@@ -80,26 +80,26 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
         &mut engine,
         "img1",
         Rect::new(100.0, 100.0, 200.0, 100.0),
-        NodeKind::Media {
-            source: MediaSource::Image {
+        NodeKind::media(
+            MediaSource::Image {
                 blob: BlobHash("0".repeat(64)),
                 mime: "image/png".to_owned(),
             },
-            is_locked: false,
-        },
+            false,
+        ),
     )
     .unwrap();
     let pdf_id = insert_node(
         &mut engine,
         "pdf1",
         Rect::new(400.0, 100.0, 150.0, 200.0),
-        NodeKind::Media {
-            source: MediaSource::PdfPage {
+        NodeKind::media(
+            MediaSource::PdfPage {
                 blob: BlobHash("1".repeat(64)),
                 page_index: 0,
             },
-            is_locked: false,
-        },
+            false,
+        ),
     )
     .unwrap();
 

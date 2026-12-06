@@ -1195,6 +1195,30 @@
     "status": "draft",
     "template": "Select PDF pages"
   },
+  "media_style.crop": {
+    "status": "draft",
+    "template": "Crop image"
+  },
+  "media_style.done_cropping": {
+    "status": "draft",
+    "template": "Finish cropping"
+  },
+  "media_style.frame_none": {
+    "status": "draft",
+    "template": "No frame"
+  },
+  "media_style.frame_photo": {
+    "status": "draft",
+    "template": "Photo frame"
+  },
+  "media_style.frame_subtle": {
+    "status": "draft",
+    "template": "Subtle border"
+  },
+  "media_style.reset_crop": {
+    "status": "draft",
+    "template": "Reset crop"
+  },
   "ocr.handwriting_prefix": {
     "status": "draft",
     "template": "Handwriting"

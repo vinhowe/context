@@ -39,6 +39,7 @@ extension CanvasSelectionOverlay {
     active_ink_style: nil,
     active_section_style: nil,
     active_connector_style: nil,
+    active_media_style: nil,
     active_media_lock: nil,
     active_aspect_lock: nil,
     can_group: false,

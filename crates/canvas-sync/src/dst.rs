@@ -255,10 +255,7 @@ impl SimPeer {
             bounds: Rect::new(x, y, 240.0, 180.0),
             rotation_rad: 0.0,
             z_order: format!("a{:06}", self.local_node_seq),
-            kind: NodeKind::Media {
-                source,
-                is_locked: rng.range(2) == 0,
-            },
+            kind: NodeKind::media(source, rng.range(2) == 0),
             extra: BTreeMap::new(),
         }
     }

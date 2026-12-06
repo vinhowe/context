@@ -5,16 +5,14 @@
 mod labels;
 
 pub(crate) use labels::concise_state_preview;
-use labels::{describe_media_label, describe_widget_label};
+use labels::{describe_media_label, describe_widget_label, hash_media_kind};
 
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
 use crate::pack_viewport::cache::Fnv1aHasher;
 use crate::scene::EffectiveScene;
 use canvas_layout::{RatexMathLayouter, layout_card_styled_with_context};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{
-    MediaSource, Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree,
-};
+use canvas_schema::{Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree};
 use canvas_sync::{BoardDoc, TextCrdt};
 use core::hash::{Hash, Hasher};
 use std::collections::{BTreeMap, HashMap};
@@ -222,13 +220,9 @@ fn hash_node_kind(
             )
                 .hash(h);
         }
-        NodeKind::Media { source, is_locked } => {
-            (6_u8, is_locked).hash(h);
-            match source {
-                MediaSource::Image { blob, mime } => (1_u8, &blob.0, mime).hash(h),
-                MediaSource::PdfPage { blob, page_index } => (2_u8, &blob.0, page_index).hash(h),
-            }
-        }
+        NodeKind::Media {
+            source, is_locked, ..
+        } => hash_media_kind(source, *is_locked, h),
         NodeKind::Widget {
             bundle_id,
             state_json,
@@ -343,7 +337,9 @@ fn describe_node(
         NodeKind::Connector {
             start, end, label, ..
         } => describe_connector_meta(start, end, label.as_deref()),
-        NodeKind::Media { source, is_locked } => simple_meta(
+        NodeKind::Media {
+            source, is_locked, ..
+        } => simple_meta(
             SemanticRole::Media,
             describe_media_label(source, *is_locked),
             None,

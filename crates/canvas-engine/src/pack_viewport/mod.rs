@@ -253,11 +253,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                     label.as_deref(),
                 );
             }
-            NodeKind::Media { source, is_locked } => {
+            NodeKind::Media {
+                source,
+                is_locked,
+                crop,
+                frame,
+            } => {
                 pack_media_node(
                     node,
                     (raw_bounds, rot),
-                    (source, *is_locked),
+                    (source, *is_locked, *crop, *frame),
                     self.env,
                     (self.slug, self.slug_cache, self.bufs),
                 );

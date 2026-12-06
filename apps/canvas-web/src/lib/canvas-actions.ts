@@ -11,6 +11,7 @@ import {
   type CardShape,
   type ConnectorCap,
   type ConnectorRouting,
+  type MediaFrame,
   type EraserMode,
   type TextAlign,
   type TextFont,
@@ -196,6 +197,9 @@ export interface SelectionStyleActions {
   setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
   setConnectorRouting: (routing: ConnectorRouting) => void;
   setConnectorLabel: (nodeId: string, label: string) => void;
+  setMediaFrame: (frame: MediaFrame) => void;
+  setMediaCropping: (active: boolean) => void;
+  resetMediaCrop: () => void;
   setWidgetTitle: (nodeId: string, title: string) => void;
 }
 
@@ -246,6 +250,9 @@ export function createSelectionStyleActions(
     setConnectorRouting: (routing) => mutate((c) => canvasCallVoid(c, "set_selection_connector_routing", { routing })),
     setConnectorLabel: (nodeId, label) =>
       mutate((c) => canvasCallVoid(c, "set_connector_label", { node_id: nodeId, label })),
+    setMediaFrame: (frame) => mutate((c) => canvasCallVoid(c, "set_selection_media_frame", { frame })),
+    setMediaCropping: (active) => mutate((c) => canvasCallVoid(c, "set_media_cropping", { active })),
+    resetMediaCrop: () => mutate((c) => canvasCallVoid(c, "reset_selection_media_crop")),
     setWidgetTitle: (nodeId, title) => mutate((c) => canvasCallVoid(c, "set_widget_title", { node_id: nodeId, title })),
   };
 }

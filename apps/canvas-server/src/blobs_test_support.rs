@@ -59,10 +59,7 @@ pub(super) fn sample_media_node(id: &str, sha256: &str, is_pdf: bool) -> Node {
         bounds: Rect::new(10.0, 20.0, 400.0, 300.0),
         rotation_rad: 0.0,
         z_order: "a0".to_owned(),
-        kind: NodeKind::Media {
-            source,
-            is_locked: false,
-        },
+        kind: NodeKind::media(source, false),
         extra: BTreeMap::new(),
     }
 }

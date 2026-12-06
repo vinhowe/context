@@ -319,6 +319,7 @@ void describe("window.__canvasInspect, setDpr, and inline-edit sync", () => {
           active_ink_style: null,
           active_section_style: null,
           active_connector_style: null,
+          active_media_style: null,
           active_media_lock: null,
           active_aspect_lock: null,
           can_group: false,

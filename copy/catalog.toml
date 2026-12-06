@@ -3170,6 +3170,30 @@ template = "Elbow line"
 status = "draft"
 template = "Straight line"
 
+[entries."media_style.crop"]
+status = "draft"
+template = "Crop image"
+
+[entries."media_style.done_cropping"]
+status = "draft"
+template = "Finish cropping"
+
+[entries."media_style.reset_crop"]
+status = "draft"
+template = "Reset crop"
+
+[entries."media_style.frame_none"]
+status = "draft"
+template = "No frame"
+
+[entries."media_style.frame_subtle"]
+status = "draft"
+template = "Subtle border"
+
+[entries."media_style.frame_photo"]
+status = "draft"
+template = "Photo frame"
+
 # === Track 3: Slice 4 ===
 
 [entries."widget.preview_badge"]

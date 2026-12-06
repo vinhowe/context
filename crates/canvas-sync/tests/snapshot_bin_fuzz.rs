@@ -80,13 +80,13 @@ fn sample_non_ink_nodes() -> Vec<Node> {
             bounds: Rect::new(400.0, 40.0, 200.0, 150.0),
             rotation_rad: 0.0,
             z_order: "a3".to_owned(),
-            kind: NodeKind::Media {
-                source: MediaSource::PdfPage {
+            kind: NodeKind::media(
+                MediaSource::PdfPage {
                     blob: BlobHash("0123456789abcdef".repeat(4)),
                     page_index: 3,
                 },
-                is_locked: true,
-            },
+                true,
+            ),
             extra: BTreeMap::new(),
         },
         Node {

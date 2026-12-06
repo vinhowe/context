@@ -6,6 +6,7 @@
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionCardControls from "#lib/components/SelectionCardControls.svelte";
+  import SelectionMediaControls from "#lib/components/SelectionMediaControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
   import { Button, FloatingBar, Icon, type IconName, Separator } from "@context/ui";
@@ -14,6 +15,7 @@
     CardStyleView,
     ConnectorStyleView,
     InkStyleView,
+    MediaStyleView,
     SectionStyleView,
     TextStyleView,
   } from "#lib/wasm/bridge";
@@ -34,6 +36,7 @@
     inkStyle: InkStyleView | null;
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
+    mediaStyle?: MediaStyleView | null;
     colorPresets: OklchColor[];
     styleActions: SelectionStyleActions;
     onEditConnectorLabel: () => void;
@@ -174,6 +177,21 @@
       onEditConnectorLabel={p.onEditConnectorLabel}
     />
 
+    {#if p.mediaStyle}
+      <SelectionMediaControls
+        mediaStyle={p.mediaStyle}
+        canCrop={p.selectedCount === 1 && p.activeMediaLock !== true}
+        hasPreceding={p.textStyle !== null ||
+          Boolean(p.cardStyle) ||
+          p.inkStyle !== null ||
+          p.sectionStyle !== null ||
+          p.connectorStyle !== null}
+        onSetMediaFrame={p.styleActions.setMediaFrame}
+        onSetMediaCropping={p.styleActions.setMediaCropping}
+        onResetMediaCrop={p.styleActions.resetMediaCrop}
+      />
+    {/if}
+
     {#if !p.isEditing && p.hasSelection}
       {#if p.selectedCount >= 2}
         <SelectionAlignControls
@@ -182,7 +200,7 @@
           onRunAction={p.onRunAction}
         />
       {/if}
-      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
+      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || Boolean(p.mediaStyle) || p.selectedCount >= 2}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">

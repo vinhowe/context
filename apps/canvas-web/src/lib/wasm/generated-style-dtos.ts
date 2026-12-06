@@ -17,6 +17,8 @@ export type ConnectorCap = "none" | "arrow";
 
 export type ConnectorRouting = "elbow" | "straight";
 
+export type MediaFrame = "none" | "subtle" | "photo";
+
 interface CardStroke {
   color: OklchColor;
   width: number;
@@ -62,4 +64,10 @@ export interface ConnectorStyleView {
   start_cap: ConnectorCap | null;
   end_cap: ConnectorCap | null;
   routing: ConnectorRouting | null;
+}
+
+export interface MediaStyleView {
+  frame: MediaFrame | null;
+  is_cropped: boolean | null;
+  is_cropping: boolean;
 }

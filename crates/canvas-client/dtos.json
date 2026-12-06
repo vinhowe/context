@@ -10,7 +10,8 @@
         { "name": "TextAlign", "tsExport": true, "swift": false, "cases": ["left", "center", "right"] },
         { "name": "TextFont", "tsExport": true, "swift": false, "cases": ["serif", "sans", "rounded", "sketch", "mono"] },
         { "name": "ConnectorCap", "tsExport": true, "swift": false, "cases": ["none", "arrow"] },
-        { "name": "ConnectorRouting", "tsExport": true, "swift": false, "cases": ["elbow", "straight"] }
+        { "name": "ConnectorRouting", "tsExport": true, "swift": false, "cases": ["elbow", "straight"] },
+        { "name": "MediaFrame", "tsExport": true, "swift": false, "cases": ["none", "subtle", "photo"] }
       ],
       "structs": [
         {
@@ -81,11 +82,20 @@
             { "name": "end_cap", "tsTy": "ConnectorCap", "swiftTy": "String", "nullable": true },
             { "name": "routing", "tsTy": "ConnectorRouting", "swiftTy": "String", "nullable": true }
           ]
+        },
+        {
+          "name": "MediaStyleView",
+          "swiftName": "CanvasMediaStyle",
+          "fields": [
+            { "name": "frame", "tsTy": "MediaFrame", "swiftTy": "String", "nullable": true },
+            { "name": "is_cropped", "ty": "bool", "nullable": true },
+            { "name": "is_cropping", "ty": "bool" }
+          ]
         }
       ]
     },
     "core": {
-      "tsHeader": "import type { OklchColor } from \"../color.ts\";\nimport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorRouting,\n  ConnectorStyleView,\n  InkStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n} from \"./generated-style-dtos.ts\";\nexport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorRouting,\n  ConnectorStyleView,\n  InkStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n};\n",
+      "tsHeader": "import type { OklchColor } from \"../color.ts\";\nimport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorRouting,\n  ConnectorStyleView,\n  InkStyleView,\n  MediaFrame,\n  MediaStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n} from \"./generated-style-dtos.ts\";\nexport type {\n  CardShape,\n  CardStyle,\n  CardStyleView,\n  ConnectorCap,\n  ConnectorRouting,\n  ConnectorStyleView,\n  InkStyleView,\n  MediaFrame,\n  MediaStyleView,\n  SectionStyleView,\n  TextAlign,\n  TextFont,\n  TextSizing,\n  TextStyleView,\n};\n",
       "swiftHeader": "import Foundation\n",
       "enums": [
         { "name": "ResizeHandle", "tsExport": false, "swift": false, "cases": ["nw", "n", "ne", "e", "se", "s", "sw", "w"] },
@@ -236,6 +246,7 @@
             { "name": "active_ink_style", "ty": "InkStyleView", "nullable": true },
             { "name": "active_section_style", "ty": "SectionStyleView", "nullable": true },
             { "name": "active_connector_style", "ty": "ConnectorStyleView", "nullable": true },
+            { "name": "active_media_style", "ty": "MediaStyleView", "nullable": true },
             { "name": "active_media_lock", "ty": "bool", "nullable": true },
             { "name": "active_aspect_lock", "ty": "bool", "nullable": true },
             { "name": "can_group", "ty": "bool" },

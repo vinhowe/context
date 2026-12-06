@@ -59,6 +59,8 @@ export type {
   EraserMode,
   InkStyleView,
   MathLayout,
+  MediaFrame,
+  MediaStyleView,
   PeerCursor,
   SectionStyleView,
   SelectionOverlayView,

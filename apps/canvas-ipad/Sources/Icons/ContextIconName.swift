@@ -53,6 +53,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case cornerDownLeft = "corner-down-left"
   case cornerUpRight = "corner-up-right"
   case cpu
+  case crop
   case cursor
   case diamond
   case distributeH = "distribute-h"
@@ -113,6 +114,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case pen
   case penLine = "pen-line"
   case pencil
+  case photoFrame = "photo-frame"
   case pin
   case play
   case plus

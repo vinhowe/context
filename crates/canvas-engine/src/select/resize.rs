@@ -70,6 +70,10 @@ pub(super) fn begin_resize(
     if originals.is_empty() {
         return;
     }
+    let crop_media = originals.len() == 1
+        && originals.keys().next().is_some_and(|id| {
+            crate::selection_style::selection_media::is_node_cropping(engine, id)
+        });
     engine.tool = ToolState::Resizing(ResizingState {
         handle,
         start_world,
@@ -77,6 +81,7 @@ pub(super) fn begin_resize(
         group_rotation,
         originals,
         last_preview: None,
+        crop_media,
     });
 }
 
@@ -157,6 +162,12 @@ fn apply_single_resize(
                 ..opts
             },
         ),
+        NodeKind::Media { crop, .. } if res.crop_media => {
+            let (b, next_crop) =
+                crate::selection_style::selection_media::compute_cropped_resize(orig, res, world);
+            *crop = next_crop;
+            b
+        }
         NodeKind::Media { .. }
         | NodeKind::Widget { .. }
         | NodeKind::LinkUnfurl { .. }

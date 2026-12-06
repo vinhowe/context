@@ -3,6 +3,9 @@
 //! snapshots, deterministic 23-bit `texture_id` deduplication, and `image_assets_epoch` hashing.
 
 mod cache;
+mod frame;
+
+use frame::{apply_media_frame, media_uv_bounds};
 
 pub(crate) use cache::{
     AssetKeySpec, ImageAssetDedup, WidgetMetaCache, allocate_texture_id,
@@ -19,7 +22,7 @@ use crate::pack_viewport::{FrameBuffers, InlineLabelSpec, PackEnv, emit_centered
 use crate::slug::SlugGlyphCache;
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
-use canvas_schema::{MediaSource, Node, NodeKind, TextFont};
+use canvas_schema::{MediaFrame, MediaSource, Node, NodeKind, TextFont};
 use canvas_sync::TextCrdt;
 
 /// Maximum number of offscreen valid `Media` nodes prefetched per frame so multi-page PDF columns
@@ -108,10 +111,12 @@ fn compute_target_px(bounds: Rect, zoom: f64, dpr: f64) -> (u32, u32) {
 fn push_image_quad_op(
     bufs: &mut FrameBuffers,
     camera: Camera,
-    pose: (Rect, f64),
+    pose: (Rect, f64, f32),
+    uv: (f32, f32, f32, f32),
     quad_meta: (u32, u32, f32),
 ) {
-    let (bounds, rot) = pose;
+    let (bounds, rot, corner_radius) = pose;
+    let (uv_min_x, uv_min_y, uv_max_x, uv_max_y) = uv;
     let (flags, texture_id, alpha) = quad_meta;
     let start_idx = bufs.image_quad_floats.len() / IMAGE_FLOATS_PER_QUAD;
     let origin_rel = camera.world_to_camera_f32(Vec2::new(bounds.x, bounds.y));
@@ -120,12 +125,12 @@ fn push_image_quad_op(
         origin_rel_y: origin_rel.y,
         width: bounds.width as f32,
         height: bounds.height as f32,
-        uv_min_x: 0.0,
-        uv_min_y: 0.0,
-        uv_max_x: 1.0,
-        uv_max_y: 1.0,
+        uv_min_x,
+        uv_min_y,
+        uv_max_x,
+        uv_max_y,
         rotation_rad: if rot.is_finite() { rot as f32 } else { 0.0 },
-        corner_radius: MEDIA_CORNER_RADIUS,
+        corner_radius,
         flags_bits: ImageQuadInstance::pack_flags(flags),
         texture_id_bits: ImageQuadInstance::pack_texture_id(texture_id),
         tint_r: 1.0,
@@ -204,16 +209,16 @@ fn resolve_valid_media<T: TextCrdt>(
     (status, status.as_u32() | lock_flag | border, tid, label)
 }
 
-/// Pack a visible `NodeKind::Media` node into `DRAW_OP_IMAGE` (plus optional GPU fallback label).
+/// Pack a visible `NodeKind::Media` node into `DRAW_OP_IMAGE` (plus optional photo frame & fallback label).
 pub(crate) fn pack_media_node<T: TextCrdt>(
     node: &Node,
     pose: (Rect, f64),
-    media: (&MediaSource, bool),
+    media: (&MediaSource, bool, Option<Rect>, MediaFrame),
     env: &PackEnv<'_, T>,
     gpu: (&mut SlugBuffers, &mut SlugGlyphCache, &mut FrameBuffers),
 ) {
     let (bounds, raw_rot) = pose;
-    let (source, is_locked) = media;
+    let (source, is_locked, crop, frame) = media;
     if !is_valid_bounds(bounds) {
         return;
     }
@@ -225,17 +230,26 @@ pub(crate) fn pack_media_node<T: TextCrdt>(
         1.0
     };
     let (scratch, slug_cache, bufs) = gpu;
+    let uv = media_uv_bounds(crop);
+    let (quad_bounds, quad_radius, frame_flag) =
+        apply_media_frame(frame, (bounds, rot), (alpha, env.is_dark), env.camera, bufs);
 
     if !source.is_valid() {
         let status = MediaAssetStatus::Error;
         let flags = status.as_u32() | lock_flag | IMAGE_FLAG_BORDER;
-        push_image_quad_op(bufs, env.camera, (bounds, rot), (flags, 0, alpha));
+        push_image_quad_op(
+            bufs,
+            env.camera,
+            (quad_bounds, rot, quad_radius),
+            uv,
+            (flags, 0, alpha),
+        );
         let msg = match source {
             MediaSource::Image { .. } => "Image unavailable",
             MediaSource::PdfPage { .. } => "PDF unavailable",
         };
         emit_fallback_label(
-            (bounds, rot),
+            (quad_bounds, rot),
             msg,
             (status, alpha),
             env,
@@ -245,11 +259,17 @@ pub(crate) fn pack_media_node<T: TextCrdt>(
     }
 
     let (status, flags, tid, fallback_label) =
-        resolve_valid_media(bounds, source, is_locked, env, bufs);
-    push_image_quad_op(bufs, env.camera, (bounds, rot), (flags, tid, alpha));
+        resolve_valid_media(quad_bounds, source, is_locked, env, bufs);
+    push_image_quad_op(
+        bufs,
+        env.camera,
+        (quad_bounds, rot, quad_radius),
+        uv,
+        (flags | frame_flag, tid, alpha),
+    );
     if let Some(msg) = fallback_label {
         emit_fallback_label(
-            (bounds, rot),
+            (quad_bounds, rot),
             msg,
             (status, alpha),
             env,
@@ -341,7 +361,13 @@ pub(crate) fn pack_widget_snapshot(
         &mut bufs.image_assets,
         &mut bufs.image_dedup,
     );
-    push_image_quad_op(bufs, camera, (bounds, rot), (IMAGE_FLAG_BORDER, tid, alpha));
+    push_image_quad_op(
+        bufs,
+        camera,
+        (bounds, rot, MEDIA_CORNER_RADIUS),
+        (0.0, 0.0, 1.0, 1.0),
+        (IMAGE_FLAG_BORDER, tid, alpha),
+    );
     true
 }
 
@@ -379,7 +405,13 @@ pub(crate) fn pack_widget_html(
         &mut bufs.image_assets,
         &mut bufs.image_dedup,
     );
-    push_image_quad_op(bufs, camera, (bounds, rot), (IMAGE_FLAG_BORDER, tid, alpha));
+    push_image_quad_op(
+        bufs,
+        camera,
+        (bounds, rot, MEDIA_CORNER_RADIUS),
+        (0.0, 0.0, 1.0, 1.0),
+        (IMAGE_FLAG_BORDER, tid, alpha),
+    );
 }
 
 fn compute_prefetch_target_px(bounds: Rect, zoom: f64) -> (u32, u32) {

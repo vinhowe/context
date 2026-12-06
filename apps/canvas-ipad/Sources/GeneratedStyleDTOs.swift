@@ -71,3 +71,9 @@ struct CanvasConnectorStyle: Codable, Equatable, Sendable {
   let end_cap: String?
   let routing: String?
 }
+
+struct CanvasMediaStyle: Codable, Equatable, Sendable {
+  let frame: String?
+  let is_cropped: Bool?
+  let is_cropping: Bool
+}

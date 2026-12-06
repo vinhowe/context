@@ -117,6 +117,7 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let active_ink_style: InkStyleView?
   let active_section_style: SectionStyleView?
   let active_connector_style: ConnectorStyleView?
+  let active_media_style: MediaStyleView?
   let active_media_lock: Bool?
   let active_aspect_lock: Bool?
   let can_group: Bool

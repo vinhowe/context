@@ -101,6 +101,28 @@ pub fn is_valid_media_mime(mime: &str) -> bool {
     valid_token(kind) && valid_token(subtype)
 }
 
+/// Decorative frame treatment for `NodeKind::Media` nodes (especially imported photos/screenshots).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaFrame {
+    #[default]
+    None,
+    Subtle,
+    Photo,
+}
+
+/// Validate that a normalized `0..1` UV crop rect is finite, positive, and inside `[0, 1]`.
+#[must_use]
+pub fn is_valid_media_crop(crop: Rect) -> bool {
+    crop.is_valid()
+        && crop.x >= -1e-4
+        && crop.y >= -1e-4
+        && crop.width >= 0.01
+        && crop.height >= 0.01
+        && crop.x + crop.width <= 1.0001
+        && crop.y + crop.height <= 1.0001
+}
+
 /// Extensible media source (images now; PDF pages later with zero schema churn).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -168,6 +190,11 @@ pub enum NodeKind {
     Media {
         source: MediaSource,
         is_locked: bool,
+        /// Optional non-destructive normalized UV crop rect (`x, y, width, height` in `0..1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crop: Option<Rect>,
+        #[serde(default)]
+        frame: MediaFrame,
     },
     Widget {
         bundle_id: String,
@@ -201,6 +228,19 @@ pub enum NodeKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         thumbnail_mime: Option<String>,
     },
+}
+
+impl NodeKind {
+    /// Construct an uncropped, frameless `NodeKind::Media` with defaults.
+    #[must_use]
+    pub const fn media(source: MediaSource, is_locked: bool) -> Self {
+        Self::Media {
+            source,
+            is_locked,
+            crop: None,
+            frame: MediaFrame::None,
+        }
+    }
 }
 
 /// A single scene-graph node. Unknown wire properties are preserved in `extra`.
@@ -324,8 +364,11 @@ impl Node {
                         .is_none_or(crate::text_style::CardStroke::is_valid)
             }
             NodeKind::Group | NodeKind::Section { .. } => true,
-            NodeKind::Media { source, .. } => {
-                self.bounds.width > 0.0 && self.bounds.height > 0.0 && source.is_valid()
+            NodeKind::Media { source, crop, .. } => {
+                self.bounds.width > 0.0
+                    && self.bounds.height > 0.0
+                    && source.is_valid()
+                    && crop.is_none_or(is_valid_media_crop)
             }
             NodeKind::Widget { .. } => self.bounds.width > 0.0 && self.bounds.height > 0.0,
             NodeKind::LinkUnfurl {

@@ -275,4 +275,16 @@ export const CANVAS_ICONS = {
       ["M136,48H208V120", 1],
     ],
   },
+  crop: {
+    strokes: [
+      ["M64,24V192H232", 2],
+      ["M24,64H192V232", 1],
+    ],
+  },
+  "photo-frame": {
+    strokes: [
+      ["M40,48H216A8,8,0,0,1,224,56V200A8,8,0,0,1,216,208H40A8,8,0,0,1,32,200V56A8,8,0,0,1,40,48Z", 2],
+      ["M72,80H184V176H72Z", 1],
+    ],
+  },
 } as const satisfies Record<string, IconDef>;

@@ -402,6 +402,7 @@ struct CanvasChromeOverlay: View {
       inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
       sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
       connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
+      mediaStyle: inlineEditing ? nil : bridge.selectionOverlay.active_media_style,
       colors: bridge.colors,
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
@@ -418,6 +419,9 @@ struct CanvasChromeOverlay: View {
       onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
       onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
       onSetConnectorRouting: { bridge.setSelectionConnectorRouting($0) },
+      onSetMediaFrame: { bridge.setSelectionMediaFrame($0) },
+      onSetMediaCropping: { bridge.setMediaCropping($0) },
+      onResetMediaCrop: { bridge.resetSelectionMediaCrop() },
       onEditConnectorLabel: {
         bridge.runAction(
           id: "connector.edit_label",

@@ -153,6 +153,7 @@
         inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
         sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
         connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
+        mediaStyle={session.isEditingAny ? null : selectionOverlay.active_media_style}
         colorPresets={session.toolPrefs.color_presets}
         styleActions={session.styleActions}
         onEditConnectorLabel={session.editConnectorLabelAction}

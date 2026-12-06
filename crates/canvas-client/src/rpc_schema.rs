@@ -3,8 +3,8 @@
 use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{
-    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, NodeId, TextAlign, TextFont,
-    TextSizing,
+    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, MediaFrame, NodeId,
+    TextAlign, TextFont, TextSizing,
 };
 use serde::Deserialize;
 
@@ -293,6 +293,19 @@ pub(crate) enum ClientCall {
     },
     SetSelectionConnectorRouting {
         routing: EnumOrFallback<ConnectorRouting>,
+    },
+    SetSelectionMediaFrame {
+        frame: EnumOrFallback<MediaFrame>,
+    },
+    SetSelectionMediaCrop {
+        x: Option<f64>,
+        y: Option<f64>,
+        width: Option<f64>,
+        height: Option<f64>,
+    },
+    ResetSelectionMediaCrop,
+    SetMediaCropping {
+        active: bool,
     },
     VisibleConnectors(ViewportArgs),
     SetConnectorLabel {
