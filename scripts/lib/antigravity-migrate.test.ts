@@ -14,20 +14,21 @@ import {
 function createTestT3Db(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE orchestration_v2_events (
+    CREATE TABLE orchestration_events (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT,
       event_id TEXT NOT NULL UNIQUE,
-      command_id TEXT,
-      thread_id TEXT NOT NULL,
-      run_id TEXT,
-      node_id TEXT,
-      provider TEXT,
-      raw_event_id TEXT,
+      aggregate_kind TEXT NOT NULL,
+      stream_id TEXT NOT NULL,
+      stream_version INTEGER NOT NULL,
       event_type TEXT NOT NULL,
       occurred_at TEXT NOT NULL,
+      command_id TEXT,
+      causation_event_id TEXT,
+      correlation_id TEXT,
+      actor_kind TEXT NOT NULL,
       payload_json TEXT NOT NULL,
-      driver TEXT,
-      provider_instance_id TEXT
+      metadata_json TEXT NOT NULL,
+      application_event_version INTEGER NOT NULL DEFAULT 1
     );
     CREATE TABLE orchestration_v2_projection_threads (
       thread_id TEXT PRIMARY KEY,
@@ -180,6 +181,26 @@ void describe("antigravity-migrate", () => {
       c: number;
     };
     assert.equal(posCount.c, 2);
+
+    const events = db
+      .prepare(
+        "SELECT stream_version, event_type, application_event_version FROM orchestration_events WHERE stream_id = ? ORDER BY sequence",
+      )
+      .all(importedThreadIdFor(spec.conversationId)) as {
+      stream_version: number;
+      event_type: string;
+      application_event_version: number;
+    }[];
+    assert.deepEqual(
+      events.map((e) => [e.stream_version, e.event_type, e.application_event_version]),
+      [
+        [0, "thread.created", 2],
+        [1, "message.updated", 2],
+        [2, "turn-item.updated", 2],
+        [3, "message.updated", 2],
+        [4, "turn-item.updated", 2],
+      ],
+    );
 
     assert.equal(writeT3ImportBatch(db, [spec])[0]?.status, "skipped-exists");
     assert.equal(writeT3ImportBatch(db, [spec], { replace: true })[0]?.status, "replaced");

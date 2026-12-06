@@ -144,8 +144,8 @@ function buildThreadPayload(spec: T3ImportThreadSpec, threadId: string): Record<
     createdAt: spec.createdAt,
     updatedAt: spec.updatedAt,
     archivedAt: spec.archivedAt,
-    settledOverride: "settled",
-    settledAt: spec.updatedAt,
+    settledOverride: null,
+    settledAt: null,
     unsettledAt: null,
     snoozedUntil: null,
     snoozedAt: null,
@@ -164,7 +164,7 @@ function deleteExistingImport(db: DatabaseSync, threadId: string): void {
   db.prepare("DELETE FROM orchestration_v2_projection_turn_items WHERE thread_id = ?").run(threadId);
   db.prepare("DELETE FROM orchestration_v2_projection_messages WHERE thread_id = ?").run(threadId);
   db.prepare("DELETE FROM orchestration_v2_projection_threads WHERE thread_id = ?").run(threadId);
-  db.prepare("DELETE FROM orchestration_v2_events WHERE thread_id = ?").run(threadId);
+  db.prepare("DELETE FROM orchestration_events WHERE aggregate_kind = 'thread' AND stream_id = ?").run(threadId);
 }
 
 interface ImportStatements {
@@ -178,10 +178,11 @@ interface ImportStatements {
 function prepareStatements(db: DatabaseSync): ImportStatements {
   return {
     insertEvent: db.prepare(
-      `INSERT INTO orchestration_v2_events (
-        event_id, command_id, thread_id, run_id, node_id, provider, raw_event_id,
-        event_type, occurred_at, payload_json, driver, provider_instance_id
-      ) VALUES (?, NULL, ?, NULL, NULL, NULL, NULL, ?, ?, ?, NULL, ?)`,
+      `INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,
+        command_id, causation_event_id, correlation_id, actor_kind,
+        payload_json, metadata_json, application_event_version
+      ) VALUES (?, 'thread', ?, ?, ?, ?, NULL, NULL, NULL, 'server', ?, ?, 2)`,
     ),
     insertThread: db.prepare(
       `INSERT INTO orchestration_v2_projection_threads (
@@ -259,7 +260,18 @@ function buildTurnItemPayload(
   };
 }
 
-function insertMessageRecords(stmts: ImportStatements, threadId: string, index: number, msg: ImportedMessage): void {
+interface ThreadWriteCursor {
+  readonly threadId: string;
+  readonly nextVersion: () => number;
+}
+
+function insertMessageRecords(
+  stmts: ImportStatements,
+  cursor: ThreadWriteCursor,
+  index: number,
+  msg: ImportedMessage,
+): void {
+  const { threadId, nextVersion } = cursor;
   const ordinal = index + 1;
   const suffix = String(index).padStart(6, "0");
   const turnItemId = `${IMPORT_PREFIX}:turn-item:${threadId}:${suffix}`;
@@ -282,17 +294,27 @@ function insertMessageRecords(stmts: ImportStatements, threadId: string, index: 
     stmts.insertEvent.run(
       `${IMPORT_PREFIX}:message:${threadId}:${suffix}`,
       threadId,
+      nextVersion(),
       "message.updated",
       msg.createdAt,
       msgPayloadJson,
-      null,
+      "{}",
     );
     stmts.insertMessage.run(messageId, threadId, msg.role, msg.createdAt, msg.createdAt, msgPayloadJson, msg.text);
   }
   const { type, payloadJson } = buildTurnItemPayload(threadId, turnItemId, ordinal, msg);
-  stmts.insertEvent.run(turnItemId, threadId, "turn-item.updated", msg.createdAt, payloadJson, null);
+  stmts.insertEvent.run(turnItemId, threadId, nextVersion(), "turn-item.updated", msg.createdAt, payloadJson, "{}");
   stmts.insertTurnItem.run(turnItemId, threadId, ordinal, type, msg.createdAt, payloadJson);
   stmts.insertPosition.run(threadId, turnItemId, ordinal);
+}
+
+function nextThreadStreamVersion(db: DatabaseSync, threadId: string): number {
+  const row = db
+    .prepare(
+      "SELECT COALESCE(MAX(stream_version) + 1, 0) AS nextVersion FROM orchestration_events WHERE aggregate_kind = 'thread' AND stream_id = ?",
+    )
+    .get(threadId) as { nextVersion?: number } | undefined;
+  return row?.nextVersion ?? 0;
 }
 
 function prepareExistingThread(
@@ -327,13 +349,20 @@ function writeSingleThread(
 
   const payload = buildThreadPayload(spec, threadId);
   const payloadJson = JSON.stringify(payload);
+  let streamVersion = nextThreadStreamVersion(db, threadId);
+  const nextVersion = (): number => {
+    const current = streamVersion;
+    streamVersion += 1;
+    return current;
+  };
   stmts.insertEvent.run(
     `${IMPORT_PREFIX}:thread:${threadId}:created`,
     threadId,
+    nextVersion(),
     "thread.created",
     spec.createdAt,
     payloadJson,
-    spec.providerInstanceId,
+    JSON.stringify({ providerInstanceId: spec.providerInstanceId }),
   );
   stmts.insertThread.run(
     threadId,
@@ -346,9 +375,10 @@ function writeSingleThread(
     spec.archivedAt,
     payloadJson,
   );
+  const cursor: ThreadWriteCursor = { threadId, nextVersion };
   for (let i = 0; i < spec.messages.length; i += 1) {
     const msg = spec.messages[i];
-    if (msg) insertMessageRecords(stmts, threadId, i, msg);
+    if (msg) insertMessageRecords(stmts, cursor, i, msg);
   }
   return { threadId, status: prior === "replaced" ? "replaced" : "imported", messageCount: spec.messages.length };
 }
@@ -367,7 +397,7 @@ export function writeT3ImportBatch(
     for (const spec of specs) {
       results.push(writeSingleThread(db, stmts, spec, replace));
     }
-    const maxRow = db.prepare("SELECT COALESCE(MAX(sequence), 0) AS seq FROM orchestration_v2_events").get() as
+    const maxRow = db.prepare("SELECT COALESCE(MAX(sequence), 0) AS seq FROM orchestration_events").get() as
       { seq?: number } | undefined;
     db.prepare(
       `UPDATE orchestration_v2_projection_metadata
