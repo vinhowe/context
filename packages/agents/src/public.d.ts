@@ -123,6 +123,7 @@ export interface AgentsViewProps {
   extensions?: Snippet<[{ active: boolean }]> | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
+  onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

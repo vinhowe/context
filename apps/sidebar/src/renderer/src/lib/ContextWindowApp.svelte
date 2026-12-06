@@ -176,7 +176,11 @@
   }
 
   const HOST_COMMAND_MAP: Readonly<Record<BrowserHostCommand, () => void>> = {
-    "open-command-bar": () => mruStore.toggleQuick(),
+    "open-command-bar": () => {
+      timelineHost.mru.closeWorkspace();
+      timelineHost.mru.closeTasks();
+      mruStore.toggleQuick();
+    },
     "toggle-sidebar": () => agentsLayout.toggleSidebar(),
     "focus-address": () => browserStore.focusAddress(),
     "toggle-find": () => browserStore.toggleFind(true),
@@ -392,6 +396,7 @@
       sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
       paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
       paletteDestination={timelineHost.palette.destinationHost}
+      onMruStep={(delta) => timelineHost.stepWorkspace(delta, currentWorkspaceKey)}
       onCaptureScreenshot={() => window.sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
       onRestartToUpdate={() => window.sidebar.restartToUpdate()}
@@ -427,7 +432,7 @@
         <BrowserViewport
           store={browserStore}
           {active}
-          {overlayBlocking}
+          overlayBlocking={overlayBlocking || timelineHost.overlayOpen}
           onNewTab={() => openNewBrowserTab()}
           onReopenTab={reopenBrowserTab}
           onCloseActiveTab={() => {
@@ -458,9 +463,8 @@
   {/if}
   <TimelineOverlays
     {timeline}
+    mru={timelineHost.mru}
     liveTabs={browserStore.snapshot.tabs}
-    {agentThreads}
-    {outlinerThreads}
     {currentWorkspaceKey}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onSelectWorkspaceItem={timelineHost.selectWorkspaceItem}

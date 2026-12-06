@@ -59,6 +59,7 @@
     extensions,
     paletteProviders = [],
     paletteDestination,
+    onMruStep,
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
@@ -242,6 +243,7 @@
     startSwitcherKeys({
       getMruTargets: () => orderMruTargets(switchTargets, mruStore.entries, currentSwitchKey),
       onCommitMru: actions.switchTarget,
+      onMruStep,
     }),
   );
   $effect(() => startSshPrompts());

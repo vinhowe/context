@@ -3,11 +3,13 @@ import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import { store as outlinerStore } from "../store.svelte";
+import { TimelineMruController } from "./mru-controller.svelte";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
 import type { TimelineStore } from "./store.svelte";
 import { agentLinkKey, type OutlinerThreadOption } from "./types";
 import {
   agentWorkspaceKey,
+  orderWorkspaceItems,
   outlinerWorkspaceKey,
   restoreTargetForTask,
   tabWorkspaceKey,
@@ -27,7 +29,10 @@ export interface ContextTimelineHostDeps {
 }
 
 export interface ContextTimelineHost {
+  readonly mru: TimelineMruController;
+  readonly overlayOpen: boolean;
   readonly palette: TimelinePaletteBridge;
+  readonly stepWorkspace: (delta: -1 | 1, currentWorkspaceKey: string | null) => boolean;
   readonly switchTaskAndRestore: (taskId: string) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
@@ -61,7 +66,15 @@ function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem):
 /** Coordinates task workspace restoration, lazy outliner creation, and Cmd+T palette routing. */
 export function createContextTimelineHost(deps: ContextTimelineHostDeps): ContextTimelineHost {
   const { timeline } = deps;
+  const mru = new TimelineMruController();
   const selectWorkspaceItem = (item: WorkspaceItem): void => applyWorkspaceItem(deps, item);
+
+  const stepWorkspace = (delta: -1 | 1, currentWorkspaceKey: string | null): boolean => {
+    const active = timeline.activeTask;
+    if (!active || timeline.sidebarMode !== "timeline") return false;
+    const items = orderWorkspaceItems(active, buildLookup(deps), currentWorkspaceKey);
+    return mru.stepWorkspace(delta, active, items);
+  };
 
   const switchTaskAndRestore = (taskId: string): void => {
     timeline.switchTask(taskId);
@@ -98,7 +111,12 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
   });
 
   return {
+    mru,
+    get overlayOpen() {
+      return mru.taskOpen || mru.workspaceOpen;
+    },
     palette,
+    stepWorkspace,
     switchTaskAndRestore,
     promoteOutlinerTask,
     createOutlinerForTask,

@@ -10,6 +10,7 @@ const EDITOR_POPUP_SELECTOR = "[data-issue-ref-picker], [data-app-mention-picker
 export interface SwitcherKeyOptions {
   readonly getMruTargets: () => readonly SwitchTarget[];
   readonly onCommitMru: (target: SwitchTarget) => void;
+  readonly onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
 }
 
 function isMacPlatform(): boolean {
@@ -54,6 +55,14 @@ function isModalOrPopupOpen(): boolean {
   return nav.picker !== null || mruStore.mode !== "closed" || document.querySelector(EDITOR_POPUP_SELECTOR) !== null;
 }
 
+function stepMruOrOverride(opts: SwitcherKeyOptions, delta: -1 | 1): void {
+  if (opts.onMruStep?.(delta)) {
+    mruStore.close();
+    return;
+  }
+  mruStore.stepMru(opts.getMruTargets(), delta);
+}
+
 export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
   const mac = isMacPlatform();
   let mruKeyState: MruKeyState = EMPTY_MRU_STATE;
@@ -69,7 +78,7 @@ export function startSwitcherKeys(opts: SwitcherKeyOptions): () => void {
       event.preventDefault();
       event.stopPropagation();
       resetMruState();
-      mruStore.stepMru(opts.getMruTargets(), event.shiftKey ? -1 : 1);
+      stepMruOrOverride(opts, event.shiftKey ? -1 : 1);
       return;
     }
     const modalOpen = isModalOrPopupOpen();

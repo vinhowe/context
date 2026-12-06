@@ -1,43 +1,31 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { AgentThreadSummary } from "@context/agents";
+  import { mruStore } from "@context/agents";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
-  import { TimelineMruController } from "./mru-controller.svelte";
+  import type { TimelineMruController } from "./mru-controller.svelte";
   import type { TimelineStore } from "./store.svelte";
   import TaskMruSwitcher from "./TaskMruSwitcher.svelte";
   import WorkspaceMruSwitcher from "./WorkspaceMruSwitcher.svelte";
-  import { agentLinkKey, type OutlinerThreadOption, type TimelineTask } from "./types";
-  import { orderWorkspaceItems, type WorkspaceItem } from "./workspace";
+  import type { TimelineTask } from "./types";
+  import type { WorkspaceItem } from "./workspace";
 
   const {
     timeline,
+    mru,
     liveTabs,
-    agentThreads,
-    outlinerThreads,
     currentWorkspaceKey,
     onSwitchTask,
     onSelectWorkspaceItem,
   }: {
     timeline: TimelineStore;
+    mru: TimelineMruController;
     liveTabs: readonly BrowserTabSummary[];
-    agentThreads: readonly AgentThreadSummary[];
-    outlinerThreads: readonly OutlinerThreadOption[];
     currentWorkspaceKey: string | null;
     onSwitchTask: (taskId: string) => void;
     onSelectWorkspaceItem: (item: WorkspaceItem) => void;
   } = $props();
 
-  const mru = new TimelineMruController();
-
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
-  const agentsByKey = $derived(new Map(agentThreads.map((a) => [agentLinkKey(a.environmentId, a.threadId), a])));
-  const outlinerById = $derived(new Map(outlinerThreads.map((o) => [o.id, o])));
-
-  function activeWorkspaceItems(): readonly WorkspaceItem[] {
-    const active = timeline.activeTask;
-    if (!active || timeline.sidebarMode !== "timeline") return [];
-    return orderWorkspaceItems(active, { liveTabsByUid, agentsByKey, outlinerById }, currentWorkspaceKey);
-  }
 
   function handleCommitTask(task: TimelineTask): void {
     onSwitchTask(task.id);
@@ -45,24 +33,21 @@
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.isComposing || document.querySelector("[data-dev-shield]") !== null) return;
-    if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === "Tab") {
-      const items = activeWorkspaceItems();
-      if (mru.stepWorkspace(event.shiftKey ? -1 : 1, timeline.activeTask, items)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+    if ((mru.workspaceOpen || mru.taskOpen) && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "t") {
+      mru.closeWorkspace();
+      mru.closeTasks();
       return;
     }
     if (mru.handleWorkspaceKeyDown(event, onSelectWorkspaceItem)) {
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
     }
   }
 
   function onKeyUp(event: KeyboardEvent): void {
     if (mru.handleWorkspaceKeyUp(event, onSelectWorkspaceItem)) {
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
     }
   }
 
@@ -72,6 +57,7 @@
 
   onMount(() => {
     window.sidebar.onCycle((phase) => {
+      if (phase.phase === "start") mruStore.close();
       mru.handleOptionCycle(phase, timeline.tasksMru, handleCommitTask);
     });
     window.addEventListener("keydown", onKeyDown, true);
