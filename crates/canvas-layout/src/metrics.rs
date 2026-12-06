@@ -152,7 +152,7 @@ pub const fn resolve_run_voice(kind: RunKind, font: TextFont) -> TextFont {
     match kind {
         RunKind::Code | RunKind::MathFallback => TextFont::Mono,
         RunKind::Math => TextFont::Serif,
-        RunKind::Heading | RunKind::Prose => font,
+        RunKind::Heading | RunKind::Prose | RunKind::Link => font,
     }
 }
 

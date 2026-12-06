@@ -17,7 +17,7 @@ fn load_ffi_style_schema() -> Option<serde_json::Value> {
 fn ffi_style_schema_json_exports_canonical_text_presets_and_bounds() {
     let schema = load_ffi_style_schema().unwrap();
     assert_eq!(schema["text_font_size_min_px"], 10.0);
-    assert_eq!(schema["text_font_size_max_px"], 128.0);
+    assert_eq!(schema["text_font_size_max_px"], 2048.0);
     let presets = schema["text_size_presets"].as_array().unwrap();
     assert_eq!(presets.len(), 4);
     assert_eq!(presets[0]["id"], "sm");

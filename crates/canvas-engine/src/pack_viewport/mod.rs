@@ -8,6 +8,7 @@ mod text_emit;
 mod widget_header;
 mod widgets;
 
+use crate::card_links::FaviconRegistry;
 use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::fonts::FontRegistry;
 use crate::frame::{
@@ -85,6 +86,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub is_dark: bool,
     pub fonts: &'a FontRegistry,
     pub media_statuses: &'a HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub favicons: &'a FaviconRegistry,
     pub paused_widgets: &'a BTreeSet<NodeId>,
     pub selection: &'a BTreeSet<NodeId>,
     pub hovered_node: Option<&'a NodeId>,

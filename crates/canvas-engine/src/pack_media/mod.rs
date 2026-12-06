@@ -5,7 +5,8 @@
 mod cache;
 
 pub(crate) use cache::{
-    ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, is_safe_raster_snapshot_url,
+    AssetKeySpec, ImageAssetDedup, WidgetMetaCache, allocate_texture_id,
+    finalize_image_assets_epoch, is_safe_raster_snapshot_url,
 };
 pub use cache::{ImageAssetDescriptor, ImageAssetKind};
 
@@ -16,7 +17,6 @@ use crate::frame::{
 use crate::geometry::node_local_to_world;
 use crate::pack_viewport::{FrameBuffers, InlineLabelSpec, PackEnv, emit_centered_inline_label};
 use crate::slug::SlugGlyphCache;
-use cache::{AssetKeySpec, allocate_texture_id};
 use canvas_layout::{RunKind, baseline_from_top_for_font};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{MediaSource, Node, NodeKind, TextFont};

@@ -435,6 +435,11 @@ impl CanvasClientCore {
                 to_json(&ok)
             }
             C::ApplyInkOcrBatch { payload_json } => to_json(&apply_ink_ocr_batch(e, &payload_json)),
+            C::RegisterFavicon { host, sha256, mime } => {
+                to_json(&e.register_favicon(&host, &sha256, &mime))
+            }
+            C::HitTestLinkAt(pos) => to_json(&e.hit_test_link_at(pos.vec2())),
+            C::VisibleLinkHosts(vp) => to_json_or(&e.visible_link_hosts(vp.vec2()), "[]"),
             _ => null_json(),
         }
     }

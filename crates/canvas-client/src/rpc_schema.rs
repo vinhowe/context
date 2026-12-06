@@ -376,4 +376,11 @@ pub(crate) enum ClientCall {
     ApplyInkOcrBatch {
         payload_json: String,
     },
+    RegisterFavicon {
+        host: String,
+        sha256: String,
+        mime: String,
+    },
+    HitTestLinkAt(ScreenPosArgs),
+    VisibleLinkHosts(ViewportArgs),
 }

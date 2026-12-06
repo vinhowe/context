@@ -3,6 +3,14 @@ use canvas_schema::{MediaSource, Node, NodeKind};
 use rusqlite::{OptionalExtension, Transaction, params};
 use std::collections::BTreeSet;
 
+/// Cached per-host favicon lookup record (`sha256 == None` represents a negative cache entry).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostFaviconRecord {
+    pub sha256: Option<String>,
+    pub mime: Option<String>,
+    pub updated_at_ms: u64,
+}
+
 /// Normalize a 64-character hexadecimal `sha256` digest to lowercase ASCII.
 #[must_use]
 pub fn normalize_sha256(raw: &str) -> Option<String> {
@@ -73,6 +81,56 @@ impl BoardStore {
         })
     }
 
+    /// Look up cached favicon metadata for `host`.
+    ///
+    /// # Errors
+    /// Returns an error string if the `SQLite` query fails.
+    pub fn get_host_favicon(&self, host: &str) -> Result<Option<HostFaviconRecord>, String> {
+        self.with_conn(|conn| {
+            conn.query_row(
+                "SELECT sha256, mime, updated_at_ms FROM host_favicons WHERE host = ?1",
+                params![host],
+                |r| {
+                    let updated: i64 = r.get(2)?;
+                    Ok(HostFaviconRecord {
+                        sha256: r.get(0)?,
+                        mime: r.get(1)?,
+                        updated_at_ms: to_u64_ms(updated),
+                    })
+                },
+            )
+            .optional()
+            .map_err(|e| format!("sqlite get host_favicon: {e}"))
+        })
+    }
+
+    /// Persist a positive or negative cached favicon entry for `host`.
+    ///
+    /// # Errors
+    /// Returns an error string if the `SQLite` write fails.
+    pub fn upsert_host_favicon(
+        &self,
+        host: &str,
+        sha256: Option<&str>,
+        mime: Option<&str>,
+        now_ms: u64,
+    ) -> Result<(), String> {
+        let now_i64 = to_i64_ms(now_ms);
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO host_favicons (host, sha256, mime, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(host) DO UPDATE SET
+                     sha256 = excluded.sha256,
+                     mime = excluded.mime,
+                     updated_at_ms = excluded.updated_at_ms",
+                params![host, sha256, mime, now_i64],
+            )
+            .map(|_| ())
+            .map_err(|e| format!("sqlite upsert host_favicon: {e}"))
+        })
+    }
+
     /// Look up persisted metadata for `sha256`.
     ///
     /// # Errors
@@ -117,7 +175,8 @@ impl BoardStore {
                     "SELECT sha256 FROM blobs
                      WHERE unreferenced_since_ms IS NOT NULL
                        AND unreferenced_since_ms <= ?1
-                       AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE board_blobs.sha256 = blobs.sha256)",
+                       AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE board_blobs.sha256 = blobs.sha256)
+                       AND NOT EXISTS (SELECT 1 FROM host_favicons WHERE host_favicons.sha256 = blobs.sha256)",
                 )
                 .map_err(|e| format!("sqlite prepare expired blobs: {e}"))?;
             let rows = stmt

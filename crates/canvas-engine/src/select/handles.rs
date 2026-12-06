@@ -144,7 +144,13 @@ fn resolve_select_hover_cursor(
         Some(SelectionHandleHit::CornerRotate { corner }) => {
             rotate_cursor_for_angle(rotate_corner_base_rad(corner) + rot)
         }
-        None => "default",
+        None => {
+            if engine.hit_test_link_at(pos).is_some() {
+                "pointer"
+            } else {
+                "default"
+            }
+        }
     }
 }
 

@@ -41,7 +41,7 @@ struct CanvasStyleSchema: Decodable, Sendable {
 
   private static let empty = CanvasStyleSchema(
     text_font_size_min_px: 10,
-    text_font_size_max_px: 128,
+    text_font_size_max_px: 2048,
     text_size_presets: [],
     target_x_height: 0.52,
     prose_line_height_em: 1.4,

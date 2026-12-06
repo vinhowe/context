@@ -9,6 +9,7 @@ mod action_toast_tests;
 mod actions;
 mod align;
 mod canvas_icons;
+mod card_links;
 mod clipboard;
 mod connector;
 mod double_click;
@@ -25,6 +26,7 @@ mod ephemeral_tests;
 mod eraser;
 mod fonts;
 mod frame;
+mod frame_types;
 mod geometry;
 mod hierarchy;
 mod ink;
@@ -50,10 +52,11 @@ mod widget;
 mod widget_header;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
+#[cfg(test)]
+use canvas_schema::TextFont;
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, ConnectorCap, InputEvent, Node,
-    NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
-    TextAlign, TextFont, ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, InputEvent, Node, NodeId,
+    NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -167,6 +170,7 @@ pub struct CanvasEngine {
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) favicons: card_links::FaviconRegistry,
     pub(crate) paused_widgets: BTreeSet<NodeId>,
     host_caps: HostRenderCaps,
     needs_redraw: bool,
@@ -225,6 +229,7 @@ impl CanvasEngine {
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
+            favicons: card_links::FaviconRegistry::default(),
             paused_widgets: BTreeSet::new(),
             host_caps: HostRenderCaps(false),
             needs_redraw: false,
@@ -712,56 +717,8 @@ impl CanvasEngine {
         self.input_modality = modality;
     }
 
-    pub fn set_selection_font(&mut self, font: TextFont) {
-        selection_style::set_selected_font(self, font);
-    }
-
-    pub fn set_selection_align(&mut self, align: TextAlign) {
-        selection_style::set_selected_align(self, align);
-    }
-
-    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
-        selection_style::set_selected_text_sizing(self, sizing);
-    }
-
-    pub fn set_selected_text_size(&mut self, size_px: f64) {
-        selection_style::set_selected_text_size(self, size_px);
-    }
-
-    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        selection_style::adjust_selected_font_size(self, delta_px);
-    }
-
-    pub fn set_selection_ink_color(&mut self, color: Oklch) {
-        selection_style::set_selected_ink_color(self, color);
-    }
-
-    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        selection_style::adjust_selected_ink_width(self, delta);
-    }
-
     pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
         hierarchy::set_section_title(self, node_id, title)
-    }
-
-    pub fn set_selection_section_fill(&mut self, color: Oklch) {
-        selection_style::set_selection_section_fill(self, color);
-    }
-
-    pub fn set_selection_connector_color(&mut self, color: Oklch) {
-        selection_style::set_selection_connector_color(self, color);
-    }
-
-    pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        selection_style::adjust_selection_connector_width(self, delta);
-    }
-
-    pub fn set_selection_connector_caps(&mut self, start_cap: ConnectorCap, end_cap: ConnectorCap) {
-        selection_style::set_selection_connector_caps(self, start_cap, end_cap);
-    }
-
-    pub fn cycle_selection_connector_caps(&mut self) {
-        selection_style::cycle_selection_connector_caps(self);
     }
 
     /// Project all visible `FigJam` Sections with header pill screen geometry.
@@ -1164,6 +1121,7 @@ impl CanvasEngine {
             fonts: &self.fonts,
             slug_cache: &mut self.slug_cache,
             media_statuses: &self.media_statuses,
+            favicons: &self.favicons,
             paused_widgets: &self.paused_widgets,
             selection: &self.selection,
             hovered_node: self.hovered_node.as_ref(),

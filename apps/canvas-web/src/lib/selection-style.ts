@@ -45,7 +45,7 @@ export interface StyleSchema {
 
 const EMPTY_STYLE_SCHEMA: StyleSchema = {
   textFontSizeMinPx: 10,
-  textFontSizeMaxPx: 128,
+  textFontSizeMaxPx: 2048,
   textSizePresets: [],
   targetXHeight: 0.52,
   proseLineHeightEm: 1.4,

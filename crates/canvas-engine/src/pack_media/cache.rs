@@ -200,17 +200,17 @@ impl ImageAssetDedup {
     }
 }
 
-pub(super) struct AssetKeySpec<'a> {
-    pub(super) kind: ImageAssetKind,
-    pub(super) node_id: Option<&'a str>,
-    pub(super) sha256: Option<&'a str>,
-    pub(super) mime: Option<&'a str>,
-    pub(super) page_index: Option<u32>,
-    pub(super) data_url: Option<SharedStr>,
-    pub(super) world_width: f64,
-    pub(super) world_height: f64,
-    pub(super) target_px_w: u32,
-    pub(super) target_px_h: u32,
+pub(crate) struct AssetKeySpec<'a> {
+    pub(crate) kind: ImageAssetKind,
+    pub(crate) node_id: Option<&'a str>,
+    pub(crate) sha256: Option<&'a str>,
+    pub(crate) mime: Option<&'a str>,
+    pub(crate) page_index: Option<u32>,
+    pub(crate) data_url: Option<SharedStr>,
+    pub(crate) world_width: f64,
+    pub(crate) world_height: f64,
+    pub(crate) target_px_w: u32,
+    pub(crate) target_px_h: u32,
 }
 
 fn hash_asset_key(spec: &AssetKeySpec<'_>) -> u64 {
@@ -238,7 +238,7 @@ fn descriptor_matches_spec(desc: &ImageAssetDescriptor, spec: &AssetKeySpec<'_>)
         && desc.target_px_h == spec.target_px_h
 }
 
-pub(super) fn allocate_texture_id(
+pub(crate) fn allocate_texture_id(
     spec: &AssetKeySpec<'_>,
     image_assets: &mut Vec<ImageAssetDescriptor>,
     dedup: &mut ImageAssetDedup,

@@ -2,6 +2,7 @@ import type { CanvasFrameProfiler } from "#lib/canvas-perf";
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
+import { openExternalLink } from "#lib/favicon-loader";
 import { createVirtualStressSync, isVirtualStressBoard } from "#lib/dev-stress-board";
 import type { ImagePassOptions } from "#lib/gpu/image-pass";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
@@ -50,10 +51,13 @@ function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
 }
 
 function buildPointerCallbacks(b: InputBindings) {
+  let pendingLinkDown: { x: number; y: number } | null = null;
   return {
     onPointerDown: (ev: PointerDownArgs) => {
       b.onDismissMenu();
       const mode = b.getToolMode();
+      pendingLinkDown =
+        mode === "select" && !ev.forcePan && !b.getSpacePanning() && ev.mods === 0 ? { x: ev.x, y: ev.y } : null;
       const drawing = !ev.forcePan && !b.getSpacePanning() && mode === "ink";
       b.setDrawingInk(drawing);
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
@@ -69,13 +73,21 @@ function buildPointerCallbacks(b: InputBindings) {
       b.markDirty();
     },
     onPointerUp: (x: number, y: number, ts: number, p: number) => {
+      const down = pendingLinkDown;
+      pendingLinkDown = null;
       b.setDrawingInk(false);
       b.setHoverPos({ x, y });
-      b.getBridge()?.canvas.pointerUpUnified(x, y, ts, p);
+      const bridge = b.getBridge();
+      bridge?.canvas.pointerUpUnified(x, y, ts, p);
+      if (down && Math.hypot(x - down.x, y - down.y) <= 4 && bridge) {
+        const hitUrl = bridge.hitTestLinkAt(x, y);
+        if (hitUrl) openExternalLink(hitUrl);
+      }
       b.getSync()?.sendPresence(x, y, true, true);
       b.onCommitUi();
     },
     onPointerCancel: () => {
+      pendingLinkDown = null;
       b.setDrawingInk(false);
       b.getBridge()?.canvas.pointerCancel();
       b.getSync()?.sendPresence(0, 0, false, true);

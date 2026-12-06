@@ -1,6 +1,7 @@
 use super::ViewportPacker;
 use super::cache::fnv1a_bytes;
 use super::shapes::{destructive_oklch, muted_oklch, srgb_to_linear_rgba};
+use crate::card_links::try_pack_inline_favicon;
 use crate::frame::{
     DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, RectOpSpec, emit_capsule,
     project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op_with_mode,
@@ -107,6 +108,17 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             let local = Rect::new(rule.x, rule.y, rule.width, rule.thickness.max(min_rule_h));
             self.emit_card_sub_rect((eff, rot), local, (rule_col, 0.0, 0.0, 0.0));
         }
+        if !layout.links.is_empty() {
+            let link_fallback = safe_linear_srgb(Oklch::new(fg.l, 0.0, 0.0, 0.20));
+            for link in &layout.links {
+                if let (Some(icon_rect), Some(host)) = (link.icon_rect, link.host.as_deref())
+                    && !try_pack_inline_favicon((eff, rot), icon_rect, host, self.env, self.bufs)
+                {
+                    let r = (icon_rect.width * 0.28) as f32;
+                    self.emit_card_sub_rect((eff, rot), icon_rect, (link_fallback, r, 0.0, 0.0));
+                }
+            }
+        }
         self.pack_math_strokes(eff, rot, layout, fg_lin);
     }
 
@@ -146,6 +158,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let text_lin = safe_linear_srgb(text_oklch);
         let fg_lin = text_lin;
         let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
+        let link_lin = if layout.links.is_empty() {
+            text_lin
+        } else {
+            let link_oklch = if text_oklch.l > 0.55 {
+                Oklch::new(0.75, 0.14, 248.0, 1.0)
+            } else {
+                Oklch::new(0.46, 0.16, 252.0, 1.0)
+            };
+            safe_linear_srgb(link_oklch)
+        };
         let is_axis_aligned = rot.abs() < 1e-6;
         let (s_rot, c_rot) = if is_axis_aligned {
             (0.0_f32, 1.0_f32)
@@ -165,10 +187,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if cached.is_empty() {
                 continue;
             }
-            let color = if sg.kind == RunKind::MathFallback {
-                dest_lin
-            } else {
-                text_lin
+            let color = match sg.kind {
+                RunKind::MathFallback => dest_lin,
+                RunKind::Link => link_lin,
+                _ => text_lin,
             };
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (sg.x, sg.y));
             self.push_slug_glyph_instance((p_world, sg.font_size, (c_rot, s_rot)), color, cached);

@@ -282,6 +282,7 @@ extension CanvasEngineBridge {
     forcePan: Bool = false
   ) {
     guard let ffi else { return }
+    recordPointerDownForLinkTap(x: x, y: y, mods: mods, forcePan: forcePan)
     ffi.pointerDownUnified(x: x, y: y, tsMs: tsMs, pressure: pressure, mods: mods, forcePan: forcePan)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
@@ -301,10 +302,12 @@ extension CanvasEngineBridge {
   func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
     guard let ffi else { return }
     ffi.pointerUpUnified(x: x, y: y, tsMs: tsMs, pressure: pressure)
+    openExternalLinkIfCleanTap(x: x, y: y)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()
+    hydrateVisibleLinkFavicons()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()
