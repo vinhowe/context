@@ -3,11 +3,14 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { parseBumpArgs, updateRootWorkspaceYaml, updateSidebarPackageJson } from "./bump-t3.ts";
 import { checkT3Sync, parseYamlSectionMap } from "./invariants-repo-rules.ts";
 import { syncVendorNodeModules } from "./prepare-worktree.ts";
 
+const PIN_SHA = "e0064f86030320d3f370da4e4160919eef5f3a2f";
+const OTHER_SHA = "c0eed7328db2609e5a535be704e90638aef1c111";
 const SIDEBAR_PKG = JSON.stringify({ dependencies: { t3: "0.1.13" } });
-const VENDOR_SERVER_PKG = JSON.stringify({ name: "t3", version: "0.1.13" });
+const RELEASE_PIN = JSON.stringify({ version: "0.1.13", commit: PIN_SHA });
 const ROOT_WORKSPACE = `
 catalog:
   "@effect/platform-node": "4.1.6"
@@ -34,18 +37,19 @@ void describe("T3 version sync invariant", () => {
     assert.equal(map.size, 2);
   });
 
-  void it("passes when sidebar t3, vendor/t3code server, and effect versions are lockstepped and clean", () => {
+  void it("passes when sidebar t3, release pin, vendor/t3code SHA, and effect versions are lockstepped and clean", () => {
     const problems = checkT3Sync({
       sidebarPackageJson: SIDEBAR_PKG,
       rootWorkspaceYaml: ROOT_WORKSPACE,
-      vendorServerPackageJson: VENDOR_SERVER_PKG,
+      releasePinJson: RELEASE_PIN,
+      vendorCommitSha: PIN_SHA,
       vendorWorkspaceYaml: VENDOR_WORKSPACE,
       vendorDirtyStatus: "",
     });
     assert.deepEqual(problems, []);
   });
 
-  void it("flags server version mismatch, non-exact t3 pin, effect drift, and dirty vendor/t3code", () => {
+  void it("flags release pin mismatch, submodule SHA drift, effect drift, and dirty vendor/t3code", () => {
     const problems = checkT3Sync({
       sidebarPackageJson: JSON.stringify({ dependencies: { t3: "0.1.13" } }),
       rootWorkspaceYaml: `
@@ -56,7 +60,8 @@ overrides:
   effect: "4.1.5"
   "@effect/platform-node": "4.1.6"
 `,
-      vendorServerPackageJson: JSON.stringify({ name: "t3", version: "0.1.14" }),
+      releasePinJson: JSON.stringify({ version: "0.1.14", commit: PIN_SHA }),
+      vendorCommitSha: OTHER_SHA,
       vendorWorkspaceYaml: `
 catalog:
   "@effect/platform-node": 4.2.0
@@ -67,7 +72,8 @@ catalog:
     assert.deepEqual(
       problems.map((p) => [p.rule, p.subject]),
       [
-        ["invariant/t3-version-sync", "vendor-t3-version"],
+        ["invariant/t3-version-sync", "pin-t3-version"],
+        ["invariant/t3-version-sync", "vendor-t3-commit"],
         ["invariant/t3-version-sync", "overrides:effect"],
         ["invariant/t3-version-sync", "vendor:effect"],
         ["invariant/t3-version-sync", "vendor:@effect/platform-node"],
@@ -80,7 +86,8 @@ catalog:
     const problems = checkT3Sync({
       sidebarPackageJson: JSON.stringify({ dependencies: { t3: "^0.1.13" } }),
       rootWorkspaceYaml: ROOT_WORKSPACE,
-      vendorServerPackageJson: null,
+      releasePinJson: RELEASE_PIN,
+      vendorCommitSha: null,
       vendorWorkspaceYaml: null,
       vendorDirtyStatus: null,
     });
@@ -120,5 +127,66 @@ void describe("syncVendorNodeModules", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+void describe("bump-t3 CLI transforms", () => {
+  void it("parses version, v-prefix, and flags cleanly and rejects invalid inputs", () => {
+    assert.deepEqual(parseBumpArgs(["v0.2.0", "--dry-run", "--no-install"]), {
+      version: "0.2.0",
+      latest: false,
+      dryRun: true,
+      noInstall: true,
+      help: false,
+    });
+    assert.deepEqual(parseBumpArgs(["--latest"]), {
+      version: null,
+      latest: true,
+      dryRun: false,
+      noInstall: false,
+      help: false,
+    });
+    assert.throws(() => parseBumpArgs(["not-semver"]), /Invalid semver/);
+    assert.throws(() => parseBumpArgs(["--bogus"]), /Unknown flag/);
+  });
+
+  void it("updates apps/sidebar/package.json t3 version without reformatting unrelated lines", () => {
+    const input = '{\n  "dependencies": {\n    "marked": "catalog:",\n    "t3": "0.1.13"\n  }\n}\n';
+    const updated = updateSidebarPackageJson(input, "0.2.0");
+    assert.equal(updated, '{\n  "dependencies": {\n    "marked": "catalog:",\n    "t3": "0.2.0"\n  }\n}\n');
+  });
+
+  void it("updates t3 exclude and optionally aligns effect across catalog, overrides, and excludes", () => {
+    const yaml = [
+      "catalog:",
+      '  "@effect/platform-node": "4.1.6"',
+      '  effect: "4.1.6"',
+      '  vite: "^8.4.0"',
+      "",
+      "minimumReleaseAgeExclude:",
+      '  - "@effect/platform-node@4.1.6"',
+      "  - effect@4.1.6",
+      "  - t3@0.1.13",
+      "  - vite@8.4.0",
+      "",
+      "overrides:",
+      '  effect: "4.1.6"',
+      '  "@effect/platform-node": "4.1.6"',
+      '  "@livestore/common": "0.5.0"',
+      "",
+    ].join("\n");
+
+    const t3Only = updateRootWorkspaceYaml(yaml, "0.1.14", null);
+    assert.ok(t3Only.includes("  - t3@0.1.14\n"));
+    assert.ok(t3Only.includes('  effect: "4.1.6"\n'));
+
+    const withEffect = updateRootWorkspaceYaml(yaml, "0.2.0", "4.2.0");
+    assert.ok(withEffect.includes('  "@effect/platform-node": "4.2.0"\n'));
+    assert.ok(withEffect.includes('  effect: "4.2.0"\n'));
+    assert.ok(withEffect.includes('  - "@effect/platform-node@4.2.0"\n'));
+    assert.ok(withEffect.includes("  - effect@4.2.0\n"));
+    assert.ok(withEffect.includes("  - t3@0.2.0\n"));
+    assert.ok(withEffect.includes('  "@livestore/common": "0.5.0"\n'));
+    assert.ok(withEffect.includes("  - vite@8.4.0\n"));
   });
 });

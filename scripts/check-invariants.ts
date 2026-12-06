@@ -110,12 +110,12 @@ function runAgentContextBudget(tracked: readonly string[], mode: CheckMode): Inv
 
 const GIT_HOOK_ENV_KEYS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"] as const;
 
-function readVendorDirtyStatus(vendorRoot: string): string | null {
+function runVendorGit(vendorRoot: string, args: readonly string[]): string | null {
   if (!existsSync(join(vendorRoot, ".git"))) return null;
   const env = { ...process.env };
   for (const key of GIT_HOOK_ENV_KEYS) delete env[key];
   try {
-    return execFileSync("git", ["-c", "core.quotePath=false", "status", "--porcelain"], {
+    return execFileSync("git", ["-c", "core.quotePath=false", ...args], {
       cwd: vendorRoot,
       env,
       encoding: "utf8",
@@ -126,18 +126,33 @@ function readVendorDirtyStatus(vendorRoot: string): string | null {
   }
 }
 
+function readVendorCommitSha(mode: CheckMode, vendorRoot: string): string | null {
+  if (mode === "staged") {
+    const line = git(ROOT, "ls-files", "--stage", "vendor/t3code").trim();
+    const match = /^160000 ([0-9a-f]{40})\s/.exec(line);
+    if (match?.[1]) return match[1];
+  }
+  const head = runVendorGit(vendorRoot, ["rev-parse", "HEAD"])?.trim();
+  if (head) return head;
+  const line = git(ROOT, "ls-tree", "HEAD", "vendor/t3code").trim();
+  const match = /^160000 commit ([0-9a-f]{40})\t/.exec(line);
+  return match?.[1] ?? null;
+}
+
 function runT3SyncChecks(mode: CheckMode): InvariantProblem[] {
   const sidebarPackageJson = readFileForMode("apps/sidebar/package.json", mode);
   const rootWorkspaceYaml = readFileForMode("pnpm-workspace.yaml", mode);
-  if (sidebarPackageJson === null || rootWorkspaceYaml === null) return [];
+  const releasePinJson = readFileForMode("packages/agents/t3-release.json", mode);
+  if (sidebarPackageJson === null || rootWorkspaceYaml === null || releasePinJson === null) return [];
   const vendorRoot = join(ROOT, "vendor/t3code");
   const vendorHydrated = existsSync(join(vendorRoot, "package.json"));
   return checkT3Sync({
     sidebarPackageJson,
     rootWorkspaceYaml,
-    vendorServerPackageJson: vendorHydrated ? readDisk(ROOT, "vendor/t3code/apps/server/package.json") : null,
+    releasePinJson,
+    vendorCommitSha: readVendorCommitSha(mode, vendorRoot),
     vendorWorkspaceYaml: vendorHydrated ? readDisk(ROOT, "vendor/t3code/pnpm-workspace.yaml") : null,
-    vendorDirtyStatus: vendorHydrated ? readVendorDirtyStatus(vendorRoot) : null,
+    vendorDirtyStatus: vendorHydrated ? runVendorGit(vendorRoot, ["status", "--porcelain"]) : null,
   });
 }
 

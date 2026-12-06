@@ -238,7 +238,8 @@ function readJsonStringField(source: string, path: readonly string[]): string | 
 export interface T3SyncInput {
   readonly sidebarPackageJson: string;
   readonly rootWorkspaceYaml: string;
-  readonly vendorServerPackageJson: string | null;
+  readonly releasePinJson: string;
+  readonly vendorCommitSha: string | null;
   readonly vendorWorkspaceYaml: string | null;
   readonly vendorDirtyStatus: string | null;
 }
@@ -287,31 +288,53 @@ function checkEffectPin(
   return out;
 }
 
-/** Enforce lockstep between `apps/sidebar`'s `t3` package, `vendor/t3code`, and the shared `effect` version. */
-export function checkT3Sync(input: T3SyncInput): InvariantProblem[] {
+const FULL_SHA_RE = /^[0-9a-f]{40}$/;
+
+function checkT3Pin(input: T3SyncInput): InvariantProblem[] {
   const out: InvariantProblem[] = [];
   const t3Dep = readJsonStringField(input.sidebarPackageJson, ["dependencies", "t3"]);
+  const pinVersion = readJsonStringField(input.releasePinJson, ["version"]);
+  const pinCommit = readJsonStringField(input.releasePinJson, ["commit"]);
   if (!t3Dep || !EXACT_SEMVER_RE.test(t3Dep)) {
-    out.push({
-      file: "apps/sidebar/package.json",
-      line: 1,
-      rule: "invariant/t3-version-sync",
-      subject: "sidebar-t3-dep",
-      message: `\`apps/sidebar/package.json\` \`dependencies.t3\` must be an exact version (got ${JSON.stringify(t3Dep)}).`,
-    });
-  } else if (input.vendorServerPackageJson !== null) {
-    const vendorVer = readJsonStringField(input.vendorServerPackageJson, ["version"]);
-    if (vendorVer !== t3Dep) {
-      out.push({
-        file: "apps/sidebar/package.json",
-        line: 1,
-        rule: "invariant/t3-version-sync",
-        subject: "vendor-t3-version",
-        message: `\`apps/sidebar/package.json\` pins \`t3@${t3Dep}\`, but \`vendor/t3code/apps/server/package.json\` is \`${vendorVer ?? "unknown"}\`. Keep client source and server binary lockstepped.`,
-      });
-    }
+    out.push(
+      t3SyncIssue(
+        "apps/sidebar/package.json",
+        "sidebar-t3-dep",
+        `\`apps/sidebar/package.json\` \`dependencies.t3\` must be an exact version (got ${JSON.stringify(t3Dep)}).`,
+      ),
+    );
+  } else if (pinVersion !== t3Dep) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "pin-t3-version",
+        `\`packages/agents/t3-release.json\` pins \`t3@${pinVersion ?? "missing"}\`, but \`apps/sidebar/package.json\` has \`t3@${t3Dep}\`. Use \`pnpm bump:t3\` to keep client source and server binary lockstepped.`,
+      ),
+    );
   }
+  if (!pinCommit || !FULL_SHA_RE.test(pinCommit)) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "pin-t3-commit",
+        `\`packages/agents/t3-release.json\` \`commit\` must be a 40-char git SHA (got ${JSON.stringify(pinCommit)}).`,
+      ),
+    );
+  } else if (input.vendorCommitSha !== null && input.vendorCommitSha !== pinCommit) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "vendor-t3-commit",
+        `\`vendor/t3code\` is at \`${input.vendorCommitSha.slice(0, 8)}\`, but \`packages/agents/t3-release.json\` pins \`${pinCommit.slice(0, 8)}\` (\`t3@${pinVersion ?? "unknown"}\`). Update both together via \`pnpm bump:t3\`.`,
+      ),
+    );
+  }
+  return out;
+}
 
+/** Enforce lockstep between `apps/sidebar`'s `t3` package, `vendor/t3code`, and the shared `effect` version. */
+export function checkT3Sync(input: T3SyncInput): InvariantProblem[] {
+  const out = checkT3Pin(input);
   const rootCatalog = parseYamlSectionMap(input.rootWorkspaceYaml, "catalog");
   const rootOverrides = parseYamlSectionMap(input.rootWorkspaceYaml, "overrides");
   const vendorCatalog =
@@ -320,14 +343,13 @@ export function checkT3Sync(input: T3SyncInput): InvariantProblem[] {
   out.push(...checkEffectPin("@effect/platform-node", rootCatalog, rootOverrides, vendorCatalog));
 
   if (input.vendorDirtyStatus !== null && input.vendorDirtyStatus.trim().length > 0) {
-    out.push({
-      file: "vendor/t3code",
-      line: 1,
-      rule: "invariant/t3-version-sync",
-      subject: "vendor-readonly",
-      message:
+    out.push(
+      t3SyncIssue(
+        "vendor/t3code",
+        "vendor-readonly",
         "`vendor/t3code` has local modifications; upstream T3 submodule is read-only (reconcile in packages/agents/src/lib/ instead).",
-    });
+      ),
+    );
   }
   return out;
 }
