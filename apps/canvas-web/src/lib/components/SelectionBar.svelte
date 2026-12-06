@@ -170,6 +170,7 @@
       colorPresets={p.colorPresets}
       hasPreceding={p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null}
       onSetSectionFill={p.styleActions.setSectionFill}
+      onSetSectionHidden={p.styleActions.setSectionHidden}
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
       onSetConnectorCaps={p.styleActions.setConnectorCaps}

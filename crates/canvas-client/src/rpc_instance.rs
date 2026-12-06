@@ -260,6 +260,12 @@ impl CanvasClientCore {
             C::SetSelectionSectionFill(oklch) => void!(if let Some(c) = oklch.sanitize(0.16) {
                 e.set_selection_section_fill(c);
             }),
+            C::SetSelectionSectionHidden { is_hidden } => {
+                void!(e.set_selection_section_hidden(is_hidden))
+            }
+            C::SetSectionHidden { node_id, is_hidden } => {
+                to_json(&e.set_section_hidden(&NodeId(node_id), is_hidden))
+            }
             C::SetSelectionCardFill { l, c, h, a } => {
                 void!(if let Some(col) = crate::sanitize_oklch(
                     l.unwrap_or(0.0),

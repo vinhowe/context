@@ -267,6 +267,13 @@ pub(crate) enum ClientCall {
         node_id: Option<String>,
     },
     SetSelectionSectionFill(OklchArgs),
+    SetSelectionSectionHidden {
+        is_hidden: bool,
+    },
+    SetSectionHidden {
+        node_id: String,
+        is_hidden: bool,
+    },
     SetSelectionCardFill {
         l: Option<f32>,
         c: Option<f32>,

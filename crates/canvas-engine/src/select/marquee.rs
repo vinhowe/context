@@ -18,6 +18,9 @@ fn marquee_hits_node(
     rect: Rect,
 ) -> bool {
     let (text, layout) = text_and_layout;
+    if crate::selection_style::section_nested::is_node_masked(doc, node) {
+        return false;
+    }
     match node.kind {
         NodeKind::Group => false,
         NodeKind::Section { .. } => {
@@ -115,6 +118,10 @@ pub(super) fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
         let hook = Some(engine.layout_hook());
         for node in engine.sync.view_doc.nodes.values() {
             if !node.is_locked()
+                && !crate::selection_style::section_nested::is_node_masked(
+                    &engine.sync.view_doc,
+                    node,
+                )
                 && polygon_intersects_node_with_layout(
                     &engine.sync.view_doc,
                     &engine.sync.text,

@@ -13,6 +13,7 @@
     colorPresets: OklchColor[];
     hasPreceding: boolean;
     onSetSectionFill: (l: number, c: number, h: number) => void;
+    onSetSectionHidden: (isHidden: boolean) => void;
     onSetConnectorColor: (l: number, c: number, h: number) => void;
     onAdjustConnectorWidth: (delta: number) => void;
     onSetConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
@@ -27,6 +28,8 @@
   const capPreset = $derived(p.connectorStyle ? connectorCapPreset(p.connectorStyle) : null);
   const elbowLabel = $derived(copyText(copyStore, "connector.routing_elbow").text);
   const straightLabel = $derived(copyText(copyStore, "connector.routing_straight").text);
+  const sectionHidden = $derived(p.sectionStyle?.is_hidden === true);
+  const sectionHideLabel = $derived(copyText(copyStore, sectionHidden ? "section.reveal" : "section.hide").text);
 </script>
 
 {#if p.sectionStyle}
@@ -43,6 +46,19 @@
         onclick={() => p.onSetSectionFill(swatch.l, swatch.c, swatch.h)}
       />
     {/each}
+    <Separator />
+    <CanvasTooltip label={sectionHideLabel} side="top">
+      <Button
+        data-section-hidden={sectionHidden ? "true" : "false"}
+        variant={sectionHidden ? "default" : "ghost"}
+        aria-pressed={sectionHidden}
+        aria-label={sectionHideLabel}
+        class="px-1.5"
+        onclick={() => p.onSetSectionHidden(!sectionHidden)}
+      >
+        <Icon name={sectionHidden ? "eye" : "eye-off"} class="size-3.5" />
+      </Button>
+    </CanvasTooltip>
   </div>
 {/if}
 

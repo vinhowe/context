@@ -76,6 +76,7 @@ struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
   let screen_height: Double
   let zoom: Double
   let is_selected: Bool
+  let is_hidden: Bool
   var id: String { node_id }
 }
 

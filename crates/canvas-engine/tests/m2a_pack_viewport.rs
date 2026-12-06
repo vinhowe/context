@@ -141,15 +141,7 @@ fn add_section(engine: &mut CanvasEngine, id: &str, bounds: Rect, title: &str, z
             bounds,
             rotation_rad: 0.0,
             z_order: z.to_owned(),
-            kind: NodeKind::Section {
-                title: title.to_owned(),
-                fill: Oklch {
-                    l: 0.85,
-                    c: 0.08,
-                    h: 220.0,
-                    a: 0.14,
-                },
-            },
+            kind: NodeKind::section(title, Oklch::new(0.85, 0.08, 220.0, 0.14)),
             extra: BTreeMap::new(),
         },
         agent_turn: None,

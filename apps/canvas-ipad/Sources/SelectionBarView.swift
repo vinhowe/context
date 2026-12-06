@@ -35,6 +35,7 @@ struct SelectionBarView: View {
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
   let onSetSectionFill: (OklchColor) -> Void
+  var onSetSectionHidden: (Bool) -> Void = { _ in }
   let onSetConnectorColor: (OklchColor) -> Void
   let onAdjustConnectorWidth: (Float) -> Void
   let onSetConnectorCaps: (String, String) -> Void
@@ -80,15 +81,9 @@ struct SelectionBarView: View {
       }
       if let sec = sectionStyle {
         if textStyle != nil || cardStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
-        swatchRow(
-          current: sec.fill,
-          tolL: 0.04,
-          tolC: 0.04,
-          tolH: 8,
-          accessibilityLabel: "Change section tint",
-          idPrefix: "selection-section-color",
-          onSelect: onSetSectionFill
-        )
+        swatchRow(current: sec.fill, tolL: 0.04, tolC: 0.04, tolH: 8, accessibilityLabel: "Change section tint", idPrefix: "selection-section-color", onSelect: onSetSectionFill)
+        let hidden = sec.is_hidden == true
+        barIconButton(icon: hidden ? .eye : .eyeOff, active: hidden, selectable: true, label: CanvasCopy.text(hidden ? "section.reveal" : "section.hide"), identifier: "selection-section-hidden", tooltipId: "selection.section.hidden") { onSetSectionHidden(!hidden) }
       }
       if let conn = connectorStyle {
         if textStyle != nil || inkStyle != nil || sectionStyle != nil { Divider().frame(height: 18) }

@@ -127,18 +127,23 @@ pub(crate) fn pack_viewport_frame<T: TextCrdt>(
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     fn pack_all(&mut self, visible: &[VisibleNode<'_>]) {
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Section { .. }) {
-                self.pack_section_surface(vn.node);
-            }
+        let sections = crate::selection_style::section_nested::visible_sections_ordered(
+            self.env.scene.doc,
+            visible.iter().map(|vn| vn.node),
+        );
+        for sec in &sections {
+            self.pack_section_surface(sec);
+        }
+        for sec in &sections {
+            self.pack_section_header_pill(sec);
         }
         for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Section { .. }) {
-                self.pack_section_header_pill(vn.node);
-            }
-        }
-        for vn in visible {
-            if !matches!(vn.node.kind, NodeKind::Section { .. }) {
+            if !matches!(vn.node.kind, NodeKind::Section { .. })
+                && !crate::selection_style::section_nested::is_node_masked(
+                    self.env.scene.doc,
+                    vn.node,
+                )
+            {
                 self.pack_content_node(vn);
             }
         }
@@ -161,10 +166,44 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     }
 
     fn pack_section_surface(&mut self, node: &Node) {
-        let NodeKind::Section { fill, .. } = &node.kind else {
+        let NodeKind::Section {
+            fill, is_hidden, ..
+        } = &node.kind
+        else {
             return;
         };
         let raw_bounds = self.env.scene.node_bounds_raw(node);
+        if *is_hidden {
+            let (cover_fill, cover_border, label_color) =
+                crate::selection_style::section_nested::hidden_section_cover_colors(
+                    *fill,
+                    self.env.is_dark,
+                );
+            self.emit_filled_bordered_rect(
+                raw_bounds,
+                0.0,
+                (safe_linear_srgb(cover_fill), safe_linear_srgb(cover_border)),
+                (14.0, 1.5),
+            );
+            let zoom = Camera::clamped_zoom(self.env.camera.zoom);
+            if raw_bounds.width * zoom >= 96.0 && raw_bounds.height * zoom >= 48.0 {
+                let font_world = (13.0 / zoom).clamp(10.0, 28.0);
+                let baseline_y = raw_bounds.y
+                    + (raw_bounds.height - font_world) * 0.5
+                    + baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, font_world);
+                self.emit_inline_text(&InlineDraw {
+                    text: "Contents hidden",
+                    role: InlineRole::SansMedium,
+                    origin: Vec2::new(raw_bounds.x + raw_bounds.width * 0.5, baseline_y),
+                    rot: 0.0,
+                    font_world,
+                    max_width_world: Some((raw_bounds.width - 24.0).max(0.0)),
+                    center_x: true,
+                    color: safe_linear_srgb(label_color),
+                });
+            }
+            return;
+        }
         let tinted = Oklch::new(fill.l, fill.c, fill.h, fill.a.clamp(0.06, 0.28));
         push_rect_op(
             &mut self.bufs.draw_ops,
@@ -183,7 +222,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         if self.env.inline_edit.section.as_ref() == Some(&node.id) {
             return;
         }
-        let NodeKind::Section { title, fill } = &node.kind else {
+        let NodeKind::Section { title, fill, .. } = &node.kind else {
             return;
         };
         let hdr = self.env.scene.section_header_rect(node);

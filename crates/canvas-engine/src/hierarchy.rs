@@ -204,28 +204,29 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
         .min()
         .unwrap_or("a");
     let z_order = format!("0{min_z}");
+    let parent_section =
+        section_at_point(&engine.sync.view_doc, rect_center(bounds), &BTreeSet::new());
     let fill = Oklch::new(0.62, 0.0, 0.0, 0.14);
     let section = Node {
         id: id.clone(),
-        parent: None,
+        parent: parent_section.clone(),
         bounds,
         rotation_rad: 0.0,
         z_order,
-        kind: NodeKind::Section {
-            title: format!("Section {}", section_count + 1),
-            fill,
-        },
+        kind: NodeKind::section(format!("Section {}", section_count + 1), fill),
         extra: BTreeMap::new(),
     };
 
     let mut insert = vec![section];
     for existing in engine.sync.view_doc.nodes.values() {
+        let same_scope = existing.parent == parent_section;
+        let adoptable_section = matches!(existing.kind, NodeKind::Section { .. })
+            && existing.bounds.width < bounds.width
+            && existing.bounds.height < bounds.height;
         if existing.is_locked()
-            || existing.parent.is_some()
-            || matches!(
-                existing.kind,
-                NodeKind::Section { .. } | NodeKind::Connector { .. }
-            )
+            || !same_scope
+            || matches!(existing.kind, NodeKind::Connector { .. })
+            || (matches!(existing.kind, NodeKind::Section { .. }) && !adoptable_section)
         {
             continue;
         }

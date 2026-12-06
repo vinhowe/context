@@ -62,6 +62,7 @@ struct CanvasInkStyle: Codable, Equatable, Sendable {
 
 struct CanvasSectionStyle: Codable, Equatable, Sendable {
   let fill: OklchColor?
+  let is_hidden: Bool?
 }
 
 struct CanvasConnectorStyle: Codable, Equatable, Sendable {

@@ -213,6 +213,10 @@ extension CanvasEngineBridge {
     mutateSelection { $0.callVoid("set_selection_section_fill", ["l": color.l, "c": color.c, "h": color.h]) }
   }
 
+  func setSelectionSectionHidden(_ isHidden: Bool) {
+    mutateSelection { $0.callVoid("set_selection_section_hidden", ["is_hidden": isHidden]) }
+  }
+
   func setSelectionCardFill(_ color: OklchColor) {
     mutateSelection(refreshEdit: true) {
       $0.callVoid("set_selection_card_fill", ["l": color.l, "c": color.c, "h": color.h, "a": color.a])

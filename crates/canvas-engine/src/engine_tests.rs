@@ -2166,10 +2166,7 @@ fn pasting_section_while_inside_entered_group_keeps_section_unparented() {
                     bounds: Rect::new(500.0, 40.0, 320.0, 220.0),
                     rotation_rad: 0.0,
                     z_order: "0a".to_owned(),
-                    kind: NodeKind::Section {
-                        title: "Copied Section".to_owned(),
-                        fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                    },
+                    kind: NodeKind::section("Copied Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -2550,10 +2547,7 @@ fn section_delete_preserves_locked_media_and_undoes_cleanly() {
                     bounds: Rect::new(50.0, 50.0, 400.0, 300.0),
                     rotation_rad: 0.0,
                     z_order: "0a".to_owned(),
-                    kind: NodeKind::Section {
-                        title: "Locked Sec".to_owned(),
-                        fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                    },
+                    kind: NodeKind::section("Locked Sec", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -3653,10 +3647,7 @@ fn locked_media_over_empty_section_right_click_unlocks() {
         bounds: Rect::new(50.0, 50.0, 400.0, 400.0),
         rotation_rad: 0.0,
         z_order: "00".to_owned(),
-        kind: NodeKind::Section {
-            title: "Empty Section".to_owned(),
-            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-        },
+        kind: NodeKind::section("Empty Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
         extra: BTreeMap::new(),
     };
     engine
@@ -3773,10 +3764,7 @@ fn insert_section_node(engine: &mut CanvasEngine, id: &str, bounds: Rect, z_orde
         bounds,
         rotation_rad: 0.0,
         z_order: z_order.to_owned(),
-        kind: NodeKind::Section {
-            title: "Section".to_owned(),
-            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-        },
+        kind: NodeKind::section("Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
         extra: BTreeMap::new(),
     };
     engine

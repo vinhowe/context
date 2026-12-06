@@ -189,6 +189,7 @@ export interface SelectionStyleActions {
   adjustInkWidth: (delta: number) => void;
   setSectionTitle: (nodeId: string, title: string) => void;
   setSectionFill: (l: number, c: number, h: number) => void;
+  setSectionHidden: (isHidden: boolean) => void;
   setCardFill: (color: OklchColor) => void;
   setCardShape: (shape: CardShape) => void;
   setCardStroke: (color: OklchColor | null, width: number) => void;
@@ -232,6 +233,8 @@ export function createSelectionStyleActions(
     setSectionTitle: (nodeId, title) =>
       mutate((c) => canvasCallVoid(c, "set_section_title", { node_id: nodeId, title })),
     setSectionFill: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_section_fill", { l, c: ch, h })),
+    setSectionHidden: (isHidden) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_section_hidden", { is_hidden: isHidden })),
     setCardFill: (color) =>
       mutate((c) => canvasCallVoid(c, "set_selection_card_fill", { l: color.l, c: color.c, h: color.h, a: color.a })),
     setCardShape: (shape) => mutate((c) => canvasCallVoid(c, "set_selection_card_shape", { shape })),

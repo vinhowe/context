@@ -69,7 +69,8 @@
           "name": "SectionStyleView",
           "swiftName": "CanvasSectionStyle",
           "fields": [
-            { "name": "fill", "ty": "OklchColor", "nullable": true }
+            { "name": "fill", "ty": "OklchColor", "nullable": true },
+            { "name": "is_hidden", "ty": "bool", "nullable": true }
           ]
         },
         {
@@ -195,7 +196,8 @@
             { "name": "screen_width", "ty": "f64" },
             { "name": "screen_height", "ty": "f64" },
             { "name": "zoom", "ty": "f64" },
-            { "name": "is_selected", "ty": "bool" }
+            { "name": "is_selected", "ty": "bool" },
+            { "name": "is_hidden", "ty": "bool" }
           ]
         },
         {

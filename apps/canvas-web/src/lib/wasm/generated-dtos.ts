@@ -100,6 +100,7 @@ export interface VisibleSection {
   screen_height: number;
   zoom: number;
   is_selected: boolean;
+  is_hidden: boolean;
 }
 
 export interface VisibleConnector {

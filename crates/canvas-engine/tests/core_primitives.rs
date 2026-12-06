@@ -18,10 +18,7 @@ fn insert_section(engine: &mut CanvasEngine, id: &str, bounds: Rect, z_order: &s
         bounds,
         rotation_rad: 0.0,
         z_order: z_order.to_owned(),
-        kind: NodeKind::Section {
-            title: "Section".to_owned(),
-            fill: Oklch::new(0.6, 0.1, 200.0, 0.16),
-        },
+        kind: NodeKind::section("Section", Oklch::new(0.6, 0.1, 200.0, 0.16)),
         extra: BTreeMap::new(),
     };
     engine

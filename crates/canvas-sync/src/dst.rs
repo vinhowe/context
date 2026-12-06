@@ -98,10 +98,10 @@ impl SimPeer {
             rotation_rad: 0.0,
             z_order: format!("a{:06}", self.local_node_seq),
             kind: if is_section {
-                NodeKind::Section {
-                    title: format!("Section {}", self.local_node_seq),
-                    fill: Oklch::new(0.92, 0.02, 250.0, 0.25),
-                }
+                NodeKind::section(
+                    format!("Section {}", self.local_node_seq),
+                    Oklch::new(0.92, 0.02, 250.0, 0.25),
+                )
             } else {
                 NodeKind::Group
             },

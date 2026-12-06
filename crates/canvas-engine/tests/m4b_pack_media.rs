@@ -124,10 +124,7 @@ fn seed_z_order_scene(engine: &mut CanvasEngine) -> Result<(), String> {
             bounds: Rect::new(10.0, 10.0, 800.0, 600.0),
             rotation_rad: 0.0,
             z_order: "a000001".to_owned(),
-            kind: NodeKind::Section {
-                title: "Board".to_owned(),
-                fill: Oklch::new(0.6, 0.1, 220.0, 0.15),
-            },
+            kind: NodeKind::section("Board", Oklch::new(0.6, 0.1, 220.0, 0.15)),
             extra: BTreeMap::new(),
         },
         make_media_node(
@@ -631,10 +628,7 @@ fn seed_section_and_bound_connector(
                     bounds: Rect::new(20.0, 20.0, 420.0, 300.0),
                     rotation_rad: 0.0,
                     z_order: "0a".to_owned(),
-                    kind: NodeKind::Section {
-                        title: "Area".to_owned(),
-                        fill: Oklch::new(0.6, 0.1, 200.0, 0.15),
-                    },
+                    kind: NodeKind::section("Area", Oklch::new(0.6, 0.1, 200.0, 0.15)),
                     extra: BTreeMap::new(),
                 },
                 Node {

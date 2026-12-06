@@ -696,10 +696,10 @@ fn populate_sections_and_cards(engine: &mut CanvasEngine) -> Option<Vec<NodeId>>
                     bounds: Rect::new(x - 20.0, y - 30.0, 560.0, 600.0),
                     rotation_rad: 0.0,
                     z_order: format!("a0{s:02}"),
-                    kind: NodeKind::Section {
-                        title: format!("Section {s}"),
-                        fill: Oklch::new(0.25, 0.03, f32::from(s) * 30.0, 0.4),
-                    },
+                    kind: NodeKind::section(
+                        format!("Section {s}"),
+                        Oklch::new(0.25, 0.03, f32::from(s) * 30.0, 0.4),
+                    ),
                     extra: BTreeMap::new(),
                 },
                 agent_turn: None,

@@ -415,6 +415,7 @@ struct CanvasChromeOverlay: View {
       onSetInkColor: { bridge.setSelectionInkColor($0) },
       onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
       onSetSectionFill: { bridge.setSelectionSectionFill($0) },
+      onSetSectionHidden: { bridge.setSelectionSectionHidden($0) },
       onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
       onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
       onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },

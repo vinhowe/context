@@ -10,6 +10,8 @@ use canvas_sync::TextCrdt;
 use serde::{Serialize, Serializer};
 use std::collections::BTreeSet;
 
+#[path = "section_nested.rs"]
+pub mod section_nested;
 #[path = "selection_connector.rs"]
 pub mod selection_connector;
 #[path = "selection_media.rs"]
@@ -17,6 +19,7 @@ pub mod selection_media;
 #[path = "style_schema.rs"]
 pub mod style_schema;
 
+pub use section_nested::{SectionStyleView, selected_section_style, set_selection_section_fill};
 pub(crate) use selection_connector::aggregate_connector_style;
 pub use selection_connector::{
     ConnectorStyleView, adjust_selection_connector_width, cycle_selection_connector_caps,
@@ -134,12 +137,6 @@ pub struct TextStyleView {
 pub struct InkStyleView {
     pub color: PropertyState<Oklch>,
     pub base_width: PropertyState<f32>,
-}
-
-/// Aggregated section style projected when the selection includes one or more `Section` nodes.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct SectionStyleView {
-    pub fill: PropertyState<Oklch>,
 }
 
 /// Canonical set of nodes targeted by selection style inspection and mutations.
@@ -271,19 +268,6 @@ pub fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
         color: color.finish()?,
         base_width: base_width.finish()?,
     })
-}
-
-#[must_use]
-pub fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
-    let fill = fold_active_property(
-        engine,
-        |node| match &node.kind {
-            NodeKind::Section { fill, .. } => Some(*fill),
-            _ => None,
-        },
-        oklch_eq,
-    )?;
-    Some(SectionStyleView { fill })
 }
 
 #[must_use]
@@ -468,22 +452,4 @@ pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
             stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
         });
     }
-}
-
-/// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
-pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let Some(clean) = sanitize_oklch(color) else {
-        return;
-    };
-    let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(n.kind, NodeKind::Section { .. }),
-        |_, next| {
-            if let NodeKind::Section { fill: f, .. } = &mut next.kind {
-                *f = fill;
-            }
-            true
-        },
-    );
 }

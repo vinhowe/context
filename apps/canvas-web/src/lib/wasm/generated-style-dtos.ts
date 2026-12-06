@@ -56,6 +56,7 @@ export interface InkStyleView {
 
 export interface SectionStyleView {
   fill: OklchColor | null;
+  is_hidden: boolean | null;
 }
 
 export interface ConnectorStyleView {

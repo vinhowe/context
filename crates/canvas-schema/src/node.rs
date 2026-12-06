@@ -166,10 +166,13 @@ pub enum NodeKind {
     },
     /// Invisible structural grouping (`⌘G` / `⇧⌘G`). Bounds project dynamically from descendants.
     Group,
-    /// Visible titled `FigJam` region (`⇧S`) with drag-in/drag-out child reparenting.
+    /// Visible titled `FigJam` region (`⇧S`) with arbitrary nesting, drag-in/drag-out child reparenting,
+    /// and optional masked-cover hiding (`is_hidden`) that conceals contents without shifting layout.
     Section {
         title: String,
         fill: Oklch,
+        #[serde(default)]
+        is_hidden: bool,
     },
     /// `FigJam` connector (`A`) routed deterministically (elbow or straight) at render, hit-test, and semantic-tree time.
     Connector {
@@ -239,6 +242,16 @@ impl NodeKind {
             is_locked,
             crop: None,
             frame: MediaFrame::None,
+        }
+    }
+
+    /// Construct a visible `NodeKind::Section` with defaults.
+    #[must_use]
+    pub fn section(title: impl Into<String>, fill: Oklch) -> Self {
+        Self::Section {
+            title: title.into(),
+            fill,
+            is_hidden: false,
         }
     }
 }

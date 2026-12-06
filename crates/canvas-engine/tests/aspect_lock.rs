@@ -153,15 +153,7 @@ fn non_media_nodes_default_unlocked_and_can_be_toggled_locked() {
         &mut engine,
         "sec1",
         Rect::new(100.0, 100.0, 200.0, 200.0),
-        NodeKind::Section {
-            title: "Region".to_owned(),
-            fill: Oklch {
-                l: 0.9,
-                c: 0.0,
-                h: 0.0,
-                a: 0.5,
-            },
-        },
+        NodeKind::section("Region", Oklch::new(0.9, 0.0, 0.0, 0.5)),
     )
     .unwrap();
     engine.selection.insert(section_id.clone());

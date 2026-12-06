@@ -680,10 +680,7 @@ mod tests {
                 bounds: Rect::new(20.0, 20.0, 400.0, 300.0),
                 rotation_rad: 0.0,
                 z_order: "0a".to_owned(),
-                kind: NodeKind::Section {
-                    title: "Group Area".to_owned(),
-                    fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                },
+                kind: NodeKind::section("Group Area", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                 extra: BTreeMap::new(),
             },
             Node {

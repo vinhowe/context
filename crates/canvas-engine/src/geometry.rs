@@ -322,13 +322,6 @@ fn sorted_nodes_asc(doc: &BoardDoc) -> Vec<&Node> {
     nodes
 }
 
-fn hit_section_header(nodes: &[&Node], world: Vec2) -> Option<NodeId> {
-    nodes.iter().rev().find_map(|n| {
-        (matches!(n.kind, NodeKind::Section { .. }) && section_header_rect(n).contains_point(world))
-            .then(|| n.id.clone())
-    })
-}
-
 fn hit_unlocked_content(
     doc: &BoardDoc,
     text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
@@ -342,6 +335,7 @@ fn hit_unlocked_content(
         .find(|n| {
             !n.is_locked()
                 && !matches!(n.kind, NodeKind::Group | NodeKind::Section { .. })
+                && !crate::selection_style::section_nested::is_node_masked(doc, n)
                 && node_contains_world(doc, n, text_and_layout, world, tol)
         })
         .map(|n| n.id.clone())
@@ -360,6 +354,7 @@ fn hit_locked_media(
         .find(|n| {
             n.is_locked()
                 && matches!(n.kind, NodeKind::Media { .. })
+                && !crate::selection_style::section_nested::is_node_masked(doc, n)
                 && node_contains_world(doc, n, text_and_layout, world, tol)
         })
         .map(|n| n.id.clone())
@@ -398,7 +393,8 @@ fn hit_test_with_opts(
         GroupResolution::Deep => id,
     };
 
-    if let Some(id) = hit_section_header(&nodes, world) {
+    if let Some(id) = crate::selection_style::section_nested::hit_section_header(doc, &nodes, world)
+    {
         return Some(wrap(id));
     }
     if let Some(id) = hit_unlocked_content(doc, text_and_layout, &nodes, world, tol) {
@@ -406,15 +402,24 @@ fn hit_test_with_opts(
     }
 
     let border_band = (8.0 / Camera::clamped_zoom(zoom)).max(tol);
-    for node in nodes.iter().rev() {
-        if !matches!(node.kind, NodeKind::Section { .. }) {
-            continue;
+    let ordered_sections = crate::selection_style::section_nested::visible_sections_ordered(
+        doc,
+        nodes.iter().copied(),
+    );
+    for node in ordered_sections.into_iter().rev() {
+        let is_hidden = matches!(
+            node.kind,
+            NodeKind::Section {
+                is_hidden: true,
+                ..
+            }
+        );
+        if is_hidden && node.bounds.contains_point(world) {
+            return Some(wrap(node.id.clone()));
         }
         match opts.section_rule {
-            SectionHitRule::AnyInterior => {
-                if node.bounds.contains_point(world) {
-                    return Some(wrap(node.id.clone()));
-                }
+            SectionHitRule::AnyInterior if node.bounds.contains_point(world) => {
+                return Some(wrap(node.id.clone()));
             }
             SectionHitRule::BorderOrEmpty => {
                 if point_near_rect_border(node.bounds, world, border_band) {
@@ -429,6 +434,7 @@ fn hit_test_with_opts(
                     return Some(wrap(node.id.clone()));
                 }
             }
+            SectionHitRule::AnyInterior => {}
         }
     }
 
@@ -548,20 +554,10 @@ pub(crate) fn hit_test_context_menu_node_with_layout(
     )
 }
 
-/// Find top-most `NodeKind::Section` containing `world` (excluding any IDs in `exclude`).
+/// Find deepest visible `NodeKind::Section` containing `world` (excluding any IDs in `exclude`).
 #[must_use]
 pub fn section_at_point(doc: &BoardDoc, world: Vec2, exclude: &BTreeSet<NodeId>) -> Option<NodeId> {
-    let mut sections: Vec<&Node> = doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Section { .. }) && !exclude.contains(&n.id))
-        .collect();
-    sections.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    sections
-        .into_iter()
-        .rev()
-        .find(|s| s.bounds.contains_point(world))
-        .map(|s| s.id.clone())
+    crate::selection_style::section_nested::find_innermost_section_at(doc, world, exclude)
 }
 
 fn node_contains_world(

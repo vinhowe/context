@@ -160,7 +160,7 @@ pub(super) fn make_section(
         None,
         bounds,
         z,
-        NodeKind::Section { title, fill },
+        NodeKind::section(title, fill),
     )
 }
 

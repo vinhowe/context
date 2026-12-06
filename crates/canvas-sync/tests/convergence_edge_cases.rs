@@ -44,10 +44,7 @@ fn make_section(id: &str) -> Node {
         bounds: Rect::new(0.0, 0.0, 500.0, 400.0),
         rotation_rad: 0.0,
         z_order: format!("s-{id}"),
-        kind: NodeKind::Section {
-            title: id.to_owned(),
-            fill: Oklch::new(0.92, 0.02, 250.0, 0.25),
-        },
+        kind: NodeKind::section(id, Oklch::new(0.92, 0.02, 250.0, 0.25)),
         extra: BTreeMap::new(),
     }
 }

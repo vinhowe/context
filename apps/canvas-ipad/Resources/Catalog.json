@@ -1295,6 +1295,14 @@
     "status": "draft",
     "template": "Board content"
   },
+  "section.hide": {
+    "status": "draft",
+    "template": "Hide contents"
+  },
+  "section.reveal": {
+    "status": "draft",
+    "template": "Show contents"
+  },
   "share.active_links": {
     "status": "approved",
     "template": "Active links"

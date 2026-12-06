@@ -55,10 +55,7 @@ fn sample_non_ink_nodes() -> Vec<Node> {
             bounds: Rect::new(0.0, 0.0, 800.0, 600.0),
             rotation_rad: 0.0,
             z_order: "a0".to_owned(),
-            kind: NodeKind::Section {
-                title: "Notes".to_owned(),
-                fill: Oklch::new(0.94, 0.01, 240.0, 0.3),
-            },
+            kind: NodeKind::section("Notes", Oklch::new(0.94, 0.01, 240.0, 0.3)),
             extra: BTreeMap::new(),
         },
         Node {

@@ -3194,6 +3194,14 @@ template = "Subtle border"
 status = "draft"
 template = "Photo frame"
 
+[entries."section.hide"]
+status = "draft"
+template = "Hide contents"
+
+[entries."section.reveal"]
+status = "draft"
+template = "Show contents"
+
 # === Track 3: Slice 4 ===
 
 [entries."widget.preview_badge"]

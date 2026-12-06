@@ -537,10 +537,7 @@ mod tests {
             NodeId("sec-1".to_owned()),
             node_with_kind(
                 "sec-1",
-                NodeKind::Section {
-                    title: "Architecture".to_owned(),
-                    fill: Oklch::new(0.2, 0.0, 0.0, 0.1),
-                },
+                NodeKind::section("Architecture", Oklch::new(0.2, 0.0, 0.0, 0.1)),
             ),
         );
         let h_before = semantic_tree_hash(&doc, &text, None);

@@ -42,6 +42,7 @@ pub struct VisibleSection {
     pub screen_height: f64,
     pub zoom: f64,
     pub is_selected: bool,
+    pub is_hidden: bool,
 }
 
 /// Visible `FigJam` Connector mid-line label anchor projected to screen coords for thin Web/iPad overlays.
@@ -263,19 +264,20 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let view_world = sanitize_view_world(engine.camera, viewport, z);
     let scene = engine.effective_scene();
-    let mut sections: Vec<&Node> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Section { .. }))
-        .collect();
-    sections.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+    let sections = crate::selection_style::section_nested::visible_sections_ordered(
+        &engine.sync.view_doc,
+        engine.sync.view_doc.nodes.values(),
+    );
 
     sections
         .into_iter()
         .filter_map(|node| {
-            let NodeKind::Section { title, fill } = &node.kind else {
+            let NodeKind::Section {
+                title,
+                fill,
+                is_hidden,
+            } = &node.kind
+            else {
                 return None;
             };
             let bounds = scene.node_bounds_raw(node);
@@ -299,6 +301,7 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
                 screen_height: bounds.height * z,
                 zoom: z,
                 is_selected: engine.selection.contains(&node.id),
+                is_hidden: *is_hidden,
             })
         })
         .collect()
