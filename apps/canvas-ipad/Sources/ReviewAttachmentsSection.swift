@@ -115,7 +115,7 @@ struct ReviewAttachmentsSection: View {
         } label: {
           HStack(spacing: 5) {
             ContextIcon(.video, size: 15)
-            Text("Video")
+            CopyText(id: "dev.capture.video", fallback: "Video", textStyle: .subheadline)
           }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
@@ -128,7 +128,7 @@ struct ReviewAttachmentsSection: View {
           } label: {
             HStack(spacing: 5) {
               ContextIcon(.clipboard, size: 15)
-              Text("Paste")
+              CopyText(id: "dev.shot.paste", fallback: "Paste", textStyle: .subheadline)
             }
               .font(.subheadline.weight(.medium))
               .frame(minHeight: 28)
@@ -139,7 +139,7 @@ struct ReviewAttachmentsSection: View {
         PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, matching: .images) {
           HStack(spacing: 5) {
             ContextIcon(.image, size: 15)
-            Text("Photo")
+            CopyText(id: "dev.shot.photo", fallback: "Photo", textStyle: .subheadline)
           }
             .font(.subheadline.weight(.medium))
             .frame(minHeight: 28)
@@ -199,8 +199,7 @@ private struct ReviewShotStripView: View {
             } label: {
               VStack(spacing: 3) {
                 ContextIcon(.plus, size: 15, strokeWidth: 2.25)
-                Text("Add")
-                  .font(.caption2.weight(.medium))
+                CopyText(id: "dev.shot.add", fallback: "Add", textStyle: .caption2)
               }
               .foregroundStyle(.primary)
               .frame(width: 72, height: 56)

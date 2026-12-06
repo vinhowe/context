@@ -1,5 +1,8 @@
 <script lang="ts">
   import { Icon, Tooltip } from "@context/ui";
+  import Copy from "./Copy.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import { devFeedback } from "./feedback.svelte";
   import { quickDraft } from "./quick-draft.svelte.ts";
 
@@ -9,6 +12,10 @@
   }
 
   const { dragging, onCancel }: Props = $props();
+  const copyStore = getCopyStore();
+  const modeLabel = $derived(copyText(copyStore, "dev.capture.mode_label").text);
+  const typeLabel = $derived(copyText(copyStore, "dev.capture.type_label").text);
+  const dismissErrorLabel = $derived(copyText(copyStore, "dev.capture.dismiss_error").text);
 
   const captureHint = $derived.by(() => {
     const isVideo = devFeedback.captureMode === "video";
@@ -27,14 +34,14 @@
     class="fixed top-3 left-1/2 z-94 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-popover/95 py-1 pr-2.5 pl-1 font-sans text-xs text-popover-foreground shadow-xl backdrop-blur-md"
     role="toolbar"
     tabindex={-1}
-    aria-label="Issue capture mode"
+    aria-label={modeLabel}
     onpointerdown={(e) => e.stopPropagation()}
   >
     {#if devFeedback.canCaptureVideo}
       <div
         class="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted p-0.5"
         role="radiogroup"
-        aria-label="Capture type"
+        aria-label={typeLabel}
       >
         <button
           type="button"
@@ -47,7 +54,7 @@
           onclick={() => devFeedback.setCaptureMode("screenshot")}
         >
           <Icon name="camera" size={13} />
-          <span>Screenshot</span>
+          <Copy id="dev.capture.screenshot" />
         </button>
         <button
           type="button"
@@ -60,7 +67,7 @@
           onclick={() => devFeedback.setCaptureMode("video")}
         >
           <Icon name="video" size={13} />
-          <span>Video</span>
+          <Copy id="dev.capture.video" />
         </button>
       </div>
     {/if}
@@ -79,7 +86,7 @@
       class="h-6 cursor-pointer rounded-full border border-border bg-transparent px-2 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       onclick={onCancel}
     >
-      Cancel
+      <Copy id="dev.capture.cancel" />
     </button>
   </div>
 {/if}
@@ -95,7 +102,7 @@
     <button
       type="button"
       class="inline-flex size-5 cursor-pointer items-center justify-center rounded-full bg-transparent text-destructive hover:bg-destructive/15"
-      aria-label="Dismiss capture error"
+      aria-label={dismissErrorLabel}
       onclick={() => devFeedback.clearCaptureError()}
     >
       <Icon name="x" size={12} strokeWidth={1.8} />

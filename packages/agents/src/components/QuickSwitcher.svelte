@@ -236,7 +236,7 @@
       <button
         type="button"
         tabindex={-1}
-        aria-label="Clear search"
+        aria-label={plain(copy("agents.switcher.clear_search"))}
         class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-pod-hover hover:text-foreground"
         onclick={() => {
           query = "";

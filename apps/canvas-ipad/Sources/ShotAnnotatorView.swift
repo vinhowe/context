@@ -299,7 +299,7 @@ struct RegionCaptureOverlay: View {
   private func topBar(isVideo: Bool, viewport: CGSize) -> some View {
     FloatingBar {
       if !isAnnotatingExisting {
-        Picker("Capture", selection: $captureKind) {
+        Picker(review.entry(id: "dev.capture.picker_capture")?.template ?? "Capture", selection: $captureKind) {
           ForEach(CaptureKind.allCases, id: \.self) { kind in
             Text(kind.rawValue).tag(kind)
           }
@@ -319,7 +319,7 @@ struct RegionCaptureOverlay: View {
         if viewport.width >= 700 || !boxes.isEmpty {
           Divider().frame(height: 18)
 
-          Picker("Mode", selection: $mode) {
+          Picker(review.entry(id: "dev.capture.picker_mode")?.template ?? "Mode", selection: $mode) {
             ForEach(ShotAnnotateMode.allCases, id: \.self) { m in
               Text(m.rawValue).tag(m)
             }
@@ -341,8 +341,7 @@ struct RegionCaptureOverlay: View {
             Button {
               boxes.removeAll()
             } label: {
-              Text("Clear")
-                .font(.subheadline)
+              CopyText(id: "dev.shot.clear", fallback: "Clear", textStyle: .subheadline)
             }
             .buttonStyle(ConcentricBarButtonStyle(active: false))
           }
@@ -354,8 +353,7 @@ struct RegionCaptureOverlay: View {
       Button {
         review.cancelRegionCapture()
       } label: {
-        Text("Cancel")
-          .font(.body)
+        CopyText(id: "dev.capture.cancel", fallback: "Cancel", textStyle: .body)
       }
       .buttonStyle(ConcentricBarButtonStyle(active: false))
       .keyboardShortcut(.cancelAction)
@@ -375,8 +373,7 @@ struct RegionCaptureOverlay: View {
           } label: {
             HStack(spacing: 6) {
               ContextIcon(.send, size: 15, strokeWidth: 2.1)
-              Text("Send Shot")
-                .font(.body.weight(.semibold))
+              CopyText(id: "dev.shot.send_shot", fallback: "Send Shot", textStyle: .body, bold: true)
             }
           }
           .buttonStyle(ConcentricBarButtonStyle(active: true))

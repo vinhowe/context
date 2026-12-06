@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Icon, Tooltip } from "@context/ui";
 
+  import { copy } from "../lib/copy";
   import { formatAttachmentCitation, type AttachmentCandidate } from "../lib/issueAttachments";
+  import Text from "./Text.svelte";
 
   const {
     chips,
@@ -26,7 +28,7 @@
   <div class="flex flex-wrap items-center gap-1.5" data-attachment-cite-strip="true">
     <span class="inline-flex items-center gap-1 text-2xs text-muted-foreground">
       <Icon name="image" class="size-3 shrink-0" />
-      <span>Cite</span>
+      <Text text={copy("agents.issues.cite")} />
     </span>
     {#each chips as chip (chip.name)}
       <div class="inline-flex items-center rounded-control border bg-muted/40 transition-colors hover:border-ring">

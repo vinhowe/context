@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
 
   import { Button, Icon, Kbd } from "@context/ui";
+  import { copy, plain } from "../lib/copy";
+  import Text from "./Text.svelte";
 
   export interface LightboxItem {
     readonly src: string;
@@ -79,14 +81,20 @@
         {#if multiple}
           <span class="hidden items-center gap-1 sm:flex">
             <Kbd>h</Kbd><Kbd>l</Kbd>
-            <span>navigate</span>
+            <Text text={copy("agents.lightbox.navigate")} />
           </span>
         {/if}
         <span class="hidden items-center gap-1 sm:flex">
           <Kbd>Esc</Kbd>
-          <span>close</span>
+          <Text text={copy("agents.lightbox.close")} />
         </span>
-        <Button variant="ghost" size="icon-sm" tabindex={-1} aria-label="Close image preview" onclick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          tabindex={-1}
+          aria-label={plain(copy("agents.lightbox.close_label"))}
+          onclick={onClose}
+        >
           <Icon name="x" />
         </Button>
       </div>
@@ -104,7 +112,7 @@
           variant="floating"
           size="icon"
           tabindex={-1}
-          aria-label="Previous image"
+          aria-label={plain(copy("agents.lightbox.prev_label"))}
           class="absolute left-4 z-10"
           onclick={() => step(-1)}
         >
@@ -123,7 +131,7 @@
           variant="floating"
           size="icon"
           tabindex={-1}
-          aria-label="Next image"
+          aria-label={plain(copy("agents.lightbox.next_label"))}
           class="absolute right-4 z-10"
           onclick={() => step(1)}
         >

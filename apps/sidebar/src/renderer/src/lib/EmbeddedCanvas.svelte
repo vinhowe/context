@@ -1,9 +1,11 @@
 <script lang="ts">
   // Native Canvas client mounted inside the primary Context window (#context): lazy-loads `@context/canvas-web`
   // on first visit so Context window pre-warming stays fast, and keeps WebGPU + WASM warm across tabs.
+  import { Copy } from "@context/dev-review";
   import { onMount, tick, type Component } from "svelte";
   import { isEditingTarget } from "@context/ui/keys";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
+  import { copyPlain } from "./copy";
 
   const {
     active,
@@ -79,7 +81,7 @@
   data-key-scope="shell"
   data-canvas-embedded
   role="region"
-  aria-label="Canvas"
+  aria-label={copyPlain("sidebar.embedded.canvas_label")}
   tabindex="-1"
   class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
   onpointerdown={handlePointerDown}
@@ -89,9 +91,11 @@
     <CanvasApp {active} {hostConfig} />
   {:else if loadError}
     <div class="grid flex-1 place-items-center p-6 text-xs text-destructive">
-      Failed to load Canvas: {loadError}
+      <Copy id="sidebar.embedded.canvas_load_error" params={{ error: loadError }} />
     </div>
   {:else}
-    <div class="grid flex-1 place-items-center text-xs text-muted-foreground">Loading Canvas…</div>
+    <div class="grid flex-1 place-items-center text-xs text-muted-foreground">
+      <Copy id="sidebar.embedded.canvas_loading" />
+    </div>
   {/if}
 </div>

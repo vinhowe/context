@@ -2,6 +2,9 @@
   import { assetMimeType, isVideoAssetExt } from "@context/issues/core";
   import { Icon, Tooltip } from "@context/ui";
   import { onDestroy } from "svelte";
+  import Copy from "./Copy.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import type { PendingShot } from "./pending-shots.ts";
   import { formatVideoDuration } from "./video-recorder.ts";
 
@@ -15,6 +18,8 @@
   }
 
   const { shots, activeId, canCapture, onSelect, onRemove, onAdd }: Props = $props();
+  const copyStore = getCopyStore();
+  const stripLabel = $derived(copyText(copyStore, "dev.shot.strip_label").text);
 
   interface CachedThumb {
     readonly bytes: Uint8Array;
@@ -59,13 +64,9 @@
       {shots.length}
       {shots.length === 1 ? "shot" : "shots"}
     </span>
-    <span class="text-muted-foreground">Paste or add more</span>
+    <span class="text-muted-foreground"><Copy id="dev.shot.paste_more" /></span>
   </div>
-  <div
-    class="flex items-center gap-1.5 overflow-x-auto px-px py-0.5"
-    role="listbox"
-    aria-label="Attached screenshots and clips"
-  >
+  <div class="flex items-center gap-1.5 overflow-x-auto px-px py-0.5" role="listbox" aria-label={stripLabel}>
     {#each shots as shot, idx (shot.id)}
       {@const isActive = shot.id === activeId}
       {@const isVideo = isVideoAssetExt(shot.image.ext)}
@@ -131,7 +132,7 @@
         onclick={onAdd}
       >
         <Icon name="plus" size={13} />
-        <span>Add</span>
+        <Copy id="dev.shot.add" />
       </button>
     </Tooltip>
   </div>

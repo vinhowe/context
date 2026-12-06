@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
+  import Copy from "./Copy.svelte";
   import DevBuildControls from "./DevBuildControls.svelte";
   import type { PillAnchor, PillOffset } from "./feedback.svelte";
   import {
@@ -221,7 +222,7 @@
         onpointerdown={(e) => e.preventDefault()}
         onclick={onToggleInspect}
       >
-        <span>Inspecting</span>
+        <Copy id="dev.pill.inspecting" />
         {#if draftCount > 0}
           <span class="rounded-full bg-popover/85 px-1.5 py-0.5 text-3xs leading-none text-warning tabular-nums">
             {draftCount}

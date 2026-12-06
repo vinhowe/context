@@ -59,7 +59,7 @@
 {#snippet verifyAttribution()}
   {#if latestVerification}
     <span class="min-w-0 leading-5 wrap-break-word">
-      Verified by <span class="font-mono text-foreground">{latestVerification.actor}</span>
+      <Copy id="agents.issues.verified_by" /> <span class="font-mono text-foreground">{latestVerification.actor}</span>
     </span>
   {/if}
   {#if issue.verifiedCommit}
@@ -79,7 +79,7 @@
     <span
       class="inline-flex h-5 shrink-0 items-center rounded-control border border-transparent bg-muted px-1.5 text-3xs leading-none"
     >
-      round {verifications.length}
+      <Copy id="agents.issues.verify_round" params={{ count: verifications.length }} />
     </span>
   {/if}
 {/snippet}
@@ -125,7 +125,7 @@
     {/if}
     {#if verifications.length > 1}
       <div class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-1.5 text-3xs" data-verify-earlier>
-        <span class="shrink-0 leading-4">Earlier attempts:</span>
+        <span class="shrink-0 leading-4"><Copy id="agents.issues.earlier_attempts" /></span>
         {#each verifications.slice(0, -1) as prev, idx (idx)}
           <span class="inline-flex h-4.5 items-center gap-1 rounded-sm bg-muted/50 px-1.5 font-mono leading-none">
             <span>#{idx + 1}</span>
@@ -153,7 +153,7 @@
               onclick={() => copyValue(filedContext.commit ?? "", "filed commit SHA")}
             >
               <Icon name="git-commit" class="size-3 shrink-0 text-muted-foreground" />
-              <span>filed on {filedContext.commit.slice(0, 7)}</span>
+              <Copy id="agents.issues.filed_on" params={{ sha: filedContext.commit.slice(0, 7) }} />
             </button>
           </Tooltip>
         {/if}
@@ -165,11 +165,17 @@
         {/if}
       </div>
     {/if}
-    {#if filedContext.svelteLoc}<div>loc: {filedContext.svelteLoc}</div>{/if}
-    {#if filedContext.copyId}<div>copy: {filedContext.copyId}</div>{/if}
-    {#if filedContext.selector}<div>selector: {filedContext.selector}</div>{/if}
-    {#if filedContext.text}<div>text: {filedContext.text}</div>{/if}
-    {#if filedContext.url}<div>url: {filedContext.url}</div>{/if}
+    {#if filedContext.svelteLoc}<div>
+        <Copy id="agents.issues.ctx_loc" params={{ value: filedContext.svelteLoc }} />
+      </div>{/if}
+    {#if filedContext.copyId}<div>
+        <Copy id="agents.issues.ctx_copy" params={{ value: filedContext.copyId }} />
+      </div>{/if}
+    {#if filedContext.selector}<div>
+        <Copy id="agents.issues.ctx_selector" params={{ value: filedContext.selector }} />
+      </div>{/if}
+    {#if filedContext.text}<div><Copy id="agents.issues.ctx_text" params={{ value: filedContext.text }} /></div>{/if}
+    {#if filedContext.url}<div><Copy id="agents.issues.ctx_url" params={{ value: filedContext.url }} /></div>{/if}
     {#if filedDeviceViewport}<div>{filedDeviceViewport}</div>{/if}
   </div>
 {/if}

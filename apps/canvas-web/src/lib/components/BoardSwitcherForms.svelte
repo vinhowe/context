@@ -23,6 +23,7 @@
   const rootLabel = $derived(copyText(copyStore, "boards.root_folder"));
   const folderCreatePh = $derived(copyText(copyStore, "folders.create_placeholder"));
   const folderRenamePh = $derived(copyText(copyStore, "folders.rename_placeholder"));
+  const folderSelectLabel = $derived(copyText(copyStore, "boards.folder_select_label"));
 
   let inputEl: HTMLInputElement | undefined = $state();
   let lastFormKey = "";
@@ -94,7 +95,7 @@
         class="h-7 min-w-40 flex-1 rounded-control border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-foreground/40 placeholder:text-muted-foreground"
       />
       <select
-        aria-label="Folder"
+        aria-label={folderSelectLabel.text}
         value={form.folderId ?? ""}
         onchange={(e) => {
           const val = e.currentTarget.value;

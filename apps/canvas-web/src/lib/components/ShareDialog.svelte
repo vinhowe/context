@@ -32,6 +32,8 @@
   const copyMcpLabel = $derived(copyText(copyStore, "share.copy_mcp"));
   const copyLinkLabel = $derived(copyText(copyStore, "share.copy"));
   const revokeLinkLabel = $derived(copyText(copyStore, "share.revoke"));
+  const shareTitleLabel = $derived(copyText(copyStore, "share.title").text);
+  const closeDialogLabel = $derived(copyText(copyStore, "share.close_dialog").text);
 
   interface SessionShareCreds {
     url: string;
@@ -162,7 +164,7 @@
 {#if open}
   <dialog
     bind:this={dialogEl}
-    aria-label="Share board"
+    aria-label={shareTitleLabel}
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}
@@ -175,7 +177,7 @@
           <h2 class="text-sm font-semibold text-foreground"><Copy id="share.title" /></h2>
           <p class="mt-0.5 text-xs text-muted-foreground"><Copy id="share.subtitle" /></p>
         </div>
-        <Button size="icon" variant="ghost" aria-label="Close share dialog" onclick={onClose}>
+        <Button size="icon" variant="ghost" aria-label={closeDialogLabel} onclick={onClose}>
           <Icon name="x" class="size-3.5" />
         </Button>
       </div>

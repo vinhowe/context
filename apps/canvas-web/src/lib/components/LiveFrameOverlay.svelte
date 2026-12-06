@@ -28,6 +28,10 @@
   const p: Props = $props();
   const copyStore = getCopyStore();
   const urlPlaceholder = $derived(copyText(copyStore, "live_frame.url_placeholder").text);
+  const urlLabel = $derived(copyText(copyStore, "live_frame.url_label").text);
+  const viewportPresetLabel = $derived(copyText(copyStore, "live_frame.viewport_preset_label").text);
+  const reloadLabel = $derived(copyText(copyStore, "live_frame.reload_label").text);
+  const surfaceLabel = $derived(copyText(copyStore, "live_frame.surface_label").text);
   const liveFrames = getCanvasHostConfig().liveFrames;
   const initialState = untrack(() => parseLiveFrameState(p.widget.state_json));
   const hasUrl = $derived(parseLiveFrameState(p.widget.state_json) !== null);
@@ -247,13 +251,13 @@
       bind:this={urlInputEl}
       type="text"
       bind:value={urlInput}
-      aria-label="Live App Frame URL"
+      aria-label={urlLabel}
       placeholder={urlPlaceholder}
       onkeydown={handleUrlKeyDown}
       class="min-w-0 flex-1 rounded bg-background/80 px-1.5 py-0.5 font-mono text-xs text-foreground outline-none ring-1 ring-border focus:ring-primary"
     />
     {#if liveFrames}
-      <div class="hidden items-center gap-0.5 sm:inline-flex" role="group" aria-label="Viewport preset">
+      <div class="hidden items-center gap-0.5 sm:inline-flex" role="group" aria-label={viewportPresetLabel}>
         {#each LIVE_FRAME_VIEWPORT_PRESETS as preset (preset.id)}
           <button
             type="button"
@@ -270,7 +274,7 @@
           type="button"
           onclick={() => liveFrames.reload(p.widget.node_id)}
           class="inline-flex items-center rounded border border-border px-1.5 py-0.5 text-foreground hover:bg-accent"
-          aria-label="Reload live frame"
+          aria-label={reloadLabel}
         >
           <Icon name="refresh" class="size-3" />
         </button>
@@ -280,7 +284,7 @@
           class="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 font-medium text-foreground hover:bg-accent"
         >
           <Icon name="scan-search" class="size-3" />
-          <span>Lint</span>
+          <Copy id="live_frame.lint_button" />
         </button>
       {/if}
     {/if}
@@ -291,7 +295,7 @@
       class="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 font-medium text-foreground hover:bg-accent"
     >
       <Icon name="check" class="size-3" />
-      <span>Done</span>
+      <Copy id="live_frame.done_button" />
     </button>
   </form>
 
@@ -302,14 +306,14 @@
   {#if lintOpen}
     <div class="max-h-40 overflow-y-auto border-b border-border bg-surface/95 px-2.5 py-1.5 text-xs">
       {#if lintLoading}
-        <span class="text-muted-foreground">Inspecting live DOM…</span>
+        <span class="text-muted-foreground"><Copy id="live_frame.lint_inspecting" /></span>
       {:else if lintReport}
         <div class="mb-1 flex items-center justify-between font-medium">
           <span>
             {lintReport.issues.length === 0 ? "No design issues found" : `${lintReport.issues.length} design issue(s)`}
           </span>
           <button type="button" class="text-muted-foreground hover:text-foreground" onclick={() => (lintOpen = false)}>
-            Close
+            <Copy id="live_frame.lint_close" />
           </button>
         </div>
         {#each lintReport.issues as issue, i (i)}
@@ -329,7 +333,7 @@
   <div
     bind:this={surfaceEl}
     role="application"
-    aria-label="Interactive live app frame"
+    aria-label={surfaceLabel}
     tabindex="0"
     class="relative min-h-0 flex-1 outline-none {liveFrames ? 'cursor-default bg-transparent' : 'bg-surface/40'}"
     onpointerdown={handlePointerDown}

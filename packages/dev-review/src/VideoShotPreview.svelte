@@ -1,5 +1,8 @@
 <script lang="ts">
   import { Icon, Tooltip } from "@context/ui";
+  import Copy from "./Copy.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import MediaLightboxDialog from "./MediaLightboxDialog.svelte";
   import type { ReviewImageInput } from "./transport.ts";
   import { DEV_BTN } from "./ui-classes.ts";
@@ -14,6 +17,8 @@
   }
 
   const { previewUrl, video, maxHeightPx, onRemove, onReplace }: Props = $props();
+  const copyStore = getCopyStore();
+  const removeVideoLabel = $derived(copyText(copyStore, "dev.shot.remove_video_label").text);
 
   let measuredMs = $state<number | null>(null);
   let expanded = $state(false);
@@ -45,7 +50,7 @@
       class="inline-flex h-4.5 items-center gap-1 rounded-sm bg-destructive/15 px-1.5 text-3xs font-semibold text-destructive"
     >
       <Icon name="video" size={11} />
-      <span>Video</span>
+      <Copy id="dev.capture.video" />
     </span>
     {#if durationMs !== null}
       <span class="text-3xs text-muted-foreground tabular-nums">{formatVideoDuration(durationMs)}</span>
@@ -54,11 +59,11 @@
     <span class="flex-1"></span>
     {#if onReplace}
       <Tooltip label="Re-record this video clip" side="top">
-        <button type="button" class={DEV_BTN.mini} onclick={onReplace}>Retake</button>
+        <button type="button" class={DEV_BTN.mini} onclick={onReplace}><Copy id="dev.shot.retake" /></button>
       </Tooltip>
     {/if}
-    <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}>Expand</button>
-    <button type="button" class={DEV_BTN.miniDanger} aria-label="Remove video" onclick={onRemove}>
+    <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}><Copy id="dev.shot.expand" /></button>
+    <button type="button" class={DEV_BTN.miniDanger} aria-label={removeVideoLabel} onclick={onRemove}>
       <Icon name="x" size={11} strokeWidth={2.2} />
     </button>
   </div>
@@ -66,8 +71,10 @@
 
 <MediaLightboxDialog open={expanded} ariaLabel="Preview recorded area video" onClose={() => (expanded = false)}>
   {#snippet header()}
-    <span>Area video preview ({sizeLabel})</span>
-    <button type="button" class={DEV_BTN.miniPrimary} onclick={() => (expanded = false)}>Done (Esc)</button>
+    <span><Copy id="dev.shot.video_preview_title" params={{ size: sizeLabel }} /></span>
+    <button type="button" class={DEV_BTN.miniPrimary} onclick={() => (expanded = false)}>
+      <Copy id="dev.shot.done_esc" />
+    </button>
   {/snippet}
   <!-- svelte-ignore a11y_media_has_caption (silent area screen recording preview has no audio track) -->
   <video

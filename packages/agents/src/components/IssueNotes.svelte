@@ -2,9 +2,11 @@
   import { Icon, Tooltip } from "@context/ui";
 
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import { shortTime } from "../lib/issues-helpers";
   import type { Issue } from "../lib/issues.svelte";
   import Markdown from "./Markdown.svelte";
+  import Text from "./Text.svelte";
 
   const {
     notes,
@@ -31,7 +33,7 @@
 {#if notes.length > 0}
   <section class="flex flex-col gap-1.5">
     <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
-      Notes ({notes.length})
+      <Text text={copy("agents.issues.notes_heading", { count: notes.length })} />
     </h3>
     {#each notes as note, idx (idx)}
       {@const agent = isAgentActor(note.actor)}
@@ -72,7 +74,7 @@
                   onclick={() => copyProvenance(note.transcript ?? "", "transcript path")}
                 >
                   <Icon name="file-text" class="size-2.5 shrink-0" />
-                  <span>transcript</span>
+                  <Text text={copy("agents.issues.transcript")} />
                 </button>
               </Tooltip>
             {:else if note.session}
@@ -83,7 +85,7 @@
                   class="inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1 font-mono text-3xs leading-none text-muted-foreground transition hover:border-border hover:bg-muted/60 hover:text-foreground"
                   onclick={() => copyProvenance(note.session ?? "", "session id")}
                 >
-                  <span>session</span>
+                  <Text text={copy("agents.issues.session")} />
                 </button>
               </Tooltip>
             {/if}

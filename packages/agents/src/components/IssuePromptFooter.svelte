@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Button, Icon, Tooltip } from "@context/ui";
+  import { copy } from "../lib/copy";
   import type { IssueAppId } from "../lib/issueApps";
   import type { IssuePromptMode } from "../lib/issues-helpers";
   import AppPillSelect from "./AppPillSelect.svelte";
+  import Text from "./Text.svelte";
 
   const {
     mode,
@@ -53,7 +55,7 @@
             onchange={(e) => onCreateMoreChange(e.currentTarget.checked)}
             class="accent-primary"
           />
-          <span>Create more</span>
+          <Text text={copy("agents.issues.create_more")} />
         </label>
         <label class="flex cursor-pointer items-center gap-1.5 select-none">
           <input
@@ -62,7 +64,7 @@
             onchange={(e) => onLaterChange(e.currentTarget.checked)}
             class="accent-primary"
           />
-          <span>Park for later</span>
+          <Text text={copy("agents.issues.park_for_later")} />
         </label>
         {#if mode.blocker}
           <Tooltip label={mode.blocker.title} side="top">
@@ -73,7 +75,10 @@
                 onchange={(e) => onBlockedChange(e.currentTarget.checked)}
                 class="accent-primary"
               />
-              <span>Blocked by <span class="font-medium text-foreground">{mode.blocker.id}</span></span>
+              <span>
+                <Text text={copy("agents.issues.blocked_by_prefix")} />
+                <span class="font-medium text-foreground">{mode.blocker.id}</span>
+              </span>
             </label>
           </Tooltip>
         {/if}
@@ -84,9 +89,9 @@
     <Button variant="outline" size="sm" type="button" onclick={onCapture}>
       {#if hasImage}
         <Icon name="plus" class="size-3.5" />
-        Add shot
+        <Text text={copy("agents.issues.add_shot")} />
       {:else}
-        Shot
+        <Text text={copy("agents.issues.shot")} />
       {/if}
     </Button>
   {/if}

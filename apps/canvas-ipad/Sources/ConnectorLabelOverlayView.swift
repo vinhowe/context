@@ -29,7 +29,8 @@ struct ConnectorLabelOverlayView: View {
 
   private func editingField(for conn: CanvasVisibleConnector) -> some View {
     let fontSize = CGFloat(max(10.0, 12.0 * conn.zoom))
-    return TextField("Label", text: $draftLabel)
+    let placeholder = ReviewStore.entry(id: "connector.label_placeholder")?.template ?? "Label"
+    return TextField(placeholder, text: $draftLabel)
       .font(.system(size: fontSize, weight: .medium))
       .multilineTextAlignment(.center)
       .focused($isLabelFocused)

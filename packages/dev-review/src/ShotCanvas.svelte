@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import type { NormBox, ShotMode } from "./shot-annotate.ts";
 
   interface Props {
@@ -10,6 +12,8 @@
   }
 
   const { previewUrl, boxes, mode, maxHeightPx, onAddBox }: Props = $props();
+  const copyStore = getCopyStore();
+  const canvasLabel = $derived(copyText(copyStore, "dev.shot.canvas_label").text);
 
   let imgEl: HTMLImageElement | undefined = $state();
   let dragging = $state<{ startX: number; startY: number; curX: number; curY: number } | null>(null);
@@ -70,7 +74,7 @@
   <div
     class="relative inline-block cursor-crosshair select-none touch-none leading-none"
     role="application"
-    aria-label="Drag on screenshot to highlight a region"
+    aria-label={canvasLabel}
     onpointerdown={onDown}
     onpointermove={onMove}
     onpointerup={onUp}

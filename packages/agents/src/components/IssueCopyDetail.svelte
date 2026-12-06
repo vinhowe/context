@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
+  import { copy } from "../lib/copy";
   import { issueStatusTone, shortTime } from "../lib/issues-helpers";
   import type { CopyDecision } from "../lib/issues.svelte";
+  import Text from "./Text.svelte";
 
   const {
     copyItem,
@@ -39,7 +41,9 @@
   {/if}
   {#if copyItem.variants}
     <div class="rounded-panel border bg-card p-3">
-      <div class="mb-2 text-2xs font-medium text-muted-foreground uppercase">Variants</div>
+      <div class="mb-2 text-2xs font-medium text-muted-foreground uppercase">
+        <Text text={copy("agents.issues.copy_variants")} />
+      </div>
       <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
         {#each Object.entries(copyItem.variants) as [k, v] (k)}
           <dt class="font-mono text-muted-foreground">{k}</dt>
@@ -51,11 +55,15 @@
   <div class="flex flex-wrap items-center gap-2">
     {#if copyItem.status !== "approved"}
       <Button variant="default" size="sm" tabindex={-1} onclick={() => onApproveCopy(copyItem)}>
-        <Icon name="check" /> Approve <Kbd>a</Kbd>
+        <Icon name="check" />
+        <Text text={copy("agents.issues.copy_approve")} />
+        <Kbd>a</Kbd>
       </Button>
     {/if}
     <span class="text-muted-foreground">
-      Run <code class="font-mono">pnpm issue apply-copy</code> to write to catalog.toml
+      <Text text={copy("agents.issues.copy_apply_prefix")} />
+      <code class="font-mono">pnpm issue apply-copy</code>
+      <Text text={copy("agents.issues.copy_apply_suffix")} />
     </span>
   </div>
 </div>

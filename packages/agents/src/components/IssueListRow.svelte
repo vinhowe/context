@@ -1,9 +1,11 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
   import { issuesStore, type Issue } from "../lib/issues.svelte";
   import { Tooltip, cn } from "@context/ui";
   import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
+  import Text from "./Text.svelte";
 
   const {
     item,
@@ -51,7 +53,9 @@
     <span class="shrink-0 font-mono text-2xs text-muted-foreground">{item.id}</span>
     {#if item.app}<span class="truncate text-2xs text-muted-foreground">{item.app}</span>{/if}
     {#if warned}
-      <span class="shrink-0 text-3xs font-medium text-warning uppercase">warn</span>
+      <span class="shrink-0 text-3xs font-medium text-warning uppercase">
+        <Text text={copy("agents.issues.badge_warn")} />
+      </span>
     {/if}
     {#if verifyStatus && verifyStatus.state !== "unknown"}
       <Tooltip label={verifyStatusTitle(verifyStatus)} side="top" class="ml-auto">
@@ -68,8 +72,12 @@
   {#if hasMeta}
     <div class="flex w-full min-w-0 items-center gap-2 text-2xs text-muted-foreground">
       {#if item.claimedBy}<span class="truncate">{item.claimedBy.actor}</span>{/if}
-      {#if item.attachments.length > 0}<span>{item.attachments.length} img</span>{/if}
-      {#if (item.threads?.length ?? 0) > 0}<span>thread</span>{/if}
+      {#if item.attachments.length > 0}
+        <span><Text text={copy("agents.issues.meta_img", { count: item.attachments.length })} /></span>
+      {/if}
+      {#if (item.threads?.length ?? 0) > 0}
+        <span><Text text={copy("agents.issues.meta_thread")} /></span>
+      {/if}
     </div>
   {/if}
 </button>

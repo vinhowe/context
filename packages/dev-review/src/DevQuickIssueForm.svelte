@@ -2,6 +2,9 @@
   import { isVideoAssetExt } from "@context/issues/core";
   import { Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
+  import Copy from "./Copy.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import { devFeedback } from "./feedback.svelte";
   import { bakePendingShots, readImageFiles } from "./pending-shots.ts";
   import { quickDraft } from "./quick-draft.svelte.ts";
@@ -16,6 +19,8 @@
   let inputEl: HTMLInputElement | undefined = $state();
   let fileInputEl: HTMLInputElement | undefined = $state();
 
+  const copyStore = getCopyStore();
+  const quickPlaceholder = $derived(copyText(copyStore, "dev.quick_issue.placeholder").text);
   const activeShot = $derived(quickDraft.activeShot);
 
   onMount(() => {
@@ -125,7 +130,7 @@
   <input
     bind:this={inputEl}
     type="text"
-    placeholder="File an issue or idea (⌘Enter to add, paste images)"
+    placeholder={quickPlaceholder}
     class="h-7.5 w-full rounded-control border border-input bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
     bind:value={quickDraft.note}
     onpaste={(e) => void onPaste(e)}
@@ -180,7 +185,7 @@
       <Tooltip label="Drag a region on the page to attach a highlighted screenshot" side="top">
         <button type="button" class={DEV_BTN.sm} data-add-region-btn="true" onclick={addRegionShot}>
           <Icon name="scan" size={12} />
-          <span>Region</span>
+          <Copy id="dev.capture.region" />
         </button>
       </Tooltip>
     {:else}
@@ -195,7 +200,7 @@
       <Tooltip label="Record a short cropped video of an area" side="top">
         <button type="button" class={DEV_BTN.sm} onclick={addVideoShot}>
           <Icon name="video" size={12} />
-          <span>Video</span>
+          <Copy id="dev.capture.video" />
         </button>
       </Tooltip>
     {/if}
@@ -206,7 +211,7 @@
       class={DEV_BTN.smToggle(quickDraft.later)}
       onclick={() => (quickDraft.later = !quickDraft.later)}
     >
-      Later
+      <Copy id="dev.issue.later" />
     </button>
     <button type="submit" disabled={saving || !quickDraft.note.trim()} class={DEV_BTN.smPrimary}>
       {quickDraft.later ? "Park" : "Add"}

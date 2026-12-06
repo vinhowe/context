@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Tooltip, cn, type IconName } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
@@ -13,6 +14,7 @@
     type VerifyGroups,
   } from "../lib/verify-groups";
   import IssueListRow from "./IssueListRow.svelte";
+  import Text from "./Text.svelte";
 
   const {
     tab,
@@ -125,7 +127,9 @@
         <span class="w-full truncate text-foreground">{item.template ?? "(variants)"}</span>
       </button>
     {:else}
-      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">
+        <Text text={copy("agents.issues.no_copy_decisions")} />
+      </p>
     {/each}
   {:else if grouped && verifyGroups}
     <div data-verify-section="live">
@@ -134,7 +138,7 @@
         {@render verifyRows(verifyGroups.live)}
       {:else if verifyGroups.pending.length === 0}
         <p class="border-b px-(--issues-px) py-3 text-xs text-muted-foreground">
-          Nothing live to verify in this build.
+          <Text text={copy("agents.issues.nothing_live_verify")} />
         </p>
       {/if}
     </div>
@@ -228,7 +232,9 @@
     {#each issueRows as item (item.id)}
       <IssueListRow {item} {cursor} {active} onSelect={onSelectRow} {onOpen} />
     {:else}
-      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">
+        <Text text={copy("agents.issues.empty_tab", { tab: TAB_LABELS[tab].toLowerCase() })} />
+      </p>
     {/each}
   {/if}
 </div>

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { copy, plain } from "../lib/copy";
   import { ISSUE_APPS, issueAppSpec, type IssueAppId } from "../lib/issueApps";
   import { FloatingSurface, Icon, cn, watch } from "@context/ui";
   import AppIcon from "./AppIcon.svelte";
+  import Text from "./Text.svelte";
 
   const {
     value,
@@ -63,7 +65,7 @@
       </button>
       <button
         type="button"
-        aria-label="Clear app"
+        aria-label={plain(copy("agents.issues.app_clear_label"))}
         onclick={() => pick(null)}
         class="inline-flex h-full items-center border-l border-primary/25 px-1.5 text-muted-foreground transition-colors hover:bg-primary/15 hover:text-foreground"
       >
@@ -80,7 +82,7 @@
       class="inline-flex h-6 items-center gap-1 rounded-control border border-dashed bg-background px-2 text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
     >
       <Icon name="at-sign" class="size-3 shrink-0" />
-      <span>App</span>
+      <Text text={copy("agents.issues.app_button")} />
       <Icon name="chevron-down" class="size-3 shrink-0 opacity-70" />
     </button>
   {/if}
@@ -89,7 +91,7 @@
     <FloatingSurface
       kind="menu"
       role="listbox"
-      aria-label="Choose sub-service"
+      aria-label={plain(copy("agents.issues.app_choose_label"))}
       class="absolute bottom-full left-0 z-30 mb-1 min-w-44 text-xs"
     >
       {#each ISSUE_APPS as spec (spec.id)}

@@ -33,7 +33,8 @@ struct SectionOverlayView: View {
     let fontSize = CGFloat(max(10.0, 12.0 * sec.zoom))
     let minW = CGFloat(max(110.0, sec.header_width))
     let h = CGFloat(max(0.0, sec.header_height))
-    return TextField("Section", text: $draftTitle, selection: $titleSelection)
+    let placeholder = ReviewStore.entry(id: "toolbar.tool_section")?.template ?? "Section"
+    return TextField(placeholder, text: $draftTitle, selection: $titleSelection)
       .font(.system(size: fontSize, weight: .medium))
       .focused($isTitleFocused)
       .padding(.horizontal, 8)

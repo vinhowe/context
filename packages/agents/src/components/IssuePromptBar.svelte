@@ -5,6 +5,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import { Kbd, watch } from "@context/ui";
+  import { copy } from "../lib/copy";
   import { hasIssuePromptContent, type IssuePromptDraft } from "../lib/drafts";
   import type { IssueAppId } from "../lib/issueApps";
   import { promptChipAttachments } from "../lib/issueAttachments";
@@ -38,6 +39,7 @@
   import AttachmentCiteStrip from "./AttachmentCiteStrip.svelte";
   import IssuePromptEditor from "./IssuePromptEditor.svelte";
   import IssuePromptFooter from "./IssuePromptFooter.svelte";
+  import Text from "./Text.svelte";
 
   const {
     mode,
@@ -243,9 +245,16 @@
   <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
     <span class="font-medium text-foreground">{heading}</span>
     <span class="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-      {#if isCommitMode}<Kbd>@</Kbd> app{/if}
-      <Kbd>#</Kbd> issue <Kbd>![</Kbd> cite <Kbd>⌘V</Kbd> image <Kbd>⌘Enter</Kbd> submit
-      {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> + another{/if}
+      {#if isCommitMode}<Kbd>@</Kbd> <Text text={copy("agents.issues.hint_app")} />{/if}
+      <Kbd>#</Kbd>
+      <Text text={copy("agents.issues.hint_issue")} />
+      <Kbd>![</Kbd>
+      <Text text={copy("agents.issues.hint_cite")} />
+      <Kbd>⌘V</Kbd>
+      <Text text={copy("agents.issues.hint_image")} />
+      <Kbd>⌘Enter</Kbd>
+      <Text text={copy("agents.issues.hint_submit")} />
+      {#if mode.kind === "new"}<Kbd>⌘⇧Enter</Kbd> <Text text={copy("agents.issues.hint_another")} />{/if}
       <Kbd>Esc</Kbd>
       {dirty ? "leave" : "cancel"}
     </span>

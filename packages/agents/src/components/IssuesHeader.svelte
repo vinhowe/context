@@ -1,12 +1,14 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
   import { Button, Icon, Kbd, Tooltip, cn } from "@context/ui";
+  import { copy, plain } from "../lib/copy";
   import { ISSUE_APPS, type IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { ISSUE_TABS, issuesStore, type IssueTab } from "../lib/issues.svelte";
   import { groupVerifyIssues, verifyTabTooltip } from "../lib/verify-groups";
   import AppIcon from "./AppIcon.svelte";
   import MainTopbar from "./MainTopbar.svelte";
+  import Text from "./Text.svelte";
 
   const {
     tab,
@@ -70,7 +72,9 @@
   </div>
   <div data-no-drag class="flex shrink-0 items-center gap-2">
     <Button variant="outline" size="sm" tabindex={-1} onclick={onNew}>
-      <Icon name="plus" /> New <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
+      <Icon name="plus" />
+      <Text text={copy("agents.issues.new_button")} />
+      <Kbd class="hidden @[32rem]:inline-flex">n</Kbd>
     </Button>
   </div>
 </MainTopbar>
@@ -78,7 +82,7 @@
 {#if tab !== "copy"}
   <div
     role="toolbar"
-    aria-label="Filter by sub-service"
+    aria-label={plain(copy("agents.issues.filter_app_label"))}
     data-app-filter-bar="true"
     class="flex shrink-0 flex-wrap items-center gap-1 border-b bg-muted/20 py-1 pr-(--issues-px) pl-[calc(var(--issues-px)-0.5rem)]"
   >
@@ -98,7 +102,7 @@
           : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <span>All</span>
+      <Text text={copy("agents.issues.filter_all")} />
       <span class="text-2xs text-muted-foreground tabular-nums">{tabTotal}</span>
     </button>
     {#each ISSUE_APPS as spec (spec.id)}

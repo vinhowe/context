@@ -1,8 +1,13 @@
 <script lang="ts">
   import { Icon, Tooltip } from "@context/ui";
+  import Copy from "./Copy.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { getCopyStore } from "./copy-store.svelte";
   import { devFeedback } from "./feedback.svelte";
   import { formatVideoDuration, MAX_VIDEO_DURATION_MS } from "./video-recorder.ts";
 
+  const copyStore = getCopyStore();
+  const recordingLabel = $derived(copyText(copyStore, "dev.capture.recording_label").text);
   const rect = $derived(devFeedback.recordingRect);
   const elapsedLabel = $derived(formatVideoDuration(devFeedback.recordingElapsedMs));
   const maxLabel = formatVideoDuration(MAX_VIDEO_DURATION_MS);
@@ -36,7 +41,7 @@
     data-dev-overlay="true"
     data-dev-nonblocking="true"
     role="status"
-    aria-label="Recording area video"
+    aria-label={recordingLabel}
     class="fixed z-95 flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-popover/95 pr-1.5 pl-2.5 font-sans text-xs text-popover-foreground shadow-xl backdrop-blur-md"
     style="left: {hudPos.left}px; top: {hudPos.top}px;"
   >
@@ -51,7 +56,7 @@
         onclick={() => void devFeedback.stopAreaVideo()}
       >
         <Icon name="square" size={10} strokeWidth={2.4} />
-        <span>Stop</span>
+        <Copy id="dev.capture.stop" />
       </button>
     </Tooltip>
     <Tooltip label="Discard recording" shortcut="Esc" side="bottom">
@@ -60,7 +65,7 @@
         class="h-6 cursor-pointer rounded-full border border-border bg-transparent px-2 text-2xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         onclick={() => devFeedback.cancelCapture()}
       >
-        Cancel
+        <Copy id="dev.capture.cancel" />
       </button>
     </Tooltip>
   </div>

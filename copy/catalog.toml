@@ -1610,6 +1610,22 @@ one = "{count} more line"
 status = "draft"
 template = "In no thread"
 
+[entries."sidebar.embedded.canvas_label"]
+status = "draft"
+template = "Canvas"
+
+[entries."sidebar.embedded.canvas_load_error"]
+status = "draft"
+template = "Failed to load Canvas: {error}"
+
+[entries."sidebar.embedded.canvas_loading"]
+status = "draft"
+template = "Loading Canvas…"
+
+[entries."sidebar.embedded.outliner_label"]
+status = "draft"
+template = "Outliner"
+
 [entries."sidebar.entry.pin_none"]
 status = "draft"
 [entries."sidebar.entry.pin_none".variants]
@@ -2922,6 +2938,278 @@ template = "cancel"
 status = "draft"
 template = "Proof:"
 
+[entries."agents.switcher.clear_search"]
+status = "draft"
+template = "Clear search"
+
+[entries."agents.sidebar.close_label"]
+status = "draft"
+template = "Close sidebar"
+
+[entries."agents.lightbox.navigate"]
+status = "draft"
+template = "navigate"
+
+[entries."agents.lightbox.close"]
+status = "draft"
+template = "close"
+
+[entries."agents.lightbox.close_label"]
+status = "draft"
+template = "Close image preview"
+
+[entries."agents.lightbox.prev_label"]
+status = "draft"
+template = "Previous image"
+
+[entries."agents.lightbox.next_label"]
+status = "draft"
+template = "Next image"
+
+[entries."agents.issues.panel_label"]
+status = "draft"
+template = "Issues"
+
+[entries."agents.issues.new_button"]
+status = "draft"
+template = "New"
+
+[entries."agents.issues.filter_app_label"]
+status = "draft"
+template = "Filter by sub-service"
+
+[entries."agents.issues.filter_all"]
+status = "draft"
+template = "All"
+
+[entries."agents.issues.app_clear_label"]
+status = "draft"
+template = "Clear app"
+
+[entries."agents.issues.app_button"]
+status = "draft"
+template = "App"
+
+[entries."agents.issues.app_choose_label"]
+status = "draft"
+template = "Choose sub-service"
+
+[entries."agents.issues.cite"]
+status = "draft"
+template = "Cite"
+
+[entries."agents.issues.action_spawn"]
+status = "draft"
+template = "Spawn"
+
+[entries."agents.issues.action_close"]
+status = "draft"
+template = "Close"
+
+[entries."agents.issues.action_reject"]
+status = "draft"
+template = "Reject"
+
+[entries."agents.issues.action_promote"]
+status = "draft"
+template = "Promote"
+
+[entries."agents.issues.action_later"]
+status = "draft"
+template = "Later"
+
+[entries."agents.issues.action_blockers"]
+status = "draft"
+template = "Blockers"
+
+[entries."agents.issues.action_edit"]
+status = "draft"
+template = "Edit"
+
+[entries."agents.issues.action_note"]
+status = "draft"
+template = "Note"
+
+[entries."agents.issues.attachments_heading"]
+status = "draft"
+template = "Attachments ({count})"
+
+[entries."agents.issues.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.issues.copy_variants"]
+status = "draft"
+template = "Variants"
+
+[entries."agents.issues.copy_approve"]
+status = "draft"
+template = "Approve"
+
+[entries."agents.issues.copy_apply_prefix"]
+status = "draft"
+template = "Run"
+
+[entries."agents.issues.copy_apply_suffix"]
+status = "draft"
+template = "to write to catalog.toml"
+
+[entries."agents.issues.claimed_by"]
+status = "draft"
+template = "Claimed by"
+
+[entries."agents.issues.claimed_on"]
+status = "draft"
+template = "on"
+
+[entries."agents.issues.transcript"]
+status = "draft"
+template = "transcript"
+
+[entries."agents.issues.session"]
+status = "draft"
+template = "session"
+
+[entries."agents.issues.upstream_reopened"]
+status = "draft"
+template = "Upstream reopened"
+
+[entries."agents.issues.reopened"]
+status = "draft"
+template = "Reopened"
+
+[entries."agents.issues.linked_threads"]
+status = "draft"
+template = "Linked Threads"
+
+[entries."agents.issues.dependencies"]
+status = "draft"
+template = "Dependencies"
+
+[entries."agents.issues.blocked_by"]
+status = "draft"
+template = "blocked by"
+
+[entries."agents.issues.blocks"]
+status = "draft"
+template = "blocks"
+
+[entries."agents.issues.empty_press"]
+status = "draft"
+template = "Press"
+
+[entries."agents.issues.empty_hint"]
+status = "draft"
+template = "to create an issue, or switch tabs with"
+
+[entries."agents.issues.no_copy_decisions"]
+status = "draft"
+template = "No copy decisions yet."
+
+[entries."agents.issues.nothing_live_verify"]
+status = "draft"
+template = "Nothing live to verify in this build."
+
+[entries."agents.issues.empty_tab"]
+status = "draft"
+template = "Nothing in {tab}."
+
+[entries."agents.issues.badge_warn"]
+status = "draft"
+template = "warn"
+
+[entries."agents.issues.meta_img"]
+status = "draft"
+template = "{count} img"
+
+[entries."agents.issues.meta_thread"]
+status = "draft"
+template = "thread"
+
+[entries."agents.issues.notes_heading"]
+status = "draft"
+template = "Notes ({count})"
+
+[entries."agents.issues.hint_app"]
+status = "draft"
+template = "app"
+
+[entries."agents.issues.hint_issue"]
+status = "draft"
+template = "issue"
+
+[entries."agents.issues.hint_cite"]
+status = "draft"
+template = "cite"
+
+[entries."agents.issues.hint_image"]
+status = "draft"
+template = "image"
+
+[entries."agents.issues.hint_submit"]
+status = "draft"
+template = "submit"
+
+[entries."agents.issues.hint_another"]
+status = "draft"
+template = "+ another"
+
+[entries."agents.issues.create_more"]
+status = "draft"
+template = "Create more"
+
+[entries."agents.issues.park_for_later"]
+status = "draft"
+template = "Park for later"
+
+[entries."agents.issues.blocked_by_prefix"]
+status = "draft"
+template = "Blocked by"
+
+[entries."agents.issues.add_shot"]
+status = "draft"
+template = "Add shot"
+
+[entries."agents.issues.shot"]
+status = "draft"
+template = "Shot"
+
+[entries."agents.issues.verified_by"]
+status = "draft"
+template = "Verified by"
+
+[entries."agents.issues.verify_round"]
+status = "draft"
+template = "round {count}"
+
+[entries."agents.issues.earlier_attempts"]
+status = "draft"
+template = "Earlier attempts:"
+
+[entries."agents.issues.filed_on"]
+status = "draft"
+template = "filed on {sha}"
+
+[entries."agents.issues.ctx_loc"]
+status = "draft"
+template = "loc: {value}"
+
+[entries."agents.issues.ctx_copy"]
+status = "draft"
+template = "copy: {value}"
+
+[entries."agents.issues.ctx_selector"]
+status = "draft"
+template = "selector: {value}"
+
+[entries."agents.issues.ctx_text"]
+status = "draft"
+template = "text: {value}"
+
+[entries."agents.issues.ctx_url"]
+status = "draft"
+template = "url: {value}"
+
 # === Track 2: Multi-Board ===
 
 [entries."boards.switcher_button"]
@@ -3465,6 +3753,158 @@ template = "Enter a URL..."
 [entries."live_frame.empty_hint"]
 status = "draft"
 template = "Enter a URL above and press Enter."
+
+[entries."live_frame.url_label"]
+status = "draft"
+template = "Live App Frame URL"
+
+[entries."live_frame.viewport_preset_label"]
+status = "draft"
+template = "Viewport preset"
+
+[entries."live_frame.reload_label"]
+status = "draft"
+template = "Reload live frame"
+
+[entries."live_frame.lint_button"]
+status = "draft"
+template = "Lint"
+
+[entries."live_frame.done_button"]
+status = "draft"
+template = "Done"
+
+[entries."live_frame.lint_inspecting"]
+status = "draft"
+template = "Inspecting live DOM..."
+
+[entries."live_frame.lint_close"]
+status = "draft"
+template = "Close"
+
+[entries."live_frame.surface_label"]
+status = "draft"
+template = "Interactive live app frame"
+
+[entries."agent.turn_dismiss_label"]
+status = "draft"
+template = "Dismiss agent update banner"
+
+[entries."boards.switcher_dialog_label"]
+status = "draft"
+template = "Board Switcher"
+
+[entries."boards.folder_select_label"]
+status = "draft"
+template = "Folder"
+
+[entries."canvas.application_label"]
+status = "draft"
+template = "Infinite canvas"
+
+[entries."palette.dialog_label"]
+status = "draft"
+template = "Command Palette"
+
+[entries."share.close_dialog"]
+status = "draft"
+template = "Close share dialog"
+
+[entries."tool.size_px"]
+status = "draft"
+template = "{value} px"
+
+[entries."selection.thinner_stroke"]
+status = "draft"
+template = "Thinner stroke"
+
+[entries."selection.thicker_stroke"]
+status = "draft"
+template = "Thicker stroke"
+
+[entries."selection.thinner_connector"]
+status = "draft"
+template = "Thinner connector"
+
+[entries."selection.thicker_connector"]
+status = "draft"
+template = "Thicker connector"
+
+[entries."selection.caps_none"]
+status = "draft"
+template = "No arrows"
+
+[entries."selection.caps_end"]
+status = "draft"
+template = "End arrow"
+
+[entries."selection.caps_both"]
+status = "draft"
+template = "Both arrows"
+
+[entries."connector.edit_label_action"]
+status = "draft"
+template = "Edit connector label"
+
+[entries."text_align.left"]
+status = "draft"
+template = "Align left"
+
+[entries."text_align.center"]
+status = "draft"
+template = "Align center"
+
+[entries."text_align.right"]
+status = "draft"
+template = "Align right"
+
+[entries."text_sizing.group_label"]
+status = "draft"
+template = "Text sizing"
+
+[entries."text_size.smaller"]
+status = "draft"
+template = "Smaller text"
+
+[entries."text_size.larger"]
+status = "draft"
+template = "Larger text"
+
+[entries."perf.reset_graph_label"]
+status = "draft"
+template = "Reset frame-time spike graph"
+
+[entries."perf.inspect_hitches_label"]
+status = "draft"
+template = "Inspect frame hitch breakdown"
+
+[entries."perf.hide_graph_label"]
+status = "draft"
+template = "Hide FPS graph"
+
+[entries."perf.show_graph_label"]
+status = "draft"
+template = "Show FPS graph"
+
+[entries."perf.clear"]
+status = "draft"
+template = "Clear"
+
+[entries."perf.no_hitches"]
+status = "draft"
+template = "No hitches over budget in current window."
+
+[entries."perf.hitch_ms"]
+status = "draft"
+template = "{ms}ms"
+
+[entries."perf.gpu_phase"]
+status = "draft"
+template = "GPU: {phase}"
+
+[entries."perf.loaf_script"]
+status = "draft"
+template = "LoAF: {script}"
 
 [entries."browser.header.copied"]
 status = "draft"
@@ -4026,3 +4466,235 @@ template = "Pin Issue"
 [entries."dev.copy_review.close"]
 status = "draft"
 template = "Close"
+
+[entries."dev.copy_review.provenance_heading"]
+status = "draft"
+template = "Copy Provenance"
+
+[entries."dev.capture.mode_label"]
+status = "draft"
+template = "Issue capture mode"
+
+[entries."dev.capture.type_label"]
+status = "draft"
+template = "Capture type"
+
+[entries."dev.capture.screenshot"]
+status = "draft"
+template = "Screenshot"
+
+[entries."dev.capture.video"]
+status = "draft"
+template = "Video"
+
+[entries."dev.capture.region"]
+status = "draft"
+template = "Region"
+
+[entries."dev.capture.stop"]
+status = "draft"
+template = "Stop"
+
+[entries."dev.capture.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."dev.capture.dismiss_error"]
+status = "draft"
+template = "Dismiss capture error"
+
+[entries."dev.capture.recording_label"]
+status = "draft"
+template = "Recording area video"
+
+[entries."dev.drawer.issues_count"]
+status = "draft"
+template = "Issues ({count})"
+
+[entries."dev.drawer.close_label"]
+status = "draft"
+template = "Close issues drawer"
+
+[entries."dev.drawer.empty_hint"]
+status = "draft"
+template = "Toggle Inspect ({shortcut}) to pin an element, or type above."
+
+[entries."dev.drawer.attached_count"]
+status = "draft"
+template = "[{count} attached]"
+
+[entries."dev.drawer.dismiss_issue"]
+status = "draft"
+template = "Dismiss issue"
+
+[entries."dev.inspector.dialog_label"]
+status = "draft"
+template = "Dev element review and feedback"
+
+[entries."dev.inspector.copy_meta"]
+status = "draft"
+template = "copy:{id} ({status})"
+
+[entries."dev.inspector.close_label"]
+status = "draft"
+template = "Close inspector"
+
+[entries."dev.inspector.feedback_heading"]
+status = "draft"
+template = "Agent Feedback"
+
+[entries."dev.inspector.note_placeholder"]
+status = "draft"
+template = "Describe change or bug (⌘Enter to add, paste images)"
+
+[entries."dev.pill.inspecting"]
+status = "draft"
+template = "Inspecting"
+
+[entries."dev.quick_issue.placeholder"]
+status = "draft"
+template = "File an issue or idea (⌘Enter to add, paste images)"
+
+[entries."dev.issue.later"]
+status = "draft"
+template = "Later"
+
+[entries."dev.shot.add_shot"]
+status = "draft"
+template = "Add shot"
+
+[entries."dev.shot.shot"]
+status = "draft"
+template = "Shot"
+
+[entries."dev.shot.chip_label"]
+status = "draft"
+template = "Shot {index} ({ext})"
+
+[entries."dev.shot.canvas_label"]
+status = "draft"
+template = "Drag on screenshot to highlight a region"
+
+[entries."dev.shot.highlight"]
+status = "draft"
+template = "Highlight"
+
+[entries."dev.shot.clear"]
+status = "draft"
+template = "Clear"
+
+[entries."dev.shot.drag_hint"]
+status = "draft"
+template = "Drag on image to highlight"
+
+[entries."dev.shot.retake"]
+status = "draft"
+template = "Retake"
+
+[entries."dev.shot.expand"]
+status = "draft"
+template = "Expand"
+
+[entries."dev.shot.remove_label"]
+status = "draft"
+template = "Remove screenshot"
+
+[entries."dev.shot.lightbox_hint_one"]
+status = "draft"
+template = "Drag to highlight a subset ({count} box)"
+
+[entries."dev.shot.lightbox_hint_other"]
+status = "draft"
+template = "Drag to highlight a subset ({count} boxes)"
+
+[entries."dev.shot.done_enter"]
+status = "draft"
+template = "Done (Enter)"
+
+[entries."dev.shot.paste_more"]
+status = "draft"
+template = "Paste or add more"
+
+[entries."dev.shot.strip_label"]
+status = "draft"
+template = "Attached screenshots and clips"
+
+[entries."dev.shot.add"]
+status = "draft"
+template = "Add"
+
+[entries."dev.shot.remove_video_label"]
+status = "draft"
+template = "Remove video"
+
+[entries."dev.shot.video_preview_title"]
+status = "draft"
+template = "Area video preview ({size})"
+
+[entries."dev.shot.done_esc"]
+status = "draft"
+template = "Done (Esc)"
+
+[entries."canvas.a11y_activate_widget"]
+status = "draft"
+template = "Activate Widget"
+
+[entries."canvas.a11y_edit_card"]
+status = "draft"
+template = "Edit Card"
+
+[entries."dev.capture.area_video"]
+status = "draft"
+template = "Area video"
+
+[entries."dev.capture.picker_capture"]
+status = "draft"
+template = "Capture"
+
+[entries."dev.capture.picker_mode"]
+status = "draft"
+template = "Mode"
+
+[entries."dev.shot.paste"]
+status = "draft"
+template = "Paste"
+
+[entries."dev.shot.photo"]
+status = "draft"
+template = "Photo"
+
+[entries."dev.shot.send_shot"]
+status = "draft"
+template = "Send Shot"
+
+[entries."dev.review.describe_placeholder"]
+status = "draft"
+template = "Describe a bug or future idea..."
+
+[entries."dev.review.shortcut_file"]
+status = "draft"
+template = "⌘↵ File"
+
+[entries."dev.review.shortcut_file_another"]
+status = "draft"
+template = "⌘⇧↵ File and create another"
+
+[entries."dev.review.section_heading"]
+status = "draft"
+template = "New Issue or Idea"
+
+[entries."dev.review.hub_url_placeholder"]
+status = "draft"
+template = "https://hub.tailnet.ts.net:9430"
+
+[entries."dev.review.status"]
+status = "draft"
+template = "Status"
+
+[entries."dev.review.last_synced"]
+status = "draft"
+template = "Last synced"
+
+[entries."dev.review.sync_now"]
+status = "draft"
+template = "Sync Now"

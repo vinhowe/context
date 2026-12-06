@@ -3,10 +3,12 @@
   import { isVideoAssetExt, type IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import { formatAttachmentCitation } from "../lib/issueAttachments";
   import { issuesStore } from "../lib/issues.svelte";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueAttachmentCard from "./IssueAttachmentCard.svelte";
+  import Text from "./Text.svelte";
 
   const {
     issueId,
@@ -64,7 +66,7 @@
 {#if attachments.length > 0}
   <section class="flex flex-col gap-2">
     <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
-      Attachments ({attachments.length})
+      <Text text={copy("agents.issues.attachments_heading", { count: attachments.length })} />
     </h3>
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {#each attachments as att (`${att.sha}.${att.ext}`)}
@@ -92,7 +94,7 @@
               >
                 {#if copiedName === name}
                   <Icon name="check" class="size-3 text-success" />
-                  <span>Copied</span>
+                  <Text text={copy("agents.issues.copied")} />
                 {:else}
                   <Icon name="link" class="size-3 text-muted-foreground" />
                   <span>{onCite ? "Cite" : "Copy link"}</span>

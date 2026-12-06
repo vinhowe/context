@@ -22,6 +22,7 @@
 
   const copyStore = getCopyStore();
   const placeholderCopy = $derived(copyText(copyStore, isGuest ? "palette.placeholder" : "search.placeholder"));
+  const dialogLabel = $derived(copyText(copyStore, "palette.dialog_label").text);
 
   let query = $state("");
   let searchHits = $state<BoardSearchHit[]>([]);
@@ -128,7 +129,7 @@
 {#if open}
   <dialog
     bind:this={dialogEl}
-    aria-label="Command Palette"
+    aria-label={dialogLabel}
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(3.5rem,12dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}

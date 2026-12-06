@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText, getCopyStore } from "@context/dev-review";
   import type { OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
@@ -22,6 +23,13 @@
 
   const SWATCH_TOL = { l: 0.04, c: 0.04, h: 8 };
   const capPreset = $derived(p.connectorStyle ? connectorCapPreset(p.connectorStyle) : null);
+  const copyStore = getCopyStore();
+  const thinnerConnectorLabel = $derived(copyText(copyStore, "selection.thinner_connector").text);
+  const thickerConnectorLabel = $derived(copyText(copyStore, "selection.thicker_connector").text);
+  const capsNoneLabel = $derived(copyText(copyStore, "selection.caps_none").text);
+  const capsEndLabel = $derived(copyText(copyStore, "selection.caps_end").text);
+  const capsBothLabel = $derived(copyText(copyStore, "selection.caps_both").text);
+  const editConnectorLabel = $derived(copyText(copyStore, "connector.edit_label_action").text);
 </script>
 
 {#if p.sectionStyle}
@@ -56,8 +64,13 @@
       />
     {/each}
   </div>
-  <CanvasTooltip label="Thinner connector" side="top">
-    <Button variant="ghost" aria-label="Thinner connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(-1)}>
+  <CanvasTooltip label={thinnerConnectorLabel} side="top">
+    <Button
+      variant="ghost"
+      aria-label={thinnerConnectorLabel}
+      class="px-1.5"
+      onclick={() => p.onAdjustConnectorWidth(-1)}
+    >
       <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
@@ -68,53 +81,58 @@
   >
     <span>{formatMixedNumber(p.connectorStyle.width)}</span>
   </span>
-  <CanvasTooltip label="Thicker connector" side="top">
-    <Button variant="ghost" aria-label="Thicker connector" class="px-1.5" onclick={() => p.onAdjustConnectorWidth(1)}>
+  <CanvasTooltip label={thickerConnectorLabel} side="top">
+    <Button
+      variant="ghost"
+      aria-label={thickerConnectorLabel}
+      class="px-1.5"
+      onclick={() => p.onAdjustConnectorWidth(1)}
+    >
       <Icon name="plus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
   <Separator />
-  <CanvasTooltip label="No arrows" side="top">
+  <CanvasTooltip label={capsNoneLabel} side="top">
     <Button
       data-connector-caps="none"
       variant={capPreset === "none" ? "default" : "ghost"}
       aria-pressed={capPreset === "none"}
-      aria-label="No arrows"
+      aria-label={capsNoneLabel}
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("none", "none")}
     >
       <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
-  <CanvasTooltip label="End arrow" side="top">
+  <CanvasTooltip label={capsEndLabel} side="top">
     <Button
       data-connector-caps="end"
       variant={capPreset === "end" ? "default" : "ghost"}
       aria-pressed={capPreset === "end"}
-      aria-label="End arrow"
+      aria-label={capsEndLabel}
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("none", "arrow")}
     >
       <Icon name="arrow-right" class="size-3.5" />
     </Button>
   </CanvasTooltip>
-  <CanvasTooltip label="Both arrows" side="top">
+  <CanvasTooltip label={capsBothLabel} side="top">
     <Button
       data-connector-caps="both"
       variant={capPreset === "both" ? "default" : "ghost"}
       aria-pressed={capPreset === "both"}
-      aria-label="Both arrows"
+      aria-label={capsBothLabel}
       class="px-1.5"
       onclick={() => p.onSetConnectorCaps("arrow", "arrow")}
     >
       <Icon name="move-h" class="size-3.5" />
     </Button>
   </CanvasTooltip>
-  <CanvasTooltip label="Edit connector label" side="top">
+  <CanvasTooltip label={editConnectorLabel} side="top">
     <Button
       variant="ghost"
       data-connector-edit-label
-      aria-label="Edit connector label"
+      aria-label={editConnectorLabel}
       class="px-1.5"
       onclick={p.onEditConnectorLabel}
     >

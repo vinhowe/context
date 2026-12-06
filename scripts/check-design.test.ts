@@ -290,25 +290,6 @@ void describe("design/copy-and-taste", () => {
 });
 
 void describe("ratchetDesign", () => {
-  void it("excuses unchanged baseline violations and reports only new or increased occurrences", () => {
-    const oldProblem = {
-      file: "a.svelte",
-      line: 10,
-      rule: "design/no-hardcoded-copy" as const,
-      subject: "div:Save",
-      message: "old",
-    };
-    const newProblem = {
-      file: "a.svelte",
-      line: 25,
-      rule: "design/no-hardcoded-copy" as const,
-      subject: "div:Save",
-      message: "second occurrence",
-    };
-    assert.deepEqual(ratchetDesign([oldProblem], [{ ...oldProblem, line: 12 }]), []);
-    assert.deepEqual(ratchetDesign([oldProblem], [oldProblem, newProblem]), [newProblem]);
-  });
-
   void it("never excuses ALWAYS_CLEAN_DESIGN_RULES even when present in the baseline", () => {
     const expectedAlwaysClean = [
       "design/no-centered-dot",
@@ -318,8 +299,12 @@ void describe("ratchetDesign", () => {
       "design/svelte-ignore-reason",
       "design/no-important",
       "design/no-raw-values",
+      "design/known-tokens",
       "design/no-native-title-tooltip",
+      "design/no-unicode-ui-symbols",
+      "design/no-unscoped-has",
       "design/layout-only-class",
+      "design/no-hardcoded-copy",
       "web/no-legacy-css-prefixes",
       "web/no-non-passive-scroll-touch",
       "web/no-clickable-div",
@@ -333,7 +318,5 @@ void describe("ratchetDesign", () => {
       const problem = { file: "a.svelte", line: 10, rule, subject: "x", message: "violation" };
       assert.deepEqual(ratchetDesign([problem], [problem]), [problem]);
     }
-
-    assert.ok(!ALWAYS_CLEAN_DESIGN_RULES.has("design/no-hardcoded-copy"));
   });
 });

@@ -4,7 +4,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
-  import { copy } from "../lib/copy";
+  import { copy, plain } from "../lib/copy";
   import { machineNote } from "../lib/formItems";
   import { layout } from "../lib/layout.svelte";
   import { connectionPhase, machines } from "../lib/machines";
@@ -203,7 +203,7 @@
     <button
       type="button"
       tabindex={-1}
-      aria-label="Close sidebar"
+      aria-label={plain(copy("agents.sidebar.close_label"))}
       data-sidebar-backdrop
       class="absolute inset-0 z-40 bg-background/60 backdrop-blur-[1px]"
       onclick={() => layout.closeDrawer()}

@@ -48,6 +48,9 @@
     copyText(copyStore, "status.sync", { variant: syncStatus, params: { pending: syncPending } }),
   );
   const connectAgentLabel = $derived(copyText(copyStore, "guest_mcp.button"));
+  const paletteLabel = $derived(copyText(copyStore, "palette.dialog_label").text);
+  const undoLabel = $derived(copyText(copyStore, "toolbar.undo").text);
+  const redoLabel = $derived(copyText(copyStore, "toolbar.redo").text);
 
   const syncDotClass = $derived(
     syncStatus === "online"
@@ -105,8 +108,8 @@
         </span>
       </CanvasTooltip>
 
-      <CanvasTooltip label="Command Palette" shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
-        <Button size="icon" variant="ghost" aria-label="Command Palette" onclick={onOpenPalette}>
+      <CanvasTooltip label={paletteLabel} shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
+        <Button size="icon" variant="ghost" aria-label={paletteLabel} onclick={onOpenPalette}>
           <Icon name="search" class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -127,20 +130,20 @@
           <Copy id="toolbar.view_only" />
         </span>
       {:else}
-        <CanvasTooltip label="Undo" shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-          <Button size="icon" variant="ghost" disabled={!canUndo} aria-label="Undo" onclick={onUndo}>
+        <CanvasTooltip label={undoLabel} shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
+          <Button size="icon" variant="ghost" disabled={!canUndo} aria-label={undoLabel} onclick={onUndo}>
             <Icon name="undo" class="size-3.5" />
           </Button>
         </CanvasTooltip>
 
         <CanvasTooltip
-          label="Redo"
+          label={redoLabel}
           shortcut={isApple ? "⇧⌘Z" : "Ctrl+Shift+Z"}
           side="bottom"
           align={isGuest ? "end" : "center"}
           disabled={!canRedo}
         >
-          <Button size="icon" variant="ghost" disabled={!canRedo} aria-label="Redo" onclick={onRedo}>
+          <Button size="icon" variant="ghost" disabled={!canRedo} aria-label={redoLabel} onclick={onRedo}>
             <Icon name="redo" class="size-3.5" />
           </Button>
         </CanvasTooltip>

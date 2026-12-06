@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
+  import Copy from "./Copy.svelte";
   import CopyProvenanceSection from "./CopyProvenanceSection.svelte";
-  import type { CopyReviewAdapter } from "./copy-store.svelte";
+  import { copyText } from "./copy-ref.ts";
+  import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import { computePopoverPosition, paddedCaptureRect, type InspectedTarget } from "./inspect";
   import PopoverShotChips from "./PopoverShotChips.svelte";
@@ -23,6 +25,10 @@
   }
 
   const { target, copy }: Props = $props();
+  const copyStore = getCopyStore();
+  const dialogLabel = $derived(copyText(copyStore, "dev.inspector.dialog_label").text);
+  const closeLabel = $derived(copyText(copyStore, "dev.inspector.close_label").text);
+  const notePlaceholder = $derived(copyText(copyStore, "dev.inspector.note_placeholder").text);
 
   const copyEntry = $derived(copy && target.copyId ? copy.entry(target.copyId) : undefined);
 
@@ -85,7 +91,7 @@
   open
   data-dev-overlay="true"
   tabindex="-1"
-  aria-label="Dev element review and feedback"
+  aria-label={dialogLabel}
   class="fixed z-95 m-0 flex w-[min(360px,calc(100vw-16px))] flex-col gap-2.5 rounded-popover border border-border bg-popover/95 p-3 font-sans text-popover-foreground shadow-xl backdrop-blur-md"
   style="left: {popoverPos.x}px; top: {popoverPos.y}px;"
   onkeydown={onKeydown}
@@ -94,12 +100,14 @@
     <div class="min-w-0">
       <div class="truncate font-mono text-2xs text-foreground">{target.svelteLoc ?? target.selector}</div>
       {#if target.copyId}
-        <div class="mt-0.5 font-mono text-3xs text-warning">copy:{target.copyId} ({copyEntry?.status ?? "draft"})</div>
+        <div class="mt-0.5 font-mono text-3xs text-warning">
+          <Copy id="dev.inspector.copy_meta" params={{ id: target.copyId, status: copyEntry?.status ?? "draft" }} />
+        </div>
       {/if}
     </div>
     <button
       type="button"
-      aria-label="Close inspector"
+      aria-label={closeLabel}
       class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       onclick={() => devFeedback.selectTarget(null)}
     >
@@ -113,7 +121,7 @@
 
   <div class="h-px bg-border"></div>
   <div class="flex flex-col gap-2">
-    <div class="text-2xs font-medium text-muted-foreground">Agent Feedback</div>
+    <div class="text-2xs font-medium text-muted-foreground"><Copy id="dev.inspector.feedback_heading" /></div>
     <div class="flex flex-wrap gap-1">
       {#each INTENTS as item (item.id)}
         <button type="button" class={DEV_BTN.mdToggle(intent === item.id)} onclick={() => (intent = item.id)}>
@@ -124,7 +132,7 @@
     <textarea
       bind:this={noteEl}
       rows="2"
-      placeholder="Describe change or bug (⌘Enter to add, paste images)"
+      placeholder={notePlaceholder}
       class="w-full resize-y rounded-control border border-input bg-background px-2.5 py-2 font-sans text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
@@ -134,14 +142,14 @@
         <button type="button" class={DEV_BTN.md} onclick={() => void captureElementShot()}>
           {#if shots.count > 0}
             <Icon name="plus" size={12} strokeWidth={2.2} />
-            <span>Add shot</span>
+            <Copy id="dev.shot.add_shot" />
           {:else}
-            <span>Shot</span>
+            <Copy id="dev.shot.shot" />
           {/if}
         </button>
       {/if}
       <button type="button" aria-pressed={later} class={DEV_BTN.mdToggle(later)} onclick={() => (later = !later)}>
-        Later
+        <Copy id="dev.issue.later" />
       </button>
       <button type="button" disabled={saving} class={DEV_BTN.mdPrimary} onclick={() => void submitFeedback()}>
         {later ? "Park later" : "Add issue"}

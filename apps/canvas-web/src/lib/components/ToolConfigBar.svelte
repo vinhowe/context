@@ -69,7 +69,9 @@
       >
         <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.pen_size" /></span>
-          <span class="tabular-nums text-muted-foreground">{val.toFixed(1)} px</span>
+          <span class="tabular-nums text-muted-foreground">
+            <Copy id="tool.size_px" params={{ value: val.toFixed(1) }} />
+          </span>
         </div>
         <input
           type="range"
@@ -134,7 +136,9 @@
       >
         <div class="flex items-baseline justify-between text-xs">
           <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
-          <span class="tabular-nums text-muted-foreground">{Math.round(val)} px</span>
+          <span class="tabular-nums text-muted-foreground">
+            <Copy id="tool.size_px" params={{ value: Math.round(val) }} />
+          </span>
         </div>
         <input
           type="range"
