@@ -2,6 +2,8 @@ mod blobs;
 mod boards;
 mod folders;
 mod ops;
+#[cfg(test)]
+mod perf_bench_tests;
 mod schema;
 mod search;
 mod shares;
