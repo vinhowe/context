@@ -9,12 +9,12 @@ import {
   snapToCardFillPreset,
   srgbToOklch,
 } from "./colors.ts";
+import { buildConnectorNode } from "./connectors.ts";
 import { encodeInkPolyline, vectorPathsToInkPolylines } from "./svg-path.ts";
 import { convertRichTextToMarkdown } from "./text.ts";
 import type {
   CanvasNodeJson,
   ConvertedBoard,
-  FigJamConnectorEndpoint,
   FigJamDump,
   FigJamNode,
   FigJamPaint,
@@ -44,10 +44,6 @@ function toCardShape(shapeType?: string): "rect" | "ellipse" | "diamond" {
   return "rect";
 }
 
-function toCap(cap?: string): "none" | "arrow" {
-  return cap && cap !== "NONE" ? "arrow" : "none";
-}
-
 function extractCropRect(paint: FigJamPaint): { x: number; y: number; width: number; height: number } | undefined {
   if (paint.scaleMode !== "CROP" || !paint.imageTransform) return undefined;
   const [r0, r1] = paint.imageTransform;
@@ -66,35 +62,9 @@ function extractCropRect(paint: FigJamPaint): { x: number; y: number; width: num
   return x < 1e-3 && y < 1e-3 && width > 0.998 && height > 0.998 ? undefined : { x, y, width, height };
 }
 
-function mapMagnet(magnet?: string | null): { x: number; y: number; mode: "auto" | "fixed" } {
-  const table: Record<string, { x: number; y: number; mode: "fixed" }> = {
-    TOP: { x: 0.5, y: 0, mode: "fixed" },
-    BOTTOM: { x: 0.5, y: 1, mode: "fixed" },
-    LEFT: { x: 0, y: 0.5, mode: "fixed" },
-    RIGHT: { x: 1, y: 0.5, mode: "fixed" },
-  };
-  return (magnet ? table[magnet] : undefined) ?? { x: 0.5, y: 0.5, mode: "auto" };
-}
-
-function mapConnectorEndpoint(
-  ep: FigJamConnectorEndpoint | null | undefined,
-  fallbackPos: { x: number; y: number },
-  validNodeIds: Set<string>,
-  originOffset: { x: number; y: number },
-): Record<string, unknown> {
-  if (ep?.endpointNodeId) {
-    const mappedId = toCanvasId(ep.endpointNodeId);
-    if (validNodeIds.has(mappedId)) {
-      const m = mapMagnet(ep.magnet);
-      return { kind: "bound", node_id: mappedId, anchor: { x: m.x, y: m.y }, mode: m.mode };
-    }
-  }
-  const pos = ep?.position ? { x: ep.position.x - originOffset.x, y: ep.position.y - originOffset.y } : fallbackPos;
-  return { kind: "free", pos };
-}
-
 interface ConvertContext {
   originOffset: { x: number; y: number };
+  rawNodesById: Map<string, FigJamNode>;
   blobs: Map<string, UploadedBlob>;
   favicons: Map<string, UploadedBlob>;
   referencedParents: Set<string>;
@@ -338,38 +308,12 @@ function convertNonConnectorNode(n: FigJamNode, ctx: ConvertContext): void {
 
 function convertConnectorNode(n: FigJamNode, validIds: Set<string>, ctx: ConvertContext): void {
   const parent = n.parentId && ctx.validParentIds.has(toCanvasId(n.parentId)) ? toCanvasId(n.parentId) : null;
-  const x = n.x - ctx.originOffset.x;
-  const y = n.y - ctx.originOffset.y;
-  const start = mapConnectorEndpoint(n.connectorStart, { x, y }, validIds, ctx.originOffset);
-  const end = mapConnectorEndpoint(
-    n.connectorEnd,
-    { x: x + Math.max(20, n.width), y: y + Math.max(20, n.height) },
-    validIds,
-    ctx.originOffset,
+  const { node, routing } = buildConnectorNode(
+    n,
+    { parent, zOrder: makeZOrder(ctx.zSeq++) },
+    { originOffset: ctx.originOffset, rawNodesById: ctx.rawNodesById, validIds, toCanvasId },
   );
-  const solid = firstVisibleSolid(n.strokes);
-  const routing = n.connectorLineType === "STRAIGHT" ? "straight" : "elbow";
-  const trimmedLabel = n.characters?.trim() ?? "";
-  const label = trimmedLabel.length > 0 ? trimmedLabel : undefined;
-
-  ctx.nodes.push({
-    id: toCanvasId(n.id),
-    parent,
-    bounds: { x, y, width: Math.max(4, n.width), height: Math.max(4, n.height) },
-    rotation_rad: 0,
-    z_order: makeZOrder(ctx.zSeq++),
-    kind: {
-      type: "connector",
-      start,
-      end,
-      color: solid ? adaptInkColor(solid.color, 1) : DEFAULT_INK_COLOR,
-      width: Math.max(1, Math.min(12, n.strokeWeight ?? 2.5)),
-      start_cap: toCap(n.connectorStartStrokeCap),
-      end_cap: toCap(n.connectorEndStrokeCap),
-      routing,
-      ...(label ? { label } : {}),
-    },
-  });
+  ctx.nodes.push(node);
   bumpStat(ctx.stats, `connector_${routing}`);
 }
 
@@ -400,6 +344,7 @@ export function convertFigJamDump(
   }
   const ctx: ConvertContext = {
     originOffset: computeOriginOffset(dump.nodes),
+    rawNodesById: new Map(dump.nodes.map((n) => [n.id, n])),
     blobs,
     favicons,
     referencedParents,

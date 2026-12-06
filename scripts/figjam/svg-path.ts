@@ -33,7 +33,7 @@ function flattenCubic(pts: [Point2D, Point2D, Point2D, Point2D], out: Point2D[],
   const chord = Math.hypot(p3.x - p0.x, p3.y - p0.y);
   const ctrl =
     Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y) + Math.hypot(p3.x - p2.x, p3.y - p2.y);
-  if (depth >= 4 || ctrl - chord < 0.75) {
+  if (depth >= 5 || ctrl - chord < 0.2) {
     out.push(p3);
     return;
   }
@@ -146,7 +146,7 @@ function parseSvgPathToPolylines(data: string): Point2D[][] {
 }
 
 /** Gently deduplicate tiny sub-pixel jitters while preserving crisp stroke silhouette. */
-function simplifyPolyline(pts: Point2D[], minStep = 0.6): Point2D[] {
+function simplifyPolyline(pts: Point2D[], minStep = 0.35): Point2D[] {
   const first = pts[0];
   const last = pts[pts.length - 1];
   if (!first || !last || pts.length <= 2) return pts;
@@ -157,6 +157,46 @@ function simplifyPolyline(pts: Point2D[], minStep = 0.6): Point2D[] {
     if (prev && cur && Math.hypot(cur.x - prev.x, cur.y - prev.y) >= minStep) {
       out.push(cur);
     }
+  }
+  out.push(last);
+  return out;
+}
+
+function pushCornerPoint(prev: Point2D, cur: Point2D, next: Point2D, out: Point2D[]): void {
+  const ux = cur.x - prev.x;
+  const uy = cur.y - prev.y;
+  const vx = next.x - cur.x;
+  const vy = next.y - cur.y;
+  const lu = Math.hypot(ux, uy);
+  const lv = Math.hypot(vx, vy);
+  const cosTurn = lu > 1e-4 && lv > 1e-4 ? (ux * vx + uy * vy) / (lu * lv) : 1;
+  if (cosTurn >= 0.42) {
+    out.push(cur);
+    return;
+  }
+  if (lu > 3) {
+    const d = Math.min(1.5, lu * 0.25);
+    out.push({ x: cur.x - (ux / lu) * d, y: cur.y - (uy / lu) * d });
+  }
+  out.push(cur);
+  if (lv > 3) {
+    const d = Math.min(1.5, lv * 0.25);
+    out.push({ x: cur.x + (vx / lv) * d, y: cur.y + (vy / lv) * d });
+  }
+}
+
+/** Add tight guard points near sharp polyline corners so quadratic midpoint splines don't shave peaks. */
+function preserveSharpCorners(pts: Point2D[]): Point2D[] {
+  if (pts.length <= 2) return pts;
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  if (!first || !last) return pts;
+  const out: Point2D[] = [first];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1];
+    const cur = pts[i];
+    const next = pts[i + 1];
+    if (prev && cur && next) pushCornerPoint(prev, cur, next, out);
   }
   out.push(last);
   return out;
@@ -175,7 +215,7 @@ export function vectorPathsToInkPolylines(paths: FigJamVectorPath[], box: Vector
   const out: Point2D[][] = [];
   for (const vp of paths) {
     for (const raw of parseSvgPathToPolylines(vp.data)) {
-      const simplified = simplifyPolyline(raw);
+      const simplified = preserveSharpCorners(simplifyPolyline(raw));
       if (simplified.length === 0) continue;
       out.push(
         simplified.map((p) => {
@@ -190,13 +230,15 @@ export function vectorPathsToInkPolylines(paths: FigJamVectorPath[], box: Vector
   return out;
 }
 
+const UNIFORM_PRESSURE = 0.65;
+
 /** Encode a world-space polyline into Canvas `InkStroke` origin, deltas, and tight AABB bounds. */
 export function encodeInkPolyline(
   pts: Point2D[],
   baseWidth: number,
 ): { origin: Point2D; deltas: EncodedInkDelta[]; bounds: { x: number; y: number; width: number; height: number } } {
   const first = pts[0] ?? { x: 0, y: 0 };
-  const deltas: EncodedInkDelta[] = [];
+  const deltas: EncodedInkDelta[] = [{ dx: 0, dy: 0, dt_ms: 0, pressure: UNIFORM_PRESSURE, tilt_x: 0, tilt_y: 0 }];
   let minX = first.x;
   let minY = first.y;
   let maxX = first.x;
@@ -206,15 +248,19 @@ export function encodeInkPolyline(
   for (let i = 1; i < pts.length; i++) {
     const cur = pts[i];
     if (!cur) continue;
-    deltas.push({ dx: cur.x - prev.x, dy: cur.y - prev.y, dt_ms: 8, pressure: 0.5, tilt_x: 0, tilt_y: 0 });
+    deltas.push({
+      dx: cur.x - prev.x,
+      dy: cur.y - prev.y,
+      dt_ms: 8,
+      pressure: UNIFORM_PRESSURE,
+      tilt_x: 0,
+      tilt_y: 0,
+    });
     minX = Math.min(minX, cur.x);
     minY = Math.min(minY, cur.y);
     maxX = Math.max(maxX, cur.x);
     maxY = Math.max(maxY, cur.y);
     prev = cur;
-  }
-  if (deltas.length === 0) {
-    deltas.push({ dx: 0.01, dy: 0, dt_ms: 8, pressure: 0.5, tilt_x: 0, tilt_y: 0 });
   }
   const pad = Math.max(2, baseWidth * 0.6);
   return {
