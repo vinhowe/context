@@ -5,11 +5,14 @@ import {
   createTask,
   deleteTask,
   EMPTY_TIMELINE,
+  findTaskByOutlinerThread,
   linkAgentThread,
   linkTab,
   parseTimelineState,
   pauseTask,
+  promoteOutlinerToTask,
   reconcileLiveTabs,
+  recordTaskItemFocus,
   removeClosedTab,
   renameTask,
   switchTask,
@@ -23,6 +26,7 @@ import {
   unlinkTab,
 } from "./model";
 import { buildSampleDay } from "./seed";
+import { orderTasksMru } from "./workspace";
 import type {
   LiveTabRef,
   OutlinerThreadOption,
@@ -111,6 +115,7 @@ export class TimelineStore {
   private initializedTabs = false;
   private previousTabsByUid = new SvelteMap<string, LiveTabRef>();
   private pendingReopenByUrl = new SvelteMap<string, string[]>();
+  private skipNextAutoCapture = 0;
 
   get activeTask(): TimelineTask | null {
     const id = this.state.activeTaskId;
@@ -119,6 +124,10 @@ export class TimelineStore {
 
   get feed(): readonly SessionFeedEntry[] {
     return buildSessionFeed(this.state, this.now);
+  }
+
+  get tasksMru(): readonly TimelineTask[] {
+    return orderTasksMru(this.state);
   }
 
   startClock(): () => void {
@@ -188,10 +197,37 @@ export class TimelineStore {
     this.now = now;
     this.commit(switchTask(this.state, taskId, now));
     const task = this.state.tasks.find((t) => t.id === taskId);
-    const firstOutliner = task?.outlinerThreads[0];
-    if (this.dockOpen && firstOutliner) {
-      this.dockThreadId = firstOutliner.threadId;
+    const preferredOutliner = task?.lastOutlinerThreadId ?? task?.outlinerThreads[0]?.threadId;
+    if (this.dockOpen && preferredOutliner) {
+      this.dockThreadId = preferredOutliner;
     }
+  }
+
+  promoteOutlinerThread(link: TaskOutlinerLink, activate = true): TimelineTask {
+    const now = Date.now();
+    this.now = now;
+    const res = promoteOutlinerToTask(this.state, link, now, activate);
+    this.commit(res.state);
+    if (activate && this.dockOpen) this.dockThreadId = link.threadId;
+    return res.task;
+  }
+
+  taskForOutliner(threadId: string): TimelineTask | null {
+    return findTaskByOutlinerThread(this.state, threadId);
+  }
+
+  recordItemFocus(itemKey: string, outlinerThreadId?: string): void {
+    if (!this.state.activeTaskId) return;
+    this.commit(recordTaskItemFocus(this.state, this.state.activeTaskId, itemKey, outlinerThreadId));
+  }
+
+  expectNextTabUnassigned(): void {
+    this.skipNextAutoCapture += 1;
+  }
+
+  expectOpenUrlForTask(taskId: string, url: string): void {
+    const existing = this.pendingReopenByUrl.get(url) ?? [];
+    if (!existing.includes(taskId)) this.pendingReopenByUrl.set(url, [...existing, taskId]);
   }
 
   pauseTask(): void {
@@ -241,12 +277,17 @@ export class TimelineStore {
       return;
     }
     const now = Date.now();
-    const next = reconcileLiveTabs(this.state, {
+    const hasNew = tabs.some((t) => !this.previousTabsByUid.has(t.uid));
+    const suppressCapture = hasNew && this.skipNextAutoCapture > 0;
+    if (suppressCapture) this.skipNextAutoCapture -= 1;
+    const baseState = suppressCapture ? { ...this.state, activeTaskId: null } : this.state;
+    const reconciled = reconcileLiveTabs(baseState, {
       liveTabs: tabs,
       previousByUid: this.previousTabsByUid,
       now,
       pendingReopenByUrl: this.pendingReopenByUrl,
     });
+    const next = suppressCapture ? { ...reconciled, activeTaskId: this.state.activeTaskId } : reconciled;
     for (const tab of tabs) {
       if (!this.previousTabsByUid.has(tab.uid)) this.pendingReopenByUrl.delete(tab.url);
     }

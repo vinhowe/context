@@ -1,0 +1,226 @@
+import type {
+  ExternalQuickItem,
+  PaletteDestination,
+  PaletteDestinationHost,
+  SurfacePaletteItem,
+  SurfacePaletteProvider,
+} from "@context/agents";
+import { classifyBrowserInput } from "$shared/browser-url";
+import type { TimelineStore } from "./store.svelte";
+import { nextTaskColor, taskDotClass, type OutlinerThreadOption } from "./types";
+
+type LockedTarget =
+  | { readonly kind: "active" }
+  | { readonly kind: "unassigned" }
+  | { readonly kind: "task"; readonly taskId: string }
+  | { readonly kind: "outliner"; readonly thread: OutlinerThreadOption }
+  | { readonly kind: "new-task"; readonly name: string };
+
+export interface TimelinePaletteDeps {
+  readonly timeline: TimelineStore;
+  readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
+  readonly onSwitchTask: (taskId: string) => void;
+  readonly onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
+  readonly onOpenOutlinerNote: (threadId: string) => void;
+  readonly onOpenRawTab: (url?: string) => void;
+}
+
+export interface TimelinePaletteBridge {
+  readonly provider: SurfacePaletteProvider;
+  readonly destinationHost: PaletteDestinationHost;
+  readonly openTabForCurrentDestination: (url?: string) => void;
+  readonly getDestinationLabel: () => string | null;
+}
+
+function hostNameFromUrl(url: string): string {
+  try {
+    const host = new URL(url).host.replace(/^www\./i, "");
+    return host.length > 0 ? host : url;
+  } catch {
+    const first = url.replace(/^https?:\/\//i, "").split("/")[0] ?? "";
+    return first.length > 0 ? first : url;
+  }
+}
+
+function resolveDestinationPill(timeline: TimelineStore, target: LockedTarget): PaletteDestination | null {
+  if (target.kind === "unassigned") return null;
+  if (target.kind === "active") {
+    const active = timeline.activeTask;
+    return active ? { label: active.name, dotClass: taskDotClass(active.color), isCustom: false } : null;
+  }
+  if (target.kind === "task") {
+    const task = timeline.state.tasks.find((t) => t.id === target.taskId);
+    return task ? { label: task.name, dotClass: taskDotClass(task.color), isCustom: true } : null;
+  }
+  if (target.kind === "outliner") {
+    const color = nextTaskColor(timeline.state.tasks.length);
+    return { label: target.thread.title, dotClass: taskDotClass(color), isCustom: true };
+  }
+  const color = nextTaskColor(timeline.state.tasks.length);
+  return { label: target.name, dotClass: taskDotClass(color), isCustom: true };
+}
+
+function openUrlInTarget(deps: TimelinePaletteDeps, target: LockedTarget, url: string | undefined): void {
+  const { timeline } = deps;
+  if (target.kind === "unassigned") {
+    timeline.expectNextTabUnassigned();
+    deps.onOpenRawTab(url);
+    return;
+  }
+  if (target.kind === "task") {
+    deps.onSwitchTask(target.taskId);
+    if (url) timeline.expectOpenUrlForTask(target.taskId, url);
+    deps.onOpenRawTab(url);
+    return;
+  }
+  if (target.kind === "outliner") {
+    const task = timeline.promoteOutlinerThread({ threadId: target.thread.id, title: target.thread.title }, true);
+    if (url) timeline.expectOpenUrlForTask(task.id, url);
+    deps.onOpenRawTab(url);
+    return;
+  }
+  if (target.kind === "new-task") {
+    const created = timeline.createTask(target.name);
+    if (created && url) timeline.expectOpenUrlForTask(created.id, url);
+    deps.onOpenRawTab(url);
+    return;
+  }
+  deps.onOpenRawTab(url);
+}
+
+function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) => void): SurfacePaletteItem[] {
+  const { timeline } = deps;
+  return timeline.tasksMru.map((task) => {
+    const isCurrent = task.id === timeline.state.activeTaskId;
+    const parts: string[] = [];
+    if (task.tabUids.length > 0) parts.push(`${task.tabUids.length} tabs`);
+    if (task.outlinerThreads.length > 0) parts.push(task.outlinerThreads[0]?.title ?? "notes");
+    return {
+      kind: "surface_item",
+      key: `timeline:task:${task.id}`,
+      title: task.name,
+      subtitle: parts.length > 0 ? parts.join(", ") : "Task workspace",
+      badge: "Task",
+      shortcut: "→ pill",
+      icon: "task",
+      dotClass: taskDotClass(task.color),
+      isCurrent,
+      keywords: `task workspace ${task.name} ${task.outlinerThreads.map((o) => o.title).join(" ")}`,
+      onLockDestination: () => lock({ kind: "task", taskId: task.id }),
+      run: () => deps.onSwitchTask(task.id),
+    };
+  });
+}
+
+function buildNamedNodeItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) => void): SurfacePaletteItem[] {
+  const linkedOutlinerIds = deps.timeline.state.tasks.flatMap((t) => t.outlinerThreads.map((o) => o.threadId));
+  const out: SurfacePaletteItem[] = [];
+  for (const thread of deps.getOutlinerThreads()) {
+    if (linkedOutlinerIds.includes(thread.id)) continue;
+    out.push({
+      kind: "surface_item",
+      key: `timeline:node:${thread.id}`,
+      title: thread.title,
+      subtitle: "Outliner thread (⌘↵ start task)",
+      badge: "Thread",
+      shortcut: "→ pill",
+      icon: "thread",
+      keywords: `outliner thread node ${thread.title}`,
+      onLockDestination: () => lock({ kind: "outliner", thread }),
+      run: () => deps.onOpenOutlinerNote(thread.id),
+    });
+  }
+  return out;
+}
+
+function buildNewTaskQueryItem(
+  deps: TimelinePaletteDeps,
+  rawQuery: string,
+  lock: (target: LockedTarget) => void,
+): SurfacePaletteItem[] {
+  const trimmed = rawQuery.trim();
+  if (!trimmed || trimmed.length < 2) return [];
+  if (classifyBrowserInput(trimmed).kind === "url") return [];
+  const lower = trimmed.toLowerCase();
+  if (deps.timeline.state.tasks.some((t) => t.name.toLowerCase() === lower)) return [];
+  return [
+    {
+      kind: "surface_item",
+      key: `timeline:new-task:${lower}`,
+      title: `New task "${trimmed}"`,
+      subtitle: "Start task session (→ lock as pill)",
+      badge: "Task",
+      shortcut: "→ pill",
+      icon: "plus",
+      priority: "fallback",
+      onLockDestination: () => lock({ kind: "new-task", name: trimmed }),
+      run: () => {
+        deps.timeline.createTask(trimmed);
+      },
+    },
+  ];
+}
+
+function handleAltEnterAction(
+  deps: TimelinePaletteDeps,
+  query: string,
+  kind: "unassigned" | "new-task",
+  selectedItem: ExternalQuickItem | null,
+): boolean {
+  if (kind === "new-task" && selectedItem?.kind === "surface_item" && selectedItem.key.startsWith("timeline:node:")) {
+    const id = selectedItem.key.slice("timeline:node:".length);
+    const node = deps.getOutlinerThreads().find((t) => t.id === id);
+    if (!node) return false;
+    deps.onPromoteOutlinerTask(node);
+    return true;
+  }
+  const classified = classifyBrowserInput(query);
+  if (classified.kind !== "url") return false;
+  if (kind === "unassigned") {
+    openUrlInTarget(deps, { kind: "unassigned" }, classified.url);
+    return true;
+  }
+  openUrlInTarget(deps, { kind: "new-task", name: hostNameFromUrl(classified.url) }, classified.url);
+  return true;
+}
+
+/**
+ * Unified Cmd+T bridge for tasks, deduplicated named Outliner nodes, and the trailing task
+ * destination pill (`1-Backspace` clear, `→`/`Ctrl+L` lock, `Shift+Enter`/`Cmd+Enter` overrides).
+ */
+export function createTimelinePaletteBridge(deps: TimelinePaletteDeps): TimelinePaletteBridge {
+  let target = $state<LockedTarget>({ kind: "active" });
+
+  const lock = (next: LockedTarget): void => {
+    target = next;
+  };
+
+  const destinationHost: PaletteDestinationHost = {
+    getCurrent: () => resolveDestinationPill(deps.timeline, target),
+    clear: () => {
+      target = { kind: "unassigned" };
+    },
+    restore: () => {
+      target = { kind: "active" };
+    },
+    reset: () => {
+      target = { kind: "active" };
+    },
+    onAltEnter: (query, kind, selectedItem) => handleAltEnterAction(deps, query, kind, selectedItem),
+  };
+
+  const provider: SurfacePaletteProvider = {
+    id: "timeline",
+    label: "Tasks",
+    isActive: () => false,
+    getItems: () => [...buildTaskItems(deps, lock), ...buildNamedNodeItems(deps, lock)],
+    getQueryItems: (query) => buildNewTaskQueryItem(deps, query, lock),
+  };
+
+  return {
+    provider,
+    destinationHost,
+    openTabForCurrentDestination: (url) => openUrlInTarget(deps, target, url),
+    getDestinationLabel: () => resolveDestinationPill(deps.timeline, target)?.label ?? null,
+  };
+}

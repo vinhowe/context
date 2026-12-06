@@ -5,7 +5,10 @@
   import { copy, plain, type CopyRef } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import {
+    matchDestinationShortcut,
     scheduleProviderSearch,
+    type ExternalQuickItem,
+    type PaletteDestinationHost,
     type SurfacePaletteItem,
     type SurfacePaletteProvider,
   } from "../lib/palette-provider";
@@ -35,6 +38,7 @@
     hasOutliner = false,
     hasCanvas = false,
     providers = [],
+    paletteDestination,
     onSelectTarget,
     onSelectAction,
   }: {
@@ -43,6 +47,7 @@
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
     providers?: readonly SurfacePaletteProvider[] | undefined;
+    paletteDestination?: PaletteDestinationHost | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
@@ -90,6 +95,17 @@
     return untrack(() => initialQuickIndex(rows, currentQuery, currentKey));
   });
   const selected = $derived(rows.length === 0 ? 0 : Math.min(rawSelected, rows.length - 1));
+  const selectedItem = $derived(rows[selected]?.item ?? null);
+  const currentDest = $derived(paletteDestination ? paletteDestination.getCurrent() : undefined);
+  const destRelevant = $derived(
+    selectedItem?.kind === "surface_item"
+      ? Boolean(selectedItem.usesDestination)
+      : selectedItem?.kind === "action"
+        ? selectedItem.actionId === "newThread"
+        : selectedItem?.kind === "command"
+          ? selectedItem.key === "browser:new-tab"
+          : false,
+  );
   let lastPointerX = -1;
   let lastPointerY = -1;
   const pendingText = $derived(describeQuickPending({ count: pendingCount, pendingG }));
@@ -164,20 +180,59 @@
     else if (outcome.state.mode === "normal" && document.activeElement === inputEl) blurToDialog();
   }
 
+  function currentExternalItem(): ExternalQuickItem | null {
+    if (!selectedItem) return null;
+    return selectedItem.kind === "surface_item" || selectedItem.kind === "command" ? selectedItem : null;
+  }
+
+  function currentLockHandler(): (() => void) | null {
+    return selectedItem?.kind === "surface_item" ? (selectedItem.onLockDestination ?? null) : null;
+  }
+
+  function applyDestinationKind(kind: "clear" | "lock" | "unassigned" | "new-task", repeat: boolean): boolean {
+    if (!paletteDestination) return false;
+    if (kind === "clear") {
+      if (paletteDestination.getCurrent() === null) return false;
+      if (!repeat) paletteDestination.clear();
+      return true;
+    }
+    if (kind === "lock") {
+      currentLockHandler()?.();
+      clearQuery(true);
+      return true;
+    }
+    const handled = Boolean(paletteDestination.onAltEnter?.(query, kind, currentExternalItem()));
+    if (handled) close();
+    return handled;
+  }
+
+  function runDestinationShortcut(event: KeyboardEvent): boolean {
+    if (!paletteDestination || vimMode !== "insert") return false;
+    const caretAtEnd = inputEl?.selectionStart === query.length && inputEl.selectionEnd === query.length;
+    const kind = matchDestinationShortcut(event, {
+      emptyQuery: query === "",
+      caretAtEnd,
+      canLock: currentLockHandler() !== null,
+    });
+    return kind ? applyDestinationKind(kind, event.repeat) : false;
+  }
+
+  function refocusInputIfNeeded(event: KeyboardEvent): void {
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (vimMode === "insert" && document.activeElement !== inputEl && plain) inputEl?.focus();
+  }
+
   function onWindowKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || document.querySelector("[data-dev-shield]") !== null) return;
+    if (runDestinationShortcut(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const state = { mode: vimMode, selected, count: pendingCount, pendingG };
     const outcome = stepQuickVim(state, event, rows.length);
     if (outcome.kind === "pass") {
-      if (
-        vimMode === "insert" &&
-        document.activeElement !== inputEl &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
-      ) {
-        inputEl?.focus();
-      }
+      refocusInputIfNeeded(event);
       return;
     }
     event.preventDefault();
@@ -186,6 +241,7 @@
   }
 
   onMount(() => {
+    paletteDestination?.reset();
     inputEl?.focus();
   });
 
@@ -245,6 +301,45 @@
       >
         <Icon name="x" class="size-3.5" />
       </button>
+    {/if}
+    {#if paletteDestination}
+      {#if currentDest}
+        <button
+          type="button"
+          tabindex={-1}
+          aria-label={currentDest.label}
+          class={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-control border bg-secondary px-2 text-2xs font-medium text-secondary-foreground transition-opacity",
+            currentDest.isCustom ? "border-foreground/45" : "border-border",
+            !destRelevant && "opacity-45 hover:opacity-90",
+          )}
+          onclick={() => {
+            paletteDestination.clear();
+            focusInput("end");
+          }}
+        >
+          {#if currentDest.dotClass}
+            <span class={cn("size-1.5 shrink-0 rounded-full", currentDest.dotClass)}></span>
+          {/if}
+          <span class="max-w-28 truncate">{currentDest.label}</span>
+          <Icon name="x" class="size-2.5 text-muted-foreground" />
+        </button>
+      {:else}
+        <button
+          type="button"
+          tabindex={-1}
+          class={cn(
+            "inline-flex h-6 shrink-0 items-center rounded-control border border-dashed border-border px-2 text-2xs text-muted-foreground transition-opacity hover:border-foreground/40 hover:text-foreground",
+            !destRelevant && "opacity-40 hover:opacity-90",
+          )}
+          onclick={() => {
+            paletteDestination.restore();
+            focusInput("end");
+          }}
+        >
+          <Icon name="inbox" class="size-3" />
+        </button>
+      {/if}
     {/if}
     {#if pendingText}
       <span data-switcher-pending class="shrink-0 text-[0.6875rem] font-medium text-foreground tabular-nums">

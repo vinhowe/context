@@ -34,6 +34,8 @@
     onOpenOutlinerThread,
     onCreateOutlinerThread,
     onOpenAgentThread,
+    onSwitchTask,
+    onPromoteOutlinerTask,
   }: {
     timeline: TimelineStore;
     browserStore: BrowserStore;
@@ -49,6 +51,8 @@
     onOpenOutlinerThread: (threadId: string) => void;
     onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
     onOpenAgentThread: (environmentId: string, threadId: string) => void;
+    onSwitchTask: (taskId: string) => void;
+    onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   } = $props();
 
   let newTaskName = $state("");
@@ -65,6 +69,10 @@
     linkPickerTarget ? (timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
   );
   const inactiveTasks = $derived(timeline.state.tasks.filter((t) => t.id !== timeline.state.activeTaskId));
+  const taskQuery = $derived(newTaskName.trim().toLowerCase());
+  const matchingOutlinerNodes = $derived(
+    taskQuery ? outlinerThreads.filter((t) => t.title.toLowerCase().includes(taskQuery)).slice(0, 4) : [],
+  );
 
   function isSessionExpanded(sessionId: string, active: boolean): boolean {
     return active ? !toggledSessions.has(sessionId) : toggledSessions.has(sessionId);
@@ -77,12 +85,18 @@
 
   function handleCreateTask(event: SubmitEvent): void {
     event.preventDefault();
+    const exactNode = outlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery);
+    if (exactNode) {
+      onPromoteOutlinerTask(exactNode);
+      newTaskName = "";
+      return;
+    }
     const created = timeline.createTask(newTaskName);
     if (created) newTaskName = "";
   }
 
   function handleNewTabInTask(taskId: string): void {
-    if (timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+    if (timeline.state.activeTaskId !== taskId) onSwitchTask(taskId);
     onNewTab();
   }
 
@@ -130,6 +144,26 @@
     </Button>
   </form>
 
+  {#if matchingOutlinerNodes.length > 0}
+    <div class="mx-2 mb-1.5 flex flex-col gap-0.5 rounded-control border border-sidebar-border bg-background p-1">
+      {#each matchingOutlinerNodes as node (node.id)}
+        <button
+          type="button"
+          tabindex={-1}
+          class="flex h-6 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs text-foreground transition-colors hover:bg-sidebar-accent"
+          onclick={() => {
+            onPromoteOutlinerTask(node);
+            newTaskName = "";
+          }}
+        >
+          <Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{node.title}</span>
+          <span class="shrink-0 text-2xs text-muted-foreground"><Copy id="browser.timeline.link_node_hint" /></span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   {#if inactiveTasks.length > 0}
     <div class="flex flex-wrap gap-1 px-2 pb-1.5">
       {#each inactiveTasks as task (task.id)}
@@ -137,7 +171,7 @@
           type="button"
           tabindex={-1}
           class="inline-flex h-5 max-w-full items-center gap-1 rounded-full border border-sidebar-border bg-background/70 px-1.5 text-2xs text-muted-foreground transition-colors hover:border-border hover:bg-sidebar-accent hover:text-foreground"
-          onclick={() => timeline.switchTask(task.id)}
+          onclick={() => onSwitchTask(task.id)}
         >
           <span class={cn("size-1.5 shrink-0 rounded-full", taskDotClass(task.color))}></span>
           <span class="truncate">{task.name}</span>
@@ -161,7 +195,7 @@
         tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
         onToggleExpand={() => toggleSession(entry.session.id)}
-        onResumeTask={() => timeline.switchTask(entry.task.id)}
+        onResumeTask={() => onSwitchTask(entry.task.id)}
         onPauseTask={() => timeline.pauseTask()}
         onSelectTab={(tab: BrowserTabSummary) => onSelectTab(tab.id)}
         onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>

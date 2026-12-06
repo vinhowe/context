@@ -1,4 +1,5 @@
 import type { SurfacePaletteItem, SurfacePaletteProvider } from "@context/agents";
+import { classifyBrowserInput, normalizedUrlMatchKey } from "$shared/browser-url";
 import type { BrowserStore } from "./browser.svelte";
 
 export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com";
@@ -10,9 +11,8 @@ export interface BrowserPaletteOptions {
   readonly onNewTab: (url?: string) => void;
   readonly onReopenTab: () => void;
   readonly onOpenExtensions: () => void;
+  readonly getDestinationLabel?: () => string | null;
 }
-
-const URL_HINT = /^(?:[a-z][a-z0-9+.-]*:\/\/|localhost(?::\d+)?(?:\/|$)|[^\s/]+\.[a-z]{2,}(?::\d+)?(?:\/|$))/i;
 
 function browserPaletteCommands(opts: BrowserPaletteOptions) {
   return [
@@ -66,18 +66,58 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
   ];
 }
 
-function browserQueryItem(query: string, onNewTab: (url?: string) => void): SurfacePaletteItem {
-  const trimmed = query.trim();
-  const isUrl = URL_HINT.test(trimmed);
-  return {
-    kind: "surface_item",
-    key: "browser:open-query",
-    title: isUrl ? `Open ${trimmed}` : `Search web for "${trimmed}"`,
-    subtitle: "New browser tab",
-    badge: "Browser",
-    keywords: trimmed,
-    run: () => onNewTab(trimmed),
-  };
+function buildUrlQueryItems(opts: BrowserPaletteOptions, url: string, reason: string): SurfacePaletteItem[] {
+  const destLabel = opts.getDestinationLabel?.();
+  const subtitle = destLabel ? `in ${destLabel} (${reason})` : `Unassigned (${reason})`;
+  const targetKey = normalizedUrlMatchKey(url);
+  const existing = opts.store.snapshot.tabs.find((t) => normalizedUrlMatchKey(t.url) === targetKey);
+  const items: SurfacePaletteItem[] = [
+    {
+      kind: "surface_item",
+      key: "browser:open-url",
+      title: `Open ${url}`,
+      subtitle,
+      badge: "Link",
+      icon: "globe",
+      priority: "pin-top",
+      usesDestination: true,
+      run: () => opts.onNewTab(url),
+    },
+  ];
+  if (existing) {
+    items.push({
+      kind: "surface_item",
+      key: `browser:existing-url:${existing.id}`,
+      title: `Switch to open tab: ${existing.title || existing.url}`,
+      subtitle: existing.url,
+      badge: "Open tab",
+      icon: "globe",
+      priority: "pin-top",
+      run: () => opts.onOpenTab(existing.id),
+    });
+  }
+  return items;
+}
+
+function browserQueryItems(opts: BrowserPaletteOptions, rawQuery: string): SurfacePaletteItem[] {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return [];
+  const classified = classifyBrowserInput(trimmed);
+  if (classified.kind === "url") return buildUrlQueryItems(opts, classified.url, classified.reason);
+  const destLabel = opts.getDestinationLabel?.();
+  return [
+    {
+      kind: "surface_item",
+      key: "browser:search-web",
+      title: `Search web for "${trimmed}"`,
+      subtitle: destLabel ? `in ${destLabel}` : "Unassigned",
+      badge: "Web",
+      icon: "search",
+      priority: "fallback",
+      usesDestination: true,
+      run: () => opts.onNewTab(trimmed),
+    },
+  ];
 }
 
 export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): SurfacePaletteProvider {
@@ -91,11 +131,12 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
         key: `browser-tab:${tab.id}`,
         title: tab.title,
         subtitle: tab.url,
+        icon: "globe",
         isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabId === tab.id,
         keywords: `browser tab web ${tab.title} ${tab.url}`,
         run: () => opts.onOpenTab(tab.id),
       })),
     getCommands: () => browserPaletteCommands(opts),
-    search: (query) => Promise.resolve(query.trim() ? [browserQueryItem(query, opts.onNewTab)] : []),
+    getQueryItems: (query) => browserQueryItems(opts, query),
   };
 }

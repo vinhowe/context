@@ -61,6 +61,16 @@ function parseAgentLink(raw: unknown): TaskAgentLink | null {
   };
 }
 
+function parseTaskExtras(raw: Record<string, unknown>): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId"> {
+  const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
+  const lastOutlinerThreadId =
+    typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
+  return {
+    ...(itemMru.length > 0 ? { itemMru } : {}),
+    ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
+  };
+}
+
 function parseTask(raw: unknown, index: number): TimelineTask | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
   if (!raw.id || !raw.name) return null;
@@ -73,6 +83,7 @@ function parseTask(raw: unknown, index: number): TimelineTask | null {
     closedTabs: parseArray(raw.closedTabs, parseSnapshot),
     outlinerThreads: parseArray(raw.outlinerThreads, parseOutlinerLink),
     agentThreads: parseArray(raw.agentThreads, parseAgentLink),
+    ...parseTaskExtras(raw),
   };
 }
 
@@ -93,5 +104,6 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const taskIds = new Set(tasks.map((t) => t.id));
   const sessions = parseArray(raw.sessions, (s) => parseSession(s, taskIds));
   const activeTaskId = typeof raw.activeTaskId === "string" && taskIds.has(raw.activeTaskId) ? raw.activeTaskId : null;
-  return { version: 1, tasks, sessions, activeTaskId };
+  const taskMru = parseArray(raw.taskMru, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
+  return { version: 1, tasks, sessions, activeTaskId, ...(taskMru.length > 0 ? { taskMru } : {}) };
 }

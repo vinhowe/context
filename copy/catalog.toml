@@ -3959,6 +3959,14 @@ template = "Collapse session"
 status = "draft"
 template = "New thread “{name}”"
 
+[entries."browser.timeline.create_task_notes"]
+status = "draft"
+template = "Create notes"
+
+[entries."browser.timeline.current_badge"]
+status = "draft"
+template = "current"
+
 [entries."browser.timeline.dismiss_closed"]
 status = "draft"
 template = "Dismiss closed tab"
@@ -3995,6 +4003,10 @@ template = "Tabs"
 status = "draft"
 template = "Link"
 
+[entries."browser.timeline.link_node_hint"]
+status = "draft"
+template = "link node"
+
 [entries."browser.timeline.mode_all"]
 status = "draft"
 template = "All"
@@ -4003,9 +4015,37 @@ template = "All"
 status = "draft"
 template = "Timeline"
 
+[entries."browser.timeline.mru_cancel"]
+status = "draft"
+template = "cancel"
+
+[entries."browser.timeline.mru_cycle"]
+status = "draft"
+template = "cycle"
+
+[entries."browser.timeline.mru_tasks_release"]
+status = "draft"
+template = "Release Option to switch"
+
+[entries."browser.timeline.mru_tasks_title"]
+status = "draft"
+template = "Tasks"
+
+[entries."browser.timeline.mru_workspace_release"]
+status = "draft"
+template = "Release Ctrl to switch"
+
+[entries."browser.timeline.mru_workspace_title"]
+status = "draft"
+template = "Workspace"
+
 [entries."browser.timeline.new_task_placeholder"]
 status = "draft"
 template = "Start a task..."
+
+[entries."browser.timeline.no_task_notes"]
+status = "draft"
+template = "No notes thread linked yet."
 
 [entries."browser.timeline.no_tasks_yet"]
 status = "draft"

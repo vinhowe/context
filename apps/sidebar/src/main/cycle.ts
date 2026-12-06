@@ -1,7 +1,9 @@
-// ⌥Tab: thread switcher with app-switcher semantics. Hold ⌥, tap Tab to walk the focus stack,
-// release ⌥ to switch. Works without focusing the sidebar: release is read from the hardware
-// modifier state, not a key-up we might miss.
+// ⌥Tab: MRU switcher with app-switcher semantics. Hold ⌥, tap Tab to walk the stack, release ⌥ to
+// switch. Routes to the Context window (task workspaces) when Context is focused, and to the
+// docked Sidebar strip (outliner threads) otherwise. Release is read from hardware modifier state.
 import { globalShortcut } from "electron";
+import type { CyclePhase } from "../shared/ipc.js";
+import type { ContextWindow } from "./context-window.js";
 import type { SidebarWindow } from "./window.js";
 import { OPTION_FLAG, type NativeWM } from "./wm.js";
 
@@ -14,24 +16,36 @@ const LINGER_MS = 900;
 export class Cycle {
   private poll: NodeJS.Timeout | null = null;
   private lastStep = 0;
+  private context: ContextWindow | null = null;
+  private target: "sidebar" | "context" = "sidebar";
 
   constructor(
     private readonly sidebar: SidebarWindow,
     private readonly native: NativeWM | null,
   ) {}
 
+  attachContext(context: ContextWindow): void {
+    this.context = context;
+  }
+
   get active(): boolean {
     return this.poll !== null;
   }
 
+  private push(phase: CyclePhase): void {
+    if (this.target === "context") this.context?.send("win:cycle", phase);
+    else this.sidebar.push("win:cycle", phase);
+  }
+
   step(delta: number): void {
     this.lastStep = Date.now();
-    this.sidebar.reveal();
     if (this.active) {
-      this.sidebar.push("win:cycle", { phase: "step", delta });
+      this.push({ phase: "step", delta });
       return;
     }
-    this.sidebar.push("win:cycle", { phase: "start", delta });
+    this.target = this.context?.baseWindow()?.isFocused() ? "context" : "sidebar";
+    if (this.target === "sidebar") this.sidebar.reveal();
+    this.push({ phase: "start", delta });
     try {
       globalShortcut.register("Escape", () => {
         this.end(false);
@@ -53,8 +67,8 @@ export class Cycle {
     clearInterval(this.poll);
     this.poll = null;
     globalShortcut.unregister("Escape");
-    this.sidebar.push("win:cycle", { phase: commit ? "commit" : "cancel" });
-    if (!this.sidebar.transient()) return;
+    this.push({ phase: commit ? "commit" : "cancel" });
+    if (this.target !== "sidebar" || !this.sidebar.transient()) return;
     setTimeout(() => {
       if (!this.sidebar.hasKeyboard()) this.sidebar.win.hide();
     }, LINGER_MS);

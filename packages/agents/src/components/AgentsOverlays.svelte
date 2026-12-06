@@ -1,7 +1,7 @@
 <script lang="ts">
   import { nav } from "../keys/nav.svelte";
   import { mruStore } from "../lib/mru.svelte";
-  import type { SurfacePaletteProvider } from "../lib/palette-provider";
+  import type { PaletteDestinationHost, SurfacePaletteProvider } from "../lib/palette-provider";
   import type { QuickActionId, SwitchTarget } from "../lib/switcher";
   import Help from "./Help.svelte";
   import MruSwitcher from "./MruSwitcher.svelte";
@@ -14,6 +14,7 @@
     hasOutliner,
     hasCanvas = false,
     paletteProviders = [],
+    paletteDestination,
     onSelectTarget,
     onSelectAction,
   }: {
@@ -22,6 +23,7 @@
     hasOutliner: boolean;
     hasCanvas?: boolean | undefined;
     paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
+    paletteDestination?: PaletteDestinationHost | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
@@ -36,6 +38,7 @@
     {hasOutliner}
     {hasCanvas}
     providers={paletteProviders}
+    {paletteDestination}
     {onSelectTarget}
     {onSelectAction}
   />

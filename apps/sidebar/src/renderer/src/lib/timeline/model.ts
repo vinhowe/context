@@ -1,4 +1,5 @@
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
+import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
   nextTaskColor,
@@ -50,15 +51,16 @@ export function switchTask(state: TimelineState, taskId: string, now: number): T
   if (!state.tasks.some((t) => t.id === taskId)) return state;
   const last = state.sessions.at(-1);
   if (state.activeTaskId === taskId && last?.endAt === null && last.taskId === taskId) return state;
+  const taskMru = bumpKey(state.taskMru, taskId);
   if (canCoalesceBounce(state.sessions, taskId, now)) {
     const trimmed = state.sessions
       .slice(0, -1)
       .map((s, idx, arr) => (idx === arr.length - 1 ? { ...s, endAt: null } : s));
-    return { ...state, sessions: trimmed, activeTaskId: taskId };
+    return { ...state, sessions: trimmed, activeTaskId: taskId, taskMru };
   }
   const closed = closeOpenSessions(state.sessions, now);
   const nextSession: WorkSession = { id: makeId("ses", now), taskId, startAt: now, endAt: null };
-  return { ...state, sessions: [...closed, nextSession], activeTaskId: taskId };
+  return { ...state, sessions: [...closed, nextSession], activeTaskId: taskId, taskMru };
 }
 
 export function pauseTask(state: TimelineState, now: number): TimelineState {
@@ -214,6 +216,53 @@ export function linkAgentThread(state: TimelineState, taskId: string, link: Task
     if (t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === targetKey)) return t;
     return { ...t, agentThreads: [...t.agentThreads, link] };
   });
+}
+
+export function recordTaskItemFocus(
+  state: TimelineState,
+  taskId: string,
+  itemKey: string,
+  outlinerThreadId?: string,
+): TimelineState {
+  return updateTask(state, taskId, (t) => {
+    const itemMru = bumpKey(t.itemMru, itemKey);
+    const nextOutliner = outlinerThreadId ?? t.lastOutlinerThreadId;
+    if (itemMru === t.itemMru && nextOutliner === t.lastOutlinerThreadId) return t;
+    return { ...t, itemMru, ...(nextOutliner ? { lastOutlinerThreadId: nextOutliner } : {}) };
+  });
+}
+
+export function findTaskByOutlinerThread(state: TimelineState, threadId: string): TimelineTask | null {
+  return state.tasks.find((t) => t.outlinerThreads.some((o) => o.threadId === threadId)) ?? null;
+}
+
+/**
+ * Promote an existing named Outliner node into a task (or reuse/resume the existing task linked to it
+ * so named nodes like `Research` never duplicate).
+ */
+export function promoteOutlinerToTask(
+  state: TimelineState,
+  link: TaskOutlinerLink,
+  now: number,
+  activate = true,
+): { state: TimelineState; task: TimelineTask } {
+  const existing = findTaskByOutlinerThread(state, link.threadId);
+  if (existing) {
+    return { state: activate ? switchTask(state, existing.id, now) : state, task: existing };
+  }
+  const task: TimelineTask = {
+    id: makeId("tsk", now),
+    name: link.title.trim() || link.threadId,
+    color: nextTaskColor(state.tasks.length),
+    createdAt: now,
+    tabUids: [],
+    closedTabs: [],
+    outlinerThreads: [link],
+    agentThreads: [],
+    lastOutlinerThreadId: link.threadId,
+  };
+  const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
+  return { state: activate ? switchTask(withTask, task.id, now) : withTask, task };
 }
 
 export function tasksForTab(state: TimelineState, uid: string): readonly TimelineTask[] {

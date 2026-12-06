@@ -21,15 +21,35 @@ export interface SurfacePaletteCommand {
   readonly run: () => void;
 }
 
+export interface PaletteDestination {
+  readonly label: string;
+  readonly dotClass?: string | undefined;
+  readonly isCustom?: boolean | undefined;
+}
+
+export interface PaletteDestinationHost {
+  readonly getCurrent: () => PaletteDestination | null;
+  readonly clear: () => void;
+  readonly restore: () => void;
+  readonly reset: () => void;
+  readonly onAltEnter?:
+    ((query: string, kind: "unassigned" | "new-task", selectedItem: ExternalQuickItem | null) => boolean) | undefined;
+}
+
 export interface SurfacePaletteItem {
   readonly kind: "surface_item";
   readonly key: string;
   readonly title: string;
   readonly subtitle?: string | undefined;
   readonly badge?: string | undefined;
-  readonly icon?: "board" | "match" | undefined;
+  readonly shortcut?: string | undefined;
+  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | undefined;
+  readonly dotClass?: string | undefined;
+  readonly priority?: "pin-top" | "fallback" | undefined;
+  readonly usesDestination?: boolean | undefined;
   readonly isCurrent?: boolean | undefined;
   readonly keywords?: string | undefined;
+  readonly onLockDestination?: (() => void) | undefined;
   readonly run: () => void;
 }
 
@@ -39,6 +59,7 @@ export interface SurfacePaletteProvider {
   readonly isActive: () => boolean;
   readonly getCommands?: ((query: string) => readonly SurfacePaletteCommand[]) | undefined;
   readonly getItems?: (() => readonly SurfacePaletteItem[]) | undefined;
+  readonly getQueryItems?: ((query: string) => readonly SurfacePaletteItem[]) | undefined;
   readonly search?: ((query: string, signal: AbortSignal) => Promise<readonly SurfacePaletteItem[]>) | undefined;
 }
 
@@ -131,39 +152,49 @@ function scoreSurfaceItem(
   };
 }
 
-/** Fuzzy-score provider commands, navigable items, and async search hits for a non-empty query. */
+const PIN_TOP_SCORE = 10_000;
+const FALLBACK_SCORE = -10_000;
+
+function scoreQueryItem(item: SurfacePaletteItem, index: number): ScoredExternalItem {
+  const score =
+    item.priority === "pin-top"
+      ? PIN_TOP_SCORE - index
+      : item.priority === "fallback"
+        ? FALLBACK_SCORE - index
+        : 0.5 - index * 0.01;
+  return { item, score, positions: [], section: "boards" };
+}
+
+function collectQueryItems(providers: readonly SurfacePaletteProvider[], query: string): SurfacePaletteItem[] {
+  const out: SurfacePaletteItem[] = [];
+  for (const provider of providers) {
+    if (provider.getQueryItems) out.push(...provider.getQueryItems(query));
+  }
+  return out;
+}
+
+/** Fuzzy-score provider commands, navigable items, synchronous query items, and async search hits. */
 export function scoreProviderEntries(
   providers: readonly SurfacePaletteProvider[],
   query: string,
   asyncHits: readonly SurfacePaletteItem[],
 ): ScoredExternalItem[] {
   const { commands, items } = collectProviderEntries(providers, query);
+  const queryItems = collectQueryItems(providers, query);
   const out: ScoredExternalItem[] = [];
   const seen = new Set<string>();
-  for (const cmd of commands) {
-    if (seen.has(cmd.key)) continue;
-    const hit = scoreCommand(cmd, query);
-    if (hit) {
-      seen.add(cmd.key);
-      out.push(hit);
-    }
-  }
-  for (const item of items) {
-    if (seen.has(item.key)) continue;
-    const hit = scoreSurfaceItem(item, query, false);
-    if (hit) {
-      seen.add(item.key);
-      out.push(hit);
-    }
-  }
-  for (const item of asyncHits) {
-    if (seen.has(item.key)) continue;
-    const hit = scoreSurfaceItem(item, query, true);
-    if (hit) {
-      seen.add(item.key);
-      out.push(hit);
-    }
-  }
+  const pushScored = (hit: ScoredExternalItem | null) => {
+    if (!hit || seen.has(hit.item.key)) return;
+    seen.add(hit.item.key);
+    out.push(hit);
+  };
+  queryItems.forEach((item, idx) => {
+    if (item.priority === "pin-top" || item.priority === "fallback") pushScored(scoreQueryItem(item, idx));
+    else pushScored(scoreSurfaceItem(item, query, false));
+  });
+  for (const cmd of commands) pushScored(scoreCommand(cmd, query));
+  for (const item of items) pushScored(scoreSurfaceItem(item, query, false));
+  for (const item of asyncHits) pushScored(scoreSurfaceItem(item, query, true));
   return out;
 }
 
@@ -214,6 +245,32 @@ export function highlightRuns(text: string, positions: readonly number[], draft?
     else out.push(isDraft === undefined ? { text: ch, hit } : { text: ch, hit, draft: isDraft });
   }
   return out;
+}
+
+export type DestinationShortcutKind = "clear" | "lock" | "unassigned" | "new-task";
+
+function isLockKey(event: KeyboardEvent, caretAtEnd: boolean): boolean {
+  const plainRight = event.key === "ArrowRight" && caretAtEnd && !event.metaKey && !event.ctrlKey && !event.altKey;
+  const ctrlL = event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "l";
+  return plainRight || ctrlL;
+}
+
+function matchAltEnter(event: KeyboardEvent): "unassigned" | "new-task" | null {
+  if (event.key !== "Enter" || event.repeat) return null;
+  if (event.shiftKey) return "unassigned";
+  return event.metaKey || event.ctrlKey ? "new-task" : null;
+}
+
+/** Match destination-pill insert-mode shortcuts (1-Backspace clear, Right/Ctrl+L lock, Shift/Cmd+Enter). */
+export function matchDestinationShortcut(
+  event: KeyboardEvent,
+  opts: { readonly emptyQuery: boolean; readonly caretAtEnd: boolean; readonly canLock: boolean },
+): DestinationShortcutKind | null {
+  if (event.key === "Backspace" && opts.emptyQuery && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    return "clear";
+  }
+  if (opts.canLock && isLockKey(event, opts.caretAtEnd)) return "lock";
+  return matchAltEnter(event);
 }
 
 /** Debounced provider search lifecycle returning a cleanup function for Svelte `$effect`. */

@@ -81,7 +81,19 @@
   {#if target.shortcut}<Kbd>{target.shortcut}</Kbd>{/if}
 {:else if target.kind === "surface_item"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-    <Icon name={target.icon === "match" ? "file-search" : "layers"} class="size-3.5" />
+    {#if target.icon === "task"}
+      <span class={cn("size-2 rounded-full", target.dotClass ?? "bg-muted-foreground")}></span>
+    {:else if target.icon === "globe"}
+      <Icon name="globe" class="size-3.5" />
+    {:else if target.icon === "thread"}
+      <Icon name="list-tree" class="size-3.5" />
+    {:else if target.icon === "plus"}
+      <Icon name="plus" class="size-3.5" />
+    {:else if target.icon === "search"}
+      <Icon name="search" class="size-3.5" />
+    {:else}
+      <Icon name={target.icon === "match" ? "file-search" : "layers"} class="size-3.5" />
+    {/if}
   </span>
   <span class="flex min-w-0 flex-1 flex-col truncate">
     <span class="truncate font-medium text-foreground">{@render titleRuns()}</span>
@@ -93,6 +105,7 @@
   {#if target.badge}
     <span class="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">{target.badge}</span>
   {/if}
+  {#if target.shortcut}<Kbd>{target.shortcut}</Kbd>{/if}
 {:else if target.kind === "action"}
   <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     <Icon name={ACTION_ICON[target.actionId]} class="size-3.5" />

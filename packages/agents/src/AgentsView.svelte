@@ -58,6 +58,7 @@
     extensionsHeader,
     extensions,
     paletteProviders = [],
+    paletteDestination,
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
@@ -304,6 +305,7 @@
   {hasOutliner}
   {hasCanvas}
   {paletteProviders}
+  {paletteDestination}
   onSelectTarget={actions.switchTarget}
   onSelectAction={handleQuickAction}
 />

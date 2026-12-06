@@ -29,6 +29,8 @@ export interface TimelineTask {
   readonly closedTabs: readonly TaskTabSnapshot[];
   readonly outlinerThreads: readonly TaskOutlinerLink[];
   readonly agentThreads: readonly TaskAgentLink[];
+  readonly itemMru?: readonly string[];
+  readonly lastOutlinerThreadId?: string;
 }
 
 export interface WorkSession {
@@ -43,6 +45,7 @@ export interface TimelineState {
   readonly tasks: readonly TimelineTask[];
   readonly sessions: readonly WorkSession[];
   readonly activeTaskId: string | null;
+  readonly taskMru?: readonly string[];
 }
 
 export interface LiveTabRef {

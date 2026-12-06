@@ -11,7 +11,9 @@ import {
   linkTab,
   parseTimelineState,
   pauseTask,
+  promoteOutlinerToTask,
   reconcileLiveTabs,
+  recordTaskItemFocus,
   renameTask,
   switchTask,
   tasksForAgent,
@@ -24,6 +26,7 @@ import {
 } from "./model";
 import { buildSampleDay } from "./seed";
 import type { LiveTabRef } from "./types";
+import { orderTasksMru, tabWorkspaceKey } from "./workspace";
 
 const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
 const MIN = 60_000;
@@ -164,5 +167,24 @@ describe("task timeline model", () => {
     expect(roundtripped.tasks).toHaveLength(3);
     expect(roundtripped.sessions).toHaveLength(5);
     expect(roundtripped.activeTaskId).toBe("sample_tax");
+  });
+
+  it("promotes named outliner nodes without duplicating and maintains MRU order", () => {
+    const first = promoteOutlinerToTask(EMPTY_TIMELINE, { threadId: "node_res", title: "Research" }, T0);
+    expect(first.state.tasks).toHaveLength(1);
+    expect(first.task.outlinerThreads[0]?.threadId).toBe("node_res");
+
+    const second = createTask(first.state, "Tax filing", T0 + 10 * MIN);
+    if (!second) throw new Error("expected second task");
+
+    // Promoting the same named node again reuses & resumes the existing task (no duplicate!)
+    const resumed = promoteOutlinerToTask(second.state, { threadId: "node_res", title: "Research" }, T0 + 20 * MIN);
+    expect(resumed.state.tasks).toHaveLength(2);
+    expect(resumed.task.id).toBe(first.task.id);
+    expect(orderTasksMru(resumed.state).map((t) => t.name)).toEqual(["Research", "Tax filing"]);
+
+    const focused = recordTaskItemFocus(resumed.state, first.task.id, tabWorkspaceKey("u9"), "node_res");
+    expect(focused.tasks[0]?.itemMru?.[0]).toBe("tab:u9");
+    expect(focused.tasks[0]?.lastOutlinerThreadId).toBe("node_res");
   });
 });

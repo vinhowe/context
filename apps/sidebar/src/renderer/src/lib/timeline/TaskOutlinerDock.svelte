@@ -12,6 +12,7 @@
     selectedThreadId,
     targetThread,
     onSelectThread,
+    onCreateNotesForTask,
     onResize,
     onClose,
   }: {
@@ -20,6 +21,7 @@
     selectedThreadId: string | null;
     targetThread: { id: Id; seq: number } | null;
     onSelectThread: (threadId: string) => void;
+    onCreateNotesForTask: (task: TimelineTask) => void;
     onResize: (width: number) => void;
     onClose: () => void;
   } = $props();
@@ -114,6 +116,22 @@
           <span class="truncate">{thread.title}</span>
         </button>
       {/each}
+    </div>
+  {:else if activeTask}
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
+      <span class="truncate text-2xs text-muted-foreground">
+        <Copy id="browser.timeline.no_task_notes" />
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        tabindex={-1}
+        class="h-5 shrink-0 px-1.5 text-2xs"
+        onclick={() => onCreateNotesForTask(activeTask)}
+      >
+        <Icon name="plus" class="size-2.5" />
+        <span><Copy id="browser.timeline.create_task_notes" /></span>
+      </Button>
     </div>
   {/if}
 

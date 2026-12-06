@@ -55,16 +55,38 @@ export interface SurfacePaletteCommand {
   readonly run: () => void;
 }
 
+export interface PaletteDestination {
+  readonly label: string;
+  readonly dotClass?: string | undefined;
+  readonly isCustom?: boolean | undefined;
+}
+
 export interface SurfacePaletteItem {
   readonly kind: "surface_item";
   readonly key: string;
   readonly title: string;
   readonly subtitle?: string | undefined;
   readonly badge?: string | undefined;
-  readonly icon?: "board" | "match" | undefined;
+  readonly shortcut?: string | undefined;
+  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | undefined;
+  readonly dotClass?: string | undefined;
+  readonly priority?: "pin-top" | "fallback" | undefined;
+  readonly usesDestination?: boolean | undefined;
   readonly isCurrent?: boolean | undefined;
   readonly keywords?: string | undefined;
+  readonly onLockDestination?: (() => void) | undefined;
   readonly run: () => void;
+}
+
+export type ExternalQuickItem = SurfacePaletteCommand | SurfacePaletteItem;
+
+export interface PaletteDestinationHost {
+  readonly getCurrent: () => PaletteDestination | null;
+  readonly clear: () => void;
+  readonly restore: () => void;
+  readonly reset: () => void;
+  readonly onAltEnter?:
+    ((query: string, kind: "unassigned" | "new-task", selectedItem: ExternalQuickItem | null) => boolean) | undefined;
 }
 
 export interface SurfacePaletteProvider {
@@ -73,6 +95,7 @@ export interface SurfacePaletteProvider {
   readonly isActive: () => boolean;
   readonly getCommands?: ((query: string) => readonly SurfacePaletteCommand[]) | undefined;
   readonly getItems?: (() => readonly SurfacePaletteItem[]) | undefined;
+  readonly getQueryItems?: ((query: string) => readonly SurfacePaletteItem[]) | undefined;
   readonly search?: ((query: string, signal: AbortSignal) => Promise<readonly SurfacePaletteItem[]>) | undefined;
 }
 
@@ -99,6 +122,7 @@ export interface AgentsViewProps {
   extensionsHeader?: Snippet | undefined;
   extensions?: Snippet<[{ active: boolean }]> | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
+  paletteDestination?: PaletteDestinationHost | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
