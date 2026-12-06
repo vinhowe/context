@@ -2108,6 +2108,10 @@ template = "file"
 status = "draft"
 template = "link"
 
+[entries."sidebar.mention.new_child"]
+status = "draft"
+template = "New “{name}” in {parent}"
+
 [entries."sidebar.mention.new_thread"]
 status = "draft"
 template = "New thread “{name}”"
@@ -2290,6 +2294,10 @@ template = "Moved to {title}, u to undo"
 [entries."sidebar.picker.move_prompt"]
 status = "draft"
 template = "Move entry to…"
+
+[entries."sidebar.picker.new_child"]
+status = "draft"
+template = "New “{name}” in {parent}"
 
 [entries."sidebar.picker.new_thread"]
 status = "draft"

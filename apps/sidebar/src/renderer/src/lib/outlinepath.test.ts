@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { newId } from "$shared/ids";
+import { localModel, type Draft, type Model } from "$shared/model";
+import { isAddressable, localParentOf, resolvePath } from "./outlinepath";
+
+let clock = Date.parse("2026-12-05T12:00:00.000Z");
+function build(...drafts: Draft[]): Model {
+  const m = localModel();
+  for (const d of drafts) {
+    clock += 60_000;
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
+  }
+  return m;
+}
+
+describe("outlinepath", () => {
+  it("treats titled, opened, and top-level containers as addressable, keeping plain child bullets local", () => {
+    const m = build(
+      { type: "create", data: { entry: "day", text: "Saturday, December 5, 2026" } },
+      { type: "buffer", data: { thread: "day", span: "day", of: "2026-12-05" } },
+      { type: "create", data: { entry: "legacy", text: "Groceries" } },
+      { type: "create", data: { entry: "milk", text: "milk" } },
+      { type: "file", data: { entry: "milk", thread: "legacy" } },
+      { type: "create", data: { entry: "ctx", text: "Context app" } },
+      { type: "title", data: { entry: "ctx", title: "Context app" } },
+      { type: "create", data: { entry: "ideas", text: "ideas\nkeep primitives small" } },
+      { type: "file", data: { entry: "ideas", thread: "ctx" } },
+      { type: "create", data: { entry: "idea1", text: "faster sync" } },
+      { type: "file", data: { entry: "idea1", thread: "ideas" } },
+      { type: "create", data: { entry: "today_note", text: "[[ctx]] morning" } },
+      { type: "file", data: { entry: "today_note", thread: "day" } },
+      { type: "create", data: { entry: "sub", text: "sub-bullet" } },
+      { type: "file", data: { entry: "sub", thread: "today_note" } },
+    );
+
+    expect(isAddressable(m, m.get("legacy")!)).toBe(true);
+    expect(isAddressable(m, m.get("ctx")!)).toBe(true);
+    expect(isAddressable(m, m.get("ideas")!)).toBe(false);
+    expect(isAddressable(m, m.get("today_note")!)).toBe(false);
+    expect(localParentOf(m, m.get("ideas")!)?.id).toBe("ctx");
+    expect(localParentOf(m, m.get("today_note")!)).toBeUndefined();
+    expect(localParentOf(m, m.get("ctx")!)).toBeUndefined();
+  });
+
+  function seedHierarchy(): { m: Model; roots: ReturnType<Model["get"]>[] } {
+    const m = build(
+      { type: "create", data: { entry: "ctx", text: "Context app" } },
+      { type: "title", data: { entry: "ctx", title: "Context app" } },
+      { type: "create", data: { entry: "ideas", text: "ideas" } },
+      { type: "file", data: { entry: "ideas", thread: "ctx" } },
+      { type: "create", data: { entry: "empty", text: "bugs" } },
+      { type: "file", data: { entry: "empty", thread: "ctx" } },
+      { type: "create", data: { entry: "sub", text: "shortcuts" } },
+      { type: "file", data: { entry: "sub", thread: "ideas" } },
+      { type: "create", data: { entry: "res", text: "Research" } },
+      { type: "title", data: { entry: "res", title: "Research" } },
+      { type: "create", data: { entry: "res_ideas", text: "ideas" } },
+      { type: "file", data: { entry: "res_ideas", thread: "res" } },
+    );
+    return { m, roots: [m.get("ctx")!, m.get("res")!] };
+  }
+
+  it("lists children on trailing slash", () => {
+    const { m, roots } = seedHierarchy();
+    const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
+    const listed = resolvePath(m, "ctx/", { roots: validRoots })!;
+    expect(listed.matches.map((x) => x.entry.id)).toEqual(["ideas", "empty"]);
+    expect(listed.matches[0]!.trail.map((t) => t.id)).toEqual(["ctx"]);
+  });
+
+  it("scopes fuzzy leaf matches to the matched parent and suppresses create on exact leaf", () => {
+    const { m, roots } = seedHierarchy();
+    const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
+    const hit = resolvePath(m, "ctx/id", { roots: validRoots })!;
+    expect(hit.matches.map((x) => x.entry.id)).toEqual(["ideas"]);
+    expect(hit.create!.name).toBe("id");
+    expect(hit.create!.parent.id).toBe("ctx");
+
+    const exact = resolvePath(m, "ctx/ideas", { roots: validRoots })!;
+    expect(exact.matches.map((x) => x.entry.id)).toEqual(["ideas"]);
+    expect(exact.create).toBeUndefined();
+  });
+
+  it("supports multi-level paths and leading-slash relative paths", () => {
+    const { m, roots } = seedHierarchy();
+    const validRoots = roots.filter((r): r is NonNullable<typeof r> => !!r);
+    const deep = resolvePath(m, "ctx/id/sh", { roots: validRoots });
+    expect(deep?.matches.map((x) => x.entry.id)).toEqual(["sub"]);
+    expect(deep?.matches[0]?.trail.map((t) => t.id)).toEqual(["ctx", "ideas"]);
+
+    const rel = resolvePath(m, "/bug", { roots: validRoots, current: m.get("ctx")! });
+    expect(rel?.matches.map((x) => x.entry.id)).toEqual(["empty"]);
+  });
+});

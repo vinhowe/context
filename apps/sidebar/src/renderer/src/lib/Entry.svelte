@@ -106,9 +106,9 @@
   const html = $derived.by(() => {
     track(rev);
     // (A reference is drawn as its entry is now: drawn again at any change to the log.)
-    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? rev : ""}`;
+    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? `${rev}:${context ?? ""}` : ""}`;
     if (key !== renderedKey) {
-      rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text));
+      rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text, context));
       renderedKey = key;
     }
     return rendered;

@@ -12,6 +12,7 @@
   import { fuzzyFilter, fuzzyMatch, listStep } from "@context/ui/keys";
   import { exactMatch } from "$shared/fuzzy";
   import { nameKey, sharedNames, whereIn } from "$shared/names";
+  import { isAddressable, resolvePath } from "./outlinepath";
   import { store } from "./store.svelte";
   import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
@@ -55,9 +56,13 @@
 
   type Row =
     | { kind: "command"; action: OutlinerAction }
-    | { kind: "thread"; entry: Entry }
-    | { kind: "create"; name: string }
+    | { kind: "thread"; entry: Entry; trail?: readonly Entry[] }
+    | { kind: "create"; name: string; parent?: Entry }
     | { kind: "none"; count: number };
+
+  const bareItems = $derived(
+    picker.keepLocal ? picker.items : picker.items.filter((t) => isAddressable(store.model, t)),
+  );
 
   /** Resolved threads rank below live ones that match as well, and weak matches drop out. */
   // Finished threads sink; threads inside the one you're in rise (kin.ts).
@@ -66,7 +71,7 @@
   function withCreate(out: Row[], q: string): Row[] {
     // A sub-thread is usually new: offer creating it first, existing threads after.
     if (picker.createFirst) return [{ kind: "create", name: q }, ...out];
-    const taken = exactMatch(q, [...picker.items, ...(picker.exactOnly ?? [])], titleOf);
+    const taken = exactMatch(q, [...bareItems, ...(picker.exactOnly ?? [])], titleOf);
     if (picker.createLabel && !taken) return [...out, { kind: "create", name: q }];
     return out;
   }
@@ -78,11 +83,24 @@
     return matched.map((action) => ({ kind: "command", action }));
   }
 
+  function rankPath(q: string): Row[] {
+    const res = resolvePath(store.model, q, {
+      roots: bareItems,
+      current: view.current,
+      hidden: view.hidden,
+      limit: 20,
+    });
+    if (!res) return [];
+    const out: Row[] = res.matches.map(({ entry, trail }) => ({ kind: "thread", entry, trail }));
+    if (res.create && picker.createLabel)
+      out.push({ kind: "create", name: res.create.name, parent: res.create.parent });
+    return out;
+  }
+
   function rankThreads(q: string): Row[] {
+    if (q.includes("/")) return rankPath(q);
     const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
-    const ranked = q
-      ? fuzzyFilter(picker.items, q, titleOf, { bias: sink, minScore: 0 }).map((m) => m.item)
-      : picker.items;
+    const ranked = q ? fuzzyFilter(bareItems, q, titleOf, { bias: sink, minScore: 0 }).map((m) => m.item) : bareItems;
     const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
     return q ? withCreate(threads, q) : threads;
   }
@@ -164,12 +182,13 @@
 
   function choose(i: number): void {
     const row = rows[i];
-    if (row?.kind === "command") {
+    if (!row) return;
+    if (row.kind === "command") {
       if (!row.action.opensOverlay) closeOverlay();
       void row.action.run();
-    } else if (row?.kind === "create") void picker.create(row.name);
-    else if (row?.kind === "none") picker.noThread?.choose();
-    else if (row) void picker.choose(row.entry.id);
+    } else if (row.kind === "create") void picker.create(row.name, row.parent?.id);
+    else if (row.kind === "none") picker.noThread?.choose();
+    else void picker.choose(row.entry.id);
   }
 
   /** ↵ picks the highlighted row; ⇧↵ or ⌘↵ (or ↵ with nothing listed) makes the query a thread. */
@@ -179,8 +198,11 @@
       return;
     }
     const q = query.trim();
-    if (q && (create || !rows.length) && picker.createLabel) void picker.create(q);
-    else if (rows.length) choose(sel);
+    if (q && (create || !rows.length) && picker.createLabel) {
+      const offer = rows.find((r): r is Extract<Row, { kind: "create" }> => r.kind === "create");
+      if (offer) void picker.create(offer.name, offer.parent?.id);
+      else if (!q.includes("/")) void picker.create(q);
+    } else if (rows.length) choose(sel);
   }
 
   /** ⌥↵: the picker's other action, on the highlighted row. */
@@ -224,15 +246,17 @@
   });
 </script>
 
-{#snippet thread(e: Entry)}
+{#snippet thread(e: Entry, trail?: readonly Entry[])}
   <span
     class="min-w-0 flex-1 truncate {nameFont(e)} {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
       : ''}"
   >
-    {titleOf(e)}
+    {#if trail?.length}<span class="text-muted-foreground/75">
+        {`${trail.map(titleOf).join(" / ")} / `}
+      </span>{/if}{titleOf(e)}
   </span>
-  {@const home = homeIfTwin(e)}
+  {@const home = trail?.length ? undefined : homeIfTwin(e)}
   {#if home}<span class="max-w-[35%] shrink-0 truncate text-3xs text-muted-foreground/70">{home}</span>{/if}
   {#if tags?.has(e.id)}<span class="shrink-0 text-3xs text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
   {#if e.id === currentId}<span class="text-3xs text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
@@ -322,14 +346,20 @@
             <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
             <span class="shrink-0 text-3xs font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
           {:else if row.kind === "create"}
-            {@const label = picker.createLabel?.(row.name)}
+            {@const label = row.parent
+              ? { copy: "sidebar.picker.new_child" as const, params: { name: row.name, parent: titleOf(row.parent) } }
+              : picker.createLabel?.(row.name)}
             <Icon name="plus" class="size-3 shrink-0 text-primary" />
             <span class="min-w-0 flex-1 truncate">
-              {#if label}<Copy id={label.copy} params={label.params} variant={label.variant} />{/if}
+              {#if label}<Copy
+                  id={label.copy}
+                  params={label.params}
+                  variant={"variant" in label ? label.variant : undefined}
+                />{/if}
             </span>
             <Keys keys={picker.createFirst ? "↵" : "⇧↵"} />
           {:else}
-            {@render thread(row.entry)}
+            {@render thread(row.entry, row.trail)}
           {/if}
         </button>
       {:else}

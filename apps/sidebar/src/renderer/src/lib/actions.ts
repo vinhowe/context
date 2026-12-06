@@ -1,7 +1,7 @@
 // Intent → facts. Each action is a small batch of drafts appended atomically.
 import { onDay } from "$shared/daythreads";
 import { newId } from "$shared/ids";
-import type { AgentSessionRef, Draft, Id, Outcome, Stance } from "$shared/model";
+import { titleOf, type AgentSessionRef, type Draft, type Id, type Outcome, type Stance } from "$shared/model";
 import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
@@ -14,6 +14,17 @@ export async function newThread(name: string, { parent }: { parent?: Id } = {}):
   if (parent) drafts.push({ type: "file", data: { entry: id, thread: parent } });
   drafts.push({ type: "open", data: { entry: id } });
   await perform(`new thread “${name}”`, drafts);
+  return id;
+}
+
+/** A new local child entry inside `parent` (no global title/open, so it stays addressable via
+ *  outline path `parent/name` rather than polluting bare `#name`). */
+export async function newChild(name: string, parent: Id): Promise<Id> {
+  const id = newId();
+  await perform(`new “${name}” in ${titleOf(store.model.get(parent))}`, [
+    { type: "create", data: { entry: id, text: name } },
+    { type: "file", data: { entry: id, thread: parent } },
+  ]);
   return id;
 }
 

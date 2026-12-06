@@ -159,3 +159,12 @@ S(
   t("important"),
   k("Escape", "Escape"),
 );
+// ---- Outline-path targeting (outlinepath.ts): #parent/child and Space parent/child.
+S("q, n, #groc/yeas: path picker finds local child Groceries / yeast", k("q", "n", "Meta+a"), t("check #groc/yeas"));
+S("↵: inserts parent-qualified link chip Groceries / yeast", k("Enter"));
+S(
+  "Esc Esc, Space groc/yeas ↵: navigates straight into Groceries / yeast",
+  k("Escape", "Escape", "Space"),
+  t("groc/yeas"),
+  k("Enter"),
+);

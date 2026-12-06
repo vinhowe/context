@@ -26,7 +26,8 @@ export async function onRow(item: MentionItem): Promise<void> {
   if (item.kind === "stance") c.stance = item.current ? null : item.value;
   else if (item.kind === "pin") c.pin = item.term;
   else if (item.kind === "today") c.today = !item.on;
-  else if (item.kind === "create") c.extra = [...c.extra, await act.newThread(item.name)];
+  else if (item.kind === "create")
+    c.extra = [...c.extra, await (item.parent ? act.newChild(item.name, item.parent.id) : act.newThread(item.name))];
   else
     c.extra = c.extra.includes(item.entry.id)
       ? c.extra.filter((id) => id !== item.entry.id)

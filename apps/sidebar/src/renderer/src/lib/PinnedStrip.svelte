@@ -34,7 +34,12 @@
     return strip.slice(0, SHOWN).map((p) => {
       const e = m.get(p.entry);
       const stance = e && stanceOf(e);
-      return { id: p.entry, html: renderMarkdown(withRefs(m, e?.text ?? "")), term: termOf(m, p, view.today), stance };
+      return {
+        id: p.entry,
+        html: renderMarkdown(withRefs(m, e?.text ?? "", view.current?.id)),
+        term: termOf(m, p, view.today),
+        stance,
+      };
     });
   });
   const more = $derived(strip.length - SHOWN);

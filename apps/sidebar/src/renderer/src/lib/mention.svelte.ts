@@ -19,6 +19,7 @@ import { refTo } from "$shared/refs";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
+import { isAddressable, resolvePath } from "./outlinepath";
 import { chosen, onRow, rowThread } from "./rowchoices";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
@@ -28,8 +29,8 @@ import { used } from "./usage";
 import { view } from "./view.svelte";
 
 export type MentionItem =
-  | { kind: "thread"; entry: Entry; added: boolean }
-  | { kind: "create"; name: string }
+  | { kind: "thread"; entry: Entry; added: boolean; trail?: readonly Entry[] }
+  | { kind: "create"; name: string; parent?: Entry }
   | { kind: "stance"; value: Stance; current: boolean }
   /** The term as typed (a week if none is). */
   | { kind: "pin"; term: string; label: string }
@@ -109,20 +110,50 @@ function itemsFor(query: string): MentionItem[] {
   return first ? [first, ...rest] : rest;
 }
 
-/** Threads for a name, the one titled exactly that first, and a new one if none is (not for
- *  words typed unquoted: prose isn't a thread). */
+function addressablePool(): Entry[] {
+  const self = mention.target?.entry ?? rowThread();
+  return view.threads.filter(
+    (t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved" && isAddressable(store.model, t),
+  );
+}
+
+function pathItems(q: string): MentionItem[] {
+  const self = mention.target?.entry ?? rowThread();
+  const roots = view.threads.filter((t) => t.state !== "resolved" && isAddressable(store.model, t));
+  const res = resolvePath(store.model, q, {
+    roots,
+    current: view.current,
+    hidden: view.hidden,
+    exclude: self,
+    limit: 6,
+  });
+  if (!res) return [];
+  const added = addedNow();
+  const out: MentionItem[] = res.matches.map(({ entry, trail }) => ({
+    kind: "thread",
+    entry,
+    added: added.includes(entry.id),
+    trail,
+  }));
+  if (res.create) out.push({ kind: "create", name: res.create.name, parent: res.create.parent });
+  return out;
+}
+
+/** Threads for a name (or `parent/child` outline path), exact match first, and a create offer if
+ *  none matches (not for bare words typed unquoted: prose isn't a thread). */
 function threadsFor(q: string, quoted = false): MentionItem[] {
+  if (q.includes("/")) return pathItems(q);
   const words = !quoted && q.includes(" ");
   const out = ranked(q, words);
-  if (q && !words && !exactMatch(q, view.threads, titleOf)) out.push({ kind: "create", name: q });
+  const addressable = view.threads.filter((t) => isAddressable(store.model, t));
+  if (q && !words && !exactMatch(q, addressable, titleOf)) out.push({ kind: "create", name: q });
   return out;
 }
 
 /** The threads a name matches: fuzzily, or (`words`, typed unquoted with spaces) word by word. */
 function ranked(q: string, words = false): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
-  const self = mention.target?.entry ?? rowThread();
-  const pool = view.threads.filter((t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved");
+  const pool = addressablePool();
   const added = addedNow();
   // (Every one called exactly that first, the latest first: two may share a name, names.ts.)
   const exact = q ? named(store.model, q, pool) : [];
@@ -169,6 +200,9 @@ function queryAt(editor: EditorView, head: number): string | undefined {
   )?.[2];
 }
 
+const isSpacedProse = (query: string): boolean =>
+  !query.includes("/") && query.trim().includes(" ") && !itemsFor(query).length;
+
 /** The text or cursor moved in the entry box (or in `entry` edited in place; null: a row being
  *  written): open, follow or close the picker. */
 export function watchMention(editor: EditorView, entry?: Id | null): void {
@@ -182,7 +216,7 @@ export function watchMention(editor: EditorView, entry?: Id | null): void {
   }
   const from = head - query.length - 1;
   // Words after a # that no thread's name starts with are prose: no picker, open or hidden.
-  if (from === dismissed || (query.trim().includes(" ") && !itemsFor(query).length)) {
+  if (from === dismissed || isSpacedProse(query)) {
     mention.at = null;
     return;
   }
@@ -204,10 +238,13 @@ export type MentionMode = "link" | "file";
 type ThreadMention = Extract<MentionItem, { kind: "thread" | "create" }>;
 const isThreadMention = (item: MentionItem): item is ThreadMention => item.kind === "thread" || item.kind === "create";
 
+const createMentionTarget = (item: Extract<MentionItem, { kind: "create" }>): Promise<Id> =>
+  item.parent ? act.newChild(item.name, item.parent.id) : act.newThread(item.name);
+
 /** Insert an inline `[[ID]]` link for a thread (creating it first when needed) so it surfaces in
  *  that thread's Linked from section without mutating its curated outline. */
 async function linkMention(editor: EditorView, at: { from: number; to: number }, item: ThreadMention): Promise<void> {
-  const id = item.kind === "create" ? await act.newThread(item.name) : item.entry.id;
+  const id = item.kind === "create" ? await createMentionTarget(item) : item.entry.id;
   const to = Math.min(at.to, editor.state.doc.length);
   const from = Math.min(at.from, to);
   const next = editor.state.doc.sliceString(to, Math.min(to + 1, editor.state.doc.length));
@@ -252,7 +289,7 @@ async function onBox(item: MentionItem): Promise<void> {
   if (item.kind === "stance") compose.stance = item.current ? null : item.value;
   else if (item.kind === "pin") compose.pin = item.term;
   else if (item.kind === "today") compose.today = !item.on;
-  else if (item.kind === "create") addDest(await act.newThread(item.name));
+  else if (item.kind === "create") addDest(await createMentionTarget(item));
   else toggleDest(item.entry.id);
 }
 
@@ -262,7 +299,7 @@ async function onEntry(item: MentionItem, entry: Id): Promise<void> {
     await act.setStance(entry, item.current ? null : item.value);
     flash(item.current ? "Stance cleared" : `Stance ${String(item.value)}`);
   } else if (item.kind === "create") {
-    await act.fileInto(entry, await act.newThread(item.name));
+    await act.fileInto(entry, await createMentionTarget(item));
     flash(`Now also in ${item.name}`);
   } else if (item.kind === "thread") {
     await (item.added ? act.unfile(entry, item.entry.id) : act.fileInto(entry, item.entry.id));

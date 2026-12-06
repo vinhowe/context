@@ -2,7 +2,8 @@
 // struck through when it's crossed off, done or let go. Text with a reference to no entry (or a
 // deleted one) shows as written. A click on a chip goes to the entry (rowclick.ts, goto.ts).
 import { refsIn } from "$shared/refs";
-import { titleOf, type Model } from "$shared/model";
+import { titleOf, type Id, type Model } from "$shared/model";
+import { localParentOf } from "./outlinepath";
 
 /** How a reference shows its entry: its title now, and whether it's finished with. */
 export interface RefLook {
@@ -16,10 +17,13 @@ export interface RefLook {
 export const chipClass = (look: RefLook | undefined): string =>
   `ref-chip${look?.done ? " ref-done" : ""}${look?.named ? " ref-name" : ""}`;
 
-export function refLook(m: Model, entry: string): RefLook | undefined {
+export function refLook(m: Model, entry: string, context?: Id | null): RefLook | undefined {
   const e = m.get(entry);
   if (!e || e.deleted) return undefined;
-  return { title: titleOf(e) || "(empty)", done: e.crossed === true || e.state === "resolved", named: !!e.title };
+  const base = titleOf(e) || "(empty)";
+  const parent = localParentOf(m, e);
+  const title = parent && parent.id !== context && base.length <= 40 ? `${titleOf(parent)} / ${base}` : base;
+  return { title, done: e.crossed === true || e.state === "resolved", named: !!e.title || !!parent };
 }
 
 const escape = (s: string): string =>
@@ -29,11 +33,11 @@ const escape = (s: string): string =>
 export const hasRefs = (text: string): boolean => text.includes("[[") && refsIn(text).length > 0;
 
 /** The text with each reference to an entry as its chip (HTML, before markdown renders it). */
-export function withRefs(m: Model, text: string): string {
+export function withRefs(m: Model, text: string, context?: Id | null): string {
   let out = "";
   let at = 0;
   for (const r of refsIn(text)) {
-    const look = refLook(m, r.entry);
+    const look = refLook(m, r.entry, context);
     const chip = `<span data-ref="${escape(r.entry)}" class="${chipClass(look)}">`;
     out += text.slice(at, r.from) + (look ? `${chip}${escape(look.title)}</span>` : text.slice(r.from, r.to));
     at = r.to;

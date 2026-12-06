@@ -33,7 +33,7 @@
   /** The notes, references drawn as their entries are now (again at each change to the log). */
   const html = $derived.by(() => {
     track(store.rev);
-    return renderMarkdown(withRefs(store.model, view.body));
+    return renderMarkdown(withRefs(store.model, view.body, view.current?.id));
   });
   const editing = $derived(hasKeys(pane) && ui.editing?.kind === "body" && ui.editing.id === view.current?.id);
 </script>

@@ -8,6 +8,7 @@ import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemir
 import { refsIn } from "$shared/refs";
 import { chipClass, refLook, type RefLook } from "./refchips";
 import { store } from "./store.svelte";
+import { view } from "./view.svelte";
 
 class Chip extends WidgetType {
   constructor(
@@ -31,7 +32,7 @@ class Chip extends WidgetType {
 
 function build(state: EditorState): DecorationSet {
   const chips = refsIn(state.doc.toString()).flatMap((r) => {
-    const look = refLook(store.model, r.entry);
+    const look = refLook(store.model, r.entry, view.current?.id);
     return look ? [Decoration.replace({ widget: new Chip(r.entry, look) }).range(r.from, r.to)] : [];
   });
   return Decoration.set(chips);

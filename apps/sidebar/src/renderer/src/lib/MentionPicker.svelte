@@ -54,11 +54,18 @@
           {:else if item.kind === "create"}
             <Icon name="plus" class="size-3 shrink-0 text-primary" />
             <span class="min-w-0 flex-1 truncate">
-              <Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />
+              {#if item.parent}<Copy
+                  id="sidebar.mention.new_child"
+                  params={{ name: item.name, parent: titleOf(item.parent) }}
+                />{:else}<Copy id="sidebar.mention.new_thread" params={{ name: item.name }} />{/if}
             </span>
           {:else}
-            <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">{titleOf(item.entry)}</span>
-            {#if twins.has(nameKey(titleOf(item.entry)))}<span
+            <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">
+              {#if item.trail?.length}<span class="text-muted-foreground/75">
+                  {`${item.trail.map(titleOf).join(" / ")} / `}
+                </span>{/if}{titleOf(item.entry)}
+            </span>
+            {#if !item.trail?.length && twins.has(nameKey(titleOf(item.entry)))}<span
                 class="max-w-[55%] shrink-0 truncate text-3xs text-muted-foreground/80"
               >
                 {nameContext(store.model, item.entry, Date.now())}

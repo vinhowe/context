@@ -46,8 +46,10 @@ export interface Picker {
   textPrompt?: { hint: CopyRef; submit: (value: string) => Promise<void> | void };
   /** Show Raycast-style row actions (⇥ / ⌘K) and ⌘⌫ delete on highlighted thread rows. */
   rowActions?: boolean;
+  /** Keep local (non-addressable) items visible in bare search (used by _, gf, ⌥Tab). */
+  keepLocal?: boolean;
   choose: (id: Id) => Promise<void> | void;
-  create: (name: string) => Promise<void>;
+  create: (name: string, parent?: Id) => Promise<void>;
 }
 
 /** Open the finder (⌘T from the entry box returns there when it closes). */
@@ -173,9 +175,10 @@ export function pickerFor(sw: Switch, commands?: readonly OutlinerAction[]): Pic
         },
       },
     }),
-    create: async (name) => {
+    create: async (name, parent) => {
       used(`finder.${sw.purpose}.create`);
-      await p.create(name);
+      if (parent) await p.choose(await act.newChild(name, parent));
+      else await p.create(name);
       closeOverlay();
     },
     noThread: none && {
@@ -198,7 +201,13 @@ export function cancelFinder(): void {
 
 /** ⌥Tab: the focus stack, walked from main. Releasing ⌥ switches; clicks and typing don't. */
 export function cyclePicker(): Picker {
-  return { items: view.stack, prompt: null, choose: () => undefined, create: () => Promise.resolve() };
+  return {
+    items: view.stack,
+    prompt: null,
+    keepLocal: true,
+    choose: () => undefined,
+    create: () => Promise.resolve(),
+  };
 }
 
 const PICKER_BUILDERS: {
@@ -403,6 +412,7 @@ function upPicker(): Picker {
   return {
     items: view.upItems,
     prompt: copyRef("sidebar.picker.up_prompt"),
+    keepLocal: true,
     choose: switchTo,
     // No create row, but ⇧↵ (or ↵ with nothing listed) still makes a thread, filed nowhere.
     create: async (name) => {
@@ -418,6 +428,7 @@ function parentPicker(entry: Id, parents: Id[]): Picker {
   return {
     items: view.threads.filter((t) => allowed.has(t.id)),
     prompt: copyRef("sidebar.picker.parent_prompt"),
+    keepLocal: true,
     choose: (id) => into(id, entry),
     create: async (name) => {
       await act.newThread(name);
