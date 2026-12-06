@@ -282,11 +282,11 @@ struct CommandPaletteView: View {
       executeAction(item)
     } label: {
       HStack(spacing: 10) {
-        if let check {
-          switch check.kind {
-          case .checkbox:
-            let filled = check.checked || check.isMixed
-            ZStack {
+        ZStack {
+          if let check {
+            switch check.kind {
+            case .checkbox:
+              let filled = check.checked || check.isMixed
               RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(filled ? Color.primary : Color.clear)
                 .overlay(
@@ -300,17 +300,16 @@ struct CommandPaletteView: View {
                 ContextIcon(.check, size: 10, strokeWidth: 2.75)
                   .foregroundStyle(Color(uiColor: .systemBackground))
               }
-            }
-            .frame(width: 15, height: 15)
-            .accessibilityHidden(true)
-
-          case .radio:
-            if check.checked {
+            case .radio where check.checked:
               ContextIcon(.check, size: 14, strokeWidth: 2.25)
                 .foregroundStyle(Color.primary)
+            default:
+              EmptyView()
             }
           }
         }
+        .frame(width: 15, height: 15)
+        .accessibilityHidden(true)
 
         CopyText(
           id: item.copy_id,

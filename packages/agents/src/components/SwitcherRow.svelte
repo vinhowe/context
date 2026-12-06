@@ -21,10 +21,9 @@
 
 {#if target.kind === "command"}
   {@const check = target.check ?? null}
-  <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+  <span aria-hidden="true" class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
     {#if check?.kind === "checkbox"}
       <span
-        aria-hidden="true"
         class={cn(
           "flex size-3.5 items-center justify-center rounded-sm border",
           check.checked || check.mixed
@@ -40,8 +39,6 @@
       </span>
     {:else if check?.kind === "radio" && check.checked}
       <Icon name="check" class="size-3.5 text-foreground" strokeWidth={2.25} />
-    {:else}
-      <Icon name="terminal" class="size-3.5" />
     {/if}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">

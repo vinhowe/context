@@ -201,30 +201,27 @@
             >
               {#if item.kind === "action"}
                 <span class="flex min-w-0 items-center gap-2 truncate">
-                  {#if check?.kind === "checkbox"}
-                    <span
-                      aria-hidden="true"
-                      data-palette-checkbox={checkMixed ? "mixed" : check.checked ? "checked" : "unchecked"}
-                      class="flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-colors {check.checked ||
-                      checkMixed
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-foreground/30 bg-transparent'}"
-                    >
-                      {#if checkMixed}
-                        <Icon name="minus" class="size-2.5" strokeWidth={2.75} />
-                      {:else if check.checked}
-                        <Icon name="check" class="size-2.5" strokeWidth={2.75} />
-                      {/if}
-                    </span>
-                  {:else if check?.kind === "radio" && check.checked}
-                    <span
-                      aria-hidden="true"
-                      data-palette-radio-check="active"
-                      class="flex shrink-0 items-center justify-center text-foreground"
-                    >
-                      <Icon name="check" class="size-3.5" strokeWidth={2.25} />
-                    </span>
-                  {/if}
+                  <span aria-hidden="true" class="flex size-3.5 shrink-0 items-center justify-center">
+                    {#if check?.kind === "checkbox"}
+                      <span
+                        data-palette-checkbox={checkMixed ? "mixed" : check.checked ? "checked" : "unchecked"}
+                        class="flex size-3.5 items-center justify-center rounded-[4px] border transition-colors {check.checked ||
+                        checkMixed
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-foreground/30 bg-transparent'}"
+                      >
+                        {#if checkMixed}
+                          <Icon name="minus" class="size-2.5" strokeWidth={2.75} />
+                        {:else if check.checked}
+                          <Icon name="check" class="size-2.5" strokeWidth={2.75} />
+                        {/if}
+                      </span>
+                    {:else if check?.kind === "radio" && check.checked}
+                      <span data-palette-radio-check="active" class="flex items-center justify-center text-foreground">
+                        <Icon name="check" class="size-3.5" strokeWidth={2.25} />
+                      </span>
+                    {/if}
+                  </span>
                   <span class="truncate font-medium"><Copy id={item.action.copy_id} /></span>
                   {#if !item.action.enabled && item.action.disabled_reason_copy_id}
                     <span class="truncate text-[11px] text-muted-foreground">
@@ -252,14 +249,14 @@
                 </span>
                 <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.board_badge" /></span>
               {:else}
-                <span class="flex min-w-0 flex-1 flex-col truncate">
-                  <span class="flex items-center gap-1.5 truncate font-medium">
-                    <Icon name="file-search" class="size-3.5 shrink-0 text-muted-foreground" />
-                    <span class="truncate">{item.hit.board_title}</span>
+                <span class="flex min-w-0 flex-1 items-center gap-2 truncate">
+                  <Icon name="file-search" class="size-3.5 shrink-0 text-muted-foreground" />
+                  <span class="flex min-w-0 flex-1 flex-col truncate">
+                    <span class="truncate font-medium">{item.hit.board_title}</span>
+                    {#if item.hit.snippet}
+                      <span class="truncate text-[11px] text-muted-foreground">{item.hit.snippet}</span>
+                    {/if}
                   </span>
-                  {#if item.hit.snippet}
-                    <span class="truncate pl-5 text-[11px] text-muted-foreground">{item.hit.snippet}</span>
-                  {/if}
                 </span>
                 <span class="shrink-0 text-[11px] text-muted-foreground"><Copy id="search.hit_badge" /></span>
               {/if}
