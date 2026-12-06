@@ -26,6 +26,7 @@ import { clearFilter, startFilter, toggleFilter } from "./filters.svelte";
 import { hasBlockingModal, isForeignTarget, keyToken } from "@context/ui/keys";
 import { KeySeq, type Binding, type Bindings } from "./keys";
 import type { Row } from "./outline";
+import { visualStep } from "./range";
 import { halfPage, move, moveTo, outline } from "./selection.svelte";
 import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./folding";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
@@ -230,10 +231,16 @@ const NORMAL_BINDINGS: Bindings = {
   "<Esc>": on("escape", escapeOutline),
 };
 
+const moveVisual = (dir: 1 | -1): void => moveTo(visualStep(outline.rows, outline.anchor, outline.selIndex, dir));
+
 /** VISUAL mode (V): explicit Vim-proper keymap. Single-key `>`, `<`, `d`, `y` act immediately;
- *  `o` swaps cursor and anchor; single-row keys stay in VISUAL without silently mutating 1 row. */
+ *  `o` swaps cursor and anchor; j/k step by visual subtree unit matching computeVisualRange. */
 const VISUAL_BINDINGS: Bindings = {
   ...MOTION_BINDINGS,
+  j: on("move.line", () => moveVisual(1)),
+  "<Down>": on("move.line", () => moveVisual(1)),
+  k: on("move.line", () => moveVisual(-1)),
+  "<Up>": on("move.line", () => moveVisual(-1)),
   ...SHARED_BATCH_ACTIONS,
   ...UNDO_BINDINGS,
   o: on("move.line", swapRangeEnd),
