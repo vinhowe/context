@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { convertFigJamDump } from "./convert.ts";
+import { convertRestFileToDump } from "./figma-rest.ts";
 import type { CanvasNodeJson, FigJamDump, UploadedBlob } from "./types.ts";
 
 function findNode(nodes: CanvasNodeJson[], id: string): CanvasNodeJson {
@@ -239,5 +240,77 @@ void describe("convertFigJamDump", () => {
       mode: "fixed",
     });
     assert.deepEqual(conn.kind.end, { kind: "free", pos: { x: 220, y: 150 } });
+  });
+
+  void it("converts REST vectorNetwork, imageRef, rich text overrides, and skips INSTANCE subtrees", () => {
+    const dump = convertRestFileToDump("testKey", {
+      name: "REST Test",
+      document: {
+        children: [
+          {
+            id: "0:1",
+            type: "CANVAS",
+            children: [
+              {
+                id: "v:1",
+                type: "VECTOR",
+                absoluteBoundingBox: { x: 100, y: 200, width: 20, height: 40 },
+                size: { x: 20, y: 40 },
+                relativeTransform: [
+                  [1, 0, 100],
+                  [0, 1, 200],
+                ],
+                strokeWeight: 3,
+                strokes: [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }],
+                vectorNetwork: {
+                  vertices: [{ position: { x: 0, y: 0 } }, { position: { x: 10, y: 20 } }],
+                  segments: [{ start: 0, end: 1, startTangent: { x: 5, y: 0 }, endTangent: { x: 0, y: -5 } }],
+                },
+              },
+              {
+                id: "img:1",
+                type: "RECTANGLE",
+                absoluteBoundingBox: { x: 0, y: 0, width: 100, height: 80 },
+                fills: [{ type: "IMAGE", imageRef: "hash123" }],
+              },
+              {
+                id: "txt:1",
+                type: "TEXT",
+                absoluteBoundingBox: { x: 0, y: 100, width: 200, height: 40 },
+                characters: "See paper",
+                style: { fontSize: 16 },
+                characterStyleOverrides: [0, 0, 0, 0, 1, 1, 1, 1, 1],
+                styleOverrideTable: {
+                  "1": { hyperlink: { type: "URL", url: "https://example.com" }, textDecoration: "STRIKETHROUGH" },
+                },
+              },
+              {
+                id: "inst:1",
+                type: "INSTANCE",
+                absoluteBoundingBox: { x: 0, y: 0, width: 40, height: 40 },
+                children: [
+                  { id: "inst:child", type: "VECTOR", absoluteBoundingBox: { x: 0, y: 0, width: 20, height: 20 } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const byId = new Map(dump.nodes.map((n) => [n.id, n]));
+    assert.ok(byId.get("v:1")?.vectorPaths?.[0]?.data.startsWith("M 0 0 C 10 0 20 30 20 40"));
+    assert.equal(byId.get("img:1")?.fills?.[0]?.imageHash, "hash123");
+    assert.deepEqual(byId.get("txt:1")?.textSegments, [
+      { text: "See ", fontSize: 16, fontWeight: undefined },
+      {
+        text: "paper",
+        fontSize: 16,
+        fontWeight: undefined,
+        strikethrough: true,
+        hyperlink: "https://example.com",
+      },
+    ]);
+    assert.equal(byId.has("inst:child"), false);
   });
 });
