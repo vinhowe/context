@@ -21,19 +21,18 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let commandQueue: MTLCommandQueue
   private var pipelineFormat: MTLPixelFormat
   private var pipelines: MetalCanvasPipelines
+  private var pipelinesByFormat: [MTLPixelFormat: MetalCanvasPipelines] = [:]
   private let slugPass: MetalSlugPass
   private let imagePass: MetalImagePass
+  private let strokeAtlas: MetalTranslucentStrokeAtlas
   private var hdrPromotion = CanvasHdrPromotionTracker()
 
   private static let maxInFlightFrames = 3
   private let frameSemaphore = DispatchSemaphore(value: maxInFlightFrames)
   private var frameSlot: Int = 0
-  private var rectBuffers: [MTLBuffer?] = [nil, nil, nil]
-  private var inkBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private var rectRing = PrefixTailRingBuffer()
+  private var inkRing = PrefixTailRingBuffer()
   private let mainPassDesc = MTLRenderPassDescriptor()
-  private let scratchPassDesc = MTLRenderPassDescriptor()
-  private let resumePassDesc = MTLRenderPassDescriptor()
-  private var scratchTexture: MTLTexture?
   var predictedInkFloats: [Float] = []
   var hoverPoint: CGPoint?
   var isActivelyInteracting = false
@@ -84,8 +83,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else { return nil }
     self.pipelineFormat = pixelFormat
     self.pipelines = initialPipelines
+    self.pipelinesByFormat[pixelFormat] = initialPipelines
     self.slugPass = sPass
     self.imagePass = pass
+    self.strokeAtlas = MetalTranslucentStrokeAtlas(device: device, pixelFormat: pixelFormat)
     super.init()
     redrawRelay.fire = { [weak self] in self?.markActive() }
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
@@ -149,14 +150,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func syncPipelineFormat(to format: MTLPixelFormat) {
-    guard format != pipelineFormat,
-      let rebuilt = MetalCanvasPipelines(device: device, library: library, pixelFormat: format)
-    else { return }
-    pipelineFormat = format
-    pipelines = rebuilt
-    slugPass.setTargetPixelFormat(format)
-    imagePass.setTargetPixelFormat(format)
-    scratchTexture = nil
+    guard format != pipelineFormat else { return }
+    guard let target = pipelinesByFormat[format] ?? MetalCanvasPipelines(device: device, library: library, pixelFormat: format) else { return }
+    pipelinesByFormat[format] = target; pipelineFormat = format; pipelines = target
+    slugPass.setTargetPixelFormat(format); imagePass.setTargetPixelFormat(format)
+    strokeAtlas.setTargetPixelFormat(format)
   }
 
   private func renderFrame(in view: MTKView, preacquiredDrawable: (any CAMetalDrawable)?) {
@@ -184,22 +182,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     else { return }
     let targetFormat = drawable.texture.pixelFormat
     syncPipelineFormat(to: targetFormat)
-    mainPassDesc.colorAttachments[0].texture = drawable.texture
-    mainPassDesc.colorAttachments[0].loadAction = .dontCare; mainPassDesc.colorAttachments[0].storeAction = .store
-    defer { mainPassDesc.colorAttachments[0].texture = nil }
-    guard var enc = cmdBuf.makeRenderCommandEncoder(descriptor: mainPassDesc) else { return }
     let tDrw = CACurrentMediaTime()
     let slot = frameSlot
     frameSlot = (frameSlot + 1) % Self.maxInFlightFrames
-    let sem = frameSemaphore
-    let gpuBox = perfTracker.gpuDurationBox
-    cmdBuf.addCompletedHandler { buf in
-      if buf.status == .error { gpuBox.recordError(buf.error?.localizedDescription ?? "Metal command buffer error") }
-      let gpuSec = buf.gpuEndTime - buf.gpuStartTime
-      if gpuSec > 0 && gpuSec < 1.0 { gpuBox.store(gpuSec * 1000.0) }
-      sem.signal()
-    }
-
     let isLinearTarget = CanvasSurfaceMode.from(pixelFormat: targetFormat).isLinear
     let edrHeadroom = Float(max(1.0, view.window?.screen.currentEDRHeadroom ?? 1.0))
     if abs(edrHeadroom - lastEdrHeadroom) > 0.005 {
@@ -209,8 +194,28 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0,
+      anchorOffsetRel: SIMD2<Float>(frame.anchor_offset_rel_x, frame.anchor_offset_rel_y)
     )
+    let uploadedInk = uploadInkBuffer(frame: frame, slot: slot)
+    if let inkBuf = uploadedInk?.buf {
+      strokeAtlas.prepare(frame: frame, uniforms: uniforms, slotIndex: slot)
+      strokeAtlas.encodePrePass(cmdBuf: cmdBuf, uniforms: &uniforms, inkBuf: inkBuf, slotIndex: slot, pipelines: pipelines)
+    } else {
+      strokeAtlas.resetFrame()
+    }
+    mainPassDesc.colorAttachments[0].texture = drawable.texture
+    mainPassDesc.colorAttachments[0].loadAction = .dontCare; mainPassDesc.colorAttachments[0].storeAction = .store
+    defer { mainPassDesc.colorAttachments[0].texture = nil }
+    guard var enc = cmdBuf.makeRenderCommandEncoder(descriptor: mainPassDesc) else { return }
+    let sem = frameSemaphore
+    let gpuBox = perfTracker.gpuDurationBox
+    cmdBuf.addCompletedHandler { buf in
+      if buf.status == .error { gpuBox.recordError(buf.error?.localizedDescription ?? "Metal command buffer error") }
+      let gpuSec = buf.gpuEndTime - buf.gpuStartTime
+      if gpuSec > 0 && gpuSec < 1.0 { gpuBox.store(gpuSec * 1000.0) }
+      sem.signal()
+    }
 
     enc.setRenderPipelineState(pipelines.grid)
     enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
@@ -219,7 +224,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
     let imgMs = encodeDrawOps(
       cmdBuf: cmdBuf, drawableTex: drawable.texture, enc: &enc,
-      uniforms: &uniforms, frame: frame, edrHeadroom: edrHeadroom, slotIndex: slot
+      uniforms: &uniforms, frame: frame, uploadedInk: uploadedInk, edrHeadroom: edrHeadroom, slotIndex: slot
     )
     encodeReticleIfVisible(enc: enc, uniforms: &uniforms, frame: frame)
     enc.endEncoding()
@@ -263,42 +268,34 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   }
 
   private func uploadRectBuffer(frame: CanvasFrameView, slot: Int) -> MTLBuffer? {
-    let rectCount = Int(frame.rect_float_len) / floatsPerInstance
-    guard rectCount > 0, let ptr = frame.rect_ptr else { return nil }
-    let bytes = Int(frame.rect_float_len) * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&rectBuffers[slot], bytes: bytes) else { return nil }
-    memcpy(buf.contents(), ptr, bytes)
-    return buf
+    guard Int(frame.rect_float_len) / floatsPerInstance > 0 else { return nil }
+    return rectRing.upload(
+      device: device, slot: slot, ptr: frame.rect_ptr,
+      baseFloats: Int(frame.rect_float_len), staticFloats: Int(frame.static_rect_float_len),
+      staticEpoch: frame.static_epoch
+    )
   }
 
   private func uploadInkBuffer(frame: CanvasFrameView, slot: Int) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
     let baseInkFloats = Int(frame.ink_float_len)
     let predFloats = predictedInkFloats.count
-    let totalInkFloats = baseInkFloats + predFloats
-    guard totalInkFloats / floatsPerInstance > 0 else { return nil }
-    let totalBytes = totalInkFloats * MemoryLayout<Float>.stride
-    guard let buf = ensureBuffer(&inkBuffers[slot], bytes: totalBytes) else { return nil }
-    let baseBytes = baseInkFloats * MemoryLayout<Float>.stride
-    if baseInkFloats > 0, let ptr = frame.ink_ptr {
-      memcpy(buf.contents(), ptr, baseBytes)
-    }
-    if predFloats > 0 {
-      predictedInkFloats.withUnsafeBytes { raw in
-        if let src = raw.baseAddress {
-          memcpy(buf.contents().advanced(by: baseBytes), src, raw.count)
-        }
-      }
-    }
+    guard (baseInkFloats + predFloats) / floatsPerInstance > 0,
+      let buf = inkRing.upload(
+        device: device, slot: slot, ptr: frame.ink_ptr,
+        baseFloats: baseInkFloats, staticFloats: Int(frame.static_ink_float_len),
+        staticEpoch: frame.static_epoch, extraTail: predictedInkFloats
+      )
+    else { return nil }
     return (buf, baseInkFloats / floatsPerInstance, predFloats / floatsPerInstance)
   }
 
   @discardableResult
   private func encodeDrawOps(
     cmdBuf: MTLCommandBuffer, drawableTex: MTLTexture, enc: inout MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms, frame: CanvasFrameView, edrHeadroom: Float, slotIndex: Int
+    uniforms: inout CameraUniforms, frame: CanvasFrameView,
+    uploadedInk: (buf: MTLBuffer, baseSegs: Int, predSegs: Int)?, edrHeadroom: Float, slotIndex: Int
   ) -> Double {
     let uploadedRectBuf = uploadRectBuffer(frame: frame, slot: slotIndex)
-    let uploadedInk = uploadInkBuffer(frame: frame, slot: slotIndex)
     slugPass.prepareFrame(frame: frame, slotIndex: slotIndex)
     let tImg0 = CACurrentMediaTime()
     let imageAssets =
@@ -309,140 +306,83 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let imgMs = (CACurrentMediaTime() - tImg0) * 1000.0
 
     let opCount = Int(frame.draw_op_float_len) / floatsPerDrawOp
+    var boundKind = -1
     if opCount > 0, let opPtr = frame.draw_op_ptr {
-      for opIdx in 0..<opCount {
+      var opIdx = 0
+      var compIdx = 0
+      while opIdx < opCount {
         let base = opIdx * floatsPerDrawOp
         let kind = Int(opPtr[base].rounded())
         let start = Int(opPtr[base + 1].rounded())
         let count = Int(opPtr[base + 2].rounded())
         let opacity = opPtr[base + 3]
-        guard count > 0 else { continue }
+        guard count > 0 else { opIdx += 1; continue }
 
         if kind == drawOpRect, let rBuf = uploadedRectBuf {
-          enc.setRenderPipelineState(pipelines.rect)
-          enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-          enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-          enc.setVertexBuffer(rBuf, offset: 0, index: 1)
+          if boundKind != drawOpRect {
+            enc.setRenderPipelineState(pipelines.rect); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+            enc.setVertexBuffer(rBuf, offset: 0, index: 1); boundKind = drawOpRect
+          }
           enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
         } else if kind == drawOpInk, let iBuf = uploadedInk?.buf {
           if opacity >= 0.999 {
-            enc.setRenderPipelineState(pipelines.ink)
-            enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-            enc.setVertexBuffer(iBuf, offset: 0, index: 1)
+            if boundKind != drawOpInk {
+              enc.setRenderPipelineState(pipelines.ink); enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+              enc.setVertexBuffer(iBuf, offset: 0, index: 1); boundKind = drawOpInk
+            }
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: count, baseInstance: start)
           } else {
-            let minPt = SIMD2<Float>(opPtr[base + 4], opPtr[base + 5])
-            let maxPt = SIMD2<Float>(opPtr[base + 6], opPtr[base + 7])
-            encodeIsolatedInkBatch(
-              cmdBuf: cmdBuf,
-              drawableTex: drawableTex,
-              enc: &enc,
-              uniforms: &uniforms,
-              inkBuf: iBuf,
-              startSeg: start,
-              segCount: count,
-              opacity: opacity,
-              minPt: minPt,
-              maxPt: maxPt
+            let tileIdx = strokeAtlas.tileIndex(for: compIdx)
+            if tileIdx == MetalStrokeAtlasPack.tileOffscreen {
+              compIdx += 1; opIdx += 1; continue
+            }
+            if let run = MetalStrokeAtlasPack.coalesceCompositeRun(
+              opPtr: opPtr, opCount: opCount, startOpIdx: opIdx, startCompIdx: compIdx, compToTile: strokeAtlas.compToTile
+            ) {
+              strokeAtlas.encodeInlineComposite(enc: enc, firstTile: run.firstTile, count: run.tileCount, slotIndex: slotIndex, pipelines: pipelines)
+              boundKind = -1; opIdx = run.nextOpIdx; compIdx = run.nextCompIdx; continue
+            }
+            let vp = MetalAtlasViewport(
+              widthPt: uniforms.viewport.x, heightPt: uniforms.viewport.y,
+              dpr: uniforms.dpr, zoom: uniforms.zoom, anchorOffsetRel: uniforms.anchorOffsetRel
             )
+            if let b = MetalStrokeAtlasPack.projectDrawOpBounds(
+              rawMin: SIMD2<Float>(opPtr[base + 4], opPtr[base + 5]),
+              rawMax: SIMD2<Float>(opPtr[base + 6], opPtr[base + 7]),
+              viewport: vp
+            ) {
+              strokeAtlas.encodeOverflowFallback(
+                cmdBuf: cmdBuf, drawableTex: drawableTex, enc: &enc, uniforms: &uniforms, inkBuf: iBuf,
+                pipelines: pipelines, startSeg: start, segCount: count, opacity: opacity, bounds: b
+              )
+              boundKind = -1
+            }
+            compIdx += 1
           }
         } else if kind == drawOpGlyph {
-          withUnsafeBytes(of: uniforms) { rawUniforms in
-            if let uPtr = rawUniforms.baseAddress {
-              slugPass.encode(
-                enc: enc,
-                uniformsBytes: uPtr,
-                uniformsLength: rawUniforms.count,
-                startGlyph: start,
-                glyphCount: count
-              )
-            }
+          withUnsafeBytes(of: uniforms) { u in
+            if let p = u.baseAddress { slugPass.encode(enc: enc, uniformsBytes: p, uniformsLength: u.count, startGlyph: start, glyphCount: count) }
           }
+          boundKind = -1
         } else if kind == drawOpImage {
-          withUnsafeBytes(of: uniforms) { rawUniforms in
-            if let uPtr = rawUniforms.baseAddress {
-              imagePass.encode(
-                enc: enc,
-                uniformsBytes: uPtr,
-                uniformsLength: rawUniforms.count,
-                startQuad: start,
-                quadCount: count,
-                displayHeadroom: edrHeadroom
-              )
-            }
+          withUnsafeBytes(of: uniforms) { u in
+            if let p = u.baseAddress { imagePass.encode(enc: enc, uniformsBytes: p, uniformsLength: u.count, startQuad: start, quadCount: count, displayHeadroom: edrHeadroom) }
           }
+          boundKind = -1
         }
+        opIdx += 1
       }
     }
 
     if let ink = uploadedInk, ink.predSegs > 0 {
+      var predUniforms = uniforms
+      predUniforms.anchorOffsetRel = .zero
       enc.setRenderPipelineState(pipelines.ink)
-      enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
+      enc.setVertexBytes(&predUniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
       enc.setVertexBuffer(ink.buf, offset: 0, index: 1)
       enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: ink.predSegs, baseInstance: ink.baseSegs)
     }
     return imgMs
-  }
-
-  private func encodeIsolatedInkBatch(
-    cmdBuf: MTLCommandBuffer,
-    drawableTex: MTLTexture,
-    enc: inout MTLRenderCommandEncoder,
-    uniforms: inout CameraUniforms,
-    inkBuf: MTLBuffer,
-    startSeg: Int,
-    segCount: Int,
-    opacity: Float,
-    minPt: SIMD2<Float>,
-    maxPt: SIMD2<Float>
-  ) {
-    guard maxPt.x > minPt.x, maxPt.y > minPt.y else { return }
-    guard let scratch = ensureScratchTexture(matching: drawableTex) else { return }
-
-    enc.endEncoding()
-
-    scratchPassDesc.colorAttachments[0].texture = scratch
-    scratchPassDesc.colorAttachments[0].loadAction = .clear; scratchPassDesc.colorAttachments[0].storeAction = .store
-    scratchPassDesc.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-    defer { scratchPassDesc.colorAttachments[0].texture = nil; resumePassDesc.colorAttachments[0].texture = nil }
-    if let scratchEnc = cmdBuf.makeRenderCommandEncoder(descriptor: scratchPassDesc) {
-      scratchEnc.setRenderPipelineState(pipelines.ink)
-      scratchEnc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
-      scratchEnc.setVertexBuffer(inkBuf, offset: 0, index: 1)
-      scratchEnc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: segCount, baseInstance: startSeg)
-      scratchEnc.endEncoding()
-    }
-    resumePassDesc.colorAttachments[0].texture = drawableTex
-    resumePassDesc.colorAttachments[0].loadAction = .load; resumePassDesc.colorAttachments[0].storeAction = .store
-    guard let resumed = cmdBuf.makeRenderCommandEncoder(descriptor: resumePassDesc) else { return }
-    enc = resumed
-
-    var comp = CompositeEntry(minPt: minPt, maxPt: maxPt, viewport: uniforms.viewport, opacity: opacity)
-    enc.setRenderPipelineState(pipelines.composite)
-    enc.setVertexBytes(&comp, length: MemoryLayout<CompositeEntry>.stride, index: 0)
-    enc.setFragmentTexture(scratch, index: 0)
-    enc.setFragmentSamplerState(pipelines.compositeSampler, index: 0)
-    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
-  }
-
-  private func ensureScratchTexture(matching target: MTLTexture) -> MTLTexture? {
-    if let existing = scratchTexture,
-      existing.width == target.width,
-      existing.height == target.height,
-      existing.pixelFormat == target.pixelFormat
-    {
-      return existing
-    }
-    let desc = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: target.pixelFormat,
-      width: target.width,
-      height: target.height,
-      mipmapped: false
-    )
-    desc.usage = [.renderTarget, .shaderRead]
-    desc.storageMode = .private
-    scratchTexture = device.makeTexture(descriptor: desc)
-    return scratchTexture
   }
 
   private func encodeReticleIfVisible(enc: MTLRenderCommandEncoder, uniforms: inout CameraUniforms, frame: CanvasFrameView) {
@@ -488,13 +428,5 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
 
   private func publishFrameGapSnapshot() {
     bridge.applyPerfHudSnapshot(perfTracker.hudSnapshot())
-  }
-
-  private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {
-    if let existing = slot, existing.length >= bytes { return existing }
-    var capacity = max(4096, slot?.length ?? 4096)
-    while capacity < bytes { capacity *= 2 }
-    slot = device.makeBuffer(length: capacity, options: .storageModeShared)
-    return slot
   }
 }

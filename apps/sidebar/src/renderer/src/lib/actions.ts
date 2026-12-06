@@ -5,7 +5,7 @@ import { titleOf, type AgentSessionRef, type Draft, type Id, type Outcome, type 
 import { store } from "./store.svelte";
 import { perform } from "./history";
 import { pinOnSend } from "./pinning";
-import { namedEntry } from "$shared/titles";
+import { headingTitle, namedEntry, textEditDrafts } from "$shared/titles";
 
 /** A new thread, so named (docs/outliner.md), open. `parent`: filed inside that thread. */
 export async function newThread(name: string, { parent }: { parent?: Id } = {}): Promise<Id> {
@@ -17,15 +17,29 @@ export async function newThread(name: string, { parent }: { parent?: Id } = {}):
   return id;
 }
 
-/** A new local child entry inside `parent` (no global title/open, so it stays addressable via
- *  outline path `parent/name` rather than polluting bare `#name`). */
-export async function newChild(name: string, parent: Id): Promise<Id> {
-  const id = newId();
-  await perform(`new “${name}” in ${titleOf(store.model.get(parent))}`, [
-    { type: "create", data: { entry: id, text: name } },
-    { type: "file", data: { entry: id, thread: parent } },
-  ]);
-  return id;
+/** Create a nested sequence of named `# Title` entries (`a / b / c`), optionally filed under an
+ *  existing `parent`, in one atomic undoable batch. Returns the leaf entry's id. */
+export async function newPath(names: readonly string[], parent?: Id): Promise<Id> {
+  const drafts: Draft[] = [];
+  let cur = parent;
+  let leaf: Id = parent ?? "";
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!name) continue;
+    const id = newId();
+    drafts.push(
+      { type: "create", data: { entry: id, text: `# ${name}` } },
+      { type: "title", data: { entry: id, title: name } },
+    );
+    if (cur) drafts.push({ type: "file", data: { entry: id, thread: cur } });
+    cur = id;
+    leaf = id;
+  }
+  if (!drafts.length) return leaf;
+  const label = names.join(" / ");
+  const where = parent ? ` in ${titleOf(store.model.get(parent))}` : "";
+  await perform(`new “${label}”${where}`, drafts);
+  return leaf;
 }
 
 /** What a new entry is said with, beyond its text and threads: #1–#5, #pin, #today. */
@@ -43,6 +57,8 @@ export interface EntryChoices {
 export function newEntryFacts(entry: Id, text: string, dests: Id[], choices: EntryChoices = {}): Draft[] {
   const { stance = null, pin, today, before = [] } = choices;
   const drafts: Draft[] = [...before, { type: "create", data: { entry, text } }];
+  const title = headingTitle(text);
+  if (title) drafts.push({ type: "title", data: { entry, title } });
   for (const thread of dests) drafts.push({ type: "file", data: { entry, thread } });
   if (stance) drafts.push({ type: "feel", data: { entry, stance } });
   if (pin) drafts.push(pinOnSend(entry, dests[0] ?? null, pin.until)); // no thread: overall
@@ -58,8 +74,14 @@ export async function addEntry(text: string, dests: Id[], choices: EntryChoices 
   return entry;
 }
 
-export function editText(entry: Id, text: string): Promise<string[]> {
-  return perform("edit", [{ type: "edit", data: { entry, text } }]);
+export function editText(entry: Id, text: string, opts: { syncTitle?: boolean } = {}): Promise<string[]> {
+  const existing = store.model.get(entry);
+  if (!existing) return perform("edit", [{ type: "edit", data: { entry, text } }]);
+  const drafts = textEditDrafts(existing, text, {
+    syncTitle: opts.syncTitle,
+    isBuffer: store.model.buffers.has(entry),
+  });
+  return drafts.length ? perform("edit", drafts) : Promise.resolve([]);
 }
 
 /** :rename: its name (and its first line, where that's its name: titles.ts renaming). */

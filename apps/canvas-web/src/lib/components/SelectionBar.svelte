@@ -61,6 +61,8 @@
   const isAspectLocked = $derived(p.activeAspectLock === true);
   const aspectLockCopyId = $derived(isAspectLocked ? "action.unlock_aspect_ratio" : "action.lock_aspect_ratio");
   const aspectLockLabel = $derived(copyText(copyStore, aspectLockCopyId).text);
+  const thinnerStrokeLabel = $derived(copyText(copyStore, "selection.thinner_stroke").text);
+  const thickerStrokeLabel = $derived(copyText(copyStore, "selection.thicker_stroke").text);
   const apple = $derived(Boolean(p.isApple));
   const mod = $derived(apple ? "⌘" : "Ctrl+");
   const shift = $derived(apple ? "⇧⌘" : "Ctrl+Shift+");
@@ -148,8 +150,8 @@
           />
         {/each}
       </div>
-      <CanvasTooltip label="Thinner stroke" side="top">
-        <Button variant="ghost" aria-label="Thinner stroke" class="px-1.5" onclick={onThinStroke}>
+      <CanvasTooltip label={thinnerStrokeLabel} side="top">
+        <Button variant="ghost" aria-label={thinnerStrokeLabel} class="px-1.5" onclick={onThinStroke}>
           <Icon name="minus" class="size-3.5" />
         </Button>
       </CanvasTooltip>
@@ -160,8 +162,8 @@
       >
         <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
       </span>
-      <CanvasTooltip label="Thicker stroke" side="top">
-        <Button variant="ghost" aria-label="Thicker stroke" class="px-1.5" onclick={onThickStroke}>
+      <CanvasTooltip label={thickerStrokeLabel} side="top">
+        <Button variant="ghost" aria-label={thickerStrokeLabel} class="px-1.5" onclick={onThickStroke}>
           <Icon name="plus" class="size-3.5" />
         </Button>
       </CanvasTooltip>

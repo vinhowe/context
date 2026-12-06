@@ -1085,7 +1085,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         let nodeId = node.id
         element.accessibilityTraits = .button
         element.accessibilityCustomActions = [
-          UIAccessibilityCustomAction(name: "Activate Widget") { [weak self] _ in
+          UIAccessibilityCustomAction(name: ReviewStore.entry(id: "canvas.a11y_activate_widget")?.template ?? "Activate Widget") { [weak self] _ in
             MainActor.assumeIsolated {
               self?.bridge.beginWidgetInteraction(nodeId: nodeId) ?? false
             }
@@ -1096,7 +1096,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
         let centerX = node.screen_rect.x + node.screen_rect.width * 0.5
         let centerY = node.screen_rect.y + node.screen_rect.height * 0.5
         element.accessibilityCustomActions = [
-          UIAccessibilityCustomAction(name: "Edit Card") { [weak self] _ in
+          UIAccessibilityCustomAction(name: ReviewStore.entry(id: "canvas.a11y_edit_card")?.template ?? "Edit Card") { [weak self] _ in
             MainActor.assumeIsolated {
               self?.bridge.beginEditing(atX: centerX, y: centerY) ?? false
             }

@@ -134,19 +134,28 @@ function makeWidgetDesc(nodeId: string): ImageAssetDescriptor {
   };
 }
 
+function makePool(
+  h: ReturnType<typeof makeCanvasHarness>,
+  gpu: ReturnType<typeof makeFakeGpu>,
+  clk: ReturnType<typeof makeVirtualClock>,
+  schedulerOpts: Record<string, unknown> = {},
+): HtmlInCanvasPool {
+  return new HtmlInCanvasPool({
+    canvas: h.canvas,
+    device: gpu.device,
+    pipeline: gpu.pipeline,
+    sampler: {},
+    maxDim: 4096,
+    scheduler: { clock: clk.clock, ...schedulerOpts },
+  });
+}
+
 void describe("HTML-in-Canvas native content-visibility scheduler", () => {
   void it("coalesces repaints, yields with content-visibility: hidden, and holds 1 rAF on wake", () => {
     const h = makeCanvasHarness();
     const gpu = makeFakeGpu();
     const clk = makeVirtualClock();
-    const pool = new HtmlInCanvasPool({
-      canvas: h.canvas,
-      device: gpu.device,
-      pipeline: gpu.pipeline,
-      sampler: {},
-      maxDim: 4096,
-      scheduler: { clock: clk.clock, bootGraceMs: 600 },
-    });
+    const pool = makePool(h, gpu, clk, { bootGraceMs: 600 });
     let dirtyCount = 0;
     pool.setOnDirty(() => {
       dirtyCount += 1;
@@ -219,14 +228,7 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     const h = makeCanvasHarness();
     const gpu = makeFakeGpu();
     const clk = makeVirtualClock();
-    const pool = new HtmlInCanvasPool({
-      canvas: h.canvas,
-      device: gpu.device,
-      pipeline: gpu.pipeline,
-      sampler: {},
-      maxDim: 4096,
-      scheduler: { clock: clk.clock, bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 },
-    });
+    const pool = makePool(h, gpu, clk, { bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 });
 
     const elA = makeFakeElement("a");
     const elB = makeFakeElement("b");
@@ -431,14 +433,7 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     const h = makeCanvasHarness();
     const gpu = makeFakeGpu();
     const clk = makeVirtualClock();
-    const pool = new HtmlInCanvasPool({
-      canvas: h.canvas,
-      device: gpu.device,
-      pipeline: gpu.pipeline,
-      sampler: {},
-      maxDim: 4096,
-      scheduler: { clock: clk.clock, bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 },
-    });
+    const pool = makePool(h, gpu, clk, { bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 });
 
     const elStatic = makeFakeElement("static");
     pool.registerLiveElement("w-static", elStatic);
@@ -477,14 +472,7 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     const h = makeCanvasHarness();
     const gpu = makeFakeGpu();
     const clk = makeVirtualClock();
-    const pool = new HtmlInCanvasPool({
-      canvas: h.canvas,
-      device: gpu.device,
-      pipeline: gpu.pipeline,
-      sampler: {},
-      maxDim: 4096,
-      scheduler: { clock: clk.clock, bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 },
-    });
+    const pool = makePool(h, gpu, clk, { bootGraceMs: 200, backgroundIntervalMs: 200, minStaggerMs: 50 });
 
     const el = makeFakeElement("p");
     pool.registerLiveElement("w-p", el);
@@ -516,5 +504,51 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
     h.dispatchPaint([el]);
     assert.equal(gpu.getDrawCalls(), drawsBefore + 1);
     pool.dispose();
+  });
+
+  void it("cancels wake rAFs and pulse timeouts on yield, active promotion, and dispose without leaks", () => {
+    const h = makeCanvasHarness();
+    const gpu = makeFakeGpu();
+    const clk = makeVirtualClock();
+    const pool = makePool(h, gpu, clk, {
+      bootGraceMs: 100,
+      backgroundIntervalMs: 120,
+      minStaggerMs: 50,
+      pulseTimeoutMs: 200,
+      unyieldDebounceMs: 0,
+    });
+    const el = makeFakeElement("race");
+    pool.registerLiveElement("w-r", el);
+    for (let i = 0; i < 3; i++) {
+      h.dispatchPaint([el]);
+      clk.advanceMs(20);
+    }
+    clk.advanceMs(100);
+    assert.equal(el.style.contentVisibility, "hidden");
+
+    // Start pulse -> interrupt mid-wake with yield -> cancels both wake rAF and pulse timer!
+    clk.advanceMs(120);
+    assert.equal(el.style.contentVisibility, "");
+    assert.equal(clk.pendingFrames(), 1);
+    pool.setYielded(true);
+    assert.equal(el.style.contentVisibility, "hidden");
+    assert.equal(clk.pendingFrames(), 0);
+    assert.equal(clk.pendingTimers(), 0);
+
+    // Unyield -> pulse starts -> promote to active mid-wake -> pulse timeout cancelled, stays visible!
+    pool.setYielded(false);
+    clk.advanceMs(120);
+    assert.equal(clk.pendingFrames(), 1);
+    pool.setElementTier("w-r", "active");
+    clk.flushFrames();
+    clk.flushFrames();
+    clk.advanceMs(500);
+    assert.equal(el.style.contentVisibility, "");
+
+    pool.dispose();
+    pool.setYielded(true);
+    pool.setElementTier("w-r", "paused");
+    assert.equal(clk.pendingTimers(), 0);
+    assert.equal(clk.pendingFrames(), 0);
   });
 });

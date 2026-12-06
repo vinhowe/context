@@ -138,4 +138,30 @@ void describe("HtmlInCanvasPool upload pacing", () => {
 
     pool.dispose();
   });
+
+  void it("defers initial snapshot-backed and latched dirty uploads to paint instead of stalling render()", () => {
+    const { canvas, getPaintRequests, dispatchPaint } = makeCanvas();
+    const { device, pipeline, drawnSources } = makeFakeDevice();
+    const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+    const el = { id: "w-snap", style: {} } as unknown as HTMLElement;
+    pool.registerLiveElement("w-snap", el);
+    const paintsAfterReg = getPaintRequests();
+
+    // Before first paint, a snapshot-backed widget yields null so render() draws its cached snapshot at 0ms.
+    assert.equal(pool.resolve(makeDesc("w-snap")), null);
+    assert.equal(drawnSources.length, 0);
+
+    // Paint event uploads cleanly on Blink's paint turn.
+    dispatchPaint([el]);
+    assert.deepEqual(drawnSources, [el]);
+    assert.ok(pool.resolve(makeDesc("w-snap")));
+
+    // Subsequent dirty repaint without an already-scheduled paint reuses the latched texture and schedules paint.
+    pool.notifyLiveRepaint("w-snap");
+    assert.equal(getPaintRequests(), paintsAfterReg + 1);
+    assert.ok(pool.resolve(makeDesc("w-snap")));
+    assert.equal(drawnSources.length, 1);
+
+    pool.dispose();
+  });
 });

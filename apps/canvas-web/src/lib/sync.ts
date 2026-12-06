@@ -1,4 +1,7 @@
 import type { GuestAuthError } from "#lib/guest";
+import type { CanvasBridge } from "#lib/wasm/bridge";
+import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
+import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 import {
   DEFAULT_SNAPSHOT_CACHE,
   hydrateBoardSnapshot,
@@ -6,10 +9,7 @@ import {
   readBridgeLastSeenSeq,
   type SnapshotCacheAdapter,
 } from "./sync-hydrate.ts";
-import type { CanvasBridge } from "#lib/wasm/bridge";
 import { canvasCallVoid, staticCall, staticCallRaw } from "./wasm/client-delegates.ts";
-import { dismissAgentTurn, extractAgentTurnFromSyncMsg, notifyAgentTurnCommitted } from "./agent-turn-state.ts";
-import { canvasApiUrl, canvasWsUrl } from "./host-config.ts";
 
 export type SyncStatus = "idle" | "online" | "syncing" | "offline";
 
@@ -59,6 +59,18 @@ interface SyncFsmStepEnvelope {
   effects: SyncFsmEffect[];
 }
 
+type SyncTerminalReason = "deleted" | "expired" | "revoked" | "disposed";
+
+type SyncIoState =
+  | { kind: "idle"; attempt: number }
+  | { kind: "hydrating"; abort: AbortController }
+  | { kind: "connecting"; ws: WebSocket; gen: number; attempt: number }
+  | { kind: "live"; ws: WebSocket; gen: number; receivedValidMessage: boolean; attempt: number }
+  | { kind: "closing"; ws: WebSocket; gen: number; attempt: number }
+  | { kind: "probing"; abort: AbortController; attempt: number }
+  | { kind: "backoff"; timerId: number; attempt: number }
+  | { kind: "terminal"; reason: SyncTerminalReason };
+
 const PRESENCE_THROTTLE_MS = 33;
 const PRESENCE_DEADBAND_PX = 1.5;
 
@@ -81,6 +93,42 @@ function toSafeSeqNumber(seq: bigint): number {
   return Number(seq > max ? max : seq < 0n ? 0n : seq);
 }
 
+function safeCloseSocket(ws: WebSocket): void {
+  try {
+    ws.close();
+  } catch {
+    // Ignore close races on already-closing/closed sockets.
+  }
+}
+
+function currentAttempt(state: SyncIoState): number {
+  return state.kind === "hydrating" || state.kind === "terminal" ? 0 : state.attempt;
+}
+
+function cleanupIoState(state: SyncIoState, keepWs?: WebSocket): void {
+  switch (state.kind) {
+    case "idle":
+    case "terminal":
+      return;
+    case "hydrating":
+    case "probing":
+      state.abort.abort();
+      return;
+    case "connecting":
+    case "live":
+    case "closing":
+      if (state.ws !== keepWs) safeCloseSocket(state.ws);
+      return;
+    case "backoff":
+      window.clearTimeout(state.timerId);
+      return;
+  }
+}
+
+function matchesSocket(state: SyncIoState, ws: WebSocket): boolean {
+  return (state.kind === "connecting" || state.kind === "live" || state.kind === "closing") && state.ws === ws;
+}
+
 /** Thin browser WebSocket adapter executing Rust's sans-IO `SyncTransportFsm`. */
 export class CanvasSyncTransport implements CanvasSyncHandle {
   private readonly bridge: CanvasBridge;
@@ -90,13 +138,10 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   private readonly snapshotCache: SnapshotCacheAdapter;
   private readonly fetchFn: typeof fetch | undefined;
   private fsmJson: string;
-  private socket: WebSocket | null = null;
-  private socketGen = 0;
-  private reconnectTimer: number | null = null;
+  private io: SyncIoState = { kind: "idle", attempt: 0 };
   private persistTimer: number | null = null;
   private lastPresenceMs = 0;
   private lastPresencePos: { x: number; y: number } | null = null;
-  private disposed = false;
 
   constructor(
     bridge: CanvasBridge,
@@ -125,21 +170,23 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   start(): void {
+    if (this.io.kind === "terminal") return;
     this.step({ type: "start" });
   }
 
   flushOutbox(): void {
-    const ws = this.socket;
+    if (this.io.kind === "terminal") return;
     const pending = (): number => this.bridge.canvas.syncPendingCount();
-    if (ws?.readyState !== WebSocket.OPEN) {
+    const active = this.io.kind === "connecting" || this.io.kind === "live" ? this.io : null;
+    if (!active || active.ws.readyState !== WebSocket.OPEN) {
       this.step({ type: "outbox_flushed", pending_count: pending() });
       return;
     }
     for (const raw of this.bridge.drainSyncOutbox()) {
       try {
-        ws.send(raw);
+        active.ws.send(raw);
       } catch {
-        this.step({ type: "ws_send_failed", socket_gen: this.socketGen, pending_count: pending() });
+        this.step({ type: "ws_send_failed", socket_gen: active.gen, pending_count: pending() });
         return;
       }
     }
@@ -147,31 +194,50 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   sendPresence(screenX: number, screenY: number, visible: boolean, force = false): void {
+    if (this.io.kind === "terminal") return;
     const now = performance.now();
-    if (visible) {
-      if (!force && now - this.lastPresenceMs < PRESENCE_THROTTLE_MS) return;
-      if (
-        !force &&
-        this.lastPresencePos &&
-        Math.hypot(screenX - this.lastPresencePos.x, screenY - this.lastPresencePos.y) < PRESENCE_DEADBAND_PX
-      ) {
-        return;
-      }
-      this.lastPresencePos = { x: screenX, y: screenY };
-    } else {
-      if (!force && !this.lastPresencePos) return;
-      this.lastPresencePos = null;
-    }
+    if (!this.updatePresenceThrottle({ x: screenX, y: screenY }, visible, force, now)) return;
     this.lastPresenceMs = now;
     this.bridge.canvas.queuePresence(screenX, screenY, visible);
     this.flushOutbox();
   }
 
+  private updatePresenceThrottle(
+    pos: { x: number; y: number },
+    visible: boolean,
+    force: boolean,
+    now: number,
+  ): boolean {
+    if (!visible) {
+      if (!force && !this.lastPresencePos) return false;
+      this.lastPresencePos = null;
+      return true;
+    }
+    if (!force && now - this.lastPresenceMs < PRESENCE_THROTTLE_MS) return false;
+    const prev = this.lastPresencePos;
+    if (!force && prev && Math.hypot(pos.x - prev.x, pos.y - prev.y) < PRESENCE_DEADBAND_PX) return false;
+    this.lastPresencePos = pos;
+    return true;
+  }
+
   dispose(): void {
+    if (this.io.kind === "terminal") return;
     const currentSeq = toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge));
-    this.disposed = true;
     this.step({ type: "stop", current_seq: currentSeq });
+    this.transitionIo({ kind: "terminal", reason: "disposed" });
     dismissAgentTurn();
+  }
+
+  private transitionIo(next: SyncIoState, keepWs?: WebSocket): boolean {
+    if (this.io.kind === "terminal") {
+      cleanupIoState(next);
+      return false;
+    }
+    const prev = this.io;
+    this.io = next;
+    cleanupIoState(prev, keepWs);
+    if (next.kind === "terminal") this.clearPersistTimer();
+    return true;
   }
 
   private step(event: Record<string, unknown>): void {
@@ -187,30 +253,34 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
 
   private applyEffect(fx: SyncFsmEffect): void {
     const handlers: { [K in SyncFsmEffect["type"]]: (e: Extract<SyncFsmEffect, { type: K }>) => void } = {
-      start_hydration: () => void this.runHydration(),
-      open_socket: (e) => this.openSocket(e.socket_gen),
-      close_socket: (e) => {
-        if (this.socketGen === e.socket_gen) this.closeActiveSocket();
+      start_hydration: () => {
+        if (this.io.kind !== "terminal") void this.runHydration();
       },
+      open_socket: (e) => {
+        if (this.io.kind !== "terminal") this.openSocket(e.socket_gen);
+      },
+      close_socket: (e) => this.closeMatchingSocket(e.socket_gen),
       bridge_sync_connected: () => canvasCallVoid(this.bridge.canvas, "sync_connected"),
       bridge_sync_disconnected: () => canvasCallVoid(this.bridge.canvas, "sync_disconnected"),
       flush_outbox: () => this.flushOutbox(),
       notify_status: (e) => this.callbacks.onStatusChange(e.status, e.pending),
       notify_remote_update: () => this.callbacks.onRemoteUpdate(),
       schedule_reconnect: (e) => this.scheduleReconnect(e.delay_ms),
-      cancel_reconnect_timer: () => this.clearReconnectTimer(),
+      cancel_reconnect_timer: () => {
+        if (this.io.kind === "backoff") this.transitionIo({ kind: "idle", attempt: this.io.attempt });
+      },
       schedule_persist: (e) => this.schedulePersist(e.delay_ms),
       cancel_persist_timer: () => this.clearPersistTimer(),
       persist_snapshot_now: () => this.persistSnapshotNow(),
       remove_cached_snapshot: () => void this.snapshotCache.remove(this.boardId).catch(() => undefined),
-      probe_guest_auth: () => void this.probeGuestAuth(),
+      probe_guest_auth: () => {
+        if (this.io.kind !== "terminal") void this.probeGuestAuth();
+      },
       notify_board_deleted: () => {
-        this.disposed = true;
-        this.callbacks.onBoardDeleted?.();
+        if (this.transitionIo({ kind: "terminal", reason: "deleted" })) this.callbacks.onBoardDeleted?.();
       },
       notify_auth_error: (e) => {
-        this.disposed = true;
-        this.callbacks.onAuthError?.(e.reason);
+        if (this.transitionIo({ kind: "terminal", reason: e.reason })) this.callbacks.onAuthError?.(e.reason);
       },
     };
     const fn = handlers[fx.type] as (e: SyncFsmEffect) => void;
@@ -218,17 +288,23 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private scheduleReconnect(delayMs: number): void {
-    this.clearReconnectTimer();
-    this.reconnectTimer = window.setTimeout(() => {
-      this.reconnectTimer = null;
+    if (this.io.kind === "terminal") return;
+    const attempt = currentAttempt(this.io) + 1;
+    let timerId = 0;
+    timerId = window.setTimeout(() => {
+      if (this.io.kind !== "backoff" || this.io.timerId !== timerId) return;
+      this.io = { kind: "idle", attempt: this.io.attempt };
       this.step({ type: "reconnect_timer_fired" });
     }, delayMs);
+    this.transitionIo({ kind: "backoff", timerId, attempt });
   }
 
   private schedulePersist(delayMs: number): void {
+    if (this.io.kind === "terminal") return;
     this.clearPersistTimer();
     this.persistTimer = window.setTimeout(() => {
       this.persistTimer = null;
+      if (this.io.kind === "terminal") return;
       this.step({
         type: "persist_timer_fired",
         current_seq: toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge)),
@@ -238,25 +314,31 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
 
   private persistSnapshotNow(): void {
     void persistBridgeSnapshot(this.bridge, this.boardId, this.snapshotCache).then((saved) => {
-      if (saved > 0n) this.step({ type: "persist_completed", seq: toSafeSeqNumber(saved) });
+      if (saved > 0n && this.io.kind !== "terminal") {
+        this.step({ type: "persist_completed", seq: toSafeSeqNumber(saved) });
+      }
     });
   }
 
   private async runHydration(): Promise<void> {
+    const abort = new AbortController();
+    if (!this.transitionIo({ kind: "hydrating", abort })) return;
     let outcome = "skipped";
     try {
       outcome = await hydrateBoardSnapshot({
         bridge: this.bridge,
         boardId: this.boardId,
         isGuest: this.isGuest,
-        isDisposed: () => this.disposed,
+        isDisposed: () => abort.signal.aborted || this.io.kind === "terminal",
         onRemoteUpdate: this.callbacks.onRemoteUpdate,
         cache: this.snapshotCache,
         fetchFn: this.fetchFn,
+        signal: abort.signal,
       });
     } catch {
       // Never wedge WebSocket connection on unexpected hydration failure.
     }
+    if (this.io.kind !== "hydrating" || this.io.abort !== abort) return;
     const seq = toSafeSeqNumber(readBridgeLastSeenSeq(this.bridge));
     this.step({
       type: "hydration_finished",
@@ -267,7 +349,8 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private openSocket(gen: number): void {
-    this.closeActiveSocket();
+    const attempt = currentAttempt(this.io);
+    if (!this.transitionIo({ kind: "idle", attempt })) return;
     let ws: WebSocket;
     try {
       ws = new WebSocket(canvasWsUrl(this.boardId, this.isGuest));
@@ -275,20 +358,23 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       this.step({ type: "ws_construct_failed", socket_gen: gen });
       return;
     }
-    this.socket = ws;
-    this.socketGen = gen;
+    if (!this.transitionIo({ kind: "connecting", ws, gen, attempt })) return;
 
     ws.addEventListener("open", () => {
+      if (this.io.kind !== "connecting" || this.io.ws !== ws) return;
+      this.transitionIo({ kind: "live", ws, gen, receivedValidMessage: false, attempt: this.io.attempt }, ws);
       this.step({ type: "ws_opened", socket_gen: gen });
     });
 
     ws.addEventListener("message", (event) => {
-      if (this.socket !== ws || typeof event.data !== "string") return;
+      if ((this.io.kind !== "connecting" && this.io.kind !== "live") || this.io.ws !== ws) return;
+      if (typeof event.data !== "string") return;
       this.handleMessage(gen, event.data);
     });
 
     ws.addEventListener("close", (event) => {
-      if (this.socket === ws) this.socket = null;
+      if (!matchesSocket(this.io, ws)) return;
+      this.transitionIo({ kind: "idle", attempt: currentAttempt(this.io) }, ws);
       this.step({
         type: "ws_closed",
         socket_gen: gen,
@@ -298,8 +384,15 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
     });
 
     ws.addEventListener("error", () => {
-      if (this.socket === ws) this.closeActiveSocket();
+      if (matchesSocket(this.io, ws)) this.closeMatchingSocket(gen);
     });
+  }
+
+  private closeMatchingSocket(gen: number): void {
+    if ((this.io.kind !== "connecting" && this.io.kind !== "live") || this.io.gen !== gen) return;
+    const { ws, attempt } = this.io;
+    this.transitionIo({ kind: "closing", ws, gen, attempt }, ws);
+    safeCloseSocket(ws);
   }
 
   private handleMessage(gen: number, raw: string): void {
@@ -314,6 +407,10 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
       const turn = extractAgentTurnFromSyncMsg(raw);
       if (turn) notifyAgentTurnCommitted(this.boardId, turn.turnId, turn.opCount);
     }
+    if (this.io.kind === "live" && this.io.gen === gen) {
+      this.io.receivedValidMessage = true;
+      this.io.attempt = 0;
+    }
     this.step({
       type: "ws_sync_frame_applied",
       socket_gen: gen,
@@ -324,33 +421,19 @@ export class CanvasSyncTransport implements CanvasSyncHandle {
   }
 
   private async probeGuestAuth(): Promise<void> {
+    const abort = new AbortController();
+    const attempt = currentAttempt(this.io);
+    if (!this.transitionIo({ kind: "probing", abort, attempt })) return;
     let httpStatus: number | null = null;
     try {
       const fetchImpl = this.fetchFn ?? fetch;
-      const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store" });
+      const res = await fetchImpl(canvasApiUrl("/api/session"), { cache: "no-store", signal: abort.signal });
       httpStatus = res.status;
     } catch {
       // Transient network hiccup; FSM retries with backoff.
     }
+    if (this.io.kind !== "probing" || this.io.abort !== abort) return;
     this.step({ type: "guest_auth_probe_result", http_status: httpStatus });
-  }
-
-  private closeActiveSocket(): void {
-    const ws = this.socket;
-    this.socket = null;
-    if (!ws) return;
-    try {
-      ws.close();
-    } catch {
-      // Ignore close races on already-closing/closed sockets.
-    }
-  }
-
-  private clearReconnectTimer(): void {
-    if (this.reconnectTimer !== null) {
-      window.clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
   }
 
   private clearPersistTimer(): void {

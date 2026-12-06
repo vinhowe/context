@@ -234,18 +234,41 @@ export interface DrawOpsEncodeTargets {
 
 function encodeNonInkDrawOp(
   pass: GpuPassLike,
-  op: { kind: number; start: number; count: number },
+  op: { kind: number; start: number; count: number; rectBound: boolean },
   t: DrawOpsEncodeTargets,
-): void {
+): boolean {
   if (op.kind === DRAW_OP_RECT) {
-    pass.setPipeline(t.rectPipeline);
-    pass.setBindGroup(0, t.rectBindGroup);
+    if (!op.rectBound) {
+      pass.setPipeline(t.rectPipeline);
+      pass.setBindGroup(0, t.rectBindGroup);
+    }
     pass.draw(6, op.count, 0, op.start);
-  } else if (op.kind === DRAW_OP_IMAGE) {
+    return true;
+  }
+  if (op.kind === DRAW_OP_IMAGE) {
     t.encodeImage(pass, op.start, op.count);
   } else if (op.kind === DRAW_OP_GLYPH) {
     t.encodeGlyph(pass, op.start, op.count);
   }
+  return false;
+}
+
+function syncDiagnosticPassForOp(
+  encoder: GpuCommandEncoderLike,
+  targetView: unknown,
+  state: { pass: GpuPassLike; curLabel: string | null; rectBound: boolean },
+  op: { kind: number; count: number; passWrites?: ((label: string) => PassTimestampWrites | undefined) | undefined },
+): void {
+  if (state.curLabel === null || op.count <= 0 || !op.passWrites) return;
+  const switched = maybeSwitchDiagnosticPass(
+    encoder,
+    targetView,
+    { pass: state.pass, label: state.curLabel },
+    { label: drawOpPassLabel(op.kind), passWrites: op.passWrites },
+  );
+  if (switched.pass !== state.pass) state.rectBound = false;
+  state.pass = switched.pass;
+  state.curLabel = switched.label;
 }
 
 /** Encode a slice of unified Rust draw ops with batched translucent ink and optional diagnostic pass splits. */
@@ -260,25 +283,18 @@ export function encodeFrameDrawOps(
   },
   targets: DrawOpsEncodeTargets,
 ): { pass: GpuPassLike; compIdx: number } {
-  let pass = args.initialPass;
-  let curLabel = args.splitLabel;
+  const state = { pass: args.initialPass, curLabel: args.splitLabel, rectBound: false };
   let compIdx = args.initialCompIdx;
+  const ops = args.ops;
   let i = 0;
-  while (i + DRAW_OP_FLOATS <= args.ops.length) {
-    const op = decodeDrawOp(args.ops, i);
-    if (curLabel !== null && op.count > 0 && targets.passWrites) {
-      const switched = maybeSwitchDiagnosticPass(
-        encoder,
-        args.targetView,
-        { pass, label: curLabel },
-        { label: drawOpPassLabel(op.kind), passWrites: targets.passWrites },
-      );
-      pass = switched.pass;
-      curLabel = switched.label;
-    }
-    if (op.kind === DRAW_OP_INK) {
-      const run = collectInkRun(args.ops, i, compIdx);
-      const res = encodePlannedInkRun(encoder, args.targetView, pass, {
+  while (i + DRAW_OP_FLOATS <= ops.length) {
+    const kind = Math.round(ops[i] ?? 0);
+    const start = Math.round(ops[i + 1] ?? 0);
+    const count = Math.round(ops[i + 2] ?? 0);
+    syncDiagnosticPassForOp(encoder, args.targetView, state, { kind, count, passWrites: targets.passWrites });
+    if (kind === DRAW_OP_INK) {
+      const run = collectInkRun(ops, i, compIdx);
+      const res = encodePlannedInkRun(encoder, args.targetView, state.pass, {
         items: run.items,
         inkPipeline: targets.inkPipeline,
         inkBindGroup: targets.inkBindGroup,
@@ -286,14 +302,17 @@ export function encodeFrameDrawOps(
         strokeAtlas: targets.strokeAtlas,
         passWrites: targets.passWrites,
       });
-      pass = res.pass;
-      if (curLabel !== null && res.brokePass) curLabel = "comp";
+      state.pass = res.pass;
+      state.rectBound = false;
+      if (state.curLabel !== null && res.brokePass) state.curLabel = "comp";
       compIdx = run.nextCompIdx;
       i = run.nextOffset;
       continue;
     }
     i += DRAW_OP_FLOATS;
-    if (op.count > 0) encodeNonInkDrawOp(pass, op, targets);
+    if (count > 0) {
+      state.rectBound = encodeNonInkDrawOp(state.pass, { kind, start, count, rectBound: state.rectBound }, targets);
+    }
   }
-  return { pass, compIdx };
+  return { pass: state.pass, compIdx };
 }

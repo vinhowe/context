@@ -41,7 +41,7 @@
         [["_"], "sidebar.help.item.threads_up"],
         [["F"], "sidebar.help.item.threads_in"],
         [[":e name"], "sidebar.help.item.threads_go_cmd"],
-        [[":rename"], "sidebar.help.item.threads_rename"],
+        [["# Title"], "sidebar.help.item.threads_rename"],
         [[":names"], "sidebar.help.item.threads_names"],
         [["x"], "sidebar.help.item.threads_cross"],
         [[":finish", ":letgo"], "sidebar.help.item.threads_finish"],
@@ -77,6 +77,7 @@
         [["gp"], "sidebar.help.item.pins_jump"],
         [["gd"], "sidebar.help.item.pins_goto"],
         [["gf"], "sidebar.help.item.pins_goto_parent"],
+        [["gr"], "sidebar.help.item.pins_goto_ref"],
         [["g'"], "sidebar.help.item.pins_all"],
         [["gt"], "sidebar.help.item.pins_threads"],
         [["gL"], "sidebar.help.item.pins_log"],
@@ -223,7 +224,7 @@
       </div>
       {#each rows as [keys, copyId] (keys.join())}
         <div class="flex items-start gap-2 py-0.5 text-xs/snug">
-          <span class="flex w-[5.5rem] shrink-0 flex-wrap gap-0.5">
+          <span class="flex w-22 shrink-0 flex-wrap gap-0.5">
             {#each keys as k (k)}<Keys keys={k} />{/each}
           </span>
           <span class="text-muted-foreground">

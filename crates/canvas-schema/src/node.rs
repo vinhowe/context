@@ -45,6 +45,8 @@ pub struct InkPointDelta {
     pub tilt_y: f32,
 }
 
+#[cfg(kani)]
+pub(crate) use crate::snapshot_url::{has_event_handler_attr, has_xml_ns_prefix_tag};
 /// Vector ink stroke stored with origin + timing deltas (plus optional OCR metadata).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InkStroke {

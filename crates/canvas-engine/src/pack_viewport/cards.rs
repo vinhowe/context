@@ -4,8 +4,7 @@ use super::shapes::{destructive_oklch, muted_oklch, srgb_to_linear_rgba};
 use crate::card_links::try_pack_inline_favicon;
 use crate::frame::{
     DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, RectOpSpec, emit_capsule,
-    project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op_with_mode,
-    safe_linear_srgb,
+    pack_anchor_bounds, push_draw_op_span, push_ink_op, push_rect_op_with_mode, safe_linear_srgb,
 };
 use crate::geometry::node_local_to_world;
 use crate::selection_style::style_schema::{
@@ -21,6 +20,17 @@ use skrifa::{FontRef, MetadataProvider};
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     pub(super) fn pack_card_node(
+        &mut self,
+        pose: (Rect, f64),
+        layout: &CardLayout,
+        fill: Oklch,
+        style: CardStyle,
+    ) {
+        self.pack_card_surface_and_decorations(pose, layout, fill, style);
+        self.pack_card_glyphs(pose, fill, style, layout);
+    }
+
+    pub(super) fn pack_card_surface_and_decorations(
         &mut self,
         pose: (Rect, f64),
         layout: &CardLayout,
@@ -76,7 +86,6 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
         let dy = canvas_layout::card_vertical_offset(&style, eff.height, layout.content_height);
         self.pack_card_decorations((eff, rot, dy), layout, text_oklch);
-        self.pack_card_glyphs((eff, rot, dy), text_oklch, layout);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU deco f32")]
@@ -159,7 +168,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             );
         }
         let seg_count = self.bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-        let bounds = project_screen_bounds(eff, self.env.camera, self.env.viewport, 4.0);
+        let bounds = pack_anchor_bounds(eff, self.env.camera, 4.0 / zoom);
         push_ink_op(
             &mut self.bufs.draw_ops,
             (start_seg, seg_count),
@@ -170,8 +179,21 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
-    fn pack_card_glyphs(&mut self, pose: (Rect, f64, f64), text_oklch: Oklch, layout: &CardLayout) {
-        let (eff, rot, dy) = pose;
+    pub(super) fn pack_card_glyphs(
+        &mut self,
+        pose: (Rect, f64),
+        fill: Oklch,
+        style: CardStyle,
+        layout: &CardLayout,
+    ) {
+        let (eff, rot) = pose;
+        let resolved_fill = if style.chrome == CardChrome::Card {
+            resolve_card_fill_oklch(fill, self.env.is_dark)
+        } else {
+            None
+        };
+        let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
+        let dy = canvas_layout::card_vertical_offset(&style, eff.height, layout.content_height);
         let text_lin = safe_linear_srgb(text_oklch);
         let fg_lin = text_lin;
         let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
@@ -213,8 +235,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             self.push_slug_glyph_instance((p_world, sg.font_size, (c_rot, s_rot)), color, cached);
         }
 
-        self.pack_card_math_glyphs(pose, layout, (c_rot, s_rot), fg_lin);
-        self.pack_card_math_paths(pose, layout, (c_rot, s_rot), fg_lin);
+        self.pack_card_math_glyphs((eff, rot, dy), layout, (c_rot, s_rot), fg_lin);
+        self.pack_card_math_paths((eff, rot, dy), layout, (c_rot, s_rot), fg_lin);
         let added = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE - start_idx;
         push_draw_op_span(&mut self.bufs.draw_ops, DRAW_OP_GLYPH, start_idx, added);
     }

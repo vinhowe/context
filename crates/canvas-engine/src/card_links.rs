@@ -24,9 +24,14 @@ const LINK_HIT_PAD_WORLD: f64 = 2.0;
 #[derive(Debug, Default, Clone)]
 pub(crate) struct FaviconRegistry {
     by_host: HashMap<String, (String, String)>,
+    epoch: u64,
 }
 
 impl FaviconRegistry {
+    pub(crate) const fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
     pub(crate) fn insert(&mut self, host: &str, sha256: &str, mime: &str) -> bool {
         let norm_host = host.trim().to_ascii_lowercase();
         let norm_sha = sha256.trim().to_ascii_lowercase();
@@ -42,6 +47,7 @@ impl FaviconRegistry {
             return false;
         }
         self.by_host.insert(norm_host, next);
+        self.epoch = self.epoch.saturating_add(1);
         true
     }
 

@@ -252,9 +252,11 @@ function buildProbeBatch(
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  const ax = frame.anchorOffsetRelX ?? 0;
+  const ay = frame.anchorOffsetRelY ?? 0;
   for (const [fx, fy] of SAMPLE_OFFSETS) {
-    const wx = (rect.x + rect.w * fx) / zoom;
-    const wy = (rect.y + rect.h * fy) / zoom;
+    const wx = (rect.x + rect.w * fx) / zoom - ax;
+    const wy = (rect.y + rect.h * fy) / zoom - ay;
     px.push(wx);
     py.push(wy);
     lums.push(baseLum);

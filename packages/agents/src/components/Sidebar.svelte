@@ -4,7 +4,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
-  import { copy } from "../lib/copy";
+  import { copy, plain } from "../lib/copy";
   import { machineNote } from "../lib/formItems";
   import { layout } from "../lib/layout.svelte";
   import { connectionPhase, machines } from "../lib/machines";
@@ -20,7 +20,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
-  import { cn, watch } from "@context/ui";
+  import { Tooltip, cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
@@ -203,7 +203,7 @@
     <button
       type="button"
       tabindex={-1}
-      aria-label="Close sidebar"
+      aria-label={plain(copy("agents.sidebar.close_label"))}
       data-sidebar-backdrop
       class="absolute inset-0 z-40 bg-background/60 backdrop-blur-[1px]"
       onclick={() => layout.closeDrawer()}
@@ -230,23 +230,29 @@
           {#if several}
             {@const note = machineNote(section.machine)}
             {@const meta = section.phase === "connected" ? note : section.phase}
-            <h2
-              class="mt-2 flex items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-[0.6875rem] font-semibold"
-              title={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+            <Tooltip
+              label={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+              side="bottom"
+              align="start"
+              class="mt-2 flex w-full"
             >
-              <span
-                class={cn(
-                  "size-1.5 shrink-0",
-                  section.phase === "connected"
-                    ? "bg-emerald-500"
-                    : "animate-pulse motion-reduce:animate-none bg-amber-500",
-                )}
-              ></span>
-              <span class="truncate">{section.machine.label}</span>
-              {#if meta}
-                <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
-              {/if}
-            </h2>
+              <h2
+                class="flex w-full items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-2xs font-semibold"
+              >
+                <span
+                  class={cn(
+                    "size-1.5 shrink-0",
+                    section.phase === "connected"
+                      ? "bg-success"
+                      : "animate-pulse motion-reduce:animate-none bg-warning",
+                  )}
+                ></span>
+                <span class="truncate">{section.machine.label}</span>
+                {#if meta}
+                  <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+                {/if}
+              </h2>
+            </Tooltip>
           {/if}
           {#each section.groups as group (group.project.id)}
             <SidebarProject

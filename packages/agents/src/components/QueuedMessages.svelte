@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, Tooltip } from "@context/ui";
   import { copy, plain } from "../lib/copy";
   import type { QueuedMessage } from "../lib/t3";
   import type { RunId } from "@t3tools/contracts";
@@ -22,7 +22,7 @@
   <div class="mx-auto flex w-full max-w-3xl flex-col px-6 pb-2" data-queued-messages>
     <section class="overflow-hidden rounded-panel border bg-muted/30">
       <div
-        class="flex h-7 items-center gap-1.5 border-b px-3 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
+        class="flex h-7 items-center gap-1.5 border-b px-3 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
       >
         <Icon name="list-ordered" class="size-3.5" />
         <Text text={copy("agents.thread.queued_header", { count: queued.length })} />
@@ -42,16 +42,17 @@
                 <Icon name="corner-up-right" /><Text text={copy("agents.thread.steer_now")} />
               </Button>
             {/if}
-            <Button
-              variant="ghost"
-              size="xs"
-              tabindex={-1}
-              data-action="cancel-queued"
-              title={plain(copy("agents.thread.cancel_queued"))}
-              onclick={() => onCancel(item.runId)}
-            >
-              <Icon name="x" /><Text text={copy("agents.thread.cancel_queued")} />
-            </Button>
+            <Tooltip label={plain(copy("agents.thread.cancel_queued"))} side="top" align="end">
+              <Button
+                variant="ghost"
+                size="xs"
+                tabindex={-1}
+                data-action="cancel-queued"
+                onclick={() => onCancel(item.runId)}
+              >
+                <Icon name="x" /><Text text={copy("agents.thread.cancel_queued")} />
+              </Button>
+            </Tooltip>
           </div>
         {/each}
       </div>

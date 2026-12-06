@@ -63,6 +63,13 @@ mod inner {
       ref #[wasm_bindgen(js_name = cameraOriginX)] camera_origin_x() -> f64 |c| { c.engine().camera.origin.x };
       ref #[wasm_bindgen(js_name = cameraOriginY)] camera_origin_y() -> f64 |c| { c.engine().camera.origin.y };
       ref #[wasm_bindgen(js_name = cameraZoom)] camera_zoom() -> f64 |c| { c.engine().camera.zoom };
+      ref #[wasm_bindgen(js_name = anchorOffsetRelX)] anchor_offset_rel_x() -> f32 |c| { c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[0] };
+      ref #[wasm_bindgen(js_name = anchorOffsetRelY)] anchor_offset_rel_y() -> f32 |c| { c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[1] };
+      ref #[wasm_bindgen(js_name = staticEpoch)] static_epoch() -> u64 |c| { c.engine().scratch().static_epoch() };
+      ref #[wasm_bindgen(js_name = staticRectFloatCount)] static_rect_float_count() -> usize |c| { c.engine().scratch().static_rect_floats() };
+      ref #[wasm_bindgen(js_name = staticInkFloatCount)] static_ink_float_count() -> usize |c| { c.engine().scratch().static_ink_floats() };
+      ref #[wasm_bindgen(js_name = staticGlyphFloatCount)] static_glyph_float_count() -> usize |c| { c.engine().scratch().static_glyph_floats() };
+      ref #[wasm_bindgen(js_name = staticImageQuadFloatCount)] static_image_quad_float_count() -> usize |c| { c.engine().scratch().static_image_quad_floats() };
     }
 }
 pub use inner::*;

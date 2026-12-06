@@ -141,7 +141,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
         let fg = safe_linear_srgb(foreground_oklch(self.env.is_dark));
         let title_base = baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, title_px);
-        for line in &title_lines {
+        for line in title_lines.iter() {
             let origin = node_local_to_world(Vec2::new(pad, y + title_base), bounds, rot);
             self.emit_inline_text(&InlineDraw {
                 text: line,
@@ -174,7 +174,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 );
                 let muted_fg = safe_linear_srgb(muted_foreground_oklch(self.env.is_dark));
                 let desc_base = baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, desc_px);
-                for line in &desc_lines {
+                for line in desc_lines.iter() {
                     let origin = node_local_to_world(Vec2::new(pad, y + desc_base), bounds, rot);
                     self.emit_inline_text(&InlineDraw {
                         text: line,

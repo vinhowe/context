@@ -34,6 +34,7 @@ export interface InputBindings {
   onKeyUp: (code: string, nowMs: number) => void;
   onCameraMoved: () => void;
   onOverlayChanged: () => void;
+  onDragOverlayMoved?: (() => void) | undefined;
   onHoverChanged?: (() => void) | undefined;
   onCommitUi: () => void;
   markDirty: () => void;
@@ -72,7 +73,11 @@ function buildPointerCallbacks(b: InputBindings) {
     onPointerMoveBatch: (packed: Float64Array, mods: number) => {
       b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
       updateMoveSideEffects(b, packed);
-      b.onOverlayChanged();
+      const mode = b.getToolMode();
+      if (b.getSpacePanning() || (mode !== "ink" && mode !== "eraser")) {
+        if (b.onDragOverlayMoved) b.onDragOverlayMoved();
+        else b.onOverlayChanged();
+      }
       b.markDirty();
     },
     onPointerUp: (x: number, y: number, ts: number, p: number) => {

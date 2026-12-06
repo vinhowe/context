@@ -9,19 +9,22 @@ use std::collections::BTreeMap;
 const SNAP_THRESHOLD_PX: f64 = 6.0;
 
 pub(super) fn compute_snap(
-    engine: &CanvasEngine,
+    engine: &mut CanvasEngine,
     originals: &BTreeMap<NodeId, Node>,
     raw_delta: Vec2,
     axis_lock: Option<AxisLock>,
 ) -> (Vec2, Vec<SnapGuide>) {
-    let hook = Some(engine.layout_hook());
-    let Some(base_aabb) = union_node_aabbs_with_layout(
-        &engine.sync.view_doc,
-        originals.values(),
-        &engine.sync.text,
-        hook,
-    ) else {
-        return (raw_delta, Vec::new());
+    let base_aabb = {
+        let hook = Some(engine.layout_hook());
+        let Some(b) = union_node_aabbs_with_layout(
+            &engine.sync.view_doc,
+            originals.values(),
+            &engine.sync.text,
+            hook,
+        ) else {
+            return (raw_delta, Vec::new());
+        };
+        b
     };
     let moving = Rect::new(
         base_aabb.x + raw_delta.x,
@@ -29,17 +32,43 @@ pub(super) fn compute_snap(
         base_aabb.width,
         base_aabb.height,
     );
-    let threshold = SNAP_THRESHOLD_PX / Camera::clamped_zoom(engine.camera.zoom);
-    let others: Vec<Rect> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| {
-            !originals.contains_key(&n.id)
-                && !matches!(n.kind, NodeKind::Group | NodeKind::Connector { .. })
+    let zoom = Camera::clamped_zoom(engine.camera.zoom);
+    let threshold = SNAP_THRESHOLD_PX / zoom;
+    let pad = 256.0 / zoom;
+    let vp_w = (engine.viewport.x / zoom).max(0.0);
+    let vp_h = (engine.viewport.y / zoom).max(0.0);
+    let min_x = engine.camera.origin.x.min(moving.x) - pad;
+    let min_y = engine.camera.origin.y.min(moving.y) - pad;
+    let max_x = (engine.camera.origin.x + vp_w).max(moving.x + moving.width) + pad;
+    let max_y = (engine.camera.origin.y + vp_h).max(moving.y + moving.height) + pad;
+    let search_area = Rect::new(min_x, min_y, max_x - min_x, max_y - min_y);
+
+    let mut ranks = Vec::new();
+    engine.scratch.spatial_index.query_area_ranks(
+        &engine.sync.view_doc,
+        search_area,
+        true,
+        &mut ranks,
+    );
+    let hook = Some(engine.layout_hook());
+    let others: Vec<Rect> = ranks
+        .iter()
+        .filter_map(|&rank| {
+            let id = engine.scratch.spatial_index.node_id_at(rank)?;
+            if originals.contains_key(id) {
+                return None;
+            }
+            let node = engine.sync.view_doc.nodes.get(id)?;
+            if matches!(node.kind, NodeKind::Group | NodeKind::Connector { .. }) {
+                return None;
+            }
+            Some(node_world_aabb_with_layout(
+                &engine.sync.view_doc,
+                node,
+                &engine.sync.text,
+                hook,
+            ))
         })
-        .map(|n| node_world_aabb_with_layout(&engine.sync.view_doc, n, &engine.sync.text, hook))
         .collect();
 
     let (dx, x_guide) = if axis_lock == Some(AxisLock::Vertical) {
@@ -99,15 +128,21 @@ fn snap_axis_x(moving: Rect, others: &[Rect], tol: f64) -> (f64, Option<SnapGuid
 }
 
 fn snap_equal_gap_x(moving: Rect, others: &[Rect], tol: f64) -> (f64, Option<SnapGuide>) {
-    let mut left_of: Vec<Rect> = others
-        .iter()
-        .copied()
-        .filter(|o| o.x + o.width <= moving.x + tol)
-        .collect();
-    left_of.sort_by(|a, b| (a.x + a.width).total_cmp(&(b.x + b.width)));
-    if left_of.len() >= 2
-        && let (Some(a), Some(b)) = (left_of.get(left_of.len() - 2), left_of.last())
-    {
+    let mut best_b: Option<(f64, Rect)> = None;
+    let mut best_a: Option<(f64, Rect)> = None;
+    for &o in others {
+        let right = o.x + o.width;
+        if right > moving.x + tol {
+            continue;
+        }
+        if best_b.is_none_or(|(br, _)| right >= br) {
+            best_a = best_b;
+            best_b = Some((right, o));
+        } else if best_a.is_none_or(|(ar, _)| right >= ar) {
+            best_a = Some((right, o));
+        }
+    }
+    if let (Some((_, a)), Some((_, b))) = (best_a, best_b) {
         let gap = b.x - (a.x + a.width);
         if gap > 4.0 {
             let target_x = b.x + b.width + gap;

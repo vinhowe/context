@@ -201,6 +201,12 @@ impl ImageQuadInstance {
 #[derive(Debug)]
 pub struct GpuFrame<'a> {
     pub zoom: f32,
+    pub anchor_offset_rel: [f32; 2],
+    pub static_epoch: u64,
+    pub static_rect_floats: usize,
+    pub static_ink_floats: usize,
+    pub static_glyph_floats: usize,
+    pub static_image_quad_floats: usize,
     pub rect_floats: &'a [f32],
     pub ink_floats: &'a [f32],
     pub draw_ops: &'a [f32],

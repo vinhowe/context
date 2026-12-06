@@ -23,6 +23,7 @@
   const rootLabel = $derived(copyText(copyStore, "boards.root_folder"));
   const folderCreatePh = $derived(copyText(copyStore, "folders.create_placeholder"));
   const folderRenamePh = $derived(copyText(copyStore, "folders.rename_placeholder"));
+  const folderSelectLabel = $derived(copyText(copyStore, "boards.folder_select_label"));
 
   let inputEl: HTMLInputElement | undefined = $state();
   let lastFormKey = "";
@@ -43,7 +44,7 @@
 </script>
 
 {#if form.kind === "confirm_delete_board" || form.kind === "confirm_delete_folder"}
-  <div class="flex items-center justify-between gap-2 rounded-[14px] border border-border bg-muted/60 p-2">
+  <div class="flex items-center justify-between gap-2 rounded-pod border border-border bg-muted/60 p-2">
     <span class="text-xs text-foreground">
       {#if form.kind === "confirm_delete_board"}
         <Copy id="boards.delete_confirm" params={{ title: form.board.title }} />
@@ -55,20 +56,14 @@
       <Button variant="ghost" disabled={busy} onclick={onCancel}>
         <Copy id="boards.cancel" />
       </Button>
-      <Button
-        data-board-delete-confirm
-        variant="outline"
-        disabled={busy}
-        class="border-destructive/40 text-destructive hover:bg-destructive/10"
-        onclick={onSubmit}
-      >
+      <Button data-board-delete-confirm variant="destructive" disabled={busy} onclick={onSubmit}>
         <Copy id="boards.delete_confirm_action" />
       </Button>
     </div>
   </div>
 {:else if form.kind === "create_folder" || form.kind === "rename_folder"}
   <form
-    class="flex flex-wrap items-center gap-2 rounded-[14px] border border-border bg-muted/40 p-2"
+    class="flex flex-wrap items-center gap-2 rounded-pod border border-border bg-muted/40 p-2"
     onsubmit={handleSubmit}
   >
     <input
@@ -88,7 +83,7 @@
     </Button>
   </form>
 {:else}
-  <form class="flex flex-col gap-2 rounded-[14px] border border-border bg-muted/40 p-2" onsubmit={handleSubmit}>
+  <form class="flex flex-col gap-2 rounded-pod border border-border bg-muted/40 p-2" onsubmit={handleSubmit}>
     <div class="flex flex-wrap items-center gap-2">
       <input
         bind:this={inputEl}
@@ -100,7 +95,7 @@
         class="h-7 min-w-40 flex-1 rounded-control border border-border bg-background px-2 text-xs text-foreground outline-none focus:border-foreground/40 placeholder:text-muted-foreground"
       />
       <select
-        aria-label="Folder"
+        aria-label={folderSelectLabel.text}
         value={form.folderId ?? ""}
         onchange={(e) => {
           const val = e.currentTarget.value;

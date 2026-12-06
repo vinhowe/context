@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { showCanvasToast } from "#lib/canvas-toast-state";
-  import { Button, FloatingSurface, Icon, watch } from "@context/ui";
+  import { Button, FloatingSurface, Icon, Tooltip, watch } from "@context/ui";
   import {
     createShareLink,
     formatExpiryRemaining,
@@ -30,6 +30,10 @@
   const copyStore = getCopyStore();
   const nicknamePlaceholder = $derived(copyText(copyStore, "share.nickname_placeholder"));
   const copyMcpLabel = $derived(copyText(copyStore, "share.copy_mcp"));
+  const copyLinkLabel = $derived(copyText(copyStore, "share.copy"));
+  const revokeLinkLabel = $derived(copyText(copyStore, "share.revoke"));
+  const shareTitleLabel = $derived(copyText(copyStore, "share.title").text);
+  const closeDialogLabel = $derived(copyText(copyStore, "share.close_dialog").text);
 
   interface SessionShareCreds {
     url: string;
@@ -160,7 +164,7 @@
 {#if open}
   <dialog
     bind:this={dialogEl}
-    aria-label="Share board"
+    aria-label={shareTitleLabel}
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit open:flex sm:px-4 backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}
@@ -173,7 +177,7 @@
           <h2 class="text-sm font-semibold text-foreground"><Copy id="share.title" /></h2>
           <p class="mt-0.5 text-xs text-muted-foreground"><Copy id="share.subtitle" /></p>
         </div>
-        <Button size="icon" variant="ghost" aria-label="Close share dialog" onclick={onClose}>
+        <Button size="icon" variant="ghost" aria-label={closeDialogLabel} onclick={onClose}>
           <Icon name="x" class="size-3.5" />
         </Button>
       </div>
@@ -290,7 +294,7 @@
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs font-medium text-muted-foreground"><Copy id="share.active_links" /></span>
           {#if links.length > 1}
-            <Button variant="ghost" class="h-6 px-2 text-[11px] text-muted-foreground" onclick={handleRevokeAll}>
+            <Button variant="ghost" class="h-6 px-2 text-2xs text-muted-foreground" onclick={handleRevokeAll}>
               <Copy id="share.revoke_all" />
             </Button>
           {/if}
@@ -316,7 +320,7 @@
                       <Copy id="share.untitled" />
                     {/if}
                   </span>
-                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <div class="mt-0.5 flex items-center gap-1.5 text-2xs text-muted-foreground">
                     <span class="rounded bg-muted px-1.5 py-0.25 font-medium text-foreground">
                       {item.role === "edit" ? "Edit" : "View"}
                     </span>
@@ -344,22 +348,31 @@
                     </Button>
                   {/if}
                   {#if rowUrl}
+                    <Tooltip label={copyLinkLabel.text} side="top">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={copyLinkLabel.text}
+                        onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
+                      >
+                        {#if copiedKey === `${item.jti}:url`}
+                          <Icon name="check" class="size-3.5" />
+                        {:else}
+                          <Icon name="copy" class="size-3.5" />
+                        {/if}
+                      </Button>
+                    </Tooltip>
+                  {/if}
+                  <Tooltip label={revokeLinkLabel.text} side="top">
                     <Button
                       size="icon"
                       variant="ghost"
-                      title="Copy link"
-                      onclick={() => copyTextValue(rowUrl, `${item.jti}:url`, "url")}
+                      aria-label={revokeLinkLabel.text}
+                      onclick={() => handleRevoke(item.jti)}
                     >
-                      {#if copiedKey === `${item.jti}:url`}
-                        <Icon name="check" class="size-3.5" />
-                      {:else}
-                        <Icon name="copy" class="size-3.5" />
-                      {/if}
+                      <Icon name="trash" class="size-3.5" />
                     </Button>
-                  {/if}
-                  <Button size="icon" variant="ghost" title="Revoke link" onclick={() => handleRevoke(item.jti)}>
-                    <Icon name="trash" class="size-3.5" />
-                  </Button>
+                  </Tooltip>
                 </div>
               </div>
             {/each}

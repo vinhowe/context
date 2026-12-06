@@ -3,11 +3,13 @@
 // the thread it was first filed into (its "also in" chips name the rest); a loose entry lives in
 // No thread, in the threads view. A filter's row lives in its filing's thread.
 import { tick } from "svelte";
-import type { Entry, Id } from "$shared/model";
+import type { Entry, Id, Model } from "$shared/model";
+import { refsIn } from "$shared/refs";
 import { otherParentsOf } from "./crossposts";
 import { isGlance } from "./glance";
 import { enterSection } from "./glancekeys";
 import { isDaySection, isGroup, isRow, type GroupLine, type Row } from "./outline";
+import { folds } from "./sections.svelte";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash, focusRoot, ui } from "./ui.svelte";
@@ -87,6 +89,13 @@ export async function goToEntry(entry: Id): Promise<void> {
 
 export async function into(thread: Id, entry: Id): Promise<void> {
   switchTo(thread);
+  const e = store.model.get(entry);
+  if (e && !e.filings.has(thread) && store.model.backlinks.of(thread).includes(entry)) {
+    folds.set("links", false);
+    if (outline.shut.some((k) => k.startsWith("section:links/"))) {
+      outline.shut = outline.shut.filter((k) => !k.startsWith("section:links/"));
+    }
+  }
   await tick();
   selectEntry(entry);
   focusRoot();
@@ -121,25 +130,73 @@ export function goUp(): void {
   else ui.overlay = { kind: "switcher", purpose: "up", back: "root" };
 }
 
-/** gf: switch to another thread the selected entry is filed in, keeping that entry selected.
- *  1 other parent: jump straight there (gf again bounces back). 2+: pick in Switcher. 0: flash. */
+/** Live, non-deleted entries referenced via `[[ID]]` in `entry.text`, in order, deduplicated. */
+export function linkedTargetsOf(model: Model, entry: Entry, exclude: Id | null): Entry[] {
+  const seen = new Set<Id>([entry.id]);
+  if (exclude) seen.add(exclude);
+  const out: Entry[] = [];
+  for (const ref of refsIn(entry.text)) {
+    if (seen.has(ref.entry)) continue;
+    const target = model.get(ref.entry);
+    if (!target || target.deleted === true) continue;
+    seen.add(ref.entry);
+    out.push(target);
+  }
+  return out;
+}
+
+/** Jump to a single target thread (selecting `entry`) or open the Switcher when there are 2+. */
+async function jumpToTargets(entry: Id, targets: readonly Entry[], emptyNotice: string): Promise<void> {
+  if (targets.length === 0) {
+    flash(emptyNotice);
+  } else if (targets.length === 1 && targets[0]) {
+    await into(targets[0].id, entry);
+  } else {
+    ui.overlay = {
+      kind: "switcher",
+      purpose: "parent",
+      entry,
+      parents: targets.map((t) => t.id),
+      back: "root",
+    };
+  }
+}
+
+/** gr: follow a `#tag` / `[[ref]]` on the selected row, landing on this entry in the target
+ *  (opening Linked from when it isn't filed there). 1 ref: straight there. 2+: pick in Switcher. */
+export async function goToRef(): Promise<void> {
+  const r = outline.selRow;
+  if (!r) return;
+  const exclude = r.context ?? view.current?.id ?? null;
+  const refs = linkedTargetsOf(store.model, r.entry, exclude);
+  const hasSelfOnly = !refs.length && exclude !== null && refsIn(r.entry.text).some((x) => x.entry === exclude);
+  await jumpToTargets(r.entry.id, refs, hasSelfOnly ? "No other links on this row" : "No links on this row");
+}
+
+function backlinkOrigin(entry: Entry): Entry[] {
+  const origin = firstThread(entry);
+  if (!origin || origin === view.current?.id) return [];
+  const e = store.model.get(origin);
+  return e && !e.deleted ? [e] : [];
+}
+
+/** Other threads `row` belongs to or links to (filed parents first, then inline links, or its
+ *  origin thread when viewing a backlink in Linked from with no other non-buffer parent). */
+function otherTargetsOf(r: Row): Entry[] {
+  const filed = otherParentsOf(store.model, r.entry, r.context);
+  const seen = new Set(filed.map((t) => t.id));
+  const exclude = r.context ?? view.current?.id ?? null;
+  const linked = linkedTargetsOf(store.model, r.entry, exclude).filter((t) => !seen.has(t.id));
+  const targets = [...filed, ...linked];
+  return targets.length || r.section !== "links" ? targets : backlinkOrigin(r.entry);
+}
+
+/** gf: switch to another thread the selected entry is filed in or links to, keeping it selected
+ *  (opening Linked from for a backlink). 1 target: jump straight there. 2+: pick in Switcher. */
 export async function goToOtherParent(): Promise<void> {
   const line = outline.selLine;
   if (isGroup(line)) return enterGroup(line);
   const r = outline.selRow;
   if (!r) return;
-  const others = otherParentsOf(store.model, r.entry, r.context);
-  if (others.length === 0) {
-    flash("Not cross-posted anywhere else");
-  } else if (others.length === 1 && others[0]) {
-    await into(others[0].id, r.entry.id);
-  } else {
-    ui.overlay = {
-      kind: "switcher",
-      purpose: "parent",
-      entry: r.entry.id,
-      parents: others.map((t) => t.id),
-      back: "root",
-    };
-  }
+  await jumpToTargets(r.entry.id, otherTargetsOf(r), "Not filed or linked anywhere else");
 }

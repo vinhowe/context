@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Button, FloatingBar, Icon } from "@context/ui";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
+  import { Button, FloatingBar, Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
   import type { StressPresetId } from "#lib/dev-stress-board";
   import { getCanvasHostConfig } from "#lib/host-config";
@@ -22,6 +23,11 @@
   const POLL_MS = 100;
 
   const hostConfig = getCanvasHostConfig();
+  const copyStore = getCopyStore();
+  const resetGraphLabel = $derived(copyText(copyStore, "perf.reset_graph_label").text);
+  const inspectHitchesLabel = $derived(copyText(copyStore, "perf.inspect_hitches_label").text);
+  const hideGraphLabel = $derived(copyText(copyStore, "perf.hide_graph_label").text);
+  const showGraphLabel = $derived(copyText(copyStore, "perf.show_graph_label").text);
   const isDev = isPerfHudDevEnvironment({ apiBaseUrl: hostConfig.apiBaseUrl, wsBaseUrl: hostConfig.wsBaseUrl });
   let visible = $state(isDev);
   let detailsOpen = $state(false);
@@ -125,47 +131,50 @@
       <span class="min-w-14 font-medium {stats.isIdle ? 'text-muted-foreground' : 'text-foreground'}">
         {stats.isIdle ? "idle" : `${stats.fps} fps`}
       </span>
-      <button
-        type="button"
-        class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
-        title="Frame times (8.3ms / 16.7ms lines), click to clear spikes"
-        aria-label="Reset frame-time spike graph"
-        onclick={resetSamples}
-      >
-        <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
-      </button>
-      <button
-        type="button"
-        class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
-          10 || stats.stutterCount > 0
-          ? 'text-destructive'
-          : 'text-muted-foreground'}"
-        title="Click to inspect slow-frame breakdown (Commit / GPU / Input / LoAF)"
-        aria-label="Inspect frame hitch breakdown"
-        onclick={() => {
-          detailsOpen = !detailsOpen;
-          if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
-        }}
-      >
-        {stats.hitchMsPerSec > 0
-          ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
-          : stats.maxFrameMs > 0
-            ? `${stats.maxFrameMs.toFixed(0)}ms`
-            : "-"}
-        {#if stats.stutterCount > 0}
-          <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
-        {/if}
-      </button>
-      <Button
-        size="icon"
-        variant="ghost"
-        class="size-6 shrink-0 text-muted-foreground hover:text-foreground"
-        title="Hide FPS graph (Alt+Shift+P)"
-        aria-label="Hide FPS graph"
-        onclick={() => setVisible(false)}
-      >
-        <Icon name="x" class="size-3.5" />
-      </Button>
+      <Tooltip label="Frame times (8.3ms / 16.7ms lines), click to clear spikes" side="bottom">
+        <button
+          type="button"
+          class="relative flex h-6 w-28 cursor-pointer items-end overflow-hidden rounded-sm bg-muted/50 transition-opacity hover:opacity-85"
+          aria-label={resetGraphLabel}
+          onclick={resetSamples}
+        >
+          <canvas bind:this={sparkCanvas} width={GRAPH_W} height={GRAPH_H} class="block h-6 w-28"></canvas>
+        </button>
+      </Tooltip>
+      <Tooltip label="Inspect slow-frame breakdown (Commit / GPU / Input / LoAF)" side="bottom">
+        <button
+          type="button"
+          class="min-w-16 cursor-pointer rounded-sm px-1 text-right font-medium transition-colors hover:bg-muted/60 {stats.hitchMsPerSec >
+            10 || stats.stutterCount > 0
+            ? 'text-destructive'
+            : 'text-muted-foreground'}"
+          aria-label={inspectHitchesLabel}
+          onclick={() => {
+            detailsOpen = !detailsOpen;
+            if (detailsOpen) recentHitches = window.__canvasPerf?.hitches().slice(0, 6) ?? [];
+          }}
+        >
+          {stats.hitchMsPerSec > 0
+            ? `${stats.hitchMsPerSec.toFixed(0)}ms/s`
+            : stats.maxFrameMs > 0
+              ? `${stats.maxFrameMs.toFixed(0)}ms`
+              : "-"}
+          {#if stats.stutterCount > 0}
+            <span class="ml-0.5 text-2xs font-semibold">({stats.stutterCount}!)</span>
+          {/if}
+        </button>
+      </Tooltip>
+      <Tooltip label={hideGraphLabel} shortcut="⌥⇧P" side="bottom" align="end">
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label={hideGraphLabel}
+          onclick={() => setVisible(false)}
+        >
+          <Icon name="x" class="size-3.5" />
+        </Button>
+      </Tooltip>
     </FloatingBar>
 
     {#if detailsOpen}
@@ -225,18 +234,20 @@
             class="cursor-pointer rounded-sm px-1.5 py-0.5 text-2xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
             onclick={resetSamples}
           >
-            Clear
+            <Copy id="perf.clear" />
           </button>
         </div>
         {#if recentHitches.length === 0}
-          <p class="mt-2 text-2xs text-muted-foreground">No hitches over budget in current window.</p>
+          <p class="mt-2 text-2xs text-muted-foreground"><Copy id="perf.no_hitches" /></p>
         {:else}
           <ul class="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto">
             {#each recentHitches as h (h.tsMs)}
               <li class="flex flex-col rounded-sm bg-muted/40 px-1.5 py-1 text-2xs">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-medium text-foreground">{h.gesture}</span>
-                  <span class="font-semibold text-destructive">{h.gapMs.toFixed(1)}ms</span>
+                  <span class="font-semibold text-destructive">
+                    <Copy id="perf.hitch_ms" params={{ ms: h.gapMs.toFixed(1) }} />
+                  </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-x-2 text-muted-foreground">
                   <span>{`in ${h.inputMs.toFixed(1)}`}</span>
@@ -245,10 +256,14 @@
                   <span>{`z${h.zoom.toFixed(1)}`}</span>
                 </div>
                 {#if h.renderPhase}
-                  <div class="truncate text-muted-foreground">GPU: {h.renderPhase}</div>
+                  <div class="truncate text-muted-foreground">
+                    <Copy id="perf.gpu_phase" params={{ phase: h.renderPhase }} />
+                  </div>
                 {/if}
                 {#if h.loafScript}
-                  <div class="truncate text-muted-foreground">LoAF: {h.loafScript}</div>
+                  <div class="truncate text-muted-foreground">
+                    <Copy id="perf.loaf_script" params={{ script: h.loafScript }} />
+                  </div>
                 {/if}
               </li>
             {/each}
@@ -260,16 +275,17 @@
 {:else if isDev}
   <div data-perf-hud-collapsed class="pointer-events-none hidden self-end sm:flex">
     <FloatingBar class="p-0.5">
-      <Button
-        size="icon"
-        variant="ghost"
-        class="size-7 text-muted-foreground hover:text-foreground"
-        title="Show FPS & spike graph (Alt+Shift+P)"
-        aria-label="Show FPS graph"
-        onclick={() => setVisible(true)}
-      >
-        <Icon name="activity" class="size-3.5" />
-      </Button>
+      <Tooltip label="Show FPS & spike graph" shortcut="⌥⇧P" side="bottom" align="end">
+        <Button
+          size="icon"
+          variant="ghost"
+          class="size-7 text-muted-foreground hover:text-foreground"
+          aria-label={showGraphLabel}
+          onclick={() => setVisible(true)}
+        >
+          <Icon name="activity" class="size-3.5" />
+        </Button>
+      </Tooltip>
     </FloatingBar>
   </div>
 {/if}

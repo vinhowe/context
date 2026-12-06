@@ -84,6 +84,7 @@ const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
   month: "month",
   week: "week",
+  yesterday: "yesterday",
   today: "today",
   next: "next",
   after: "after",

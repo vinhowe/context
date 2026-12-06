@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon, cn, type IconName } from "@context/ui";
+  import { Icon, Tooltip, cn, type IconName } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
@@ -13,6 +14,7 @@
     type VerifyGroups,
   } from "../lib/verify-groups";
   import IssueListRow from "./IssueListRow.svelte";
+  import Text from "./Text.svelte";
 
   const {
     tab,
@@ -79,12 +81,7 @@
 {/snippet}
 
 {#snippet sectionBanner(icon: IconName, label: string, count: number, cls: string)}
-  <div
-    class={cn(
-      "flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium",
-      cls,
-    )}
-  >
+  <div class={cn("flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-2xs font-medium", cls)}>
     <Icon name={icon} class="size-3 shrink-0" />
     <span>{label}</span>
     <span class="ml-auto font-mono text-muted-foreground tabular-nums">{count}</span>
@@ -117,13 +114,11 @@
         )}
       >
         <div class="flex w-full min-w-0 items-center gap-1.5">
-          <span class="truncate font-mono text-[0.6875rem] text-muted-foreground">{item.copyId}</span>
+          <span class="truncate font-mono text-2xs text-muted-foreground">{item.copyId}</span>
           <span
             class={cn(
-              "ml-auto shrink-0 text-[0.625rem] uppercase",
-              item.status === "approved"
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-amber-600 dark:text-amber-400",
+              "ml-auto shrink-0 text-3xs uppercase",
+              item.status === "approved" ? "text-success" : "text-warning",
             )}
           >
             {item.status}
@@ -132,21 +127,18 @@
         <span class="w-full truncate text-foreground">{item.template ?? "(variants)"}</span>
       </button>
     {:else}
-      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">No copy decisions yet.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">
+        <Text text={copy("agents.issues.no_copy_decisions")} />
+      </p>
     {/each}
   {:else if grouped && verifyGroups}
     <div data-verify-section="live">
       {#if verifyGroups.live.length > 0}
-        {@render sectionBanner(
-          "check-circle",
-          "Live in this build",
-          verifyGroups.live.length,
-          "text-emerald-700 dark:text-emerald-400",
-        )}
+        {@render sectionBanner("check-circle", "Live in this build", verifyGroups.live.length, "text-success")}
         {@render verifyRows(verifyGroups.live)}
       {:else if verifyGroups.pending.length === 0}
         <p class="border-b px-(--issues-px) py-3 text-xs text-muted-foreground">
-          Nothing live to verify in this build.
+          <Text text={copy("agents.issues.nothing_live_verify")} />
         </p>
       {/if}
     </div>
@@ -168,7 +160,7 @@
           data-nav-id={VERIFY_STAGED_HEADER_ID}
           data-cursor={VERIFY_STAGED_HEADER_ID === cursor || undefined}
           class={cn(
-            "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-amber-500/10 pr-(--issues-px)",
+            "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-warning/10 pr-(--issues-px)",
             cursorTone(VERIFY_STAGED_HEADER_ID),
           )}
         >
@@ -181,27 +173,28 @@
               onToggleVerifyBucket?.("staged");
             }}
             class={cn(
-              "flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-[calc(var(--issues-px)-2px)] text-left text-[0.6875rem] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-300",
+              "flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-[calc(var(--issues-px)-2px)] text-left text-2xs font-medium text-warning hover:bg-warning/10",
               canRestartStaged ? "pr-1.5" : "pr-0",
             )}
           >
             {@render chevronLabel(verifyExpanded.staged, "refresh", "Restart to test", verifyGroups.staged.length)}
           </button>
           {#if canRestartStaged}
-            <button
-              type="button"
-              tabindex={-1}
-              disabled={restarting}
-              title="Restart to apply staged update (R)"
-              onclick={triggerRestart}
-              class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[0.6875rem] font-medium text-amber-800 transition hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
-            >
-              <Icon
-                name="refresh"
-                class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")}
-              />
-              <span>{restarting ? "Restarting" : "Restart"}</span>
-            </button>
+            <Tooltip label="Restart to apply staged update" shortcut="R" side="top" align="end">
+              <button
+                type="button"
+                tabindex={-1}
+                disabled={restarting}
+                onclick={triggerRestart}
+                class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-warning/40 bg-warning/20 px-1.5 py-0.5 text-2xs font-medium text-warning transition hover:bg-warning/30 disabled:opacity-60"
+              >
+                <Icon
+                  name="refresh"
+                  class={cn("size-2.5 shrink-0", restarting && "animate-spin motion-reduce:animate-none")}
+                />
+                <span>{restarting ? "Restarting" : "Restart"}</span>
+              </button>
+            </Tooltip>
           {/if}
         </div>
         {#if verifyExpanded.staged}{@render verifyRows(verifyGroups.staged, true)}{/if}
@@ -221,7 +214,7 @@
             onToggleVerifyBucket?.("notDeployed");
           }}
           class={cn(
-            "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 py-1.5 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60",
+            "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 py-1.5 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-2xs font-medium text-muted-foreground hover:bg-muted/60",
             cursorTone(VERIFY_NOT_DEPLOYED_HEADER_ID, "text-foreground"),
           )}
         >
@@ -239,7 +232,9 @@
     {#each issueRows as item (item.id)}
       <IssueListRow {item} {cursor} {active} onSelect={onSelectRow} {onOpen} />
     {:else}
-      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">Nothing in {TAB_LABELS[tab].toLowerCase()}.</p>
+      <p class="px-(--issues-px) py-4 text-xs text-muted-foreground">
+        <Text text={copy("agents.issues.empty_tab", { tab: TAB_LABELS[tab].toLowerCase() })} />
+      </p>
     {/each}
   {/if}
 </div>

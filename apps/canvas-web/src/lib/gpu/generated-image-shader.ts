@@ -13,6 +13,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct ImageEdrUniforms {
@@ -49,6 +51,7 @@ struct ImageVsOut {
   @location(4) @interpolate(flat) radius_px: f32,
   @location(5) @interpolate(flat) stroke_px: f32,
   @location(6) @interpolate(flat) flags: u32,
+  @location(7) @interpolate(flat) border_rgb: vec3<f32>,
 };
 
 @vertex
@@ -70,7 +73,7 @@ fn image_vs(
   let c = cos(inst.rotation_rad);
   let s = sin(inst.rotation_rad);
   let rotated = vec2<f32>(local.x * c - local.y * s, local.x * s + local.y * c);
-  let center_px = (inst.origin_rel + inst.size * 0.5) * cam.zoom;
+  let center_px = (inst.origin_rel + cam.anchor_offset_rel + inst.size * 0.5) * cam.zoom;
   let screen = center_px + rotated;
 
   let ndc = vec2<f32>(
@@ -84,10 +87,11 @@ fn image_vs(
   out.local_px = local;
   out.half_size_px = half_px;
   out.uv = mix(inst.uv_min, inst.uv_max, uv_frac);
-  out.tint = inst.tint;
+  out.tint = vec4<f32>(encode_surface_rgb(inst.tint.rgb, cam.is_linear), inst.tint.a);
   out.radius_px = min(inst.corner_radius * cam.zoom, min(half_px.x, half_px.y));
   out.stroke_px = max(1.0, min(cam.zoom, 1.5));
   out.flags = inst.flags_bits;
+  out.border_rgb = oklch_to_surface(select(0.82, 0.34, cam.is_dark > 0.5), 0.0, 0.0, cam.is_linear);
   return out;
 }
 
@@ -200,12 +204,10 @@ fn image_fs(in: ImageVsOut) -> @location(0) vec4<f32> {
     } else {
       surf_tex = encode_srgb_tex_to_surface(tex, cam.is_linear);
     }
-    let tint_col = encode_surface_rgb(in.tint.rgb, cam.is_linear);
     let mask = alpha_mul * fill_cov;
-    out = vec4<f32>(surf_tex.rgb * tint_col * mask, surf_tex.a * mask);
+    out = vec4<f32>(surf_tex.rgb * in.tint.rgb * mask, surf_tex.a * mask);
     if (has_border) {
-      let border_col = oklch_to_surface(select(0.82, 0.34, dark), 0.0, 0.0, cam.is_linear);
-      out = over_premult(out, border_col, border_cov * 0.65 * alpha_mul);
+      out = over_premult(out, in.border_rgb, border_cov * 0.65 * alpha_mul);
     }
   } else {
     out = eval_fallback_card(state, in.local_px, in.half_size_px, fill_cov, border_cov, dark, alpha_mul, cam.is_linear);

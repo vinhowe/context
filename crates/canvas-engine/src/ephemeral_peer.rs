@@ -219,6 +219,10 @@ impl SmoothedPeerScene {
         self.dimmed.contains(id)
     }
 
+    pub fn dimmed_ids(&self) -> impl Iterator<Item = &NodeId> {
+        self.dimmed.iter()
+    }
+
     fn clear_active(&mut self) {
         self.active_gesture_id = None;
         self.poses.clear();

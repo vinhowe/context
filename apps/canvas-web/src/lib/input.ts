@@ -59,6 +59,7 @@ export class CanvasInputController {
   private zoomAnchorY = 0;
   private activePointerId: number | null = null;
   private lastHover: { x: number; y: number } | null = null;
+  private pendingHover: { x: number; y: number; mods: number } | null = null;
   private touch = new MultiTouchTracker();
   private lastGestureScale = 1;
   private lastTickMs = 0;
@@ -91,6 +92,7 @@ export class CanvasInputController {
       "pointerleave",
       (e: PointerEvent) => {
         this.lastHover = null;
+        this.pendingHover = null;
         this.cb.onHoverEnd(isWidgetOverlayTarget(e.relatedTarget));
       },
       { signal },
@@ -115,17 +117,29 @@ export class CanvasInputController {
   /** Clear active pointer, multi-touch state, modifiers, and pending pan/zoom deltas on board switch. */
   resetForBoardSwitch(): void {
     this.pendingPanX = this.pendingPanY = this.pendingDirectLogZoom = this.springLogZoom = 0;
+    this.pendingHover = null;
     this.lastGestureScale = 1;
     this.resetModifiers();
   }
 
-  /** True when coalesced pan or spring zoom still needs animation frames. */
+  /** True when coalesced pan, spring zoom, or hover still needs an animation frame. */
   hasPendingFrame(): boolean {
-    return !!(this.pendingPanX || this.pendingPanY || this.pendingDirectLogZoom || this.springLogZoom);
+    return !!(
+      this.pendingPanX ||
+      this.pendingPanY ||
+      this.pendingDirectLogZoom ||
+      this.springLogZoom ||
+      this.pendingHover
+    );
   }
 
-  /** Step coalesced wheel pan + direct/spring zoom once per frame; returns true if camera moved. */
+  /** Step coalesced wheel pan + direct/spring zoom + hover once per frame; returns true if camera moved. */
   flushFrame(nowMs: number): boolean {
+    const hover = this.pendingHover;
+    if (hover) {
+      this.pendingHover = null;
+      this.cb.onHover(hover.x, hover.y, hover.mods);
+    }
     const dt = this.lastTickMs > 0 ? Math.min(48, Math.max(1, nowMs - this.lastTickMs)) : 16;
     this.lastTickMs = nowMs;
     let moved = false;
@@ -238,6 +252,7 @@ export class CanvasInputController {
   }
 
   private handlePointerDown(e: PointerEvent): void {
+    this.pendingHover = null;
     const pt = this.canvasPoint(e.clientX, e.clientY);
     if (e.pointerType === "touch") {
       this.capturePointer(e.pointerId);
@@ -279,7 +294,13 @@ export class CanvasInputController {
     if (this.activePointerId !== e.pointerId) {
       if (e.pointerType !== "touch") {
         this.lastHover = pt;
-        this.cb.onHover(pt.x, pt.y, encodePointerMods(e, this.isApple));
+        const mods = encodePointerMods(e, this.isApple);
+        if (this.cb.onScheduleFrame) {
+          this.pendingHover = { x: pt.x, y: pt.y, mods };
+          this.cb.onScheduleFrame();
+        } else {
+          this.cb.onHover(pt.x, pt.y, mods);
+        }
       }
       return;
     }

@@ -74,7 +74,27 @@ const BLOCKED_RESTING_TAGS = new Set([
   "template",
   "portal",
   "form",
+  "foreignobject",
 ]);
+
+function isBlockedRestingTag(rawTagName: string): boolean {
+  const lower = rawTagName.toLowerCase();
+  const colon = lower.indexOf(":");
+  const local = colon >= 0 ? lower.slice(colon + 1) : lower;
+  return BLOCKED_RESTING_TAGS.has(lower) || BLOCKED_RESTING_TAGS.has(local);
+}
+
+function decodeHtmlNumericEntities(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    })
+    .replace(/&#([0-9]+);?/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+    });
+}
 
 function stripAsciiControlAndSpace(raw: string): string {
   let out = "";
@@ -86,7 +106,7 @@ function stripAsciiControlAndSpace(raw: string): string {
 }
 
 function hasDangerousRestingAttrValue(rawValue: string): boolean {
-  const compact = stripAsciiControlAndSpace(rawValue).toLowerCase();
+  const compact = stripAsciiControlAndSpace(decodeHtmlNumericEntities(rawValue)).toLowerCase();
   return (
     compact.startsWith("javascript:") ||
     compact.startsWith("vbscript:") ||
@@ -97,7 +117,7 @@ function hasDangerousRestingAttrValue(rawValue: string): boolean {
 
 function sanitizeDomTree(root: ParentNode): void {
   for (const el of [...root.querySelectorAll("*")]) {
-    if (BLOCKED_RESTING_TAGS.has(el.tagName.toLowerCase())) {
+    if (isBlockedRestingTag(el.tagName)) {
       el.remove();
       continue;
     }
@@ -116,25 +136,34 @@ function sanitizeDomTree(root: ParentNode): void {
   }
 }
 
+const BLOCKED_PAIR_TAG_RE =
+  /<\s*((?:[a-z0-9_-]+:)?(?:script|noscript|iframe|object|embed|applet|frame|frameset|svg|math|template|portal|form|foreignobject))\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
+const BLOCKED_SINGLE_TAG_RE =
+  /<\s*\/?\s*(?:[a-z0-9_-]+:)?(?:script|noscript|iframe|object|embed|applet|frame|frameset|meta|base|link|svg|math|template|portal|form|foreignobject)\b[^>]*\/?>/gi;
+const DANGEROUS_ATTR_RE =
+  /(?:[\s/]+|(?<=["']))(?:on[a-z0-9_-]*|srcdoc|formaction|xmlns(?::[a-z0-9_-]+)?)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
+const ATTR_VALUE_RE = /=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+
+function neutralizeDangerousAttrValues(html: string): string {
+  return html.replace(ATTR_VALUE_RE, (full, dq: string | undefined, sq: string | undefined, uq: string | undefined) => {
+    const val = dq ?? sq ?? uq ?? "";
+    return hasDangerousRestingAttrValue(val) ? '="blocked:"' : full;
+  });
+}
+
 function sanitizeRestingHtmlFallback(rawHtml: string): string {
-  let out = rawHtml;
-  for (let pass = 0; pass < 16; pass += 1) {
-    const next = out
-      .replace(
-        /<(script|noscript|iframe|object|embed|applet|frame|frameset|svg|math|template|portal|form)\b[^>]*>[\s\S]*?<\/\1>/gi,
-        "",
-      )
-      .replace(
-        /<\/?(script|noscript|iframe|object|embed|applet|frame|frameset|meta|base|link|svg|math|template|portal|form)\b[^>]*\/?>/gi,
-        "",
-      )
-      .replace(/\s+(?:on[a-z0-9_-]*|srcdoc|formaction|xmlns(?::[a-z0-9_-]+)?)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+  let out = rawHtml.replaceAll("\0", "");
+  const MAX_PASSES = 64;
+  for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+    const next = neutralizeDangerousAttrValues(
+      out.replace(BLOCKED_PAIR_TAG_RE, "").replace(BLOCKED_SINGLE_TAG_RE, "").replace(DANGEROUS_ATTR_RE, " "),
+    )
       .replace(/\b(?:javascript|vbscript)\s*:/gi, "blocked:")
       .replace(/\bdata\s*:\s*(?:text\/html|image\/svg\+xml)/gi, "blocked:");
-    if (next === out) break;
+    if (next === out) return out;
     out = next;
   }
-  return out;
+  return "";
 }
 
 /** Strip scripts, nested frames, meta/base tags, SVG/MathML, and inline handlers for scriptless resting HTML-in-Canvas. */

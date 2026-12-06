@@ -283,6 +283,7 @@ pub enum SyncServerMsg {
         server_seq: u64,
         op_id: OpId,
         ops: Vec<NodeOp>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         agent_turn: Option<AgentTurnId>,
     },
     /// Broadcast `Loro` CRDT text delta committed on the board.

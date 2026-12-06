@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { CanvasFrameProfiler, createCameraProjectionScheduler } from "./canvas-perf.ts";
 import type { CanvasOverlaySnapshot } from "./canvas-projection.ts";
 import { computeMipLevelCount, GpuMipmapGenerator } from "./gpu/mipmap.ts";
+import { createPipeline } from "./gpu/webgpu-helpers.ts";
 import type { GpuDeviceLike } from "./gpu/webgpu-types.ts";
 import {
   frameBarColor,
@@ -389,5 +390,66 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     prof.record({ nowMs: prevEnd2 + 33, wasmPrepMs: 0.8, gpuRenderMs: 1.2, cpuMs: 2.0 });
     assert.equal(prof.hitches().length, 2);
     assert.equal(prof.hitches()[0]?.renderPhase, "raf=4ms idle=27ms");
+
+    // Stale gesture expires after >350ms idle so later background wakes aren't mislabeled as pan_zoom
+    const later = prevEnd2 + 500;
+    prof.noteWakeFromIdle(later, 500);
+    prof.record({ nowMs: later + 28, wasmPrepMs: 1, gpuRenderMs: 27, cpuMs: 28 });
+    assert.equal(prof.hitches()[0]?.gesture, "other");
+  });
+
+  void it("coalesces drag overlay reads to once per frame and caches WebGPU pipelines across HDR/SDR toggles", () => {
+    let selReads = 0;
+    let fullRefreshes = 0;
+    let view = EMPTY_VIEW;
+    const bridge = {
+      canvas: { cameraZoom: () => 1 },
+      readActiveEditSession: () => null,
+      readVisibleSections: () => [],
+      readVisibleConnectors: () => [],
+      readSelectionOverlay: () => {
+        selReads++;
+        return { ...EMPTY_VIEW.selectionOverlay, selected_ids: ["n1"] };
+      },
+    } as never;
+    const sched = createCameraProjectionScheduler({
+      getBridge: () => bridge,
+      getCanvasEl: () => ({ clientWidth: 800, clientHeight: 600 }) as HTMLCanvasElement,
+      getView: () => view,
+      setView: (next) => (view = next),
+      setZoomPercent: () => undefined,
+      getEditState: () => ({
+        isEditingAny: false,
+        editingSectionId: null,
+        editingConnectorId: null,
+        hasActiveWidget: false,
+      }),
+      refreshWidgets: () => undefined,
+      refreshFullOverlay: () => fullRefreshes++,
+    });
+    for (let i = 0; i < 8; i++) sched.onDragMoved();
+    assert.equal(selReads, 0);
+    sched.flushDragOverlay();
+    assert.equal(selReads, 1);
+    assert.equal(fullRefreshes, 0);
+    assert.deepEqual(view.selectionOverlay.selected_ids, ["n1"]);
+    sched.flushDragOverlay();
+    assert.equal(selReads, 1);
+    sched.dispose();
+
+    let modCalls = 0;
+    let pipeCalls = 0;
+    const device = {
+      createShaderModule: () => ({ id: ++modCalls }),
+      createRenderPipeline: () => ({ id: ++pipeCalls, getBindGroupLayout: () => ({}) }),
+    } as unknown as GpuDeviceLike;
+    const sdr1 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
+    const hdr1 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
+    const sdr2 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
+    const hdr2 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
+    assert.equal(modCalls, 1);
+    assert.equal(pipeCalls, 2);
+    assert.equal(sdr1, sdr2);
+    assert.equal(hdr1, hdr2);
   });
 });

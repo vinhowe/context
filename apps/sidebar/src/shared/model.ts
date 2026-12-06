@@ -137,6 +137,7 @@ const APPLIERS: { [K in EventType]?: Applier<K> } = {
     const t = ev.data.title?.trim();
     if (t?.length) e.title = t;
     else delete e.title;
+    m.invalidateLists();
   },
   file: applyFile,
   unfile: (m, ev) => {
@@ -335,7 +336,7 @@ export function modelOf(evs: Iterable<Ev>): Model {
 }
 
 export function isThread(e: Entry): boolean {
-  return e.members.size > 0 || e.state !== "none";
+  return e.members.size > 0 || e.state !== "none" || !!e.title;
 }
 
 const cmpAsc = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

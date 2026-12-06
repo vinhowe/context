@@ -14,8 +14,8 @@ use super::rotate::{begin_rotate, pointer_move_rotate};
 use crate::CanvasEngine;
 use crate::connector::nearest_anchor_at;
 use crate::geometry::{
-    direct_group_parent, hit_test_deep_node_with_layout, hit_test_node_with_layout,
-    is_descendant_or_self, selectable_unit_for,
+    direct_group_parent, hit_test_candidates_with_layout, is_descendant_or_self,
+    selectable_unit_for,
 };
 use crate::hierarchy::finish_create_section;
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
@@ -64,7 +64,32 @@ impl CanvasEngine {
     }
 }
 
-fn resolve_hover_node(engine: &CanvasEngine, screen: Vec2, mods: u8) -> Option<NodeId> {
+fn hit_test_indexed(engine: &mut CanvasEngine, world: Vec2, deep: bool) -> Option<NodeId> {
+    let zoom = Camera::clamped_zoom(engine.camera.zoom);
+    let pad = (16.0 / zoom).max(12.0);
+    let area = canvas_math::Rect::new(world.x - pad, world.y - pad, pad * 2.0, pad * 2.0);
+    let mut ranks = Vec::new();
+    engine
+        .scratch
+        .spatial_index
+        .query_area_ranks(&engine.sync.view_doc, area, true, &mut ranks);
+    let candidates: Vec<&canvas_schema::Node> = ranks
+        .iter()
+        .filter_map(|&r| {
+            let id = engine.scratch.spatial_index.node_id_at(r)?;
+            engine.sync.view_doc.nodes.get(id)
+        })
+        .collect();
+    let hook = Some(engine.layout_hook());
+    hit_test_candidates_with_layout(
+        &engine.sync.view_doc,
+        &candidates,
+        (&engine.sync.text, hook),
+        (world, zoom, engine.entered_group.as_ref(), deep),
+    )
+}
+
+fn resolve_hover_node(engine: &mut CanvasEngine, screen: Vec2, mods: u8) -> Option<NodeId> {
     if engine.tool_mode != ToolMode::Select {
         return None;
     }
@@ -75,24 +100,7 @@ fn resolve_hover_node(engine: &CanvasEngine, screen: Vec2, mods: u8) -> Option<N
     if let Some(widget_id) = hit_visible_widget_header_bridge(engine, world) {
         return Some(widget_id);
     }
-    let hook = Some(engine.layout_hook());
-    if (mods & MOD_PRIMARY) != 0 {
-        hit_test_deep_node_with_layout(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            world,
-            engine.camera.zoom,
-            hook,
-        )
-    } else {
-        hit_test_node_with_layout(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            world,
-            (engine.camera.zoom, engine.entered_group.as_ref()),
-            hook,
-        )
-    }
+    hit_test_indexed(engine, world, (mods & MOD_PRIMARY) != 0)
 }
 
 /// Handle pointer down in `Select` (`V`), `Text` (`T`), `Lasso` (`L`), `Section` (`⇧S`), or `Connector` (`A`) mode.
@@ -236,15 +244,7 @@ fn pointer_down_select(engine: &mut CanvasEngine, screen: Vec2, world: Vec2, mod
     // 2. Hit-test top-most target: `deep` selects the deepest leaf directly; regular click
     //    resolves via `entered_group` while keeping already-selected deep leaves draggable.
     let header_drag_id = header_hit.map(|(id, _)| id);
-    if let Some(leaf_id) = header_drag_id.or_else(|| {
-        hit_test_deep_node_with_layout(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            world,
-            engine.camera.zoom,
-            Some(engine.layout_hook()),
-        )
-    }) {
+    if let Some(leaf_id) = header_drag_id.or_else(|| hit_test_indexed(engine, world, true)) {
         let hit_id = if deep || (!shift && engine.selection.contains(&leaf_id)) {
             leaf_id
         } else {

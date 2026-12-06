@@ -211,23 +211,44 @@ export class HtmlInCanvasPool {
     this.live.rebindPipeline(this.deps.device, pipeline, this.deps.sampler);
   }
 
-  private shouldReuseTexture(entry: LiveDrawableEntry): boolean {
-    return (
-      Boolean(entry.texture && entry.bindGroup) &&
-      (entry.awaitingPaintForSlice || !this.scheduler.canUpload(entry.nodeId) || this.paintScheduled)
-    );
+  private hasRequestPaint(): boolean {
+    return typeof this.deps.canvas.requestPaint === "function";
+  }
+
+  private scheduleIfDirty(entry: LiveDrawableEntry): void {
+    if (entry.needsUpload && !entry.awaitingPaintForSlice) this.scheduleCanvasPaint();
+  }
+
+  private shouldReuseLatched(entry: LiveDrawableEntry, canUpload: boolean): boolean {
+    if (!entry.texture || !entry.bindGroup) return false;
+    return entry.awaitingPaintForSlice || !canUpload || this.paintScheduled || this.hasRequestPaint();
+  }
+
+  private shouldDeferInitialUpload(entry: LiveDrawableEntry, hasSafeSnap: boolean): boolean {
+    if (!this.hasRequestPaint() || !hasSafeSnap) return false;
+    this.scheduleIfDirty(entry);
+    return true;
+  }
+
+  private resolveReadyEntry(
+    entry: LiveDrawableEntry,
+    visibleUv: LiveDrawableUvRect | undefined,
+    hasSafeSnap: boolean,
+  ): ResolvedSlot | null {
+    const canUpload = this.scheduler.canUpload(entry.nodeId);
+    if (this.shouldReuseLatched(entry, canUpload)) {
+      if (canUpload && this.hasRequestPaint()) this.scheduleIfDirty(entry);
+      return this.toResolvedSlot(entry, visibleUv, hasSafeSnap);
+    }
+    if (!canUpload || this.shouldDeferInitialUpload(entry, hasSafeSnap)) return null;
+    return this.uploadSlotTexture(entry) && entry.bindGroup ? this.toResolvedSlot(entry, visibleUv, hasSafeSnap) : null;
   }
 
   resolve(desc: ImageAssetDescriptor, visibleUv?: LiveDrawableUvRect, hasFallbackSnap?: boolean): ResolvedSlot | null {
     if (this.disposed || !desc.node_id) return null;
     const liveEntry = this.live.get(desc.node_id);
     if (!liveEntry?.ready) return null;
-    const hasSafeSnap = hasFallbackSnap ?? hasDescriptorSnapshot(desc);
-    if (this.shouldReuseTexture(liveEntry)) return this.toResolvedSlot(liveEntry, visibleUv, hasSafeSnap);
-    if (!this.scheduler.canUpload(liveEntry.nodeId)) return null;
-    return this.uploadSlotTexture(liveEntry) && liveEntry.bindGroup
-      ? this.toResolvedSlot(liveEntry, visibleUv, hasSafeSnap)
-      : null;
+    return this.resolveReadyEntry(liveEntry, visibleUv, hasFallbackSnap ?? hasDescriptorSnapshot(desc));
   }
 
   dispose(): void {

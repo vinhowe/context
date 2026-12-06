@@ -236,12 +236,14 @@ S("} again, then {: back to the heading of the section before", k("}"), k("{"));
 S("zf: the section folded to its heading and count, the selection on its heading", k("z", "f"));
 S(
   "its chip in the summary line: open again, and on its heading",
-  js(`[...document.querySelectorAll("header button")].find((b) => b.title.startsWith("Folded"))?.click()`),
+  js(
+    `[...document.querySelectorAll("header button")].find((b) => b.getAttribute("aria-label")?.startsWith("Folded"))?.click()`,
+  ),
 );
 S(
   "a click on No thread's heading: folded; zR: every section open again",
   js(
-    `[...document.querySelectorAll("main button")].find((b) => b.title === "Fold it (zf)" && b.textContent.startsWith("No thread"))?.click()`,
+    `[...document.querySelectorAll("main button")].find((b) => b.getAttribute("aria-label") === "Fold it (zf)" && b.textContent.startsWith("No thread"))?.click()`,
   ),
   k("z", "R"),
 );

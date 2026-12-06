@@ -233,33 +233,38 @@ pub fn encode_snapshot_bin(msg: &SyncServerMsg) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+pub(crate) fn parse_canv1_header(bytes: &[u8]) -> Result<(&[u8], usize), &'static str> {
+    let Some(header) = bytes.get(..HEADER_LEN) else {
+        return Err("binary snapshot truncated header");
+    };
+    if header.get(..4) != Some(&MAGIC[..]) {
+        return Err("binary snapshot invalid magic");
+    }
+    if header.get(4) != Some(&VERSION) {
+        return Err("binary snapshot unsupported version");
+    }
+    let Some(payload) = bytes.get(HEADER_LEN..) else {
+        return Err("binary snapshot missing payload");
+    };
+    let Some(size_bytes) = payload.get(..4) else {
+        return Err("binary snapshot missing uncompressed length");
+    };
+    let len_arr: [u8; 4] = size_bytes
+        .try_into()
+        .map_err(|_| "binary snapshot invalid length prefix")?;
+    let declared_len = u32::from_le_bytes(len_arr) as usize;
+    if declared_len > MAX_UNCOMPRESSED_SNAPSHOT_BYTES {
+        return Err("binary snapshot exceeds max uncompressed size");
+    }
+    Ok((payload, declared_len))
+}
+
 /// Decode a `CANV1` (`postcard` + `lz4_flex`) binary buffer back into `SyncServerMsg::Snapshot`.
 ///
 /// # Errors
 /// Returns an error on bad magic/version, oversized decompressed header, corrupt LZ4, or invalid payload.
 pub fn decode_snapshot_bin(bytes: &[u8]) -> Result<SyncServerMsg, String> {
-    let Some(header) = bytes.get(..HEADER_LEN) else {
-        return Err("binary snapshot truncated header".to_owned());
-    };
-    if header.get(..4) != Some(&MAGIC[..]) {
-        return Err("binary snapshot invalid magic".to_owned());
-    }
-    if header.get(4) != Some(&VERSION) {
-        return Err("binary snapshot unsupported version".to_owned());
-    }
-    let Some(payload) = bytes.get(HEADER_LEN..) else {
-        return Err("binary snapshot missing payload".to_owned());
-    };
-    let Some(size_bytes) = payload.get(..4) else {
-        return Err("binary snapshot missing uncompressed length".to_owned());
-    };
-    let len_arr: [u8; 4] = size_bytes
-        .try_into()
-        .map_err(|_| "binary snapshot invalid length prefix".to_owned())?;
-    let declared_len = u32::from_le_bytes(len_arr) as usize;
-    if declared_len > MAX_UNCOMPRESSED_SNAPSHOT_BYTES {
-        return Err("binary snapshot exceeds max uncompressed size".to_owned());
-    }
+    let (payload, _declared_len) = parse_canv1_header(bytes).map_err(str::to_owned)?;
     let raw = lz4_flex::block::decompress_size_prepended(payload)
         .map_err(|e| format!("lz4 decompress snapshot failed: {e}"))?;
     let wire: WireSnapshot =

@@ -1,5 +1,6 @@
 import type { CanvasHudState } from "#lib/canvas-actions";
 import { parseToolMode } from "#lib/canvas-helpers";
+import { resolveViewportDims } from "#lib/canvas-perf";
 import type { ToolMode } from "#lib/input";
 import {
   type CanvasBridge,
@@ -40,9 +41,9 @@ export function readOverlaySnapshot(
   bridge: CanvasBridge,
   canvasEl: HTMLCanvasElement,
   semanticNodes: SemanticNode[],
+  viewportSize?: { width: number; height: number },
 ): CanvasOverlaySnapshot {
-  const w = canvasEl.clientWidth;
-  const h = canvasEl.clientHeight;
+  const { w, h } = resolveViewportDims(canvasEl, viewportSize);
   bridge.hydrateVisibleLinkFavicons?.(w, h);
   return {
     remotePeers: bridge.readRemotePeers(),
@@ -81,12 +82,13 @@ export function readSyncUiSlice(
   bridge: CanvasBridge,
   canvasEl: HTMLCanvasElement,
   prev: { hud: CanvasHudState; toolMode: ToolMode; semanticNodes: SemanticNode[] },
+  viewportSize?: { width: number; height: number },
 ): { toolMode: ToolMode; hud: CanvasHudState; toolPrefs: ToolPrefsSnapshot; view: CanvasOverlaySnapshot } {
   return {
     toolMode: parseToolMode(canvasCall<string>(bridge.canvas, "tool_mode", undefined, "")) ?? prev.toolMode,
     hud: readHudSlice(bridge, prev.hud),
     toolPrefs: bridge.readToolPrefs(),
-    view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticNodesIfChanged(prev.semanticNodes)),
+    view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticNodesIfChanged(prev.semanticNodes), viewportSize),
   };
 }
 

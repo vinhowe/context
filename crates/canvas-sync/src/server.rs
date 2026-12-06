@@ -90,7 +90,7 @@ impl SyncServerState {
     /// or a full `Snapshot` if fresh/stale (always syncing `Loro` text state).
     #[must_use]
     pub fn handle_hello(&self, last_seen_seq: u64) -> Vec<SyncServerMsg> {
-        let text_sync =
+        let make_text_sync = || {
             self.text
                 .export_snapshot_b64()
                 .map(|update_b64| SyncServerMsg::TextUpdate {
@@ -98,9 +98,10 @@ impl SyncServerState {
                     client_id: ClientId("server".to_owned()),
                     update_b64,
                     agent_turn: None,
-                });
+                })
+        };
         if last_seen_seq == self.server_seq && last_seen_seq > 0 {
-            return text_sync.into_iter().collect();
+            return make_text_sync().into_iter().collect();
         }
         let first_logged = self.op_log.first().map(|entry| entry.server_seq);
         let can_replay = last_seen_seq > 0
@@ -114,7 +115,7 @@ impl SyncServerState {
                 .filter(|entry| entry.server_seq > last_seen_seq)
                 .map(committed_msg)
                 .collect();
-            if let Some(t) = text_sync {
+            if let Some(t) = make_text_sync() {
                 msgs.push(t);
             }
             return msgs;
@@ -256,7 +257,9 @@ impl SyncServerState {
         self.op_log.push(entry);
         if self.op_log.len() > MAX_RETAINED_OP_LOG {
             let overflow = self.op_log.len() - MAX_RETAINED_OP_LOG;
-            self.op_log.drain(0..overflow);
+            for evicted in self.op_log.drain(0..overflow) {
+                self.applied_ops.remove(&evicted.op_id);
+            }
         }
     }
 }

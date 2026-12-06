@@ -63,11 +63,12 @@ export interface WidgetController {
   reset(): void;
 }
 
+type ActiveWidgetSession = { kind: "none" } | { kind: "active"; widget: VisibleWidget; snapshotCommitted: boolean };
+
 interface ControllerState {
-  lastActive: VisibleWidget | null;
+  session: ActiveWidgetSession;
   sandboxNonce: number;
   resetNonce: number;
-  sessionSnapshotSet: boolean;
   erroredThisTurn: Set<string>;
   autoCapturedKeys: Set<string>;
   dirtySnapshotIds: Set<string>;
@@ -143,7 +144,11 @@ function commitSnapshotIfNeeded(
     deps.updateWidgetRuntime({ nodeId: widget.node_id, snapshotDataUrl: captured });
     return;
   }
-  if (state.sessionSnapshotSet || triggerAsyncRasterCapture(deps, state, widget) || hasWidgetSnapshot(widget)) return;
+  const alreadyCommitted =
+    state.session.kind === "active" &&
+    state.session.widget.node_id === widget.node_id &&
+    state.session.snapshotCommitted;
+  if (alreadyCommitted || triggerAsyncRasterCapture(deps, state, widget) || hasWidgetSnapshot(widget)) return;
   const snap = synthesizeWidgetSnapshotDataUrl({
     title: widget.title ?? widget.bundle_id,
     summary: widget.summary,
@@ -218,16 +223,34 @@ function reconcileLivePool(
   return liveIds;
 }
 
+function setActiveSnapshotCommitted(state: ControllerState, nodeId: string, committed: boolean): void {
+  if (state.session.kind === "active" && state.session.widget.node_id === nodeId) {
+    state.session.snapshotCommitted = committed;
+  }
+}
+
+function clearActiveSessionError(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string): void {
+  if (state.session.kind !== "active" || state.session.widget.node_id !== nodeId) return;
+  if (state.session.widget.error_message === null) return;
+  deps.updateWidgetRuntime({ nodeId, errorMessage: "" });
+  state.session.widget = { ...state.session.widget, error_message: null };
+  refreshWidgets(deps, state);
+  deps.onCommitUi();
+}
+
 function refreshWidgets(deps: WidgetBridgeDeps, state: ControllerState): void {
   const visible = deps.readVisibleWidgets();
   const active = deps.readActiveWidgetSession();
-  if (state.lastActive !== null && active?.node_id !== state.lastActive.node_id) {
-    if (visible.some((w) => w.node_id === state.lastActive?.node_id))
-      commitSnapshotIfNeeded(deps, state, state.lastActive);
-    state.sessionSnapshotSet = false;
+  if (state.session.kind === "active" && active?.node_id !== state.session.widget.node_id) {
+    const prev = state.session.widget;
+    if (visible.some((w) => w.node_id === prev.node_id)) commitSnapshotIfNeeded(deps, state, prev);
+    state.session = active ? { kind: "active", widget: active, snapshotCommitted: false } : { kind: "none" };
     state.sandboxNonce += 1;
+  } else if (state.session.kind === "active" && active !== null) {
+    state.session.widget = active;
+  } else if (state.session.kind === "none" && active !== null) {
+    state.session = { kind: "active", widget: active, snapshotCommitted: false };
   }
-  state.lastActive = active;
   const liveIds = reconcileLivePool(deps, state, visible, active);
   captureMissingSnapshots(deps, state, visible);
   deps.onWidgetsUpdated({
@@ -242,10 +265,9 @@ function refreshWidgets(deps: WidgetBridgeDeps, state: ControllerState): void {
 function failActiveWidget(deps: WidgetBridgeDeps, state: ControllerState, nodeId: string, message: string): void {
   state.erroredThisTurn.add(nodeId);
   deps.updateWidgetRuntime({ nodeId, errorMessage: message });
-  if (state.lastActive?.node_id === nodeId) {
+  if (state.session.kind === "active" && state.session.widget.node_id === nodeId) {
     deps.endWidgetInteraction();
-    state.lastActive = null;
-    state.sessionSnapshotSet = false;
+    state.session = { kind: "none" };
   }
   state.sandboxNonce += 1;
   refreshWidgets(deps, state);
@@ -260,17 +282,12 @@ function handleWidgetMessage(deps: WidgetBridgeDeps, state: ControllerState, nod
   }
   if (msg.type === "ready") {
     state.erroredThisTurn.delete(nodeId);
-    if (state.lastActive?.node_id === nodeId && state.lastActive.error_message !== null) {
-      deps.updateWidgetRuntime({ nodeId, errorMessage: "" });
-      state.lastActive = { ...state.lastActive, error_message: null };
-      refreshWidgets(deps, state);
-      deps.onCommitUi();
-    }
+    clearActiveSessionError(deps, state, nodeId);
     return true;
   }
   if (msg.type === "widgetState") {
     state.budget.touch(nodeId);
-    state.sessionSnapshotSet = false;
+    setActiveSnapshotCommitted(state, nodeId, false);
     state.dirtySnapshotIds.add(nodeId);
     deps.updateWidgetState(nodeId, msg.stateJson, msg.summary ?? null);
     refreshWidgets(deps, state);
@@ -279,7 +296,7 @@ function handleWidgetMessage(deps: WidgetBridgeDeps, state: ControllerState, nod
   }
   if (msg.type === "snapshot") {
     state.budget.touch(nodeId);
-    state.sessionSnapshotSet = true;
+    setActiveSnapshotCommitted(state, nodeId, true);
     state.dirtySnapshotIds.delete(nodeId);
     deps.updateWidgetRuntime({ nodeId, snapshotDataUrl: msg.dataUrl });
     refreshWidgets(deps, state);
@@ -315,9 +332,8 @@ export interface WidgetLayerActions {
 function finishActivateWidget(deps: WidgetBridgeDeps, state: ControllerState, session: VisibleWidget | null): boolean {
   if (session === null) return false;
   state.erroredThisTurn.delete(session.node_id);
-  if (state.lastActive === null || state.lastActive.node_id === session.node_id) {
-    state.sessionSnapshotSet = false;
-    state.lastActive = session;
+  if (state.session.kind === "none" || state.session.widget.node_id === session.node_id) {
+    state.session = { kind: "active", widget: session, snapshotCommitted: false };
     state.sandboxNonce += 1;
   }
   refreshWidgets(deps, state);
@@ -327,10 +343,9 @@ function finishActivateWidget(deps: WidgetBridgeDeps, state: ControllerState, se
 
 function createControllerState(deps: WidgetBridgeDeps): ControllerState {
   const state: ControllerState = {
-    lastActive: null,
+    session: { kind: "none" },
     sandboxNonce: 0,
     resetNonce: 0,
-    sessionSnapshotSet: false,
     erroredThisTurn: new Set<string>(),
     autoCapturedKeys: new Set<string>(),
     dirtySnapshotIds: new Set<string>(),
@@ -367,11 +382,10 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
     activateAt: (screenX, screenY) =>
       finishActivateWidget(deps, state, deps.beginWidgetInteractionAt(screenX, screenY)),
     deactivate(capturedSnapshot) {
-      const active = state.lastActive ?? deps.readActiveWidgetSession();
+      const active = state.session.kind === "active" ? state.session.widget : deps.readActiveWidgetSession();
       if (active !== null) commitSnapshotIfNeeded(deps, state, active, capturedSnapshot);
       deps.endWidgetInteraction();
-      state.lastActive = null;
-      state.sessionSnapshotSet = false;
+      state.session = { kind: "none" };
       state.sandboxNonce += 1;
       refreshWidgets(deps, state);
       deps.onCommitUi();
@@ -385,8 +399,7 @@ export function createWidgetController(deps: WidgetBridgeDeps): WidgetController
       if (!(deps.isCaptureBusy?.() ?? false)) captureIdleMissingLiveSnapshots(deps, state);
     },
     reset() {
-      state.lastActive = null;
-      state.sessionSnapshotSet = false;
+      state.session = { kind: "none" };
       state.erroredThisTurn.clear();
       state.autoCapturedKeys.clear();
       state.dirtySnapshotIds.clear();

@@ -1,4 +1,5 @@
 import { CanvasGestureArbiter } from "#lib/canvas-gesture-arbiter";
+import { resolveViewportDims } from "#lib/canvas-perf";
 import { buildWidgetActions } from "#lib/canvas-projection";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
 import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
@@ -107,6 +108,7 @@ function createSelectedWidgetTapActivator(opts: {
 export interface CanvasWidgetBindingDeps {
   getBridge: () => CanvasBridge | null;
   getCanvasEl: () => HTMLCanvasElement | undefined;
+  getViewportSize?: (() => { width: number; height: number } | undefined) | undefined;
   getRenderer: () => SurfaceRenderer | null;
   getLiveFrames: () => LiveFrameCoordinator | null;
   isActive: () => boolean;
@@ -210,7 +212,9 @@ function buildBoundWidgetController(
     readVisibleWidgets: () => {
       const b = deps.getBridge();
       const el = deps.getCanvasEl();
-      return b && el ? b.readVisibleWidgets(el.clientWidth, el.clientHeight) : [];
+      if (!b || !el) return [];
+      const { w, h } = resolveViewportDims(el, deps.getViewportSize?.());
+      return b.readVisibleWidgets(w, h);
     },
     readActiveWidgetSession: () => deps.getBridge()?.readActiveWidgetSession() ?? null,
     readWidgetHtml: (id) => deps.getBridge()?.readWidgetHtml(id) ?? null,

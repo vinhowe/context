@@ -92,6 +92,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   isDrawingInk = $state(false);
   cameraMoving = $state(false);
   dirty = true;
+  viewportSize: { width: number; height: number } | undefined = undefined;
   wakeLoop: () => void = () => undefined;
   reportEmbeddedPresence?: ((screenX: number, screenY: number) => void) | undefined;
   importMediaFiles: (files: readonly File[]) => void = () => undefined;
@@ -172,6 +173,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     return createCanvasWidgetBindings({
       getBridge: () => this.bridge,
       getCanvasEl: () => this.canvasEl,
+      getViewportSize: () => this.viewportSize,
       getRenderer: () => this.renderer,
       getLiveFrames: () => this.liveFrameCoord,
       isActive: () => this.active,
@@ -302,17 +304,22 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly refreshOverlayProjection = (): void => {
     if (!this.bridge || !this.canvasEl) return;
-    this.view = readOverlaySnapshot(this.bridge, this.canvasEl, this.view.semanticNodes);
+    this.view = readOverlaySnapshot(this.bridge, this.canvasEl, this.view.semanticNodes, this.viewportSize);
     this.widgetCtrl.refresh();
   };
 
   readonly syncUiSlice = (): void => {
     if (!this.bridge || !this.canvasEl) return;
-    const next = readSyncUiSlice(this.bridge, this.canvasEl, {
-      hud: this.hud,
-      toolMode: this.toolMode,
-      semanticNodes: this.view.semanticNodes,
-    });
+    const next = readSyncUiSlice(
+      this.bridge,
+      this.canvasEl,
+      {
+        hud: this.hud,
+        toolMode: this.toolMode,
+        semanticNodes: this.view.semanticNodes,
+      },
+      this.viewportSize,
+    );
     this.toolMode = next.toolMode;
     this.hud = next.hud;
     this.toolPrefs = next.toolPrefs;

@@ -4,6 +4,7 @@
 // buffer, as Logseq's vim mode does: Esc goes back to moving between rows.
 import { tick } from "svelte";
 import { withBody, type Entry, type Id } from "$shared/model";
+import { editableText } from "$shared/titles";
 import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
@@ -78,8 +79,12 @@ const edited = (): Entry | undefined => (ui.editing && "id" in ui.editing ? stor
 /** The notes edited (the thread's text after its name): saved with the name as it was. */
 export async function saveNotes(notes: string): Promise<void> {
   const target = edited();
-  if (!target) return saveEdit(notes);
-  await saveEdit(withBody(target, notes));
+  ui.editing = null;
+  keepEdit(null);
+  focusRoot();
+  if (!target) return;
+  const next = withBody(target, notes);
+  if (next !== target.text) await act.editText(target.id, next);
 }
 
 export async function saveEdit(text: string): Promise<void> {
@@ -87,7 +92,9 @@ export async function saveEdit(text: string): Promise<void> {
   ui.editing = null;
   keepEdit(null);
   focusRoot();
-  if (target && text !== target.text) await act.editText(target.id, text);
+  if (!target) return;
+  const isBuffer = store.model.buffers.has(target.id);
+  if (text !== editableText(target, isBuffer)) await act.editText(target.id, text, { syncTitle: true });
 }
 
 /** An edit in place, as typed so far (drafts.ts keeps it, so a restart doesn't lose it): the

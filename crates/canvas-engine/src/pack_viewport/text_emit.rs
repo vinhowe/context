@@ -238,48 +238,50 @@ pub(super) fn wrap_inline_lines(
     text: &str,
     limits: (f64, usize),
     shaper: (InlineRole, Option<LayoutHook<'_>>, &mut InlineTextCache),
-) -> Vec<String> {
+) -> std::sync::Arc<Vec<String>> {
     let (max_em, max_lines) = limits;
     let (role, layout, cache) = shaper;
     let trimmed = text.trim();
     if trimmed.is_empty() || max_lines == 0 {
-        return Vec::new();
+        return std::sync::Arc::new(Vec::new());
     }
-    let full_w = cache
-        .get_or_shape(trimmed, role, layout)
-        .map_or(trimmed.chars().count() as f64 * 0.55, |l| l.width_per_px);
-    if full_w <= max_em || max_em <= 1.0 {
-        return vec![trimmed.to_owned()];
-    }
-    let mut lines: Vec<String> = Vec::with_capacity(max_lines);
-    let mut current = String::new();
-    for word in trimmed.split_whitespace() {
-        let candidate = if current.is_empty() {
-            word.to_owned()
-        } else {
-            format!("{current} {word}")
-        };
-        let cw = cache
-            .get_or_shape(&candidate, role, layout)
-            .map_or(candidate.chars().count() as f64 * 0.55, |l| l.width_per_px);
-        if cw <= max_em || current.is_empty() {
-            current = candidate;
-        } else {
-            lines.push(current);
-            current = String::new();
-            word.clone_into(&mut current);
-            if lines.len() == max_lines {
-                if let Some(last) = lines.last_mut()
-                    && !last.ends_with("...")
-                {
-                    last.push_str("...");
+    cache.get_or_wrap(trimmed, limits, (role, layout), |cache| {
+        let full_w = cache
+            .get_or_shape(trimmed, role, layout)
+            .map_or(trimmed.chars().count() as f64 * 0.55, |l| l.width_per_px);
+        if full_w <= max_em || max_em <= 1.0 {
+            return vec![trimmed.to_owned()];
+        }
+        let space_w = cache.space_width_em(role, layout);
+        let mut lines: Vec<String> = Vec::with_capacity(max_lines);
+        let mut current = String::new();
+        let mut current_w = 0.0_f64;
+        for word in trimmed.split_whitespace() {
+            let ww = cache.measure_word_em(word, role, layout);
+            if current.is_empty() {
+                current.push_str(word);
+                current_w = ww;
+            } else if current_w + space_w + ww <= max_em {
+                current.push(' ');
+                current.push_str(word);
+                current_w += space_w + ww;
+            } else {
+                lines.push(core::mem::take(&mut current));
+                current.push_str(word);
+                current_w = ww;
+                if lines.len() == max_lines {
+                    if let Some(last) = lines.last_mut()
+                        && !last.ends_with("...")
+                    {
+                        last.push_str("...");
+                    }
+                    return lines;
                 }
-                return lines;
             }
         }
-    }
-    if !current.is_empty() && lines.len() < max_lines {
-        lines.push(current);
-    }
-    lines
+        if !current.is_empty() && lines.len() < max_lines {
+            lines.push(current);
+        }
+        lines
+    })
 }

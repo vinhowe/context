@@ -32,7 +32,7 @@ import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./fol
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
 import { moveToSpan } from "./spankeys";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
-import { goToOtherParent, goToSelected, goUp, zoomSelected } from "./goto";
+import { goToOtherParent, goToRef, goToSelected, goUp, zoomSelected } from "./goto";
 import { jumpToPin, startPin } from "./pinkeys";
 import { putOnToday, removeSelected, startDone, toggleDoneSelected } from "./daykeys";
 import { moveInThread } from "./orderkeys";
@@ -199,6 +199,7 @@ const NORMAL_BINDINGS: Bindings = {
   gd: on("goto.entry", () => void goToSelected()),
   "<D-.>": on("goto.entry", () => void zoomSelected()),
   gf: on("goto.parent", () => void goToOtherParent()),
+  gr: on("ref.follow", () => void goToRef()),
   gw: on("write.window", writeSelected),
   ga: on("agents.view", openContext),
   go: on("agents.outliner", openOutliner),
