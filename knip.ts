@@ -20,6 +20,7 @@ const config: KnipConfig = {
         "scripts/format-staged.ts",
         "scripts/gen-canvas-bindings.ts",
         "scripts/ipad.ts",
+        "scripts/migrate-antigravity-chats.ts",
         "scripts/perf-report.ts",
         "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",
         "scripts/**/*.test.ts",
