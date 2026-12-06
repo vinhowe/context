@@ -12,7 +12,7 @@ use canvas_schema::{
 use canvas_sync::{BoardDoc, TextCrdt};
 use core::hash::{Hash, Hasher};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 struct NodeMeta {
     role: SemanticRole,
@@ -138,6 +138,29 @@ pub fn project_semantic_tree_with_runtime(
     }
 }
 
+fn collect_semantic_child_counts(doc: &BoardDoc) -> HashMap<&NodeId, usize> {
+    let mut counts = HashMap::new();
+    for node in doc.nodes.values() {
+        if !is_semantic_leaf(node) {
+            continue;
+        }
+        if let Some(parent_id) = &node.parent {
+            *counts.entry(parent_id).or_insert(0) += 1;
+        }
+    }
+    counts
+}
+
+fn is_projected_with_counts(node: &Node, child_counts: &HashMap<&NodeId, usize>) -> bool {
+    if !is_semantic_leaf(node) {
+        return false;
+    }
+    if matches!(node.kind, NodeKind::Group) {
+        return child_counts.get(&node.id).copied().unwrap_or(0) > 0;
+    }
+    true
+}
+
 /// Fast deterministic 64-bit FNV-1a fingerprint of the projected semantic tree.
 ///
 /// Unchanged when raw un-OCR'd ink strokes are drawn, moved, or erased, so clients
@@ -147,18 +170,12 @@ pub fn project_semantic_tree_with_runtime(
 /// or raw-ink-only boards.
 #[must_use]
 pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<Camera>) -> u64 {
-    let scene = EffectiveScene {
-        doc,
-        tool: None,
-        peers: None,
-        layout: None,
-    };
-    let (children_map, _) = collect_semantic_children(&scene, text);
+    let child_counts = collect_semantic_child_counts(doc);
     let mut h = Fnv1aHasher::new();
     let mut semantic_count = 0u64;
 
     for n in doc.nodes.values() {
-        if !is_projected_node(n, &children_map) {
+        if !is_projected_with_counts(n, &child_counts) {
             continue;
         }
         semantic_count += 1;
@@ -167,7 +184,7 @@ pub fn semantic_tree_hash(doc: &BoardDoc, text: &impl TextCrdt, camera: Option<C
         for v in [n.bounds.x, n.bounds.y, n.bounds.width, n.bounds.height] {
             h.write_f64(v);
         }
-        hash_node_kind(&mut h, text, n, &children_map);
+        hash_node_kind(&mut h, text, n, &child_counts);
     }
 
     if semantic_count == 0 {
@@ -187,23 +204,24 @@ fn hash_node_kind(
     h: &mut Fnv1aHasher,
     text: &impl TextCrdt,
     n: &Node,
-    children_map: &SemanticChildrenMap,
+    child_counts: &HashMap<&NodeId, usize>,
 ) {
     match &n.kind {
         NodeKind::Card {
             text_key, style, ..
         } => {
-            (1_u8, text.get_text(text_key)).hash(h);
+            let body = text.get_text_arc(text_key);
+            (1_u8, body.as_ref()).hash(h);
             h.write_f64(style.base_font_size);
         }
         NodeKind::Ink(stroke) => {
             (2_u8, stroke.ocr_text.as_deref().map(str::trim)).hash(h);
         }
         NodeKind::Group => {
-            (3_u8, children_map.get(&n.id).map_or(0, Vec::len)).hash(h);
+            (3_u8, child_counts.get(&n.id).copied().unwrap_or(0)).hash(h);
         }
         NodeKind::Section { title, .. } => {
-            (4_u8, title, children_map.get(&n.id).map_or(0, Vec::len)).hash(h);
+            (4_u8, title, child_counts.get(&n.id).copied().unwrap_or(0)).hash(h);
         }
         NodeKind::Connector {
             start, end, label, ..
@@ -302,15 +320,15 @@ fn describe_node(
             let layout = if let Some((rt, font_gen)) = scene.layout
                 && let Ok(mut guard) = rt.lock()
             {
-                (*guard.layout_card(&raw, n.bounds.width, style, font_gen)).clone()
+                guard.layout_card(&raw, n.bounds.width, style, font_gen)
             } else {
-                layout_card_styled_with_context(
+                Arc::new(layout_card_styled_with_context(
                     &raw,
                     n.bounds.width,
                     style,
                     None,
                     &RatexMathLayouter,
-                )
+                ))
             };
             let label = if layout.spoken_text.is_empty() {
                 "Empty card".to_owned()
@@ -323,8 +341,8 @@ fn describe_node(
                 source_id: None,
                 target_id: None,
                 heading_level: layout.heading_level,
-                spoken_math: layout.math_ml.as_ref().map(|_| layout.spoken_text),
-                math_ml: layout.math_ml,
+                spoken_math: layout.math_ml.as_ref().map(|_| layout.spoken_text.clone()),
+                math_ml: layout.math_ml.clone(),
                 markdown_source: Some(raw),
             }
         }
@@ -474,197 +492,5 @@ pub(crate) fn concise_state_preview(state_json: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use canvas_math::Oklch;
-    use canvas_schema::{BoardId, InkPointDelta, InkStroke};
-    use canvas_sync::PlainTextCrdt;
-
-    fn node_with_kind(id: &str, kind: NodeKind) -> Node {
-        Node {
-            id: NodeId(id.to_owned()),
-            parent: None,
-            bounds: Rect::new(0.0, 0.0, 200.0, 120.0),
-            rotation_rad: 0.0,
-            z_order: "a00001".to_owned(),
-            kind,
-            extra: BTreeMap::new(),
-        }
-    }
-
-    fn ink_node(id: &str, ocr_text: Option<&str>) -> Node {
-        node_with_kind(
-            id,
-            NodeKind::Ink(InkStroke {
-                origin: Vec2::ZERO,
-                created_at_ms: 1,
-                color: Oklch::new(0.2, 0.0, 0.0, 1.0),
-                base_width: 2.0,
-                points: vec![InkPointDelta {
-                    dx: 0.0,
-                    dy: 0.0,
-                    dt_ms: 0,
-                    pressure: 0.5,
-                    tilt_x: 0.0,
-                    tilt_y: 0.0,
-                }],
-                ocr_text: ocr_text.map(str::to_owned),
-                ocr_confidence: ocr_text.map(|_| 0.91),
-                ocr_lang: ocr_text.map(|_| "en".to_owned()),
-                ocr_updated_at_ms: ocr_text.map(|_| 10),
-            }),
-        )
-    }
-
-    #[test]
-    fn projects_ink_ocr_into_semantic_tree() {
-        let mut doc = BoardDoc::new(BoardId("sem-ink".to_owned()));
-        let text = PlainTextCrdt::default();
-        doc.nodes
-            .insert(NodeId("ink-raw".to_owned()), ink_node("ink-raw", None));
-        doc.nodes.insert(
-            NodeId("ink-blank".to_owned()),
-            ink_node("ink-blank", Some("   ")),
-        );
-        doc.nodes.insert(
-            NodeId("ink-ocr".to_owned()),
-            ink_node("ink-ocr", Some("  Q4 roadmap  ")),
-        );
-
-        let tree = project_semantic_tree(&doc, &text, None);
-        assert_eq!(tree.raw_ink_stroke_count, 2);
-        let labels: BTreeMap<String, String> = tree
-            .reading_order
-            .into_iter()
-            .map(|n| (n.id.0, n.label))
-            .collect();
-        assert!(!labels.contains_key("ink-raw"));
-        assert!(!labels.contains_key("ink-blank"));
-        assert_eq!(
-            labels.get("ink-ocr").map(String::as_str),
-            Some("Handwriting: Q4 roadmap")
-        );
-    }
-
-    #[test]
-    fn omits_raw_ink_only_groups_and_keeps_semantic_hash_stable_across_raw_ink() {
-        let mut doc = BoardDoc::new(BoardId("sem-hash".to_owned()));
-        let text = PlainTextCrdt::default();
-        let cam = Camera::default();
-
-        assert_eq!(semantic_tree_hash(&doc, &text, None), 0);
-        assert_eq!(semantic_tree_hash(&doc, &text, Some(cam)), 0);
-
-        // Adding raw ink strokes and a raw-ink-only group must NOT enter reading_order or change hash.
-        let mut grp = node_with_kind("grp-ink", NodeKind::Group);
-        grp.bounds = Rect::new(0.0, 0.0, 100.0, 100.0);
-        doc.nodes.insert(NodeId("grp-ink".to_owned()), grp);
-        let mut raw_child = ink_node("ink-1", None);
-        raw_child.parent = Some(NodeId("grp-ink".to_owned()));
-        doc.nodes.insert(NodeId("ink-1".to_owned()), raw_child);
-
-        let tree = project_semantic_tree(&doc, &text, None);
-        assert!(tree.reading_order.is_empty());
-        assert_eq!(tree.raw_ink_stroke_count, 1);
-        assert_eq!(semantic_tree_hash(&doc, &text, None), 0);
-
-        // Adding a semantic Section changes the hash; adding more raw ink does NOT.
-        doc.nodes.insert(
-            NodeId("sec-1".to_owned()),
-            node_with_kind(
-                "sec-1",
-                NodeKind::Section {
-                    title: "Architecture".to_owned(),
-                    fill: Oklch::new(0.2, 0.0, 0.0, 0.1),
-                },
-            ),
-        );
-        let h_before = semantic_tree_hash(&doc, &text, None);
-        assert_ne!(h_before, 0);
-
-        doc.nodes
-            .insert(NodeId("ink-2".to_owned()), ink_node("ink-2", None));
-        assert_eq!(semantic_tree_hash(&doc, &text, None), h_before);
-
-        // Writing OCR text onto ink-2 DOES change the semantic hash and adds it to reading_order.
-        doc.nodes.insert(
-            NodeId("ink-2".to_owned()),
-            ink_node("ink-2", Some("Recognized note")),
-        );
-        let h_after = semantic_tree_hash(&doc, &text, None);
-        assert_ne!(h_after, h_before);
-        let tree_after = project_semantic_tree(&doc, &text, None);
-        assert_eq!(tree_after.reading_order.len(), 2);
-        assert_eq!(tree_after.raw_ink_stroke_count, 1);
-    }
-
-    #[test]
-    fn projects_widget_metadata_and_errors_into_semantic_tree() {
-        let mut doc = BoardDoc::new(BoardId("sem-w".to_owned()));
-        let text = PlainTextCrdt::default();
-        doc.nodes.insert(
-            NodeId("w-ok".to_owned()),
-            node_with_kind(
-                "w-ok",
-                NodeKind::Widget {
-                    bundle_id: "ai.poll".to_owned(),
-                    state_json: r#"{"votes":4}"#.to_owned(),
-                    title: Some("Team Poll".to_owned()),
-                    html: None,
-                    snapshot_data_url: None,
-                    summary: Some("4 votes cast".to_owned()),
-                    error_message: None,
-                },
-            ),
-        );
-        doc.nodes.insert(
-            NodeId("w-err".to_owned()),
-            node_with_kind(
-                "w-err",
-                NodeKind::Widget {
-                    bundle_id: "ai.chart".to_owned(),
-                    state_json: "{}".to_owned(),
-                    title: Some("Chart".to_owned()),
-                    html: None,
-                    snapshot_data_url: None,
-                    summary: Some("stale".to_owned()),
-                    error_message: Some("Timed out".to_owned()),
-                },
-            ),
-        );
-        doc.nodes.insert(
-            NodeId("w-state".to_owned()),
-            node_with_kind(
-                "w-state",
-                NodeKind::Widget {
-                    bundle_id: "ai.timer".to_owned(),
-                    state_json: r#"{"minutes":25}"#.to_owned(),
-                    title: None,
-                    html: None,
-                    snapshot_data_url: None,
-                    summary: None,
-                    error_message: None,
-                },
-            ),
-        );
-
-        let tree = project_semantic_tree(&doc, &text, None);
-        let labels: BTreeMap<String, String> = tree
-            .reading_order
-            .into_iter()
-            .map(|n| (n.id.0, n.label))
-            .collect();
-        assert_eq!(
-            labels.get("w-ok").map(String::as_str),
-            Some("Team Poll: 4 votes cast")
-        );
-        assert_eq!(
-            labels.get("w-err").map(String::as_str),
-            Some("Chart (Error: Timed out)")
-        );
-        assert_eq!(
-            labels.get("w-state").map(String::as_str),
-            Some("Widget ai.timer: minutes=25")
-        );
-    }
-}
+#[path = "semantic_tests.rs"]
+mod tests;

@@ -187,15 +187,25 @@ fn apply_multi_resize(
     } else {
         1.0
     };
-    let orig_doc = doc.clone();
-    for (id, orig) in &res.originals {
+    let orig_effs: Vec<(&NodeId, &Node, Rect)> = res
+        .originals
+        .iter()
+        .map(|(id, orig)| {
+            let eff = if matches!(orig.kind, NodeKind::Group) {
+                orig.bounds
+            } else {
+                effective_node_bounds_with_layout(doc, text, orig, layout)
+            };
+            (id, orig, eff)
+        })
+        .collect();
+    for (id, orig, orig_eff) in orig_effs {
         if matches!(orig.kind, NodeKind::Group) {
             let mut next = orig.clone();
             next.bounds = next_group;
             doc.nodes.insert(id.clone(), next);
             continue;
         }
-        let orig_eff = effective_node_bounds_with_layout(&orig_doc, text, orig, layout);
         let mut b = Rect::new(
             next_group.x + (orig_eff.x - res.initial_box.x) * sx,
             next_group.y + (orig_eff.y - res.initial_box.y) * sy,

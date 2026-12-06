@@ -56,6 +56,7 @@ export class MultiTouchTracker {
   }
 
   pointerDown(id: number, x: number, y: number): TouchDownOutcome {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return "ignore";
     this.pointers.set(id, { x, y });
     if (this.pointers.size === 1) {
       return this.latched ? "ignore" : "single";
@@ -69,6 +70,7 @@ export class MultiTouchTracker {
   }
 
   pointerMove(id: number, x: number, y: number): TouchMoveOutcome {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { kind: "ignore" };
     if (!this.pointers.has(id)) return { kind: "ignore" };
     this.pointers.set(id, { x, y });
     if (!this.latched) return { kind: "single" };
@@ -126,6 +128,9 @@ export class MultiTouchTracker {
     const { cx, cy, dist } = pairMetrics(a, b);
     const dx = cx - this.prevCx;
     const dy = cy - this.prevCy;
+    if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(dx) || !Number.isFinite(dy)) {
+      return null;
+    }
     const scale = this.prevDist >= MIN_PINCH_DIST && dist >= MIN_PINCH_DIST ? clampScale(dist / this.prevDist) : 1;
     this.prevCx = cx;
     this.prevCy = cy;

@@ -1,11 +1,13 @@
 /** Per-widget scheduling tier when the host canvas is not globally yielded. */
 export type DrawableActivityTier = "active" | "background" | "paused";
 
+type TimerId = ReturnType<typeof setTimeout>;
+
 export interface LiveDrawableSchedulerClock {
   requestFrame?: ((cb: () => void) => number) | undefined;
   cancelFrame?: ((id: number) => void) | undefined;
-  setTimer?: ((cb: () => void, ms: number) => ReturnType<typeof setTimeout>) | undefined;
-  clearTimer?: ((id: ReturnType<typeof setTimeout>) => void) | undefined;
+  setTimer?: ((cb: () => void, ms: number) => TimerId) | undefined;
+  clearTimer?: ((id: TimerId) => void) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -14,7 +16,7 @@ export interface LiveDrawableSchedulerOptions {
   backgroundIntervalMs?: number | undefined;
   /** Minimum delay between staggered background wake slots in milliseconds (default: 50ms). */
   minStaggerMs?: number | undefined;
-  /** Grace period after first upload before a newly mounted widget enters background pacing (default: 600ms). */
+  /** Grace period after first upload before a newly mounted widget enters background pacing (default: 1200ms). */
   bootGraceMs?: number | undefined;
   /** Safety timeout to re-suspend a pulsing background widget if no paint fires (default: 500ms). */
   pulseTimeoutMs?: number | undefined;
@@ -40,30 +42,36 @@ const ANIMATED_MIN_PAINTS = 3;
  */
 const WAKE_RAF_COUNT = 2;
 
+type DrawableLifecycle =
+  | { kind: "visible" }
+  | { kind: "suspended" }
+  | { kind: "waking"; remainingRafs: number; rafId: number | null; asPulse: boolean; pulseTimerId: TimerId | null }
+  | { kind: "pulsing"; pulseTimerId: TimerId | null };
+
+type BootPhase = { kind: "unbooted" } | { kind: "grace"; timerId: TimerId } | { kind: "booted" };
+
+type YieldPhase =
+  { kind: "active" } | { kind: "yielded" } | { kind: "unyielding"; timerId: TimerId } | { kind: "disposed" };
+
 interface ScheduledDrawable {
   readonly nodeId: string;
   readonly element: HTMLElement;
   tier: DrawableActivityTier;
   hasTexture: boolean;
-  booted: boolean;
+  boot: BootPhase;
   animated: boolean;
   paintWindowStartMs: number;
   paintWindowCount: number;
   lastPaintMs: number;
-  suspended: boolean;
-  awaitingWakeFrame: boolean;
-  pulsing: boolean;
+  lifecycle: DrawableLifecycle;
   needsRefresh: boolean;
-  wakeRafId: number | null;
-  bootTimerId: ReturnType<typeof setTimeout> | null;
-  pulseTimerId: ReturnType<typeof setTimeout> | null;
 }
 
 interface ResolvedClock {
   requestFrame: (cb: () => void) => number;
   cancelFrame: (id: number) => void;
-  setTimer: (cb: () => void, ms: number) => ReturnType<typeof setTimeout>;
-  clearTimer: (id: ReturnType<typeof setTimeout>) => void;
+  setTimer: (cb: () => void, ms: number) => TimerId;
+  clearTimer: (id: TimerId) => void;
   now: () => number;
 }
 
@@ -86,12 +94,22 @@ function resolveClock(clock?: LiveDrawableSchedulerClock): ResolvedClock {
   };
 }
 
+function isEntryPulsing(lifecycle: DrawableLifecycle): boolean {
+  return lifecycle.kind === "pulsing" || (lifecycle.kind === "waking" && lifecycle.asPulse);
+}
+
 function shouldSuspendInBackground(entry: ScheduledDrawable): boolean {
-  return entry.animated && entry.tier === "background" && entry.booted && entry.hasTexture && !entry.pulsing;
+  return (
+    entry.animated &&
+    entry.tier === "background" &&
+    entry.boot.kind === "booted" &&
+    entry.hasTexture &&
+    !isEntryPulsing(entry.lifecycle)
+  );
 }
 
 function shouldSuspendOnYield(entry: ScheduledDrawable): boolean {
-  return entry.hasTexture && (entry.animated || !entry.booted);
+  return entry.hasTexture && (entry.animated || entry.boot.kind !== "booted");
 }
 
 function setElementHidden(element: HTMLElement, hidden: boolean): void {
@@ -110,8 +128,8 @@ function setElementHidden(element: HTMLElement, hidden: boolean): void {
  * - `yielded` (pan/zoom, ink drawing, pointer drag, or inactive tab): every live drawable is suspended via
  *   `content-visibility: hidden` (0 Blink `BeginFrame`, 0 WebGL2/WebGPU ticks, 0 texture uploads).
  *
- * Protects latched GPU textures from blank frames by blocking uploads while suspended and holding 1 rAF on wake so
- * WebGPU and WebGL2 swapchains redraw before `drawElementImageToTexture` captures them.
+ * Protects latched GPU textures from blank frames by blocking uploads while suspended/waking and holding 2 host rAFs
+ * on wake so WebGPU and WebGL2 swapchains redraw before `drawElementImageToTexture` captures them.
  */
 export class LiveDrawableScheduler {
   private readonly entries = new Map<string, ScheduledDrawable>();
@@ -122,10 +140,8 @@ export class LiveDrawableScheduler {
   private readonly unyieldDebounceMs: number;
   private readonly onRequestPaint: (nodeId: string) => void;
   private readonly clock: ResolvedClock;
-  private yielded = false;
-  private unyieldTimerId: ReturnType<typeof setTimeout> | null = null;
-  private disposed = false;
-  private paceTimerId: ReturnType<typeof setTimeout> | null = null;
+  private yieldPhase: YieldPhase = { kind: "active" };
+  private paceTimerId: TimerId | null = null;
   private paceCount = 0;
   private paceCursor = 0;
 
@@ -140,7 +156,7 @@ export class LiveDrawableScheduler {
   }
 
   register(nodeId: string, element: HTMLElement, tier: DrawableActivityTier = "background"): void {
-    if (this.disposed) return;
+    if (this.yieldPhase.kind === "disposed") return;
     const prev = this.entries.get(nodeId);
     if (prev) {
       if (prev.element === element) {
@@ -149,67 +165,159 @@ export class LiveDrawableScheduler {
       }
       this.unregister(nodeId, prev.element);
     }
-    const entry: ScheduledDrawable = {
+    this.entries.set(nodeId, {
       nodeId,
       element,
       tier,
       hasTexture: false,
-      booted: false,
+      boot: { kind: "unbooted" },
       animated: false,
       paintWindowStartMs: Number.NEGATIVE_INFINITY,
       paintWindowCount: 0,
       lastPaintMs: Number.NEGATIVE_INFINITY,
-      suspended: false,
-      awaitingWakeFrame: false,
-      pulsing: false,
+      lifecycle: { kind: "visible" },
       needsRefresh: false,
-      wakeRafId: null,
-      bootTimerId: null,
-      pulseTimerId: null,
-    };
-    this.entries.set(nodeId, entry);
+    });
     setElementHidden(element, false);
   }
 
   unregister(nodeId: string, element: HTMLElement): void {
     const entry = this.entries.get(nodeId);
     if (!entry || entry.element !== element) return;
-    this.clearEntryTimers(entry);
-    setElementHidden(entry.element, false);
+    this.clearBootTimer(entry);
+    this.transitionEntry(entry, { kind: "visible" });
     this.entries.delete(nodeId);
     this.reconcilePacing();
   }
 
   canUpload(nodeId: string): boolean {
-    if (this.yielded) return false;
+    if (this.yieldPhase.kind !== "active") return false;
     const entry = this.entries.get(nodeId);
-    return !entry || (!entry.suspended && !entry.awaitingWakeFrame);
+    return !entry || entry.lifecycle.kind === "visible" || entry.lifecycle.kind === "pulsing";
   }
 
   isBackgroundBooted(nodeId: string): boolean {
     const entry = this.entries.get(nodeId);
-    return Boolean(entry && entry.booted && entry.tier === "background");
+    return entry?.boot.kind === "booted" && entry.tier === "background";
   }
 
   setTier(nodeId: string, tier: DrawableActivityTier): void {
     const entry = this.entries.get(nodeId);
-    if (this.disposed || !entry || entry.tier === tier) return;
+    if (this.yieldPhase.kind === "disposed" || !entry || entry.tier === tier) return;
     entry.tier = tier;
     if (tier === "paused") {
-      if (entry.hasTexture) this.suspendEntry(entry);
+      if (entry.hasTexture) this.transitionEntry(entry, { kind: "suspended" });
       this.reconcilePacing();
       return;
     }
-    if (this.yielded) return;
+    if (this.yieldPhase.kind !== "active") return;
     if (tier === "active") this.promoteEntryActive(entry);
     else this.demoteEntryBackground(entry);
     this.reconcilePacing();
   }
 
+  setYielded(yielded: boolean): void {
+    if (this.yieldPhase.kind === "disposed") return;
+    if (yielded) {
+      this.enterYielded();
+      return;
+    }
+    if (this.yieldPhase.kind !== "yielded") return;
+    if (this.unyieldDebounceMs === 0) {
+      this.finishUnyield();
+      return;
+    }
+    let timerId: TimerId | null = null;
+    timerId = this.clock.setTimer(() => {
+      if (this.yieldPhase.kind !== "unyielding" || this.yieldPhase.timerId !== timerId) return;
+      this.finishUnyield();
+    }, this.unyieldDebounceMs);
+    this.transitionYield({ kind: "unyielding", timerId });
+  }
+
+  noteUploaded(nodeId: string): void {
+    const entry = this.entries.get(nodeId);
+    if (this.yieldPhase.kind === "disposed" || !entry) return;
+    entry.hasTexture = true;
+    entry.needsRefresh = false;
+    if (entry.boot.kind === "unbooted") this.armBootGrace(entry);
+    if (entry.tier === "paused") {
+      this.transitionEntry(entry, { kind: "suspended" });
+      return;
+    }
+    if (this.yieldPhase.kind !== "active") {
+      if (shouldSuspendOnYield(entry)) this.transitionEntry(entry, { kind: "suspended" });
+      return;
+    }
+    if (isEntryPulsing(entry.lifecycle)) {
+      this.transitionEntry(entry, { kind: "visible" });
+      if (shouldSuspendInBackground(entry)) this.transitionEntry(entry, { kind: "suspended" });
+      return;
+    }
+    this.recordVisiblePaint(entry);
+    if (shouldSuspendInBackground(entry)) {
+      this.transitionEntry(entry, { kind: "suspended" });
+      this.reconcilePacing();
+    }
+  }
+
+  noteNeedsRefresh(nodeId: string, urgent: boolean): void {
+    const entry = this.entries.get(nodeId);
+    if (this.yieldPhase.kind === "disposed" || !entry) return;
+    entry.needsRefresh = true;
+    if (
+      urgent &&
+      this.yieldPhase.kind === "active" &&
+      entry.lifecycle.kind === "suspended" &&
+      entry.tier === "background"
+    ) {
+      this.wakeEntry(entry, true);
+    }
+  }
+
+  dispose(): void {
+    if (!this.transitionYield({ kind: "disposed" })) return;
+    for (const entry of this.entries.values()) {
+      this.clearBootTimer(entry);
+      this.transitionEntry(entry, { kind: "visible" });
+    }
+    this.entries.clear();
+  }
+
+  private transitionYield(next: YieldPhase): boolean {
+    if (this.yieldPhase.kind === "disposed") {
+      if (next.kind === "unyielding") this.clock.clearTimer(next.timerId);
+      return false;
+    }
+    const prev = this.yieldPhase;
+    this.yieldPhase = next;
+    if (prev.kind === "unyielding") this.clock.clearTimer(prev.timerId);
+    if (next.kind === "yielded" || next.kind === "disposed") this.stopPacing();
+    return true;
+  }
+
+  private transitionEntry(entry: ScheduledDrawable, next: DrawableLifecycle, preservePulseTimer = false): void {
+    const prev = entry.lifecycle;
+    if (prev.kind === "waking") {
+      if (prev.rafId !== null) this.clock.cancelFrame(prev.rafId);
+      if (!preservePulseTimer && prev.pulseTimerId !== null) this.clock.clearTimer(prev.pulseTimerId);
+    } else if (prev.kind === "pulsing") {
+      if (!preservePulseTimer && prev.pulseTimerId !== null) this.clock.clearTimer(prev.pulseTimerId);
+    }
+    entry.lifecycle = next;
+    setElementHidden(entry.element, next.kind === "suspended");
+  }
+
   private promoteEntryActive(entry: ScheduledDrawable): void {
-    this.clearPulseTimer(entry);
-    entry.pulsing = false;
-    if (entry.suspended) this.wakeEntry(entry, false);
+    if (entry.lifecycle.kind === "suspended") {
+      this.wakeEntry(entry, false);
+    } else if (entry.lifecycle.kind === "waking") {
+      if (entry.lifecycle.pulseTimerId !== null) this.clock.clearTimer(entry.lifecycle.pulseTimerId);
+      entry.lifecycle.asPulse = false;
+      entry.lifecycle.pulseTimerId = null;
+    } else if (entry.lifecycle.kind === "pulsing") {
+      this.transitionEntry(entry, { kind: "visible" });
+    }
   }
 
   private demoteEntryBackground(entry: ScheduledDrawable): void {
@@ -217,56 +325,31 @@ export class LiveDrawableScheduler {
       entry.animated = false;
       entry.paintWindowCount = 0;
     }
-    if (shouldSuspendInBackground(entry)) this.suspendEntry(entry);
-    else if (entry.suspended) this.wakeEntry(entry, false);
-  }
-
-  setYielded(yielded: boolean): void {
-    if (this.disposed) return;
-    if (yielded) {
-      this.enterYielded();
-      return;
-    }
-    if (!this.yielded || this.unyieldTimerId !== null) return;
-    if (this.unyieldDebounceMs === 0) {
-      this.finishUnyield();
-      return;
-    }
-    this.unyieldTimerId = this.clock.setTimer(() => {
-      this.unyieldTimerId = null;
-      this.finishUnyield();
-    }, this.unyieldDebounceMs);
+    if (shouldSuspendInBackground(entry)) this.transitionEntry(entry, { kind: "suspended" });
+    else if (entry.lifecycle.kind === "suspended") this.wakeEntry(entry, false);
   }
 
   private enterYielded(): void {
-    this.clearUnyieldTimer();
-    if (this.yielded) return;
-    this.yielded = true;
-    this.stopPacing();
+    const alreadyYielded = this.yieldPhase.kind === "yielded" || this.yieldPhase.kind === "unyielding";
+    if (!this.transitionYield({ kind: "yielded" }) || alreadyYielded) return;
     for (const entry of this.entries.values()) {
-      if (shouldSuspendOnYield(entry)) this.suspendEntry(entry);
+      if (shouldSuspendOnYield(entry)) this.transitionEntry(entry, { kind: "suspended" });
     }
   }
 
   private finishUnyield(): void {
-    if (this.disposed || !this.yielded) return;
-    this.yielded = false;
+    if (this.yieldPhase.kind !== "yielded" && this.yieldPhase.kind !== "unyielding") return;
+    this.yieldPhase = { kind: "active" };
     for (const entry of this.entries.values()) this.resumeAfterYield(entry);
     this.reconcilePacing();
   }
 
   private resumeAfterYield(entry: ScheduledDrawable): void {
-    if (!entry.suspended || entry.tier === "paused") return;
+    if (entry.lifecycle.kind !== "suspended" || entry.tier === "paused") return;
     // Wake active, unbooted, or static entries immediately; animated background entries resume staggered 1-by-1.
-    if (entry.tier === "active" || !entry.booted || !entry.hasTexture || !entry.animated) {
+    if (entry.tier === "active" || entry.boot.kind !== "booted" || !entry.hasTexture || !entry.animated) {
       this.wakeEntry(entry, false);
     }
-  }
-
-  private clearUnyieldTimer(): void {
-    if (this.unyieldTimerId === null) return;
-    this.clock.clearTimer(this.unyieldTimerId);
-    this.unyieldTimerId = null;
   }
 
   private recordVisiblePaint(entry: ScheduledDrawable): void {
@@ -281,113 +364,77 @@ export class LiveDrawableScheduler {
     if (entry.paintWindowCount >= ANIMATED_MIN_PAINTS) entry.animated = true;
   }
 
-  noteUploaded(nodeId: string): void {
-    const entry = this.entries.get(nodeId);
-    if (this.disposed || !entry) return;
-    entry.hasTexture = true;
-    entry.needsRefresh = false;
-    if (!entry.booted && entry.bootTimerId === null) this.armBootGrace(entry);
-    if (entry.tier === "paused") {
-      this.suspendEntry(entry);
-      return;
-    }
-    if (this.yielded) {
-      if (shouldSuspendOnYield(entry)) this.suspendEntry(entry);
-      return;
-    }
-    if (entry.pulsing) {
-      this.finishPulseUpload(entry);
-      return;
-    }
-    this.recordVisiblePaint(entry);
-    if (shouldSuspendInBackground(entry)) {
-      this.suspendEntry(entry);
-      this.reconcilePacing();
-    }
-  }
-
-  private finishPulseUpload(entry: ScheduledDrawable): void {
-    this.clearPulseTimer(entry);
-    entry.pulsing = false;
-    if (shouldSuspendInBackground(entry)) this.suspendEntry(entry);
-  }
-
-  noteNeedsRefresh(nodeId: string, urgent: boolean): void {
-    const entry = this.entries.get(nodeId);
-    if (this.disposed || !entry) return;
-    entry.needsRefresh = true;
-    if (urgent && !this.yielded && entry.suspended && entry.tier === "background" && !entry.pulsing) {
-      this.wakeEntry(entry, true);
-    }
-  }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.clearUnyieldTimer();
-    this.stopPacing();
-    for (const entry of this.entries.values()) {
-      this.clearEntryTimers(entry);
-      setElementHidden(entry.element, false);
-    }
-    this.entries.clear();
-  }
-
   private armBootGrace(entry: ScheduledDrawable): void {
     const finishBoot = (): void => {
-      entry.bootTimerId = null;
-      if (this.disposed || this.entries.get(entry.nodeId) !== entry) return;
-      entry.booted = true;
-      if (!this.yielded && shouldSuspendInBackground(entry)) this.suspendEntry(entry);
+      entry.boot = { kind: "booted" };
+      if (this.yieldPhase.kind === "disposed" || this.entries.get(entry.nodeId) !== entry) return;
+      if (this.yieldPhase.kind === "active" && shouldSuspendInBackground(entry)) {
+        this.transitionEntry(entry, { kind: "suspended" });
+      }
       this.reconcilePacing();
     };
-    if (this.bootGraceMs === 0) finishBoot();
-    else entry.bootTimerId = this.clock.setTimer(finishBoot, this.bootGraceMs);
+    if (this.bootGraceMs === 0) {
+      finishBoot();
+      return;
+    }
+    const timerId = this.clock.setTimer(finishBoot, this.bootGraceMs);
+    entry.boot = { kind: "grace", timerId };
   }
 
-  private suspendEntry(entry: ScheduledDrawable): void {
-    this.clearWakeRaf(entry);
-    this.clearPulseTimer(entry);
-    entry.pulsing = false;
-    entry.awaitingWakeFrame = false;
-    entry.suspended = true;
-    setElementHidden(entry.element, true);
+  private clearBootTimer(entry: ScheduledDrawable): void {
+    if (entry.boot.kind !== "grace") return;
+    this.clock.clearTimer(entry.boot.timerId);
+    entry.boot = { kind: "unbooted" };
+  }
+
+  private armPulseTimeout(entry: ScheduledDrawable): TimerId {
+    let timerId: TimerId | null = null;
+    timerId = this.clock.setTimer(() => {
+      if (this.yieldPhase.kind !== "active" || this.entries.get(entry.nodeId) !== entry) return;
+      const lc = entry.lifecycle;
+      const matches =
+        (lc.kind === "pulsing" && lc.pulseTimerId === timerId) ||
+        (lc.kind === "waking" && lc.asPulse && lc.pulseTimerId === timerId);
+      if (!matches) return;
+      lc.pulseTimerId = null;
+      const next: DrawableLifecycle =
+        entry.tier === "background" && entry.boot.kind === "booted" ? { kind: "suspended" } : { kind: "visible" };
+      this.transitionEntry(entry, next);
+    }, this.pulseTimeoutMs);
+    return timerId;
   }
 
   private wakeEntry(entry: ScheduledDrawable, asPulse: boolean): void {
-    this.clearWakeRaf(entry);
-    this.clearPulseTimer(entry);
-    entry.suspended = false;
-    entry.pulsing = asPulse;
-    setElementHidden(entry.element, false);
-
+    const pulseTimerId = asPulse ? this.armPulseTimeout(entry) : null;
     if (!entry.hasTexture) {
-      entry.awaitingWakeFrame = false;
+      this.transitionEntry(entry, asPulse ? { kind: "pulsing", pulseTimerId } : { kind: "visible" });
       this.onRequestPaint(entry.nodeId);
-    } else {
-      entry.awaitingWakeFrame = true;
-      this.scheduleWakeFrames(entry, WAKE_RAF_COUNT);
+      return;
     }
-
-    if (asPulse) {
-      entry.pulseTimerId = this.clock.setTimer(() => {
-        entry.pulseTimerId = null;
-        if (this.disposed || this.yielded || !entry.pulsing) return;
-        entry.pulsing = false;
-        if (entry.tier === "background" && entry.booted) this.suspendEntry(entry);
-      }, this.pulseTimeoutMs);
-    }
+    const waking: Extract<DrawableLifecycle, { kind: "waking" }> = {
+      kind: "waking",
+      remainingRafs: WAKE_RAF_COUNT,
+      rafId: null,
+      asPulse,
+      pulseTimerId,
+    };
+    this.transitionEntry(entry, waking);
+    this.scheduleWakeFrame(entry, waking);
   }
 
-  private scheduleWakeFrames(entry: ScheduledDrawable, remaining: number): void {
-    entry.wakeRafId = this.clock.requestFrame(() => {
-      entry.wakeRafId = null;
-      if (this.disposed || this.yielded || entry.suspended) return;
-      if (remaining > 1) {
-        this.scheduleWakeFrames(entry, remaining - 1);
+  private scheduleWakeFrame(entry: ScheduledDrawable, waking: Extract<DrawableLifecycle, { kind: "waking" }>): void {
+    waking.rafId = this.clock.requestFrame(() => {
+      waking.rafId = null;
+      if (this.yieldPhase.kind !== "active" || entry.lifecycle !== waking) return;
+      if (waking.remainingRafs > 1) {
+        waking.remainingRafs -= 1;
+        this.scheduleWakeFrame(entry, waking);
         return;
       }
-      entry.awaitingWakeFrame = false;
+      const next: DrawableLifecycle = waking.asPulse
+        ? { kind: "pulsing", pulseTimerId: waking.pulseTimerId }
+        : { kind: "visible" };
+      this.transitionEntry(entry, next, waking.asPulse);
       this.onRequestPaint(entry.nodeId);
     });
   }
@@ -395,13 +442,15 @@ export class LiveDrawableScheduler {
   private collectPacedBackgroundEntries(): ScheduledDrawable[] {
     const out: ScheduledDrawable[] = [];
     for (const entry of this.entries.values()) {
-      if (entry.animated && entry.tier === "background" && entry.booted && entry.hasTexture) out.push(entry);
+      if (entry.animated && entry.tier === "background" && entry.boot.kind === "booted" && entry.hasTexture) {
+        out.push(entry);
+      }
     }
     return out;
   }
 
   private reconcilePacing(): void {
-    if (this.disposed || this.yielded) {
+    if (this.yieldPhase.kind !== "active") {
       this.stopPacing();
       return;
     }
@@ -430,7 +479,7 @@ export class LiveDrawableScheduler {
     for (let i = 0; i < bg.length; i++) {
       const idx = (this.paceCursor + i) % bg.length;
       const candidate = bg[idx];
-      if (!candidate?.suspended || candidate.pulsing) continue;
+      if (candidate?.lifecycle.kind !== "suspended") continue;
       if (candidate.needsRefresh) {
         this.paceCursor = (idx + 1) % bg.length;
         return candidate;
@@ -443,7 +492,7 @@ export class LiveDrawableScheduler {
   }
 
   private runPaceSlot(): void {
-    if (this.disposed || this.yielded) return;
+    if (this.yieldPhase.kind !== "active") return;
     const bg = this.collectPacedBackgroundEntries();
     if (bg.length === 0) return;
     const target = this.pickNextPaceCandidate(bg);
@@ -456,26 +505,5 @@ export class LiveDrawableScheduler {
     if (this.paceTimerId === null) return;
     this.clock.clearTimer(this.paceTimerId);
     this.paceTimerId = null;
-  }
-
-  private clearWakeRaf(entry: ScheduledDrawable): void {
-    if (entry.wakeRafId === null) return;
-    this.clock.cancelFrame(entry.wakeRafId);
-    entry.wakeRafId = null;
-  }
-
-  private clearPulseTimer(entry: ScheduledDrawable): void {
-    if (entry.pulseTimerId === null) return;
-    this.clock.clearTimer(entry.pulseTimerId);
-    entry.pulseTimerId = null;
-  }
-
-  private clearEntryTimers(entry: ScheduledDrawable): void {
-    this.clearWakeRaf(entry);
-    this.clearPulseTimer(entry);
-    if (entry.bootTimerId !== null) {
-      this.clock.clearTimer(entry.bootTimerId);
-      entry.bootTimerId = null;
-    }
   }
 }

@@ -219,6 +219,10 @@
     "status": "draft",
     "template": "Agent updated board ({count})"
   },
+  "agent.turn_dismiss_label": {
+    "status": "draft",
+    "template": "Dismiss agent update banner"
+  },
   "agent.turn_undo_button": {
     "status": "draft",
     "template": "Undo"
@@ -315,6 +319,10 @@
     "status": "draft",
     "template": "Dismiss notice"
   },
+  "boards.edit": {
+    "status": "draft",
+    "template": "Edit board"
+  },
   "boards.empty": {
     "status": "draft",
     "template": "No boards match"
@@ -322,6 +330,10 @@
   "boards.filter_placeholder": {
     "status": "draft",
     "template": "Filter boards or tags..."
+  },
+  "boards.folder_select_label": {
+    "status": "draft",
+    "template": "Folder"
   },
   "boards.move_to_folder": {
     "status": "draft",
@@ -350,6 +362,10 @@
   "boards.switcher_button": {
     "status": "draft",
     "template": "Boards"
+  },
+  "boards.switcher_dialog_label": {
+    "status": "draft",
+    "template": "Board Switcher"
   },
   "boards.switcher_subtitle": {
     "status": "draft",
@@ -851,6 +867,210 @@
     "status": "draft",
     "template": "Reload"
   },
+  "browser.timeline.add_tab": {
+    "status": "draft",
+    "template": "Tab"
+  },
+  "browser.timeline.assign_tasks": {
+    "status": "draft",
+    "template": "Assign tasks"
+  },
+  "browser.timeline.assign_tasks_hint": {
+    "status": "draft",
+    "template": "Link this tab to one or more tasks"
+  },
+  "browser.timeline.clear_all": {
+    "status": "draft",
+    "template": "Clear timeline"
+  },
+  "browser.timeline.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.timeline.close_outliner_pane": {
+    "status": "draft",
+    "template": "Close outliner pane"
+  },
+  "browser.timeline.close_tab_everywhere": {
+    "status": "draft",
+    "template": "Close tab everywhere"
+  },
+  "browser.timeline.closed_badge": {
+    "status": "draft",
+    "template": "closed"
+  },
+  "browser.timeline.closed_count": {
+    "status": "draft",
+    "template": "{count} closed"
+  },
+  "browser.timeline.collapse": {
+    "status": "draft",
+    "template": "Collapse session"
+  },
+  "browser.timeline.create_outliner": {
+    "status": "draft",
+    "template": "New thread “{name}”"
+  },
+  "browser.timeline.create_task_notes": {
+    "status": "draft",
+    "template": "Create notes"
+  },
+  "browser.timeline.current_badge": {
+    "status": "draft",
+    "template": "current"
+  },
+  "browser.timeline.dismiss_closed": {
+    "status": "draft",
+    "template": "Dismiss closed tab"
+  },
+  "browser.timeline.empty_stream": {
+    "status": "draft",
+    "template": "Start a task above or load a sample day."
+  },
+  "browser.timeline.empty_task": {
+    "status": "draft",
+    "template": "No tabs or threads linked yet."
+  },
+  "browser.timeline.expand": {
+    "status": "draft",
+    "template": "Expand session"
+  },
+  "browser.timeline.idle_gap": {
+    "status": "draft",
+    "template": "{duration} gap"
+  },
+  "browser.timeline.kind_agents": {
+    "status": "draft",
+    "template": "Agents"
+  },
+  "browser.timeline.kind_outliner": {
+    "status": "draft",
+    "template": "Outliner"
+  },
+  "browser.timeline.kind_tabs": {
+    "status": "draft",
+    "template": "Tabs"
+  },
+  "browser.timeline.link_items": {
+    "status": "draft",
+    "template": "Link"
+  },
+  "browser.timeline.link_node_hint": {
+    "status": "draft",
+    "template": "link node"
+  },
+  "browser.timeline.mode_all": {
+    "status": "draft",
+    "template": "All"
+  },
+  "browser.timeline.mode_timeline": {
+    "status": "draft",
+    "template": "Timeline"
+  },
+  "browser.timeline.mru_cancel": {
+    "status": "draft",
+    "template": "cancel"
+  },
+  "browser.timeline.mru_cycle": {
+    "status": "draft",
+    "template": "cycle"
+  },
+  "browser.timeline.mru_tasks_release": {
+    "status": "draft",
+    "template": "Release Option to switch"
+  },
+  "browser.timeline.mru_tasks_title": {
+    "status": "draft",
+    "template": "Tasks"
+  },
+  "browser.timeline.mru_workspace_empty": {
+    "status": "draft",
+    "template": "No tabs or threads in this workspace yet."
+  },
+  "browser.timeline.mru_workspace_release": {
+    "status": "draft",
+    "template": "Release Ctrl to switch"
+  },
+  "browser.timeline.mru_workspace_title": {
+    "status": "draft",
+    "template": "Workspace"
+  },
+  "browser.timeline.new_task_placeholder": {
+    "status": "draft",
+    "template": "Start a task..."
+  },
+  "browser.timeline.no_task_notes": {
+    "status": "draft",
+    "template": "No notes thread linked yet."
+  },
+  "browser.timeline.no_tasks_yet": {
+    "status": "draft",
+    "template": "Create a task first."
+  },
+  "browser.timeline.now_badge": {
+    "status": "draft",
+    "template": "NOW"
+  },
+  "browser.timeline.open_tab_in_task": {
+    "status": "draft",
+    "template": "Open new tab in task"
+  },
+  "browser.timeline.outliner_pane": {
+    "status": "draft",
+    "template": "Outliner"
+  },
+  "browser.timeline.pause_task": {
+    "status": "draft",
+    "template": "Pause"
+  },
+  "browser.timeline.picker_empty_agents": {
+    "status": "draft",
+    "template": "No matching agent threads."
+  },
+  "browser.timeline.picker_empty_outliner": {
+    "status": "draft",
+    "template": "No matching outliner threads."
+  },
+  "browser.timeline.picker_empty_tabs": {
+    "status": "draft",
+    "template": "No matching open tabs."
+  },
+  "browser.timeline.picker_search": {
+    "status": "draft",
+    "template": "Search or create..."
+  },
+  "browser.timeline.resize_outliner": {
+    "status": "draft",
+    "template": "Resize outliner pane"
+  },
+  "browser.timeline.resume_task": {
+    "status": "draft",
+    "template": "Resume"
+  },
+  "browser.timeline.seed_sample": {
+    "status": "draft",
+    "template": "Seed sample day"
+  },
+  "browser.timeline.start_task": {
+    "status": "draft",
+    "template": "Start task"
+  },
+  "browser.timeline.toggle_outliner_pane": {
+    "status": "draft",
+    "template": "Toggle outliner side pane"
+  },
+  "browser.timeline.unassigned": {
+    "status": "draft",
+    "template": "Unassigned"
+  },
+  "browser.timeline.unlink_item": {
+    "status": "draft",
+    "template": "Unlink from task"
+  },
+  "browser.timeline.unlink_tab": {
+    "status": "draft",
+    "template": "Unlink tab from task"
+  },
   "browser.viewport.empty_title": {
     "status": "draft",
     "template": "No browser tab open"
@@ -858,6 +1078,18 @@
   "browser.viewport.open_tab": {
     "status": "draft",
     "template": "New browser tab"
+  },
+  "canvas.a11y_activate_widget": {
+    "status": "draft",
+    "template": "Activate Widget"
+  },
+  "canvas.a11y_edit_card": {
+    "status": "draft",
+    "template": "Edit Card"
+  },
+  "canvas.application_label": {
+    "status": "draft",
+    "template": "Infinite canvas"
   },
   "clipboard.copy": {
     "status": "draft",
@@ -882,6 +1114,10 @@
   "connector.edit_label": {
     "status": "draft",
     "template": "Edit Connector Label"
+  },
+  "connector.edit_label_action": {
+    "status": "draft",
+    "template": "Edit connector label"
   },
   "connector.label_placeholder": {
     "status": "draft",
@@ -959,6 +1195,54 @@
     "status": "draft",
     "template": "Tracker"
   },
+  "dev.capture.area_video": {
+    "status": "draft",
+    "template": "Area video"
+  },
+  "dev.capture.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "dev.capture.dismiss_error": {
+    "status": "draft",
+    "template": "Dismiss capture error"
+  },
+  "dev.capture.mode_label": {
+    "status": "draft",
+    "template": "Issue capture mode"
+  },
+  "dev.capture.picker_capture": {
+    "status": "draft",
+    "template": "Capture"
+  },
+  "dev.capture.picker_mode": {
+    "status": "draft",
+    "template": "Mode"
+  },
+  "dev.capture.recording_label": {
+    "status": "draft",
+    "template": "Recording area video"
+  },
+  "dev.capture.region": {
+    "status": "draft",
+    "template": "Region"
+  },
+  "dev.capture.screenshot": {
+    "status": "draft",
+    "template": "Screenshot"
+  },
+  "dev.capture.stop": {
+    "status": "draft",
+    "template": "Stop"
+  },
+  "dev.capture.type_label": {
+    "status": "draft",
+    "template": "Capture type"
+  },
+  "dev.capture.video": {
+    "status": "draft",
+    "template": "Video"
+  },
   "dev.copy_review.approve_copy": {
     "status": "draft",
     "template": "Approve Copy"
@@ -979,9 +1263,185 @@
     "status": "draft",
     "template": "Pin Issue"
   },
+  "dev.copy_review.provenance_heading": {
+    "status": "draft",
+    "template": "Copy Provenance"
+  },
   "dev.copy_review.save_draft": {
     "status": "draft",
     "template": "Save Draft"
+  },
+  "dev.drawer.attached_count": {
+    "status": "draft",
+    "template": "[{count} attached]"
+  },
+  "dev.drawer.close_label": {
+    "status": "draft",
+    "template": "Close issues drawer"
+  },
+  "dev.drawer.dismiss_issue": {
+    "status": "draft",
+    "template": "Dismiss issue"
+  },
+  "dev.drawer.empty_hint": {
+    "status": "draft",
+    "template": "Toggle Inspect ({shortcut}) to pin an element, or type above."
+  },
+  "dev.drawer.issues_count": {
+    "status": "draft",
+    "template": "Issues ({count})"
+  },
+  "dev.inspector.close_label": {
+    "status": "draft",
+    "template": "Close inspector"
+  },
+  "dev.inspector.copy_meta": {
+    "status": "draft",
+    "template": "copy:{id} ({status})"
+  },
+  "dev.inspector.dialog_label": {
+    "status": "draft",
+    "template": "Dev element review and feedback"
+  },
+  "dev.inspector.feedback_heading": {
+    "status": "draft",
+    "template": "Agent Feedback"
+  },
+  "dev.inspector.note_placeholder": {
+    "status": "draft",
+    "template": "Describe change or bug (⌘Enter to add, paste images)"
+  },
+  "dev.issue.later": {
+    "status": "draft",
+    "template": "Later"
+  },
+  "dev.pill.inspecting": {
+    "status": "draft",
+    "template": "Inspecting"
+  },
+  "dev.quick_issue.placeholder": {
+    "status": "draft",
+    "template": "File an issue or idea (⌘Enter to add, paste images)"
+  },
+  "dev.review.describe_placeholder": {
+    "status": "draft",
+    "template": "Describe a bug or future idea..."
+  },
+  "dev.review.hub_url_placeholder": {
+    "status": "draft",
+    "template": "https://hub.tailnet.ts.net:9430"
+  },
+  "dev.review.last_synced": {
+    "status": "draft",
+    "template": "Last synced"
+  },
+  "dev.review.section_heading": {
+    "status": "draft",
+    "template": "New Issue or Idea"
+  },
+  "dev.review.shortcut_file": {
+    "status": "draft",
+    "template": "⌘↵ File"
+  },
+  "dev.review.shortcut_file_another": {
+    "status": "draft",
+    "template": "⌘⇧↵ File and create another"
+  },
+  "dev.review.status": {
+    "status": "draft",
+    "template": "Status"
+  },
+  "dev.review.sync_now": {
+    "status": "draft",
+    "template": "Sync Now"
+  },
+  "dev.shot.add": {
+    "status": "draft",
+    "template": "Add"
+  },
+  "dev.shot.add_shot": {
+    "status": "draft",
+    "template": "Add shot"
+  },
+  "dev.shot.canvas_label": {
+    "status": "draft",
+    "template": "Drag on screenshot to highlight a region"
+  },
+  "dev.shot.chip_label": {
+    "status": "draft",
+    "template": "Shot {index} ({ext})"
+  },
+  "dev.shot.clear": {
+    "status": "draft",
+    "template": "Clear"
+  },
+  "dev.shot.done_enter": {
+    "status": "draft",
+    "template": "Done (Enter)"
+  },
+  "dev.shot.done_esc": {
+    "status": "draft",
+    "template": "Done (Esc)"
+  },
+  "dev.shot.drag_hint": {
+    "status": "draft",
+    "template": "Drag on image to highlight"
+  },
+  "dev.shot.expand": {
+    "status": "draft",
+    "template": "Expand"
+  },
+  "dev.shot.highlight": {
+    "status": "draft",
+    "template": "Highlight"
+  },
+  "dev.shot.lightbox_hint_one": {
+    "status": "draft",
+    "template": "Drag to highlight a subset ({count} box)"
+  },
+  "dev.shot.lightbox_hint_other": {
+    "status": "draft",
+    "template": "Drag to highlight a subset ({count} boxes)"
+  },
+  "dev.shot.paste": {
+    "status": "draft",
+    "template": "Paste"
+  },
+  "dev.shot.paste_more": {
+    "status": "draft",
+    "template": "Paste or add more"
+  },
+  "dev.shot.photo": {
+    "status": "draft",
+    "template": "Photo"
+  },
+  "dev.shot.remove_label": {
+    "status": "draft",
+    "template": "Remove screenshot"
+  },
+  "dev.shot.remove_video_label": {
+    "status": "draft",
+    "template": "Remove video"
+  },
+  "dev.shot.retake": {
+    "status": "draft",
+    "template": "Retake"
+  },
+  "dev.shot.send_shot": {
+    "status": "draft",
+    "template": "Send Shot"
+  },
+  "dev.shot.shot": {
+    "status": "draft",
+    "template": "Shot"
+  },
+  "dev.shot.strip_label": {
+    "status": "draft",
+    "template": "Attached screenshots and clips"
+  },
+  "dev.shot.video_preview_title": {
+    "status": "draft",
+    "template": "Area video preview ({size})"
   },
   "distribute.horizontal": {
     "status": "draft",
@@ -1007,6 +1467,10 @@
     "status": "draft",
     "template": "Folder name"
   },
+  "folders.delete": {
+    "status": "draft",
+    "template": "Delete folder"
+  },
   "folders.delete_confirm": {
     "status": "draft",
     "template": "Delete folder “{name}”?"
@@ -1018,6 +1482,10 @@
   "folders.new_folder": {
     "status": "draft",
     "template": "New folder"
+  },
+  "folders.rename": {
+    "status": "draft",
+    "template": "Rename folder"
   },
   "folders.rename_placeholder": {
     "status": "draft",
@@ -1091,21 +1559,53 @@
     "status": "draft",
     "template": "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."
   },
+  "live_frame.done_button": {
+    "status": "draft",
+    "template": "Done"
+  },
   "live_frame.empty_hint": {
     "status": "draft",
     "template": "Enter a URL above and press Enter."
+  },
+  "live_frame.lint_button": {
+    "status": "draft",
+    "template": "Lint"
+  },
+  "live_frame.lint_close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "live_frame.lint_inspecting": {
+    "status": "draft",
+    "template": "Inspecting live DOM..."
   },
   "live_frame.offline_snapshot": {
     "status": "draft",
     "template": "Frame is offline, showing synced snapshot."
   },
+  "live_frame.reload_label": {
+    "status": "draft",
+    "template": "Reload live frame"
+  },
+  "live_frame.surface_label": {
+    "status": "draft",
+    "template": "Interactive live app frame"
+  },
   "live_frame.unreachable_snapshot": {
     "status": "draft",
     "template": "{reason}, showing synced snapshot. Start the server or edit the URL above."
   },
+  "live_frame.url_label": {
+    "status": "draft",
+    "template": "Live App Frame URL"
+  },
   "live_frame.url_placeholder": {
     "status": "draft",
     "template": "Enter a URL..."
+  },
+  "live_frame.viewport_preset_label": {
+    "status": "draft",
+    "template": "Viewport preset"
   },
   "media.import_button": {
     "status": "draft",
@@ -1167,6 +1667,10 @@
     "status": "draft",
     "template": "Recognizing handwriting"
   },
+  "palette.dialog_label": {
+    "status": "draft",
+    "template": "Command Palette"
+  },
   "palette.empty": {
     "status": "approved",
     "template": "No matching commands"
@@ -1174,6 +1678,42 @@
   "palette.placeholder": {
     "status": "approved",
     "template": "Search commands..."
+  },
+  "perf.clear": {
+    "status": "draft",
+    "template": "Clear"
+  },
+  "perf.gpu_phase": {
+    "status": "draft",
+    "template": "GPU: {phase}"
+  },
+  "perf.hide_graph_label": {
+    "status": "draft",
+    "template": "Hide FPS graph"
+  },
+  "perf.hitch_ms": {
+    "status": "draft",
+    "template": "{ms}ms"
+  },
+  "perf.inspect_hitches_label": {
+    "status": "draft",
+    "template": "Inspect frame hitch breakdown"
+  },
+  "perf.loaf_script": {
+    "status": "draft",
+    "template": "LoAF: {script}"
+  },
+  "perf.no_hitches": {
+    "status": "draft",
+    "template": "No hitches over budget in current window."
+  },
+  "perf.reset_graph_label": {
+    "status": "draft",
+    "template": "Reset frame-time spike graph"
+  },
+  "perf.show_graph_label": {
+    "status": "draft",
+    "template": "Show FPS graph"
   },
   "presence.in_doc_heading": {
     "status": "draft",
@@ -1235,6 +1775,34 @@
     "status": "draft",
     "template": "Board content"
   },
+  "selection.caps_both": {
+    "status": "draft",
+    "template": "Both arrows"
+  },
+  "selection.caps_end": {
+    "status": "draft",
+    "template": "End arrow"
+  },
+  "selection.caps_none": {
+    "status": "draft",
+    "template": "No arrows"
+  },
+  "selection.thicker_connector": {
+    "status": "draft",
+    "template": "Thicker connector"
+  },
+  "selection.thicker_stroke": {
+    "status": "draft",
+    "template": "Thicker stroke"
+  },
+  "selection.thinner_connector": {
+    "status": "draft",
+    "template": "Thinner connector"
+  },
+  "selection.thinner_stroke": {
+    "status": "draft",
+    "template": "Thinner stroke"
+  },
   "share.active_links": {
     "status": "approved",
     "template": "Active links"
@@ -1258,6 +1826,10 @@
   "share.badge_agent": {
     "status": "draft",
     "template": "MCP"
+  },
+  "share.close_dialog": {
+    "status": "draft",
+    "template": "Close share dialog"
   },
   "share.copied": {
     "status": "approved",
@@ -1364,9 +1936,25 @@
       "visual-block": "Visual Block"
     }
   },
+  "text_align.center": {
+    "status": "draft",
+    "template": "Align center"
+  },
+  "text_align.left": {
+    "status": "draft",
+    "template": "Align left"
+  },
+  "text_align.right": {
+    "status": "draft",
+    "template": "Align right"
+  },
   "text_size.custom_label": {
     "status": "approved",
     "template": "Custom"
+  },
+  "text_size.larger": {
+    "status": "draft",
+    "template": "Larger text"
   },
   "text_size.preset_lg": {
     "status": "approved",
@@ -1388,6 +1976,10 @@
     "status": "approved",
     "template": "Text size"
   },
+  "text_size.smaller": {
+    "status": "draft",
+    "template": "Smaller text"
+  },
   "text_size.unit_pt": {
     "status": "approved",
     "template": "pt"
@@ -1403,6 +1995,10 @@
   "text_sizing.fixed": {
     "status": "draft",
     "template": "Fixed size"
+  },
+  "text_sizing.group_label": {
+    "status": "draft",
+    "template": "Text sizing"
   },
   "toast.agent_turn_undone": {
     "status": "draft",
@@ -1445,6 +2041,10 @@
   "tool.pen_size": {
     "status": "approved",
     "template": "Pen size"
+  },
+  "tool.size_px": {
+    "status": "draft",
+    "template": "{value} px"
   },
   "toolbar.redo": {
     "status": "approved",

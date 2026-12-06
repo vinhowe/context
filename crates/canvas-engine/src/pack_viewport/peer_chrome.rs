@@ -237,7 +237,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
     #[expect(clippy::cast_possible_truncation, reason = "GPU cursor f32")]
     pub(super) fn pack_peer_cursors(&mut self) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let peers = self.env.peers.project_screen(self.env.camera);
+        let peers = self.env.peers.project_screen(self.env.view_camera);
         for peer in peers {
             let (Some(sx), Some(sy)) = (peer.screen_x, peer.screen_y) else {
                 continue;
@@ -245,7 +245,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
             if !(sx.is_finite() && sy.is_finite()) {
                 continue;
             }
-            let tip_world = self.env.camera.screen_to_world(Vec2::new(sx, sy));
+            let tip_world = self.env.view_camera.screen_to_world(Vec2::new(sx, sy));
             let dart_sz = 16.0 / zoom;
             let outline_col = safe_linear_srgb(Oklch::new(1.0, 0.0, 0.0, 0.92));
             self.emit_peer_dart_outline(tip_world, dart_sz, (0.5 / zoom) as f32, outline_col);
@@ -260,7 +260,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
             }
             let pill_tl = self
                 .env
-                .camera
+                .view_camera
                 .screen_to_world(Vec2::new(sx + 18.0, sy + 2.0));
             self.emit_peer_name_pill(&peer.display_name, peer.hue, pill_tl, zoom);
         }

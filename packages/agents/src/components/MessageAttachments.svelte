@@ -87,7 +87,7 @@
   <div class="mt-1.5 flex flex-wrap gap-1.5">
     {#each files as file (file.id)}
       <span
-        class="inline-flex items-center gap-1 rounded-control border bg-background/60 px-2 py-0.5 text-[0.6875rem] text-muted-foreground"
+        class="inline-flex items-center gap-1 rounded-control border bg-background/60 px-2 py-0.5 text-2xs text-muted-foreground"
       >
         <Icon name="paperclip" class="size-3 shrink-0" />
         <span class="max-w-48 truncate">{file.name}</span>

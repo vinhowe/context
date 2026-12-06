@@ -25,7 +25,8 @@ fn ink_vs(
 ) -> InkVsOut {
 // @include ink_common#quad_verts
 // @include ink_common#vs_quad_bounds
-  let screen = mix(lo, hi, quad[vid]);
+  let q = quad[vid];
+  let screen = a + dir * mix(min_u, max_u, q.x) + nrm * mix(min_v, max_v, q.y);
 
   let ndc = vec2<f32>(
     (screen.x / cam.viewport.x) * 2.0 - 1.0,

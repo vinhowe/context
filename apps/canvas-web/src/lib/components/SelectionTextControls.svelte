@@ -20,6 +20,10 @@
   const copyStore = getCopyStore();
   const styleSchema = $derived(getStyleSchema());
   const voicePillBaselinePx = $derived(capCenteredBaselinePx(28, 12, styleSchema));
+  const alignLeftLabel = $derived(copyText(copyStore, "text_align.left").text);
+  const alignCenterLabel = $derived(copyText(copyStore, "text_align.center").text);
+  const alignRightLabel = $derived(copyText(copyStore, "text_align.right").text);
+  const textSizingGroupLabel = $derived(copyText(copyStore, "text_sizing.group_label").text);
 </script>
 
 {#each styleSchema.voices as f (f.id)}
@@ -50,33 +54,33 @@
 
 <Separator />
 
-<CanvasTooltip label="Align left" side="top">
+<CanvasTooltip label={alignLeftLabel} side="top">
   <Button
     variant={p.textStyle.align === "left" ? "default" : "ghost"}
     aria-pressed={p.textStyle.align === "left"}
-    aria-label="Align left"
+    aria-label={alignLeftLabel}
     class="px-1.5"
     onclick={() => p.onSetAlign("left")}
   >
     <Icon name="text-align-left" class="size-3.5" />
   </Button>
 </CanvasTooltip>
-<CanvasTooltip label="Align center" side="top">
+<CanvasTooltip label={alignCenterLabel} side="top">
   <Button
     variant={p.textStyle.align === "center" ? "default" : "ghost"}
     aria-pressed={p.textStyle.align === "center"}
-    aria-label="Align center"
+    aria-label={alignCenterLabel}
     class="px-1.5"
     onclick={() => p.onSetAlign("center")}
   >
     <Icon name="text-align-center" class="size-3.5" />
   </Button>
 </CanvasTooltip>
-<CanvasTooltip label="Align right" side="top">
+<CanvasTooltip label={alignRightLabel} side="top">
   <Button
     variant={p.textStyle.align === "right" ? "default" : "ghost"}
     aria-pressed={p.textStyle.align === "right"}
-    aria-label="Align right"
+    aria-label={alignRightLabel}
     class="px-1.5"
     onclick={() => p.onSetAlign("right")}
   >
@@ -89,7 +93,7 @@
 <div
   class="inline-flex shrink-0 items-center gap-0.5"
   role="group"
-  aria-label="Text sizing"
+  aria-label={textSizingGroupLabel}
   data-text-sizing-group
   data-mixed={p.textStyle.sizing === null ? "" : undefined}
 >

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // A section's heading in the threads and pins views and a thread's Linked from (glance's are
   // GlanceHeading.svelte): a line j/k stop on, though not an entry. za, h and l on it (or a click)
   // fold the section or open it again (sections.svelte.ts); folded, it says how much is in it.
@@ -29,20 +29,26 @@
 </script>
 
 <LineMark {selected} {focused} entry="heading" class={top ? "mt-0" : "mt-2"}>
-  <button
-    type="button"
-    class="flex w-full items-center gap-1 py-0.5 text-left text-2xs font-medium text-foreground/70 hover:text-foreground"
-    title={copyPlain("sidebar.section_heading.title", undefined, folded !== undefined ? "folded" : "open")}
-    use:tally={"fold.section"}
-    onclick={() => {
-      onselect();
-      toggleSection(heading);
-    }}
+  <Tooltip
+    label={copyPlain("sidebar.section_heading.title", undefined, folded !== undefined ? "folded" : "open")}
+    side="top"
+    class="flex w-full"
   >
-    <Copy id="sidebar.section.{heading}" />{#if folded}<span
-        class="font-sans font-normal tabular-nums text-muted-foreground/70"
-      >
-        {folded}
-      </span><Icon name="chevron-right" class="size-3 text-muted-foreground/70" />{/if}
-  </button>
+    <button
+      type="button"
+      aria-label={copyPlain("sidebar.section_heading.title", undefined, folded !== undefined ? "folded" : "open")}
+      class="flex w-full items-center gap-1 py-0.5 text-left text-2xs font-medium text-foreground/70 hover:text-foreground"
+      use:tally={"fold.section"}
+      onclick={() => {
+        onselect();
+        toggleSection(heading);
+      }}
+    >
+      <Copy id="sidebar.section.{heading}" />{#if folded}<span
+          class="font-sans font-normal tabular-nums text-muted-foreground/70"
+        >
+          {folded}
+        </span><Icon name="chevron-right" class="size-3 text-muted-foreground/70" />{/if}
+    </button>
+  </Tooltip>
 </LineMark>

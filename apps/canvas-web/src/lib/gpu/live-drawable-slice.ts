@@ -96,33 +96,39 @@ export function computeVisibleQuadUvRect(
   return { u0, v0, u1: Math.max(u0, Math.min(1, maxU)), v1: Math.max(v0, Math.min(1, maxV)) };
 }
 
+function decodeQuadPose(quads: Float32Array, base: number, ax: number, ay: number) {
+  return {
+    originRelX: (quads[base] ?? 0) + ax,
+    originRelY: (quads[base + 1] ?? 0) + ay,
+    worldW: quads[base + 2] ?? 0,
+    worldH: quads[base + 3] ?? 0,
+    rotationRad: quads[base + 8] ?? 0,
+  };
+}
+
 /** Populate a reusable map of normalized visible UV bounds keyed by quad `texture_id`. */
 export function collectVisibleQuadUvByTexId(
   quads: Float32Array,
   quadCount: number,
-  camera: { zoom: number; viewportW: number; viewportH: number },
+  camera: {
+    zoom: number;
+    viewportW: number;
+    viewportH: number;
+    anchorOffsetRelX?: number | undefined;
+    anchorOffsetRelY?: number | undefined;
+  },
   out: Map<number, LiveDrawableUvRect>,
 ): void {
   out.clear();
   if (quadCount <= 0) return;
+  const ax = camera.anchorOffsetRelX ?? 0;
+  const ay = camera.anchorOffsetRelY ?? 0;
   const u32 = new Uint32Array(quads.buffer, quads.byteOffset, quads.byteLength >>> 2);
   for (let q = 0; q < quadCount; q++) {
     const base = q * 16;
     const texId = (u32[base + 11] ?? 0) & 0x007f_ffff;
     if (texId === 0) continue;
-    out.set(
-      texId,
-      computeVisibleQuadUvRect(
-        {
-          originRelX: quads[base] ?? 0,
-          originRelY: quads[base + 1] ?? 0,
-          worldW: quads[base + 2] ?? 0,
-          worldH: quads[base + 3] ?? 0,
-          rotationRad: quads[base + 8] ?? 0,
-        },
-        camera,
-      ),
-    );
+    out.set(texId, computeVisibleQuadUvRect(decodeQuadPose(quads, base, ax, ay), camera));
   }
 }
 

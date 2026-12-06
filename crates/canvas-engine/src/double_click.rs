@@ -1,7 +1,7 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::editing::EditSessionView;
-use crate::geometry::{hit_test_deep_node_with_layout, hit_test_leaf_node};
+use crate::geometry::{hit_test_deep_node_with_layout, hit_test_leaf_node_with_layout};
 use crate::select::hit_test_selection_handle;
 use crate::state::{SelectionHandleHit, ToolMode};
 use crate::widget_header::{WidgetHeaderPart, hit_visible_widget_header_part};
@@ -151,11 +151,12 @@ impl CanvasEngine {
         if let Some(node_id) = hit_connector_label_at(self, screen_pos) {
             return DoubleClickOutcome::EditConnector { node_id };
         }
-        if let Some(leaf_id) = hit_test_leaf_node(
+        if let Some(leaf_id) = hit_test_leaf_node_with_layout(
             &self.sync.view_doc,
             &self.sync.text,
             world,
             self.camera.zoom,
+            Some(self.layout_hook()),
         ) && self
             .sync
             .view_doc

@@ -298,8 +298,7 @@ struct VideoRecordingOverlayView: View {
           } label: {
             HStack(spacing: 5) {
               ContextIcon(.square, size: 12, strokeWidth: 2.25)
-              Text("Stop")
-                .font(.subheadline.weight(.semibold))
+              CopyText(id: "dev.capture.stop", fallback: "Stop", textStyle: .subheadline, bold: true)
             }
           }
           .buttonStyle(ConcentricBarButtonStyle(active: true))
@@ -307,8 +306,7 @@ struct VideoRecordingOverlayView: View {
           Button {
             review.cancelVideoRecording()
           } label: {
-            Text("Cancel")
-              .font(.subheadline)
+            CopyText(id: "dev.capture.cancel", fallback: "Cancel", textStyle: .subheadline)
           }
           .buttonStyle(ConcentricBarButtonStyle(active: false))
           .keyboardShortcut(.cancelAction)
@@ -360,7 +358,7 @@ struct IssueVideoPreviewCard: View {
       HStack(spacing: 8) {
         HStack(spacing: 4) {
           ContextIcon(.video, size: 13)
-          Text("Area video")
+          CopyText(id: "dev.capture.area_video", fallback: "Area video", textStyle: .caption)
         }
           .font(.caption.weight(.medium))
           .foregroundStyle(.red)

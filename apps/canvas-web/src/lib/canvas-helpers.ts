@@ -67,7 +67,7 @@ function buildPointerCallbacks(b: InputBindings) {
       b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
       updateMoveSideEffects(b, packed);
       const mode = b.getToolMode();
-      if (mode !== "ink" && mode !== "eraser") {
+      if (b.getSpacePanning() || (mode !== "ink" && mode !== "eraser")) {
         if (b.onDragOverlayMoved) b.onDragOverlayMoved();
         else b.onOverlayChanged();
       }

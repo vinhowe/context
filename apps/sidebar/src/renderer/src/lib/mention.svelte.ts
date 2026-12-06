@@ -19,7 +19,7 @@ import { refTo } from "$shared/refs";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
-import { isAddressable, resolvePath } from "./outlinepath";
+import { ancestorTrail, isAddressable, resolvePath } from "./outlinepath";
 import { chosen, onRow, rowThread } from "./rowchoices";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
@@ -30,7 +30,7 @@ import { view } from "./view.svelte";
 
 export type MentionItem =
   | { kind: "thread"; entry: Entry; added: boolean; trail?: readonly Entry[] }
-  | { kind: "create"; name: string; parent?: Entry }
+  | { kind: "create"; names: readonly string[]; parent?: Entry; trail?: readonly Entry[] }
   | { kind: "stance"; value: Stance; current: boolean }
   /** The term as typed (a week if none is). */
   | { kind: "pin"; term: string; label: string }
@@ -135,7 +135,9 @@ function pathItems(q: string, root?: Entry): MentionItem[] {
     added: added.includes(entry.id),
     trail,
   }));
-  if (res.create) out.push({ kind: "create", name: res.create.name, parent: res.create.parent });
+  if (res.create) {
+    out.push({ kind: "create", names: res.create.names, parent: res.create.parent, trail: res.create.trail });
+  }
   return out;
 }
 
@@ -146,7 +148,7 @@ function threadsFor(q: string, quoted = false): MentionItem[] {
   const words = !quoted && q.includes(" ");
   const out = ranked(q, words);
   const addressable = view.threads.filter((t) => isAddressable(store.model, t));
-  if (q && !words && !exactMatch(q, addressable, titleOf)) out.push({ kind: "create", name: q });
+  if (q && !words && !exactMatch(q, addressable, titleOf)) out.push({ kind: "create", names: [q] });
   return out;
 }
 
@@ -170,7 +172,10 @@ function ranked(q: string, words = false): MentionItem[] {
           (m) => m.item,
         );
   const order = [...exact, ...matches.filter((t) => !exact.includes(t))];
-  return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
+  return order.slice(0, 6).map((entry) => {
+    const trail = ancestorTrail(store.model, entry, view.current?.id);
+    return { kind: "thread", entry, added: added.includes(entry.id), ...(trail.length ? { trail } : {}) };
+  });
 }
 
 interface MentionAt {
@@ -252,8 +257,8 @@ export type MentionMode = "link" | "file";
 type ThreadMention = Extract<MentionItem, { kind: "thread" | "create" }>;
 const isThreadMention = (item: MentionItem): item is ThreadMention => item.kind === "thread" || item.kind === "create";
 
-const createMentionTarget = (item: Extract<MentionItem, { kind: "create" }>): Promise<Id> =>
-  item.parent ? act.newChild(item.name, item.parent.id) : act.newThread(item.name);
+export const createMentionTarget = (item: Extract<MentionItem, { kind: "create" }>): Promise<Id> =>
+  item.parent || item.names.length > 1 ? act.newPath(item.names, item.parent?.id) : act.newThread(item.names[0] ?? "");
 
 /** Insert an inline `[[ID]]` link for a thread (creating it first when needed) so it surfaces in
  *  that thread's Linked from section without mutating its curated outline. */
@@ -314,7 +319,7 @@ async function onEntry(item: MentionItem, entry: Id): Promise<void> {
     flash(item.current ? "Stance cleared" : `Stance ${String(item.value)}`);
   } else if (item.kind === "create") {
     await act.fileInto(entry, await createMentionTarget(item));
-    flash(`Now also in ${item.name}`);
+    flash(`Now also in ${item.names.join(" / ")}`);
   } else if (item.kind === "thread") {
     await (item.added ? act.unfile(entry, item.entry.id) : act.fileInto(entry, item.entry.id));
     flash(`${item.added ? "No longer in" : "Now also in"} ${titleOf(item.entry)}`);

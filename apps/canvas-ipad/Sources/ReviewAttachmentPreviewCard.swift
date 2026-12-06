@@ -51,8 +51,7 @@ struct ActiveAttachmentPreviewCard: View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
         if attachment.boxes.isEmpty {
-          Text("Drag on image to highlight")
-            .font(.caption)
+          CopyText(id: "dev.shot.drag_hint", fallback: "Drag on image to highlight", textStyle: .caption)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 4)
         } else {

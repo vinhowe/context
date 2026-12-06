@@ -4,6 +4,7 @@
   import { onMount, tick } from "svelte";
   import type { Id } from "$shared/model";
   import { onKeydown } from "./bindings";
+  import { copyPlain } from "./copy";
   import Composer from "./Composer.svelte";
   import { watchDrops } from "./drop";
   import ModeLine from "./ModeLine.svelte";
@@ -101,7 +102,7 @@
   data-key-scope="exclusive"
   data-outliner-embedded
   role="region"
-  aria-label="Outliner"
+  aria-label={copyPlain("sidebar.embedded.outliner_label")}
   tabindex="-1"
   class="relative flex min-h-0 flex-1 flex-col {compact
     ? 'bg-sidebar text-sidebar-foreground'

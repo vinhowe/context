@@ -1,7 +1,7 @@
 use super::ViewportPacker;
 use crate::canvas_icons::CanvasIcon;
 use crate::frame::{
-    INK_FLOATS_PER_SEGMENT, RectOpSpec, ScreenRect, emit_capsule, push_ink_op,
+    INK_FLOATS_PER_SEGMENT, RectOpSpec, emit_capsule, pack_anchor_bounds, push_ink_op,
     push_rect_op_with_mode, safe_linear_srgb, surface_oklch,
 };
 use crate::geometry::node_local_to_world;
@@ -185,7 +185,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             );
         }
         let seg_count = self.bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-        let bounds = full_viewport_bounds(self.env.viewport);
+        let bounds = pack_anchor_bounds(
+            segments_world_bounds(segs),
+            self.env.camera,
+            f64::from(radius) + 4.0 / Camera::clamped_zoom(self.env.camera.zoom),
+        );
         push_ink_op(
             &mut self.bufs.draw_ops,
             (start_seg, seg_count),
@@ -288,23 +292,26 @@ fn collect_dashed_segments(seg: (Vec2, Vec2), dash_world: (f64, f64), out: &mut 
     }
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
-pub(super) fn full_viewport_bounds(viewport: Vec2) -> ScreenRect {
-    let max_vp = f64::from(f32::MAX);
-    ScreenRect {
-        min_x: 0.0,
-        min_y: 0.0,
-        max_x: if viewport.x.is_finite() {
-            viewport.x.clamp(0.0, max_vp) as f32
-        } else {
-            0.0
-        },
-        max_y: if viewport.y.is_finite() {
-            viewport.y.clamp(0.0, max_vp) as f32
-        } else {
-            0.0
-        },
+fn segments_world_bounds(segs: &[(Vec2, Vec2)]) -> Rect {
+    let mut min_x = f64::INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for &(a, b) in segs {
+        min_x = min_x.min(a.x).min(b.x);
+        min_y = min_y.min(a.y).min(b.y);
+        max_x = max_x.max(a.x).max(b.x);
+        max_y = max_y.max(a.y).max(b.y);
     }
+    if !min_x.is_finite() || !min_y.is_finite() {
+        return Rect::new(0.0, 0.0, 0.0, 0.0);
+    }
+    Rect::new(
+        min_x,
+        min_y,
+        (max_x - min_x).max(0.0),
+        (max_y - min_y).max(0.0),
+    )
 }
 
 /// Convert gamma-encoded sRGB `[0..1]` + straight alpha into linear RGB + straight alpha.

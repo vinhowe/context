@@ -12,6 +12,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
@@ -83,6 +85,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct RectInstance {
@@ -125,7 +129,7 @@ fn rect_vs(
   let c = cos(inst.params.y);
   let s = sin(inst.params.y);
   let rotated = vec2<f32>(local.x * c - local.y * s, local.x * s + local.y * c);
-  let center_px = (inst.origin_rel + inst.size * 0.5) * cam.zoom;
+  let center_px = (inst.origin_rel + cam.anchor_offset_rel + inst.size * 0.5) * cam.zoom;
   let screen = center_px + rotated;
 
   let ndc = vec2<f32>(
@@ -206,6 +210,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct InkSegment {
@@ -238,8 +244,8 @@ fn ink_vs(
     vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
   );
   let seg = segs[iid];
-  let a = seg.p0 * cam.zoom;
-  let b = seg.p1 * cam.zoom;
+  let a = (seg.p0 + cam.anchor_offset_rel) * cam.zoom;
+  let b = (seg.p1 + cam.anchor_offset_rel) * cam.zoom;
   let ctrl = (a + b) * 0.5 + seg.radii.zw * cam.zoom;
   let r0 = max(abs(seg.radii.x) * cam.zoom, 0.6);
   let r1 = max(abs(seg.radii.y) * cam.zoom, 0.6);
@@ -247,9 +253,19 @@ fn ink_vs(
   let aa = 0.65 / max(cam.dpr, 1.0);
   let pad = max(r0, r1) + aa + 2.0;
 
-  let lo = min(min(a, b), ctrl) - vec2<f32>(pad);
-  let hi = max(max(a, b), ctrl) + vec2<f32>(pad);
-  let screen = mix(lo, hi, quad[vid]);
+  let chord = b - a;
+  let chord_len = length(chord);
+  let dir = select(vec2<f32>(1.0, 0.0), chord / max(chord_len, 1e-4), chord_len > 1e-4);
+  let nrm = vec2<f32>(-dir.y, dir.x);
+  let dc = ctrl - a;
+  let c_u = dot(dc, dir);
+  let c_v = dot(dc, nrm);
+  let min_u = min(0.0, min(chord_len, c_u)) - pad;
+  let max_u = max(0.0, max(chord_len, c_u)) + pad;
+  let min_v = min(0.0, c_v) - pad;
+  let max_v = max(0.0, c_v) + pad;
+  let q = quad[vid];
+  let screen = a + dir * mix(min_u, max_u, q.x) + nrm * mix(min_v, max_v, q.y);
 
   let ndc = vec2<f32>(
     (screen.x / cam.viewport.x) * 2.0 - 1.0,

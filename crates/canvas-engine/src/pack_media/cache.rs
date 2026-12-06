@@ -134,10 +134,14 @@ impl<'de> Deserialize<'de> for SharedStr {
     }
 }
 
-/// Doc-revision-cached `(html_hash, has_snapshot)` lookup for `VisibleWidget` projection
-/// so 120Hz pan/zoom never clones or re-hashes large widget HTML or snapshot strings.
+/// Doc-revision-cached `(html_hash, has_snapshot)`, state previews, and live-frame hosts
+/// so 120Hz pan/zoom never clones, re-hashes, or re-parses widget HTML/JSON strings.
 #[derive(Debug, Default)]
-pub(crate) struct WidgetMetaCache(DocRevCache<(Option<u64>, bool)>);
+pub(crate) struct WidgetMetaCache {
+    meta: DocRevCache<(Option<u64>, bool)>,
+    state_preview: DocRevCache<Option<String>>,
+    live_host: DocRevCache<Option<String>>,
+}
 
 impl WidgetMetaCache {
     pub(crate) fn resolve(
@@ -147,12 +151,36 @@ impl WidgetMetaCache {
         html: Option<&str>,
         snapshot_data_url: Option<&str>,
     ) -> (Option<u64>, bool) {
-        self.0.sync_doc(doc);
-        self.0.get_or_insert_with(node_id, || {
+        self.meta.sync_doc(doc);
+        self.meta.get_or_insert_with(node_id, || {
             let html_hash =
                 html.and_then(|raw| (!raw.trim().is_empty()).then(|| fnv1a_str_js53(raw)));
             let has_snapshot = snapshot_data_url.is_some_and(is_safe_raster_snapshot_url);
             (html_hash, has_snapshot)
+        })
+    }
+
+    pub(crate) fn resolve_state_preview(
+        &mut self,
+        doc: &BoardDoc,
+        node_id: &str,
+        state_json: &str,
+    ) -> Option<String> {
+        self.state_preview.sync_doc(doc);
+        self.state_preview.get_or_insert_with(node_id, || {
+            crate::semantic::concise_state_preview(state_json)
+        })
+    }
+
+    pub(crate) fn resolve_live_host(
+        &mut self,
+        doc: &BoardDoc,
+        node_id: &str,
+        state_json: &str,
+    ) -> Option<String> {
+        self.live_host.sync_doc(doc);
+        self.live_host.get_or_insert_with(node_id, || {
+            crate::widget_header::live_frame_host_from_state(state_json)
         })
     }
 }
@@ -175,6 +203,8 @@ pub(crate) fn is_safe_raster_snapshot_url(url: &str) -> bool {
 pub(crate) struct ImageAssetDedup {
     index_by_hash: FastMap<u64, usize>,
     used_texture_ids: FastSet<u32>,
+    inserted_log: Vec<(u64, u32)>,
+    static_checkpoint: usize,
     snap_cache: DocRevCache<Option<SharedStr>>,
 }
 
@@ -182,6 +212,21 @@ impl ImageAssetDedup {
     pub(crate) fn clear(&mut self) {
         self.index_by_hash.clear();
         self.used_texture_ids.clear();
+        self.inserted_log.clear();
+        self.static_checkpoint = 0;
+    }
+
+    pub(crate) fn checkpoint_static(&mut self) {
+        self.static_checkpoint = self.inserted_log.len();
+    }
+
+    pub(crate) fn rollback_to_static(&mut self) {
+        while self.inserted_log.len() > self.static_checkpoint {
+            if let Some((probe_hash, tid)) = self.inserted_log.pop() {
+                self.index_by_hash.remove(&probe_hash);
+                self.used_texture_ids.remove(&tid);
+            }
+        }
     }
 
     pub(crate) fn sync_doc(&mut self, doc: &BoardDoc) {
@@ -291,6 +336,7 @@ pub(super) fn allocate_texture_id(
         target_px_h: spec.target_px_h,
     });
     dedup.index_by_hash.insert(probe_hash, idx);
+    dedup.inserted_log.push((probe_hash, tid));
     tid
 }
 

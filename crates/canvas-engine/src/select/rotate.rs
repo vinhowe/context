@@ -1,9 +1,11 @@
 use super::drag::collect_selected_originals;
 use crate::CanvasEngine;
-use crate::geometry::{LayoutHook, rect_center, rotate_node_around_with_layout};
+use crate::geometry::{
+    LayoutHook, effective_node_bounds_with_layout, rect_center, rotate_node_with_eff,
+};
 use crate::state::{RotatingState, ToolState};
 use canvas_math::{Rect, Vec2};
-use canvas_schema::{Node, NodeId};
+use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::BTreeMap;
 
@@ -60,16 +62,20 @@ pub(crate) fn apply_rotate_preview(
     pivot: Vec2,
     delta_rad: f64,
 ) {
-    let orig_doc = doc.clone();
-    for (id, orig) in originals {
+    let (text, layout) = text_and_layout;
+    let orig_effs: Vec<(&NodeId, &Node, Rect)> = originals
+        .iter()
+        .map(|(id, orig)| {
+            let eff = match orig.kind {
+                NodeKind::Ink(_) | NodeKind::Connector { .. } => orig.bounds,
+                _ => effective_node_bounds_with_layout(doc, text, orig, layout),
+            };
+            (id, orig, eff)
+        })
+        .collect();
+    for (id, orig, eff) in orig_effs {
         let mut next = orig.clone();
-        rotate_node_around_with_layout(
-            &orig_doc,
-            &mut next,
-            orig,
-            text_and_layout,
-            (pivot, delta_rad),
-        );
+        rotate_node_with_eff(&mut next, orig, eff, (pivot, delta_rad));
         doc.nodes.insert(id.clone(), next);
     }
 }

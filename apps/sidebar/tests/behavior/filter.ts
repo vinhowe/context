@@ -21,7 +21,7 @@ S("3 on that row: its stance, so it leaves #<=2 everywhere", row("bridge entry")
 S("u", k("u"));
 S("g/: the line on the same filter, only this thread's own", k("g", "/"));
 S("↵: g/#<=2, only Blog renamed's own (bridge entry is a 5 here)", k("Enter"));
-S("clicking the filter: the g/ line", js("document.querySelector(\"button[title^='Change it']\")?.click()"));
+S("clicking the filter: the g/ line", js("document.querySelector(\"button[aria-label^='Change it']\")?.click()"));
 S("↵: kept, as it was", k("Enter"));
 
 // ---- ' and ": what matters, and pins
@@ -60,6 +60,6 @@ S(
   t("blog renamed"),
   k("Enter"),
   filter(["/"], "bridge"),
-  { click: "button[title='Filed in Job apps']" },
+  { click: "button[aria-label='Filed in Job apps']" },
 );
 S("- back, and the filter cleared", k("-"), k("/"), k("Meta+a", "Backspace"), k("Enter"));

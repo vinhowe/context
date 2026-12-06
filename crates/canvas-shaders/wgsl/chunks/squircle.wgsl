@@ -15,9 +15,10 @@ fn sd_round_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
   }
   let u = q.x / lead;
   let v = q.y / lead;
-  let s = pow(pow(u, exp_p) + pow(v, exp_p), 1.0 / exp_p);
-  let du = pow(u / s, exp_p - 1.0);
-  let dv = pow(v / s, exp_p - 1.0);
-  let grad = max(length(vec2<f32>(du, dv)), 0.001);
+  let up = pow(u, exp_p);
+  let vp = pow(v, exp_p);
+  let sp = up + vp;
+  let s = pow(sp, 1.0 / exp_p);
+  let grad = max((s / max(sp, 1e-12)) * length(vec2<f32>(up / u, vp / v)), 0.001);
   return (s - 1.0) * lead / grad;
 }

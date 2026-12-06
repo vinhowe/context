@@ -1,12 +1,12 @@
 use super::rect_from_points;
 use crate::CanvasEngine;
 use crate::geometry::{
-    LayoutHook, node_world_aabb_with_layout, polygon_intersects_node_with_layout,
+    LayoutHook, node_world_aabb_with_layout, polygon_aabb, polygon_intersects_node_with_layout,
     section_header_rect, selectable_unit_for,
 };
 use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{Node, NodeKind};
+use canvas_schema::{Node, NodeId, NodeKind, StylusSample};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::BTreeSet;
 
@@ -50,9 +50,20 @@ pub(super) fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
     };
     let (start, add, is_deep, init) = (*start_world, *additive, *deep, initial_selection.clone());
     let rect = rect_from_points(start, world);
+    let mut ranks = Vec::new();
+    engine
+        .scratch
+        .spatial_index
+        .query_area_ranks(&engine.sync.view_doc, rect, true, &mut ranks);
     let hook = Some(engine.layout_hook());
     let mut next_sel = if add { init.clone() } else { BTreeSet::new() };
-    for node in engine.sync.view_doc.nodes.values() {
+    for &rank in &ranks {
+        let Some(id) = engine.scratch.spatial_index.node_id_at(rank) else {
+            continue;
+        };
+        let Some(node) = engine.sync.view_doc.nodes.get(id) else {
+            continue;
+        };
         if !node.is_locked()
             && marquee_hits_node(
                 &engine.sync.view_doc,
@@ -85,35 +96,74 @@ pub(super) fn pointer_move_marquee(engine: &mut CanvasEngine, world: Vec2) {
 }
 
 pub(super) fn pointer_move_lasso(engine: &mut CanvasEngine, world: Vec2) {
+    append_lasso_world_point(engine, world);
+    evaluate_lasso_selection(engine);
+}
+
+/// Append all non-predicted coalesced stylus samples to the active lasso polygon before running one spatial query.
+pub(crate) fn pointer_move_lasso_batch(engine: &mut CanvasEngine, samples: &[StylusSample]) {
+    let mut appended = false;
+    for s in samples {
+        if s.is_predicted || !s.screen.is_finite() {
+            continue;
+        }
+        let world = engine.camera.screen_to_world(s.screen);
+        if crate::is_bounded_world(world) {
+            append_lasso_world_point(engine, world);
+            appended = true;
+        }
+    }
+    if appended {
+        evaluate_lasso_selection(engine);
+    }
+}
+
+fn append_lasso_world_point(engine: &mut CanvasEngine, world: Vec2) {
     let min_step = (4.0 / Camera::clamped_zoom(engine.camera.zoom)).max(0.5);
     let min_step_sq = min_step * min_step;
-    let (poly, add, is_deep, init) = {
-        let ToolState::Lasso {
+    if let ToolState::Lasso { polygon_world, .. } = &mut engine.tool
+        && polygon_world
+            .last()
+            .is_none_or(|prev| (world - *prev).length_sq() >= min_step_sq)
+    {
+        polygon_world.push(world);
+    }
+}
+
+fn evaluate_lasso_selection(engine: &mut CanvasEngine) {
+    let (poly, add, is_deep, init) = match &engine.tool {
+        ToolState::Lasso {
             polygon_world,
             additive,
             deep,
             initial_selection,
-        } = &mut engine.tool
-        else {
-            return;
-        };
-        if polygon_world
-            .last()
-            .is_none_or(|prev| (world - *prev).length_sq() >= min_step_sq)
-        {
-            polygon_world.push(world);
-        }
-        (
+        } => (
             polygon_world.clone(),
             *additive,
             *deep,
             initial_selection.clone(),
-        )
+        ),
+        _ => return,
     };
-    let mut next_sel = if add { init } else { BTreeSet::new() };
-    if poly.len() >= 3 {
+    let mut next_sel: BTreeSet<NodeId> = if add { init } else { BTreeSet::new() };
+    if poly.len() >= 3
+        && let Some(paabb) = polygon_aabb(&poly)
+    {
+        let mut ranks = Vec::new();
+        engine.scratch.spatial_index.query_area_ranks(
+            &engine.sync.view_doc,
+            paabb,
+            true,
+            &mut ranks,
+        );
         let hook = Some(engine.layout_hook());
-        for node in engine.sync.view_doc.nodes.values() {
+        for &rank in &ranks {
+            let Some(id) = engine.scratch.spatial_index.node_id_at(rank) else {
+                continue;
+            };
+            let Some(node) = engine.sync.view_doc.nodes.get(id) else {
+                continue;
+            };
             if !node.is_locked()
                 && polygon_intersects_node_with_layout(
                     &engine.sync.view_doc,

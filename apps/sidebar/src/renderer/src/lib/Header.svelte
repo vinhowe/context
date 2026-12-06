@@ -167,12 +167,18 @@
   </div>
 
   {#if view.parents.length}
-    <div class="mt-1.5 flex min-w-0 flex-wrap items-center gap-1 px-0.5 text-3xs text-muted-foreground">
+    <div
+      class="mt-1.5 flex min-w-0 items-center gap-1 px-0.5 text-3xs text-muted-foreground {view.parents.length > 1
+        ? 'flex-wrap'
+        : 'flex-nowrap'}"
+    >
       <span class="shrink-0 text-muted-foreground/70"><Copy id="sidebar.header.in" /></span>
       {#each view.parents as p (p.id)}
         <button
           type="button"
-          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(p.id)} hover:bg-muted hover:text-foreground"
+          class="min-w-0 truncate rounded-sm bg-muted/60 px-1 {nameFontOf(
+            p.id,
+          )} hover:bg-muted hover:text-foreground {view.parents.length > 1 ? 'max-w-[calc(100%-3rem)]' : ''}"
           use:tally={"click.parent"}
           onclick={() => switchTo(p.id)}
         >

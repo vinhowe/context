@@ -5,4 +5,6 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };

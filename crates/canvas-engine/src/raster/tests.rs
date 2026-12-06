@@ -99,7 +99,7 @@ fn translucent_c1_bezier_join_has_zero_overlap_and_zero_crack() {
         ]
     };
 
-    let mut buf = CanvasBuf::new(100, 80, 1.0, true);
+    let mut buf = CanvasBuf::new(100, 80, 1.0, [0.0, 0.0], true);
     let bg = buf.rgba[0];
     draw_one_ink_seg(
         &mut buf,

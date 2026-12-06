@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
+  import Copy from "./Copy.svelte";
   import type { PendingShot } from "./pending-shots.ts";
 
   interface Props {
@@ -19,7 +20,7 @@
         aria-label="Remove shot {idx + 1}"
         onclick={() => onRemove(shot.id)}
       >
-        <span>Shot {idx + 1} ({shot.image.ext})</span>
+        <Copy id="dev.shot.chip_label" params={{ index: idx + 1, ext: shot.image.ext }} />
         <Icon name="x" size={11} strokeWidth={2.2} />
       </button>
     {/each}

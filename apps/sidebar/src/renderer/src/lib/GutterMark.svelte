@@ -3,6 +3,7 @@
   // Matches the first line's font so the CSS strut shares line 1's exact alphabetic baseline,
   // then centers its marker inside a zero-in-flow `cap-box` (`height: 1cap; vertical-align: baseline`)
   // so icons and dots sit dead-center on [baseline .. cap-height] with zero pixel/em nudges.
+  import { Tooltip } from "@context/ui";
   import type { Snippet } from "svelte";
   import type { Feature } from "$shared/features";
   import { tally } from "./tally";
@@ -10,7 +11,7 @@
   const {
     font = "font-prose",
     ariaHidden = false,
-    title,
+    tooltip,
     tallyKey,
     onclick,
     children,
@@ -18,7 +19,7 @@
     /** Font class matching the row's first line (`font-sans` or `font-prose`). */
     font?: string;
     ariaHidden?: boolean;
-    title?: string;
+    tooltip?: string;
     tallyKey?: Feature | undefined;
     onclick?: ((e: MouseEvent) => void) | undefined;
     children: Snippet;
@@ -34,13 +35,17 @@
 {/snippet}
 
 {#if onclick && tallyKey}
-  <button type="button" class="block w-3 shrink-0 self-start text-center {font}" {title} use:tally={tallyKey} {onclick}>
-    {@render box()}
-  </button>
+  <Tooltip label={tooltip} disabled={!tooltip} side="top" class="block w-3 shrink-0 self-start">
+    <button type="button" class="block w-full text-center {font}" aria-label={tooltip} use:tally={tallyKey} {onclick}>
+      {@render box()}
+    </button>
+  </Tooltip>
 {:else if onclick}
-  <button type="button" class="block w-3 shrink-0 self-start text-center {font}" {title} {onclick}>
-    {@render box()}
-  </button>
+  <Tooltip label={tooltip} disabled={!tooltip} side="top" class="block w-3 shrink-0 self-start">
+    <button type="button" class="block w-full text-center {font}" aria-label={tooltip} {onclick}>
+      {@render box()}
+    </button>
+  </Tooltip>
 {:else}
   <span class="block w-3 shrink-0 self-start text-center {font}" aria-hidden={ariaHidden || undefined}>
     {@render box()}

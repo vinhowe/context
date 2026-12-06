@@ -30,6 +30,7 @@
   const { session }: { session: CanvasSessionController } = $props();
   const copyStore = getCopyStore();
   const zoomResetLabel = $derived(copyText(copyStore, "action.zoom_reset").text);
+  const canvasLabel = $derived(copyText(copyStore, "canvas.application_label").text);
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
@@ -260,7 +261,7 @@
   </dialog>
 {/if}
 
-<div class="sr-only" role="application" aria-label="Infinite canvas">
+<div class="sr-only" role="application" aria-label={canvasLabel}>
   {#each session.view.semanticNodes as node (node.id)}
     {#if node.role === "section"}
       <section data-semantic-node data-semantic-role="section" aria-label={node.label}>

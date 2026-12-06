@@ -52,7 +52,12 @@ pub fn emit_cached_ink_segments(
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU ink buffer f32")]
-fn push_projected_seg(seg: CachedInkSeg, color: LinearRgb, camera: Camera, out: &mut Vec<f32>) {
+pub(super) fn push_projected_seg(
+    seg: CachedInkSeg,
+    color: LinearRgb,
+    camera: Camera,
+    out: &mut Vec<f32>,
+) {
     let ox = camera.origin.x;
     let oy = camera.origin.y;
     out.extend_from_slice(&[
@@ -152,7 +157,7 @@ fn emit_samples_with(
     }
 }
 
-fn midpoint(a: WorldSample, b: WorldSample) -> WorldSample {
+pub(super) fn midpoint(a: WorldSample, b: WorldSample) -> WorldSample {
     WorldSample {
         pos: Vec2::new((a.pos.x + b.pos.x) * 0.5, (a.pos.y + b.pos.y) * 0.5),
         radius: (a.radius + b.radius) * 0.5,
@@ -161,7 +166,7 @@ fn midpoint(a: WorldSample, b: WorldSample) -> WorldSample {
 
 /// Sign bits of `r0` / `r1` encode interior C1 join clipping (negative = clipped interior join,
 /// positive = round stroke cap) without expanding the 48-byte `InkSegment` GPU ABI.
-fn world_quad_seg(
+pub(super) fn world_quad_seg(
     pts: (WorldSample, WorldSample, WorldSample),
     clip: (bool, bool),
 ) -> CachedInkSeg {
@@ -189,7 +194,7 @@ fn world_quad_seg(
     }
 }
 
-const fn world_linear_seg(a: WorldSample, b: WorldSample) -> CachedInkSeg {
+pub(super) const fn world_linear_seg(a: WorldSample, b: WorldSample) -> CachedInkSeg {
     CachedInkSeg {
         x0: a.pos.x,
         y0: a.pos.y,

@@ -227,7 +227,7 @@ impl<'a> EffectiveScene<'a> {
                 if style.sizing == TextSizing::Fixed {
                     return raw;
                 }
-                let body = text.get_text(text_key);
+                let body = text.get_text_arc(text_key);
                 let laid = layout_card_cached(&body, raw.width, style, self.layout);
                 let (w, h) = effective_card_size(raw, *style, &laid);
                 Rect::new(raw.x, raw.y, w, h)

@@ -1,17 +1,19 @@
 <script lang="ts">
-  import { cn } from "@context/ui";
+  import { Tooltip, cn } from "@context/ui";
 
   const { status, class: className = "" }: { status: string; class?: string } = $props();
 
   const tone = $derived(
     ["running", "starting", "preparing", "queued"].includes(status)
-      ? "bg-sky-500 animate-pulse"
+      ? "bg-info animate-pulse"
       : status === "waiting"
-        ? "bg-amber-500"
+        ? "bg-warning"
         : status === "failed"
           ? "bg-destructive"
           : "bg-muted-foreground/30",
   );
 </script>
 
-<span class={cn("size-1.5 shrink-0", tone, className)} title={status}></span>
+<Tooltip label={status} side="top">
+  <span class={cn("size-1.5 shrink-0", tone, className)} aria-label={status}></span>
+</Tooltip>

@@ -87,8 +87,10 @@ private struct ReviewDrawerSheet: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           if review.canSubmitDraft {
-            Button("Close") {
+            Button {
               dismiss()
+            } label: {
+              CopyText(id: "dev.copy_review.close", fallback: "Close")
             }
           } else {
             Button {
@@ -108,8 +110,10 @@ private struct ReviewDrawerSheet: View {
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.return, modifiers: .command)
           } else {
-            Button("Close") {
+            Button {
               dismiss()
+            } label: {
+              CopyText(id: "dev.copy_review.close", fallback: "Close")
             }
           }
         }
@@ -158,7 +162,11 @@ private struct ReviewDrawerSheet: View {
 
   private var composerSection: some View {
     Section {
-      TextField("Describe a bug or future idea...", text: Bindable(review).draftTitle, axis: .vertical)
+      TextField(
+        review.entry(id: "dev.review.describe_placeholder")?.template ?? "Describe a bug or future idea...",
+        text: Bindable(review).draftTitle,
+        axis: .vertical
+      )
         .lineLimit(2...5)
         .focused($isTitleFocused)
         .onKeyPress(phases: .down) { press in
@@ -199,8 +207,12 @@ private struct ReviewDrawerSheet: View {
       if GCKeyboard.coalesced != nil || review.draftQueuedCount > 0 {
         HStack(spacing: 12) {
           if GCKeyboard.coalesced != nil {
-            Text("⌘↵ File")
-            Text("⌘⇧↵ File and create another")
+            CopyText(id: "dev.review.shortcut_file", fallback: "⌘↵ File", textStyle: .caption)
+            CopyText(
+              id: "dev.review.shortcut_file_another",
+              fallback: "⌘⇧↵ File and create another",
+              textStyle: .caption
+            )
           }
           Spacer()
           if review.draftQueuedCount > 0 {
@@ -214,7 +226,7 @@ private struct ReviewDrawerSheet: View {
       }
     } header: {
       HStack(spacing: 10) {
-        Text("New Issue or Idea")
+        CopyText(id: "dev.review.section_heading", fallback: "New Issue or Idea", textStyle: .caption)
         Spacer()
         if !review.pendingAttachments.isEmpty {
           Text("\(review.pendingAttachments.count) attached")
@@ -223,8 +235,10 @@ private struct ReviewDrawerSheet: View {
             .textCase(nil)
         }
         if review.hasDraftContent {
-          Button("Clear", role: .destructive) {
+          Button(role: .destructive) {
             review.resetDraft()
+          } label: {
+            CopyText(id: "dev.shot.clear", fallback: "Clear", textStyle: .caption)
           }
           .font(.caption.weight(.medium))
           .textCase(nil)
@@ -235,12 +249,15 @@ private struct ReviewDrawerSheet: View {
 
   private var syncSection: some View {
     Section("context-hub Endpoint") {
-      TextField("https://hub.tailnet.ts.net:9430", text: Bindable(review).hubURL)
+      TextField(
+        review.entry(id: "dev.review.hub_url_placeholder")?.template ?? "https://hub.tailnet.ts.net:9430",
+        text: Bindable(review).hubURL
+      )
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .font(.system(size: 14).monospaced())
       HStack {
-        Text("Status")
+        CopyText(id: "dev.review.status", fallback: "Status")
         Spacer()
         Text(review.syncState.label)
           .foregroundStyle(.secondary)
@@ -251,14 +268,16 @@ private struct ReviewDrawerSheet: View {
       }
       if let at = review.lastSyncAt {
         HStack {
-          Text("Last synced")
+          CopyText(id: "dev.review.last_synced", fallback: "Last synced")
           Spacer()
           Text(at, style: .time)
             .foregroundStyle(.secondary)
         }
       }
-      Button("Sync Now") {
+      Button {
         Task { await review.sync() }
+      } label: {
+        CopyText(id: "dev.review.sync_now", fallback: "Sync Now")
       }
     }
   }

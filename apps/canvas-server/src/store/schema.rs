@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS boards (
     created_at_ms INTEGER NOT NULL,
     updated_at_ms INTEGER NOT NULL,
     server_seq INTEGER NOT NULL DEFAULT 0,
+    node_count INTEGER NOT NULL DEFAULT 0,
+    snapshot_seq INTEGER,
     nodes_json TEXT NOT NULL DEFAULT '[]',
     text_snapshot BLOB
 );
@@ -99,8 +101,39 @@ pub(super) fn init_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
         )?;
     }
     conn.execute_batch(SCHEMA_SQL)?;
+    migrate_boards_columns(conn)?;
     migrate_share_links_columns(conn)?;
     backfill_board_blobs(conn)?;
+    Ok(())
+}
+
+fn migrate_boards_columns(conn: &Connection) -> Result<(), rusqlite::Error> {
+    let cols = table_columns(conn, "boards")?;
+    let added_node_count = !cols.iter().any(|c| c == "node_count");
+    if added_node_count {
+        conn.execute(
+            "ALTER TABLE boards ADD COLUMN node_count INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
+    if !cols.iter().any(|c| c == "snapshot_seq") {
+        conn.execute("ALTER TABLE boards ADD COLUMN snapshot_seq INTEGER", [])?;
+    }
+    if added_node_count {
+        let board_rows: Vec<(String, String)> = {
+            let mut stmt = conn.prepare("SELECT board_id, nodes_json FROM boards")?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        for (board_id, nodes_json) in board_rows {
+            let nodes: Vec<Node> = serde_json::from_str(&nodes_json).unwrap_or_default();
+            let count = i64::try_from(nodes.len()).unwrap_or(i64::MAX);
+            conn.execute(
+                "UPDATE boards SET node_count = ?1 WHERE board_id = ?2",
+                params![count, &board_id],
+            )?;
+        }
+    }
     Ok(())
 }
 

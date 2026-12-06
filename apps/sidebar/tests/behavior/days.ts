@@ -73,5 +73,5 @@ S("⌫: the preview again", k("Backspace"));
 S("⇥: the thread filtered to them", k("Tab"));
 S("a #2 entry: the preview goes, hidden by the filter, still filtered", t("framing first"), k("Meta+Enter"));
 S("Esc: the outline, filtered", k("Escape"));
-S("clicking the filter in the bar at the top: the / line", { click: "button[title^='Change it']" });
+S("clicking the filter in the bar at the top: the / line", { click: "button[aria-label^='Change it']" });
 S("⌘a ⌫ ↵: everything again", k("Meta+a", "Backspace"), k("Enter"));

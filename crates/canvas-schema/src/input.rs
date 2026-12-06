@@ -14,7 +14,7 @@ pub struct StylusSample {
 
 /// Serializable platform-agnostic input stream (powers the Flight Recorder).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "event", rename_all = "snake_case")]
+#[serde(tag = "event", content = "data", rename_all = "snake_case")]
 pub enum InputEvent {
     PointerDown(StylusSample),
     PointerMove(Vec<StylusSample>),

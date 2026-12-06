@@ -158,7 +158,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let hover_world = self
             .env
             .hover_screen
-            .map(|s| self.env.camera.screen_to_world(s));
+            .map(|s| self.env.view_camera.screen_to_world(s));
         let hover_pill = hover_world.is_some_and(|w| layout.pill.contains_point(w));
         let hover_pause = layout
             .pause_rect

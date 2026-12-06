@@ -143,8 +143,10 @@ struct PerfHudPillView: View {
           }
         #endif
         Spacer()
-        Button("Clear") {
+        Button {
           bridge.resetPerfMetrics()
+        } label: {
+          CopyText(id: "perf.clear", fallback: "Clear", textStyle: .caption)
         }
         .font(.caption)
         .foregroundStyle(.secondary)

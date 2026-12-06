@@ -139,20 +139,18 @@
     </span>
   </header>
   {#if saving.elsewhere !== null}
-    <div
-      class="flex shrink-0 items-center gap-2 bg-amber-500/10 px-4 py-1.5 text-2xs whitespace-nowrap text-amber-700 dark:text-amber-400"
-    >
+    <div class="flex shrink-0 items-center gap-2 bg-warning/10 px-4 py-1.5 text-2xs whitespace-nowrap text-warning">
       <span class="min-w-0 flex-1 truncate"><Copy id="sidebar.writing.conflict" /></span>
-      <button type="button" class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(true)}>
+      <button type="button" class="rounded-sm px-1 hover:bg-warning/20" onclick={() => saving.resolve(true)}>
         <Copy id="sidebar.writing.take_theirs" />
       </button>
-      <button type="button" class="rounded-sm px-1 hover:bg-amber-500/20" onclick={() => saving.resolve(false)}>
+      <button type="button" class="rounded-sm px-1 hover:bg-warning/20" onclick={() => saving.resolve(false)}>
         <Copy id="sidebar.writing.keep_mine" />
       </button>
     </div>
   {/if}
   <main class="writing min-h-0 flex-1 overflow-y-auto px-8 py-6">
-    <div bind:this={el} class="mx-auto max-w-[38rem]"></div>
+    <div bind:this={el} class="mx-auto max-w-152"></div>
   </main>
 </div>
 

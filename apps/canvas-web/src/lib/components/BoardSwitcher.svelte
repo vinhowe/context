@@ -245,7 +245,7 @@
   <dialog
     bind:this={dialogEl}
     data-board-switcher
-    aria-label="Board Switcher"
+    aria-label={copyText(copyStore, "boards.switcher_dialog_label").text}
     class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-start justify-center overflow-hidden border-0 bg-transparent px-3 pt-[max(1rem,min(2.5rem,8dvh),env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-inherit outline-none open:flex sm:px-4 backdrop:bg-background/55 backdrop:backdrop-blur-[2px]"
     oncancel={handleCancel}
     onclose={handleNativeClose}
@@ -374,7 +374,7 @@
           </div>
         {:else}
           {#each sections as section (section.kind === "folder" ? section.folder.id : "__unfiled__")}
-            <div class="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
+            <div class="px-2 pt-2 pb-1 text-2xs font-medium text-muted-foreground">
               {#if section.kind === "folder"}
                 {section.folder.name}
               {:else}

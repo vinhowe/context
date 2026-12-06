@@ -29,7 +29,7 @@ use share::{MIN_SECRET_LEN, ShareConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use store::{BoardListFilter, BoardStore};
+use store::BoardStore;
 use tailscale::TailscaleResolver;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -147,11 +147,7 @@ fn load_config() -> Result<ServerConfig, String> {
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
-    let boards = state
-        .hub
-        .list_boards(&BoardListFilter::default())
-        .await
-        .len();
+    let boards = state.store.count_active_boards();
     let active_peers = state.hub.active_peer_count().await;
     Json(HealthResponse {
         ok: true,

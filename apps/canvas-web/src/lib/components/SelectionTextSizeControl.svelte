@@ -30,6 +30,8 @@
   const activePreset = $derived(matchingTextSizePreset(p.baseFontSize, styleSchema.textSizePresets));
   const triggerLabel = $derived(copyText(copyStore, "text_size.presets_label").text);
   const customLabel = $derived(copyText(copyStore, "text_size.custom_label").text);
+  const smallerTextLabel = $derived(copyText(copyStore, "text_size.smaller").text);
+  const largerTextLabel = $derived(copyText(copyStore, "text_size.larger").text);
   const triggerDisplay = $derived(formatTextSizeTrigger(p.baseFontSize));
   const triggerAriaLabel = $derived.by(() => {
     if (p.baseFontSize === null) return `${triggerLabel}: Mixed`;
@@ -115,8 +117,8 @@
 </script>
 
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
-  <CanvasTooltip label="Smaller text" side="top">
-    <Button variant="ghost" aria-label="Smaller text" class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
+  <CanvasTooltip label={smallerTextLabel} side="top">
+    <Button variant="ghost" aria-label={smallerTextLabel} class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
       <Icon name="minus" class="size-3.5" />
     </Button>
   </CanvasTooltip>
@@ -139,8 +141,8 @@
     </Button>
   </CanvasTooltip>
 
-  <CanvasTooltip label="Larger text" side="top">
-    <Button variant="ghost" aria-label="Larger text" class="px-1.5" onclick={() => p.onAdjustSize(2)}>
+  <CanvasTooltip label={largerTextLabel} side="top">
+    <Button variant="ghost" aria-label={largerTextLabel} class="px-1.5" onclick={() => p.onAdjustSize(2)}>
       <Icon name="plus" class="size-3.5" />
     </Button>
   </CanvasTooltip>

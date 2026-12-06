@@ -252,67 +252,75 @@
         <!-- Wrapping secondary chip row for extra cross-posts, stance, pin, and today -->
         <div class="flex min-w-0 flex-wrap items-center gap-1 text-2xs text-muted-foreground">
           {#each extraDests as d (d.id)}
-            <button
-              type="button"
-              onmousedown={keepTyping}
-              class="ui-trim inline-flex h-6 max-w-36 min-w-0 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 font-medium text-foreground transition-colors hover:bg-accent"
-              title={copyPlain("sidebar.composer.remove_dest_title")}
-              use:tally={"write.remove-thread"}
-              onclick={() => removeDest(d.id)}
-            >
-              <span class="truncate {nameFontOf(d.id)}">{d.title}</span>
-              <Icon name="x" class="size-2.5 shrink-0 text-muted-foreground" />
-            </button>
+            <Tooltip label={copyPlain("sidebar.composer.remove_dest_title")} side="top">
+              <button
+                type="button"
+                onmousedown={keepTyping}
+                class="ui-trim inline-flex h-6 max-w-36 min-w-0 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 font-medium text-foreground transition-colors hover:bg-accent"
+                aria-label={copyPlain("sidebar.composer.remove_dest_title")}
+                use:tally={"write.remove-thread"}
+                onclick={() => removeDest(d.id)}
+              >
+                <span class="truncate {nameFontOf(d.id)}">{d.title}</span>
+                <Icon name="x" class="size-2.5 shrink-0 text-muted-foreground" />
+              </button>
+            </Tooltip>
           {/each}
 
           {#if compose.stance}
-            <button
-              type="button"
-              onmousedown={keepTyping}
-              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control pr-1.5 pl-2 font-semibold tabular-nums hover:opacity-80 {STANCE_TONE[
-                compose.stance
-              ]}"
-              title={copyPlain("sidebar.composer.clear_stance_title")}
-              use:tally={"write.stance-clear"}
-              onclick={() => (compose.stance = null)}
-            >
-              <span><Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /></span>
-              <Icon name="x" class="size-2.5 opacity-60" />
-            </button>
+            <Tooltip label={copyPlain("sidebar.composer.clear_stance_title")} side="top">
+              <button
+                type="button"
+                onmousedown={keepTyping}
+                class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control pr-1.5 pl-2 font-semibold tabular-nums hover:opacity-80 {STANCE_TONE[
+                  compose.stance
+                ]}"
+                aria-label={copyPlain("sidebar.composer.clear_stance_title")}
+                use:tally={"write.stance-clear"}
+                onclick={() => (compose.stance = null)}
+              >
+                <span><Copy id="sidebar.composer.stance_chip" params={{ stance: compose.stance }} /></span>
+                <Icon name="x" class="size-2.5 opacity-60" />
+              </button>
+            </Tooltip>
           {/if}
 
           {#if compose.pin !== null}
-            <button
-              type="button"
-              onmousedown={keepTyping}
-              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
-              title={copyPlain("sidebar.composer.unpin_title")}
-              use:tally={"write.unpin"}
-              onclick={() => (compose.pin = null)}
-            >
-              <span>
-                <Copy
-                  id="sidebar.composer.pin_chip"
-                  variant={compose.dests.length ? "here" : "overall"}
-                  params={{ term: compose.pin }}
-                />
-              </span>
-              <Icon name="x" class="size-2.5 opacity-60" />
-            </button>
+            <Tooltip label={copyPlain("sidebar.composer.unpin_title")} side="top">
+              <button
+                type="button"
+                onmousedown={keepTyping}
+                class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
+                aria-label={copyPlain("sidebar.composer.unpin_title")}
+                use:tally={"write.unpin"}
+                onclick={() => (compose.pin = null)}
+              >
+                <span>
+                  <Copy
+                    id="sidebar.composer.pin_chip"
+                    variant={compose.dests.length ? "here" : "overall"}
+                    params={{ term: compose.pin }}
+                  />
+                </span>
+                <Icon name="x" class="size-2.5 opacity-60" />
+              </button>
+            </Tooltip>
           {/if}
 
           {#if compose.today}
-            <button
-              type="button"
-              onmousedown={keepTyping}
-              class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
-              title={copyPlain("sidebar.composer.off_today_title")}
-              use:tally={"write.off-today"}
-              onclick={() => (compose.today = false)}
-            >
-              <span><Copy id="sidebar.composer.on_today" /></span>
-              <Icon name="x" class="size-2.5 opacity-60" />
-            </button>
+            <Tooltip label={copyPlain("sidebar.composer.off_today_title")} side="top">
+              <button
+                type="button"
+                onmousedown={keepTyping}
+                class="ui-trim inline-flex h-6 items-center gap-1 rounded-pod-control bg-(--color-pod-hover) pr-1.5 pl-2 text-foreground/85 hover:bg-accent"
+                aria-label={copyPlain("sidebar.composer.off_today_title")}
+                use:tally={"write.off-today"}
+                onclick={() => (compose.today = false)}
+              >
+                <span><Copy id="sidebar.composer.on_today" /></span>
+                <Icon name="x" class="size-2.5 opacity-60" />
+              </button>
+            </Tooltip>
           {/if}
         </div>
       {/if}

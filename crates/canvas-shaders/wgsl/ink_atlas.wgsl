@@ -34,7 +34,8 @@ fn ink_atlas_vs(
 // @include ink_common#quad_verts
   let tile = tiles[vid / 6u];
 // @include ink_common#vs_quad_bounds
-  let screen = mix(lo, hi, quad[vid % 6u]);
+  let q = quad[vid % 6u];
+  let screen = a + dir * mix(min_u, max_u, q.x) + nrm * mix(min_v, max_v, q.y);
 
   let uv_tile = (screen - tile.min_px) * tile.inv_span_px;
   let uv_atlas = tile.atlas_origin + uv_tile * tile.atlas_scale;

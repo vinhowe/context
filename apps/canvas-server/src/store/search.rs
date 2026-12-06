@@ -1,20 +1,18 @@
 use super::{BoardSearchHit, BoardStore, FolderFilter, parse_tags_json};
-use canvas_engine::project_semantic_tree;
-use canvas_schema::{FolderId, SemanticRole, SemanticTree};
-use canvas_sync::SyncServerState;
+use canvas_schema::{FolderId, MediaSource, NodeKind};
+use canvas_sync::{BoardDoc, SyncServerState, TextCrdt};
 use rusqlite::{OptionalExtension, Transaction, params};
 
 const MAX_FTS_TOKENS: usize = 16;
 const MAX_SEARCH_LIMIT: usize = 100;
 
 impl BoardStore {
-    /// Re-project `state`'s canonical `SemanticTree` and upsert its `board_fts` row atomically.
+    /// Extract searchable text directly from `state` and upsert its `board_fts` row atomically.
     ///
     /// # Errors
     /// Returns an error string if the `SQLite` update fails.
     pub fn reindex_board_fts(&self, state: &SyncServerState) -> Result<(), String> {
-        let content =
-            extract_searchable_content(&project_semantic_tree(&state.doc, &state.text, None));
+        let content = extract_searchable_content_from_doc(&state.doc, &state.text);
         self.with_tx(|tx| sync_fts_for_existing_board_tx(tx, &state.doc.id.0, &content))
     }
 
@@ -76,108 +74,130 @@ impl BoardStore {
     }
 }
 
-/// Extract searchable plain text from a canonical `SemanticTree`, skipping synthetic placeholders.
+/// Extract searchable plain text directly from `BoardDoc` + `TextCrdt` without running Parley/RaTeX.
 #[must_use]
-pub(super) fn extract_searchable_content(tree: &SemanticTree) -> String {
+pub(super) fn extract_searchable_content_from_doc(doc: &BoardDoc, text: &impl TextCrdt) -> String {
     let mut parts: Vec<String> = Vec::new();
-    for node in &tree.reading_order {
-        collect_node_searchable_parts(node, &mut parts);
+    for node in doc.nodes.values() {
+        match &node.kind {
+            NodeKind::Card { text_key, .. } => {
+                let raw = text.get_text_arc(text_key);
+                let trimmed = raw.trim();
+                if !trimmed.is_empty() {
+                    parts.push(trimmed.to_owned());
+                }
+            }
+            NodeKind::Section { title, .. } => {
+                let trimmed = title.trim();
+                if !trimmed.is_empty() && trimmed != "Untitled section" {
+                    parts.push(trimmed.to_owned());
+                }
+            }
+            NodeKind::Ink(stroke) => {
+                if let Some(ocr) = stroke
+                    .ocr_text
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    parts.push(format!("Handwriting: {ocr}"));
+                }
+            }
+            NodeKind::Connector { label, .. } => {
+                if let Some(lbl) = label.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    parts.push(lbl.to_owned());
+                }
+            }
+            NodeKind::Media { source, is_locked } => {
+                parts.push(describe_media_fts(source, *is_locked));
+            }
+            NodeKind::Widget {
+                bundle_id,
+                state_json,
+                title,
+                summary,
+                error_message,
+                ..
+            } => {
+                parts.push(describe_widget_fts(
+                    bundle_id,
+                    state_json,
+                    title.as_deref(),
+                    summary.as_deref(),
+                    error_message.as_deref(),
+                ));
+            }
+            NodeKind::Group => {}
+        }
     }
     parts.join("\n")
 }
 
-fn collect_node_searchable_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    match node.role {
-        SemanticRole::Card | SemanticRole::Equation => collect_card_parts(node, parts),
-        SemanticRole::Section => collect_section_parts(node, parts),
-        SemanticRole::InkStroke => collect_ink_parts(node, parts),
-        SemanticRole::Connector => collect_connector_parts(node, parts),
-        SemanticRole::Widget => collect_widget_parts(node, parts),
-        SemanticRole::Media => collect_non_placeholder_label(node, "Media", parts),
-        SemanticRole::Group => {
-            let trimmed = node.label.trim();
-            if !trimmed.is_empty() && trimmed != "Group" && !trimmed.starts_with("Group (") {
-                parts.push(trimmed.to_owned());
+fn describe_media_fts(source: &MediaSource, is_locked: bool) -> String {
+    let base = match source {
+        MediaSource::Image { mime, .. } => {
+            let subtype = mime
+                .split_once('/')
+                .map(|(_, sub)| sub.trim())
+                .filter(|s| !s.is_empty());
+            match subtype {
+                Some(sub) => format!("Image ({})", sub.to_ascii_uppercase()),
+                None => "Image".to_owned(),
             }
-            push_trimmed_opt(node.markdown_source.as_deref(), parts);
         }
-        SemanticRole::Canvas => push_trimmed_opt(node.markdown_source.as_deref(), parts),
+        MediaSource::PdfPage { page_index, .. } => {
+            format!("PDF page {}", page_index.saturating_add(1))
+        }
+    };
+    if is_locked {
+        format!("{base} (Locked)")
+    } else {
+        base
     }
 }
 
-fn collect_card_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    let md = node
-        .markdown_source
-        .as_deref()
+fn describe_widget_fts(
+    bundle_id: &str,
+    state_json: &str,
+    title: Option<&str>,
+    summary: Option<&str>,
+    error_message: Option<&str>,
+) -> String {
+    let base = title
         .map(str::trim)
-        .filter(|s| !s.is_empty());
-    if let Some(m) = md {
-        parts.push(m.to_owned());
+        .filter(|s| !s.is_empty())
+        .map_or_else(|| format!("Widget {bundle_id}"), str::to_owned);
+    if let Some(err) = error_message.map(str::trim).filter(|s| !s.is_empty()) {
+        return format!("{base} (Error: {err})");
     }
-    let spoken = node
-        .spoken_math
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && Some(*s) != md);
-    if let Some(s) = spoken {
-        parts.push(s.to_owned());
+    if let Some(sum) = summary.map(str::trim).filter(|s| !s.is_empty()) {
+        return format!("{base}: {sum}");
     }
-    let label = node.label.trim();
-    if !label.is_empty() && label != "Empty card" && Some(label) != md && Some(label) != spoken {
-        parts.push(label.to_owned());
+    if let Some(preview) = concise_widget_state_preview(state_json) {
+        return format!("{base}: {preview}");
     }
+    base
 }
 
-fn collect_section_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    let label = node.label.trim();
-    if !label.is_empty() && label != "Untitled section" {
-        let stripped = label.strip_prefix("Section: ").unwrap_or(label).trim();
-        if !stripped.is_empty() {
-            parts.push(stripped.to_owned());
-        }
-    }
-    push_trimmed_opt(node.markdown_source.as_deref(), parts);
-}
-
-fn collect_ink_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    collect_non_placeholder_label(node, "Ink stroke", parts);
-}
-
-fn collect_connector_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    let label = node.label.trim();
-    if !label.is_empty()
-        && label != "Connector"
-        && !label.starts_with("Connector from ")
-        && !label.starts_with("Connector to ")
-    {
-        let stripped = label.strip_prefix("Connector: ").unwrap_or(label).trim();
-        if !stripped.is_empty() {
-            parts.push(stripped.to_owned());
-        }
-    }
-    push_trimmed_opt(node.markdown_source.as_deref(), parts);
-}
-
-fn collect_widget_parts(node: &canvas_schema::SemanticNode, parts: &mut Vec<String>) {
-    collect_non_placeholder_label(node, "Widget", parts);
-}
-
-fn collect_non_placeholder_label(
-    node: &canvas_schema::SemanticNode,
-    placeholder: &str,
-    parts: &mut Vec<String>,
-) {
-    let label = node.label.trim();
-    if !label.is_empty() && label != placeholder {
-        parts.push(label.to_owned());
-    }
-    push_trimmed_opt(node.markdown_source.as_deref(), parts);
-}
-
-fn push_trimmed_opt(raw: Option<&str>, parts: &mut Vec<String>) {
-    if let Some(s) = raw.map(str::trim).filter(|s| !s.is_empty()) {
-        parts.push(s.to_owned());
-    }
+fn concise_widget_state_preview(state_json: &str) -> Option<String> {
+    let parsed: serde_json::Value = serde_json::from_str(state_json).ok()?;
+    let preview = match parsed {
+        serde_json::Value::Object(map) if !map.is_empty() => map
+            .iter()
+            .take(3)
+            .map(|(k, v)| match v {
+                serde_json::Value::String(s) => format!("{k}={s}"),
+                serde_json::Value::Number(n) => format!("{k}={n}"),
+                serde_json::Value::Bool(b) => format!("{k}={b}"),
+                _ => k.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        serde_json::Value::String(s) if !s.trim().is_empty() => s.trim().to_owned(),
+        _ => return None,
+    };
+    let clipped: String = preview.chars().take(80).collect();
+    (!clipped.is_empty()).then_some(clipped)
 }
 
 /// Sanitize a user search string into safe quoted `FTS5` prefix terms (`"tok"*`).

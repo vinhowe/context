@@ -224,7 +224,7 @@
       </div>
       {#each rows as [keys, copyId] (keys.join())}
         <div class="flex items-start gap-2 py-0.5 text-xs/snug">
-          <span class="flex w-[5.5rem] shrink-0 flex-wrap gap-0.5">
+          <span class="flex w-22 shrink-0 flex-wrap gap-0.5">
             {#each keys as k (k)}<Keys keys={k} />{/each}
           </span>
           <span class="text-muted-foreground">

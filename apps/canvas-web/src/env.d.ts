@@ -92,6 +92,13 @@ declare module "$canvas-wasm" {
     cameraOriginX(): number;
     cameraOriginY(): number;
     cameraZoom(): number;
+    anchorOffsetRelX(): number;
+    anchorOffsetRelY(): number;
+    staticEpoch(): bigint;
+    staticRectFloatCount(): number;
+    staticInkFloatCount(): number;
+    staticGlyphFloatCount(): number;
+    staticImageQuadFloatCount(): number;
   }
 
   export default function init(): Promise<InitOutput>;
