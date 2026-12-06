@@ -81,7 +81,7 @@
     onCommit={(task: TimelineTask) => mru.commitTask(task, handleCommitTask)}
     onCancel={() => mru.closeTasks()}
   />
-{:else if mru.workspaceOpen && mru.workspaceTask}
+{:else if mru.workspaceOpen}
   <WorkspaceMruSwitcher
     task={mru.workspaceTask}
     items={mru.workspaceItems}

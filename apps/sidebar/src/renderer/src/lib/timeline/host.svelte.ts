@@ -9,6 +9,7 @@ import type { TimelineStore } from "./store.svelte";
 import { agentLinkKey, type OutlinerThreadOption } from "./types";
 import {
   agentWorkspaceKey,
+  orderUnassignedWorkspaceItems,
   orderWorkspaceItems,
   outlinerWorkspaceKey,
   restoreTargetForTask,
@@ -54,6 +55,9 @@ function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem):
   if (item.kind === "tab") {
     deps.openBrowserTab(item.tabId);
     deps.timeline.recordItemFocus(item.key);
+  } else if (item.kind === "closed-tab") {
+    deps.timeline.expectOpenUrlForTask(item.taskId, item.url);
+    deps.openRawBrowserTab(item.url);
   } else if (item.kind === "agent") {
     deps.openAgentThread(item.environmentId, item.threadId);
     deps.timeline.recordItemFocus(item.key);
@@ -71,8 +75,9 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
 
   const stepWorkspace = (delta: -1 | 1, currentWorkspaceKey: string | null): boolean => {
     const active = timeline.activeTask;
-    if (!active || timeline.sidebarMode !== "timeline") return false;
-    const items = orderWorkspaceItems(active, buildLookup(deps), currentWorkspaceKey);
+    const items = active
+      ? orderWorkspaceItems(active, buildLookup(deps), currentWorkspaceKey)
+      : orderUnassignedWorkspaceItems(timeline.state, deps.getLiveTabs(), deps.getAgentThreads(), currentWorkspaceKey);
     return mru.stepWorkspace(delta, active, items);
   };
 

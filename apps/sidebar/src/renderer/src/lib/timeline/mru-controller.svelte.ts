@@ -23,17 +23,14 @@ export class TimelineMruController {
   taskList = $state<readonly TimelineTask[]>([]);
   taskIndex = $state(0);
 
-  // Ctrl+Tab (within active task workspace)
+  // Ctrl+Tab (within active task or unassigned workspace)
+  workspaceOpen = $state(false);
   workspaceTask = $state<TimelineTask | null>(null);
   workspaceItems = $state<readonly WorkspaceItem[]>([]);
   workspaceIndex = $state(0);
 
   get taskOpen(): boolean {
     return this.taskList.length > 0;
-  }
-
-  get workspaceOpen(): boolean {
-    return this.workspaceTask !== null && this.workspaceItems.length > 0;
   }
 
   // ---- Option+Tab: across tasks ---------------------------------------------------------------
@@ -79,18 +76,19 @@ export class TimelineMruController {
     this.taskIndex = 0;
   }
 
-  // ---- Ctrl+Tab: within active task workspace -------------------------------------------------
+  // ---- Ctrl+Tab: within active workspace ------------------------------------------------------
 
   stepWorkspace(delta: -1 | 1, task: TimelineTask | null, items: readonly WorkspaceItem[]): boolean {
-    if (!task || items.length < 2) return false;
     this.closeTasks();
-    if (!this.workspaceOpen || this.workspaceTask?.id !== task.id) {
+    const taskId = task?.id ?? null;
+    if (!this.workspaceOpen || (this.workspaceTask?.id ?? null) !== taskId) {
+      this.workspaceOpen = true;
       this.workspaceTask = task;
       this.workspaceItems = items;
-      this.workspaceIndex = stepWrap(0, delta, items.length);
+      this.workspaceIndex = items.length > 1 ? stepWrap(0, delta, items.length) : 0;
       return true;
     }
-    this.workspaceIndex = stepWrap(this.workspaceIndex, delta, this.workspaceItems.length);
+    this.workspaceIndex = items.length > 0 ? stepWrap(this.workspaceIndex, delta, this.workspaceItems.length) : 0;
     return true;
   }
 
@@ -105,6 +103,7 @@ export class TimelineMruController {
   }
 
   closeWorkspace(): void {
+    this.workspaceOpen = false;
     this.workspaceTask = null;
     this.workspaceItems = [];
     this.workspaceIndex = 0;

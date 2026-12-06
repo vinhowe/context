@@ -25,8 +25,9 @@ import {
   unassignedTabs,
 } from "./model";
 import { buildSampleDay } from "./seed";
+import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { LiveTabRef } from "./types";
-import { orderTasksMru, tabWorkspaceKey } from "./workspace";
+import { orderTasksMru, orderUnassignedWorkspaceItems, orderWorkspaceItems, tabWorkspaceKey } from "./workspace";
 
 const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
 const MIN = 60_000;
@@ -186,5 +187,55 @@ describe("task timeline model", () => {
     const focused = recordTaskItemFocus(resumed.state, first.task.id, tabWorkspaceKey("u9"), "node_res");
     expect(focused.tasks[0]?.itemMru?.[0]).toBe("tab:u9");
     expect(focused.tasks[0]?.lastOutlinerThreadId).toBe("node_res");
+  });
+
+  it("orders active task workspace items with closed tabs and builds unassigned workspace list", () => {
+    const liveTab = (id: number, uid: string, url: string, title: string): BrowserTabSummary => ({
+      id,
+      uid,
+      url,
+      title,
+      favicon: "",
+      loading: false,
+      unloaded: false,
+      audible: false,
+      muted: false,
+      crashed: false,
+      devtoolsOpen: false,
+      canGoBack: false,
+      canGoForward: false,
+      zoom: 1,
+      security: "secure",
+    });
+    const created = createTask(EMPTY_TIMELINE, "Tax", T0);
+    if (!created) throw new Error("expected task");
+    let state = linkTab(created.state, created.task.id, "u1");
+    state = {
+      ...state,
+      tasks: state.tasks.map((t) =>
+        t.id === created.task.id
+          ? {
+              ...t,
+              closedTabs: [
+                { uid: "c1", url: "https://vin.how/", title: "Vin", favicon: "", closedAt: T0 + 1000 },
+                { uid: "c2", url: "https://irs.gov/", title: "IRS", favicon: "", closedAt: T0 + 2000 },
+              ],
+            }
+          : t,
+      ),
+    };
+    const t1 = liveTab(1, "u1", "https://vin.how/", "Vin");
+    const t2 = liveTab(2, "u2", "https://howe.vin/", "Howe");
+    const task = state.tasks[0];
+    if (!task) throw new Error("expected task");
+    const items = orderWorkspaceItems(
+      task,
+      { liveTabsByUid: new Map([[t1.uid, t1]]), agentsByKey: new Map(), outlinerById: new Map() },
+      tabWorkspaceKey("u1"),
+    );
+    expect(items.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Vin", "closed-tab:IRS"]);
+
+    const unassigned = orderUnassignedWorkspaceItems(state, [t1, t2], [], tabWorkspaceKey("u2"));
+    expect(unassigned.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Howe"]);
   });
 });

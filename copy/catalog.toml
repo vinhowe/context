@@ -3947,6 +3947,10 @@ template = "Close outliner pane"
 status = "draft"
 template = "Close tab everywhere"
 
+[entries."browser.timeline.closed_badge"]
+status = "draft"
+template = "closed"
+
 [entries."browser.timeline.closed_count"]
 status = "draft"
 template = "{count} closed"
@@ -4030,6 +4034,10 @@ template = "Release Option to switch"
 [entries."browser.timeline.mru_tasks_title"]
 status = "draft"
 template = "Tasks"
+
+[entries."browser.timeline.mru_workspace_empty"]
+status = "draft"
+template = "No tabs or threads in this workspace yet."
 
 [entries."browser.timeline.mru_workspace_release"]
 status = "draft"
