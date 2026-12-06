@@ -7,29 +7,14 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { launchChromeSession, waitForCanvasBoot } from "./e2e/cdp.ts";
-import { startIsolatedStack } from "./e2e/harness.ts";
+import { launchBrowserSession, waitForCanvasBoot } from "./e2e/browser.ts";
+import { mcpCall, seedBoardNodes, startIsolatedStack } from "./e2e/harness.ts";
 import { waitForInspect } from "./e2e/inspect.ts";
 import { comparePngRgba, decodePngRgba, type PixelDiffMetrics } from "./lib/png-diff.ts";
 
 const VIEW_W = 960;
 const VIEW_H = 640;
 const BOARD_ID = `parity-${Date.now()}`;
-
-async function mcpCall(serverUrl: string, name: string, args: Record<string, unknown>): Promise<unknown> {
-  const res = await fetch(`${serverUrl}/mcp`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-  });
-  const body = (await res.json()) as {
-    result?: { isError?: boolean; content?: { data?: string; text?: string }[] };
-  };
-  if (!res.ok || body.result?.isError) {
-    throw new Error(`MCP ${name} failed: ${JSON.stringify(body)}`);
-  }
-  return body.result;
-}
 
 const GOLDEN_NODES = [
   {
@@ -84,19 +69,7 @@ const GOLDEN_NODES = [
 ];
 
 async function seedGoldenBoard(serverUrl: string): Promise<void> {
-  const createRes = await fetch(`${serverUrl}/api/boards`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: BOARD_ID, title: "Render Parity Golden" }),
-  });
-  if (!createRes.ok) throw new Error(`Failed creating board: ${createRes.status}`);
-
-  for (const node of GOLDEN_NODES) {
-    await mcpCall(serverUrl, "canvas_dispatch_command", {
-      board_id: BOARD_ID,
-      command: { cmd: "create_node", node },
-    });
-  }
+  await seedBoardNodes(serverUrl, BOARD_ID, "Render Parity Golden", GOLDEN_NODES);
   await mcpCall(serverUrl, "canvas_edit_card_text", {
     board_id: BOARD_ID,
     node_id: "card-parity",
@@ -125,35 +98,22 @@ async function renderRustPng(serverUrl: string, isDark: boolean): Promise<Uint8A
 async function runThemeCheck(webUrl: string, serverUrl: string, isDark: boolean): Promise<PixelDiffMetrics> {
   const tag = isDark ? "dark" : "light";
   const rustPng = await renderRustPng(serverUrl, isDark);
-  const cdp = await launchChromeSession({
+  const session = await launchBrowserSession({
     url: `${webUrl}/?board=${encodeURIComponent(BOARD_ID)}`,
     width: VIEW_W,
     height: VIEW_H,
+    dpr: 1,
     dark: isDark,
   });
   try {
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: VIEW_W,
-      height: VIEW_H,
-      deviceScaleFactor: 1,
-      mobile: false,
+    await waitForCanvasBoot(session);
+    await session.page.addStyleTag({
+      content:
+        "[data-canvas-chrome], [data-canvas-chrome] *, body *:not(canvas):not(:has(canvas)) { visibility: hidden !important; opacity: 0 !important; }",
     });
-    await cdp.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-color-scheme", value: tag }],
-    });
-    await waitForCanvasBoot(cdp);
-    await cdp.evalJson<boolean>(
-      `(() => {
-        const s = document.createElement("style");
-        s.textContent = "[data-canvas-chrome], [data-canvas-chrome] *, body *:not(canvas):not(:has(canvas)) { visibility: hidden !important; opacity: 0 !important; }";
-        document.head.appendChild(s);
-        return true;
-      })()`,
-    );
-    await waitForInspect(cdp, (v) => v.cards.some((c) => c.runs.length > 0), "golden card text runs", 8000);
+    await waitForInspect(session, (v) => v.cards.some((c) => c.runs.length > 0), "golden card text runs", 8000);
     await delay(250);
-    const shot = (await cdp.send("Page.captureScreenshot", { format: "png" })) as { data: string };
-    const webgpuPng = new Uint8Array(Buffer.from(shot.data, "base64"));
+    const webgpuPng = new Uint8Array(await session.page.screenshot());
 
     writeFileSync(`/tmp/parity-rust-${tag}.png`, rustPng);
     writeFileSync(`/tmp/parity-webgpu-${tag}.png`, webgpuPng);
@@ -164,7 +124,7 @@ async function runThemeCheck(webUrl: string, serverUrl: string, isDark: boolean)
     }
     return metrics;
   } finally {
-    await cdp.close();
+    await session.close();
   }
 }
 

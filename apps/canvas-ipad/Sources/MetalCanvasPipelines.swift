@@ -17,12 +17,24 @@ struct ReticleUniforms {
   var color: SIMD4<Float>
 }
 
-struct CompositeUniforms {
+struct CompositeEntry {
   var minPt: SIMD2<Float>
   var maxPt: SIMD2<Float>
+  var uvMin: SIMD2<Float>
+  var uvMax: SIMD2<Float>
   var viewport: SIMD2<Float>
   var opacity: Float
   var pad: Float = 0
+
+  init(minPt: SIMD2<Float>, maxPt: SIMD2<Float>, viewport: SIMD2<Float>, opacity: Float) {
+    let invVp = SIMD2<Float>(1.0 / max(1.0, viewport.x), 1.0 / max(1.0, viewport.y))
+    self.minPt = minPt
+    self.maxPt = maxPt
+    self.uvMin = minPt * invVp
+    self.uvMax = maxPt * invVp
+    self.viewport = viewport
+    self.opacity = opacity
+  }
 }
 
 enum CanvasMetalBlendMode {
@@ -44,8 +56,16 @@ struct MetalCanvasPipelines {
   let ink: MTLRenderPipelineState
   let reticle: MTLRenderPipelineState
   let composite: MTLRenderPipelineState
+  let compositeSampler: MTLSamplerState
 
   init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat) {
+    let sampDesc = MTLSamplerDescriptor()
+    sampDesc.minFilter = .nearest
+    sampDesc.magFilter = .nearest
+    sampDesc.sAddressMode = .clampToEdge
+    sampDesc.tAddressMode = .clampToEdge
+    guard let compSamp = device.makeSamplerState(descriptor: sampDesc) else { return nil }
+    compositeSampler = compSamp
     do {
       grid = try Self.makePipeline(
         device: device, library: library, vs: "grid_vs", fs: "grid_fs",

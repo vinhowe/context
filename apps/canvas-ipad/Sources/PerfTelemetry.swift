@@ -404,42 +404,23 @@ final class MetalPerfTracker {
     _ samples: [Float],
     budgetMs: Double
   ) -> (activeMs: Double, hitchMsPerSec: Double, worst1sMsPerSec: Double, hitchFrames: Int) {
-    var activeMs = 0.0
-    var totalOverrun = 0.0
-    var hitchFrames = 0
-    var winDur = 0.0
-    var winOverrun = 0.0
-    var worst1s = 0.0
-    var left = 0
-    let threshold = budgetMs + Self.hitchToleranceMs
-
-    for right in 0..<samples.count {
-      let g = Double(samples[right])
-      guard g > 0 else { continue }
-      let overrun = g > threshold ? (g - budgetMs) : 0
-      activeMs += g
-      totalOverrun += overrun
-      if overrun > 0 { hitchFrames += 1 }
-
-      winDur += g
-      winOverrun += overrun
-      while winDur > 1000.0 && left < right {
-        let lg = Double(samples[left])
-        let lo = lg > threshold ? (lg - budgetMs) : 0
-        winDur -= lg
-        winOverrun -= lo
-        left += 1
-      }
-      let rate = winOverrun / max(winDur / 1000.0, 1.0)
-      if rate > worst1s { worst1s = rate }
+    struct MetricsWire: Decodable {
+      let active_ms: Double
+      let hitch_ms_per_sec: Double
+      let worst_1s_hitch_ms_per_sec: Double
+      let hitch_frames: Int
     }
-
-    let hitchRate = activeMs > 0 ? totalOverrun / (activeMs / 1000.0) : 0
-    return (
-      (activeMs * 10.0).rounded() / 10.0,
-      (hitchRate * 100.0).rounded() / 100.0,
-      (worst1s * 100.0).rounded() / 100.0,
-      hitchFrames
-    )
+    let doubles = samples.map(Double.init)
+    guard let reqData = try? JSONEncoder().encode(doubles),
+      let reqJson = String(data: reqData, encoding: .utf8),
+      let m = CanvasClientFFI.staticCall(
+        "compute_hitch_metrics",
+        ["samples_json": reqJson, "budget_ms": budgetMs],
+        as: MetricsWire.self
+      )
+    else {
+      return (0, 0, 0, 0)
+    }
+    return (m.active_ms, m.hitch_ms_per_sec, m.worst_1s_hitch_ms_per_sec, m.hitch_frames)
   }
 }

@@ -15,6 +15,7 @@ private final class Chrome3DPipelineCache {
     let depthAlwaysNoWrite: MTLDepthStencilState
     let depthLessWrite: MTLDepthStencilState
     let depthEqualNoWrite: MTLDepthStencilState
+    let shadowSampler: MTLSamplerState
   }
 
   static var cached: Entry?
@@ -35,22 +36,23 @@ struct Toolbar3DMetalResources {
   let depthAlwaysNoWrite: MTLDepthStencilState
   let depthLessWrite: MTLDepthStencilState
   let depthEqualNoWrite: MTLDepthStencilState
+  let shadowSampler: MTLSamplerState
   let meshVertBuf: MTLBuffer
   let meshIdxBuf: MTLBuffer
   let shadowAtlas: MTLTexture
   let instBuffers: [MTLBuffer]
   let globalsBuffers: [MTLBuffer]
-  let asset: ToolbarIconsAsset
+  let asset: ToolbarMeshPack
   let ranges: [ToolbarIconMeshRange]
 
   @MainActor
   static func create(
     device: MTLDevice,
     pixelFormat: MTLPixelFormat,
-    asset providedAsset: ToolbarIconsAsset? = nil
+    asset providedAsset: ToolbarMeshPack? = nil
   ) -> Toolbar3DMetalResources? {
     guard
-      let asset = providedAsset ?? ToolbarIconsAsset.loadBundled(),
+      let asset = providedAsset ?? ToolbarMeshPack.loadBundled(),
       !asset.icons.isEmpty
     else {
       return nil
@@ -63,11 +65,17 @@ struct Toolbar3DMetalResources {
     {
       shared = existing
     } else {
+      let sampDesc = MTLSamplerDescriptor()
+      sampDesc.minFilter = .linear
+      sampDesc.magFilter = .linear
+      sampDesc.sAddressMode = .clampToEdge
+      sampDesc.tAddressMode = .clampToEdge
       guard
         let queue = device.makeCommandQueue(),
         let library = device.makeDefaultLibrary(),
         let pipes = buildRenderPipelines(device: device, library: library, pixelFormat: pixelFormat),
-        let depths = buildDepthStates(device: device)
+        let depths = buildDepthStates(device: device),
+        let shadowSampler = device.makeSamplerState(descriptor: sampDesc)
       else {
         return nil
       }
@@ -81,18 +89,18 @@ struct Toolbar3DMetalResources {
         meshColorPipe: pipes.color,
         depthAlwaysNoWrite: depths.alwaysNoWrite,
         depthLessWrite: depths.lessWrite,
-        depthEqualNoWrite: depths.equalNoWrite
+        depthEqualNoWrite: depths.equalNoWrite,
+        shadowSampler: shadowSampler
       )
       Chrome3DPipelineCache.cached = entry
       shared = entry
     }
 
-    let geo = Toolbar3DMeshBuilder.build(from: asset)
     guard
-      !geo.vertData.isEmpty,
-      !geo.idxData.isEmpty,
-      let meshVertBuf = makeSharedBuffer(device: device, values: geo.vertData),
-      let meshIdxBuf = makeSharedBuffer(device: device, values: geo.idxData),
+      !asset.vertByteRange.isEmpty,
+      !asset.idxByteRange.isEmpty,
+      let meshVertBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.vertByteRange),
+      let meshIdxBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.idxByteRange),
       let shadowAtlas = makeShadowAtlasTexture(device: device)
     else {
       return nil
@@ -120,7 +128,7 @@ struct Toolbar3DMetalResources {
       asset: asset,
       shadowAtlas: shadowAtlas,
       meshVertBuf: meshVertBuf,
-      vertCount: geo.vertCount
+      vertCount: asset.vertCount
     ) else {
       return nil
     }
@@ -134,22 +142,23 @@ struct Toolbar3DMetalResources {
       depthAlwaysNoWrite: shared.depthAlwaysNoWrite,
       depthLessWrite: shared.depthLessWrite,
       depthEqualNoWrite: shared.depthEqualNoWrite,
+      shadowSampler: shared.shadowSampler,
       meshVertBuf: meshVertBuf,
       meshIdxBuf: meshIdxBuf,
       shadowAtlas: shadowAtlas,
       instBuffers: instBufs,
       globalsBuffers: globBufs,
       asset: asset,
-      ranges: geo.ranges
+      ranges: asset.ranges
     )
   }
 
-  private static func makeSharedBuffer<T>(device: MTLDevice, values: [T]) -> MTLBuffer? {
-    let byteCount = values.count * MemoryLayout<T>.stride
-    guard byteCount > 0 else { return nil }
-    return values.withUnsafeBytes { raw in
+  private static func makeSharedBuffer(device: MTLDevice, data: Data, range: Range<Int>) -> MTLBuffer? {
+    let byteCount = range.count
+    guard byteCount > 0, range.lowerBound >= 0, range.upperBound <= data.count else { return nil }
+    return data.withUnsafeBytes { raw in
       guard let base = raw.baseAddress else { return nil }
-      return device.makeBuffer(bytes: base, length: byteCount, options: .storageModeShared)
+      return device.makeBuffer(bytes: base.advanced(by: range.lowerBound), length: byteCount, options: .storageModeShared)
     }
   }
 
@@ -169,16 +178,15 @@ struct Toolbar3DMetalResources {
     device: MTLDevice,
     queue: MTLCommandQueue,
     library: MTLLibrary,
-    asset: ToolbarIconsAsset,
+    asset: ToolbarMeshPack,
     shadowAtlas: MTLTexture,
     meshVertBuf: MTLBuffer,
     vertCount: Int
   ) -> Bool {
-    let packed = Toolbar3DMeshBuilder.packBakeData(from: asset)
     guard
-      let bezBuf = makeSharedBuffer(device: device, values: packed.bezierFloats),
-      let chBuf = makeSharedBuffer(device: device, values: packed.chunkFloats),
-      let tileBuf = makeSharedBuffer(device: device, values: packed.tileFloats),
+      let bezBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.bezByteRange),
+      let chBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.chunkByteRange),
+      let tileBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.tileByteRange),
       let vsBake = library.makeFunction(name: "vs_toolbar_bake"),
       let fsBake = library.makeFunction(name: "fs_toolbar_bake_shadow"),
       let csBake = library.makeFunction(name: "cs_toolbar_bake_verts")
@@ -215,12 +223,12 @@ struct Toolbar3DMetalResources {
     }
 
     if let comp = cmdBuf.makeComputeCommandEncoder() {
-      var countU32 = UInt32(vertCount)
+      var bakeParams = SIMD4<UInt32>(UInt32(vertCount), 0, 0, 0)
       comp.setComputePipelineState(bakeVertPipe)
       comp.setBuffer(bezBuf, offset: 0, index: 0)
       comp.setBuffer(chBuf, offset: 0, index: 1)
       comp.setBuffer(meshVertBuf, offset: 0, index: 2)
-      comp.setBytes(&countU32, length: MemoryLayout<UInt32>.stride, index: 3)
+      comp.setBytes(&bakeParams, length: MemoryLayout<SIMD4<UInt32>>.stride, index: 3)
       let tgWidth = min(64, max(1, bakeVertPipe.maxTotalThreadsPerThreadgroup))
       comp.dispatchThreads(
         MTLSize(width: vertCount, height: 1, depth: 1),
@@ -384,6 +392,7 @@ struct Toolbar3DMetalResources {
     enc.setFragmentBuffer(instBuf, offset: 0, index: 0)
     enc.setFragmentBuffer(globBuf, offset: 0, index: 1)
     enc.setFragmentTexture(shadowAtlas, index: 0)
+    enc.setFragmentSamplerState(shadowSampler, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: 1, baseInstance: idx)
 
     enc.setCullMode(.none)

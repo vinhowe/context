@@ -1,12 +1,8 @@
 // Pure repo-wide invariant rules (zero external parser dependencies).
-// Extracted from scripts/invariants-rules.ts so repo-wide checks and per-file source rules
-// stay in cohesive, well-sized modules.
-import { buildLineStarts, lineAt } from "./design-scan.ts";
-import { hasIgnoreComment, type InvariantProblem, maskComments } from "./invariants-rules.ts";
+import { type InvariantProblem } from "./invariants-rules.ts";
+import { blank, buildLineStarts, isLineIgnored, lineAt, maskAllComments } from "./lib/scan.ts";
 
-/** Hard budget for always-loaded root agent instructions (`AGENTS.md` + `CLAUDE.md`). */
 const ROOT_AGENT_CONTEXT_MAX_BYTES = 8_000;
-// Hard budget per scoped subsystem instruction file (apps/<name>/CLAUDE.md, packages/<name>/CLAUDE.md, etc.).
 const SCOPED_AGENT_CONTEXT_MAX_BYTES = 3_000;
 
 const CATALOG_ENTRY_RE = /^\[entries\."([^"]+)"\]/gm;
@@ -41,8 +37,7 @@ export function parseCatalogKeys(tomlSource: string): Set<string> {
 
 function normalizeDocCandidate(raw: string): string | null {
   const clean = raw.replace(/:\d+(?:-\d+)?$/, "").replace(/\/$/, "");
-  if (!clean || /[*{}<>…$?]|(?:\.\.\.)/.test(clean)) return null;
-  if (!clean.includes("/") || clean.endsWith("/")) return null;
+  if (!clean || /[*{}<>…$?]|(?:\.\.\.)/.test(clean) || !clean.includes("/")) return null;
   return clean;
 }
 
@@ -56,14 +51,14 @@ export function checkDocPaths(
   const lines = source.split("\n");
   const out: InvariantProblem[] = [];
   const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
-  const masked = source.replace(DOC_FENCE_RE, (m) => m.replace(/[^\n]/g, " "));
+  const masked = source.replace(DOC_FENCE_RE, blank);
   for (const m of masked.matchAll(DOC_BACKTICK_PATH_RE)) {
     const candidate = normalizeDocCandidate(m[1] ?? "");
     if (!candidate) continue;
     const relFromDoc = dir ? `${dir}/${candidate}` : candidate;
     if (pathExists(candidate) || pathExists(relFromDoc)) continue;
     const line = lineAt(starts, m.index);
-    if (hasIgnoreComment(lines, line, "invariant/broken-doc-paths")) continue;
+    if (isLineIgnored(lines, line, "invariant/broken-doc-paths", "invariant")) continue;
     out.push({
       file,
       line,
@@ -123,7 +118,7 @@ export function checkCopyCatalogRefs(
   if (file.endsWith(".test.ts")) return [];
   const starts = buildLineStarts(source);
   const lines = source.split("\n");
-  const masked = maskComments(source).replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
+  const masked = maskAllComments(source);
   const out: InvariantProblem[] = [];
   const patterns = file.endsWith(".swift") ? [SWIFT_COPY_REF_RE] : [COPY_REF_RE, COPY_FN_REF_RE];
   for (const re of patterns) {
@@ -131,7 +126,7 @@ export function checkCopyCatalogRefs(
       const key = m[1];
       if (!key || !key.includes(".") || catalogKeys.has(key)) continue;
       const line = lineAt(starts, m.index);
-      if (hasIgnoreComment(lines, line, "invariant/copy-catalog-keys")) continue;
+      if (isLineIgnored(lines, line, "invariant/copy-catalog-keys", "invariant")) continue;
       out.push({
         file,
         line,

@@ -1,6 +1,5 @@
-use crate::build_guest_router;
 use crate::store;
-use crate::test_support::{call_json, make_test_state, spawn_owner};
+use crate::test_support::{TestStateBuilder, call_json, spawn_guest, spawn_owner};
 use axum::http::StatusCode;
 use canvas_schema::BoardId;
 use std::net::SocketAddr;
@@ -104,14 +103,9 @@ async fn assert_guest_http_snapshot(client: &reqwest::Client, guest_addr: Socket
 
 #[tokio::test]
 async fn http_snapshot_serves_canv1_binary_etag_304_json_fallback_and_guest_isolation() {
-    let state = make_test_state(false);
+    let state = TestStateBuilder::new().build();
     let (owner_addr, owner_task) = spawn_owner(Arc::clone(&state)).await;
-    let guest_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let guest_addr = guest_listener.local_addr().unwrap();
-    let guest_state = Arc::clone(&state);
-    let guest_task = tokio::spawn(async move {
-        let _ = axum::serve(guest_listener, build_guest_router(guest_state)).await;
-    });
+    let (guest_addr, guest_task) = spawn_guest(Arc::clone(&state)).await;
 
     let client = reqwest::Client::new();
     let (st, _) = call_json(

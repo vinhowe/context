@@ -32,7 +32,7 @@ function installCleanupHooks(): void {
 }
 
 /** Return a disk-backed temp root (`~/.cache/tmp` on Linux unless `TMPDIR` points off `/tmp`). */
-export function diskTmpDir(): string {
+function diskTmpDir(): string {
   const envTmp = process.env.TMPDIR?.trim();
   const root =
     envTmp && envTmp !== "/tmp" && !envTmp.startsWith("/tmp/")

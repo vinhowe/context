@@ -12,10 +12,10 @@
   import type { EditorView } from "@codemirror/view";
   import { insertNewlineContinueMarkup } from "@context/editor";
   import type { Id } from "$shared/model";
-  import { createEditor, type VimMode } from "./editor";
-  import { mention, mentionKey, watchMention } from "./mention.svelte";
+  import { attachEditorPickers, createEditor, isPlainKey, type VimMode } from "./editor";
+  import { mention, watchMention } from "./mention.svelte";
   import MentionPicker from "./MentionPicker.svelte";
-  import { linkKey, watchLink } from "./linkpick.svelte";
+  import { watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
   import { used } from "./usage";
@@ -120,12 +120,9 @@
     return true;
   }
 
-  const plainEscape = (e: KeyboardEvent): boolean =>
-    e.key === "Escape" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
-
   /** Single Esc on an empty new row: exit straight to outline normal mode (nothing to Vim-edit). */
   function leaveEmpty(e: KeyboardEvent): boolean {
-    if (!choosing || !plainEscape(e) || !view || view.state.doc.length > 0) return false;
+    if (!choosing || e.key !== "Escape" || !isPlainKey(e) || !view || view.state.doc.length > 0) return false;
     if (e.target instanceof Element && e.target.closest(".cm-vim-panel")) return false;
     used("write.leave-empty", "Esc");
     finish(true);
@@ -179,21 +176,7 @@
       },
     });
     // The # and [[ pickers' keys, and single-Esc on an empty new row, ahead of vim.
-    el.addEventListener(
-      "keydown",
-      (e) => {
-        if (view && linkKey(e, view)) {
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        if ((mention.target?.editor === view && mentionKey(e)) || leaveEmpty(e)) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
-      { capture: true },
-    );
+    attachEditorPickers(el, () => view, { scopedMention: true, extra: leaveEmpty });
     onmode?.(insert ? "insert" : "normal");
     view.focus();
   });

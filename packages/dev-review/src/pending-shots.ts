@@ -1,4 +1,5 @@
-// Pure immutable state helpers for multi-attachment screenshot/video drafts in @context/dev-review.
+// Multi-attachment screenshot/video draft state controller for @context/dev-review.
+import { mimeToAssetExt } from "@context/issues/core";
 import { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
 import type { ReviewImageInput } from "./transport.ts";
 
@@ -10,101 +11,133 @@ export interface PendingShot {
 }
 
 export interface PendingShotsState {
-  readonly shots: readonly PendingShot[];
-  readonly activeId: string | null;
-  readonly replaceId: string | null;
+  shots: readonly PendingShot[];
+  activeId: string | null;
+  replaceId: string | null;
 }
 
 let nextShotSeq = 1;
+const allocateShotId = (): string => `shot-${String(nextShotSeq++)}`;
 
-function allocateShotId(): string {
-  const id = `shot-${String(nextShotSeq)}`;
-  nextShotSeq += 1;
-  return id;
-}
+export const createPendingShotsState = (): PendingShotsState => ({ shots: [], activeId: null, replaceId: null });
 
-export function createPendingShotsState(): PendingShotsState {
-  return { shots: [], activeId: null, replaceId: null };
-}
+/**
+ * Reusable controller over a `PendingShotsState` backing object.
+ * Pass a Svelte 5 `$state(createPendingShotsState())` proxy for reactive UI updates,
+ * or omit it in Node unit tests for plain synchronous state.
+ */
+export class PendingShotsController {
+  readonly #state: PendingShotsState;
 
-export function activePendingShot(state: PendingShotsState): PendingShot | null {
-  if (state.shots.length === 0) return null;
-  if (state.activeId) {
-    const found = state.shots.find((s) => s.id === state.activeId);
-    if (found) return found;
+  constructor(state: PendingShotsState = createPendingShotsState()) {
+    this.#state = state;
   }
-  return state.shots[0] ?? null;
-}
 
-export function appendPendingShot(
-  state: PendingShotsState,
-  image: ReviewImageInput,
-  boxes: readonly NormBox[] = [],
-): PendingShotsState {
-  const cleanBoxes = [...boxes];
-  if (state.replaceId && state.shots.some((s) => s.id === state.replaceId)) {
-    const targetId = state.replaceId;
-    const shots = state.shots.map((s) =>
-      s.id === targetId ? { ...s, image, boxes: cleanBoxes, mode: "highlight" as const } : s,
+  get shots(): readonly PendingShot[] {
+    return this.#state.shots;
+  }
+
+  get activeId(): string | null {
+    return this.#state.activeId;
+  }
+
+  get replaceId(): string | null {
+    return this.#state.replaceId;
+  }
+
+  get count(): number {
+    return this.#state.shots.length;
+  }
+
+  get isReplacing(): boolean {
+    return this.#state.replaceId !== null;
+  }
+
+  get activeShot(): PendingShot | null {
+    const { shots, activeId } = this.#state;
+    if (shots.length === 0) return null;
+    return (activeId ? shots.find((s) => s.id === activeId) : undefined) ?? shots[0] ?? null;
+  }
+
+  append(image: ReviewImageInput, boxes: readonly NormBox[] = []): void {
+    const cleanBoxes = [...boxes];
+    const targetId = this.#state.replaceId;
+    if (targetId && this.#state.shots.some((s) => s.id === targetId)) {
+      this.#state.shots = this.#state.shots.map((s) =>
+        s.id === targetId ? { ...s, image, boxes: cleanBoxes, mode: "highlight" as const } : s,
+      );
+      this.#state.activeId = targetId;
+      this.#state.replaceId = null;
+      return;
+    }
+    const created: PendingShot = { id: allocateShotId(), image, boxes: cleanBoxes, mode: "highlight" };
+    this.#state.shots = [...this.#state.shots, created];
+    this.#state.activeId = created.id;
+    this.#state.replaceId = null;
+  }
+
+  appendMany(images: readonly ReviewImageInput[]): void {
+    for (const img of images) this.append(img);
+  }
+
+  select(id: string): void {
+    if (!this.#state.shots.some((s) => s.id === id)) return;
+    this.#state.activeId = id;
+    this.#state.replaceId = null;
+  }
+
+  #patch(
+    id: string,
+    patch: { readonly boxes?: readonly NormBox[]; readonly mode?: ShotMode; readonly image?: ReviewImageInput },
+  ): void {
+    this.#state.shots = this.#state.shots.map((s) =>
+      s.id !== id
+        ? s
+        : {
+            ...s,
+            ...(patch.image ? { image: patch.image } : {}),
+            ...(patch.boxes !== undefined ? { boxes: [...patch.boxes] } : {}),
+            ...(patch.mode !== undefined ? { mode: patch.mode } : {}),
+          },
     );
-    return { shots, activeId: targetId, replaceId: null };
   }
-  const created: PendingShot = {
-    id: allocateShotId(),
-    image,
-    boxes: cleanBoxes,
-    mode: "highlight",
-  };
-  return { shots: [...state.shots, created], activeId: created.id, replaceId: null };
-}
 
-export function appendPendingShots(state: PendingShotsState, images: readonly ReviewImageInput[]): PendingShotsState {
-  let next = state;
-  for (const img of images) next = appendPendingShot(next, img);
-  return next;
-}
-
-export function selectPendingShot(state: PendingShotsState, id: string): PendingShotsState {
-  if (!state.shots.some((s) => s.id === id)) return state;
-  return { ...state, activeId: id, replaceId: null };
-}
-
-export function updatePendingShot(
-  state: PendingShotsState,
-  id: string,
-  patch: { readonly boxes?: readonly NormBox[]; readonly mode?: ShotMode; readonly image?: ReviewImageInput },
-): PendingShotsState {
-  const shots = state.shots.map((s) => {
-    if (s.id !== id) return s;
-    return {
-      ...s,
-      ...(patch.image ? { image: patch.image } : {}),
-      ...(patch.boxes !== undefined ? { boxes: [...patch.boxes] } : {}),
-      ...(patch.mode !== undefined ? { mode: patch.mode } : {}),
-    };
-  });
-  return { ...state, shots };
-}
-
-export function removePendingShot(state: PendingShotsState, id: string): PendingShotsState {
-  const idx = state.shots.findIndex((s) => s.id === id);
-  if (idx < 0) return state;
-  const shots = state.shots.filter((s) => s.id !== id);
-  let activeId = state.activeId;
-  if (activeId === id) {
-    activeId = shots[idx]?.id ?? shots[idx - 1]?.id ?? null;
+  setBoxes(id: string, boxes: readonly NormBox[]): void {
+    this.#patch(id, { boxes });
   }
-  const replaceId = state.replaceId === id ? null : state.replaceId;
-  return { shots, activeId, replaceId };
-}
 
-export function beginReplaceShot(state: PendingShotsState, id: string): PendingShotsState {
-  if (!state.shots.some((s) => s.id === id)) return state;
-  return { ...state, activeId: id, replaceId: id };
-}
+  setMode(id: string, mode: ShotMode): void {
+    this.#patch(id, { mode });
+  }
 
-export function cancelReplaceShot(state: PendingShotsState): PendingShotsState {
-  return state.replaceId === null ? state : { ...state, replaceId: null };
+  replaceImage(id: string, image: ReviewImageInput): void {
+    this.#patch(id, { image, boxes: [], mode: "highlight" });
+  }
+
+  remove(id: string): void {
+    const idx = this.#state.shots.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const shots = this.#state.shots.filter((s) => s.id !== id);
+    this.#state.shots = shots;
+    if (this.#state.activeId === id) this.#state.activeId = shots[idx]?.id ?? shots[idx - 1]?.id ?? null;
+    if (this.#state.replaceId === id) this.#state.replaceId = null;
+  }
+
+  beginReplace(id: string): void {
+    if (!this.#state.shots.some((s) => s.id === id)) return;
+    this.#state.activeId = id;
+    this.#state.replaceId = id;
+  }
+
+  cancelReplace(): void {
+    this.#state.replaceId = null;
+  }
+
+  reset(): void {
+    this.#state.shots = [];
+    this.#state.activeId = null;
+    this.#state.replaceId = null;
+  }
 }
 
 /** Bake annotations for every pending image shot in order (videos pass through untouched). */
@@ -113,9 +146,7 @@ export async function bakePendingShots(
   renderFn: typeof renderAnnotatedShot = renderAnnotatedShot,
 ): Promise<ReviewImageInput[]> {
   const out: ReviewImageInput[] = [];
-  for (const shot of shots) {
-    out.push(await renderFn(shot.image, shot.boxes, shot.mode));
-  }
+  for (const shot of shots) out.push(await renderFn(shot.image, shot.boxes, shot.mode));
   return out;
 }
 
@@ -124,9 +155,7 @@ export async function readImageFiles(files: FileList | readonly File[]): Promise
   const out: ReviewImageInput[] = [];
   for (const file of files) {
     if (!file.type.startsWith("image/")) continue;
-    const rawExt = file.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
-    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
+    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext: mimeToAssetExt(file.type) });
   }
   return out;
 }

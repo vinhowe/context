@@ -2,8 +2,8 @@
 import type { Issue, IssueStatus } from "@context/issues/core";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
-import { fuzzyMatch } from "../keys/fuzzy";
-import { isIssueBlocked, issueStatusLabel, tabForIssue, type IssueTab } from "./issues-helpers";
+import { fuzzyMatch } from "@context/ui/keys";
+import { isIssueBlocked, issueStatusLabel, issueStatusTone, tabForIssue, type IssueTab } from "./issues-helpers";
 import type { Machine } from "./machines";
 import {
   browseProviderRows,
@@ -14,7 +14,7 @@ import {
   type SurfacePaletteProvider,
 } from "./palette-provider";
 
-export { highlightRuns };
+export { highlightRuns, issueStatusTone };
 import type { Route } from "./route.svelte";
 import type { ShellView, ThreadShell } from "./t3";
 
@@ -162,13 +162,6 @@ export function buildIssueTargets(byId: ReadonlyMap<string, Issue>): IssueTarget
     (a, b) =>
       issueRankKey(a) - issueRankKey(b) || b.updatedAt.localeCompare(a.updatedAt) || a.issueId.localeCompare(b.issueId),
   );
-}
-
-export function issueStatusTone(status: IssueStatus): string {
-  if (status === "verify") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
-  if (status === "in_progress") return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
-  if (status === "closed") return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
-  return "bg-muted text-muted-foreground";
 }
 
 const isDoneIssue = (item: QuickItem): boolean =>

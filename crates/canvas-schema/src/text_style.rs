@@ -4,7 +4,7 @@ use canvas_math::Oklch;
 use serde::{Deserialize, Serialize};
 
 /// Surface chrome for text/card nodes (`Card` box vs. borderless `Loose` canvas text).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CardChrome {
     #[default]
@@ -13,7 +13,7 @@ pub enum CardChrome {
 }
 
 /// Figma-style text sizing mode (`AutoWidth` hugs lines, `AutoHeight` wraps at width, `Fixed` explicit).
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextSizing {
     #[default]
@@ -23,7 +23,7 @@ pub enum TextSizing {
 }
 
 /// Horizontal text alignment inside cards and loose text nodes.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextAlign {
     #[default]
@@ -33,7 +33,7 @@ pub enum TextAlign {
 }
 
 /// Curated 5-voice typography set shared across Web (`@context/ui-theme`) and iPad.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextFont {
     #[default]

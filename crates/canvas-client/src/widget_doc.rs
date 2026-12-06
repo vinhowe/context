@@ -224,15 +224,6 @@ pub fn build_widget_srcdoc(spec: &WidgetSrcdocSpec) -> String {
     )
 }
 
-/// JSON wrapper over `build_widget_srcdoc` for FFI/WASM callers.
-#[must_use]
-pub fn build_widget_srcdoc_json(spec_json: &str) -> String {
-    let Ok(spec) = serde_json::from_str::<WidgetSrcdocSpec>(spec_json) else {
-        return String::new();
-    };
-    build_widget_srcdoc(&spec)
-}
-
 #[derive(Debug, Serialize)]
 #[serde(tag = "type")]
 enum NormalizedWidgetPostMessage {
@@ -350,18 +341,22 @@ mod tests {
 
     #[test]
     fn builds_csp_locked_srcdoc_for_ipad_and_web() {
-        let ipad_doc = build_widget_srcdoc_json(
+        let ipad_spec: WidgetSrcdocSpec = serde_json::from_str(
             r#"{"host":"ipad","widget_id":"w-1","title":"<b>Demo</b>","html":"<p>ok</p>","state_json":"{\"a\":\"</script>\"}"}"#,
-        );
+        )
+        .unwrap();
+        let ipad_doc = build_widget_srcdoc(&ipad_spec);
         assert!(ipad_doc.contains(WIDGET_CSP));
         assert!(ipad_doc.contains("<title>&lt;b&gt;Demo&lt;/b&gt;</title>"));
         assert!(ipad_doc.contains("webkit.messageHandlers.widgetBridge"));
         assert!(ipad_doc.contains("\\u003c/script\\u003e"));
         assert!(!ipad_doc.contains("</script>\""));
 
-        let web_doc = build_widget_srcdoc_json(
+        let web_spec: WidgetSrcdocSpec = serde_json::from_str(
             r#"{"host":"web","widget_id":"w-2","title":"Chart","html":"<div>hi</div>","state_json":"{}","is_dark":true,"max_fps":60}"#,
-        );
+        )
+        .unwrap();
+        let web_doc = build_widget_srcdoc(&web_spec);
         assert!(web_doc.contains("data-theme=\"dark\""));
         assert!(web_doc.contains("window.parent.postMessage"));
         assert!(web_doc.contains("widgetFrameRate"));

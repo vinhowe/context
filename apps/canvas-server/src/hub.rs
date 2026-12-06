@@ -155,6 +155,45 @@ impl BoardHub {
         outcome
     }
 
+    /// Execute a state mutation on a board room under its lock, persisting and broadcasting the outcome.
+    pub(crate) async fn commit_agent_state<T>(
+        &self,
+        board_id: &BoardId,
+        apply: impl FnOnce(&mut SyncServerState, OpId) -> Result<(PushOutcome, T), String>,
+    ) -> Result<(u64, T), String> {
+        let room = self.room(board_id).await;
+        let op_id = self.next_agent_op_id();
+        let (outcome, seq, extra) = {
+            let mut state = room.state.lock().await;
+            if room.deleted.load(Ordering::Acquire) {
+                return Err("board deleted".to_owned());
+            }
+            let (outcome, extra) = apply(&mut state, op_id)?;
+            self.persist_if_broadcast(board_id, &state, &outcome);
+            (outcome, state.server_seq, extra)
+        };
+        let seq = finish_agent_outcome(&room, outcome, seq)?;
+        Ok((seq, extra))
+    }
+
+    /// Resolve a `Command` built from current board state, push through the LWW choke point, persist, and broadcast.
+    pub(crate) async fn commit_agent_cmd<T>(
+        &self,
+        board_id: &BoardId,
+        build: impl FnOnce(&SyncServerState) -> Result<(Command, T), String>,
+    ) -> Result<(u64, usize, T), String> {
+        let (seq, (ops_len, extra)) = self
+            .commit_agent_state(board_id, |state, op_id| {
+                let (cmd, extra) = build(state)?;
+                let patch =
+                    resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
+                let ops_len = patch.ops.len();
+                Ok((state.handle_push(op_id, patch), (ops_len, extra)))
+            })
+            .await?;
+        Ok((seq, ops_len, extra))
+    }
+
     /// Dispatch a high-level `Command` from an MCP AI peer through the exact same choke point.
     ///
     /// # Errors
@@ -164,20 +203,9 @@ impl BoardHub {
         board_id: &BoardId,
         cmd: &Command,
     ) -> Result<(u64, usize), String> {
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (outcome, seq, ops_len) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let patch = resolve_command(&state.doc, cmd).map_err(|r| format!("rejected: {r:?}"))?;
-            let ops_len = patch.ops.len();
-            let outcome = state.handle_push(op_id, patch);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (outcome, state.server_seq, ops_len)
-        };
-        let seq = finish_agent_outcome(&room, outcome, seq)?;
+        let (seq, ops_len, ()) = self
+            .commit_agent_cmd(board_id, |_| Ok((cmd.clone(), ())))
+            .await?;
         Ok((seq, ops_len))
     }
 
@@ -190,18 +218,12 @@ impl BoardHub {
         board_id: &BoardId,
         turn: &AgentTurnId,
     ) -> Result<u64, String> {
-        let room = self.room(board_id).await;
-        let op_id = self.next_agent_op_id();
-        let (outcome, seq) = {
-            let mut state = room.state.lock().await;
-            if room.deleted.load(Ordering::Acquire) {
-                return Err("board deleted".to_owned());
-            }
-            let outcome = state.undo_agent_turn(op_id, turn);
-            self.persist_if_broadcast(board_id, &state, &outcome);
-            (outcome, state.server_seq)
-        };
-        finish_agent_outcome(&room, outcome, seq)
+        let (seq, ()) = self
+            .commit_agent_state(board_id, |state, op_id| {
+                Ok((state.undo_agent_turn(op_id, turn), ()))
+            })
+            .await?;
+        Ok(seq)
     }
 
     /// Merge a client `Loro` text CRDT delta, persist snapshot to `SQLite`, and broadcast to room peers.
@@ -302,7 +324,7 @@ impl BoardHub {
         NodeId(format!("{prefix}-mcp-{ms}-{seq}"))
     }
 
-    pub(crate) fn persist_if_broadcast(
+    fn persist_if_broadcast(
         &self,
         board_id: &BoardId,
         state: &SyncServerState,
@@ -343,7 +365,7 @@ impl BoardHub {
         room.broadcast_presence().await;
     }
 
-    pub(crate) fn next_agent_op_id(&self) -> OpId {
+    fn next_agent_op_id(&self) -> OpId {
         let seq = self.agent_op_seq.fetch_add(1, Ordering::Relaxed);
         OpId {
             client: ClientId("mcp-agent".to_owned()),
@@ -352,11 +374,7 @@ impl BoardHub {
     }
 }
 
-pub(crate) fn finish_agent_outcome(
-    room: &BoardRoom,
-    outcome: PushOutcome,
-    seq: u64,
-) -> Result<u64, String> {
+fn finish_agent_outcome(room: &BoardRoom, outcome: PushOutcome, seq: u64) -> Result<u64, String> {
     match outcome {
         PushOutcome::Broadcast(msg) => {
             room.broadcast(&msg);

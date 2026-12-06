@@ -54,9 +54,13 @@ function makeBridge(id: string, onDispose: (id: string) => void = noop): MockBri
     toolModes: [],
     disposed: false,
     canvas: {
-      applyToolPrefsJson: (raw) => b.appliedPrefs.push(raw),
-      setReadOnly: (ro) => b.readOnlyFlags.push(ro),
-      setToolMode: (m) => b.toolModes.push(m),
+      callJson: (raw) => {
+        const req = JSON.parse(raw) as { op: string; prefs_json?: string; read_only?: boolean; mode?: string };
+        if (req.op === "apply_tool_prefs" && req.prefs_json !== undefined) b.appliedPrefs.push(req.prefs_json);
+        if (req.op === "set_read_only" && req.read_only !== undefined) b.readOnlyFlags.push(req.read_only);
+        if (req.op === "set_tool_mode" && req.mode !== undefined) b.toolModes.push(req.mode);
+        return "null";
+      },
     },
     dispose: () => {
       b.disposed = true;

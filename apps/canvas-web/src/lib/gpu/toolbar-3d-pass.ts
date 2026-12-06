@@ -1,8 +1,9 @@
-import { type GpuTexture, TEX_RENDER_ATTACHMENT, type ToolbarGpuState } from "#lib/gpu/toolbar-3d-types";
+import type { ToolbarGpuState } from "#lib/gpu/toolbar-3d-types";
+import { type GpuTextureLike, TEX_USAGE_RENDER_TARGET } from "#lib/gpu/webgpu-types";
 
 export interface MsaaTargets {
-  readonly color: GpuTexture;
-  readonly depth: GpuTexture;
+  readonly color: GpuTextureLike;
+  readonly depth: GpuTextureLike;
   readonly width: number;
   readonly height: number;
 }
@@ -20,13 +21,13 @@ export function ensureMsaaTargets(
     size: [width, height],
     sampleCount: 4,
     format: gpu.format,
-    usage: TEX_RENDER_ATTACHMENT,
+    usage: TEX_USAGE_RENDER_TARGET,
   });
   const depth = gpu.device.createTexture({
     size: [width, height],
     sampleCount: 4,
     format: "depth24plus",
-    usage: TEX_RENDER_ATTACHMENT,
+    usage: TEX_USAGE_RENDER_TARGET,
   });
   return { color, depth, width, height };
 }
@@ -54,17 +55,16 @@ export function encodeToolbarFrame(gpu: ToolbarGpuState, msaa: MsaaTargets, icon
   pass.setBindGroup(0, gpu.shadowBG);
   pass.draw(6, iconCount);
 
-  pass.setVertexBuffer(0, gpu.meshVertBuf);
-  pass.setIndexBuffer(gpu.meshIdxBuf, "uint32");
+  pass.setIndexBuffer?.(gpu.meshIdxBuf, "uint32");
   pass.setPipeline(gpu.meshDepthPipe);
   pass.setBindGroup(0, gpu.meshDepthBG);
   for (const [i, rg] of gpu.ranges.entries()) {
-    pass.drawIndexed(rg.indexCount, 1, rg.indexStart, 0, i);
+    pass.drawIndexed?.(rg.indexCount, 1, rg.indexStart, 0, i);
   }
   pass.setPipeline(gpu.meshPipe);
   pass.setBindGroup(0, gpu.meshBG);
   for (const [i, rg] of gpu.ranges.entries()) {
-    pass.drawIndexed(rg.indexCount, 1, rg.indexStart, 0, i);
+    pass.drawIndexed?.(rg.indexCount, 1, rg.indexStart, 0, i);
   }
   pass.end();
   gpu.device.queue.submit([enc.finish()]);

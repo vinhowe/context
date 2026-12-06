@@ -1,22 +1,10 @@
 import assert from "node:assert/strict";
-import { createPrivateKey, createPublicKey } from "node:crypto";
 import { describe, it } from "node:test";
 import { handleWorkerRequest, type WorkerEnv } from "./index.ts";
-import { base64UrlEncode, SHARE_COOKIE_NAME, type ShareClaims, signShareTokenFromSeed } from "./token.ts";
+import { OPAQUE_V2_PREFIX, sha256Hex, SHARE_COOKIE_NAME, type ShareClaims } from "./token.ts";
 
-const TEST_SEED_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 const NOW = 1_700_000_000;
 const VALID_HASH = "a".repeat(64);
-
-function derivePublicKeyB64(seedB64: string): string {
-  const seed = Buffer.from(seedB64, "base64url");
-  const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
-  const priv = createPrivateKey({ key: Buffer.concat([pkcs8Prefix, seed]), format: "der", type: "pkcs8" });
-  const spki = createPublicKey(priv).export({ format: "der", type: "spki" });
-  return base64UrlEncode(new Uint8Array(spki.subarray(spki.length - 32)));
-}
-
-const TEST_PUBKEY_B64 = derivePublicKeyB64(TEST_SEED_B64);
 
 function makeEnv(kvEntries: Record<string, string> = {}, overrides: Partial<WorkerEnv> = {}): WorkerEnv {
   return {
@@ -27,7 +15,6 @@ function makeEnv(kvEntries: Record<string, string> = {}, overrides: Partial<Work
       get: (key) => Promise.resolve(kvEntries[key] ?? null),
     },
     ORIGIN_HOST: "canvas-origin.example.test",
-    SHARE_VERIFY_KEYS_JSON: JSON.stringify({ k1: TEST_PUBKEY_B64 }),
     CF_ACCESS_CLIENT_ID: "cf-client-id",
     CF_ACCESS_CLIENT_SECRET: "cf-client-secret",
     ORIGIN_SHARED_SECRET: "origin-secret-at-least-32-bytes-long!!",
@@ -37,22 +24,29 @@ function makeEnv(kvEntries: Record<string, string> = {}, overrides: Partial<Work
 
 function sampleClaims(overrides: Partial<ShareClaims> = {}): ShareClaims {
   return {
-    v: 1,
+    v: 2,
     b: "board-a",
     r: "view",
     iat: NOW - 10,
     exp: NOW + 3600,
     jti: "jti_blob_1",
-    kid: "k1",
     n: "Ada",
     ...overrides,
   };
 }
 
+async function mintBlobV2(
+  overrides: Partial<ShareClaims> = {},
+): Promise<{ token: string; env: WorkerEnv; kv: Record<string, string> }> {
+  const token = `${OPAQUE_V2_PREFIX}${"k".repeat(43)}`;
+  const hash = await sha256Hex(token);
+  const kv = { [`tok:${hash}`]: JSON.stringify(sampleClaims(overrides)) };
+  return { token, env: makeEnv(kv), kv };
+}
+
 void describe("canvas-share-worker blob proxy", () => {
   void it("streams GET and HEAD blobs with clean origin headers and strict response security headers", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims({ r: "edit" }), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env } = await mintBlobV2({ r: "edit" });
     const calls: { url: string; method: string; headers: Headers }[] = [];
 
     const mockFetch: typeof fetch = (input, init) => {
@@ -134,8 +128,7 @@ void describe("canvas-share-worker blob proxy", () => {
   });
 
   void it("fails closed on invalid hashes, paths, methods, auth, revocations, and board queries", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env, kv } = await mintBlobV2();
     let originCalled = false;
     const neverFetch: typeof fetch = () => {
       originCalled = true;
@@ -201,7 +194,7 @@ void describe("canvas-share-worker blob proxy", () => {
       new Request(`https://share.example.test/api/blobs/${VALID_HASH}?board=board-a`, {
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
       }),
-      makeEnv({ "jti:jti_blob_1": "1" }),
+      makeEnv({ ...kv, "jti:jti_blob_1": "1" }),
       { nowSecs: NOW, originFetch: neverFetch },
     );
     assert.equal(revoked.status, 401);
@@ -221,7 +214,7 @@ void describe("canvas-share-worker blob proxy", () => {
       new Request(`https://share.example.test/api/blobs/${VALID_HASH}?board=board-a`, {
         headers: { Cookie: `${SHARE_COOKIE_NAME}=${token}` },
       }),
-      makeEnv({}, { ORIGIN_HOST: "" }),
+      makeEnv(kv, { ORIGIN_HOST: "" }),
       { nowSecs: NOW, originFetch: neverFetch },
     );
     assert.equal(unconfigured.status, 503);
@@ -229,8 +222,7 @@ void describe("canvas-share-worker blob proxy", () => {
   });
 
   void it("cancels upstream body and hides error payloads on 403/404 from origin", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env } = await mintBlobV2();
     let cancelled = false;
 
     const mockFetch: typeof fetch = () => {
@@ -256,8 +248,7 @@ void describe("canvas-share-worker blob proxy", () => {
   });
 
   void it("proxies GET /api/snapshot/:id with CANV1 binary, ETag 304, and strict board scoping", async () => {
-    const token = await signShareTokenFromSeed(sampleClaims(), TEST_SEED_B64);
-    const env = makeEnv();
+    const { token, env } = await mintBlobV2();
     const seen: { url: string; accept: string | null; inm: string | null }[] = [];
 
     const mockFetch: typeof fetch = (input, init) => {

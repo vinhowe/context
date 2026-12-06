@@ -89,7 +89,7 @@ const typing = (t: EventTarget | null): boolean =>
 export const plainKey = (e: KeyboardEvent): boolean => !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target);
 
 /** The keys the cover takes, and what each does. */
-export const KEYS: Partial<Record<string, "stash" | "now" | "back">> = {
+const KEYS: Partial<Record<string, "stash" | "now" | "back">> = {
   s: "stash",
   S: "stash",
   n: "now",
@@ -98,3 +98,23 @@ export const KEYS: Partial<Record<string, "stash" | "now" | "back">> = {
   B: "back",
   Escape: "back",
 };
+
+/** Bind cover keyboard shortcuts and abort-driven DOM cleanup shared by preflight and HN links. */
+export function wireCover(
+  cov: Cover,
+  actions: { stash: () => void; now: () => void; back: () => void },
+  signal: AbortSignal,
+): void {
+  signal.addEventListener("abort", () => cov.remove());
+  addEventListener(
+    "keydown",
+    (e) => {
+      const what = KEYS[e.key];
+      if (!cov.up() || !what || !plainKey(e)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      actions[what]();
+    },
+    { capture: true, signal },
+  );
+}

@@ -20,7 +20,7 @@ registerHooks({
       return {
         format: "module",
         source:
-          'export function styleSchemaJson() { return "{}"; }\nexport function buildDevStressSceneJson() { return "{}"; }\nexport function pqByteFromSdrMult() { return 0; }\nexport function injectPngCicpChunk(b) { return b; }\nexport class WasmCanvas {}\nexport default async function() { return {}; }',
+          'export function staticCallJson() { return "{}"; }\nexport function injectPngCicpChunk(b) { return b; }\nexport class WasmCanvas {}\nexport default async function() { return {}; }',
         shortCircuit: true,
       };
     }
@@ -59,10 +59,14 @@ function makeFakeWasmCanvas(config: FakeCanvasConfig): {
     imageQuadDataPtr: () => 0,
     imageQuadFloatCount: () => config.imageQuadCount,
     imageAssetsEpoch: () => config.assetsEpoch,
-    imageAssetsJson: () => {
-      assetsCalls += 1;
-      config.onImageAssetsJson?.();
-      return config.assetsJson;
+    callJson: (raw: string) => {
+      const req = JSON.parse(raw) as { op: string };
+      if (req.op === "image_assets") {
+        assetsCalls += 1;
+        config.onImageAssetsJson?.();
+        return config.assetsJson;
+      }
+      return "null";
     },
     cameraOriginX: () => 0,
     cameraOriginY: () => 0,

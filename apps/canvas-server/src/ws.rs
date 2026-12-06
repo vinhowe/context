@@ -3,7 +3,7 @@ mod policy;
 
 use crate::AppState;
 use crate::hub::{BoardRoom, PeerRegistration, RevokeEvent};
-use crate::share::{is_valid_board_id, now_unix_secs};
+use crate::share::now_unix_secs;
 use axum::body::Bytes;
 use axum::extract::connect_info::ConnectInfo;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -194,11 +194,9 @@ impl SocketSession {
         };
         let cleared = {
             let mut peers = self.room.peers.lock().await;
-            peers.get_mut(cid).is_some_and(|entry| {
-                let had_wet = entry.wet_ink.take().is_some();
-                let had_eph = entry.ephemeral.take().is_some();
-                had_wet || had_eph
-            })
+            peers
+                .get_mut(cid)
+                .is_some_and(|entry| entry.ephemeral.take().is_some())
         };
         if cleared {
             self.room.broadcast_presence().await;
@@ -252,7 +250,7 @@ pub async fn board_ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<Arc<AppState>>,
 ) -> Response {
-    if !is_valid_board_id(&board_id) {
+    if !crate::store::is_valid_resource_id(&board_id) {
         return (StatusCode::BAD_REQUEST, "invalid board_id").into_response();
     }
     let board = BoardId(board_id);

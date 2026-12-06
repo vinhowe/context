@@ -9,8 +9,6 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
 use tokio::sync::Mutex;
 
 pub const DEFAULT_TAILSCALE_SOCKET: &str = "/run/tailscale/tailscaled.sock";
@@ -211,76 +209,32 @@ fn read_local_hostname() -> Option<String> {
     normalize_device_name(&raw)
 }
 
-fn encode_whois_addr(ip: IpAddr) -> String {
-    let formatted = SocketAddr::new(ip, 0).to_string();
-    let mut out = String::with_capacity(formatted.len() + 12);
-    for ch in formatted.chars() {
-        match ch {
-            ':' => out.push_str("%3A"),
-            '[' => out.push_str("%5B"),
-            ']' => out.push_str("%5D"),
-            other => out.push(other),
-        }
-    }
-    out
-}
-
 async fn query_whois_unix(socket_path: &Path, ip: IpAddr) -> Option<TailscalePeer> {
-    let mut stream = UnixStream::connect(socket_path).await.ok()?;
-    let addr = encode_whois_addr(ip);
-    let req = format!(
-        "GET /localapi/v0/whois?addr={addr} HTTP/1.1\r\nHost: local-tailscaled.sock\r\nConnection: close\r\n\r\n"
-    );
-    stream.write_all(req.as_bytes()).await.ok()?;
-    let mut buf = Vec::with_capacity(2048);
-    stream
-        .take(MAX_RESPONSE_BYTES)
-        .read_to_end(&mut buf)
+    let client = reqwest::Client::builder()
+        .unix_socket(socket_path)
+        .no_proxy()
+        .timeout(WHOIS_TIMEOUT)
+        .build()
+        .ok()?;
+    let addr = SocketAddr::new(ip, 0).to_string();
+    let resp = client
+        .get("http://local-tailscaled.sock/localapi/v0/whois")
+        .query(&[("addr", addr.as_str())])
+        .send()
         .await
         .ok()?;
-    parse_whois_http_response(&buf)
-}
-
-fn parse_whois_http_response(raw: &[u8]) -> Option<TailscalePeer> {
-    let split = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
-    let head = std::str::from_utf8(raw.get(..split)?).ok()?;
-    let status_line = head.lines().next()?;
-    if !status_line.contains(" 200") {
+    if !resp.status().is_success()
+        || resp
+            .content_length()
+            .is_some_and(|n| n > MAX_RESPONSE_BYTES)
+    {
         return None;
     }
-    let body_bytes = raw.get(split.checked_add(4)?..)?;
-    let is_chunked = head.lines().any(|line| {
-        line.to_ascii_lowercase().starts_with("transfer-encoding:")
-            && line.to_ascii_lowercase().contains("chunked")
-    });
-    let decoded;
-    let json_bytes = if is_chunked {
-        decoded = decode_chunked_body(body_bytes)?;
-        decoded.as_slice()
-    } else {
-        body_bytes
-    };
-    parse_whois_json(json_bytes)
-}
-
-fn decode_chunked_body(mut remaining: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::new();
-    loop {
-        let line_end = remaining.windows(2).position(|w| w == b"\r\n")?;
-        let size_str = std::str::from_utf8(remaining.get(..line_end)?)
-            .ok()?
-            .split(';')
-            .next()?
-            .trim();
-        let size = usize::from_str_radix(size_str, 16).ok()?;
-        remaining = remaining.get(line_end.checked_add(2)?..)?;
-        if size == 0 {
-            return Some(out);
-        }
-        let chunk = remaining.get(..size)?;
-        out.extend_from_slice(chunk);
-        remaining = remaining.get(size.checked_add(2)?..)?;
+    let body = resp.bytes().await.ok()?;
+    if u64::try_from(body.len()).unwrap_or(u64::MAX) > MAX_RESPONSE_BYTES {
+        return None;
     }
+    parse_whois_json(&body)
 }
 
 fn parse_whois_json(body: &[u8]) -> Option<TailscalePeer> {
@@ -316,16 +270,13 @@ fn parse_whois_json(body: &[u8]) -> Option<TailscalePeer> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::UnixListener;
 
     fn temp_sock_path(label: &str) -> PathBuf {
-        use std::fmt::Write as _;
         let mut bytes = [0u8; 6];
         let _ = getrandom::fill(&mut bytes);
-        let mut hex = String::with_capacity(12);
-        for b in bytes {
-            let _ = write!(hex, "{b:02x}");
-        }
+        let hex = crate::encode_hex_lower(&bytes);
         std::env::temp_dir().join(format!("canvas-ts-{label}-{hex}.sock"))
     }
 

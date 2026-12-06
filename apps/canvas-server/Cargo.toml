@@ -8,12 +8,11 @@ publish.workspace = true
 [dependencies]
 axum = { workspace = true }
 base64 = { workspace = true }
-canvas-engine = { workspace = true }
+canvas-engine = { workspace = true, features = ["raster"] }
 canvas-layout = { workspace = true }
 canvas-math = { workspace = true }
 canvas-schema = { workspace = true }
 canvas-sync = { workspace = true }
-ed25519-dalek = { workspace = true }
 futures-util = { version = "0.3", default-features = false }
 getrandom = { workspace = true }
 reqwest = { workspace = true }

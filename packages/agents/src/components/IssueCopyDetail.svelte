@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
+  import { issueStatusTone, shortTime } from "../lib/issues-helpers";
   import type { CopyDecision } from "../lib/issues.svelte";
 
   const {
@@ -11,17 +12,12 @@
   } = $props();
 
   const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
-  const shortTime = (iso: string): string => iso.slice(0, 16).replace("T", " ");
-  const statusTone = (status: string): string =>
-    status === "approved"
-      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-      : "bg-muted text-muted-foreground";
 </script>
 
 <div class="flex min-w-0 flex-col gap-4 @[47.5rem]:max-w-3xl">
   <div class="flex min-h-5 items-start justify-between gap-x-3 gap-y-1" data-issue-meta>
     <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(copyItem.status))}>
+      <Badge variant="secondary" class={cn(metaBadge, "uppercase", issueStatusTone(copyItem.status))}>
         {copyItem.status}
       </Badge>
       <span class="font-mono leading-5 break-all text-muted-foreground">{copyItem.copyId}</span>

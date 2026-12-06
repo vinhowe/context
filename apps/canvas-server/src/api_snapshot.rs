@@ -2,7 +2,8 @@
 
 use crate::AppState;
 use crate::api::{ApiError, api_err};
-use crate::share::{is_valid_board_id, now_unix_secs};
+use crate::share::now_unix_secs;
+use crate::store::is_valid_resource_id;
 use crate::ws::validate_guest_headers;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -110,7 +111,7 @@ pub async fn get_owner_snapshot_handler(
     headers: HeaderMap,
     State(state): State<Arc<AppState>>,
 ) -> Result<Response, ApiError> {
-    if !is_valid_board_id(&board_id) {
+    if !is_valid_resource_id(&board_id) {
         return Err(api_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
     let board = BoardId(board_id);

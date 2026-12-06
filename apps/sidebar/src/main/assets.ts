@@ -2,40 +2,36 @@
 // screenshot (capture.ts) or a picture pasted or dropped into an editor (imagepaste.ts) lands here
 // and goes to the hub at once (those it couldn't send yet are kept in `unsent.json` and tried
 // again); one from another device comes from the hub the first time it's shown (asset://).
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nativeImage } from "electron";
 import { ASSET_NAME, assetName } from "@context/hub/protocol";
 import type { Attachment } from "$shared/model";
+import { AssetUploadQueue, sha256 } from "./asset-queue.js";
 import { writeAtomic } from "./files.js";
 
 /** The most a picture pasted may be (bytes). */
 export const MAX_ASSET = 25 * 1024 * 1024;
 const RETRY_MS = 60_000;
 
-const readNames = (file: string): string[] => {
-  try {
-    const v: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return Array.isArray(v) ? v.filter((n): n is string => typeof n === "string" && ASSET_NAME.test(n)) : [];
-  } catch {
-    return [];
-  }
-};
-
 export class Assets {
-  private unsent: string[];
-  private readonly unsentFile: string;
+  private readonly queue: AssetUploadQueue | null;
 
   /** `hub`: its HTTP side ("http://neutron:9330"), or null (a test's own data: nothing leaves). */
   constructor(
     readonly dir: string,
     private readonly hub: string | null,
   ) {
-    this.unsentFile = join(dir, "unsent.json");
-    this.unsent = readNames(this.unsentFile);
-    if (hub) setInterval(() => void this.sendAll(), RETRY_MS).unref();
-    void this.sendAll();
+    this.queue = hub
+      ? new AssetUploadQueue(join(dir, "unsent.json"), ASSET_NAME, {
+          pathOf: (n) => this.path(n),
+          urlOf: (n) => `${hub}/assets/${n}`,
+        })
+      : null;
+    if (this.queue) {
+      setInterval(() => void this.queue?.flush(), RETRY_MS).unref();
+      void this.queue.flush();
+    }
   }
 
   path(name: string): string {
@@ -43,28 +39,13 @@ export class Assets {
   }
 
   store(buf: Buffer, ext = "png"): Attachment {
-    const sha = createHash("sha256").update(buf).digest("hex");
+    const sha = sha256(buf);
     const name = assetName({ sha, ext });
     if (!existsSync(this.path(name))) writeAtomic(this.path(name), buf);
-    if (this.hub && !this.unsent.includes(name)) this.unsent.push(name);
-    void this.sendAll();
+    this.queue?.enqueue(name);
+    void this.queue?.flush();
     const { width, height } = nativeImage.createFromBuffer(buf).getSize();
     return { kind: "image", sha, ext, ...(width ? { width } : {}), ...(height ? { height } : {}) };
-  }
-
-  /** Every picture not at the hub yet, sent (those it can't take now wait for the next try). */
-  private async sendAll(): Promise<void> {
-    if (!this.hub || !this.unsent.length) return;
-    const sent = await Promise.all(this.unsent.map((n) => this.send(n).catch(() => false)));
-    this.unsent = this.unsent.filter((_, i) => !sent[i]);
-    writeAtomic(this.unsentFile, JSON.stringify(this.unsent));
-  }
-
-  private async send(name: string): Promise<boolean> {
-    if (!existsSync(this.path(name))) return true; // (nothing to send)
-    const at = `${this.hub ?? ""}/assets/${name}`;
-    if ((await fetch(at, { method: "HEAD" })).ok) return true;
-    return (await fetch(at, { method: "PUT", body: readFileSync(this.path(name)) })).ok;
   }
 
   /** A picture's bytes, from here or else the hub (kept here once it checks against its name). */
@@ -74,7 +55,7 @@ export class Assets {
     const res = await fetch(`${this.hub}/assets/${name}`).catch(() => null);
     if (!res?.ok) return null;
     const bytes = Buffer.from(await res.arrayBuffer());
-    if (createHash("sha256").update(bytes).digest("hex") !== name.split(".")[0]) return null;
+    if (sha256(bytes) !== name.split(".")[0]) return null;
     writeAtomic(this.path(name), bytes);
     return bytes;
   }

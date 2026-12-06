@@ -1,6 +1,6 @@
 use super::{
     BoardStore, CreateFolderInput, FolderMetaPatch, FolderRefPatch, FolderSummary, StoreError,
-    is_valid_resource_id, normalize_title, to_i64_ms, to_u64_ms,
+    is_valid_resource_id, normalize_title, row_exists, to_i64_ms, to_u64_ms,
 };
 use canvas_schema::FolderId;
 use rusqlite::{OptionalExtension, Transaction, params};
@@ -27,30 +27,23 @@ impl BoardStore {
                 "folder cannot be its own parent".to_owned(),
             ));
         }
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| StoreError::Internal("sqlite mutex poisoned".to_owned()))?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx begin: {e}")))?;
-        ensure_folder_exists_if_some(&tx, input.parent_folder_id.as_ref())?;
-        if folder_exists_tx(&tx, &input.folder_id.0)? {
-            return Err(StoreError::Conflict(format!(
-                "folder already exists: {}",
-                input.folder_id.0
-            )));
-        }
         let parent_str = input.parent_folder_id.as_ref().map(|f| f.0.as_str());
-        let now_i64 = to_i64_ms(now_ms);
-        tx.execute(
-            "INSERT INTO folders (folder_id, name, parent_folder_id, sort_order, created_at_ms, updated_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-            params![&input.folder_id.0, &name, parent_str, input.sort_order, now_i64],
-        )
-        .map_err(|e| StoreError::Internal(format!("sqlite insert folder: {e}")))?;
-        tx.commit()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx commit: {e}")))?;
+        self.with_tx(|tx| {
+            ensure_folder_exists_if_some(tx, input.parent_folder_id.as_ref())?;
+            if folder_exists_tx(tx, &input.folder_id.0)? {
+                return Err(StoreError::Conflict(format!(
+                    "folder already exists: {}",
+                    input.folder_id.0
+                )));
+            }
+            tx.execute(
+                "INSERT INTO folders (folder_id, name, parent_folder_id, sort_order, created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+                params![&input.folder_id.0, &name, parent_str, input.sort_order, to_i64_ms(now_ms)],
+            )
+            .map(|_| ())
+            .map_err(|e| StoreError::Internal(format!("sqlite insert folder: {e}")))
+        })?;
 
         Ok(FolderSummary {
             id: input.folder_id.clone(),
@@ -98,38 +91,29 @@ impl BoardStore {
         patch: &FolderMetaPatch,
         now_ms: u64,
     ) -> Result<Option<FolderSummary>, StoreError> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| StoreError::Internal("sqlite mutex poisoned".to_owned()))?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx begin: {e}")))?;
+        self.with_tx(|tx| {
+            let Some(mut current) = get_folder_summary_tx(tx, &folder_id.0)? else {
+                return Ok(None);
+            };
+            apply_folder_patch_fields(tx, folder_id, &mut current, patch)?;
+            current.updated_at_ms = now_ms;
 
-        let Some(mut current) = get_folder_summary_tx(&tx, &folder_id.0)? else {
-            return Ok(None);
-        };
-        apply_folder_patch_fields(&tx, folder_id, &mut current, patch)?;
-        current.updated_at_ms = now_ms;
-
-        let parent_str = current.parent_folder_id.as_ref().map(|f| f.0.as_str());
-        tx.execute(
-            "UPDATE folders
-             SET name = ?1, parent_folder_id = ?2, sort_order = ?3, updated_at_ms = ?4
-             WHERE folder_id = ?5",
-            params![
-                &current.name,
-                parent_str,
-                current.sort_order,
-                to_i64_ms(now_ms),
-                &folder_id.0,
-            ],
-        )
-        .map_err(|e| StoreError::Internal(format!("sqlite update folder: {e}")))?;
-        tx.commit()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx commit: {e}")))?;
-
-        Ok(Some(current))
+            let parent_str = current.parent_folder_id.as_ref().map(|f| f.0.as_str());
+            tx.execute(
+                "UPDATE folders
+                 SET name = ?1, parent_folder_id = ?2, sort_order = ?3, updated_at_ms = ?4
+                 WHERE folder_id = ?5",
+                params![
+                    &current.name,
+                    parent_str,
+                    current.sort_order,
+                    to_i64_ms(now_ms),
+                    &folder_id.0,
+                ],
+            )
+            .map_err(|e| StoreError::Internal(format!("sqlite update folder: {e}")))?;
+            Ok(Some(current))
+        })
     }
 
     /// Delete a folder and atomically reparent its child boards and subfolders to its parent (or `NULL`).
@@ -137,44 +121,36 @@ impl BoardStore {
     /// # Errors
     /// Returns `StoreError::Internal` if the `SQLite` transaction fails.
     pub fn delete_folder(&self, folder_id: &FolderId, now_ms: u64) -> Result<bool, StoreError> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| StoreError::Internal("sqlite mutex poisoned".to_owned()))?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx begin: {e}")))?;
-
-        let parent: Option<Option<String>> = tx
-            .query_row(
-                "SELECT parent_folder_id FROM folders WHERE folder_id = ?1",
-                params![&folder_id.0],
-                |r| r.get(0),
+        self.with_tx(|tx| {
+            let parent: Option<Option<String>> = tx
+                .query_row(
+                    "SELECT parent_folder_id FROM folders WHERE folder_id = ?1",
+                    params![&folder_id.0],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|e| StoreError::Internal(format!("sqlite lookup folder: {e}")))?;
+            let Some(grandparent) = parent else {
+                return Ok(false);
+            };
+            let now_i64 = to_i64_ms(now_ms);
+            tx.execute(
+                "UPDATE boards SET parent_folder_id = ?1, updated_at_ms = ?2 WHERE parent_folder_id = ?3",
+                params![grandparent.as_deref(), now_i64, &folder_id.0],
             )
-            .optional()
-            .map_err(|e| StoreError::Internal(format!("sqlite lookup folder: {e}")))?;
-        let Some(grandparent) = parent else {
-            return Ok(false);
-        };
-        let now_i64 = to_i64_ms(now_ms);
-        tx.execute(
-            "UPDATE boards SET parent_folder_id = ?1, updated_at_ms = ?2 WHERE parent_folder_id = ?3",
-            params![grandparent.as_deref(), now_i64, &folder_id.0],
-        )
-        .map_err(|e| StoreError::Internal(format!("sqlite reparent boards: {e}")))?;
-        tx.execute(
-            "UPDATE folders SET parent_folder_id = ?1, updated_at_ms = ?2 WHERE parent_folder_id = ?3",
-            params![grandparent.as_deref(), now_i64, &folder_id.0],
-        )
-        .map_err(|e| StoreError::Internal(format!("sqlite reparent folders: {e}")))?;
-        tx.execute(
-            "DELETE FROM folders WHERE folder_id = ?1",
-            params![&folder_id.0],
-        )
-        .map_err(|e| StoreError::Internal(format!("sqlite delete folder: {e}")))?;
-        tx.commit()
-            .map_err(|e| StoreError::Internal(format!("sqlite tx commit: {e}")))?;
-        Ok(true)
+            .map_err(|e| StoreError::Internal(format!("sqlite reparent boards: {e}")))?;
+            tx.execute(
+                "UPDATE folders SET parent_folder_id = ?1, updated_at_ms = ?2 WHERE parent_folder_id = ?3",
+                params![grandparent.as_deref(), now_i64, &folder_id.0],
+            )
+            .map_err(|e| StoreError::Internal(format!("sqlite reparent folders: {e}")))?;
+            tx.execute(
+                "DELETE FROM folders WHERE folder_id = ?1",
+                params![&folder_id.0],
+            )
+            .map_err(|e| StoreError::Internal(format!("sqlite delete folder: {e}")))?;
+            Ok(true)
+        })
     }
 }
 
@@ -198,13 +174,11 @@ pub(super) fn ensure_folder_exists_if_some(
 }
 
 fn folder_exists_tx(tx: &Transaction<'_>, folder_id: &str) -> Result<bool, StoreError> {
-    tx.query_row(
+    row_exists(
+        tx,
         "SELECT 1 FROM folders WHERE folder_id = ?1",
         params![folder_id],
-        |r| r.get::<_, i64>(0),
     )
-    .optional()
-    .map(|opt| opt.is_some())
     .map_err(|e| StoreError::Internal(format!("sqlite check folder: {e}")))
 }
 

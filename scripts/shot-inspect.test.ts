@@ -1,56 +1,25 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { deflateSync } from "node:zlib";
+import { PNG } from "pngjs";
 import { decodePng, formatInkReport, inspectPillInk, type ChromeTarget } from "./shot-inspect.ts";
-
-function crc32(buf: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const byte of buf) {
-    c ^= byte;
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function pngChunk(type: string, data: Uint8Array): Uint8Array {
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-}
 
 function makeTestPng(
   width: number,
   height: number,
   draw: (x: number, y: number) => [number, number, number],
 ): Uint8Array {
-  const raw = new Uint8Array((width * 3 + 1) * height);
+  const png = new PNG({ width, height, colorType: 2 });
   for (let y = 0; y < height; y++) {
-    const row = y * (width * 3 + 1);
-    raw[row] = 0;
     for (let x = 0; x < width; x++) {
       const [r, g, b] = draw(x, y);
-      raw[row + 1 + x * 3] = r;
-      raw[row + 2 + x * 3] = g;
-      raw[row + 3 + x * 3] = b;
+      const off = (y * width + x) * 4;
+      png.data[off] = r;
+      png.data[off + 1] = g;
+      png.data[off + 2] = b;
+      png.data[off + 3] = 255;
     }
   }
-  const ihdr = new Uint8Array(13);
-  const v = new DataView(ihdr.buffer);
-  v.setUint32(0, width);
-  v.setUint32(4, height);
-  ihdr[8] = 8;
-  ihdr[9] = 2; // RGB
-  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  return Buffer.concat([
-    sig,
-    pngChunk("IHDR", ihdr),
-    pngChunk("IDAT", deflateSync(raw)),
-    pngChunk("IEND", new Uint8Array()),
-  ]);
+  return PNG.sync.write(png, { colorType: 2 });
 }
 
 const PILL: ChromeTarget = {

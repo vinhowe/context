@@ -1,6 +1,6 @@
 // The off-ramp's words on the page: the pieces the panel cut them into (pane/words.ts), as text
 // and links. Cut there, since the content script shares no code with the panel.
-import type { Piece } from "./pane/words";
+import type { Piece } from "./words";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const isPiece = (v: unknown): v is Piece =>

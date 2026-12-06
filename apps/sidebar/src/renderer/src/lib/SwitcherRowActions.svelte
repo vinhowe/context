@@ -3,7 +3,7 @@
   import { Icon, type IconName } from "@context/ui";
   import { Copy } from "@context/dev-review";
   import { titleOf, type Entry } from "$shared/model";
-  import { listStep } from "./keys";
+  import { listStep } from "@context/ui/keys";
   import Keys from "./Keys.svelte";
   import { openMerge, openRename } from "./pickers";
   import { store } from "./store.svelte";
@@ -134,7 +134,7 @@
 </script>
 
 <div class="flex flex-col p-1">
-  <div class="flex items-center justify-between gap-2 px-2 py-1 text-3xs text-muted-foreground">
+  <div class="flex items-center justify-between gap-2 px-2 py-1 text-2xs text-muted-foreground">
     <span class="min-w-0 truncate font-medium text-foreground">{titleOf(entry)}</span>
     <Keys keys="Esc" class="h-3.5 shrink-0" />
   </div>

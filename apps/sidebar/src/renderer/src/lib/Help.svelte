@@ -8,7 +8,7 @@
   import { hasWords, readWords } from "$shared/fuzzy";
   import { onMount } from "svelte";
   import { copyPlain, draftPlaceholder } from "./copy";
-  import { closeOverlay, ui } from "./ui.svelte";
+  import { closeOverlay } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
 
@@ -165,42 +165,13 @@
     ],
   ];
 
-  /** In a pane of Context's side panel (ui.bare): not what's the Mac window's or Today's, nor the
-   *  keys that would take the pane somewhere else. */
-  const NOT_IN_A_PANE = new Set(["anywhere", "today", "window"]);
-  const GOES_ELSEWHERE = new Set([
-    "Space",
-    "⌃6",
-    "-",
-    "_",
-    "T",
-    "t",
-    ":e name",
-    "gp",
-    "gd",
-    "gf",
-    "g'",
-    "gt",
-    "gL",
-    "gl",
-  ]);
-  const here = ui.bare
-    ? groups
-        .filter(([id]) => !NOT_IN_A_PANE.has(id))
-        .map(([id, nameId, rows]): HelpGroup => [
-          id,
-          nameId,
-          rows.filter(([keys]) => !GOES_ELSEWHERE.has(keys[0] ?? "")),
-        ])
-    : groups;
-
   let query = $state("");
   let input = $state<HTMLInputElement>();
   let searched = false;
 
   const words = $derived(readWords(query.split(/\s+/)));
   const shown = $derived(
-    here
+    groups
       .map(([id, nameId, rows]): HelpGroup => {
         const groupName = copyPlain(nameId);
         return [
@@ -247,7 +218,7 @@
     </div>{/if}
   {#each shown as [id, nameId, rows] (id)}
     <div class="mb-2 last:mb-0">
-      <div class="mb-0.5 text-[0.625rem] font-medium tracking-wide text-muted-foreground uppercase">
+      <div class="mb-0.5 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
         <Copy id={nameId} />
       </div>
       {#each rows as [keys, copyId] (keys.join())}
@@ -262,5 +233,5 @@
       {/each}
     </div>
   {/each}
-  <div class="mt-1 text-[0.625rem] text-muted-foreground"><Copy id="sidebar.help.close" /></div>
+  <div class="mt-1 text-2xs text-muted-foreground"><Copy id="sidebar.help.close" /></div>
 </FloatingSurface>

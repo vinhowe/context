@@ -42,16 +42,23 @@ export function wouldCreateCycle(issues: ReadonlyMap<string, Issue>, issueId: st
   return false;
 }
 
+/** True when `issue` has at least one hard blocker that is not yet unblocking. */
+export function isIssueBlocked(
+  issue: Pick<Issue, "blockedBy">,
+  issues: ReadonlyMap<string, Pick<Issue, "status">>,
+): boolean {
+  return issue.blockedBy.some((id) => {
+    const blocker = issues.get(id);
+    return blocker !== undefined && !isUnblocking(blocker.status);
+  });
+}
+
 /** Open issues whose hard blockers are all unblocking (`verify`, `closed`, or `dismissed`). */
 export function readyIssues(issues: ReadonlyMap<string, Issue>, filter?: Omit<IssueFilter, "status">): Issue[] {
   const out: Issue[] = [];
   for (const issue of issues.values()) {
     if (issue.status !== "open" || !matchesFilter(issue, filter)) continue;
-    const blocked = issue.blockedBy.some((id) => {
-      const blocker = issues.get(id);
-      return blocker !== undefined && !isUnblocking(blocker.status);
-    });
-    if (!blocked) out.push(issue);
+    if (!isIssueBlocked(issue, issues)) out.push(issue);
   }
   return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }

@@ -1,46 +1,13 @@
 use super::*;
 use crate::api::{SearchQuery, search_handler};
-use crate::hub::BoardHub;
-use crate::store::BoardStore;
-use crate::{ServerConfig, ShareConfig};
+use crate::test_support::TestStateBuilder;
 use axum::extract::Query;
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{InkPointDelta, InkStroke, Node, NodeId, NodeKind};
 use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::path::PathBuf;
 
 pub(super) fn test_state() -> Arc<AppState> {
-    let store = Arc::new(BoardStore::open_in_memory().unwrap());
-    let hub = BoardHub::new(Arc::clone(&store));
-    Arc::new(AppState {
-        config: ServerConfig {
-            env: AppEnv::Dev,
-            addr: SocketAddr::from(([127, 0, 0, 1], 0)),
-            guest_addr: None,
-            origin_secret: None,
-            data_dir: PathBuf::from(".local/test-mcp"),
-            agent_token: None,
-            share: ShareConfig {
-                share_origin: "https://share.example.test".to_owned(),
-                active_kid: "k1".to_owned(),
-                signing_key_b64: None,
-                kv_account_id: None,
-                kv_namespace_id: None,
-                kv_api_token: None,
-            },
-            blob_gc_grace_ms: crate::blobs::DEFAULT_BLOB_GC_GRACE_MS,
-        },
-        default_board_id: BoardId("home".to_owned()),
-        store,
-        hub,
-        http_client: reqwest::Client::new(),
-        tailscale: crate::tailscale::TailscaleResolver::with_config(
-            PathBuf::from("/nonexistent.sock"),
-            None,
-        ),
-        blob_io_lock: Arc::new(tokio::sync::Mutex::new(())),
-    })
+    TestStateBuilder::new().origin_secret(None).build()
 }
 
 pub(super) async fn call_tool(state: &Arc<AppState>, name: &str, arguments: Value) -> Value {

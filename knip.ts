@@ -10,6 +10,7 @@ const config: KnipConfig = {
       // must stay reachable from these entrypoints so knip catches dead scripts and exports.
       entry: [
         "scripts/add-icon.ts",
+        "scripts/agent-feedback-context.ts",
         "scripts/agent-stop-check.ts",
         "scripts/cdp.ts",
         "scripts/check-{design,invariants,size}.ts",
@@ -18,8 +19,8 @@ const config: KnipConfig = {
         "scripts/export-ipad-tokens.ts",
         "scripts/format-staged.ts",
         "scripts/gen-canvas-bindings.ts",
+        "scripts/ipad.ts",
         "scripts/perf-report.ts",
-        "scripts/seed-perf-stress-board.ts",
         "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",
         "scripts/**/*.test.ts",
       ],
@@ -31,21 +32,17 @@ const config: KnipConfig = {
       ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
     },
     "packages/context": {
-      // Built separately via CONTEXT_SCRIPT=content|watch in vite.config.ts.
-      entry: ["src/content.ts!", "src/watch.ts!"],
+      // Built separately via CONTEXT_SCRIPT=content in vite.config.ts.
+      entry: ["src/content.ts!"],
     },
     "apps/canvas-web": {
+      entry: ["src/lib/wasm/node-preload.ts"],
       // Built by `just build-wasm` (gitignored); typed in src/env.d.ts so JS-only worktrees stay green.
       ignoreUnresolved: [/^\$canvas-wasm$/],
     },
     "apps/sidebar": {
       // Production CLIs (`!`) and test-only perf entry; `src/**!` keeps `tests/**` out of `--production`.
-      entry: [
-        "tests/perf/check.ts",
-        "src/gateway/main.ts!",
-        "src/gateway/client/{hook,setup}.ts!",
-        "src/report/{cli,crashes-cli}.ts!",
-      ],
+      entry: ["tests/perf/check.ts", "src/report/{cli,crashes-cli}.ts!"],
       project: ["src/**!", "tests/**"],
       // Resolved dynamically via nodeRequire.resolve("t3/package.json") in agents-backend.ts.
       ignoreDependencies: ["t3"],

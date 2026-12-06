@@ -5,7 +5,7 @@ import type { Ev, Model } from "../../src/shared/model.ts";
 import { pinsDue } from "../../src/shared/pins.ts";
 import { linesOn } from "../../src/shared/daythreads.ts";
 import { dayOf } from "../../src/shared/plan.ts";
-import { modelOf } from "../../src/shared/livestore/local.ts";
+import { modelOf } from "../../src/shared/model.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";

@@ -5,7 +5,7 @@ import { type Model, type Draft } from "./model";
 import { reportDrafts, tally } from "./report";
 import { inverseOf } from "./undo";
 import { newId } from "./ids";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-11-05T15:00:00Z");
 function apply(m: Model, ...drafts: Draft[]): Model {

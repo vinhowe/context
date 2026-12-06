@@ -67,15 +67,9 @@ export interface EventData {
   mark: { entry: Id; day: string; outcome: DayOutcome | null; at?: string; early?: boolean };
   /** Out of the way until `opens` (a day), when it's suggested again; null: no longer waiting. */
   schedule: { entry: Id; opens: string | null };
-  /** A day's plan in order, as the phone lays it out (arrange.ts): untimed items follow the one
-   *  before them. The latest stands; plans made since that it doesn't name follow it. */
-  arrange: { day: string; order: Id[] };
   /** A thread's entries in your order (threadorder.ts): the latest stands whole; entries it doesn't
    *  name follow it as they were written; empty: as written again. */
   order: { thread: Id; order: Id[] };
-  /** Where the parts of the day start ("HH:MM"), and when it ends, from that day on, until another
-   *  says otherwise: an earlier day keeps its own (arrange.ts). */
-  divide: { from: string; morning: string; afternoon: string; evening: string; end: string };
 
   /** Pinned in that thread (null: overall) until `until` (a day), then due; null: always.
    *  Pinning again renews it or changes the term. */
@@ -131,9 +125,6 @@ export interface EventData {
    *  free text, what's filed in it the queue. Written with its thread, the first time anything's
    *  written in it. Per span and `of`, the latest stands; null: none. */
   buffer: { thread: Id | null; span: "day" | "week" | "month"; of: string };
-  /** A to-do: x ticks it on a day it's on, and it counts toward the day's done (todos.ts); off: a
-   *  plain line, as every line is until it's made one. Per entry, the latest stands. */
-  todo: { entry: Id; on: boolean };
 
   // ---- due (due.ts, docs/due.md): when something has to be done, in your word.
 

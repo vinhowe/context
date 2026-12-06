@@ -30,13 +30,50 @@ import { focusedView, type View } from "./view.svelte";
 import { forwarding } from "./forward";
 import { childrenFirst, linksOf } from "./backlinks";
 
+const EXPANDED_KEY = "sidebar.expandedFolds";
+const SHUT_KEY = "sidebar.shutFolds";
+const MAX_SAVED_FOLDS = 500;
+
+function loadFolds(key: string): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string").slice(-MAX_SAVED_FOLDS) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFolds(key: string, list: readonly string[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(list.slice(-MAX_SAVED_FOLDS)));
+  } catch {
+    /* kept for this session only */
+  }
+}
+
 class Outline {
   constructor(readonly view: View) {}
 
-  /** Open folds (and long entries shown in full), by row key. */
-  expanded = $state<string[]>([]);
-  /** In the thread on screen, the folds you closed: its threads open by default (folding.ts). */
-  shut = $state<string[]>([]);
+  private _expanded = $state<string[]>(loadFolds(EXPANDED_KEY));
+  private _shut = $state<string[]>(loadFolds(SHUT_KEY));
+
+  /** Open folds (and long entries shown in full), by row key; persisted on this device. */
+  get expanded(): string[] {
+    return this._expanded;
+  }
+  set expanded(next: string[]) {
+    this._expanded = next;
+    saveFolds(EXPANDED_KEY, next);
+  }
+
+  /** Folds you closed in default-open outlines (threads and Glance); persisted on this device. */
+  get shut(): string[] {
+    return this._shut;
+  }
+  set shut(next: string[]) {
+    this._shut = next;
+    saveFolds(SHUT_KEY, next);
+  }
   selectedKey = $state<string | null>(null);
   /** A row being moved (a key is a path, so its key changes): selected where it's going, and
    *  until it's there, shown selected where it was. */
@@ -72,7 +109,12 @@ class Outline {
       : !this.view.over && !this.view.atGlance
         ? built
         : headed(built);
-    return groupOutline(raw, { model: store.model, shut: this.shut, atGlance: this.view.atGlance });
+    return groupOutline(raw, {
+      model: store.model,
+      shut: this.shut,
+      atGlance: this.view.atGlance,
+      today: this.view.today,
+    });
   });
   /** The filter on screen: the thread's, or Today's, over everything (none in the pins view,
    *  which is every pin). */

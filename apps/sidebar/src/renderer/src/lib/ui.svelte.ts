@@ -75,9 +75,6 @@ type Editing =
 type Tone = "info" | "warn";
 
 class Ui {
-  /** A pane of Context's side panel (packages/context), not the sidebar: no window of its own to
-   *  summon, dock or float, held in one place, and no time lines in the log. */
-  bare = false;
   /** Mounted inside the primary Context window (#context): full outliner without edge-strip window controls. */
   inContextWindow = false;
   overlay = $state<Overlay | null>(null);

@@ -1,7 +1,13 @@
 // Client helpers for context-hub's `/issues/verify-status` git-ancestry endpoint.
+import {
+  parseVerifyBuildStatus,
+  type VerifyBuildState,
+  type VerifyBuildStatus,
+  type VerifyTargetStatus,
+} from "@context/issues/client";
 import type { IssueOp } from "@context/issues/core";
 
-export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
+export type { VerifyBuildState, VerifyBuildStatus, VerifyTargetStatus };
 
 export interface BuildInfo {
   readonly runningSha: string | null;
@@ -10,92 +16,7 @@ export interface BuildInfo {
   readonly builtAt?: string | undefined;
 }
 
-export interface VerifyTargetStatus {
-  readonly app: string;
-  readonly state: VerifyBuildState;
-  readonly runningSha?: string | undefined;
-  readonly stagedSha?: string | null | undefined;
-  readonly device?: string | undefined;
-  readonly updatedAt?: string | undefined;
-}
-
-export interface VerifyBuildStatus {
-  readonly state: VerifyBuildState;
-  readonly targetApp: string;
-  readonly fixSha?: string | undefined;
-  readonly runningSha?: string | undefined;
-  readonly stagedSha?: string | null | undefined;
-  readonly device?: string | undefined;
-  readonly updatedAt?: string | undefined;
-  readonly targets?: readonly VerifyTargetStatus[] | undefined;
-}
-
-const VALID_STATES = new Set<string>(["live", "staged", "not_deployed", "unknown"]);
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const optStr = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
-
-interface MutableBuildMeta {
-  runningSha?: string;
-  stagedSha?: string | null;
-  device?: string;
-  updatedAt?: string;
-}
-
-function assignBuildMeta(raw: Record<string, unknown>, out: MutableBuildMeta): void {
-  for (const key of ["runningSha", "device", "updatedAt"] as const) {
-    const val = optStr(raw[key]);
-    if (val) out[key] = val;
-  }
-  if (raw.stagedSha === null) out.stagedSha = null;
-  else {
-    const staged = optStr(raw.stagedSha);
-    if (staged) out.stagedSha = staged;
-  }
-}
-
-function parseState(raw: unknown): VerifyBuildState | null {
-  return typeof raw === "string" && VALID_STATES.has(raw) ? (raw as VerifyBuildState) : null;
-}
-
-function parseTarget(raw: unknown): VerifyTargetStatus | null {
-  if (!isRecord(raw)) return null;
-  const app = optStr(raw.app);
-  const state = parseState(raw.state);
-  if (!app || !state) return null;
-  const out: MutableBuildMeta & { app: string; state: VerifyBuildState } = { app, state };
-  assignBuildMeta(raw, out);
-  return out;
-}
-
-function parseTargets(raw: unknown): readonly VerifyTargetStatus[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const list: VerifyTargetStatus[] = [];
-  for (const item of raw) {
-    const parsed = parseTarget(item);
-    if (parsed) list.push(parsed);
-  }
-  return list.length > 0 ? list : undefined;
-}
-
-function parseStatus(raw: unknown): VerifyBuildStatus | null {
-  if (!isRecord(raw)) return null;
-  const state = parseState(raw.state);
-  const targetApp = optStr(raw.targetApp);
-  if (!state || !targetApp) return null;
-  const out: MutableBuildMeta & {
-    state: VerifyBuildState;
-    targetApp: string;
-    fixSha?: string;
-    targets?: readonly VerifyTargetStatus[];
-  } = { state, targetApp };
-  const fixSha = optStr(raw.fixSha);
-  if (fixSha) out.fixSha = fixSha;
-  assignBuildMeta(raw, out);
-  const targets = parseTargets(raw.targets);
-  if (targets) out.targets = targets;
-  return out;
-}
 
 export function verifyTargetAppLabel(app: string): string {
   if (app === "sidebar") return "Desktop";
@@ -160,7 +81,7 @@ function parseStatusesResponse(data: unknown): Record<string, VerifyBuildStatus>
   if (!isRecord(data) || !isRecord(data.statuses)) return null;
   const out: Record<string, VerifyBuildStatus> = {};
   for (const [id, item] of Object.entries(data.statuses)) {
-    const parsed = parseStatus(item);
+    const parsed = parseVerifyBuildStatus(item);
     if (parsed) out[id] = parsed;
   }
   return out;

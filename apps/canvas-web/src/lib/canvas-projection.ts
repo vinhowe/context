@@ -3,6 +3,8 @@ import { parseToolMode } from "#lib/canvas-helpers";
 import type { ToolMode } from "#lib/input";
 import {
   type CanvasBridge,
+  canvasCall,
+  canvasCallVoid,
   type CanvasContextMenuState,
   type EditSessionView,
   EMPTY_SELECTION_OVERLAY,
@@ -60,9 +62,15 @@ export function syncInlineEdit(
   id: string | null,
   markDirty?: () => void,
 ): string | null {
-  if (kind === "section") bridge?.canvas.setEditingSection(id);
-  else if (kind === "connector") bridge?.canvas.setEditingConnector(id);
-  else bridge?.canvas.setEditingWidget(id);
+  if (bridge) {
+    const op =
+      kind === "section"
+        ? "set_editing_section"
+        : kind === "connector"
+          ? "set_editing_connector"
+          : "set_editing_widget";
+    canvasCallVoid(bridge.canvas, op, { node_id: id });
+  }
   markDirty?.();
   return id;
 }
@@ -74,7 +82,7 @@ export function readSyncUiSlice(
   prev: { hud: CanvasHudState; toolMode: ToolMode; semanticNodes: SemanticNode[] },
 ): { toolMode: ToolMode; hud: CanvasHudState; toolPrefs: ToolPrefsSnapshot; view: CanvasOverlaySnapshot } {
   return {
-    toolMode: parseToolMode(bridge.canvas.toolMode()) ?? prev.toolMode,
+    toolMode: parseToolMode(canvasCall<string>(bridge.canvas, "tool_mode", undefined, "")) ?? prev.toolMode,
     hud: readHudSlice(bridge, prev.hud),
     toolPrefs: bridge.readToolPrefs(),
     view: readOverlaySnapshot(bridge, canvasEl, bridge.readSemanticNodesIfChanged(prev.semanticNodes)),
@@ -100,9 +108,9 @@ function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudStat
   return {
     ...prev,
     zoomPercent: Math.round(c.cameraZoom() * 100),
-    nodeCount: c.nodeCount(),
-    canUndo: c.canUndo(),
-    canRedo: c.canRedo(),
+    nodeCount: canvasCall<number>(c, "node_count", undefined, 0),
+    canUndo: canvasCall<boolean>(c, "can_undo", undefined, false),
+    canRedo: canvasCall<boolean>(c, "can_redo", undefined, false),
   };
 }
 

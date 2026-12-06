@@ -74,10 +74,15 @@ export function createCorePipelines(
   const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
   const core: CorePipelines = {
     uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(8), reticleScratch: new Float32Array(8) },
-    gridPipeline: createPipeline(device, shaders.grid, format, "none"),
-    rectPipeline: createPipeline(device, shaders.rect, format, "straight"),
-    inkPipeline: createPipeline(device, shaders.ink, format, "straight"),
-    reticlePipeline: createPipeline(device, shaders.reticle, format, "straight"),
+    gridPipeline: createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none"),
+    rectPipeline: createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight"),
+    inkPipeline: createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight"),
+    reticlePipeline: createPipeline(
+      device,
+      { code: shaders.reticle, vs: "reticle_vs", fs: "reticle_fs" },
+      format,
+      "straight",
+    ),
     gridBindGroup: null,
     reticleBindGroup: null,
   };
@@ -92,10 +97,15 @@ function rebindCorePipelines(
   format: string,
   shaders: { grid: string; rect: string; ink: string; reticle: string },
 ): void {
-  core.gridPipeline = createPipeline(device, shaders.grid, format, "none");
-  core.rectPipeline = createPipeline(device, shaders.rect, format, "straight");
-  core.inkPipeline = createPipeline(device, shaders.ink, format, "straight");
-  core.reticlePipeline = createPipeline(device, shaders.reticle, format, "straight");
+  core.gridPipeline = createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none");
+  core.rectPipeline = createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight");
+  core.inkPipeline = createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight");
+  core.reticlePipeline = createPipeline(
+    device,
+    { code: shaders.reticle, vs: "reticle_vs", fs: "reticle_fs" },
+    format,
+    "straight",
+  );
   rebindCoreBindGroups(device, core);
 }
 
@@ -121,7 +131,7 @@ export function rebindImagePassFormat(
   cache: ImageTextureCache,
   format: string,
 ): void {
-  const pipeline = createPipeline(device, IMAGE_WGSL, format, "premult");
+  const pipeline = createPipeline(device, { code: IMAGE_WGSL, vs: "image_vs", fs: "image_fs" }, format, "premult");
   gpu.pipeline = pipeline;
   gpu.quadStore.rebindPipeline(pipeline);
   gpu.fallbackBindGroup = makeImageTextureBindGroup(device, pipeline, gpu.sampler, gpu.fallbackTexture);

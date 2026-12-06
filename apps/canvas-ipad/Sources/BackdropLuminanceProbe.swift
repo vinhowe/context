@@ -9,8 +9,6 @@ import Observation
 /// `CanvasFrameView` rects and cached 32x32 image lightness grids (throttled to ~15Hz).
 enum BackdropLuminanceProbe {
   static let lumaGridSize = 32
-  static let hysteresisHigh: Double = 0.56
-  static let hysteresisLow: Double = 0.44
   static let throttleIntervalSec: CFTimeInterval = 0.064
 
   private static let rectFloats = 12
@@ -32,18 +30,14 @@ enum BackdropLuminanceProbe {
     currentObsidian: Bool,
     isLightTheme: Bool
   ) -> Bool {
-    guard let lum = luminance, lum.isFinite else {
-      return isLightTheme
-    }
-    if currentObsidian {
-      return lum >= hysteresisLow
-    }
-    return lum > hysteresisHigh
-  }
-
-  private nonisolated static func srgbByteToLinear(_ v: UInt8) -> Double {
-    let s = Double(v) / 255.0
-    return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+    CanvasClientFFI.staticCall(
+      "resolve_adaptive_obsidian",
+      [
+        "luminance": luminance ?? Double.nan,
+        "current_obsidian": currentObsidian,
+        "fallback_light_theme": isLightTheme,
+      ]
+    ) ?? isLightTheme
   }
 
   private nonisolated static func linearRgbToPerceptualL(r: Double, g: Double, b: Double) -> Double {
@@ -51,7 +45,7 @@ enum BackdropLuminanceProbe {
     return min(1.0, cbrt(y))
   }
 
-  /// Downsample a decoded `CGImage` once off-main-thread into a 256-byte perceptual lightness grid.
+  /// Downsample a decoded `CGImage` once off-main-thread into a 1024-byte perceptual lightness grid via Rust `canvas-client`.
   nonisolated static func extractLumaGrid(from cgImage: CGImage) -> [UInt8]? {
     let side = lumaGridSize
     let bytesPerRow = side * 4
@@ -78,47 +72,12 @@ enum BackdropLuminanceProbe {
       return true
     }
     guard ok else { return nil }
-
-    var grid = [UInt8](repeating: 0, count: side * side)
-    for i in 0..<(side * side) {
-      let off = i * 4
-      let a = Double(rgba[off + 3]) / 255.0
-      if a <= 0.001 {
-        grid[i] = 0
-        continue
-      }
-      // Un-premultiply before sRGB -> linear lightness conversion.
-      let rByte = UInt8(min(255.0, Double(rgba[off]) / a))
-      let gByte = UInt8(min(255.0, Double(rgba[off + 1]) / a))
-      let bByte = UInt8(min(255.0, Double(rgba[off + 2]) / a))
-      let l = linearRgbToPerceptualL(
-        r: srgbByteToLinear(rByte),
-        g: srgbByteToLinear(gByte),
-        b: srgbByteToLinear(bByte)
-      )
-      grid[i] = UInt8(max(0, min(255, Int((l * a * 255.0).rounded()))))
-    }
-    return grid
+    return Array(CanvasClientFFI.rgbaToLumaGrid32(Data(rgba), premultiplied: true))
   }
 
-  /// Bilinear lookup into a 16x16 perceptual lightness grid at normalized UV coordinates.
+  /// Bilinear lookup into a 32x32 perceptual lightness grid at normalized UV coordinates via Rust `canvas-client`.
   static func sampleLumaGrid(_ grid: [UInt8], u: Float, v: Float) -> Double {
-    let maxIdx = Float(lumaGridSize - 1)
-    let gx = max(0, min(1, u)) * maxIdx
-    let gy = max(0, min(1, v)) * maxIdx
-    let x0 = Int(floor(gx))
-    let y0 = Int(floor(gy))
-    let x1 = min(lumaGridSize - 1, x0 + 1)
-    let y1 = min(lumaGridSize - 1, y0 + 1)
-    let fx = Double(gx - Float(x0))
-    let fy = Double(gy - Float(y0))
-    let g00 = Double(grid[y0 * lumaGridSize + x0])
-    let g10 = Double(grid[y0 * lumaGridSize + x1])
-    let g01 = Double(grid[y1 * lumaGridSize + x0])
-    let g11 = Double(grid[y1 * lumaGridSize + x1])
-    let top = g00 + (g10 - g00) * fx
-    let bot = g01 + (g11 - g01) * fx
-    return (top + (bot - top) * fy) / 255.0
+    CanvasClientFFI.sampleLumaGrid32(Data(grid), u: Double(u), v: Double(v))
   }
 
   private static func localUv(

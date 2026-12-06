@@ -4,15 +4,10 @@
   import type { CopyReviewAdapter } from "./copy-store.svelte";
   import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import { computePopoverPosition, paddedCaptureRect, type InspectedTarget } from "./inspect";
-  import {
-    appendPendingShot,
-    appendPendingShots,
-    createPendingShotsState,
-    removePendingShot,
-    type PendingShotsState,
-  } from "./pending-shots.ts";
   import PopoverShotChips from "./PopoverShotChips.svelte";
+  import { createReactiveShots } from "./quick-draft.svelte.ts";
   import { cycleContainerTab, readPastedImages } from "./transport.ts";
+  import { DEV_BTN } from "./ui-classes.ts";
 
   const INTENTS: { id: FeedbackIntent; label: string }[] = [
     { id: "remove", label: "Remove" },
@@ -34,7 +29,7 @@
   let intent = $state<FeedbackIntent>("change");
   let note = $state("");
   let later = $state(false);
-  let shotsState = $state<PendingShotsState>(createPendingShotsState());
+  const shots = createReactiveShots();
   let saving = $state(false);
   let popoverEl: HTMLDivElement | undefined = $state();
   let noteEl: HTMLTextAreaElement | undefined = $state();
@@ -44,7 +39,7 @@
     intent = "change";
     note = "";
     later = false;
-    shotsState = createPendingShotsState();
+    shots.reset();
     queueMicrotask(() => noteEl?.focus());
   });
 
@@ -52,19 +47,19 @@
 
   async function onPaste(e: ClipboardEvent): Promise<void> {
     const pasted = await readPastedImages(e);
-    if (pasted.length > 0) shotsState = appendPendingShots(shotsState, pasted);
+    if (pasted.length > 0) shots.appendMany(pasted);
   }
 
   async function captureElementShot(): Promise<void> {
     const shot = await devFeedback.captureScreenshot(paddedCaptureRect(target.rect));
-    if (shot) shotsState = appendPendingShot(shotsState, shot);
+    if (shot) shots.append(shot);
   }
 
   async function submitFeedback(): Promise<void> {
     if (saving) return;
     saving = true;
     try {
-      const images = shotsState.shots.map((s) => s.image);
+      const images = shots.shots.map((s) => s.image);
       await devFeedback.addPin(target, intent, note, { later, ...(images.length > 0 ? { images } : {}) });
       devFeedback.selectTarget(null);
     } finally {
@@ -121,15 +116,7 @@
     <div class="text-2xs font-medium text-muted-foreground">Agent Feedback</div>
     <div class="flex flex-wrap gap-1">
       {#each INTENTS as item (item.id)}
-        <button
-          type="button"
-          class="h-7 cursor-pointer rounded-control border px-2.5 text-xs {intent === item.id
-            ? 'border-primary bg-primary font-semibold text-primary-foreground'
-            : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-          onclick={() => {
-            intent = item.id;
-          }}
-        >
+        <button type="button" class={DEV_BTN.mdToggle(intent === item.id)} onclick={() => (intent = item.id)}>
           {item.label}
         </button>
       {/each}
@@ -141,18 +128,11 @@
       class="w-full resize-y rounded-control border border-input bg-background px-2.5 py-2 font-sans text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
-    <PopoverShotChips
-      shots={shotsState.shots}
-      onRemove={(id: string) => (shotsState = removePendingShot(shotsState, id))}
-    />
+    <PopoverShotChips shots={shots.shots} onRemove={(id: string) => shots.remove(id)} />
     <div class="flex justify-end gap-1.5">
       {#if devFeedback.canCapture}
-        <button
-          type="button"
-          class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-control border border-border bg-transparent px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          onclick={() => void captureElementShot()}
-        >
-          {#if shotsState.shots.length > 0}
+        <button type="button" class={DEV_BTN.md} onclick={() => void captureElementShot()}>
+          {#if shots.count > 0}
             <Icon name="plus" size={12} strokeWidth={2.2} />
             <span>Add shot</span>
           {:else}
@@ -160,22 +140,10 @@
           {/if}
         </button>
       {/if}
-      <button
-        type="button"
-        aria-pressed={later}
-        class="h-7 cursor-pointer rounded-control border px-2.5 text-xs {later
-          ? 'border-primary bg-primary font-semibold text-primary-foreground'
-          : 'border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground'}"
-        onclick={() => (later = !later)}
-      >
+      <button type="button" aria-pressed={later} class={DEV_BTN.mdToggle(later)} onclick={() => (later = !later)}>
         Later
       </button>
-      <button
-        type="button"
-        disabled={saving}
-        class="h-7 cursor-pointer rounded-control border border-transparent bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-        onclick={() => void submitFeedback()}
-      >
+      <button type="button" disabled={saving} class={DEV_BTN.mdPrimary} onclick={() => void submitFeedback()}>
         {later ? "Park later" : "Add issue"}
       </button>
     </div>

@@ -9,10 +9,10 @@
   import { CHILD_BIAS } from "./kin";
   import { view } from "./view.svelte";
   import { titleOf, type Entry, type Id } from "$shared/model";
-  import { exactMatch, fuzzyRank, fuzzyScore } from "$shared/fuzzy";
+  import { fuzzyFilter, fuzzyMatch, listStep } from "@context/ui/keys";
+  import { exactMatch } from "$shared/fuzzy";
   import { nameKey, sharedNames, whereIn } from "$shared/names";
   import { store } from "./store.svelte";
-  import { listStep } from "./keys";
   import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
   import { ago } from "./time";
@@ -74,13 +74,15 @@
   function rankCommands(q: string): Row[] {
     const cmds = picker.commands;
     if (!cmds?.length) return [];
-    const matched = q ? fuzzyRank(q, cmds, (a) => `${a.title} ${a.category} ${a.keywords}`) : cmds;
+    const matched = q ? fuzzyFilter(cmds, q, (a) => `${a.title} ${a.category} ${a.keywords}`).map((m) => m.item) : cmds;
     return matched.map((action) => ({ kind: "command", action }));
   }
 
   function rankThreads(q: string): Row[] {
     const secret = q ? exactMatch(q, picker.exactOnly ?? [], titleOf) : undefined;
-    const ranked = q ? fuzzyRank(q, picker.items, titleOf, sink) : picker.items;
+    const ranked = q
+      ? fuzzyFilter(picker.items, q, titleOf, { bias: sink, minScore: 0 }).map((m) => m.item)
+      : picker.items;
     const threads: Row[] = (secret ? [secret, ...ranked] : ranked).map((entry) => ({ kind: "thread", entry }));
     return q ? withCreate(threads, q) : threads;
   }
@@ -92,7 +94,7 @@
     if (picker.commands && !q) return commands;
     const out = [...commands, ...rankThreads(q)];
     const none = picker.noThread;
-    return none && (!q || fuzzyScore(q, "no thread") > 0) ? [{ kind: "none", count: none.count }, ...out] : out;
+    return none && (!q || fuzzyMatch("no thread", q) !== null) ? [{ kind: "none", count: none.count }, ...out] : out;
   });
 
   /** Empty query: the first thread, or like ⌘Tab, the one behind the current thread. */
@@ -231,10 +233,10 @@
     {titleOf(e)}
   </span>
   {@const home = homeIfTwin(e)}
-  {#if home}<span class="max-w-[35%] shrink-0 truncate text-[0.625rem] text-muted-foreground/70">{home}</span>{/if}
-  {#if tags?.has(e.id)}<span class="shrink-0 text-[0.625rem] text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
-  {#if e.id === currentId}<span class="text-[0.625rem] text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
-  {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-[0.625rem] text-muted-foreground">
+  {#if home}<span class="max-w-[35%] shrink-0 truncate text-3xs text-muted-foreground/70">{home}</span>{/if}
+  {#if tags?.has(e.id)}<span class="shrink-0 text-3xs text-muted-foreground/70">{tags.get(e.id)}</span>{/if}
+  {#if e.id === currentId}<span class="text-3xs text-primary"><Copy id="sidebar.switcher.current" /></span>{/if}
+  {#if picker.marked?.has(e.id)}<span class="flex shrink-0 items-center gap-0.5 text-3xs text-muted-foreground">
       <Icon name="x" class="size-3" /><Copy id="sidebar.switcher.remove" />
     </span>{/if}
   {#if picker.detail?.has(e.id)}
@@ -250,7 +252,7 @@
 
 <FloatingSurface kind="palette" class="flex max-h-full flex-col">
   {#if cycle !== undefined}
-    <div class="flex items-center gap-1 border-b border-pod-border px-2.5 py-1 text-[0.625rem] text-muted-foreground">
+    <div class="flex items-center gap-1 border-b border-pod-border px-2.5 py-1 text-2xs text-muted-foreground">
       <Copy id="sidebar.switcher.cycle_prefix" />
       <Keys keys="⌥" class="h-3.5" />
       <Copy id="sidebar.switcher.cycle_suffix" />
@@ -258,7 +260,7 @@
   {:else}
     {#if picker.textPrompt}
       <div
-        class="flex items-center justify-between gap-2 border-b border-pod-border px-2.5 py-1 text-3xs text-muted-foreground"
+        class="flex items-center justify-between gap-2 border-b border-pod-border px-2.5 py-1 text-2xs text-muted-foreground"
       >
         <span class="min-w-0 truncate">
           <Copy
@@ -318,7 +320,7 @@
             {/if}
           {:else if row.kind === "none"}
             <span class="min-w-0 flex-1 truncate italic"><Copy id="sidebar.switcher.no_thread" /></span>
-            <span class="shrink-0 text-[0.625rem] font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
+            <span class="shrink-0 text-3xs font-sans tabular-nums text-muted-foreground/70">{row.count}</span>
           {:else if row.kind === "create"}
             {@const label = picker.createLabel?.(row.name)}
             <Icon name="plus" class="size-3 shrink-0 text-primary" />
@@ -339,9 +341,7 @@
     </div>
   {/if}
   {#if picker.alt}
-    <div
-      class="flex items-center gap-1 border-t border-pod-border px-2.5 py-1 text-[0.625rem] text-muted-foreground/70"
-    >
+    <div class="flex items-center gap-1 border-t border-pod-border px-2.5 py-1 text-2xs text-muted-foreground/70">
       <Keys keys="⌥↵" class="h-3.5" /><Copy
         id={picker.alt.hint.copy}
         params={picker.alt.hint.params}
@@ -349,7 +349,7 @@
       />
     </div>
   {:else if picker.rowActions && cycle === undefined && !actionsEntry && activeThread()}
-    <div class="flex items-center gap-3 border-t border-pod-border px-2.5 py-1 text-3xs text-muted-foreground/70">
+    <div class="flex items-center gap-3 border-t border-pod-border px-2.5 py-1 text-2xs text-muted-foreground/70">
       <span class="inline-flex items-center gap-1">
         <Keys keys="⇥" class="h-3.5" /><Copy id="sidebar.switcher.actions_hint" />
       </span>

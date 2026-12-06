@@ -67,6 +67,6 @@
   <canvas bind:this={canvasEl} class="pointer-events-none absolute" style:width="{boxSize}px" style:height="{boxSize}px"
   ></canvas>
   {#if !webgpuReady}
-    <Icon name="layers" class="size-3.5 text-foreground" />
+    <Icon name="context" class="size-8 text-foreground" strokeWidth={2.7} />
   {/if}
 </span>

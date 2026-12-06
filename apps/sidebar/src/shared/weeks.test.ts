@@ -4,7 +4,7 @@ import { type Model, type Draft, type Ev } from "./model";
 import { onDrafts } from "./spans";
 import { onDay } from "./daythreads";
 import { linesUnder, weekAsks, weekOf } from "./weeks";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-11-08T15:00:00Z");
 const stamp = (d: Draft): Ev => {

@@ -185,7 +185,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
         let text_w_px = self
             .bufs
             .inline_cache
-            .get_or_shape(name, InlineRole::SansMedium, self.env.fonts)
+            .get_or_shape(name, InlineRole::SansMedium, self.env.scene.layout)
             .map_or(name.chars().count() as f64 * 6.0, |l| {
                 l.width_per_px * PEER_PILL_FONT_PX
             });
@@ -250,7 +250,7 @@ impl<'a, T: TextCrdt> ViewportPacker<'a, T> {
             let outline_col = safe_linear_srgb(Oklch::new(1.0, 0.0, 0.0, 0.92));
             self.emit_peer_dart_outline(tip_world, dart_sz, (0.5 / zoom) as f32, outline_col);
             if let Some(cached) = self.slug_cache.get_or_insert_path(
-                self.scratch,
+                self.slug,
                 PEER_DART_PATH_HASH,
                 &peer_dart_commands(),
             ) && !cached.is_empty()
@@ -296,7 +296,7 @@ fn expand_rect(r: Rect, amount: f64) -> Rect {
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU corner radius f32")]
-fn node_outline_corner_radius(node: &Node, zoom: f64) -> f32 {
+pub(super) fn node_outline_corner_radius(node: &Node, zoom: f64) -> f32 {
     match &node.kind {
         NodeKind::Section { .. } => 14.0,
         NodeKind::Widget { .. } | NodeKind::Media { .. } => 12.0,

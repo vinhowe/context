@@ -8,7 +8,7 @@
   import { createEditor, setDoc } from "./editor";
   import { HistoryWalk } from "./filter";
   import { applyFilter, clearFilter, filters, keptAt, previewFilter } from "./filters.svelte";
-  import { listStep } from "./keys";
+  import { listStep } from "@context/ui/keys";
   import { closeOverlay, focusRoot } from "./ui.svelte";
   import { used } from "./usage";
 

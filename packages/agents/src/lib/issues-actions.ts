@@ -1,7 +1,7 @@
 /**
  * Action helpers for `IssuesView`: issue approval/parking/dismissal and prompt submission.
  */
-import type { IssueAttachment } from "@context/issues/core";
+import { dedupAttachments, type IssueAttachment } from "@context/issues/core";
 
 import { nav } from "../keys/nav.svelte";
 import type { IssueAppId } from "./issueApps";
@@ -157,21 +157,6 @@ async function applyExistingPrompt(
   }
 }
 
-async function collectSubmitAttachments(payload: IssuePromptSubmitPayload): Promise<IssueAttachment[]> {
-  const list: IssueAttachment[] = [...(payload.attachments ?? [])];
-  if (payload.image) {
-    const uploaded = await issuesStore.uploadAsset(payload.image.bytes, payload.image.ext);
-    if (uploaded) list.push(uploaded);
-  }
-  const seen = new Set<string>();
-  return list.filter((att) => {
-    const key = `${att.sha}.${att.ext}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 async function createNewIssue(
   payload: IssuePromptSubmitPayload,
   attachments: readonly IssueAttachment[],
@@ -196,7 +181,7 @@ export async function submitIssuePrompt(
   payload: IssuePromptSubmitPayload,
   onCreated: (id: string) => void,
 ): Promise<void> {
-  const attachments = await collectSubmitAttachments(payload);
+  const attachments = dedupAttachments([...(payload.attachments ?? [])]);
   if (mode.kind === "new") {
     await createNewIssue(payload, attachments, onCreated);
     return;

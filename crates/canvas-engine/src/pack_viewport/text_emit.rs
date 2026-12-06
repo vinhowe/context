@@ -1,9 +1,9 @@
 use super::inline_cache::{CanonicalGlyph, InlineRole, InlineTextCache};
 use super::{FrameBuffers, PackEnv, ViewportPacker};
-use crate::fonts::FontRegistry;
 use crate::frame::{
-    DRAW_OP_FLOATS, DRAW_OP_GLYPH, FrameScratch, GLYPH_FLOATS_PER_INSTANCE, GlyphInstance,
+    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, GlyphInstance, SlugBuffers, push_draw_op,
 };
+use crate::geometry::LayoutHook;
 use crate::slug::{CachedSlugGlyph, SlugGlyphCache, SlugGlyphKey, coords_hash};
 use canvas_layout::FontBlobMap;
 use canvas_math::{LinearRgb, Vec2};
@@ -20,14 +20,14 @@ pub(crate) struct InlineLabelSpec<'a> {
 
 pub(crate) fn emit_centered_inline_label<T: TextCrdt>(
     env: &PackEnv<'_, T>,
-    scratch: &mut FrameScratch,
+    slug: &mut SlugBuffers,
     slug_cache: &mut SlugGlyphCache,
     bufs: &mut FrameBuffers,
     spec: &InlineLabelSpec<'_>,
 ) {
     let mut packer = ViewportPacker {
         env,
-        scratch,
+        slug,
         slug_cache,
         bufs,
         isolated_passes: 0,
@@ -58,10 +58,10 @@ pub(super) struct InlineDraw<'a> {
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     pub(super) fn emit_inline_text(&mut self, draw: &InlineDraw<'_>) {
-        let Some(line) = self
-            .bufs
-            .inline_cache
-            .get_or_shape(draw.text, draw.role, self.env.fonts)
+        let Some(line) =
+            self.bufs
+                .inline_cache
+                .get_or_shape(draw.text, draw.role, self.env.scene.layout)
         else {
             return;
         };
@@ -82,7 +82,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
 
         let max_w = draw.max_width_world.unwrap_or(total_w);
-        let ellipsis = self.bufs.inline_cache.ellipsis(draw.role, self.env.fonts);
+        let ellipsis = self
+            .bufs
+            .inline_cache
+            .ellipsis(draw.role, self.env.scene.layout);
         let ell_w = ellipsis
             .as_ref()
             .map_or(0.0, |e| e.width_per_px * draw.font_world);
@@ -133,7 +136,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             coords_hash: coords_hash(normalized_coords),
             glyph_id,
         };
-        if let Some(&hit) = self.bufs.fast_glyph_cache.font_glyphs.get(&key) {
+        if let Some(hit) = self.slug_cache.get(&key) {
             return Some(hit);
         }
         let blob = self
@@ -141,16 +144,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             .fonts
             .blob_by_id(blob_id)
             .or_else(|| fallback_blobs.and_then(|m| m.get(blob_id)))?;
-        let inserted = self.slug_cache.get_or_insert_font_glyph(
-            self.scratch,
+        self.slug_cache.get_or_insert_font_glyph(
+            self.slug,
             blob.data(),
             blob_id,
             font_index,
             normalized_coords,
             glyph_id,
-        )?;
-        self.bufs.fast_glyph_cache.font_glyphs.insert(key, inserted);
-        Some(inserted)
+        )
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
@@ -186,8 +187,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
     }
 
-    #[expect(clippy::cast_precision_loss, reason = "slug offsets in f32")]
-    pub(super) fn emit_slug_glyph(
+    #[inline]
+    pub(super) fn push_slug_glyph_instance(
         &mut self,
         pose: (Vec2, f32, (f32, f32)),
         color: LinearRgb,
@@ -195,7 +196,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     ) {
         let (p_world, scale_px, (c, s)) = pose;
         let origin_rel = self.env.camera.world_to_camera_f32(p_world);
-        let inst = GlyphInstance {
+        GlyphInstance {
             origin_rel_x: origin_rel.x,
             origin_rel_y: origin_rel.y,
             m00: scale_px * c,
@@ -216,25 +217,19 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 cached.v_bands,
                 cached.flags,
             ),
-        };
-        let start_idx = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE;
-        inst.push_to(&mut self.bufs.glyph_floats);
-        if let Some([kind, _, count, ..]) = self.bufs.draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
-            && (*kind - DRAW_OP_GLYPH).abs() < 0.5
-        {
-            *count += 1.0;
-            return;
         }
-        self.bufs.draw_ops.extend_from_slice(&[
-            DRAW_OP_GLYPH,
-            start_idx as f32,
-            1.0,
-            1.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        ]);
+        .push_to(&mut self.bufs.glyph_floats);
+    }
+
+    pub(super) fn emit_slug_glyph(
+        &mut self,
+        pose: (Vec2, f32, (f32, f32)),
+        color: LinearRgb,
+        cached: CachedSlugGlyph,
+    ) {
+        let start_idx = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE;
+        self.push_slug_glyph_instance(pose, color, cached);
+        push_draw_op(&mut self.bufs.draw_ops, DRAW_OP_GLYPH, start_idx);
     }
 }
 
@@ -242,16 +237,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 pub(super) fn wrap_inline_lines(
     text: &str,
     limits: (f64, usize),
-    shaper: (InlineRole, &FontRegistry, &mut InlineTextCache),
+    shaper: (InlineRole, Option<LayoutHook<'_>>, &mut InlineTextCache),
 ) -> Vec<String> {
     let (max_em, max_lines) = limits;
-    let (role, fonts, cache) = shaper;
+    let (role, layout, cache) = shaper;
     let trimmed = text.trim();
     if trimmed.is_empty() || max_lines == 0 {
         return Vec::new();
     }
     let full_w = cache
-        .get_or_shape(trimmed, role, fonts)
+        .get_or_shape(trimmed, role, layout)
         .map_or(trimmed.chars().count() as f64 * 0.55, |l| l.width_per_px);
     if full_w <= max_em || max_em <= 1.0 {
         return vec![trimmed.to_owned()];
@@ -265,7 +260,7 @@ pub(super) fn wrap_inline_lines(
             format!("{current} {word}")
         };
         let cw = cache
-            .get_or_shape(&candidate, role, fonts)
+            .get_or_shape(&candidate, role, layout)
             .map_or(candidate.chars().count() as f64 * 0.55, |l| l.width_per_px);
         if cw <= max_em || current.is_empty() {
             current = candidate;

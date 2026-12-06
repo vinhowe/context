@@ -1,5 +1,5 @@
+use crate::clipboard::expand_unlocked_descendants;
 use crate::connector::resolve_endpoint_pair_static;
-use crate::geometry::descendants_of;
 use canvas_math::Vec2;
 use canvas_schema::{
     AtomicPatch, Command, ConnectorEndpoint, Node, NodeId, NodeKind, NodeOp, NodeTransform,
@@ -110,21 +110,23 @@ fn reparent_surviving_children(doc: &BoardDoc, to_delete: &BTreeSet<NodeId>) -> 
     out
 }
 
-fn collect_delete_targets(doc: &BoardDoc, ids: &[NodeId]) -> Result<BTreeSet<NodeId>, Rejection> {
-    let mut to_delete = BTreeSet::new();
+fn collect_ids_with_unlocked_descendants(
+    doc: &BoardDoc,
+    ids: &[NodeId],
+) -> Result<BTreeSet<NodeId>, Rejection> {
+    let mut out = BTreeSet::new();
     for id in ids {
-        let Some(existing) = doc.nodes.get(id) else {
+        if !doc.nodes.contains_key(id) {
             return Err(Rejection::MissingNode(id.clone()));
-        };
-        to_delete.insert(id.clone());
-        if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            for desc_id in descendants_of(doc, id) {
-                if doc.nodes.get(&desc_id).is_some_and(|n| !n.is_locked()) {
-                    to_delete.insert(desc_id);
-                }
-            }
         }
+        out.insert(id.clone());
+        expand_unlocked_descendants(doc, id, true, &mut out);
     }
+    Ok(out)
+}
+
+fn collect_delete_targets(doc: &BoardDoc, ids: &[NodeId]) -> Result<BTreeSet<NodeId>, Rejection> {
+    let mut to_delete = collect_ids_with_unlocked_descendants(doc, ids)?;
     prune_empty_group_ancestors(doc, &mut to_delete);
     Ok(to_delete)
 }
@@ -255,20 +257,7 @@ fn resolve_translate(
     delta: Vec2,
     agent_turn: Option<canvas_schema::AgentTurnId>,
 ) -> Result<AtomicPatch, Rejection> {
-    let mut moving = BTreeSet::new();
-    for id in ids {
-        let Some(existing) = doc.nodes.get(id) else {
-            return Err(Rejection::MissingNode(id.clone()));
-        };
-        moving.insert(id.clone());
-        if matches!(existing.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            for desc_id in descendants_of(doc, id) {
-                if doc.nodes.get(&desc_id).is_some_and(|n| !n.is_locked()) {
-                    moving.insert(desc_id);
-                }
-            }
-        }
-    }
+    let moving = collect_ids_with_unlocked_descendants(doc, ids)?;
     let mut ops = Vec::with_capacity(moving.len());
     let mut inverse = Vec::with_capacity(moving.len());
     for id in &moving {

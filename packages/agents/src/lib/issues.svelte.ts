@@ -1,7 +1,7 @@
 // Reactive browser-safe issue & copy store synced in real time over context-hub SSE (/issues/stream).
+import { issueAssetUrl } from "@context/issues/client";
 import {
   affectedDependents,
-  attachmentName,
   listIssues,
   projectCopy,
   projectIssues,
@@ -99,7 +99,7 @@ class IssuesClient {
   }
 
   assetUrl(att: Pick<IssueAttachment, "sha" | "ext">): string {
-    return `${this.baseUrl}/issues/assets/${attachmentName(att)}`;
+    return issueAssetUrl(this.baseUrl, att);
   }
 
   connect(baseUrl: string): () => void {
@@ -140,8 +140,7 @@ class IssuesClient {
     if (bytes.byteLength === 0) return null;
     const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
     const sha = await sha256Hex(bytes);
-    const name = `${sha}.${ext}`;
-    const url = `${this.baseUrl}/issues/assets/${name}`;
+    const url = issueAssetUrl(this.baseUrl, { sha, ext });
     try {
       const head = await fetch(url, { method: "HEAD" });
       if (!head.ok) {

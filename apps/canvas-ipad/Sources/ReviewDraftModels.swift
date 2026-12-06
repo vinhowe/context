@@ -92,29 +92,17 @@ enum CaptureSessionTarget: Equatable, Sendable {
 }
 
 enum ReviewAttachmentFormatting {
-  static func isVideoExt(_ ext: String) -> Bool {
-    ["mp4", "webm", "mov", "m4v"].contains(ext.lowercased())
-  }
-
   static func formatDuration(_ seconds: Int) -> String {
     let clamped = max(0, seconds)
     return String(format: "%d:%02d", clamped / 60, clamped % 60)
   }
 
   static func detectImageExt(_ data: Data) -> String {
-    let bytes = [UInt8](data.prefix(12))
-    if bytes.count >= 4, bytes[0] == 0x89, bytes[1] == 0x50, bytes[2] == 0x4E, bytes[3] == 0x47 {
-      return "png"
+    switch BlobCache.detectMediaMime(data) {
+    case "image/jpeg": "jpg"
+    case "image/webp": "webp"
+    case "image/avif": "avif"
+    default: "png"
     }
-    if bytes.count >= 3, bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF {
-      return "jpg"
-    }
-    if bytes.count >= 12,
-      bytes[0] == 0x52, bytes[1] == 0x49, bytes[2] == 0x46, bytes[3] == 0x46,
-      bytes[8] == 0x57, bytes[9] == 0x45, bytes[10] == 0x42, bytes[11] == 0x50
-    {
-      return "webp"
-    }
-    return "png"
   }
 }

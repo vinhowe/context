@@ -1,4 +1,5 @@
 // Pure, deterministic projection of append-only issue & copy ops.
+import { dedupAttachments } from "./ids.ts";
 import type {
   CopyDecision,
   CopyReviewOp,
@@ -15,18 +16,6 @@ import type {
 } from "./types.ts";
 
 const uniq = (items: readonly string[]): string[] => [...new Set(items)];
-
-function dedupAttachments(list: readonly IssueAttachment[]): IssueAttachment[] {
-  const seen = new Set<string>();
-  const out: IssueAttachment[] = [];
-  for (const a of list) {
-    const key = `${a.sha}.${a.ext}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(a);
-  }
-  return out;
-}
 
 function applyCreateMeta(issue: Issue, op: CreateIssueOp): void {
   if (op.body !== undefined) issue.body = op.body;

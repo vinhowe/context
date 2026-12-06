@@ -3,6 +3,7 @@ import { type BlobCache, computeSha256Hex } from "./media/blob-cache.ts";
 import { isPerfHudDevEnvironment } from "./perf-hud.ts";
 import type { CanvasSyncHandle, SyncTransportCallbacks } from "./sync.ts";
 import type { CanvasBridge } from "./wasm/bridge.ts";
+import { canvasCallVoid } from "./wasm/client-delegates.ts";
 
 export type StressPresetId = "standard" | "mega";
 
@@ -202,7 +203,13 @@ export function createVirtualStressSync(
           }),
         );
         for (const item of scene.texts) {
-          bridge.canvas.applyTextSplice(item.id, 0, 0, item.text, 0);
+          canvasCallVoid(bridge.canvas, "apply_text_splice", {
+            node_id: item.id,
+            utf16_start: 0,
+            utf16_delete_len: 0,
+            insert_text: item.text,
+            next_caret: 0,
+          });
         }
         bridge.drainSyncOutbox();
         callbacks.onStatusChange("online", 0);

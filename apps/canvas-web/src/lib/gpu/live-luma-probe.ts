@@ -4,14 +4,19 @@
  * GPU work unless a live widget actually overlaps a floating chrome element (e.g. 3D logo).
  */
 import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+import {
+  type GpuBufferLike,
+  type GpuDeviceLike,
+  type GpuPipelineLike,
+  type GpuTextureLike,
+  USAGE_COPY_DST,
+  USAGE_COPY_SRC,
+  USAGE_MAP_READ,
+  USAGE_STORAGE,
+  USAGE_UNIFORM,
+} from "./webgpu-types.ts";
 
-const BUF_MAP_READ = 0x0001;
-const BUF_COPY_SRC = 0x0004;
-const BUF_COPY_DST = 0x0008;
-const BUF_UNIFORM = 0x0040;
-const BUF_STORAGE = 0x0080;
-const MAP_READ = 0x0001;
+const MAP_READ = USAGE_MAP_READ;
 const MAX_SAMPLES = 5;
 const UNIFORM_FLOATS = MAX_SAMPLES * 4 + 4;
 const OUTPUT_BYTES = 256;
@@ -227,9 +232,9 @@ export class LiveTextureLumaProbe {
         layout: "auto",
         compute: { module: mod, entryPoint: "main" },
       });
-      const uniformBuf = this.device.createBuffer({ size: UNIFORM_FLOATS * 4, usage: BUF_UNIFORM | BUF_COPY_DST });
-      const storageBuf = this.device.createBuffer({ size: OUTPUT_BYTES, usage: BUF_STORAGE | BUF_COPY_SRC });
-      const readBuf = this.device.createBuffer({ size: OUTPUT_BYTES, usage: BUF_MAP_READ | BUF_COPY_DST });
+      const uniformBuf = this.device.createBuffer({ size: UNIFORM_FLOATS * 4, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+      const storageBuf = this.device.createBuffer({ size: OUTPUT_BYTES, usage: USAGE_STORAGE | USAGE_COPY_SRC });
+      const readBuf = this.device.createBuffer({ size: OUTPUT_BYTES, usage: USAGE_MAP_READ | USAGE_COPY_DST });
       this.res = { pipeline, uniformBuf, storageBuf, readBuf };
       return this.res;
     } catch {

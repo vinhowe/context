@@ -4,7 +4,7 @@ import { weekOf } from "$shared/weeks";
 import { type Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
 import { logOf, threadsTop, type DayAt } from "./today";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";

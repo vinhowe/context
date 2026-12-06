@@ -1,5 +1,5 @@
 import { toolbar3dStepAndPack } from "$canvas-wasm";
-import type { ToolbarIconMeta } from "#lib/gpu/toolbar-3d-curves";
+import type { ToolbarIconMeta } from "#lib/gpu/toolbar-3d-mesh";
 import type { ButtonMetric, IconSpring, SpringAxis } from "#lib/gpu/toolbar-3d-types";
 
 export interface FramePointerState {

@@ -1,8 +1,16 @@
-// Pure repo-invariant and test-hygiene rules (adapted from T3 Code's oxlint-plugin-t3code
-// plus project-specific Canvas/Agents/macOS guards). Zero external parser dependencies.
-import { buildLineStarts, lineAt } from "./design-scan.ts";
-import { lintPlatformInvariants } from "./invariants-platform-rules.ts";
-import { lintSvelteEffectSafety } from "./invariants-svelte-rules.ts";
+// Pure per-file repo-invariant, platform (Canvas Web / iPad Metal), Svelte $effect safety,
+// and test-hygiene rules. Zero external parser dependencies.
+import {
+  createScanContext,
+  findBalanced,
+  lineAt,
+  type LintFinding,
+  maskComments,
+  pushFinding,
+  type RegexRule,
+  runRegexRules,
+  type ScanContext,
+} from "./lib/scan.ts";
 
 type InvariantRule =
   | "invariant/no-case-collision"
@@ -34,104 +42,312 @@ type InvariantRule =
   | "invariant/require-suppression-reason"
   | "invariant/no-low-value-comments";
 
-export interface InvariantProblem {
-  readonly file: string;
-  readonly line: number;
-  readonly rule: InvariantRule;
-  readonly subject: string;
-  readonly message: string;
-}
+export type InvariantProblem = LintFinding<InvariantRule>;
+type Ctx = ScanContext<InvariantRule>;
 
-interface LintCtx {
-  readonly file: string;
-  readonly source: string;
-  readonly lines: readonly string[];
-  readonly starts: readonly number[];
-  readonly out: InvariantProblem[];
-}
-
-const DOM_TEST_ENV_RE = /@vitest-environment\s+(?:jsdom|happy-dom)\b|from\s+["'](?:jsdom|happy-dom)["']/g;
-const CANVAS_2D_RE = /\.getContext\(\s*["']2d["']\s*\)/g;
-const LUCIDE_IMPORT_RE = /\bfrom\s+["'](@?lucide(?:-[a-z]+)?(?:\/[^"']*)?)["']/g;
-const WEBGL_RE = /\.getContext\(\s*["'`](?:experimental-)?webgl2?["'`]\s*(?:,|\))|\bWebGL2?RenderingContext\b/g;
-const RAW_RESIZE_OBSERVER_RE = /\bnew\s+ResizeObserver\s*\(/g;
-const WALL_CLOCK_RE = /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g;
-const REAL_TIME_WAIT_RE = /\b(?:setTimeout|sleep)\s*\(/g;
-const RAF_WAIT_RE = /\brequestAnimationFrame\s*\(/g;
-const LOOP_HEADER_RE = /\b(?:for|while)\s*\(/g;
-const WHILE_HEADER_RE = /\bwhile\s*\(/g;
-const TEST_CALL_RE = /(?<!\.)\b(?:it|test)\s*\(/;
-const SKIP_OR_ONLY_RE = /\b(?:describe|it|test)\.(skip|only)\s*\(/g;
-const HIGH_TIMEOUT_RE = /\btimeout\s*:\s*([0-9_]{5,})\b/g;
-const JS_SUPPRESSION_RE =
-  /\/\/\s*(eslint-disable(?:-next-line|-line)?|oxlint-disable(?:-next-line|-line)?|@ts-(?:expect-error|ignore|nocheck))\b([^\n]*)/g;
-const RUST_ALLOW_RE = /#\[allow\(([^)]+)\)\]/g;
-const LOW_VALUE_COMMENT_RE =
-  /^[ \t]*\/\/[ \t]*(?:return|increment|decrement|set|update|initialize|check if|loop through|iterate over)\s+(?:the\s+)?[a-z0-9_]+\s*\.?\s*$/gim;
-const SVELTE_EFFECT_RE = /(?<![.\w$])\$effect(?:\.(?:pre|root))?\s*\(/g;
+const SANCTIONED_POPOVER_ATTR_FILES = new Set([
+  "apps/canvas-web/src/lib/components/TopLayerPopover.svelte",
+  "packages/ui/src/Tooltip.svelte",
+]);
+const CANONICAL_KEY_SCOPE_FILE = "packages/ui/src/key-scope.ts";
+const WATCH_PRIMITIVE_FILE = "packages/ui/src/watch.svelte.ts";
+const KEY_SCOPE_SCAN_RE = /^(?:packages\/agents|apps\/sidebar|apps\/canvas-web)\/src\/.*\.(?:ts|svelte)$/;
+const FLOATING_BAR_CHILD_RE =
+  /^apps\/canvas-web\/src\/lib\/components\/(?:Selection[^/]*|ToolConfigBar|CanvasToolbar)\.svelte$/;
+const CANVAS_MEDIA_SWIFT_RE = /^apps\/canvas-ipad\/Sources\/(?:BlobCache|MediaImport|PdfRasterizer|Metal[^/]*)\.swift$/;
 const UNREASONED_EFFECT_MSG =
   "Stop and reconsider before keeping this `$effect`. Computable from props/state? Use `$derived` (or writable `$derived` for overridable defaults). Responding to a user action? Do it in the event handler. Resetting state on prop change? Use `{#key ...}`. Need explicit dependencies for async/stateful work? Use `watch(source, fn)` from `@context/ui`. Keep raw `$effect` only to sync with something outside Svelte (DOM/`<dialog>`, listener, timer, subscription, external store, connection, cleanup) and state why above: `// invariant-ignore: no-unreasoned-effect -- <what it syncs with and why>`.";
 
-export function hasIgnoreComment(lines: readonly string[], line: number, rule: InvariantRule): boolean {
-  const short = rule.slice("invariant/".length);
-  for (const idx of [line - 1, line - 2]) {
-    const raw = lines[idx];
-    if (!raw) continue;
-    const m = /invariant-ignore:\s*([a-z0-9,/\s-]+?)\s+--\s+([a-zA-Z0-9])/i.exec(raw);
-    if (!m?.[1]) continue;
-    const items = m[1].split(/[,\s]+/).map((s) => s.trim());
-    if (items.includes(rule) || items.includes(short)) return true;
+const isTestFile = (f: string): boolean => f.endsWith(".test.ts");
+const isBrowserScript = (f: string): boolean => /^scripts\/(?:e2e|verify)-.*\.ts$/.test(f);
+const isTestOrBrowser = (f: string): boolean => isTestFile(f) || isBrowserScript(f);
+const isSwiftCanvas = (f: string): boolean => f.startsWith("apps/canvas-ipad/Sources/") && f.endsWith(".swift");
+const isCanvasComponent = (f: string): boolean =>
+  f.startsWith("apps/canvas-web/src/lib/components/") && f.endsWith(".svelte");
+const isAppOrPkgSource = (f: string): boolean =>
+  (f.startsWith("apps/") || f.startsWith("packages/")) &&
+  !isTestFile(f) &&
+  (f.endsWith(".ts") || f.endsWith(".svelte"));
+const isSvelteCode = (f: string): boolean => !isTestFile(f) && (f.endsWith(".svelte") || f.endsWith(".svelte.ts"));
+const hasReasonNear = (lines: readonly string[], line: number): boolean =>
+  /--\s*[a-zA-Z0-9]/.test(lines[line - 1] ?? "") || /--\s*[a-zA-Z0-9]/.test(lines[line - 2] ?? "");
+const hasJsSuppressionReason = (directive: string, trailing: string): boolean =>
+  directive.startsWith("@ts-")
+    ? /[a-zA-Z0-9]{3,}/.test(trailing.replace(/^[\s:—-]+/, ""))
+    : /--\s*[a-zA-Z0-9]/.test(trailing);
+
+const PER_FILE_RULES: readonly RegexRule<InvariantRule>[] = [
+  {
+    rule: "invariant/no-canvas2d-in-gpu",
+    match: (f) => f.startsWith("apps/canvas-web/src/lib/gpu/") && f.endsWith(".ts") && !isTestFile(f),
+    re: /\.getContext\(\s*["']2d["']\s*\)/g,
+    subject: "getContext(2d)",
+    message: "Do not add a Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/; WebGPU is the sole renderer.",
+  },
+  {
+    rule: "invariant/no-main-thread-metal-wait",
+    match: (f) => isSwiftCanvas(f) && f !== "apps/canvas-ipad/Sources/MetalTextureUploader.swift",
+    re: /\.waitUntilCompleted\s*\(/g,
+    subject: "waitUntilCompleted",
+    message:
+      "Do not call `waitUntilCompleted()` outside off-main-thread `MetalTextureUploader.swift`; blocking `@MainActor` freezes iPad rendering.",
+  },
+  {
+    rule: "invariant/no-unbounded-image-decode",
+    match: (f) => isSwiftCanvas(f) && f !== "apps/canvas-ipad/Sources/BlobImageDecode.swift",
+    re: /\bCGImageSourceCreateImageAtIndex\s*\(/g,
+    subject: "CGImageSourceCreateImageAtIndex",
+    message:
+      "Route image decoding through `BlobCache.decodeOrientedCGImage(from:)` in `BlobImageDecode.swift` so large HDR photos downsample in one ImageIO pass.",
+  },
+  {
+    rule: "invariant/no-unbounded-image-decode",
+    match: (f) => CANVAS_MEDIA_SWIFT_RE.test(f) && f !== "apps/canvas-ipad/Sources/BlobImageDecode.swift",
+    re: /\bUIImage\s*\(\s*data\s*:/g,
+    subject: "UIImage(data:)",
+    message:
+      "Use `BlobCache.decodeOrientedCGImage(from:)` instead of unbounded `UIImage(data:)` in canvas media/Metal code.",
+  },
+  {
+    rule: "invariant/no-raw-popover-api",
+    target: "allComments",
+    match: (f) => isAppOrPkgSource(f) && f !== "packages/ui/src/top-layer-popover.ts",
+    re: /\.(showPopover|hidePopover)\s*\(/g,
+    subject: (m) => `${m[1] ?? "showPopover"}()`,
+    message:
+      "Use the shared `topLayerPopover` action or `<TopLayerPopover>` instead of raw `.showPopover()`/`.hidePopover()`.",
+  },
+  {
+    rule: "invariant/no-raw-popover-api",
+    target: "allComments",
+    match: (f) => isAppOrPkgSource(f) && f.endsWith(".svelte") && !SANCTIONED_POPOVER_ATTR_FILES.has(f),
+    re: /\bpopover\s*=\s*["']manual["']/g,
+    subject: 'popover="manual"',
+    message: 'Use `<TopLayerPopover>` instead of duplicating raw `popover="manual"` + outside-click/Escape wiring.',
+  },
+  {
+    rule: "invariant/no-window-viewport-in-embedded-canvas",
+    target: "allComments",
+    match: isCanvasComponent,
+    re: /\bwindow\.inner(?:Width|Height)\b/g,
+    subject: (m) => m[0],
+    message:
+      "Use `getCanvasContainerBounds(el)` from `#lib/canvas-viewport-bounds` instead of `window.innerWidth`/`innerHeight` so embedded Electron Context canvas clamping stays inside the pane.",
+  },
+  {
+    rule: "invariant/no-raw-popover-api",
+    target: "allComments",
+    match: (f) => FLOATING_BAR_CHILD_RE.test(f),
+    re: /\bclass\s*=\s*["'][^"']*\bfixed\b[^"']*["']/g,
+    subject: "fixed-in-floating-bar",
+    message:
+      "Avoid `fixed` positioning inside FloatingBar children (`backdrop-blur` + `overflow-x-auto` creates a clipped containing block); use `<TopLayerPopover>`.",
+  },
+  {
+    rule: "invariant/single-key-scope-classifier",
+    target: "allComments",
+    match: (f) => f !== CANONICAL_KEY_SCOPE_FILE && !isTestFile(f) && KEY_SCOPE_SCAN_RE.test(f),
+    re: /\bdata-(?:embedded-surface|shell-overlay)\b/g,
+    subject: (m) => m[0],
+    message:
+      'Use the unified `data-key-scope="shell" | "exclusive" | "overlay"` contract and `packages/agents/src/keys/keyScope.ts` instead of legacy key-scope attributes.',
+  },
+  {
+    rule: "invariant/single-key-scope-classifier",
+    target: "allComments",
+    match: (f) => f !== CANONICAL_KEY_SCOPE_FILE && !isTestFile(f) && KEY_SCOPE_SCAN_RE.test(f),
+    re: /["'`][^"'`]*(?:\.cm-editor[^"'`]*(?:input|textarea|contenteditable)|(?:input|textarea|contenteditable)[^"'`]*\.cm-editor)[^"'`]*["'`]/g,
+    subject: "ad-hoc-editing-selector",
+    message:
+      "Use `isEditingTarget` / `classifyKeyTarget` from `@context/ui/keys` (`packages/ui/src/key-scope.ts`) instead of duplicating `.cm-editor`/input target-classification selectors.",
+  },
+  {
+    rule: "invariant/no-lucide-icons",
+    match: (f) => f !== "scripts/check-design.test.ts" && (f.endsWith(".ts") || f.endsWith(".svelte")),
+    re: /\bfrom\s+["'](@?lucide(?:-[a-z]+)?(?:\/[^"']*)?)["']/g,
+    subject: (m) => m[1] ?? "lucide",
+    message:
+      'Do not import Lucide icons. Use `<Icon name="..." />` from `@context/ui`; add missing icons via `node scripts/add-icon.ts <name> <phosphor-slug>` (see `packages/ui/CLAUDE.md`).',
+  },
+  {
+    rule: "invariant/no-webgl",
+    match: (f) => /\.(?:[cm]?ts|svelte)$/.test(f),
+    re: /\.getContext\(\s*["'`](?:experimental-)?webgl2?["'`]\s*(?:,|\))|\bWebGL2?RenderingContext\b/g,
+    subject: (m) => m[0].trim(),
+    message: "Do not use WebGL or WebGL2; WebGPU (Web) and Metal (iPad) are the only GPU renderers.",
+  },
+  {
+    rule: "invariant/no-raw-resize-observer",
+    match: (f) =>
+      f.startsWith("apps/sidebar/src/renderer/") &&
+      f !== "apps/sidebar/src/renderer/src/lib/resize.ts" &&
+      (f.endsWith(".ts") || f.endsWith(".svelte")),
+    re: /\bnew\s+ResizeObserver\s*\(/g,
+    subject: "new ResizeObserver",
+    message: "Use the shared observeResize() singleton from $lib/resize instead of new ResizeObserver().",
+  },
+  {
+    rule: "invariant/no-unreasoned-effect",
+    target: "strings",
+    match: isSvelteCode,
+    re: /(?<![.\w$])\$effect(?:\.(?:pre|root))?\s*\(/g,
+    subject: (m) => m[0].replace(/\s*\($/, ""),
+    message: UNREASONED_EFFECT_MSG,
+  },
+  {
+    rule: "invariant/no-dom-test-env",
+    target: "source",
+    match: isTestFile,
+    re: /@vitest-environment\s+(?:jsdom|happy-dom)\b|from\s+["'](?:jsdom|happy-dom)["']/g,
+    subject: (m) => m[0],
+    message: "Avoid jsdom/happy-dom in unit tests; keep unit tests pure or use real Chromium.",
+  },
+  {
+    rule: "invariant/no-wall-clock-in-tests",
+    target: "strings",
+    match: isTestFile,
+    re: /\bDate\.now\(\s*\)|\bnew\s+Date\(\s*\)/g,
+    subject: (m) => m[0],
+    message: "Avoid wall-clock `Date.now()`/`new Date()` in unit tests; inject a fixed timestamp.",
+  },
+  {
+    rule: "invariant/no-real-time-wait-in-tests",
+    target: "strings",
+    match: isTestOrBrowser,
+    re: /\b(?:setTimeout|sleep)\s*\(/g,
+    subject: "timer-wait",
+    message: "Avoid real-time `setTimeout`/`sleep` waits in tests; await a condition or event.",
+  },
+  {
+    rule: "invariant/no-frame-waits-in-browser-tests",
+    target: "strings",
+    match: isTestOrBrowser,
+    re: /\brequestAnimationFrame\s*\(/g,
+    subject: "raf-wait",
+    message: "Avoid `requestAnimationFrame` waits in browser tests; assert observable state instead.",
+  },
+  {
+    rule: "invariant/no-unreasoned-skip-or-timeout",
+    target: "strings",
+    match: isTestOrBrowser,
+    re: /\b(?:describe|it|test)\.(skip|only)\s*\(/g,
+    filter: (_m, _t, c, line) => !hasReasonNear(c.lines, line),
+    subject: (m) => m[1] ?? "skip",
+    message: (m) => `Remove \`.${m[1] ?? "skip"}()\` or add a \`// -- reason\` explanation.`,
+  },
+  {
+    rule: "invariant/no-unreasoned-skip-or-timeout",
+    target: "strings",
+    match: isTestOrBrowser,
+    re: /\btimeout\s*:\s*([0-9_]{5,})\b/g,
+    filter: (m, _t, c, line) => Number((m[1] ?? "0").replaceAll("_", "")) > 10_000 && !hasReasonNear(c.lines, line),
+    subject: (m) => `timeout:${String(Number((m[1] ?? "0").replaceAll("_", "")))}`,
+    message: (m) =>
+      `Avoid inflated test timeout (${String(Number((m[1] ?? "0").replaceAll("_", "")))}ms) without a \`// -- reason\` justification.`,
+  },
+  {
+    rule: "invariant/require-suppression-reason",
+    target: "source",
+    match: (f) => f.endsWith(".rs"),
+    re: /#\[allow\(([^)]+)\)\]/g,
+    filter: (m, _t, c, line) => !/\breason\s*=/.test(m[1] ?? "") && !/\/\/\s*reason:/i.test(c.lines[line - 1] ?? ""),
+    subject: (m) => (m[1] ?? "").trim(),
+    message: (m) => `Prefer \`#[expect(${(m[1] ?? "").trim()}, reason = "...")]\` over unreasoned \`#[allow(...)]\`.`,
+  },
+  {
+    rule: "invariant/require-suppression-reason",
+    target: "source",
+    match: (f) => !f.endsWith(".swift") && !f.endsWith(".rs"),
+    re: /\/\/\s*(eslint-disable(?:-next-line|-line)?|oxlint-disable(?:-next-line|-line)?|@ts-(?:expect-error|ignore|nocheck))\b([^\n]*)/g,
+    filter: (m) => !hasJsSuppressionReason(m[1] ?? "", m[2] ?? ""),
+    subject: (m) => m[1] ?? "",
+    message: (m) => `Add a brief reason to \`${m[1] ?? ""}\` (e.g. \`// ${m[1] ?? ""} rule -- reason\`).`,
+  },
+  {
+    rule: "invariant/no-low-value-comments",
+    target: "source",
+    match: (f) => !f.endsWith(".swift") && !f.endsWith(".rs"),
+    re: /^[ \t]*\/\/[ \t]*(?:return|increment|decrement|set|update|initialize|check if|loop through|iterate over)\s+(?:the\s+)?[a-z0-9_]+\s*\.?\s*$/gim,
+    subject: "narration-comment",
+    message: "Drop narration comments that restate the next line; comment only non-obvious why/invariants.",
+  },
+];
+
+function extractSwiftDrawBody(source: string): { bodyStart: number; body: string } | null {
+  const fnMatch = /\bfunc\s+draw\s*\(\s*in\s+[^)]*\)\s*\{/.exec(source);
+  if (!fnMatch) return null;
+  const openBrace = fnMatch.index + fnMatch[0].length - 1;
+  const closeBrace = findBalanced(source, openBrace, "{", "}");
+  const bodyStart = openBrace + 1;
+  return { bodyStart, body: maskComments(source.slice(bodyStart, closeBrace < 0 ? source.length : closeBrace)) };
+}
+
+/** Ban un-gated `*_json` FFI calls inside `MetalCanvasRenderer.swift`'s `draw(in:)` render hot path. */
+export function checkMetalPerFrameJson(file: string, source: string): InvariantProblem[] {
+  const fn = extractSwiftDrawBody(source);
+  if (!fn) return [];
+  const ctx = createScanContext<InvariantRule>(file, source, "invariant");
+  for (const m of fn.body.matchAll(/\b[a-zA-Z0-9_]+_json\s*\(/g)) {
+    const fnName = m[0].slice(0, -1);
+    pushFinding(ctx, {
+      line: lineAt(ctx.starts, fn.bodyStart + m.index),
+      rule: "invariant/no-per-frame-json-ffi",
+      subject: fnName,
+      message: `Avoid per-frame JSON FFI call \`${fnName}\` inside MetalCanvasRenderer.draw(in:); gate behind overlay flags/epochs.`,
+    });
   }
-  return false;
+  return ctx.out;
 }
 
-interface Finding {
-  readonly line: number;
-  readonly rule: InvariantRule;
-  readonly subject: string;
-  readonly message: string;
-}
-
-function push(ctx: LintCtx, hit: Finding): void {
-  if (hasIgnoreComment(ctx.lines, hit.line, hit.rule)) return;
-  ctx.out.push({ file: ctx.file, ...hit });
-}
-
-export function maskComments(source: string): string {
-  const blank = (m: string) => m.replace(/[^\n]/g, " ");
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/\/\/[^\n]*/g, blank);
-}
-
-export function maskCommentsAndStrings(source: string): string {
-  const blank = (m: string) => {
-    if ((m.startsWith('"') || m.startsWith("'")) && m.length >= 2) {
-      return `${m[0]}${" ".repeat(m.length - 2)}${m[0]}`;
-    }
-    return m.replace(/[^\n]/g, " ");
-  };
-  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, blank);
-}
-
-function findBalancedEnd(src: string, openIdx: number, open: string, close: string): number {
-  let depth = 1;
-  for (let i = openIdx + 1; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === open) depth++;
-    else if (ch === close && --depth === 0) return i;
+function checkMetalDrawSemaphoreOrder(ctx: Ctx): void {
+  const fn = extractSwiftDrawBody(ctx.source);
+  if (!fn) return;
+  const waitMatch = /\bframeSemaphore\.wait\s*\(([^)]*)\)/.exec(fn.body);
+  if (!waitMatch) return;
+  const waitLine = lineAt(ctx.starts, fn.bodyStart + waitMatch.index);
+  if (!/\btimeout\s*:/.test((waitMatch[1] ?? "").trim())) {
+    pushFinding(ctx, {
+      line: waitLine,
+      rule: "invariant/no-main-thread-metal-wait",
+      subject: "frameSemaphore.wait()",
+      message: "Use bounded `frameSemaphore.wait(timeout:)` in draw(in:) so GPU stalls never deadlock @MainActor.",
+    });
   }
-  return -1;
+  const drawableMatch = /\b(?:currentDrawable|currentRenderPassDescriptor)\b/.exec(fn.body);
+  if (drawableMatch && drawableMatch.index < waitMatch.index) {
+    pushFinding(ctx, {
+      line: waitLine,
+      rule: "invariant/no-main-thread-metal-wait",
+      subject: "frameSemaphore-after-drawable",
+      message:
+        "Acquire `frameSemaphore.wait(timeout:)` BEFORE requesting `currentDrawable` / `currentRenderPassDescriptor` to prevent CoreAnimation drawable starvation.",
+    });
+  }
+}
+
+function lintRawFocusoutClose(ctx: Ctx): void {
+  if (!isCanvasComponent(ctx.file)) return;
+  const masked = ctx.view("allComments");
+  const focusoutMatch = /\bonfocusout\s*=/.exec(masked);
+  if (!focusoutMatch || !/\brelatedTarget\b/.test(masked) || /\bisFocusWithinEditorScope\s*\(/.test(masked)) return;
+  pushFinding(ctx, {
+    line: lineAt(ctx.starts, focusoutMatch.index),
+    rule: "invariant/no-raw-focusout-close",
+    subject: "onfocusout-relatedTarget",
+    message:
+      "Use `isFocusWithinEditorScope(hostEl, e.relatedTarget)` from `#lib/canvas-viewport-bounds` in Canvas `onfocusout` handlers so companion inspector popovers do not dismiss active editing.",
+  });
 }
 
 function findLoopBodies(masked: string, headerRe: RegExp): { headerIndex: number; body: string }[] {
   const out: { headerIndex: number; body: string }[] = [];
   for (const m of masked.matchAll(headerRe)) {
-    const parenOpen = m.index + m[0].length - 1;
-    const parenClose = findBalancedEnd(masked, parenOpen, "(", ")");
+    const parenClose = findBalanced(masked, m.index + m[0].length - 1, "(", ")");
     if (parenClose < 0) continue;
     let cursor = parenClose + 1;
     while (cursor < masked.length && /\s/.test(masked[cursor] ?? "")) cursor++;
     if (masked[cursor] === "{") {
-      const braceClose = findBalancedEnd(masked, cursor, "{", "}");
+      const braceClose = findBalanced(masked, cursor, "{", "}");
       if (braceClose > cursor) out.push({ headerIndex: m.index, body: masked.slice(cursor + 1, braceClose) });
     } else {
       const stmtEnd = masked.indexOf("\n", cursor);
@@ -141,268 +357,100 @@ function findLoopBodies(masked: string, headerRe: RegExp): { headerIndex: number
   return out;
 }
 
-/** Ban un-gated `*_json` FFI calls inside `MetalCanvasRenderer.swift`'s `draw(in:)` render hot path. */
-export function checkMetalPerFrameJson(file: string, source: string): InvariantProblem[] {
-  const fnMatch = /\bfunc\s+draw\s*\(\s*in\s+[^)]*\)\s*\{/.exec(source);
-  if (!fnMatch) return [];
-  let depth = 1;
-  let end = fnMatch.index + fnMatch[0].length;
-  for (; end < source.length && depth > 0; end++) {
-    if (source[end] === "{") depth++;
-    else if (source[end] === "}") depth--;
+function lintLoopInvariants(ctx: Ctx): void {
+  const masked = ctx.view("strings");
+  if (isTestFile(ctx.file)) {
+    for (const loop of findLoopBodies(masked, /\b(?:for|while)\s*\(/g)) {
+      if (!/(?<!\.)\b(?:it|test)\s*\(/.test(loop.body)) continue;
+      pushFinding(ctx, {
+        line: lineAt(ctx.starts, loop.headerIndex),
+        rule: "invariant/no-test-in-loop",
+        subject: "test-in-loop",
+        message: "Avoid defining `it()`/`test()` inside a loop; use `it.each` or explicit test cases.",
+      });
+    }
   }
-  const bodyStart = fnMatch.index + fnMatch[0].length;
-  const body = maskComments(source.slice(bodyStart, end));
-  const starts = buildLineStarts(source);
-  const lines = source.split("\n");
-  const out: InvariantProblem[] = [];
-  const ctx: LintCtx = { file, source, lines, starts, out };
-  for (const m of body.matchAll(/\b[a-zA-Z0-9_]+_json\s*\(/g)) {
-    const fnName = m[0].slice(0, -1);
-    push(ctx, {
-      line: lineAt(starts, bodyStart + m.index),
-      rule: "invariant/no-per-frame-json-ffi",
-      subject: fnName,
-      message: `Avoid per-frame JSON FFI call \`${fnName}\` inside MetalCanvasRenderer.draw(in:); gate behind overlay flags/epochs.`,
-    });
-  }
-  return out;
-}
-
-function isTestFile(file: string): boolean {
-  return file.endsWith(".test.ts");
-}
-
-function isBrowserScript(file: string): boolean {
-  return /^scripts\/(?:e2e|verify)-.*\.ts$/.test(file);
-}
-
-function lintUnitTestOnly(ctx: LintCtx, masked: string): void {
-  for (const m of ctx.source.matchAll(DOM_TEST_ENV_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-dom-test-env",
-      subject: m[0],
-      message: "Avoid jsdom/happy-dom in unit tests; keep unit tests pure or use real Chromium.",
-    });
-  }
-  for (const m of masked.matchAll(WALL_CLOCK_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-wall-clock-in-tests",
-      subject: m[0],
-      message: "Avoid wall-clock `Date.now()`/`new Date()` in unit tests; inject a fixed timestamp.",
-    });
-  }
-  for (const loop of findLoopBodies(masked, LOOP_HEADER_RE)) {
-    if (!TEST_CALL_RE.test(loop.body)) continue;
-    push(ctx, {
-      line: lineAt(ctx.starts, loop.headerIndex),
-      rule: "invariant/no-test-in-loop",
-      subject: "test-in-loop",
-      message: "Avoid defining `it()`/`test()` inside a loop; use `it.each` or explicit test cases.",
-    });
-  }
-}
-
-function lintTestHygiene(ctx: LintCtx): void {
-  const masked = maskCommentsAndStrings(ctx.source);
-  const testOnly = isTestFile(ctx.file);
-  if (!testOnly && !isBrowserScript(ctx.file)) return;
-  if (testOnly) lintUnitTestOnly(ctx, masked);
-  for (const m of masked.matchAll(REAL_TIME_WAIT_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-real-time-wait-in-tests",
-      subject: "timer-wait",
-      message: "Avoid real-time `setTimeout`/`sleep` waits in tests; await a condition or event.",
-    });
-  }
-  for (const m of masked.matchAll(RAF_WAIT_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-frame-waits-in-browser-tests",
-      subject: "raf-wait",
-      message: "Avoid `requestAnimationFrame` waits in browser tests; assert observable state instead.",
-    });
-  }
-  for (const loop of findLoopBodies(masked, WHILE_HEADER_RE)) {
+  for (const loop of findLoopBodies(masked, /\bwhile\s*\(/g)) {
     if (!/\bawait\b/.test(loop.body)) continue;
-    push(ctx, {
+    pushFinding(ctx, {
       line: lineAt(ctx.starts, loop.headerIndex),
       rule: "invariant/no-polling-loop-in-tests",
       subject: "polling-loop",
       message: "Avoid ad-hoc `while` polling loops in tests; use an event/helper with bounded failure diagnostics.",
     });
   }
-  lintSkips(ctx, masked);
-  lintHighTimeouts(ctx, masked);
 }
 
-function hasReasonNear(lines: readonly string[], line: number): boolean {
-  return /--\s*[a-zA-Z0-9]/.test(lines[line - 1] ?? "") || /--\s*[a-zA-Z0-9]/.test(lines[line - 2] ?? "");
+function stripUntrackCalls(body: string): string {
+  let out = "";
+  let cursor = 0;
+  for (const m of body.matchAll(/(?<![.\w$])untrack\s*\(/g)) {
+    if (m.index < cursor) continue;
+    out += body.slice(cursor, m.index);
+    const close = findBalanced(body, m.index + m[0].length - 1, "(", ")");
+    const end = close < 0 ? body.length : close + 1;
+    out += " ".repeat(end - m.index);
+    cursor = end;
+  }
+  return out + body.slice(cursor);
 }
 
-function lintSkips(ctx: LintCtx, masked: string): void {
-  for (const m of masked.matchAll(SKIP_OR_ONLY_RE)) {
+function hasStateReadAndWrite(body: string, bodyWithoutUntrack: string, varName: string): boolean {
+  const writeRe = new RegExp(`(?<![.\\w$])${varName}\\s*(?:[+\\-*/%&|^]?=(?!=)|\\+\\+|--)`);
+  if (!writeRe.test(body)) return false;
+  const withoutDirectWrites = bodyWithoutUntrack.replace(new RegExp(`(?<![.\\w$])${varName}\\s*=(?!=)`, "g"), "__W__=");
+  return new RegExp(`(?<![.\\w$])${varName}(?![\\w$])`).test(withoutDirectWrites);
+}
+
+function lintSvelteEffectSafety(ctx: Ctx): void {
+  if (!isSvelteCode(ctx.file) || ctx.file === WATCH_PRIMITIVE_FILE) return;
+  const masked = ctx.view("strings");
+  const stateVars = [
+    ...new Set(
+      [...masked.matchAll(/\blet\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*\$state(?:\.raw)?\s*(?:<[^>]*>)?\s*\(/g)]
+        .map((m) => m[1])
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ];
+  for (const m of masked.matchAll(/(?<![.\w$])\$effect(?:\.pre)?\s*\(/g)) {
     const line = lineAt(ctx.starts, m.index);
-    if (hasReasonNear(ctx.lines, line)) continue;
-    const verb = m[1] ?? "skip";
-    push(ctx, {
-      line,
-      rule: "invariant/no-unreasoned-skip-or-timeout",
-      subject: verb,
-      message: `Remove \`.${verb}()\` or add a \`// -- reason\` explanation.`,
-    });
-  }
-}
-
-function lintHighTimeouts(ctx: LintCtx, masked: string): void {
-  for (const m of masked.matchAll(HIGH_TIMEOUT_RE)) {
-    const ms = Number((m[1] ?? "0").replaceAll("_", ""));
-    if (ms <= 10_000) continue;
-    const line = lineAt(ctx.starts, m.index);
-    if (hasReasonNear(ctx.lines, line)) continue;
-    push(ctx, {
-      line,
-      rule: "invariant/no-unreasoned-skip-or-timeout",
-      subject: `timeout:${String(ms)}`,
-      message: `Avoid inflated test timeout (${String(ms)}ms) without a \`// -- reason\` justification.`,
-    });
-  }
-}
-
-function hasJsSuppressionReason(directive: string, trailing: string): boolean {
-  if (directive.startsWith("@ts-")) return /[a-zA-Z0-9]{3,}/.test(trailing.replace(/^[\s:—-]+/, ""));
-  // Require `-- <reason>` after optional rule names on eslint-disable / oxlint-disable directives.
-  return /--\s*[a-zA-Z0-9]/.test(trailing);
-}
-
-function lintRustAllows(ctx: LintCtx): void {
-  for (const m of ctx.source.matchAll(RUST_ALLOW_RE)) {
-    const inner = (m[1] ?? "").trim();
-    if (/\breason\s*=/.test(inner)) continue;
-    const line = lineAt(ctx.starts, m.index);
-    if (/\/\/\s*reason:/i.test(ctx.lines[line - 1] ?? "")) continue;
-    push(ctx, {
-      line,
-      rule: "invariant/require-suppression-reason",
-      subject: inner,
-      message: `Prefer \`#[expect(${inner}, reason = "...")]\` over unreasoned \`#[allow(...)]\`.`,
-    });
-  }
-}
-
-function lintSuppressionsAndComments(ctx: LintCtx): void {
-  if (ctx.file.endsWith(".rs")) {
-    lintRustAllows(ctx);
-    return;
-  }
-  for (const m of ctx.source.matchAll(JS_SUPPRESSION_RE)) {
-    const directive = m[1] ?? "";
-    if (hasJsSuppressionReason(directive, m[2] ?? "")) continue;
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/require-suppression-reason",
-      subject: directive,
-      message: `Add a brief reason to \`${directive}\` (e.g. \`// ${directive} rule -- reason\`).`,
-    });
-  }
-  for (const m of ctx.source.matchAll(LOW_VALUE_COMMENT_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-low-value-comments",
-      subject: "narration-comment",
-      message: "Drop narration comments that restate the next line; comment only non-obvious why/invariants.",
-    });
-  }
-}
-
-function lintSvelteEffects(ctx: LintCtx): void {
-  if (isTestFile(ctx.file) || (!ctx.file.endsWith(".svelte") && !ctx.file.endsWith(".svelte.ts"))) return;
-  const masked = maskCommentsAndStrings(ctx.source);
-  for (const m of masked.matchAll(SVELTE_EFFECT_RE)) {
-    const subject = m[0].replace(/\s*\($/, "");
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-unreasoned-effect",
-      subject,
-      message: UNREASONED_EFFECT_MSG,
-    });
-  }
-}
-
-function lintRawResizeObserver(ctx: LintCtx): void {
-  if (
-    !ctx.file.startsWith("apps/sidebar/src/renderer/") ||
-    ctx.file === "apps/sidebar/src/renderer/src/lib/resize.ts" ||
-    (!ctx.file.endsWith(".ts") && !ctx.file.endsWith(".svelte"))
-  ) {
-    return;
-  }
-  for (const m of maskComments(ctx.source).matchAll(RAW_RESIZE_OBSERVER_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-raw-resize-observer",
-      subject: "new ResizeObserver",
-      message: "Use the shared observeResize() singleton from $lib/resize instead of new ResizeObserver().",
-    });
-  }
-}
-
-function lintNoLucideIcons(ctx: LintCtx): void {
-  if (ctx.file === "scripts/check-design.test.ts" || (!ctx.file.endsWith(".ts") && !ctx.file.endsWith(".svelte"))) {
-    return;
-  }
-  for (const m of maskComments(ctx.source).matchAll(LUCIDE_IMPORT_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-lucide-icons",
-      subject: m[1] ?? "lucide",
-      message:
-        'Do not import Lucide icons. Use `<Icon name="..." />` from `@context/ui`; add missing icons via `node scripts/add-icon.ts <name> <phosphor-slug>` (see `packages/ui/CLAUDE.md`).',
-    });
-  }
-}
-
-function lintNoWebgl(ctx: LintCtx): void {
-  if (!/\.(?:[cm]?ts|svelte)$/.test(ctx.file)) return;
-  for (const m of maskComments(ctx.source).matchAll(WEBGL_RE)) {
-    push(ctx, {
-      line: lineAt(ctx.starts, m.index),
-      rule: "invariant/no-webgl",
-      subject: m[0].trim(),
-      message: "Do not use WebGL or WebGL2; WebGPU (Web) and Metal (iPad) are the only GPU renderers.",
-    });
+    const close = findBalanced(masked, m.index + m[0].length - 1, "(", ")");
+    const body = masked.slice(m.index, close < 0 ? masked.length : close + 1);
+    const withoutTick = body.replace(/\btick\s*\(\s*\)\s*\.then\s*\(/g, "tick_flush(");
+    if (/\.(?:then|catch|finally)\s*\(|\basync\b|\bawait\b|\bfetch\s*\(/.test(withoutTick)) {
+      pushFinding(ctx, {
+        line,
+        rule: "invariant/no-async-in-raw-effect",
+        subject: m[0].replace(/\s*\($/, ""),
+        message:
+          "Do not run async work inside a raw `$effect`; implicit reactive reads can run cleanup mid-flight and strand loading state. Use `watch(source, fn)` from `@context/ui`, `{#await}`, or an event handler.",
+      });
+    }
+    if (stateVars.length === 0) continue;
+    const withoutUntrack = stripUntrackCalls(body);
+    for (const varName of stateVars) {
+      if (!hasStateReadAndWrite(body, withoutUntrack, varName)) continue;
+      pushFinding(ctx, {
+        line,
+        rule: "invariant/no-effect-self-mutation",
+        subject: varName,
+        message: `Raw \`$effect\` both reads and writes \`$state\` variable \`${varName}\`, which can self-retrigger or cancel cleanup mid-flight. Use \`watch(source, fn)\` from \`@context/ui\`, wrap non-dependency reads in \`untrack()\`, or derive with \`$derived\`.`,
+      });
+    }
   }
 }
 
 /** Lint a single source file against ratchetable per-file invariant rules. */
 export function lintInvariantFile(file: string, source: string): InvariantProblem[] {
-  const out: InvariantProblem[] = [];
-  const ctx: LintCtx = { file, source, lines: source.split("\n"), starts: buildLineStarts(source), out };
-  if (file.startsWith("apps/canvas-web/src/lib/gpu/") && file.endsWith(".ts") && !file.endsWith(".test.ts")) {
-    const masked = maskComments(source);
-    for (const m of masked.matchAll(CANVAS_2D_RE)) {
-      push(ctx, {
-        line: lineAt(ctx.starts, m.index),
-        rule: "invariant/no-canvas2d-in-gpu",
-        subject: "getContext(2d)",
-        message: "Do not add a Canvas 2D fallback inside apps/canvas-web/src/lib/gpu/; WebGPU is the sole renderer.",
-      });
-    }
-  }
+  const ctx = createScanContext<InvariantRule>(file, source, "invariant");
   if (file === "apps/canvas-ipad/Sources/MetalCanvasRenderer.swift") {
-    out.push(...checkMetalPerFrameJson(file, source));
+    ctx.out.push(...checkMetalPerFrameJson(file, source));
+    checkMetalDrawSemaphoreOrder(ctx);
   }
-  out.push(...lintPlatformInvariants(file, source));
-  if (file.endsWith(".swift")) return out;
-  lintNoLucideIcons(ctx);
-  lintNoWebgl(ctx);
-  lintRawResizeObserver(ctx);
-  lintSvelteEffects(ctx);
-  out.push(...lintSvelteEffectSafety(file, source));
-  lintTestHygiene(ctx);
-  lintSuppressionsAndComments(ctx);
-  return out;
+  runRegexRules(ctx, PER_FILE_RULES);
+  if (file.endsWith(".swift")) return ctx.out;
+  lintRawFocusoutClose(ctx);
+  lintSvelteEffectSafety(ctx);
+  if (isTestOrBrowser(file)) lintLoopInvariants(ctx);
+  return ctx.out;
 }

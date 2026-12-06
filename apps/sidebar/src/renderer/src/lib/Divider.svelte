@@ -8,7 +8,7 @@
   const { day, time }: { day?: string; time?: string } = $props();
 </script>
 
-<div class="flex items-center justify-center gap-1.5 px-2 pt-2 pb-0.5 text-[0.625rem] text-muted-foreground/70">
+<div class="flex items-center justify-center gap-1.5 px-2 pt-2 pb-0.5 text-2xs text-muted-foreground/70">
   {#if day}<span class="font-sans font-medium tracking-wide uppercase">{dayLabel(day)}</span>{/if}
   {#if time}<span class="font-sans tabular-nums">{clock(time)}</span>{/if}
 </div>

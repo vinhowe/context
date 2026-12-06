@@ -229,7 +229,7 @@ final class CanvasEngineBridge {
   @discardableResult
   func applyToolPrefsJson(_ json: String) -> Bool {
     guard let ffi else { return false }
-    let applied = ffi.applyToolPrefsJson(prefsJson: json)
+    let applied = ffi.call("apply_tool_prefs", ["prefs_json": json], as: Bool.self) ?? false
     if applied {
       hydratePrefsFromRust()
       onNeedsRedraw?()
@@ -298,7 +298,7 @@ final class CanvasEngineBridge {
   }
 
   func readToolPrefsJson() -> String? {
-    ffi?.toolPrefsJson()
+    ffi?.callRaw("tool_prefs")
   }
 
   func hydratePrefsFromRust() {

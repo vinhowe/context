@@ -1,8 +1,6 @@
-// What a web page's HTML says about itself, for a link's preview (previews.ts): its title, what it
-// tells link previews (og:, twitter:: description, image, site), and where its icon is. Plain string
-// work, so it runs anywhere and is tested without the network. A superset of the sidebar's
-// apps/sidebar/src/shared/pagemeta.ts (title and icon, for its own fetching), which it will replace
-// once the sidebar asks the hub: keep the two in step until then.
+// What a web page's HTML says about itself: its title, link-preview metadata (og:, twitter::
+// description, image, site), and icon URL. Plain string work, shared with the sidebar via
+// `@context/hub/pagemeta` and tested without the network.
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -45,14 +43,14 @@ function resolved(href: string | undefined, base: string): string | undefined {
 }
 
 /** The page's title: its <title>, else what it tells link previews. */
-function titleOfPage(html: string): string | undefined {
+export function titleOfPage(html: string): string | undefined {
   const t = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   const own = clean(t ?? "");
   return own ? own : firstMeta(html, ["og:title", "twitter:title"]);
 }
 
 /** Where the page says its icon is (resolved against `base`), else the site's /favicon.ico. */
-function iconOfPage(html: string, base: string): string {
+export function iconOfPage(html: string, base: string): string {
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     const rel = /rel\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1]?.toLowerCase() ?? "";
     const href = /href\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];

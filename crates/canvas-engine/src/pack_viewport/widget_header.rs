@@ -58,7 +58,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 .collect();
             let Some(inserted) = self
                 .slug_cache
-                .get_or_insert_path(self.scratch, path_hash, &cmds)
+                .get_or_insert_path(self.slug, path_hash, &cmds)
             else {
                 return;
             };
@@ -109,6 +109,13 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
     }
 
+    fn measure_inline_title_px(&mut self, title: &str) -> Option<f64> {
+        self.bufs
+            .inline_cache
+            .get_or_shape(title, InlineRole::SansMedium, self.env.scene.layout)
+            .map(|l| shaped_title_px(l.width_per_px))
+    }
+
     #[expect(clippy::cast_possible_truncation, reason = "GPU widget pill f32")]
     fn pack_widget_header_pill(&mut self, node: &Node) {
         let interacting_widget = match self.env.tool {
@@ -140,11 +147,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let rot = self.env.scene.node_rotation(node);
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let display_title = widget_header_display_title(title.as_deref(), bundle_id, state_json);
-        let measured_px = self
-            .bufs
-            .inline_cache
-            .get_or_shape(&display_title, InlineRole::SansMedium, self.env.fonts)
-            .map(|line| shaped_title_px(line.width_per_px));
+        let measured_px = self.measure_inline_title_px(&display_title);
         let Some(layout) = widget_header_layout_measured(node, (bounds, rot), zoom, measured_px)
         else {
             return;

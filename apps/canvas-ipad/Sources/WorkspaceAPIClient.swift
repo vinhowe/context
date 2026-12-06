@@ -1,53 +1,5 @@
 import Foundation
 
-/// Mirror of `canvas-server` `BoardSummary` JSON returned by `/api/boards*`.
-struct BoardSummary: Codable, Identifiable, Equatable, Hashable, Sendable {
-  let id: String
-  let title: String
-  let parent_folder_id: String?
-  let tags: [String]
-  let archived: Bool
-  let server_seq: Int
-  let node_count: Int
-  let created_at_ms: Int64
-  let updated_at_ms: Int64
-}
-
-/// Mirror of `canvas-server` `FolderSummary` JSON returned by `/api/folders*`.
-struct FolderSummary: Codable, Identifiable, Equatable, Hashable, Sendable {
-  let id: String
-  let name: String
-  let parent_folder_id: String?
-  let sort_order: Int
-  let board_count: Int
-  let created_at_ms: Int64
-  let updated_at_ms: Int64
-}
-
-/// Mirror of `canvas-server` `BoardSearchHit` JSON returned by `/api/search`.
-struct BoardSearchHit: Codable, Identifiable, Equatable, Hashable, Sendable {
-  let board_id: String
-  let board_title: String
-  let parent_folder_id: String?
-  let tags: [String]
-  let archived: Bool
-  let snippet: String
-  let rank: Double
-
-  var id: String { board_id }
-}
-
-/// Mirror of `canvas-server` `DeleteResponse` JSON returned by `DELETE /api/boards/{id}` and `DELETE /api/folders/{id}`.
-struct DeleteResult: Codable, Equatable, Sendable {
-  let ok: Bool
-  let deleted_id: String
-}
-
-/// Mirror of `canvas-server` `ApiErrorBody`.
-struct ApiErrorBody: Codable, Equatable, Sendable {
-  let error: String
-}
-
 enum WorkspaceAPIError: LocalizedError, Equatable, Sendable {
   case invalidURL
   case http(status: Int, message: String)

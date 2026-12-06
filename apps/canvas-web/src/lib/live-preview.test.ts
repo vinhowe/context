@@ -115,5 +115,8 @@ void describe("live-preview AST & math decorations", () => {
     const serialized = JSON.stringify(ext);
     assert.match(serialized, /var\(--font-serif\)/);
     assert.doesNotMatch(serialized, /var\(--font-sans\)/);
+    assert.match(serialized, /line-height:\s*inherit/);
+    assert.match(serialized, /white-space:\s*pre-wrap/);
+    assert.match(serialized, /word-break:\s*normal/);
   });
 });

@@ -17,9 +17,6 @@ const SWIFT_ARG_MAP: Record<ArgTy, string> = {
   f32: "Float",
   f64: "Double",
   str: "String",
-  str_lossy: "String",
-  opt_str: "String?",
-  opt_u32: "UInt32?",
   bytes: "Data",
   f64_slice: "[Double]",
 };
@@ -106,13 +103,29 @@ enum CanvasClientFFI {
     return try? JSONDecoder().decode(type, from: data)
   }
 
-  static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
-    guard !s.utf8.contains(0) else { return fb() }
-    return s.withCString(body)
+  static func encodeRPC(_ op: String, _ args: [String: Any?] = [:]) -> String? {
+    var obj: [String: Any] = ["op": op]
+    for (k, raw) in args {
+      guard let v = raw else { obj[k] = NSNull(); continue }
+      if let s = v as? String, s.utf8.contains(0) { return nil }
+      if let d = v as? Double, !d.isFinite { obj[k] = NSNull() }
+      else if let f = v as? Float, !f.isFinite { obj[k] = NSNull() }
+      else { obj[k] = v }
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return nil }
+    return String(data: data, encoding: .utf8)
   }
 
-  static func withOptC<R>(_ s: String?, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>?) -> R) -> R {
-    guard let s else { return body(nil) }
+  static func staticCallRaw(_ op: String, _ args: [String: Any?] = [:]) -> String? {
+    guard let req = encodeRPC(op, args) else { return nil }
+    return staticCallJson(reqJson: req)
+  }
+
+  static func staticCall<T: Decodable>(_ op: String, _ args: [String: Any?] = [:], as type: T.Type = T.self) -> T? {
+    decodeJSON(type, from: staticCallRaw(op, args))
+  }
+
+  static func withC<R>(_ s: String, _ fb: @autoclosure () -> R, _ body: (UnsafePointer<CChar>) -> R) -> R {
     guard !s.utf8.contains(0) else { return fb() }
     return s.withCString(body)
   }
@@ -139,6 +152,14 @@ const SWIFT_TOOLBAR_HELPER = `  static func stepAndPackToolbarIcon(
     out: UnsafeMutablePointer<Float>
   ) -> Bool {
     canvas_toolbar3d_step_and_pack(spring, slot, ptr, dt, out)
+  }
+  static func stepAndPackLogo3D(
+    spring: UnsafeMutablePointer<Float>,
+    input: UnsafePointer<Float>,
+    dt: Float,
+    out: UnsafeMutablePointer<Float>
+  ) -> Bool {
+    canvas_logo3d_step_and_pack(spring, input, dt, out)
   }`;
 
 const SWIFT_HANDLE_HEADER = `/// Safe non-owning Swift view over a Rust \`CanvasHandle\` (\`crates/canvas-ffi\`).
@@ -150,10 +171,18 @@ struct CanvasHandleFFI {
   static func destroy(_ handle: OpaquePointer) { canvas_destroy(handle) }
   var needsRedraw: Bool { canvas_needs_redraw(raw) }
   func takeNeedsRedraw() -> Bool { canvas_take_needs_redraw(raw) }
-  func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }`;
+  func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }
+  func callRaw(_ op: String, _ args: [String: Any?] = [:]) -> String? {
+    guard let req = CanvasClientFFI.encodeRPC(op, args) else { return nil }
+    return callJson(reqJson: req)
+  }
+  func call<T: Decodable>(_ op: String, _ args: [String: Any?] = [:], as type: T.Type = T.self) -> T? {
+    CanvasClientFFI.decodeJSON(type, from: callRaw(op, args))
+  }
+  func callVoid(_ op: String, _ args: [String: Any?] = [:]) { _ = callRaw(op, args) }`;
 
 function isScopedArg(ty: ArgTy): boolean {
-  return ty === "str" || ty === "str_lossy" || ty === "opt_str" || ty === "bytes" || ty === "f64_slice";
+  return ty === "str" || ty === "bytes" || ty === "f64_slice";
 }
 
 function buildCArgs(
@@ -194,8 +223,7 @@ function wrapInlineScoped(scoped: readonly ArgSpec[], fb: string, inner: string,
     const arg = scoped[idx];
     if (!arg) continue;
     const camel = snakeToCamel(arg.name);
-    if (arg.ty === "opt_str") expr = `${helperPrefix}withOptC(${camel}, ${fb}) { p${idx} in ${expr} }`;
-    else if (arg.ty === "bytes") expr = `${helperPrefix}withBytes(${camel}, ${fb}) { p${idx}, n${idx} in ${expr} }`;
+    if (arg.ty === "bytes") expr = `${helperPrefix}withBytes(${camel}, ${fb}) { p${idx}, n${idx} in ${expr} }`;
     else if (arg.ty === "f64_slice")
       expr = `${helperPrefix}withDoubles(${camel}, ${fb}) { p${idx}, n${idx} in ${expr} }`;
     else expr = `${helperPrefix}withC(${camel}, ${fb}) { p${idx} in ${expr} }`;

@@ -8,18 +8,12 @@
 // last few tasks', marks it on screen. A name is an entry linked to it (`name`): a named task is a
 // thread, and a row of the day's plan runs while a task named by it is current (dayrows.ts).
 import type { Draft, Envelope, Ev, Id } from "./events";
-import { checkFact } from "./livestore/facts";
 
 /** A stretch of time (ms). */
 interface Span {
   from: number;
   to: number;
 }
-
-/** How many colors tasks are given. */
-export const TASK_COLORS = 12;
-/** A new task's color differs from this many tasks' before it. */
-const APART = 6;
 
 export interface Task {
   id: Id;
@@ -61,11 +55,8 @@ function spansOf(marks: readonly Mark[]): { spans: Span[]; since?: number } {
   return { spans, ...(since === undefined ? {} : { since }) };
 }
 
-/** How long a task has been current, all told, not counting now. */
-export const timeIn = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
-
 /** How the tasks stand, from their facts in order. */
-class TaskState {
+export class Tasks {
   private readonly byId = new Map<Id, Task>();
   private readonly names = new Set<Id>();
   private readonly dropped = new Set<Id>();
@@ -102,24 +93,6 @@ class TaskState {
     return first.done ? undefined : this.byId.get(first.value);
   }
 
-  /** Every current task, where you are first, then those alongside. */
-  get currents(): Task[] {
-    return [...this.on.keys()].flatMap((id) => this.byId.get(id) ?? []);
-  }
-
-  /** When it was current (ms): closed spans, and since when it still is. */
-  stretchesOf(id: Id): { from: number; to?: number }[] {
-    const t = this.byId.get(id);
-    if (!t) return [];
-    const now = this.on.get(id);
-    return [...t.spans, ...(now === undefined ? [] : [{ from: now }])];
-  }
-
-  /** The tasks a thread names (a row's entry: the tasks it runs by). */
-  namedBy(entry: Id): Task[] {
-    return this.list().filter((t) => t.name === entry);
-  }
-
   /** Does this entry name a task? */
   isName(entry: Id): boolean {
     return this.names.has(entry);
@@ -142,6 +115,7 @@ class TaskState {
   }
 
   start({ id, at, data }: Envelope<"task">): void {
+    if (this.byId.has(id)) return;
     this.byId.set(id, {
       id,
       at,
@@ -197,97 +171,4 @@ class TaskState {
       })),
     ];
   }
-}
-
-/** A task fact's row as the fact it was (its data parsed; checked after). */
-function factFrom(r: unknown): unknown {
-  if (typeof r !== "object" || r === null) return null;
-  const row = r as Record<string, unknown>;
-  try {
-    return { ...row, data: JSON.parse(String(row.data)) as unknown };
-  } catch {
-    return null;
-  }
-}
-
-/** The tasks as their facts say (livestore/tasklog.ts), worked out when asked (again after a task
- *  fact: `stale`). */
-export class Tasks {
-  private kept: TaskState | null = null;
-
-  private readonly rows: () => readonly unknown[];
-
-  constructor(rows: () => readonly unknown[]) {
-    this.rows = rows;
-  }
-
-  stale(): void {
-    this.kept = null;
-  }
-
-  private get s(): TaskState {
-    if (this.kept) return this.kept;
-    const s = new TaskState();
-    for (const r of this.rows()) {
-      const e = checkFact(factFrom(r));
-      if (e) s.apply(e);
-    }
-    return (this.kept = s);
-  }
-
-  get(id: Id): Task | undefined {
-    return this.s.get(id);
-  }
-
-  /** Where you are: the first of the current tasks. */
-  get current(): Task | undefined {
-    return this.s.current;
-  }
-
-  /** Every current task, where you are first, then those alongside. */
-  get currents(): Task[] {
-    return this.s.currents;
-  }
-
-  /** When it was current (ms): closed spans, and since when it still is. */
-  stretchesOf(id: Id): { from: number; to?: number }[] {
-    return this.s.stretchesOf(id);
-  }
-
-  /** The tasks a thread names (a row's entry: the tasks it runs by). */
-  namedBy(entry: Id): Task[] {
-    return this.s.namedBy(entry);
-  }
-
-  /** Does this entry name a task? */
-  isName(entry: Id): boolean {
-    return this.s.isName(entry);
-  }
-
-  /** Every task (not dropped), oldest first. */
-  list(): Task[] {
-    return this.s.list();
-  }
-
-  /** Every task (not dropped), the most recently current first. */
-  recent(): Task[] {
-    return this.s.recent();
-  }
-
-  /** What puts the tasks back as they are now, from `at` (ISO) on: undo's (W14). */
-  asNow(at: string): Extract<Draft, { type: "back" }>[] {
-    return this.s.asNow(at);
-  }
-}
-
-/** A color for a new task: at random, from those the last few tasks haven't got. */
-export function freshColor(tasks: Tasks, random: () => number = Math.random): number {
-  const used = new Set(
-    tasks
-      .list()
-      .slice(-APART)
-      .map((t) => t.color),
-  );
-  const free = Array.from({ length: TASK_COLORS }, (_, i) => i).filter((i) => !used.has(i));
-  return free[Math.floor(random() * free.length)] ?? 0;
 }

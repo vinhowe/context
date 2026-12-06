@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CANVAS_Z } from "#lib/canvas-layers";
-  import { inlineTitleEditor } from "#lib/inline-vim-input";
+  import InlineTitleInput from "#lib/components/InlineTitleInput.svelte";
   import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleSection } from "#lib/wasm/bridge";
 
@@ -26,13 +26,10 @@
     editingSectionId ? (sections.find((s) => s.node_id === editingSectionId) ?? null) : null,
   );
 
-  function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
+  function handleCommit(value: string): void {
     const current = editingSection;
     if (!current) return;
-    const mountedId = e.currentTarget.parentElement?.getAttribute("data-section-id");
-    if (mountedId === current.node_id) {
-      onCommitTitle(current.node_id, e.currentTarget.value);
-    }
+    onCommitTitle(current.node_id, value);
   }
 </script>
 
@@ -48,19 +45,15 @@
         style:min-width="{editingSection.header_width}px"
         style:height="{editingSection.header_height}px"
       >
-        <input
-          data-section-title-input
-          type="text"
-          use:inlineTitleEditor={{
-            initialValue: editingSection.title,
-            vimMode,
-            onCommit: (next) => onCommitTitle(editingSection.node_id, next),
-            onCancel: onCancelEdit,
-            onVimSubModeChange,
-          }}
-          class="pointer-events-auto h-full min-w-[110px] rounded-[6px] border border-foreground bg-surface px-2 font-sans font-medium text-foreground shadow-sm outline-none"
-          style:font-size="{Math.max(10, 12 * z)}px"
-          onblur={handleBlur}
+        <InlineTitleInput
+          data-section-title-input=""
+          initialValue={editingSection.title}
+          {vimMode}
+          {onVimSubModeChange}
+          onCommit={handleCommit}
+          onCancel={onCancelEdit}
+          class="pointer-events-auto h-full min-w-28 rounded-control border border-foreground bg-surface px-2 font-sans font-medium text-foreground shadow-sm outline-none"
+          style="font-size: {Math.max(10, 12 * z)}px"
         />
       </div>
     {/key}

@@ -209,7 +209,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 1.0 : 0.0
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0
     )
 
     enc.setRenderPipelineState(pipelines.grid)
@@ -417,11 +417,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     guard let resumed = cmdBuf.makeRenderCommandEncoder(descriptor: resumePassDesc) else { return }
     enc = resumed
 
-    var comp = CompositeUniforms(minPt: minPt, maxPt: maxPt, viewport: uniforms.viewport, opacity: opacity)
+    var comp = CompositeEntry(minPt: minPt, maxPt: maxPt, viewport: uniforms.viewport, opacity: opacity)
     enc.setRenderPipelineState(pipelines.composite)
-    enc.setVertexBytes(&comp, length: MemoryLayout<CompositeUniforms>.stride, index: 0)
-    enc.setFragmentBytes(&comp, length: MemoryLayout<CompositeUniforms>.stride, index: 0)
+    enc.setVertexBytes(&comp, length: MemoryLayout<CompositeEntry>.stride, index: 0)
     enc.setFragmentTexture(scratch, index: 0)
+    enc.setFragmentSamplerState(pipelines.compositeSampler, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
   }
 

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
-import { fuzzyScore } from "./fuzzy";
 import { newId } from "./ids";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 let clock = Date.parse("2026-10-02T09:00:00Z");
 function stamp(d: Draft): Ev {
@@ -129,14 +128,6 @@ describe("sub-threads", () => {
     expect(isThread(m.get("F")!)).toBe(true);
     expect([...m.get("F")!.filings.keys()]).toEqual(["R"]);
     expect(m.unfiled().map((e) => e.id)).toEqual(["loose"]);
-  });
-});
-
-describe("fuzzyScore", () => {
-  it("matches subsequences and prefers word starts and prefixes", () => {
-    expect(fuzzyScore("pa", "PhD apps")).toBeGreaterThan(0);
-    expect(fuzzyScore("xyz", "PhD apps")).toBe(0);
-    expect(fuzzyScore("ph", "PhD apps")).toBeGreaterThan(fuzzyScore("ph", "Graphs"));
   });
 });
 

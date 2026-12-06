@@ -40,6 +40,10 @@ struct SelectionBarView: View {
     CanvasStyleSchema.shared.voices
   }
 
+  private var hasStyleSection: Bool {
+    textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil
+  }
+
   var body: some View {
     HorizontalOverflowBar(maxWidth: maxWidth) {
       barContent
@@ -51,44 +55,38 @@ struct SelectionBarView: View {
       if let style = textStyle {
         textSection(style: style)
       }
-
       if let ink = inkStyle {
-        if textStyle != nil {
-          Divider().frame(height: 18)
-        }
+        if textStyle != nil { Divider().frame(height: 18) }
         inkSection(ink: ink)
       }
-
       if let sec = sectionStyle {
-        if textStyle != nil || inkStyle != nil {
-          Divider().frame(height: 18)
-        }
-        sectionFillSection(section: sec)
+        if textStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
+        swatchRow(
+          current: sec.fill,
+          tolL: 0.04,
+          tolC: 0.04,
+          tolH: 8,
+          accessibilityLabel: "Change section tint",
+          idPrefix: "selection-section-color",
+          onSelect: onSetSectionFill
+        )
       }
-
       if let conn = connectorStyle {
-        if textStyle != nil || inkStyle != nil || sectionStyle != nil {
-          Divider().frame(height: 18)
-        }
+        if textStyle != nil || inkStyle != nil || sectionStyle != nil { Divider().frame(height: 18) }
         connectorSection(connector: conn)
       }
-
       if !isEditing && hasSelection {
         if selectedCount >= 2 {
-          if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil {
-            Divider().frame(height: 18)
-          }
+          if hasStyleSection { Divider().frame(height: 18) }
           SelectionAlignControlsView(
             selectedCount: selectedCount,
             isEnabled: hasUnlockedSelection,
             onRunAction: onRunAction
           )
-            .disabled(!hasUnlockedSelection)
-            .opacity(hasUnlockedSelection ? 1.0 : 0.38)
+          .disabled(!hasUnlockedSelection)
+          .opacity(hasUnlockedSelection ? 1.0 : 0.38)
         }
-        if textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || selectedCount >= 2 {
-          Divider().frame(height: 18)
-        }
+        if hasStyleSection || selectedCount >= 2 { Divider().frame(height: 18) }
         universalActionsSection
       }
     }
@@ -97,22 +95,19 @@ struct SelectionBarView: View {
   @ViewBuilder
   private func textSection(style: CanvasTextStyle) -> some View {
     ForEach(voices, id: \.id) { voice in
+      let active = style.font == voice.id
       Button {
         tooltipCoordinator?.dismiss()
         onSetFont(voice.id)
       } label: {
         BaselineAlignedVoiceLabel(voice: voice.id, label: voice.label)
       }
-      .buttonStyle(ConcentricBarButtonStyle(active: style.font == voice.id))
+      .buttonStyle(ConcentricBarButtonStyle(active: active))
       .accessibilityLabel(voice.label)
-      .accessibilityAddTraits(style.font == voice.id ? .isSelected : [])
-      .accessibilityRemoveTraits(style.font == voice.id ? [] : .isSelected)
+      .accessibilityAddTraits(active ? .isSelected : [])
+      .accessibilityRemoveTraits(active ? [] : .isSelected)
       .accessibilityIdentifier("selection-font-\(voice.id)")
-      .canvasHoverTooltip(
-        id: "selection.font.\(voice.id)",
-        label: "\(voice.label) font",
-        placement: .top
-      )
+      .canvasHoverTooltip(id: "selection.font.\(voice.id)", label: "\(voice.label) font", placement: .top)
     }
 
     Divider().frame(height: 18)
@@ -125,204 +120,91 @@ struct SelectionBarView: View {
 
     Divider().frame(height: 18)
 
-    alignButton(current: style.align, align: "left", icon: .textAlignLeft)
-    alignButton(current: style.align, align: "center", icon: .textAlignCenter)
-    alignButton(current: style.align, align: "right", icon: .textAlignRight)
+    barIconButton(
+      icon: .textAlignLeft, active: style.align == "left", selectable: true,
+      label: "Align left", identifier: "selection-align-left", tooltipId: "selection.align.left"
+    ) { onSetAlign("left") }
+    barIconButton(
+      icon: .textAlignCenter, active: style.align == "center", selectable: true,
+      label: "Align center", identifier: "selection-align-center", tooltipId: "selection.align.center"
+    ) { onSetAlign("center") }
+    barIconButton(
+      icon: .textAlignRight, active: style.align == "right", selectable: true,
+      label: "Align right", identifier: "selection-align-right", tooltipId: "selection.align.right"
+    ) { onSetAlign("right") }
 
     Divider().frame(height: 18)
 
-    sizingButton(
-      current: style.sizing,
-      sizing: "auto_width",
-      icon: .moveH,
-      copyId: "text_sizing.auto_width",
-      fallback: "Auto width"
-    )
-    sizingButton(
-      current: style.sizing,
-      sizing: "auto_height",
-      icon: .moveV,
-      copyId: "text_sizing.auto_height",
-      fallback: "Auto height"
-    )
-    sizingButton(
-      current: style.sizing,
-      sizing: "fixed",
-      icon: .scan,
-      copyId: "text_sizing.fixed",
-      fallback: "Fixed size"
-    )
+    let autoWLabel = review?.entry(id: "text_sizing.auto_width")?.template ?? "Auto width"
+    let autoHLabel = review?.entry(id: "text_sizing.auto_height")?.template ?? "Auto height"
+    let fixedLabel = review?.entry(id: "text_sizing.fixed")?.template ?? "Fixed size"
+    barIconButton(
+      icon: .moveH, active: style.sizing == "auto_width", selectable: true, dismissTooltip: false,
+      label: autoWLabel, identifier: "selection-sizing-auto_width", tooltipId: "selection.sizing.auto_width"
+    ) { onSetTextSizing("auto_width") }
+    barIconButton(
+      icon: .moveV, active: style.sizing == "auto_height", selectable: true, dismissTooltip: false,
+      label: autoHLabel, identifier: "selection-sizing-auto_height", tooltipId: "selection.sizing.auto_height"
+    ) { onSetTextSizing("auto_height") }
+    barIconButton(
+      icon: .scan, active: style.sizing == "fixed", selectable: true, dismissTooltip: false,
+      label: fixedLabel, identifier: "selection-sizing-fixed", tooltipId: "selection.sizing.fixed"
+    ) { onSetTextSizing("fixed") }
   }
 
   @ViewBuilder
   private func inkSection(ink: CanvasInkStyle) -> some View {
-    HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
-        swatchButton(
-          swatch: swatch,
-          isMatch: sameColor(swatch, ink.color),
-          accessibilityLabel: "Recolor ink",
-          identifier: "selection-ink-color-\(idx)"
-        ) {
-          onSetInkColor(swatch)
-        }
-      }
-    }
-    .padding(.horizontal, 4)
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustInkWidth(-1.0)
-    } label: {
-      ContextIcon(.minus, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Decrease stroke width")
-    .accessibilityIdentifier("selection-ink-width-minus")
-    .canvasHoverTooltip(
-      id: "selection.ink_width.minus",
-      label: "Thinner stroke",
-      placement: .top
+    swatchRow(
+      current: ink.color,
+      accessibilityLabel: "Recolor ink",
+      idPrefix: "selection-ink-color",
+      onSelect: onSetInkColor
     )
-
-    Text(mixedNumberLabel(ink.base_width.map(Double.init)))
-      .font(.subheadline.weight(.medium).monospacedDigit())
-      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-      .foregroundStyle(.secondary)
-      .lineLimit(1)
-      .fixedSize(horizontal: true, vertical: false)
-      .frame(minWidth: 24)
-      .padding(.horizontal, 2)
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustInkWidth(1.0)
-    } label: {
-      ContextIcon(.plus, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Increase stroke width")
-    .accessibilityIdentifier("selection-ink-width-plus")
-    .canvasHoverTooltip(
-      id: "selection.ink_width.plus",
-      label: "Thicker stroke",
-      placement: .top
+    widthStepper(
+      value: ink.base_width.map(Double.init),
+      noun: "stroke",
+      idKind: "ink",
+      onAdjust: onAdjustInkWidth
     )
-  }
-
-  @ViewBuilder
-  private func sectionFillSection(section: CanvasSectionStyle) -> some View {
-    HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
-        swatchButton(
-          swatch: swatch,
-          isMatch: sameColor(swatch, section.fill, tolL: 0.04, tolC: 0.04, tolH: 8),
-          accessibilityLabel: "Change section tint",
-          identifier: "selection-section-color-\(idx)"
-        ) {
-          onSetSectionFill(swatch)
-        }
-      }
-    }
-    .padding(.horizontal, 4)
   }
 
   @ViewBuilder
   private func connectorSection(connector: CanvasConnectorStyle) -> some View {
     let activeCaps = connectorCapPreset(connector)
-    HStack(spacing: 4) {
-      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
-        swatchButton(
-          swatch: swatch,
-          isMatch: sameColor(swatch, connector.color, tolL: 0.04, tolC: 0.04, tolH: 8),
-          accessibilityLabel: "Recolor connector",
-          identifier: "selection-connector-color-\(idx)"
-        ) {
-          onSetConnectorColor(swatch)
-        }
-      }
-    }
-    .padding(.horizontal, 4)
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustConnectorWidth(-1.0)
-    } label: {
-      ContextIcon(.minus, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Decrease connector width")
-    .accessibilityIdentifier("selection-connector-width-minus")
-    .canvasHoverTooltip(
-      id: "selection.connector_width.minus",
-      label: "Thinner connector",
-      placement: .top
+    swatchRow(
+      current: connector.color,
+      tolL: 0.04,
+      tolC: 0.04,
+      tolH: 8,
+      accessibilityLabel: "Recolor connector",
+      idPrefix: "selection-connector-color",
+      onSelect: onSetConnectorColor
     )
-
-    Text(mixedNumberLabel(connector.width.map(Double.init)))
-      .font(.subheadline.weight(.medium).monospacedDigit())
-      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
-      .foregroundStyle(.secondary)
-      .lineLimit(1)
-      .fixedSize(horizontal: true, vertical: false)
-      .frame(minWidth: 24)
-      .padding(.horizontal, 2)
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onAdjustConnectorWidth(1.0)
-    } label: {
-      ContextIcon(.plus, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Increase connector width")
-    .accessibilityIdentifier("selection-connector-width-plus")
-    .canvasHoverTooltip(
-      id: "selection.connector_width.plus",
-      label: "Thicker connector",
-      placement: .top
+    widthStepper(
+      value: connector.width.map(Double.init),
+      noun: "connector",
+      idKind: "connector",
+      onAdjust: onAdjustConnectorWidth
     )
 
     Divider().frame(height: 18)
 
-    connectorCapButton(
-      active: activeCaps == "none",
-      icon: .minus,
-      label: "No arrows",
-      identifier: "selection-connector-caps-none",
-      startCap: "none",
-      endCap: "none"
-    )
-    connectorCapButton(
-      active: activeCaps == "end",
-      icon: .arrowRight,
-      label: "End arrow",
-      identifier: "selection-connector-caps-end",
-      startCap: "none",
-      endCap: "arrow"
-    )
-    connectorCapButton(
-      active: activeCaps == "both",
-      icon: .moveH,
-      label: "Both arrows",
-      identifier: "selection-connector-caps-both",
-      startCap: "arrow",
-      endCap: "arrow"
-    )
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onEditConnectorLabel()
-    } label: {
-      ContextIcon(.tag, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .accessibilityLabel("Edit Connector Label")
-    .accessibilityIdentifier("selection-edit-connector-label")
-    .canvasHoverTooltip(
-      id: "selection.connector.edit_label",
-      label: "Edit connector label",
-      placement: .top
+    barIconButton(
+      icon: .minus, active: activeCaps == "none", selectable: true,
+      label: "No arrows", identifier: "selection-connector-caps-none", tooltipId: "selection.selection-connector-caps-none"
+    ) { onSetConnectorCaps("none", "none") }
+    barIconButton(
+      icon: .arrowRight, active: activeCaps == "end", selectable: true,
+      label: "End arrow", identifier: "selection-connector-caps-end", tooltipId: "selection.selection-connector-caps-end"
+    ) { onSetConnectorCaps("none", "arrow") }
+    barIconButton(
+      icon: .moveH, active: activeCaps == "both", selectable: true,
+      label: "Both arrows", identifier: "selection-connector-caps-both", tooltipId: "selection.selection-connector-caps-both"
+    ) { onSetConnectorCaps("arrow", "arrow") }
+    barIconButton(
+      icon: .tag, label: "Edit Connector Label", tooltipLabel: "Edit connector label",
+      identifier: "selection-edit-connector-label", tooltipId: "selection.connector.edit_label",
+      action: onEditConnectorLabel
     )
   }
 
@@ -330,255 +212,166 @@ struct SelectionBarView: View {
   private var universalActionsSection: some View {
     if hasMediaSelection {
       let isAllLocked = activeMediaLock == true
-      let lockLabel = isAllLocked ? "Unlock" : "Lock"
-      Button {
-        tooltipCoordinator?.dismiss()
-        onRunAction("arrange.toggle_lock")
-      } label: {
-        ContextIcon(isAllLocked ? .lockOpen : .lock, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: isAllLocked))
-      .accessibilityLabel(lockLabel)
-      .accessibilityValue(isAllLocked ? "Locked" : "Unlocked")
-      .accessibilityIdentifier("selection-toggle-lock")
-      .canvasHoverTooltip(
-        id: "selection.toggle_lock",
-        label: lockLabel,
-        shortcut: "⇧⌘L",
-        placement: .top
-      )
+      barIconButton(
+        icon: isAllLocked ? .lockOpen : .lock, active: isAllLocked,
+        label: isAllLocked ? "Unlock" : "Lock",
+        accessibilityValue: isAllLocked ? "Locked" : "Unlocked",
+        identifier: "selection-toggle-lock", tooltipId: "selection.toggle_lock", shortcut: "⇧⌘L"
+      ) { onRunAction("arrange.toggle_lock") }
     }
-
     if hasAspectLockSelection {
       let isAllAspectLocked = activeAspectLock == true
-      let aspectLabel = isAllAspectLocked ? "Unlock aspect ratio" : "Lock aspect ratio"
-      Button {
-        tooltipCoordinator?.dismiss()
-        onRunAction("arrange.toggle_aspect_lock")
-      } label: {
-        ContextIcon(.proportions, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: isAllAspectLocked))
-      .accessibilityLabel(aspectLabel)
-      .accessibilityValue(isAllAspectLocked ? "Locked" : "Unlocked")
-      .accessibilityIdentifier("selection-toggle-aspect-lock")
-      .canvasHoverTooltip(
-        id: "selection.toggle_aspect_lock",
-        label: aspectLabel,
-        placement: .top
-      )
+      barIconButton(
+        icon: .proportions, active: isAllAspectLocked,
+        label: isAllAspectLocked ? "Unlock aspect ratio" : "Lock aspect ratio",
+        accessibilityValue: isAllAspectLocked ? "Locked" : "Unlocked",
+        identifier: "selection-toggle-aspect-lock", tooltipId: "selection.toggle_aspect_lock"
+      ) { onRunAction("arrange.toggle_aspect_lock") }
     }
-
     if canGroup {
-      Button {
-        tooltipCoordinator?.dismiss()
-        onRunAction("arrange.group")
-      } label: {
-        ContextIcon(.group, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: false))
-      .accessibilityLabel("Group Selection")
-      .accessibilityIdentifier("selection-group")
-      .canvasHoverTooltip(
-        id: "selection.group",
-        label: "Group Selection",
-        shortcut: "⌘G",
-        placement: .top
-      )
+      barIconButton(
+        icon: .group, label: "Group Selection", identifier: "selection-group",
+        tooltipId: "selection.group", shortcut: "⌘G"
+      ) { onRunAction("arrange.group") }
     }
-
     if canUngroup {
-      Button {
-        tooltipCoordinator?.dismiss()
-        onRunAction("arrange.ungroup")
-      } label: {
-        ContextIcon(.ungroup, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: false))
-      .accessibilityLabel("Ungroup Selection")
-      .accessibilityIdentifier("selection-ungroup")
-      .canvasHoverTooltip(
-        id: "selection.ungroup",
-        label: "Ungroup Selection",
-        shortcut: "⇧⌘G",
-        placement: .top
-      )
+      barIconButton(
+        icon: .ungroup, label: "Ungroup Selection", identifier: "selection-ungroup",
+        tooltipId: "selection.ungroup", shortcut: "⇧⌘G"
+      ) { onRunAction("arrange.ungroup") }
     }
 
-    Button {
-      tooltipCoordinator?.dismiss()
-      onRunAction("edit.duplicate_selection")
-    } label: {
-      ContextIcon(.copy, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .disabled(!hasUnlockedSelection)
-    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
-    .accessibilityLabel("Duplicate")
-    .accessibilityIdentifier("selection-duplicate")
-    .canvasHoverTooltip(
-      id: "selection.duplicate",
-      label: "Duplicate",
-      shortcut: "⌘D",
-      placement: .top,
-      enabled: hasUnlockedSelection
-    )
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onRunAction("arrange.bring_forward")
-    } label: {
-      ContextIcon(.arrowUp, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .disabled(!hasUnlockedSelection)
-    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
-    .accessibilityLabel("Bring to Front")
-    .accessibilityIdentifier("selection-bring-forward")
-    .canvasHoverTooltip(
-      id: "selection.bring_forward",
-      label: "Bring to Front",
-      shortcut: "⌘]",
-      placement: .top,
-      enabled: hasUnlockedSelection
-    )
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onRunAction("arrange.send_backward")
-    } label: {
-      ContextIcon(.arrowDown, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .disabled(!hasUnlockedSelection)
-    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
-    .accessibilityLabel("Send to Back")
-    .accessibilityIdentifier("selection-send-backward")
-    .canvasHoverTooltip(
-      id: "selection.send_backward",
-      label: "Send to Back",
-      shortcut: "⌘[",
-      placement: .top,
-      enabled: hasUnlockedSelection
-    )
-
-    Button {
-      tooltipCoordinator?.dismiss()
-      onRunAction("edit.delete_selection")
-    } label: {
-      ContextIcon(.trash, size: 15)
-        .foregroundStyle(.red)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: false))
-    .disabled(!hasUnlockedSelection)
-    .opacity(hasUnlockedSelection ? 1.0 : 0.38)
-    .accessibilityLabel("Delete")
-    .accessibilityIdentifier("selection-delete")
-    .canvasHoverTooltip(
-      id: "selection.delete",
-      label: "Delete",
-      shortcut: "⌫",
-      placement: .top,
-      enabled: hasUnlockedSelection
-    )
+    barIconButton(
+      icon: .copy, enabled: hasUnlockedSelection, label: "Duplicate",
+      identifier: "selection-duplicate", tooltipId: "selection.duplicate", shortcut: "⌘D"
+    ) { onRunAction("edit.duplicate_selection") }
+    barIconButton(
+      icon: .arrowUp, enabled: hasUnlockedSelection, label: "Bring to Front",
+      identifier: "selection-bring-forward", tooltipId: "selection.bring_forward", shortcut: "⌘]"
+    ) { onRunAction("arrange.bring_forward") }
+    barIconButton(
+      icon: .arrowDown, enabled: hasUnlockedSelection, label: "Send to Back",
+      identifier: "selection-send-backward", tooltipId: "selection.send_backward", shortcut: "⌘["
+    ) { onRunAction("arrange.send_backward") }
+    barIconButton(
+      icon: .trash, enabled: hasUnlockedSelection, tint: .red, label: "Delete",
+      identifier: "selection-delete", tooltipId: "selection.delete", shortcut: "⌫"
+    ) { onRunAction("edit.delete_selection") }
   }
 
-  private func swatchButton(
-    swatch: OklchColor,
-    isMatch: Bool,
+  private func swatchRow(
+    current: OklchColor?,
+    tolL: Float = 0.03,
+    tolC: Float = 0.03,
+    tolH: Float = 5,
     accessibilityLabel: String,
+    idPrefix: String,
+    onSelect: @escaping (OklchColor) -> Void
+  ) -> some View {
+    HStack(spacing: 4) {
+      ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
+        let isMatch = sameColor(swatch, current, tolL: tolL, tolC: tolC, tolH: tolH)
+        let id = "\(idPrefix)-\(idx)"
+        Button {
+          tooltipCoordinator?.dismiss()
+          onSelect(swatch)
+        } label: {
+          CeramicColorSwatch(color: swatch, selected: isMatch, size: 19)
+            .frame(width: 32, height: 32)
+            .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
+        }
+        .buttonStyle(NativeTapButtonStyle())
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isMatch ? .isSelected : [])
+        .accessibilityRemoveTraits(isMatch ? [] : .isSelected)
+        .accessibilityIdentifier(id)
+        .canvasHoverTooltip(id: "selection.\(id)", label: accessibilityLabel, placement: .top)
+      }
+    }
+    .padding(.horizontal, 4)
+  }
+
+  @ViewBuilder
+  private func widthStepper(
+    value: Double?,
+    noun: String,
+    idKind: String,
+    onAdjust: @escaping (Float) -> Void
+  ) -> some View {
+    barIconButton(
+      icon: .minus,
+      label: "Decrease \(noun) width",
+      tooltipLabel: "Thinner \(noun)",
+      identifier: "selection-\(idKind)-width-minus",
+      tooltipId: "selection.\(idKind)_width.minus"
+    ) { onAdjust(-1.0) }
+
+    Text(mixedNumberLabel(value))
+      .font(.subheadline.weight(.medium).monospacedDigit())
+      .opticalCapTrim(textStyle: .subheadline, weight: .medium)
+      .foregroundStyle(.secondary)
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
+      .frame(minWidth: 24)
+      .padding(.horizontal, 2)
+
+    barIconButton(
+      icon: .plus,
+      label: "Increase \(noun) width",
+      tooltipLabel: "Thicker \(noun)",
+      identifier: "selection-\(idKind)-width-plus",
+      tooltipId: "selection.\(idKind)_width.plus"
+    ) { onAdjust(1.0) }
+  }
+
+  @ViewBuilder
+  private func barIconButton(
+    icon: ContextIconName,
+    active: Bool = false,
+    selectable: Bool = false,
+    enabled: Bool = true,
+    dismissTooltip: Bool = true,
+    tint: Color? = nil,
+    label: String,
+    tooltipLabel: String? = nil,
+    accessibilityValue: String? = nil,
     identifier: String,
+    tooltipId: String,
+    shortcut: String? = nil,
     action: @escaping () -> Void
   ) -> some View {
-    Button {
-      tooltipCoordinator?.dismiss()
+    let base = Button {
+      if dismissTooltip { tooltipCoordinator?.dismiss() }
       action()
     } label: {
-      CeramicColorSwatch(color: swatch, selected: isMatch, size: 19)
-        .frame(width: 32, height: 32)
-        .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
-    }
-    .buttonStyle(NativeTapButtonStyle())
-    .accessibilityLabel(accessibilityLabel)
-    .accessibilityAddTraits(isMatch ? .isSelected : [])
-    .accessibilityRemoveTraits(isMatch ? [] : .isSelected)
-    .accessibilityIdentifier(identifier)
-    .canvasHoverTooltip(
-      id: "selection.\(identifier)",
-      label: accessibilityLabel,
-      placement: .top
-    )
-  }
-
-  private func alignButton(current: String?, align: String, icon: ContextIconName) -> some View {
-    Button {
-      tooltipCoordinator?.dismiss()
-      onSetAlign(align)
-    } label: {
-      ContextIcon(icon, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: current == align))
-    .accessibilityLabel("Align \(align)")
-    .accessibilityAddTraits(current == align ? .isSelected : [])
-    .accessibilityRemoveTraits(current == align ? [] : .isSelected)
-    .accessibilityIdentifier("selection-align-\(align)")
-    .canvasHoverTooltip(
-      id: "selection.align.\(align)",
-      label: "Align \(align)",
-      placement: .top
-    )
-  }
-
-  private func sizingButton(
-    current: String?,
-    sizing: String,
-    icon: ContextIconName,
-    copyId: String,
-    fallback: String
-  ) -> some View {
-    let label = review?.entry(id: copyId)?.template ?? fallback
-    let active = current == sizing
-    return Button {
-      onSetTextSizing(sizing)
-    } label: {
-      ContextIcon(icon, size: 15)
+      if let tint {
+        ContextIcon(icon, size: 15).foregroundStyle(tint)
+      } else {
+        ContextIcon(icon, size: 15)
+      }
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active))
+    .disabled(!enabled)
+    .opacity(enabled ? 1.0 : 0.38)
     .accessibilityLabel(label)
-    .accessibilityAddTraits(active ? .isSelected : [])
-    .accessibilityRemoveTraits(active ? [] : .isSelected)
-    .accessibilityIdentifier("selection-sizing-\(sizing)")
-    .canvasHoverTooltip(
-      id: "selection.sizing.\(sizing)",
-      label: label,
-      placement: .top
-    )
-  }
-
-  private func connectorCapButton(
-    active: Bool,
-    icon: ContextIconName,
-    label: String,
-    identifier: String,
-    startCap: String,
-    endCap: String
-  ) -> some View {
-    Button {
-      tooltipCoordinator?.dismiss()
-      onSetConnectorCaps(startCap, endCap)
-    } label: {
-      ContextIcon(icon, size: 15)
-    }
-    .buttonStyle(ConcentricBarButtonStyle(active: active))
-    .accessibilityLabel(label)
-    .accessibilityAddTraits(active ? .isSelected : [])
-    .accessibilityRemoveTraits(active ? [] : .isSelected)
     .accessibilityIdentifier(identifier)
     .canvasHoverTooltip(
-      id: "selection.\(identifier)",
-      label: label,
-      placement: .top
+      id: tooltipId,
+      label: tooltipLabel ?? label,
+      shortcut: shortcut,
+      placement: .top,
+      enabled: enabled
     )
+
+    if selectable {
+      base
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityRemoveTraits(active ? [] : .isSelected)
+    } else if let accessibilityValue {
+      base.accessibilityValue(accessibilityValue)
+    } else {
+      base
+    }
   }
 
   private func mixedNumberLabel(_ value: Double?) -> String {
@@ -605,7 +398,6 @@ struct SelectionBarView: View {
     guard abs(a.l - b.l) < tolL && abs(a.c - b.c) < tolC else { return false }
     if max(a.c, b.c) < 0.005 { return true }
     let raw = abs(a.h - b.h).truncatingRemainder(dividingBy: 360)
-    let wrapped = min(raw, 360 - raw)
-    return wrapped < tolH
+    return min(raw, 360 - raw) < tolH
   }
 }

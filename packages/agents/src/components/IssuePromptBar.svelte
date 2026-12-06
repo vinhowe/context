@@ -183,10 +183,6 @@
     editorHandle?.enter();
   }
 
-  function legacyShotForSubmit() {
-    return image && !activeShotKey ? { image, boxes, shotMode } : null;
-  }
-
   async function submitText(raw: string, keepOpen: boolean): Promise<boolean> {
     if (saving || !resolveIssueCommit(raw, isCommitMode, app).title) return false;
     const stayOpen = mode.kind === "new" && (keepOpen || createMore);
@@ -201,7 +197,6 @@
         stayOpen,
         pending: pendingAttachments,
         activeShot: currentActiveShot(),
-        legacyImage: legacyShotForSubmit(),
       });
       if (!stayOpen) nav.leaveEditor();
       await onSubmit(payload);

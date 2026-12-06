@@ -1,7 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { waitForSelector } from "./e2e/cdp.ts";
+import { type BrowserSession, dragMouse, waitForAttached } from "./e2e/browser.ts";
 import { queryInspectCards, waitForInspectConnectorLabel } from "./e2e/inspect.ts";
-import type { CdpSession } from "./e2e/types.ts";
 
 export interface Slice3CReport {
   alignedTopDeltaPx: number;
@@ -11,73 +10,58 @@ export interface Slice3CReport {
   mobileOverlaps: number;
 }
 
-async function verifyAlignTop(cdp: CdpSession): Promise<number> {
-  await waitForSelector(cdp, "[data-align-controls]", 5000);
-  await cdp.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
+async function verifyAlignTop(session: BrowserSession): Promise<number> {
+  await waitForAttached(session.page, "[data-align-controls]", 5000);
+  await session.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
   await delay(150);
-  const tops = (await queryInspectCards(cdp)).map((c) => c.top);
+  const tops = (await queryInspectCards(session)).map((c) => c.top);
   if (tops.length < 2) throw new Error(`Expected >= 2 cards for align check, found ${tops.length}`);
   const delta = Math.max(...tops) - Math.min(...tops);
   if (delta > 4) throw new Error(`Expected align_top to align card tops within 4px, got delta=${delta}`);
   return Math.round(delta * 100) / 100;
 }
 
-async function verifyClipboardPaste(cdp: CdpSession): Promise<number> {
-  const before = (await queryInspectCards(cdp)).length;
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "c", code: "KeyC", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "c", code: "KeyC", modifiers: 2 });
+async function verifyClipboardPaste(session: BrowserSession): Promise<number> {
+  const { page } = session;
+  const before = (await queryInspectCards(session)).length;
+  await page.keyboard.press("Control+c");
   await delay(100);
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "v", code: "KeyV", modifiers: 2 });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "v", code: "KeyV", modifiers: 2 });
+  await page.keyboard.press("Control+v");
   await delay(180);
-  const after = (await queryInspectCards(cdp)).length;
+  const after = (await queryInspectCards(session)).length;
   const delta = after - before;
   if (delta < 1) throw new Error(`Expected Ctrl+C/V to paste at least 1 card, before=${before} after=${after}`);
   return delta;
 }
 
-async function verifyConnectorLabel(cdp: CdpSession): Promise<string> {
-  const boxes = await queryInspectCards(cdp);
+async function verifyConnectorLabel(session: BrowserSession): Promise<string> {
+  const { page } = session;
+  const boxes = await queryInspectCards(session);
   const a = boxes[0];
   const b = boxes[1];
   if (!a || !b) throw new Error("Need 2 cards to create labeled connector");
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", text: "a" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA" });
+  await page.keyboard.press("a");
   await delay(80);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mousePressed",
-    x: a.right,
-    y: a.top + 16,
-    button: "left",
-    clickCount: 1,
-  });
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b.left, y: b.top + 16, buttons: 1 });
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseReleased",
-    x: b.left,
-    y: b.top + 16,
-    button: "left",
-    clickCount: 1,
-  });
-  await delay(150);
-  await waitForSelector(cdp, "[data-connector-edit-label]", 5000);
-  await cdp.evalJson(`document.querySelector("[data-connector-edit-label]")?.click()`);
-  await waitForSelector(cdp, "[data-connector-label-input]", 5000);
-  await cdp.send("Input.insertText", { text: "RPC" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
-  await waitForInspectConnectorLabel(cdp, "RPC");
+  await dragMouse(page, [
+    { x: a.right, y: a.top + 16 },
+    { x: b.left, y: b.top + 16 },
+  ]);
+  await delay(50);
+  await waitForAttached(page, "[data-connector-edit-label]", 5000);
+  await session.evalJson(`document.querySelector("[data-connector-edit-label]")?.click()`);
+  await waitForAttached(page, "[data-connector-label-input]", 5000);
+  await page.keyboard.insertText("RPC");
+  await page.keyboard.press("Enter");
+  await waitForInspectConnectorLabel(session, "RPC");
   return "RPC";
 }
 
-async function verifyMobileViewport(cdp: CdpSession): Promise<{ scrollWidth: number; overlaps: number }> {
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 2,
-    mobile: true,
-  });
+async function verifyMobileViewport(session: BrowserSession): Promise<{ scrollWidth: number; overlaps: number }> {
+  const { page } = session;
+  const prev = page.viewportSize() ?? { width: 1024, height: 720 };
+  await page.setViewportSize({ width: 390, height: 844 });
   await delay(200);
-  const metrics = await cdp.evalJson<{ scrollWidth: number; overlaps: number }>(`(() => {
+  const metrics = await session.evalJson<{ scrollWidth: number; overlaps: number }>(`(() => {
     const bars = [...document.querySelectorAll('[class*="fixed"] .rounded-panel')]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0);
@@ -91,7 +75,7 @@ async function verifyMobileViewport(cdp: CdpSession): Promise<{ scrollWidth: num
     }
     return { scrollWidth: document.documentElement.scrollWidth, overlaps };
   })()`);
-  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await page.setViewportSize(prev);
   await delay(150);
   if (metrics.scrollWidth > 390) throw new Error(`Mobile viewport overflow: scrollWidth=${metrics.scrollWidth}`);
   if (metrics.overlaps > 0) throw new Error(`Mobile chrome floating bars overlapped: count=${metrics.overlaps}`);
@@ -99,11 +83,11 @@ async function verifyMobileViewport(cdp: CdpSession): Promise<{ scrollWidth: num
 }
 
 /** Exercise Slice 3C: Multi-select align, structural clipboard copy/paste, connector label, and 390x844 mobile layout. */
-export async function verifySlice3C(cdp: CdpSession): Promise<Slice3CReport> {
-  const alignedTopDeltaPx = await verifyAlignTop(cdp);
-  const copiedCardCountDelta = await verifyClipboardPaste(cdp);
-  const connectorLabel = await verifyConnectorLabel(cdp);
-  const mobile = await verifyMobileViewport(cdp);
+export async function verifySlice3C(session: BrowserSession): Promise<Slice3CReport> {
+  const alignedTopDeltaPx = await verifyAlignTop(session);
+  const copiedCardCountDelta = await verifyClipboardPaste(session);
+  const connectorLabel = await verifyConnectorLabel(session);
+  const mobile = await verifyMobileViewport(session);
   return {
     alignedTopDeltaPx,
     copiedCardCountDelta,

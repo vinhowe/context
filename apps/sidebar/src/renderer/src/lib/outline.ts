@@ -229,6 +229,9 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
     rows.section = s.section;
     rows.areas = s.areas;
     rows.under = s.under;
+    // Glance's day/week/month sections are outlines like any thread: child folds open by default.
+    // Index/directory sections (Recent, By area, Pins, Log, Linked from) start closed.
+    rows.byDefault = isDaySection(s.section);
     // A pin's row is its entry as filed in the thread it's pinned in. In the pins view one entry
     // can be pinned in two threads, so its key says which; at Today, each entry shows once,
     // except in By area (keyed apart), which is the structure whatever shows above.
@@ -240,6 +243,7 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
     });
     rows.quiet(s.quiet ?? []);
   }
+  rows.byDefault = false;
   return rows.out;
 }
 

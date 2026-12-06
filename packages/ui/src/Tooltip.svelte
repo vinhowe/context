@@ -184,8 +184,10 @@
       style:top={placement?.top !== null && placement?.top !== undefined ? `${placement.top}px` : undefined}
       style:bottom={placement?.bottom !== null && placement?.bottom !== undefined ? `${placement.bottom}px` : undefined}
       style:visibility={placement && tooltipEl ? "visible" : "hidden"}
-      class="ctx-tooltip surface-pod-inverted pointer-events-none whitespace-nowrap rounded-pod-control px-2.5 text-xs leading-none font-medium select-none {tooltipClass ??
-        'ui-trim min-h-6.5 items-center gap-1.5 py-1'}"
+      class={cn(
+        "ctx-tooltip surface-pod-inverted pointer-events-none rounded-pod-control px-2.5 text-xs leading-none font-medium select-none",
+        tooltipClass ?? "ui-trim min-h-6.5 items-center gap-1.5 py-1 whitespace-nowrap",
+      )}
     >
       <span
         aria-hidden="true"

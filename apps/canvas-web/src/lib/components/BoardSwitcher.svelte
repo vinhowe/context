@@ -1,13 +1,13 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { tick, untrack } from "svelte";
-  import { submitSwitcherForm, toggleBoardArchived } from "#lib/board-switcher-actions";
+  import type { BoardArchiveNotice } from "#lib/board-archive";
+  import { submitSwitcherForm } from "#lib/board-switcher-actions";
   import {
-    filterBoards,
     flattenBoardRows,
     type FolderFilter,
-    groupBoardsByFolder,
     makeEditBoardForm,
+    queryBoardSwitcher,
     resolveNextFolderFilter,
     resolveSwitcherKeyAction,
     stepSwitcherIndex,
@@ -25,7 +25,11 @@
     activeBoardId: string;
     boards: BoardSummary[];
     folders: FolderSummary[];
+    archiveNotice: BoardArchiveNotice | null;
     onSelectBoard: (boardId: string) => void;
+    onToggleArchiveBoard: (board: BoardSummary) => Promise<void>;
+    onUndoArchive: () => Promise<void>;
+    onDismissArchiveNotice: () => void;
     onDeletedActiveBoard: (boardId: string) => void;
     onRefreshMetadata: () => Promise<void>;
     onClose: () => void;
@@ -36,7 +40,11 @@
     activeBoardId,
     boards,
     folders,
+    archiveNotice,
     onSelectBoard,
+    onToggleArchiveBoard,
+    onUndoArchive,
+    onDismissArchiveNotice,
     onDeletedActiveBoard,
     onRefreshMetadata,
     onClose,
@@ -46,7 +54,7 @@
   const filterPh = $derived(copyText(copyStore, "boards.filter_placeholder"));
 
   let query = $state("");
-  let showArchived = $state(false);
+  let archiveExpanded = $state<boolean | null>(null);
   let folderFilter = $state<FolderFilter>({ kind: "all" });
   let selectedIndex = $state(0);
   let form = $state<SwitcherFormState | null>(null);
@@ -54,12 +62,21 @@
   let errorMsg = $state<string | null>(null);
   let filterEl: HTMLInputElement | undefined = $state();
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let archivedListEl: HTMLDivElement | undefined = $state();
   let wasOpen = false;
   let wasFormOpen = false;
 
-  const filtered = $derived(filterBoards(boards, folders, { query, folderFilter, showArchived }));
-  const sections = $derived(groupBoardsByFolder(filtered, folders, folderFilter));
-  const flatRows = $derived(flattenBoardRows(sections));
+  const queryRes = $derived(
+    open ? queryBoardSwitcher(boards, folders, { query, folderFilter }) : { sections: [], archivedBoards: [] },
+  );
+  const sections = $derived(queryRes.sections);
+  const archivedBoards = $derived(queryRes.archivedBoards);
+  const activeRowCount = $derived(sections.reduce((acc, s) => acc + s.boards.length, 0));
+  const activeIsArchived = $derived(boards.some((b) => b.id === activeBoardId && b.archived));
+  const showArchivedRows = $derived(
+    archiveExpanded ?? (activeIsArchived || (query.trim().length > 0 && activeRowCount === 0)),
+  );
+  const flatRows = $derived(flattenBoardRows(sections, showArchivedRows ? archivedBoards : []));
   const rowIndexMap = $derived(new Map(flatRows.map((b, i) => [b.id, i])));
 
   $effect(() => {
@@ -82,6 +99,7 @@
       query = "";
       form = null;
       errorMsg = null;
+      archiveExpanded = null;
       selectedIndex = Math.max(
         0,
         flatRows.findIndex((b) => b.id === activeBoardId),
@@ -111,6 +129,12 @@
   $effect(() => {
     if (selectedIndex >= flatRows.length) selectedIndex = Math.max(0, flatRows.length - 1);
   });
+
+  function toggleArchivedSection(): void {
+    const next = !showArchivedRows;
+    archiveExpanded = next;
+    if (next) void tick().then(() => archivedListEl?.scrollIntoView({ block: "nearest" }));
+  }
 
   function openBoard(boardId: string): void {
     onClose();
@@ -153,10 +177,22 @@
     busy = true;
     errorMsg = null;
     try {
-      await toggleBoardArchived(board);
-      await onRefreshMetadata();
+      await onToggleArchiveBoard(board);
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : "Could not update board";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function handleUndoArchive(): Promise<void> {
+    if (busy) return;
+    busy = true;
+    errorMsg = null;
+    try {
+      await onUndoArchive();
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "Could not undo";
     } finally {
       busy = false;
     }
@@ -203,6 +239,11 @@
       if (!row) return;
       e.preventDefault();
       openBoard(row.id);
+    } else if (action.kind === "toggle_archive") {
+      const row = flatRows[selectedIndex];
+      if (!row) return;
+      e.preventDefault();
+      void handleToggleArchive(row);
     }
   }
 </script>
@@ -266,28 +307,60 @@
         </div>
       {/if}
 
-      <div class="flex flex-wrap items-center gap-2">
+      {#if archiveNotice}
         <div
-          class="flex h-8 min-w-32 flex-1 items-center gap-2 rounded-control border border-border bg-background px-2.5"
+          role="status"
+          data-switcher-archive-notice
+          class="flex items-center justify-between gap-2 rounded-control border border-border bg-muted/60 px-2.5 py-1.5 text-xs text-foreground"
         >
-          <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            bind:this={filterEl}
-            bind:value={query}
-            type="text"
-            placeholder={filterPh.text}
-            class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-          />
-          <Kbd>Esc</Kbd>
+          <span class="flex min-w-0 items-center gap-1.5 truncate">
+            <Icon
+              name={archiveNotice.archived ? "archive" : "archive-restore"}
+              class="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span class="truncate">
+              <Copy
+                id={archiveNotice.archived ? "boards.archived_notice" : "boards.unarchived_notice"}
+                params={{ title: archiveNotice.title }}
+              />
+            </span>
+          </span>
+          <span class="flex shrink-0 items-center gap-1">
+            {#if archiveNotice.archived}
+              <Button
+                size="sm"
+                variant="outline"
+                data-switcher-archive-undo
+                class="h-6 px-2 text-xs"
+                onclick={() => void handleUndoArchive()}
+              >
+                <Icon name="undo" class="size-3" />
+                <Copy id="boards.undo_action" />
+              </Button>
+            {/if}
+            <Button
+              size="icon"
+              variant="ghost"
+              class="size-5"
+              aria-label="Dismiss notice"
+              onclick={onDismissArchiveNotice}
+            >
+              <Icon name="x" class="size-3" />
+            </Button>
+          </span>
         </div>
-        <Button
-          variant={showArchived ? "default" : "outline"}
-          class="h-8"
-          onclick={() => (showArchived = !showArchived)}
-        >
-          <Icon name="archive" class="size-3.5" />
-          <Copy id="boards.show_archived" />
-        </Button>
+      {/if}
+
+      <div class="flex h-8 items-center gap-2 rounded-control border border-border bg-background px-2.5">
+        <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
+        <input
+          bind:this={filterEl}
+          bind:value={query}
+          type="text"
+          placeholder={filterPh.text}
+          class="h-full w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        <Kbd>Esc</Kbd>
       </div>
 
       <BoardSwitcherFolders
@@ -302,7 +375,7 @@
         class="min-h-24 max-h-72 overflow-y-auto rounded-panel border border-border bg-background/50 p-1"
         role="listbox"
       >
-        {#if flatRows.length === 0}
+        {#if activeRowCount === 0 && archivedBoards.length === 0}
           <div class="px-3 py-6 text-center text-xs text-muted-foreground">
             <Copy id="boards.empty" />
           </div>
@@ -329,6 +402,43 @@
               />
             {/each}
           {/each}
+
+          {#if archivedBoards.length > 0}
+            <div class={activeRowCount > 0 ? "mt-1.5 border-t border-border/70 pt-1" : ""}>
+              <button
+                type="button"
+                data-archived-section-toggle
+                aria-expanded={showArchivedRows}
+                class="flex h-7 w-full items-center gap-1.5 rounded-control px-2 text-left text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                onclick={toggleArchivedSection}
+              >
+                <Icon
+                  name="chevron-right"
+                  class="size-3 shrink-0 transition-transform {showArchivedRows ? 'rotate-90' : ''}"
+                />
+                <Icon name="archive" class="size-3 shrink-0" />
+                <span class="truncate"><Copy id="boards.archived_section" /></span>
+                <span class="ml-auto shrink-0 text-3xs tabular-nums">{archivedBoards.length}</span>
+              </button>
+              {#if showArchivedRows}
+                <div bind:this={archivedListEl} class="mt-0.5 space-y-0.5">
+                  {#each archivedBoards as board (board.id)}
+                    {@const idx = rowIndexMap.get(board.id) ?? 0}
+                    <BoardSwitcherRow
+                      {board}
+                      isCurrent={board.id === activeBoardId}
+                      highlighted={idx === selectedIndex}
+                      onHover={() => (selectedIndex = idx)}
+                      onOpen={() => openBoard(board.id)}
+                      onEdit={() => (form = makeEditBoardForm(board))}
+                      onToggleArchive={() => void handleToggleArchive(board)}
+                      onDelete={() => (form = { kind: "confirm_delete_board", board })}
+                    />
+                  {/each}
+                </div>
+              {/if}
+            </div>
+          {/if}
         {/if}
       </div>
     </FloatingSurface>

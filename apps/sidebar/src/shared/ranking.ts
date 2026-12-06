@@ -66,41 +66,23 @@ function replay(scores: Map<Id, Score>, { items, picks }: Sitting): void {
   }
 }
 
-/** Every thread's scores, as its sittings' choices add up. */
-const isIds = (v: unknown): v is Id[] => Array.isArray(v) && v.every((x) => typeof x === "string");
-const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === "number");
-
-/** A sitting as the table holds it (livestore/sittings.ts), checked. */
-function sittingFrom(v: unknown): Sitting | null {
-  if (typeof v !== "object" || v === null) return null;
-  const r = v as Record<string, unknown>;
-  const items: unknown = JSON.parse(String(r.items));
-  const picks: unknown = JSON.parse(String(r.picks));
-  return isIds(items) && isNums(picks) ? { items, picks } : null;
-}
-
-/** Each list's scores, worked out from its sittings when asked (again after a `compare`: `stale`). */
+/** Each list's scores, worked out from its sittings when asked. */
 export class Rankings {
+  private readonly sittings = new Map<Id, Sitting[]>();
   private readonly scores = new Map<Id, Map<Id, Score>>();
 
-  private readonly sittingsOf: (thread: Id) => readonly unknown[];
-
-  constructor(sittingsOf: (thread: Id) => readonly unknown[]) {
-    this.sittingsOf = sittingsOf;
-  }
-
-  stale(): void {
-    this.scores.clear();
+  add(thread: Id, sitting: Sitting): void {
+    let list = this.sittings.get(thread);
+    if (!list) this.sittings.set(thread, (list = []));
+    list.push(sitting);
+    this.scores.delete(thread);
   }
 
   private logged(thread: Id): Map<Id, Score> {
     let s = this.scores.get(thread);
     if (s) return s;
     s = new Map<Id, Score>();
-    for (const r of this.sittingsOf(thread)) {
-      const sitting = sittingFrom(r);
-      if (sitting) replay(s, sitting);
-    }
+    for (const sitting of this.sittings.get(thread) ?? []) replay(s, sitting);
     this.scores.set(thread, s);
     return s;
   }
@@ -185,13 +167,16 @@ function couldTop(all: readonly { score: Score }[]): number[] {
   return all.flatMap((r, i) => (r.score.mu + 2 * r.score.sigma >= floor ? [i] : []));
 }
 
-type Ranked = { entry: Entry; score: Score }[];
-
 /** How much an answer between these two would teach: a close choice, between ones it's unsure of. */
 const teaches = (a: Score, b: Score): number => quality(a, b) * (a.sigma ** 2 + b.sigma ** 2);
 
 /** Of the pairs among `pool` (positions in `all`), the one that teaches most, not one `asked`. */
-function bestPair(all: Ranked, pool: number[], asked: Set<string>, rand?: () => number): [Entry, Entry] | undefined {
+function bestPair(
+  all: { entry: Entry; score: Score }[],
+  pool: number[],
+  asked: Set<string>,
+  rand?: () => number,
+): [Entry, Entry] | undefined {
   const pairs: { t: number; pair: [Entry, Entry] }[] = [];
   for (const [n, i] of pool.entries())
     for (const j of pool.slice(n + 1)) {

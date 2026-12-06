@@ -146,6 +146,17 @@ pub struct ActionDescriptor {
     pub ui_key_mods: u8,
 }
 
+/// Feedback Delta bucket for successful actions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SuccessToastPolicy {
+    /// Bucket 1: ambient/invisible toggle confirmed off-toolbar.
+    AmbientToggle,
+    /// Bucket 2: zero-pixel clipboard/export outcome confirmed for all sources.
+    ZeroPixel,
+    /// Bucket 4: direct spatial/local visual change — never toast.
+    Silent,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ActionMeta {
     pub id: ActionId,

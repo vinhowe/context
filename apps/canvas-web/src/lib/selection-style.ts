@@ -35,8 +35,6 @@ export interface StyleSchema {
   readonly voices: readonly VoiceSpec[];
 }
 
-const VALID_TEXT_FONTS: ReadonlySet<string> = new Set<TextFont>(["sans", "serif", "mono", "sketch", "rounded"]);
-
 const EMPTY_STYLE_SCHEMA: StyleSchema = {
   textFontSizeMinPx: 10,
   textFontSizeMaxPx: 128,
@@ -49,97 +47,67 @@ const EMPTY_STYLE_SCHEMA: StyleSchema = {
 
 let activeStyleSchema: StyleSchema = EMPTY_STYLE_SCHEMA;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+interface StyleSchemaWire {
+  text_font_size_min_px: number;
+  text_font_size_max_px: number;
+  text_size_presets: { id: string; short_label: string; copy_id: string; fallback_label: string; size_px: number }[];
+  target_x_height: number;
+  prose_line_height_em: number;
+  heading_scales: [number, number, number];
+  voices: {
+    id: TextFont;
+    label: string;
+    x_height: number;
+    cap_height: number;
+    ascent: number;
+    descent: number;
+    bold_weight: number;
+    heading_tracking_em: number;
+  }[];
 }
 
-function isPositiveFinite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
+const hasItems = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
+const isValidRange = (lo: unknown, hi: unknown): boolean =>
+  typeof lo === "number" && typeof hi === "number" && hi >= lo;
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function parseTextSizePreset(raw: unknown): TextSizePreset | null {
-  if (!isRecord(raw)) return null;
-  const { id, short_label, copy_id, fallback_label, size_px } = raw;
-  const stringsOk = [id, short_label, copy_id, fallback_label].every((v) => typeof v === "string");
-  if (!stringsOk || !isPositiveFinite(size_px)) return null;
-  return {
-    id: id as string,
-    shortLabel: short_label as string,
-    copyId: copy_id as string,
-    fallbackLabel: fallback_label as string,
-    sizePx: size_px,
-  };
-}
-
-function parseVoiceSpec(raw: unknown): VoiceSpec | null {
-  if (!isRecord(raw)) return null;
-  const { id, label, x_height, cap_height, ascent, descent, bold_weight, heading_tracking_em } = raw;
-  if (typeof id !== "string" || !VALID_TEXT_FONTS.has(id) || typeof label !== "string") return null;
-  const positives = [x_height, cap_height, ascent, descent, bold_weight];
-  if (!positives.every(isPositiveFinite) || !isFiniteNumber(heading_tracking_em)) return null;
-  return {
-    id: id as TextFont,
-    label,
-    xHeight: x_height as number,
-    capHeight: cap_height as number,
-    ascent: ascent as number,
-    descent: descent as number,
-    boldWeight: bold_weight as number,
-    headingTrackingEm: heading_tracking_em,
-  };
-}
-
-function parseHeadingScales(raw: unknown): readonly [number, number, number] | null {
-  if (!Array.isArray(raw) || raw.length !== 3) return null;
-  const [h1, h2, h3] = raw as readonly unknown[];
-  if (!isPositiveFinite(h1) || !isPositiveFinite(h2) || !isPositiveFinite(h3)) return null;
-  return [h1, h2, h3];
-}
-
-function parseJsonRecord(rawJson: string): Record<string, unknown> | null {
+function decodeStyleSchemaWire(rawJson: string): StyleSchemaWire | null {
   try {
-    const parsed: unknown = JSON.parse(rawJson);
-    return isRecord(parsed) ? parsed : null;
+    const w = JSON.parse(rawJson) as Partial<StyleSchemaWire> | null;
+    if (!w || typeof w !== "object" || !hasItems(w.text_size_presets) || !hasItems(w.voices)) return null;
+    return isValidRange(w.text_font_size_min_px, w.text_font_size_max_px) ? (w as StyleSchemaWire) : null;
   } catch {
     return null;
   }
 }
 
-function parseSchemaScalars(parsed: Record<string, unknown>): {
-  textFontSizeMinPx: number;
-  textFontSizeMaxPx: number;
-  targetXHeight: number;
-  proseLineHeightEm: number;
-  headingScales: readonly [number, number, number];
-} | null {
-  const { text_font_size_min_px: minPx, text_font_size_max_px: maxPx } = parsed;
-  const { target_x_height: targetX, prose_line_height_em: lineHeight } = parsed;
-  const headingScales = parseHeadingScales(parsed.heading_scales);
-  const scalars = [minPx, maxPx, targetX, lineHeight];
-  if (!scalars.every(isPositiveFinite) || !headingScales || (maxPx as number) < (minPx as number)) return null;
-  return {
-    textFontSizeMinPx: minPx as number,
-    textFontSizeMaxPx: maxPx as number,
-    targetXHeight: targetX as number,
-    proseLineHeightEm: lineHeight as number,
-    headingScales,
-  };
-}
-
-/** Validate and parse canonical style metadata JSON exported from Rust (`styleSchemaJson()`). */
+/** Decode canonical style metadata JSON exported from trusted Rust (`style_schema`). */
 export function parseStyleSchema(rawJson: string): StyleSchema | null {
-  const parsed = parseJsonRecord(rawJson);
-  if (!parsed || !Array.isArray(parsed.text_size_presets) || !Array.isArray(parsed.voices)) return null;
-  const scalars = parseSchemaScalars(parsed);
-  if (!scalars) return null;
-  const presets = parsed.text_size_presets.map(parseTextSizePreset).filter((p): p is TextSizePreset => p !== null);
-  const voices = parsed.voices.map(parseVoiceSpec).filter((v): v is VoiceSpec => v !== null);
-  if (presets.length === 0 || voices.length === 0) return null;
-  return { ...scalars, textSizePresets: presets, voices };
+  const w = decodeStyleSchemaWire(rawJson);
+  if (!w) return null;
+  return {
+    textFontSizeMinPx: w.text_font_size_min_px,
+    textFontSizeMaxPx: w.text_font_size_max_px,
+    targetXHeight: w.target_x_height,
+    proseLineHeightEm: w.prose_line_height_em,
+    headingScales: w.heading_scales,
+    textSizePresets: w.text_size_presets.map((p) => ({
+      id: p.id,
+      shortLabel: p.short_label,
+      copyId: p.copy_id,
+      fallbackLabel: p.fallback_label,
+      sizePx: p.size_px,
+    })),
+    voices: w.voices.map((v) => ({
+      id: v.id,
+      label: v.label,
+      xHeight: v.x_height,
+      capHeight: v.cap_height,
+      ascent: v.ascent,
+      descent: v.descent,
+      boldWeight: v.bold_weight,
+      headingTrackingEm: v.heading_tracking_em,
+    })),
+  };
 }
 
 /** Hydrate the runtime style schema from Rust WASM (`styleSchemaJson()`). */

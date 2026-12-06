@@ -289,7 +289,7 @@ function outlinerUtilityActions(): OutlinerAction[] {
 }
 
 function windowActions(): OutlinerAction[] {
-  if (ui.inContextWindow || ui.bare) return [];
+  if (ui.inContextWindow) return [];
   const pinned = ui.status?.pinned ?? true;
   const side = ui.status?.side ?? "right";
   const nextSide = side === "left" ? "right" : "left";

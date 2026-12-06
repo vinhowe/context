@@ -1,188 +1,110 @@
-import { ipcMain, type IpcMainInvokeEvent } from "electron";
+import { ipcMain } from "electron";
 import type { BrowserCommands, BrowserRequests } from "../../shared/browser-ipc.js";
+import { applyNavAction, savePageWithDialog, savePdfToDownloads } from "./actions.js";
 import type { BrowserManager } from "./manager.js";
 
-/** Typed IPC request handler enforcing the exact BrowserRequests contract at compile time. */
-function answerBrowser<K extends keyof BrowserRequests>(
-  channel: K,
-  fn: (
-    event: IpcMainInvokeEvent,
-    ...args: BrowserRequests[K]["args"]
-  ) => BrowserRequests[K]["result"] | Promise<BrowserRequests[K]["result"]>,
-): void {
-  ipcMain.handle(channel, (event, ...args: unknown[]) => fn(event, ...(args as BrowserRequests[K]["args"])));
+type BrowserHandler<K extends keyof BrowserRequests> = (
+  ...args: BrowserRequests[K]["args"]
+) =>
+  | (BrowserRequests[K]["result"] extends undefined ? void : BrowserRequests[K]["result"])
+  | Promise<BrowserRequests[K]["result"]>;
+
+type ExtReadyChannel =
+  | "browser:ext-load-unpacked"
+  | "browser:ext-reload"
+  | "browser:ext-remove"
+  | "browser:ext-toggle"
+  | "browser:ext-watch"
+  | "browser:ext-install-id"
+  | "browser:ext-start-sw"
+  | "browser:ext-inspect-sw"
+  | "browser:ext-open-options"
+  | "browser:ext-open-popup"
+  | "browser:ext-reveal-path";
+
+type CoreChannel = Exclude<keyof BrowserRequests, ExtReadyChannel>;
+
+function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHandler<K> } {
+  return {
+    "browser:state": () => (b.ensureHost(), b.snapshot()),
+    "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true)),
+    "browser:select-tab": (id) => {
+      if (typeof id === "number") b.pool.select(id);
+    },
+    "browser:close-tab": (id) => {
+      if (typeof id === "number") b.pool.close(id);
+    },
+    "browser:reopen-tab": () => b.reopenClosedTab(),
+    "browser:discard-tab": (id) => {
+      if (typeof id === "number") b.pool.discard(id);
+    },
+    "browser:toggle-mute": (id) => {
+      if (typeof id === "number") b.pool.toggleMute(id);
+    },
+    "browser:duplicate-tab": (id) => (typeof id === "number" ? b.duplicateTab(id) : null),
+    "browser:tab-menu": (id) => {
+      if (typeof id === "number") b.showTabMenu(id);
+    },
+    "browser:history-menu": (dir) => b.showHistoryMenu(dir),
+    "browser:selection-text": () => b.selectionText(),
+    "browser:step-tab": (delta) => b.pool.step(delta),
+    "browser:jump-tab": (index) => {
+      if (typeof index === "number") b.pool.jumpToIndex(index);
+    },
+    "browser:navigate": (input) => {
+      if (typeof input === "string") b.navigate(input);
+    },
+    "browser:nav": (action) => applyNavAction(b.pool.activeWebContents(), action),
+    "browser:zoom": (delta) => b.pool.setZoom(delta),
+    "browser:find": (text, forward, findNext) => b.findInPage(text, forward, findNext),
+    "browser:stop-find": () => b.stopFindInPage(),
+    "browser:print": () => b.pool.activeWebContents()?.print(),
+    "browser:save-page": () => savePageWithDialog(b.ensureHost(), b.pool.activeWebContents()),
+    "browser:save-pdf": () => savePdfToDownloads(b.pool.activeWebContents(), b.downloads),
+    "browser:copy-url": () => b.copyActiveUrl(),
+    "browser:devtools": () => b.pool.toggleDevTools(),
+    "browser:download-action": (id, action) => b.downloads.act(id, action),
+    "browser:clear-downloads": () => b.downloads.clearFinished(),
+    "browser:open-overlay": (kind, anchor) => {
+      b.ensureHost();
+      b.overlays.openAnchored(kind, anchor);
+    },
+    "browser:close-overlay": () => b.overlays.close(),
+    "browser:overlay-state": () => b.overlays.state(),
+    "browser:overlay-action": (action) => b.overlays.handleAction(action),
+    "browser:ext-clear-logs": (id) => b.extensions.clearLogs(id),
+  };
 }
 
-function obeyBrowser<K extends keyof BrowserCommands>(
-  channel: K,
-  fn: (event: Electron.IpcMainEvent, ...args: BrowserCommands[K]) => void,
-): void {
-  ipcMain.on(channel, (event, ...args: unknown[]) => fn(event, ...(args as BrowserCommands[K])));
-}
-
-function registerTabIpc(browser: BrowserManager): void {
-  answerBrowser("browser:state", () => {
-    browser.ensureHost();
-    return browser.snapshot();
-  });
-  answerBrowser("browser:new-tab", async (_e, url) => {
-    browser.ensureHost();
-    return browser.createTab(typeof url === "string" ? url : undefined, true);
-  });
-  answerBrowser("browser:select-tab", (_e, id) => {
-    if (typeof id === "number") browser.pool.select(id);
-    return undefined;
-  });
-  answerBrowser("browser:close-tab", (_e, id) => {
-    if (typeof id === "number") browser.pool.close(id);
-    return undefined;
-  });
-  answerBrowser("browser:reopen-tab", () => browser.reopenClosedTab());
-  answerBrowser("browser:discard-tab", (_e, id) => {
-    if (typeof id === "number") browser.pool.discard(id);
-    return undefined;
-  });
-  answerBrowser("browser:toggle-mute", (_e, id) => {
-    if (typeof id === "number") browser.pool.toggleMute(id);
-    return undefined;
-  });
-  answerBrowser("browser:duplicate-tab", (_e, id) => (typeof id === "number" ? browser.duplicateTab(id) : null));
-  answerBrowser("browser:tab-menu", (_e, id) => {
-    if (typeof id === "number") browser.showTabMenu(id);
-    return undefined;
-  });
-  answerBrowser("browser:step-tab", (_e, delta) => {
-    browser.stepTab(delta);
-    return undefined;
-  });
-  answerBrowser("browser:jump-tab", (_e, index) => {
-    if (typeof index === "number") browser.jumpTab(index);
-    return undefined;
-  });
-  answerBrowser("browser:navigate", (_e, input) => {
-    if (typeof input === "string") browser.navigate(input);
-    return undefined;
-  });
-  answerBrowser("browser:nav", (_e, action) => {
-    browser.navAction(action);
-    return undefined;
-  });
-  answerBrowser("browser:zoom", (_e, delta) => {
-    browser.setZoom(delta);
-    return undefined;
-  });
-  obeyBrowser("browser:layout", (_e, layout) => {
-    browser.ensureHost();
-    browser.pool.setLayout(layout);
-  });
-}
-
-function registerPageUtilityIpc(browser: BrowserManager): void {
-  answerBrowser("browser:history-menu", (_e, direction) => {
-    browser.showHistoryMenu(direction);
-    return undefined;
-  });
-  answerBrowser("browser:selection-text", () => browser.selectionText());
-  answerBrowser("browser:find", (_e, text, forward, findNext) => {
-    browser.findInPage(text, forward, findNext);
-    return undefined;
-  });
-  answerBrowser("browser:stop-find", () => {
-    browser.stopFindInPage();
-    return undefined;
-  });
-  answerBrowser("browser:print", () => {
-    browser.printActive();
-    return undefined;
-  });
-  answerBrowser("browser:save-page", () => browser.saveActivePage());
-  answerBrowser("browser:save-pdf", () => browser.saveActivePdf());
-  answerBrowser("browser:copy-url", () => browser.copyActiveUrl());
-  answerBrowser("browser:devtools", () => {
-    browser.toggleDevTools();
-    return undefined;
-  });
-  answerBrowser("browser:download-action", (_e, id, action) => {
-    browser.downloads.act(id, action);
-    return undefined;
-  });
-  answerBrowser("browser:clear-downloads", () => {
-    browser.downloads.clearFinished();
-    return undefined;
-  });
-}
-
-function registerOverlayIpc(browser: BrowserManager): void {
-  answerBrowser("browser:open-overlay", (_e, kind, anchor) => {
-    browser.ensureHost();
-    browser.overlays.openAnchored(kind, anchor);
-    return undefined;
-  });
-  answerBrowser("browser:close-overlay", () => {
-    browser.overlays.close();
-    return undefined;
-  });
-  answerBrowser("browser:overlay-state", () => browser.overlays.state());
-  answerBrowser("browser:overlay-action", (_e, action) => {
-    browser.overlays.handleAction(action);
-    return undefined;
-  });
-}
-
-function registerExtensionIpc(browser: BrowserManager): void {
-  answerBrowser("browser:ext-load-unpacked", async () => {
-    await browser.ensureReady();
-    return browser.extensions.loadUnpacked(browser.ensureHost());
-  });
-  answerBrowser("browser:ext-reload", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.reloadExtension(id);
-  });
-  answerBrowser("browser:ext-remove", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.removeExtension(id);
-  });
-  answerBrowser("browser:ext-toggle", async (_e, id, enabled) => {
-    await browser.ensureReady();
-    return browser.extensions.toggleExtension(id, enabled);
-  });
-  answerBrowser("browser:ext-watch", async (_e, id, watching) => {
-    await browser.ensureReady();
-    return browser.extensions.watchExtension(id, watching);
-  });
-  answerBrowser("browser:ext-install-id", async (_e, input) => {
-    await browser.ensureReady();
-    return browser.extensions.installByIdOrUrl(input);
-  });
-  answerBrowser("browser:ext-start-sw", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.startServiceWorker(id);
-  });
-  answerBrowser("browser:ext-inspect-sw", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.inspectServiceWorker(id);
-  });
-  answerBrowser("browser:ext-open-options", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.openOptions(id);
-  });
-  answerBrowser("browser:ext-open-popup", async (_e, id, devtools) => {
-    await browser.ensureReady();
-    return browser.extensions.openPopupWindow(id, devtools === true);
-  });
-  answerBrowser("browser:ext-reveal-path", async (_e, id) => {
-    await browser.ensureReady();
-    return browser.extensions.revealPath(id);
-  });
-  answerBrowser("browser:ext-clear-logs", (_e, id) => {
-    browser.extensions.clearLogs(id);
-    return undefined;
-  });
+function buildExtHandlers(b: BrowserManager): { [K in ExtReadyChannel]: BrowserHandler<K> } {
+  const ext = b.extensions;
+  return {
+    "browser:ext-load-unpacked": () => ext.loadUnpacked(b.ensureHost()),
+    "browser:ext-reload": (id) => ext.reloadExtension(id),
+    "browser:ext-remove": (id) => ext.removeExtension(id),
+    "browser:ext-toggle": (id, enabled) => ext.toggleExtension(id, enabled),
+    "browser:ext-watch": (id, watching) => ext.watchExtension(id, watching),
+    "browser:ext-install-id": (input) => ext.installByIdOrUrl(input),
+    "browser:ext-start-sw": (id) => ext.startServiceWorker(id),
+    "browser:ext-inspect-sw": (id) => ext.inspectServiceWorker(id),
+    "browser:ext-open-options": (id) => ext.openOptions(id),
+    "browser:ext-open-popup": (id, devtools) => ext.openPopupWindow(id, devtools === true),
+    "browser:ext-reveal-path": (id) => ext.revealPath(id),
+  };
 }
 
 export function registerBrowserIpc(browser: BrowserManager): void {
-  registerTabIpc(browser);
-  registerPageUtilityIpc(browser);
-  registerOverlayIpc(browser);
-  registerExtensionIpc(browser);
+  for (const [ch, fn] of Object.entries(buildCoreHandlers(browser))) {
+    ipcMain.handle(ch, (_e, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args));
+  }
+  for (const [ch, fn] of Object.entries(buildExtHandlers(browser))) {
+    ipcMain.handle(ch, async (_e, ...args: unknown[]) => {
+      await browser.ensureReady();
+      return (fn as (...a: unknown[]) => unknown)(...args);
+    });
+  }
+  ipcMain.on("browser:layout", (_e, layout: BrowserCommands["browser:layout"][0]) => {
+    browser.ensureHost();
+    browser.pool.setLayout(layout);
+  });
 }

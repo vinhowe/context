@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./pagemeta": "./src/pagemeta.ts",
+    "./pagefetch": "./src/pagefetch.ts"
   },
   "scripts": {
     "start": "node src/index.ts",

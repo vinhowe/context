@@ -40,9 +40,33 @@ pub(crate) fn prefix_for_kind(kind: &NodeKind) -> &'static str {
     }
 }
 
+/// Insert `root_id`'s unlocked descendants into `out` when `root_id` is a `Group`
+/// (or a `Section` if `include_sections` is true).
+pub(crate) fn expand_unlocked_descendants(
+    doc: &BoardDoc,
+    root_id: &NodeId,
+    include_sections: bool,
+    out: &mut BTreeSet<NodeId>,
+) {
+    let Some(node) = doc.nodes.get(root_id) else {
+        return;
+    };
+    let expand = matches!(node.kind, NodeKind::Group)
+        || (include_sections && matches!(node.kind, NodeKind::Section { .. }));
+    if !expand {
+        return;
+    }
+    for did in descendants_of(doc, root_id) {
+        if doc.nodes.get(&did).is_some_and(|n| !n.is_locked()) {
+            out.insert(did);
+        }
+    }
+}
+
 pub(crate) fn collect_selected_subtree(
     doc: &BoardDoc,
     selection: &BTreeSet<NodeId>,
+    include_sections: bool,
 ) -> BTreeMap<NodeId, Node> {
     let mut ids = BTreeSet::new();
     for id in selection {
@@ -53,21 +77,11 @@ pub(crate) fn collect_selected_subtree(
             continue;
         }
         ids.insert(id.clone());
-        if matches!(node.kind, NodeKind::Group | NodeKind::Section { .. }) {
-            for did in descendants_of(doc, id) {
-                if doc.nodes.get(&did).is_some_and(|n| !n.is_locked()) {
-                    ids.insert(did);
-                }
-            }
-        }
+        expand_unlocked_descendants(doc, id, include_sections, &mut ids);
     }
-    let mut map = BTreeMap::new();
-    for id in ids {
-        if let Some(node) = doc.nodes.get(&id) {
-            map.insert(id, node.clone());
-        }
-    }
-    map
+    ids.into_iter()
+        .filter_map(|id| doc.nodes.get(&id).cloned().map(|n| (id, n)))
+        .collect()
 }
 
 pub(crate) fn detach_external_connector_endpoints(
@@ -99,7 +113,7 @@ pub(crate) fn detach_external_connector_endpoints(
     }
 }
 
-pub(crate) fn remap_endpoint(ep: &mut ConnectorEndpoint, remap: &BTreeMap<NodeId, NodeId>) {
+fn remap_endpoint(ep: &mut ConnectorEndpoint, remap: &BTreeMap<NodeId, NodeId>) {
     if let ConnectorEndpoint::Bound { node_id, .. } = ep
         && let Some(cloned_target) = remap.get(node_id)
     {
@@ -122,9 +136,114 @@ pub(crate) fn apply_text_copies(engine: &mut CanvasEngine, copies: Vec<(String, 
     }
 }
 
+pub(crate) enum CloneParent {
+    PreserveExternal,
+    ReparentRoots(Option<NodeId>),
+}
+
+pub(crate) struct CloneSubtreeOpts<'a> {
+    pub delta: Vec2,
+    pub detach_external: bool,
+    pub remap_card_text_key: bool,
+    pub parent: CloneParent,
+    pub text_snapshots: Option<&'a BTreeMap<NodeId, String>>,
+}
+
+pub(crate) struct ClonedSubtree {
+    pub nodes: Vec<Node>,
+    pub id_remap: BTreeMap<NodeId, NodeId>,
+    pub text_copies: Vec<(String, String)>,
+    pub root_ids: BTreeSet<NodeId>,
+}
+
+pub(crate) fn clone_node_subtree<'a>(
+    engine: &mut CanvasEngine,
+    sources: impl IntoIterator<Item = &'a Node, IntoIter: Clone>,
+    source_roots: &BTreeSet<NodeId>,
+    opts: &CloneSubtreeOpts<'_>,
+) -> ClonedSubtree {
+    let iter = sources.into_iter();
+    let id_remap: BTreeMap<NodeId, NodeId> = iter
+        .clone()
+        .map(|o| (o.id.clone(), engine.alloc_node_id(prefix_for_kind(&o.kind))))
+        .collect();
+    let covered_ids: BTreeSet<NodeId> = if opts.detach_external {
+        id_remap.keys().cloned().collect()
+    } else {
+        BTreeSet::new()
+    };
+
+    let mut nodes = Vec::with_capacity(id_remap.len());
+    let mut text_copies = Vec::new();
+    for orig in iter {
+        let Some(new_id) = id_remap.get(&orig.id).cloned() else {
+            continue;
+        };
+        let mut copy = orig.clone();
+        copy.id = new_id.clone();
+        copy.z_order = engine.alloc_foreground_z_order();
+        copy.parent = match &opts.parent {
+            CloneParent::PreserveExternal => orig
+                .parent
+                .as_ref()
+                .map(|p| id_remap.get(p).cloned().unwrap_or_else(|| p.clone())),
+            CloneParent::ReparentRoots(paste_parent) => orig
+                .parent
+                .as_ref()
+                .and_then(|p| id_remap.get(p).cloned())
+                .or_else(|| {
+                    (source_roots.contains(&orig.id)
+                        && !matches!(copy.kind, NodeKind::Section { .. }))
+                    .then(|| paste_parent.clone())
+                    .flatten()
+                }),
+        };
+        if opts.detach_external {
+            detach_external_connector_endpoints(
+                &engine.sync.view_doc,
+                &engine.sync.text,
+                &mut copy,
+                &covered_ids,
+            );
+        }
+        if opts.delta != Vec2::ZERO {
+            translate_node(&mut copy, opts.delta);
+        }
+        match &mut copy.kind {
+            NodeKind::Card { text_key, .. } => {
+                let body = match opts.text_snapshots {
+                    Some(snaps) => snaps.get(&orig.id).cloned().unwrap_or_default(),
+                    None => engine.sync.text.get_text(text_key),
+                };
+                if opts.remap_card_text_key {
+                    text_key.clone_from(&new_id.0);
+                }
+                text_copies.push((new_id.0.clone(), body));
+            }
+            NodeKind::Connector { start, end, .. } => {
+                remap_endpoint(start, &id_remap);
+                remap_endpoint(end, &id_remap);
+            }
+            _ => {}
+        }
+        nodes.push(copy);
+    }
+
+    let root_ids = source_roots
+        .iter()
+        .filter_map(|id| id_remap.get(id).cloned())
+        .collect();
+    ClonedSubtree {
+        nodes,
+        id_remap,
+        text_copies,
+        root_ids,
+    }
+}
+
 /// Copy current selection (including internal group hierarchy, internal bound connectors, and Card text).
 pub fn copy_selection(engine: &mut CanvasEngine) -> ActionEffect {
-    let orig_map = collect_selected_subtree(&engine.sync.view_doc, &engine.selection);
+    let orig_map = collect_selected_subtree(&engine.sync.view_doc, &engine.selection, true);
     if orig_map.is_empty() {
         return ActionEffect::Ignored;
     }
@@ -188,81 +307,35 @@ pub fn paste_clipboard(engine: &mut CanvasEngine) -> ActionEffect {
     };
     payload.paste_count = payload.paste_count.saturating_add(1);
     let step = f64::from(payload.paste_count) * 24.0;
-    let delta = Vec2::new(step, step);
-
-    let mut id_remap: BTreeMap<NodeId, NodeId> = BTreeMap::new();
-    for orig in &payload.nodes {
-        id_remap.insert(
-            orig.id.clone(),
-            engine.alloc_node_id(prefix_for_kind(&orig.kind)),
-        );
-    }
-
     let paste_parent = engine
         .entered_group
         .as_ref()
         .filter(|gid| engine.sync.view_doc.nodes.contains_key(*gid))
         .cloned();
-
-    let mut new_nodes = Vec::with_capacity(payload.nodes.len());
-    let mut text_copies = Vec::new();
-    for orig in &payload.nodes {
-        let Some(new_id) = id_remap.get(&orig.id).cloned() else {
-            continue;
-        };
-        let mut copy = orig.clone();
-        copy.id = new_id.clone();
-        copy.z_order = engine.alloc_foreground_z_order();
-        copy.parent = orig
-            .parent
-            .as_ref()
-            .and_then(|p| id_remap.get(p).cloned())
-            .or_else(|| {
-                if payload.root_ids.contains(&orig.id)
-                    && !matches!(copy.kind, NodeKind::Section { .. })
-                {
-                    paste_parent.clone()
-                } else {
-                    None
-                }
-            });
-        translate_node(&mut copy, delta);
-        match &mut copy.kind {
-            NodeKind::Card { text_key, .. } => {
-                text_key.clone_from(&new_id.0);
-                let body = payload
-                    .text_snapshots
-                    .get(&orig.id)
-                    .cloned()
-                    .unwrap_or_default();
-                text_copies.push((new_id.0.clone(), body));
-            }
-            NodeKind::Connector { start, end, .. } => {
-                remap_endpoint(start, &id_remap);
-                remap_endpoint(end, &id_remap);
-            }
-            _ => {}
-        }
-        new_nodes.push(copy);
-    }
-
-    let new_selection: BTreeSet<NodeId> = payload
-        .root_ids
-        .iter()
-        .filter_map(|id| id_remap.get(id).cloned())
-        .collect();
+    let cloned = clone_node_subtree(
+        engine,
+        &payload.nodes,
+        &payload.root_ids,
+        &CloneSubtreeOpts {
+            delta: Vec2::new(step, step),
+            detach_external: false,
+            remap_card_text_key: true,
+            parent: CloneParent::ReparentRoots(paste_parent),
+            text_snapshots: Some(&payload.text_snapshots),
+        },
+    );
     engine.clipboard = Some(payload);
 
     if engine
         .dispatch(&Command::ReplaceNodes {
             remove: Vec::new(),
-            insert: new_nodes,
+            insert: cloned.nodes,
             agent_turn: None,
         })
         .is_ok()
     {
-        apply_text_copies(engine, text_copies);
-        engine.selection = new_selection;
+        apply_text_copies(engine, cloned.text_copies);
+        engine.selection = cloned.root_ids;
         ActionEffect::Handled
     } else {
         ActionEffect::Ignored
@@ -271,7 +344,7 @@ pub fn paste_clipboard(engine: &mut CanvasEngine) -> ActionEffect {
 
 /// Duplicate all selected nodes with smart step-and-repeat memory (`⌘/Ctrl+D`).
 pub fn duplicate_selection(engine: &mut CanvasEngine) {
-    let orig_map = collect_selected_subtree(&engine.sync.view_doc, &engine.selection);
+    let orig_map = collect_selected_subtree(&engine.sync.view_doc, &engine.selection, true);
     if orig_map.is_empty() {
         return;
     }
@@ -281,72 +354,31 @@ pub fn duplicate_selection(engine: &mut CanvasEngine) {
         }
         _ => (DEFAULT_DUP_OFFSET, false),
     };
-
-    let covered_ids: BTreeSet<NodeId> = orig_map.keys().cloned().collect();
-    let mut id_remap: BTreeMap<NodeId, NodeId> = BTreeMap::new();
-    for (old_id, orig) in &orig_map {
-        id_remap.insert(
-            old_id.clone(),
-            engine.alloc_node_id(prefix_for_kind(&orig.kind)),
-        );
-    }
-
-    let mut new_nodes = Vec::with_capacity(orig_map.len());
-    let mut text_copies: Vec<(String, String)> = Vec::new();
-    for (old_id, orig) in &orig_map {
-        let Some(new_id) = id_remap.get(old_id).cloned() else {
-            continue;
-        };
-        let mut copy = orig.clone();
-        copy.id = new_id.clone();
-        copy.z_order = engine.alloc_foreground_z_order();
-        copy.parent = orig
-            .parent
-            .as_ref()
-            .and_then(|p| id_remap.get(p).cloned().or_else(|| Some(p.clone())));
-        detach_external_connector_endpoints(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            &mut copy,
-            &covered_ids,
-        );
-        translate_node(&mut copy, delta);
-        match &mut copy.kind {
-            NodeKind::Card { text_key, .. } => {
-                let text = engine.sync.text.get_text(text_key);
-                text_key.clone_from(&new_id.0);
-                text_copies.push((new_id.0.clone(), text));
-            }
-            NodeKind::Connector { start, end, .. } => {
-                remap_endpoint(start, &id_remap);
-                remap_endpoint(end, &id_remap);
-            }
-            _ => {}
-        }
-        new_nodes.push(copy);
-    }
-
-    let new_selection: BTreeSet<NodeId> = engine
-        .selection
-        .iter()
-        .filter_map(|id| id_remap.get(id).cloned())
-        .collect();
+    let selection = engine.selection.clone();
+    let cloned = clone_node_subtree(
+        engine,
+        orig_map.values(),
+        &selection,
+        &CloneSubtreeOpts {
+            delta,
+            detach_external: true,
+            remap_card_text_key: true,
+            parent: CloneParent::PreserveExternal,
+            text_snapshots: None,
+        },
+    );
 
     if engine
         .dispatch(&Command::ReplaceNodes {
             remove: Vec::new(),
-            insert: new_nodes,
+            insert: cloned.nodes,
             agent_turn: None,
         })
         .is_ok()
     {
-        apply_text_copies(engine, text_copies);
-        engine.selection.clone_from(&new_selection);
-        engine.smart_dup = Some(SmartDuplicateState {
-            last_duplicated_ids: new_selection,
-            offset: delta,
-            has_custom_step: had_custom,
-        });
+        apply_text_copies(engine, cloned.text_copies);
+        engine.selection.clone_from(&cloned.root_ids);
+        set_smart_duplicate(engine, cloned.root_ids, delta, had_custom);
     }
 }
 

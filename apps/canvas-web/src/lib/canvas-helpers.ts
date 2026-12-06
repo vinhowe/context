@@ -13,6 +13,7 @@ import { formatCanvasCursor, isCoarsePrimaryPointer, observePrimaryInputCoarse }
 import { type CanvasSyncHandle, CanvasSyncTransport } from "#lib/sync";
 import {
   type CanvasBridge,
+  canvasCallVoid,
   createCanvasBridge,
   DEFAULT_TOOL_PREFS,
   type PeerCursor,
@@ -229,7 +230,7 @@ export function createBrowserBoardDeps(
     createRenderer: (el) => createWebGpuRenderer(el, mediaOptions),
     createBridge: async (boardId) => {
       const bridge = await createCanvasBridge(boardId, onFontsUpdated ? { onFontsUpdated } : undefined);
-      bridge.canvas.setPrimaryInputCoarse(isCoarsePrimaryPointer());
+      canvasCallVoid(bridge.canvas, "set_primary_input_coarse", { coarse: isCoarsePrimaryPointer() });
       return bridge;
     },
     loadPrefs: loadUserPrefsJson,
@@ -246,7 +247,8 @@ export function createBrowserBoardDeps(
 /** Observe primary pointer modality changes (mouse/trackpad vs touch) and forward to the active bridge. */
 export function watchPrimaryPointerModality(getBridge: () => CanvasBridge | null, onChange: () => void): () => void {
   return observePrimaryInputCoarse((coarse) => {
-    getBridge()?.canvas.setPrimaryInputCoarse(coarse);
+    const b = getBridge();
+    if (b) canvasCallVoid(b.canvas, "set_primary_input_coarse", { coarse });
     onChange();
   });
 }

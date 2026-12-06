@@ -1,22 +1,31 @@
 import type { PassTimestampWrites } from "./gpu-pass-profiler.ts";
 import { DRAW_OP_FLOATS, DRAW_OP_INK, type FrameView } from "./types.ts";
-import type {
-  GpuBufferLike,
-  GpuCommandEncoderLike,
-  GpuDeviceLike,
-  GpuPassLike,
-  GpuPipelineLike,
-  GpuTextureLike,
+import {
+  type GpuBufferLike,
+  type GpuCommandEncoderLike,
+  type GpuDeviceLike,
+  type GpuPassLike,
+  type GpuPipelineLike,
+  type GpuTextureLike,
+  TEX_USAGE_COPY_DST,
+  TEX_USAGE_COPY_SRC,
+  TEX_USAGE_RENDER_TARGET,
+  TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_MAP_READ,
+  USAGE_STORAGE,
+  USAGE_UNIFORM,
 } from "./webgpu-types.ts";
 
-export const USAGE_MAP_READ = 0x0001;
-export const USAGE_UNIFORM = 0x0040;
-const USAGE_STORAGE = 0x0080;
-export const USAGE_COPY_DST = 0x0008;
-export const TEX_USAGE_COPY_SRC = 0x0001;
-export const TEX_USAGE_COPY_DST = 0x0002;
-export const TEX_USAGE_SAMPLED = 0x0004;
-export const TEX_USAGE_RENDER_TARGET = 0x0010;
+export {
+  TEX_USAGE_COPY_DST,
+  TEX_USAGE_COPY_SRC,
+  TEX_USAGE_RENDER_TARGET,
+  TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_MAP_READ,
+  USAGE_UNIFORM,
+};
 
 const STRAIGHT_BLEND = {
   color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
@@ -30,19 +39,35 @@ const PREMULT_BLEND = {
 
 type BlendKind = "none" | "straight" | "premult";
 
-export function createPipeline(device: GpuDeviceLike, code: string, format: string, blend: BlendKind): GpuPipelineLike {
+export type ShaderSource = string | { readonly code: string; readonly vs: string; readonly fs: string };
+
+export function createPipeline(
+  device: GpuDeviceLike,
+  shader: ShaderSource,
+  format: string,
+  blend: BlendKind,
+): GpuPipelineLike {
+  const code = typeof shader === "string" ? shader : shader.code;
+  const vs = typeof shader === "string" ? "vs_main" : shader.vs;
+  const fs = typeof shader === "string" ? "fs_main" : shader.fs;
   const module = device.createShaderModule({ code });
   const blendState = blend === "straight" ? STRAIGHT_BLEND : blend === "premult" ? PREMULT_BLEND : undefined;
   return device.createRenderPipeline({
     layout: "auto",
-    vertex: { module, entryPoint: "vs_main" },
+    vertex: { module, entryPoint: vs },
     fragment: {
       module,
-      entryPoint: "fs_main",
+      entryPoint: fs,
       targets: [{ format, ...(blendState ? { blend: blendState } : {}) }],
     },
     primitive: { topology: "triangle-list" },
   });
+}
+
+export interface ExtraUniformBinding {
+  readonly binding: number;
+  readonly buffer: GpuBufferLike;
+  readonly owned?: boolean;
 }
 
 export class DynamicStorageBuffer {
@@ -51,11 +76,19 @@ export class DynamicStorageBuffer {
   private readonly device: GpuDeviceLike;
   private pipeline: GpuPipelineLike;
   private readonly uniformBuf: GpuBufferLike;
+  private readonly extraBindings: readonly ExtraUniformBinding[];
 
-  constructor(device: GpuDeviceLike, pipeline: GpuPipelineLike, uniformBuf: GpuBufferLike, initialBytes = 4096) {
+  constructor(
+    device: GpuDeviceLike,
+    pipeline: GpuPipelineLike,
+    uniformBuf: GpuBufferLike,
+    opts?: number | { readonly initialBytes?: number; readonly extraBindings?: readonly ExtraUniformBinding[] },
+  ) {
     this.device = device;
     this.pipeline = pipeline;
     this.uniformBuf = uniformBuf;
+    const initialBytes = typeof opts === "number" ? opts : (opts?.initialBytes ?? 4096);
+    this.extraBindings = typeof opts === "number" ? [] : (opts?.extraBindings ?? []);
     this.buffer = this.alloc(initialBytes);
     this.bindGroup = this.makeBindGroup();
   }
@@ -79,6 +112,9 @@ export class DynamicStorageBuffer {
 
   destroy(): void {
     this.buffer.destroy();
+    for (const extra of this.extraBindings) {
+      if (extra.owned) extra.buffer.destroy();
+    }
   }
 
   private alloc(size: number): GpuBufferLike {
@@ -91,6 +127,7 @@ export class DynamicStorageBuffer {
       entries: [
         { binding: 0, resource: { buffer: this.uniformBuf } },
         { binding: 1, resource: { buffer: this.buffer } },
+        ...this.extraBindings.map((extra) => ({ binding: extra.binding, resource: { buffer: extra.buffer } })),
       ],
     });
   }
@@ -240,13 +277,23 @@ export class InkCompositePass {
       usage: USAGE_STORAGE | USAGE_COPY_DST,
     });
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
-    this.compositePipeline = createPipeline(device, compositeWgsl, format, "premult");
+    this.compositePipeline = createPipeline(
+      device,
+      { code: compositeWgsl, vs: "composite_vs", fs: "composite_fs" },
+      format,
+      "premult",
+    );
   }
 
   setTargetFormat(format: string): void {
     if (this.format === format) return;
     this.format = format;
-    this.compositePipeline = createPipeline(this.device, this.compositeWgsl, format, "premult");
+    this.compositePipeline = createPipeline(
+      this.device,
+      { code: this.compositeWgsl, vs: "composite_vs", fs: "composite_fs" },
+      format,
+      "premult",
+    );
     this.scratchTexture?.destroy();
     this.scratchTexture = null;
     this.scratchView = null;

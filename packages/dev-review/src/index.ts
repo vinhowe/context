@@ -16,8 +16,11 @@ export { default as DevOverlay } from "./DevOverlay.svelte";
 export { default as ShotPreview } from "./ShotPreview.svelte";
 export { renderAnnotatedShot, type NormBox, type ShotMode } from "./shot-annotate.ts";
 export {
+  base64ToBytes,
+  bytesToBase64,
   createHttpReviewTransport,
   parseReviewBuildSummary,
+  readImageFile,
   readPastedImage,
   type FeedbackIntent,
   type FeedbackPin,

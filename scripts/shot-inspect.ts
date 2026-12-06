@@ -1,11 +1,6 @@
-import { inflateSync } from "node:zlib";
+import { decodePngRgba, type DecodedPng } from "./lib/png-diff.ts";
 
-export interface DecodedPng {
-  readonly width: number;
-  readonly height: number;
-  readonly channels: 3 | 4;
-  readonly data: Uint8Array;
-}
+export { decodePngRgba as decodePng, type DecodedPng };
 
 export interface ChromeTarget {
   readonly label: string;
@@ -31,92 +26,11 @@ export interface PillInkReport {
   readonly warnings: readonly string[];
 }
 
-const PNG_SIG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-
-function paethPredictor(a: number, b: number, c: number): number {
-  const p = a + b - c;
-  const pa = Math.abs(p - a);
-  const pb = Math.abs(p - b);
-  const pc = Math.abs(p - c);
-  if (pa <= pb && pa <= pc) return a;
-  return pb <= pc ? b : c;
-}
-
-type FilterFn = (raw: number, a: number, b: number, c: number) => number;
-
-const PNG_FILTERS: readonly FilterFn[] = [
-  (raw) => raw,
-  (raw, a) => (raw + a) & 0xff,
-  (raw, _a, b) => (raw + b) & 0xff,
-  (raw, a, b) => (raw + ((a + b) >> 1)) & 0xff,
-  (raw, a, b, c) => (raw + paethPredictor(a, b, c)) & 0xff,
-];
-
-function byteOrZero(arr: Uint8Array, idx: number): number {
-  return idx >= 0 ? (arr[idx] ?? 0) : 0;
-}
-
-function unfilterRow(raw: Uint8Array, out: Uint8Array, row: { y: number; stride: number; bpp: 3 | 4 }): void {
-  const srcRow = row.y * (row.stride + 1);
-  const dstRow = row.y * row.stride;
-  const fn = PNG_FILTERS[raw[srcRow] ?? 0];
-  if (!fn) throw new Error(`Unsupported PNG scanline filter: ${String(raw[srcRow])}`);
-  for (let i = 0; i < row.stride; i++) {
-    const a = i >= row.bpp ? byteOrZero(out, dstRow + i - row.bpp) : 0;
-    const b = byteOrZero(out, dstRow - row.stride + i);
-    const c = i >= row.bpp ? byteOrZero(out, dstRow - row.stride + i - row.bpp) : 0;
-    out[dstRow + i] = fn(byteOrZero(raw, srcRow + 1 + i), a, b, c);
-  }
-}
-
-function unfilterScanlines(raw: Uint8Array, width: number, height: number, bpp: 3 | 4): Uint8Array {
-  const stride = width * bpp;
-  const out = new Uint8Array(stride * height);
-  for (let y = 0; y < height; y++) unfilterRow(raw, out, { y, stride, bpp });
-  return out;
-}
-
-function parseIhdr(buf: Uint8Array, view: DataView, start: number): { width: number; height: number; channels: 3 | 4 } {
-  const width = view.getUint32(start);
-  const height = view.getUint32(start + 4);
-  const bitDepth = buf[start + 8] ?? 0;
-  const colorType = buf[start + 9] ?? 0;
-  if (bitDepth !== 8 || (colorType !== 2 && colorType !== 6)) {
-    throw new Error(`Unsupported PNG format (depth=${String(bitDepth)}, color=${String(colorType)})`);
-  }
-  return { width, height, channels: colorType === 6 ? 4 : 3 };
-}
-
-function readChunkType(buf: Uint8Array, offset: number): string {
-  return String.fromCharCode(buf[offset] ?? 0, buf[offset + 1] ?? 0, buf[offset + 2] ?? 0, buf[offset + 3] ?? 0);
-}
-
-export function decodePng(buf: Uint8Array): DecodedPng {
-  if (buf.length < 8 || PNG_SIG.some((v, i) => buf[i] !== v)) {
-    throw new Error("Invalid PNG signature");
-  }
-  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  let hdr = { width: 0, height: 0, channels: 4 as 3 | 4 };
-  const idat: Uint8Array[] = [];
-  let offset = 8;
-  while (offset + 8 <= buf.length) {
-    const len = view.getUint32(offset);
-    const type = readChunkType(buf, offset + 4);
-    const dataStart = offset + 8;
-    if (type === "IHDR") hdr = parseIhdr(buf, view, dataStart);
-    else if (type === "IDAT") idat.push(buf.subarray(dataStart, dataStart + len));
-    else if (type === "IEND") break;
-    offset = dataStart + len + 4;
-  }
-  const raw = inflateSync(Buffer.concat(idat));
-  return { ...hdr, data: unfilterScanlines(raw, hdr.width, hdr.height, hdr.channels) };
-}
-
 function lumaAt(png: DecodedPng, x: number, y: number): number {
-  const idx = (y * png.width + x) * png.channels;
-  const r = png.data[idx] ?? 0;
-  const g = png.data[idx + 1] ?? 0;
-  const b = png.data[idx + 2] ?? 0;
+  const idx = (y * png.width + x) * 4;
+  const r = png.rgba[idx] ?? 0;
+  const g = png.rgba[idx + 1] ?? 0;
+  const b = png.rgba[idx + 2] ?? 0;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 

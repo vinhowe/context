@@ -3,11 +3,10 @@
  * code/URL exclusion scanning, `#` autocomplete query detection, fuzzy candidate ranking,
  * document replacement edits, popup positioning, and reference extraction.
  */
-import type { Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
 import { normalizeIssueId, type Issue, type IssueStatus } from "@context/issues/core";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
+import type { ActiveCursorQuery } from "./editorPopup.svelte";
 import type { TextEdit } from "./issueAttachments";
 import { issueStatusLabel } from "./issues-helpers";
 
@@ -25,11 +24,7 @@ interface TextRange {
   readonly to: number;
 }
 
-export interface ActiveIssueRefQuery {
-  readonly from: number;
-  readonly to: number;
-  readonly query: string;
-}
+export type ActiveIssueRefQuery = ActiveCursorQuery;
 
 export interface IssueRefSpan {
   readonly from: number;
@@ -42,13 +37,6 @@ export interface IssueRefMeta {
   readonly title: string;
   readonly status: IssueStatus;
   readonly app?: string | undefined;
-}
-
-export interface PopupAnchorCoords {
-  readonly left: number;
-  readonly top: number;
-  readonly bottom?: number | undefined;
-  readonly above: boolean;
 }
 
 function isClosingFence(line: string, match: RegExpExecArray, fenceChar: string, fenceLen: number): boolean {
@@ -246,40 +234,4 @@ export function issueRefReplacement(doc: string, query: ActiveIssueRefQuery, iss
   const hasSpace = doc.charAt(query.to) === " ";
   const insert = hasSpace ? token : `${token} `;
   return { from: query.from, to: query.to, insert, anchor: query.from + token.length + 1 };
-}
-
-/** Anchor coordinates for a CM6 popup inside `wrapEl`, flipping above when near viewport bottom. */
-export function popupAnchorCoords(
-  view: EditorView | undefined,
-  wrapEl: HTMLElement | undefined,
-  from: number,
-  size: { readonly width: number; readonly maxHeight: number } = { width: 320, maxHeight: 260 },
-): PopupAnchorCoords | null {
-  const coords = view?.coordsAtPos(from);
-  if (!coords || !wrapEl) return null;
-  const rect = wrapEl.getBoundingClientRect();
-  const left = Math.max(0, Math.min(Math.round(coords.left - rect.left), Math.max(0, rect.width - size.width)));
-  const spaceBelow = typeof window === "undefined" ? size.maxHeight : window.innerHeight - coords.bottom;
-  const above = spaceBelow < size.maxHeight && coords.top > spaceBelow;
-  if (above) {
-    return { left, top: 0, bottom: Math.max(0, Math.round(rect.bottom - coords.top) + 4), above: true };
-  }
-  return { left, top: Math.max(24, Math.round(coords.bottom - rect.top)), above: false };
-}
-
-/** CM6 update listener that reports the active `#` issue-reference query at the primary cursor. */
-export function createIssueRefQueryExtension(onQuery: (query: ActiveIssueRefQuery | null) => void): Extension {
-  return EditorView.updateListener.of((update) => {
-    if (!update.docChanged && !update.selectionSet && !update.focusChanged) return;
-    if (!update.view.hasFocus) {
-      onQuery(null);
-      return;
-    }
-    const sel = update.state.selection.main;
-    if (!sel.empty) {
-      onQuery(null);
-      return;
-    }
-    onQuery(findActiveIssueRefQuery(update.state.doc.toString(), sel.head));
-  });
 }

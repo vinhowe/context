@@ -18,6 +18,7 @@ import {
   writeBoardIdToUrl,
 } from "./board-session-url.ts";
 import type { ResolvedBootSession } from "./guest.ts";
+import { canvasCallVoid } from "./wasm/client-delegates.ts";
 
 export {
   type BoardMetaState,
@@ -329,9 +330,9 @@ class BoardSessionController<
   }
 
   private applyBoardInit(nextBridge: TBridge, savedPrefs: string | null, readOnly: boolean): void {
-    if (savedPrefs) nextBridge.canvas.applyToolPrefsJson(savedPrefs);
-    nextBridge.canvas.setReadOnly(readOnly);
-    nextBridge.canvas.setToolMode(readOnly ? "hand" : this.hooks.getToolMode());
+    if (savedPrefs) canvasCallVoid(nextBridge.canvas, "apply_tool_prefs", { prefs_json: savedPrefs });
+    canvasCallVoid(nextBridge.canvas, "set_read_only", { read_only: readOnly });
+    canvasCallVoid(nextBridge.canvas, "set_tool_mode", { mode: readOnly ? "hand" : this.hooks.getToolMode() });
   }
 
   private async loadBoard(targetId: string, opts: SwitchBoardOptions): Promise<boolean> {

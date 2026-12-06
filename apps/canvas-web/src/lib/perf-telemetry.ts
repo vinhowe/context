@@ -1,4 +1,5 @@
 import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 export type PerfGesture = "pan_zoom" | "ink" | "drag" | "other";
 
@@ -76,17 +77,12 @@ export interface PerfGpuSummaryInput {
   gpuPassBreakdown?: string | null | undefined;
 }
 
-const HITCH_TOLERANCE_MS = 1.5;
 const MIN_ACTIVE_MS_FOR_BEACON = 500;
 const BEACON_COOLDOWN_MS = 30_000;
 const BEACON_IDLE_DELAY_MS = 1500;
 
 function round2(n: number): number {
   return Number(n.toFixed(2));
-}
-
-function round1(n: number): number {
-  return Number(n.toFixed(1));
 }
 
 export function percentile(sorted: readonly number[], p: number): number {
@@ -114,55 +110,27 @@ export function recentFpsFromSamples(samples: readonly number[]): number {
   return Math.min(240, Math.round(1000 / Math.max(sum / win, 1)));
 }
 
-/** Infer actual display refresh rate (120Hz / 90Hz / 60Hz) from the low tail of active frame gaps. */
+/** Infer actual display refresh rate (120Hz / 90Hz / 60Hz) via canonical Rust `canvas-client`. */
 export function inferDisplayRefresh(samples: readonly number[]): PerfDisplayBudget {
-  const valid = samples.filter((g) => g >= 3.0 && g <= 100.0).sort((a, b) => a - b);
-  if (valid.length < 4) return { refreshHz: 60, budgetMs: 16.67 };
-  const q15 = valid[Math.floor(valid.length * 0.15)] ?? 16.67;
-  if (q15 <= 10.2) return { refreshHz: 120, budgetMs: 8.33 };
-  if (q15 <= 13.0) return { refreshHz: 90, budgetMs: 11.11 };
-  return { refreshHz: 60, budgetMs: 16.67 };
+  const parsed = staticCall<{ refresh_hz: number; budget_ms: number }>("infer_display_refresh", {
+    samples_json: JSON.stringify(samples),
+  });
+  return { refreshHz: parsed.refresh_hz, budgetMs: parsed.budget_ms };
 }
 
-function hitchOverrun(gap: number, budgetMs: number): number {
-  return gap > budgetMs + HITCH_TOLERANCE_MS ? gap - budgetMs : 0;
-}
-
-/** Compute Apple-style hitch time ratio (`ms/s`) and Chromium-style worst 1-second sliding window. */
+/** Compute Apple-style hitch time ratio (`ms/s`) and worst 1-second sliding window via canonical Rust `canvas-client`. */
 export function computeHitchMetrics(samples: readonly number[], budgetMs: number): PerfHitchMetrics {
-  let activeMs = 0;
-  let totalOverrun = 0;
-  let hitchFrames = 0;
-  let winDur = 0;
-  let winOverrun = 0;
-  let worst1s = 0;
-  let left = 0;
-
-  for (let right = 0; right < samples.length; right++) {
-    const gap = samples[right] ?? 0;
-    if (gap <= 0) continue;
-    const overrun = hitchOverrun(gap, budgetMs);
-    activeMs += gap;
-    totalOverrun += overrun;
-    if (overrun > 0) hitchFrames++;
-
-    winDur += gap;
-    winOverrun += overrun;
-    while (winDur > 1000 && left < right) {
-      const lg = samples[left] ?? 0;
-      winDur -= lg;
-      winOverrun -= hitchOverrun(lg, budgetMs);
-      left++;
-    }
-    const rate = winOverrun / Math.max(winDur / 1000, 1.0);
-    if (rate > worst1s) worst1s = rate;
-  }
-
+  const parsed = staticCall<{
+    active_ms: number;
+    hitch_ms_per_sec: number;
+    worst_1s_hitch_ms_per_sec: number;
+    hitch_frames: number;
+  }>("compute_hitch_metrics", { samples_json: JSON.stringify(samples), budget_ms: budgetMs });
   return {
-    activeMs: round1(activeMs),
-    hitchMsPerSec: round2(activeMs > 0 ? totalOverrun / (activeMs / 1000) : 0),
-    worst1sHitchMsPerSec: round2(worst1s),
-    hitchFrames,
+    activeMs: parsed.active_ms,
+    hitchMsPerSec: parsed.hitch_ms_per_sec,
+    worst1sHitchMsPerSec: parsed.worst_1s_hitch_ms_per_sec,
+    hitchFrames: parsed.hitch_frames,
   };
 }
 

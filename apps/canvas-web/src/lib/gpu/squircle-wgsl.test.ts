@@ -1,12 +1,37 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import {
-  evalContinuousSquircleSdf,
-  SD_ROUND_BOX_WGSL,
-  SQUIRCLE_EXPONENT,
-  SQUIRCLE_LEAD_SCALE,
-} from "./squircle-wgsl.ts";
+import { SD_ROUND_BOX_WGSL } from "./generated-shader-chunks.ts";
+
+const SQUIRCLE_LEAD_SCALE = 1.5;
+const SQUIRCLE_EXPONENT = 2 ** 1.7; // 3.249009585424942
+
+function evalContinuousSquircleSdf(p: readonly [number, number], b: readonly [number, number], r: number): number {
+  const [px, py] = p;
+  const [bx, by] = b;
+  const m = Math.min(bx, by);
+  const rc = Math.min(r, m);
+  if (rc <= 0.001) {
+    const qx = Math.abs(px) - bx;
+    const qy = Math.abs(py) - by;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
+  }
+  const lead = Math.min(rc * SQUIRCLE_LEAD_SCALE, m);
+  const t = Math.max(0, Math.min(1, (lead / rc - 1) * 2));
+  const expP = 2 + (SQUIRCLE_EXPONENT - 2) * t;
+  const qx = Math.abs(px) - bx + lead;
+  const qy = Math.abs(py) - by + lead;
+  if (qx <= 0 || qy <= 0) {
+    return Math.max(qx, qy) - lead;
+  }
+  const u = qx / lead;
+  const v = qy / lead;
+  const s = (u ** expP + v ** expP) ** (1 / expP);
+  const du = (u / s) ** (expP - 1);
+  const dv = (v / s) ** (expP - 1);
+  const grad = Math.max(Math.hypot(du, dv), 0.001);
+  return ((s - 1) * lead) / grad;
+}
 
 void describe("continuous Apple-matched canvas squircle SDF", () => {
   void it("matches Apple .continuous diagonal inset (~0.288r) with C2 shoulder continuity", () => {
@@ -59,11 +84,11 @@ void describe("continuous Apple-matched canvas squircle SDF", () => {
 
   void it("keeps WebGPU WGSL, iPad Metal, and Rust dashed-frame constants in parity", () => {
     const metalShapes = readFileSync(
-      new URL("../../../../../apps/canvas-ipad/Sources/Shaders.metal", import.meta.url),
+      new URL("../../../../../apps/canvas-ipad/Sources/GeneratedShaders/GeneratedRectShader.metal", import.meta.url),
       "utf8",
     );
     const metalImages = readFileSync(
-      new URL("../../../../../apps/canvas-ipad/Sources/ImageShaders.metal", import.meta.url),
+      new URL("../../../../../apps/canvas-ipad/Sources/GeneratedShaders/GeneratedImageShader.metal", import.meta.url),
       "utf8",
     );
     const rustHeader = readFileSync(
@@ -71,8 +96,8 @@ void describe("continuous Apple-matched canvas squircle SDF", () => {
       "utf8",
     );
     assert.ok(SD_ROUND_BOX_WGSL.includes("3.2490096"));
-    assert.ok(metalShapes.includes("3.2490096f"), "iPad Shaders.metal must match WGSL squircle exponent");
-    assert.ok(metalImages.includes("3.2490096f"), "iPad ImageShaders.metal must match WGSL squircle exponent");
+    assert.ok(metalShapes.includes("3.2490096"), "iPad GeneratedRectShader.metal must match WGSL squircle exponent");
+    assert.ok(metalImages.includes("3.2490096"), "iPad GeneratedImageShader.metal must match WGSL squircle exponent");
     assert.ok(rustHeader.includes("3.249_009_6"), "Rust widget_header.rs dashed frame must match squircle exponent");
   });
 });

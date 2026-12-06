@@ -1,3 +1,4 @@
+import { readStorageJson, writeStorageJson } from "@context/ui/storage";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { ISSUE_TABS, type IssueTab } from "./issues.svelte";
 import {
@@ -98,23 +99,13 @@ function parseSavedRoute(parsed: Record<string, unknown>): Route | null {
 }
 
 function loadSavedRoute(): Route | null {
-  try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    return typeof parsed === "object" && parsed !== null ? parseSavedRoute(parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  const parsed = readStorageJson(STORAGE_KEY);
+  return typeof parsed === "object" && parsed !== null ? parseSavedRoute(parsed as Record<string, unknown>) : null;
 }
 
-function saveRoute(next: Route): void {
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage quota / disabled storage.
-  }
-}
+const saveRoute = (next: Route): void => {
+  writeStorageJson(STORAGE_KEY, next);
+};
 
 function hashForRoute(next: Route): string {
   switch (next.view) {
@@ -223,18 +214,10 @@ export const route = {
     applyRoute({ view: "canvas" }, "push");
   },
   openBrowser() {
-    current = { view: "browser" };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = "browser";
-    }
+    applyRoute({ view: "browser" }, "push");
   },
   openExtensions() {
-    current = { view: "extensions" };
-    saveRoute(current);
-    if (hashRouting && typeof window !== "undefined") {
-      window.location.hash = "extensions";
-    }
+    applyRoute({ view: "extensions" }, "push");
   },
   openNew() {
     applyRoute({ view: "new" }, "push");

@@ -79,6 +79,15 @@ fn env_non_empty(key: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+pub(crate) fn encode_hex_lower(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
 fn load_config() -> Result<ServerConfig, String> {
     let env = match std::env::var("CANVAS_ENV").as_deref() {
         Ok("prod") => AppEnv::Prod,
@@ -116,11 +125,11 @@ fn load_config() -> Result<ServerConfig, String> {
     let agent_token = env_non_empty("CANVAS_AGENT_TOKEN");
     let share = ShareConfig {
         share_origin: env_non_empty("CANVAS_SHARE_ORIGIN").unwrap_or_default(),
-        active_kid: env_non_empty("CANVAS_SHARE_KID").unwrap_or_else(|| "k1".to_owned()),
-        signing_key_b64: env_non_empty("CANVAS_SHARE_SIGNING_KEY"),
         kv_account_id: env_non_empty("CANVAS_CF_ACCOUNT_ID"),
         kv_namespace_id: env_non_empty("CANVAS_CF_KV_NAMESPACE_ID"),
         kv_api_token: env_non_empty("CANVAS_CF_KV_TOKEN"),
+        #[cfg(test)]
+        allow_local_only: false,
     };
     let blob_gc_grace_ms = env_non_empty("CANVAS_BLOB_GC_GRACE_MS")
         .and_then(|v| v.parse().ok())

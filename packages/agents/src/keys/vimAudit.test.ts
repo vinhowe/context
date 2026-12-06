@@ -43,7 +43,6 @@ const REGION_OWNERS: Record<Region, string> = {
 
 /** Components inside form/editor subtrees where native focus/tab order is intentionally scoped. */
 const FORM_OR_EDITOR_COMPONENTS = new Set([
-  "AppMentionPicker.svelte",
   "AppPillSelect.svelte",
   "Composer.svelte",
   "Editor.svelte",

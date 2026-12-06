@@ -45,7 +45,7 @@ struct LiveWidgetUvRect: Equatable, Sendable, Codable {
 }
 
 /// Pure widget pose subset required for viewport-clipped slice projection.
-struct LiveWidgetPose: Equatable, Sendable {
+struct LiveWidgetPose: Equatable, Sendable, Encodable {
   let screenX: Double
   let screenY: Double
   let screenWidth: Double
@@ -53,34 +53,31 @@ struct LiveWidgetPose: Equatable, Sendable {
   let zoom: Double
   let rotationRad: Double
 
-  init(
-    screenX: Double,
-    screenY: Double,
-    screenWidth: Double,
-    screenHeight: Double,
-    zoom: Double,
-    rotationRad: Double
-  ) {
-    self.screenX = screenX
-    self.screenY = screenY
-    self.screenWidth = screenWidth
-    self.screenHeight = screenHeight
-    self.zoom = zoom
-    self.rotationRad = rotationRad
+  enum CodingKeys: String, CodingKey {
+    case screenX = "screen_x"
+    case screenY = "screen_y"
+    case screenWidth = "screen_width"
+    case screenHeight = "screen_height"
+    case zoom
+    case rotationRad = "rotation_rad"
   }
+}
 
+extension LiveWidgetPose {
   init(widget: CanvasRenderedWidget) {
-    self.screenX = widget.screen_x
-    self.screenY = widget.screen_y
-    self.screenWidth = widget.screen_width
-    self.screenHeight = widget.screen_height
-    self.zoom = widget.zoom
-    self.rotationRad = widget.rotation_rad
+    self.init(
+      screenX: widget.screen_x,
+      screenY: widget.screen_y,
+      screenWidth: widget.screen_width,
+      screenHeight: widget.screen_height,
+      zoom: widget.zoom,
+      rotationRad: widget.rotation_rad
+    )
   }
 }
 
 /// Resolved viewport-clipped rasterization slice for an iPad live HTML widget.
-struct LiveWidgetSlice: Equatable, Sendable {
+struct LiveWidgetSlice: Equatable, Sendable, Codable {
   let worldW: Int
   let worldH: Int
   let cropX: Int
@@ -92,72 +89,33 @@ struct LiveWidgetSlice: Equatable, Sendable {
   let rasterScale: Double
   let uvRect: LiveWidgetUvRect
   let isFull: Bool
+
+  enum CodingKeys: String, CodingKey {
+    case worldW = "world_w"
+    case worldH = "world_h"
+    case cropX = "crop_x"
+    case cropY = "crop_y"
+    case cropW = "crop_w"
+    case cropH = "crop_h"
+    case hostPointW = "host_w"
+    case hostPointH = "host_h"
+    case rasterScale = "raster_scale"
+    case uvRect = "uv_rect"
+    case isFull = "is_full"
+  }
 }
 
 /// Thin Swift adapter over canonical Rust `canvas-client::live_widget_slice`.
 enum LiveWidgetSlicePlanner {
   static let defaultMaxBackingEdgePx: Double = 3072
 
-  private struct PoseWire: Encodable {
-    let screen_x: Double
-    let screen_y: Double
-    let screen_width: Double
-    let screen_height: Double
-    let zoom: Double
-    let rotation_rad: Double
-  }
-
-  private struct SliceWire: Codable {
-    let world_w: Int
-    let world_h: Int
-    let crop_x: Int
-    let crop_y: Int
-    let crop_w: Int
-    let crop_h: Int
-    let host_w: Int
-    let host_h: Int
-    let raster_scale: Double
-    let uv_rect: LiveWidgetUvRect
-    let is_full: Bool
-
-    init(_ s: LiveWidgetSlice) {
-      world_w = s.worldW
-      world_h = s.worldH
-      crop_x = s.cropX
-      crop_y = s.cropY
-      crop_w = s.cropW
-      crop_h = s.cropH
-      host_w = s.hostPointW
-      host_h = s.hostPointH
-      raster_scale = s.rasterScale
-      uv_rect = s.uvRect
-      is_full = s.isFull
-    }
-
-    var swiftSlice: LiveWidgetSlice {
-      LiveWidgetSlice(
-        worldW: world_w,
-        worldH: world_h,
-        cropX: crop_x,
-        cropY: crop_y,
-        cropW: crop_w,
-        cropH: crop_h,
-        hostPointW: host_w,
-        hostPointH: host_h,
-        rasterScale: raster_scale,
-        uvRect: uv_rect,
-        isFull: is_full
-      )
-    }
-  }
-
   private struct RequestWire: Encodable {
-    let widget: PoseWire
+    let widget: LiveWidgetPose
     let viewport_w: Double
     let viewport_h: Double
     let dpr: Double
     let camera_moving: Bool
-    let previous: SliceWire?
+    let previous: LiveWidgetSlice?
     let max_backing_edge_px: Double
   }
 
@@ -174,27 +132,28 @@ enum LiveWidgetSlicePlanner {
     maxBackingEdgePx: Double = defaultMaxBackingEdgePx
   ) -> LiveWidgetSlice {
     let req = RequestWire(
-      widget: PoseWire(
-        screen_x: finite(pose.screenX, fallback: 0),
-        screen_y: finite(pose.screenY, fallback: 0),
-        screen_width: finite(pose.screenWidth, fallback: 1),
-        screen_height: finite(pose.screenHeight, fallback: 1),
+      widget: LiveWidgetPose(
+        screenX: finite(pose.screenX, fallback: 0),
+        screenY: finite(pose.screenY, fallback: 0),
+        screenWidth: finite(pose.screenWidth, fallback: 1),
+        screenHeight: finite(pose.screenHeight, fallback: 1),
         zoom: finite(pose.zoom, fallback: 1),
-        rotation_rad: finite(pose.rotationRad, fallback: 0)
+        rotationRad: finite(pose.rotationRad, fallback: 0)
       ),
       viewport_w: finite(Double(viewportSize.width), fallback: 1),
       viewport_h: finite(Double(viewportSize.height), fallback: 1),
       dpr: finite(dpr, fallback: 1),
       camera_moving: cameraMoving,
-      previous: previous.map(SliceWire.init),
+      previous: previous,
       max_backing_edge_px: finite(maxBackingEdgePx, fallback: defaultMaxBackingEdgePx)
     )
-    if let data = try? JSONEncoder().encode(req),
-      let reqJson = String(data: data, encoding: .utf8),
-      let raw = CanvasClientFFI.computeLiveWidgetSliceJson(requestJson: reqJson),
-      let wire = try? JSONDecoder().decode(SliceWire.self, from: Data(raw.utf8))
-    {
-      return wire.swiftSlice
+    if let slice = CanvasClientFFI.staticCallEncodable(
+      "compute_live_widget_slice",
+      argKey: "request_json",
+      req,
+      as: LiveWidgetSlice.self
+    ) {
+      return slice
     }
     let z = max(0.01, finite(pose.zoom, fallback: 1))
     let worldW = max(1, Int((finite(pose.screenWidth, fallback: 1) / z).rounded()))

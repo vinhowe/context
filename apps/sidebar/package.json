@@ -15,8 +15,7 @@
     "test:behavior": "node tests/behavior/run.ts",
     "test:perf": "node --import ./tests/perf/resolve.ts tests/perf/run.ts",
     "usage": "node --import ./src/report/resolve.ts src/report/cli.ts",
-    "crashes": "node --import ./src/report/resolve.ts src/report/crashes-cli.ts",
-    "gateway": "node --import ./src/report/resolve.ts src/gateway/main.ts"
+    "crashes": "node --import ./src/report/resolve.ts src/report/crashes-cli.ts"
   },
   "dependencies": {
     "@context/agents": "workspace:*",
@@ -26,14 +25,7 @@
     "@context/issues": "workspace:*",
     "@context/ui": "workspace:*",
     "@context/ui-theme": "workspace:*",
-    "@effect/opentelemetry": "4.1.6",
-    "@effect/platform-browser": "4.1.6",
-    "@effect/platform-node": "catalog:",
-    "@livestore/adapter-web": "0.5.0",
-    "@livestore/common": "0.5.0",
-    "@livestore/livestore": "0.5.0",
     "dompurify": "catalog:",
-    "effect": "catalog:",
     "electron-chrome-extensions": "^4.10.0",
     "electron-chrome-web-store": "^0.13.0",
     "katex": "catalog:",
@@ -45,7 +37,6 @@
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
     "@context/hub": "workspace:*",
-    "@livestore/adapter-node": "0.5.0",
     "@replit/codemirror-vim": "catalog:",
     "@sveltejs/vite-plugin-svelte": "catalog:",
     "@tailwindcss/vite": "catalog:",

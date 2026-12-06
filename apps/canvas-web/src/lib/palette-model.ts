@@ -1,4 +1,5 @@
 import type { BoardSearchHit, BoardSummary } from "./boards-api.ts";
+import { type ListNavKeyInput, resolveListNavKey, stepListIndex } from "./list-nav-keys.ts";
 import type { ActionDescriptor } from "./wasm/types.ts";
 
 export type PaletteItem =
@@ -7,13 +8,6 @@ export type PaletteItem =
   | { kind: "search_hit"; key: string; hit: BoardSearchHit };
 
 export type PaletteKeyAction = "close" | "next" | "prev" | "execute" | "none";
-
-export interface PaletteKeyInput {
-  key: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
-}
 
 export interface BuildPaletteArgs {
   actions: readonly ActionDescriptor[];
@@ -56,36 +50,10 @@ export function buildPaletteItems(args: BuildPaletteArgs): PaletteItem[] {
 }
 
 /** Step palette index with modular wrap-around. */
-export function stepPaletteIndex(current: number, delta: 1 | -1, length: number): number {
-  if (length <= 0) return 0;
-  const clamped = Math.max(0, Math.min(current, length - 1));
-  return (clamped + delta + length) % length;
-}
-
-const DIRECT_PALETTE_KEYS: Record<string, PaletteKeyAction> = {
-  Escape: "close",
-  ArrowDown: "next",
-  ArrowUp: "prev",
-  Enter: "execute",
-};
-
-const CTRL_PALETTE_KEYS: Record<string, PaletteKeyAction> = {
-  j: "next",
-  n: "next",
-  k: "prev",
-  p: "prev",
-};
-
-const LIST_VIM_PALETTE_KEYS: Record<string, PaletteKeyAction> = {
-  j: "next",
-  k: "prev",
-};
+export const stepPaletteIndex = stepListIndex;
 
 /** Resolve keyboard/Vim palette navigation while letting normal typing flow inside `<input>`. */
-export function resolvePaletteKeyAction(ev: PaletteKeyInput, isInputFocused: boolean): PaletteKeyAction {
-  const direct = DIRECT_PALETTE_KEYS[ev.key];
-  if (direct) return direct;
-  if (ev.metaKey || ev.altKey) return "none";
-  if (ev.ctrlKey) return CTRL_PALETTE_KEYS[ev.key.toLowerCase()] ?? "none";
-  return !isInputFocused ? (LIST_VIM_PALETTE_KEYS[ev.key] ?? "none") : "none";
+export function resolvePaletteKeyAction(ev: ListNavKeyInput, isInputFocused: boolean): PaletteKeyAction {
+  const action = resolveListNavKey(ev, !isInputFocused);
+  return action === "select" ? "execute" : action;
 }

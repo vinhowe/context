@@ -6,26 +6,26 @@
 // is a change, not navigation: undo puts it back.
 import type { Id } from "./events";
 import type { Model } from "./model";
-import type { Standing } from "./livestore/standing";
 
-/** Which threads are private, as it stands (livestore/standing.ts). */
+/** Which threads are private, as it stands. */
 export class Privacy {
-  private readonly said: Standing<true>;
+  private readonly threads = new Set<Id>();
 
-  constructor(said: Standing<true>) {
-    this.said = said;
+  set(thread: Id, on: boolean): void {
+    if (on) this.threads.add(thread);
+    else this.threads.delete(thread);
   }
 
   /** Said to be private itself (not only inside one that is). */
   has(thread: Id): boolean {
-    return this.said.get(thread) === true;
+    return this.threads.has(thread);
   }
 
   /** Everything private: the private threads and all within them (containment can loop: each
    *  is looked in once). */
   scope(m: Model): ReadonlySet<Id> {
     const out = new Set<Id>();
-    const todo = this.said.keys();
+    const todo = [...this.threads];
     for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
       if (out.has(id)) continue;
       out.add(id);

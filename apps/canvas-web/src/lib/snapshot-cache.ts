@@ -1,4 +1,5 @@
 /** IndexedDB persistent cache for `CANV1` (`postcard` + `lz4_flex`) binary board snapshots. */
+import { idbRead, idbWrite, openIdbDatabase } from "./idb-store.ts";
 
 const DB_NAME = "canvas-snapshots-v1";
 const STORE_NAME = "snapshots";
@@ -8,32 +9,10 @@ function isCanv1Bytes(bytes: Uint8Array): boolean {
 }
 
 function openSnapshotDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (db: IDBDatabase | null): void => {
-      if (settled) return;
-      settled = true;
-      resolve(db);
-    };
-    try {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME);
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        db.onversionchange = () => db.close();
-        finish(db);
-      };
-      req.onerror = () => finish(null);
-      req.onblocked = () => finish(null);
-    } catch {
-      finish(null);
-    }
+  return openIdbDatabase(typeof indexedDB !== "undefined" ? indexedDB : null, {
+    name: DB_NAME,
+    version: 1,
+    storeName: STORE_NAME,
   });
 }
 
@@ -48,56 +27,13 @@ function decodeCachedValue(val: unknown): { bytes: Uint8Array | null; corrupt: b
 export async function loadCachedSnapshot(boardId: string): Promise<Uint8Array | null> {
   const db = await openSnapshotDb();
   if (!db) return null;
-  const result = await new Promise<{ bytes: Uint8Array | null; corrupt: boolean }>((resolve) => {
-    let settled = false;
-    const finish = (out: { bytes: Uint8Array | null; corrupt: boolean }): void => {
-      if (settled) return;
-      settled = true;
-      try {
-        db.close();
-      } catch {
-        // Ignore close errors on already-closed connections.
-      }
-      resolve(out);
-    };
-    try {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).get(boardId);
-      req.onsuccess = () => finish(decodeCachedValue(req.result));
-      req.onerror = () => finish({ bytes: null, corrupt: false });
-      tx.onabort = () => finish({ bytes: null, corrupt: false });
-      tx.onerror = () => finish({ bytes: null, corrupt: false });
-    } catch {
-      finish({ bytes: null, corrupt: false });
-    }
+  const result = await idbRead(db, STORE_NAME, boardId, {
+    decode: decodeCachedValue,
+    fallback: { bytes: null, corrupt: false },
+    closeAfter: true,
   });
   if (result.corrupt) void deleteCachedSnapshot(boardId);
   return result.bytes;
-}
-
-function runWriteTransaction(db: IDBDatabase, op: (store: IDBObjectStore) => void): Promise<void> {
-  return new Promise<void>((resolve) => {
-    let settled = false;
-    const finish = (): void => {
-      if (settled) return;
-      settled = true;
-      try {
-        db.close();
-      } catch {
-        // Ignore close errors on already-closed connections.
-      }
-      resolve();
-    };
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      op(tx.objectStore(STORE_NAME));
-      tx.oncomplete = finish;
-      tx.onerror = finish;
-      tx.onabort = finish;
-    } catch {
-      finish();
-    }
-  });
 }
 
 /** Persist a `CANV1` binary snapshot for `boardId` in IndexedDB. */
@@ -105,16 +41,12 @@ export async function saveCachedSnapshot(boardId: string, bytes: Uint8Array): Pr
   if (!isCanv1Bytes(bytes)) return;
   const db = await openSnapshotDb();
   if (!db) return;
-  await runWriteTransaction(db, (store) => {
-    store.put(bytes, boardId);
-  });
+  await idbWrite(db, STORE_NAME, (store) => store.put(bytes, boardId), true);
 }
 
 /** Delete any cached snapshot for a deleted board. */
 export async function deleteCachedSnapshot(boardId: string): Promise<void> {
   const db = await openSnapshotDb();
   if (!db) return;
-  await runWriteTransaction(db, (store) => {
-    store.delete(boardId);
-  });
+  await idbWrite(db, STORE_NAME, (store) => store.delete(boardId), true);
 }

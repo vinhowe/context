@@ -12,6 +12,7 @@ import type { ReviewSync } from "./issues.js";
 import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
+import type { StatsService } from "./stats.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -49,6 +50,13 @@ function obey<K extends keyof Commands>(
 export function registerLinkIpc(icons: Icons): void {
   answer("link:title", (url) => pageTitle(url));
   answer("link:icon", (url) => icons.of(url));
+}
+
+/** Sidebar bottom micro-dashboard stats (main/stats.ts). */
+export function registerStatsIpc(stats: StatsService): void {
+  answer("stats:get", () => stats.snapshot());
+  answer("stats:refresh", () => stats.refreshAll());
+  answer("stats:set-config", (config) => stats.setConfig(config));
 }
 
 /** Electron offscreen Live App Frames for Canvas (`main/live-frames.ts`). */
@@ -127,41 +135,11 @@ function registerWindowIpc(sidebar: SidebarWindow): void {
   answer("wm:status", () => sidebar.status());
   answer("wm:debug", () => sidebar.debug());
 
-  obey(
-    "win:take-keyboard",
-    () => {
-      sidebar.summon({ kind: "composer" });
-    },
-    mine,
-  );
-  obey(
-    "win:yield",
-    () => {
-      sidebar.yieldFocus();
-    },
-    mine,
-  );
-  obey(
-    "win:columns",
-    (n) => {
-      sidebar.setColumns(n);
-    },
-    mine,
-  );
-  obey(
-    "win:dom-focus",
-    (focused) => {
-      sidebar.setDomFocus(focused);
-    },
-    mine,
-  );
-  obey(
-    "win:summon-drawn",
-    () => {
-      summonReached("drawn");
-    },
-    mine,
-  );
+  obey("win:take-keyboard", () => sidebar.summon({ kind: "composer" }), mine);
+  obey("win:yield", () => sidebar.yieldFocus(), mine);
+  obey("win:columns", (n) => sidebar.setColumns(n), mine);
+  obey("win:dom-focus", (focused) => sidebar.setDomFocus(focused), mine);
+  obey("win:summon-drawn", () => summonReached("drawn"), mine);
 }
 
 export function registerIpc(assets: Assets, store: StoreOptions, sidebar: SidebarWindow, usage: UsageLog): void {
@@ -181,22 +159,14 @@ export function registerIpc(assets: Assets, store: StoreOptions, sidebar: Sideba
   });
   registerWindowIpc(sidebar);
   registerCaptureIpc();
-  obey("diag:report", (problem) => {
-    report({ ...problem, source: "renderer" });
-  });
-  obey("diag:stall", (ms: unknown, message: unknown) => {
-    pageStall(ms, message);
-  });
+  obey("diag:report", (problem) => report({ ...problem, source: "renderer" }));
+  obey("diag:stall", (ms: unknown, message: unknown) => pageStall(ms, message));
   obey("open:external", (url) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);
   });
   obey("open:asset", (name) => {
     if (ASSET_NAME.test(name)) void shell.openPath(assets.path(name));
   });
-  obey("clipboard:write", (text) => {
-    void clipboard.writeText(text);
-  });
-  obey("usage:record", (counts: unknown) => {
-    usage.take(counts);
-  });
+  obey("clipboard:write", (text) => void clipboard.writeText(text));
+  obey("usage:record", (counts: unknown) => usage.take(counts));
 }

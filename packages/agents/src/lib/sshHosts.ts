@@ -4,7 +4,7 @@
  */
 import type { DesktopDiscoveredSshHost } from "@t3tools/contracts";
 
-import { fuzzyFilter, type FuzzyMatch } from "../keys/fuzzy";
+import { fuzzyFilter, type FuzzyMatch } from "@context/ui/keys";
 import type { PickerItem } from "../keys/picker";
 import { copy } from "./copy";
 import { formatSshTarget, parseSshTarget } from "./ssh";

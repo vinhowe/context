@@ -1,26 +1,22 @@
-//! Asymmetric Ed25519 guest share link minting, verification, revocation, and owner-only HTTP API.
+//! Opaque 256-bit post-quantum (`ctx_s2_...`) guest share link minting, revocation, and owner-only HTTP API.
 //!
-//! Asymmetric key contract shared with `apps/canvas-share-worker`:
-//! - Neutron holds ONLY the 32-byte Ed25519 private seed (`CANVAS_SHARE_SIGNING_KEY`, base64url no-pad).
-//! - Cloudflare Worker holds ONLY the derived 32-byte Ed25519 public key (`SHARE_VERIFY_KEYS_JSON`),
-//!   verified via `WebCrypto` `Ed25519` over the ASCII bytes of `<base64url(payload_json)>`.
+//! Each share link is backed by a 256-bit CSPRNG opaque token indexed in Cloudflare KV under
+//! `tok:<sha256_hex(token)>`, with instant revocation via KV delete + `jti:<jti>` / `board_epoch:<id>`.
 
 use crate::AppState;
+use crate::api::{ApiError, api_err};
 use crate::hub::RevokeEvent;
 use crate::share_kv::{
     KV_TOKEN_KEY_PREFIX, KvShareTokenRecord, delete_kv_value, is_kv_configured,
     mint_opaque_v2_token, put_kv_value,
 };
-use crate::store::ShareLinkRecord;
+use crate::store::{ShareLinkRecord, is_valid_resource_id};
 use axum::Json;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use canvas_schema::BoardId;
-use ed25519_dalek::SigningKey;
-#[cfg(test)]
-use ed25519_dalek::{Signature, Signer, Verifier};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -58,28 +54,14 @@ impl ShareRole {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShareClaims {
-    pub v: u8,
-    pub b: String,
-    pub r: ShareRole,
-    pub iat: u64,
-    pub exp: u64,
-    pub jti: String,
-    pub kid: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub n: Option<String>,
-}
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ShareConfig {
     pub share_origin: String,
-    pub active_kid: String,
-    /// Base64url-encoded 32-byte Ed25519 private signing seed (never leaves Neutron).
-    pub signing_key_b64: Option<String>,
     pub kv_account_id: Option<String>,
     pub kv_namespace_id: Option<String>,
     pub kv_api_token: Option<String>,
+    #[cfg(test)]
+    pub allow_local_only: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,9 +116,15 @@ pub struct RevokeShareResponse {
     pub edge_synced: bool,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ShareErrorBody {
-    pub error: String,
+/// Verified Layer-4 guest share claims extracted from Cloudflare Worker origin headers.
+#[derive(Debug, Clone)]
+pub struct GuestClaims {
+    pub board_id: BoardId,
+    pub role: ShareRole,
+    pub exp: u64,
+    pub jti: String,
+    pub nickname: Option<String>,
+    pub mcp: bool,
 }
 
 #[must_use]
@@ -150,15 +138,6 @@ pub fn now_unix_secs() -> u64 {
 #[must_use]
 pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && bool::from(a.ct_eq(b))
-}
-
-#[must_use]
-pub fn is_valid_board_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 #[must_use]
@@ -177,69 +156,62 @@ pub fn sanitize_nickname(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// Decode a base64url-encoded 32-byte Ed25519 private signing seed.
-///
-/// # Errors
-/// Returns an error string if the input is not valid base64url or not 32 bytes.
-pub fn parse_signing_key(seed_b64: &str) -> Result<SigningKey, String> {
-    let raw = URL_SAFE_NO_PAD
-        .decode(seed_b64.trim())
-        .map_err(|_| "CANVAS_SHARE_SIGNING_KEY must be base64url (no padding)".to_owned())?;
-    let seed: [u8; 32] = raw
-        .try_into()
-        .map_err(|_| "CANVAS_SHARE_SIGNING_KEY must decode to exactly 32 bytes".to_owned())?;
-    Ok(SigningKey::from_bytes(&seed))
+fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
 }
 
-/// Sign `ShareClaims` into `<base64url(payload)>.<base64url(ed25519_sig)>` (legacy v1 test helper).
+/// Validate Layer-4 Worker-injected guest origin headers (origin secret, guest flag, board ID, role, expiry, revocation).
 ///
 /// # Errors
-/// Returns an error string if serialization fails.
-#[cfg(test)]
-pub fn mint_token(claims: &ShareClaims, signing_key: &SigningKey) -> Result<String, String> {
-    let payload_json =
-        serde_json::to_vec(claims).map_err(|e| format!("serialize share claims: {e}"))?;
-    let payload_b64 = URL_SAFE_NO_PAD.encode(payload_json);
-    let sig = signing_key.sign(payload_b64.as_bytes());
-    let sig_b64 = URL_SAFE_NO_PAD.encode(sig.to_bytes());
-    Ok(format!("{payload_b64}.{sig_b64}"))
-}
-
-/// Verify an Ed25519 share token against a 32-byte public verifying key and `now_secs`.
-///
-/// # Errors
-/// Returns an error string if the token format, signature, version, or expiry is invalid.
-#[cfg(test)]
-pub fn verify_token(
-    token: &str,
-    verifying_key: &ed25519_dalek::VerifyingKey,
+/// Returns `503` if origin secret is unconfigured, `401` on invalid secret/expired/missing jti,
+/// `400` on invalid board ID, or `403` on missing/invalid guest flag, role, or revoked share link.
+pub fn validate_guest_claims(
+    headers: &HeaderMap,
+    expected_secret: Option<&str>,
     now_secs: u64,
-) -> Result<ShareClaims, String> {
-    let (payload_b64, sig_b64) = token
-        .split_once('.')
-        .ok_or_else(|| "malformed token".to_owned())?;
-    if sig_b64.contains('.') {
-        return Err("malformed token".to_owned());
+    is_revoked: impl FnOnce(&str) -> bool,
+) -> Result<GuestClaims, StatusCode> {
+    let Some(secret) = expected_secret.filter(|s| s.len() >= MIN_SECRET_LEN) else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let provided = header_str(headers, "x-canvas-origin-secret").ok_or(StatusCode::UNAUTHORIZED)?;
+    if !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
+        return Err(StatusCode::UNAUTHORIZED);
     }
-    let sig_raw = URL_SAFE_NO_PAD
-        .decode(sig_b64)
-        .map_err(|_| "invalid signature encoding".to_owned())?;
-    let sig_arr: [u8; 64] = sig_raw
-        .try_into()
-        .map_err(|_| "invalid signature length".to_owned())?;
-    let sig = Signature::from_bytes(&sig_arr);
-    verifying_key
-        .verify(payload_b64.as_bytes(), &sig)
-        .map_err(|_| "invalid signature".to_owned())?;
-    let payload_bytes = URL_SAFE_NO_PAD
-        .decode(payload_b64)
-        .map_err(|_| "invalid payload encoding".to_owned())?;
-    let claims: ShareClaims =
-        serde_json::from_slice(&payload_bytes).map_err(|_| "invalid claims json".to_owned())?;
-    if claims.v != 1 || !is_valid_board_id(&claims.b) || claims.exp <= now_secs {
-        return Err("expired or invalid claims".to_owned());
+    if header_str(headers, "x-canvas-guest") != Some("1") {
+        return Err(StatusCode::FORBIDDEN);
     }
-    Ok(claims)
+    let board_raw = header_str(headers, "x-canvas-board-id").ok_or(StatusCode::FORBIDDEN)?;
+    if !is_valid_resource_id(board_raw) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let role = header_str(headers, "x-canvas-role")
+        .and_then(ShareRole::parse)
+        .ok_or(StatusCode::FORBIDDEN)?;
+    let exp: u64 = header_str(headers, "x-canvas-share-exp")
+        .and_then(|s| s.parse().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if exp <= now_secs {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let jti = header_str(headers, "x-canvas-share-jti")
+        .filter(|s| is_valid_resource_id(s))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if is_revoked(jti) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    Ok(GuestClaims {
+        board_id: BoardId(board_raw.to_owned()),
+        role,
+        exp,
+        jti: jti.to_owned(),
+        nickname: sanitize_nickname(header_str(headers, "x-canvas-nickname")),
+        mcp: header_str(headers, "x-canvas-share-mcp") == Some("1"),
+    })
 }
 
 fn random_jti() -> Result<String, String> {
@@ -248,30 +220,21 @@ fn random_jti() -> Result<String, String> {
     Ok(URL_SAFE_NO_PAD.encode(buf))
 }
 
-fn share_err(status: StatusCode, msg: &str) -> (StatusCode, Json<ShareErrorBody>) {
-    (
-        status,
-        Json(ShareErrorBody {
-            error: msg.to_owned(),
-        }),
-    )
-}
-
-fn is_share_configured(cfg: &ShareConfig) -> bool {
+const fn is_share_configured(cfg: &ShareConfig) -> bool {
+    #[cfg(test)]
+    if cfg.allow_local_only {
+        return true;
+    }
     is_kv_configured(cfg)
-        || cfg
-            .signing_key_b64
-            .as_deref()
-            .is_some_and(|k| parse_signing_key(k).is_ok())
 }
 
 /// Owner-only: list active (unrevoked, unexpired) share links for a board.
 pub async fn list_shares_handler(
     Query(query): Query<ListSharesQuery>,
     State(state): State<Arc<AppState>>,
-) -> Result<Json<ListSharesResponse>, (StatusCode, Json<ShareErrorBody>)> {
-    if !is_valid_board_id(&query.board_id) {
-        return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
+) -> Result<Json<ListSharesResponse>, ApiError> {
+    if !is_valid_resource_id(&query.board_id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
     let configured = is_share_configured(&state.config.share);
     let links = state
@@ -288,12 +251,12 @@ pub async fn list_shares_handler(
 pub async fn create_share_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateShareRequest>,
-) -> Result<(StatusCode, Json<CreateShareResponse>), (StatusCode, Json<ShareErrorBody>)> {
-    if !is_valid_board_id(&req.board_id) {
-        return Err(share_err(StatusCode::BAD_REQUEST, "invalid board_id"));
+) -> Result<(StatusCode, Json<CreateShareResponse>), ApiError> {
+    if !is_valid_resource_id(&req.board_id) {
+        return Err(api_err(StatusCode::BAD_REQUEST, "invalid board_id"));
     }
     if !is_share_configured(&state.config.share) {
-        return Err(share_err(
+        return Err(api_err(
             StatusCode::SERVICE_UNAVAILABLE,
             "share links are not configured on this server (missing Cloudflare KV credentials)",
         ));
@@ -305,10 +268,10 @@ pub async fn create_share_handler(
         .clamp(MIN_TTL_SECS, MAX_TTL_SECS);
     let iat = now_unix_secs();
     let exp = iat.saturating_add(ttl);
-    let jti = random_jti().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    let jti = random_jti().map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let nickname = sanitize_nickname(req.nickname.as_deref());
     let (token, token_hash) =
-        mint_opaque_v2_token().map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        mint_opaque_v2_token().map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     if is_kv_configured(&state.config.share) {
         let kv_record = KvShareTokenRecord {
@@ -322,7 +285,7 @@ pub async fn create_share_handler(
             n: nickname.clone(),
         };
         let kv_json = serde_json::to_string(&kv_record)
-            .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
         let kv_key = format!("{KV_TOKEN_KEY_PREFIX}{token_hash}");
         if !put_kv_value(
             &state.http_client,
@@ -333,7 +296,7 @@ pub async fn create_share_handler(
         )
         .await
         {
-            return Err(share_err(
+            return Err(api_err(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "could not sync share token to Cloudflare KV",
             ));
@@ -359,7 +322,7 @@ pub async fn create_share_handler(
     state
         .store
         .insert_share_link(&record)
-        .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     Ok((
         StatusCode::CREATED,
@@ -382,11 +345,15 @@ pub async fn create_share_handler(
 pub async fn revoke_share_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<RevokeShareRequest>,
-) -> Result<Json<RevokeShareResponse>, (StatusCode, Json<ShareErrorBody>)> {
+) -> Result<Json<RevokeShareResponse>, ApiError> {
     let now = now_unix_secs();
     if req.revoke_all {
-        let Some(board_id) = req.board_id.as_deref().filter(|id| is_valid_board_id(id)) else {
-            return Err(share_err(
+        let Some(board_id) = req
+            .board_id
+            .as_deref()
+            .filter(|id| is_valid_resource_id(id))
+        else {
+            return Err(api_err(
                 StatusCode::BAD_REQUEST,
                 "board_id is required when revoke_all is true",
             ));
@@ -395,7 +362,7 @@ pub async fn revoke_share_handler(
         let count = state
             .store
             .revoke_all_board_share_links(board_id, now)
-            .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
         state
             .hub
             .broadcast_revoke(RevokeEvent::Board(BoardId(board_id.to_owned())));
@@ -423,9 +390,9 @@ pub async fn revoke_share_handler(
         .jti
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= 64 && is_valid_board_id(s))
+        .filter(|s| is_valid_resource_id(s))
     else {
-        return Err(share_err(
+        return Err(api_err(
             StatusCode::BAD_REQUEST,
             "valid jti or revoke_all+board_id is required",
         ));
@@ -434,7 +401,7 @@ pub async fn revoke_share_handler(
     let record = state
         .store
         .revoke_share_link(jti, now)
-        .map_err(|e| share_err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     state.hub.broadcast_revoke(RevokeEvent::Jti(jti.to_owned()));
     let remaining_ttl = record
         .as_ref()

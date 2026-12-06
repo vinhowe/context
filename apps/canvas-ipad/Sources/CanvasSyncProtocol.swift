@@ -1,44 +1,15 @@
 import Foundation
 
-/// Mirror of Rust `canvas_engine::ScreenPeerPresence` returned by `canvas_remote_peers_screen_json`.
-struct ScreenPeerPresence: Codable, Identifiable, Equatable, Sendable {
-  let client_id: String
-  let display_name: String
-  let is_agent: Bool
-  let client_kind: String
-  let screen_x: Double?
-  let screen_y: Double?
-  let tool: String
-  let hue: Float
-
-  var id: String { client_id }
-
+extension ScreenPeerPresence {
   var clientKindIcon: ContextIconName {
-    switch client_kind {
+    let resolved = client_kind.isEmpty ? (is_agent ? "agent" : "web") : client_kind
+    switch resolved {
     case "ipad": return .tablet
     case "desktop": return .laptop
     case "agent": return .cpu
     case "guest": return .user
     default: return .globe
     }
-  }
-
-  enum CodingKeys: String, CodingKey {
-    case client_id, display_name, is_agent, client_kind, screen_x, screen_y, tool, hue
-  }
-
-  init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    client_id = try container.decode(String.self, forKey: .client_id)
-    display_name = try container.decode(String.self, forKey: .display_name)
-    is_agent = try container.decode(Bool.self, forKey: .is_agent)
-    client_kind =
-      try container.decodeIfPresent(String.self, forKey: .client_kind)
-      ?? (is_agent ? "agent" : "web")
-    screen_x = try container.decodeIfPresent(Double.self, forKey: .screen_x)
-    screen_y = try container.decodeIfPresent(Double.self, forKey: .screen_y)
-    tool = try container.decode(String.self, forKey: .tool)
-    hue = try container.decode(Float.self, forKey: .hue)
   }
 }
 
@@ -55,30 +26,30 @@ enum CanvasSyncProtocol {
 
   static func isTerminalAuthCloseCode(_ code: Int) -> Bool {
     guard code >= 0, let u32 = UInt32(exactly: code) else { return false }
-    let disposition = CanvasClientFFI.classifySyncCloseCode(u32)
+    let disposition = CanvasClientFFI.staticCall("classify_sync_close_code", ["code": u32], as: UInt8.self) ?? 0
     return disposition == 1 || disposition == 2
   }
 
   static func isTerminalAuthHTTPStatus(_ status: Int) -> Bool {
     guard status >= 0, let u32 = UInt32(exactly: status) else { return false }
-    let disposition = CanvasClientFFI.classifySyncHttpStatus(u32)
+    let disposition = CanvasClientFFI.staticCall("classify_sync_http_status", ["status": u32], as: UInt8.self) ?? 0
     return disposition == 1 || disposition == 2
   }
 
   static func normalizeWSBase(_ raw: String) -> String {
-    CanvasClientFFI.normalizeWsBase(raw)
+    CanvasClientFFI.staticCall("normalize_ws_base", ["raw": raw]) ?? ""
   }
 
   static func normalizeHTTPBase(_ raw: String) -> String {
-    CanvasClientFFI.normalizeHttpBase(raw)
+    CanvasClientFFI.staticCall("normalize_http_base", ["raw": raw]) ?? ""
   }
 
   static func looksLikeSyncEnvelope(_ text: String) -> Bool {
-    CanvasClientFFI.looksLikeSyncEnvelope(text)
+    CanvasClientFFI.staticCall("looks_like_sync_envelope", ["text": text]) ?? false
   }
 
   /// Extract non-empty board title from a server `{"type":"board_meta","title":"..."}` broadcast.
   static func extractBoardMetaTitle(_ raw: String) -> String? {
-    CanvasClientFFI.extractBoardMetaTitle(raw)
+    CanvasClientFFI.staticCall("extract_board_meta_title", ["raw": raw])
   }
 }

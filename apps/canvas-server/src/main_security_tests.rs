@@ -1,7 +1,7 @@
 use crate::hub::BoardHub;
 use crate::store::BoardStore;
-use crate::test_support::make_test_state;
-use crate::{AppEnv, build_guest_router, mcp, resolve_prefs_user, share, ws};
+use crate::test_support::{TestStateBuilder, spawn_guest};
+use crate::{AppEnv, mcp, resolve_prefs_user, share, ws};
 use axum::http::{HeaderMap, StatusCode};
 use canvas_math::{Oklch, Rect};
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind, ToolPreferences};
@@ -81,35 +81,6 @@ fn user_prefs_persist_per_user_and_isolate_share_guests() {
 }
 
 #[test]
-fn ed25519_share_token_roundtrip_and_tamper_rejection() {
-    let seed_b64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-    let signing_key = share::parse_signing_key(seed_b64).unwrap();
-    let verifying_key = signing_key.verifying_key();
-    let other_key = share::parse_signing_key("f359f359f359f359f359f359f359f359f359f359f34")
-        .unwrap()
-        .verifying_key();
-    let claims = share::ShareClaims {
-        v: 1,
-        b: "home".to_owned(),
-        r: share::ShareRole::View,
-        iat: 1_700_000_000,
-        exp: 1_700_604_800,
-        jti: "abc123jti".to_owned(),
-        kid: "k1".to_owned(),
-        n: Some("Alice".to_owned()),
-    };
-    let token = share::mint_token(&claims, &signing_key).unwrap();
-    let verified = share::verify_token(&token, &verifying_key, 1_700_000_100).unwrap();
-    assert_eq!(verified, claims);
-
-    assert!(share::verify_token(&token, &verifying_key, 1_700_604_800).is_err());
-    assert!(share::verify_token(&token, &other_key, 1_700_000_100).is_err());
-    let mut tampered = token.clone();
-    tampered.push('x');
-    assert!(share::verify_token(&tampered, &verifying_key, 1_700_000_100).is_err());
-}
-
-#[test]
 fn guest_ws_header_validation_fails_closed() {
     let secret = "super-secret-origin-key-at-least-32-bytes";
     let now = 1_700_000_000;
@@ -184,12 +155,7 @@ fn mcp_fails_closed_in_prod_without_token() {
 #[tokio::test]
 async fn guest_router_only_exposes_ws_board_route() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let state = make_test_state(false);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let server_task = tokio::spawn(async move {
-        let _ = axum::serve(listener, build_guest_router(state)).await;
-    });
+    let (addr, server_task) = spawn_guest(TestStateBuilder::new().build()).await;
 
     for path in [
         "/health",
@@ -245,17 +211,8 @@ async fn guest_router_only_exposes_ws_board_route() {
 #[tokio::test]
 async fn guest_ws_accepts_existing_board_and_rejects_missing_board() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let state = make_test_state(false);
-    state
-        .hub
-        .bootstrap_default_board(&state.default_board_id)
-        .await
-        .unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    let server_task = tokio::spawn(async move {
-        let _ = axum::serve(listener, build_guest_router(state)).await;
-    });
+    let state = TestStateBuilder::new().build_bootstrapped().await;
+    let (addr, server_task) = spawn_guest(state).await;
 
     let send_guest_ws = |board: &str| {
         let req = format!(

@@ -8,7 +8,7 @@
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import { startKeyboard } from "./keys/keyboard";
-  import { findActiveEmbeddedKeyScope, isInsideEmbeddedKeyScope } from "./keys/keyScope";
+  import { findActiveEmbeddedKeyScope, isInsideEmbeddedKeyScope } from "@context/ui/keys";
   import { nav } from "./keys/nav.svelte";
   import { useCopyStore } from "./lib/copy";
   import { seedDefaultSshPeers } from "./lib/defaultPeers";

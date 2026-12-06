@@ -1,3 +1,5 @@
+import type { BrowserHostCommand } from "$shared/browser-ipc";
+import { matchBrowserShortcut, type BrowserInputAction } from "$shared/browser-shortcuts";
 import type { BrowserStore } from "./browser.svelte";
 
 export interface BrowserShortcutHandlers {
@@ -6,77 +8,54 @@ export interface BrowserShortcutHandlers {
   readonly onCloseActiveTab: () => void;
 }
 
-type ActionFn = (h: BrowserShortcutHandlers) => void;
-
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
 
-function openDownloadsOverlay(store: BrowserStore): void {
-  store.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 });
-}
-
-const ALT_MAP: Readonly<Record<string, ActionFn>> = {
-  ArrowUp: (h) => h.store.stepTab(-1),
-  ArrowDown: (h) => h.store.stepTab(1),
-  KeyI: (h) => h.store.devtools(),
-  i: (h) => h.store.devtools(),
-  KeyL: (h) => openDownloadsOverlay(h.store),
-  l: (h) => openDownloadsOverlay(h.store),
+const HOST_HANDLERS: Partial<Record<BrowserHostCommand, (s: BrowserStore) => void>> = {
+  "focus-address": (s) => s.focusAddress(),
+  "toggle-find": (s) => s.toggleFind(true),
+  "find-next": (s) => s.findStep(true),
+  "find-prev": (s) => s.findStep(false),
+  "find-use-selection": (s) => void s.useSelectionForFind(),
+  "open-downloads": (s) => s.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),
 };
 
-const SHIFT_MAP: Readonly<Record<string, ActionFn>> = {
-  KeyT: (h) => h.onReopenTab(),
-  t: (h) => h.onReopenTab(),
-  KeyS: (h) => void h.store.savePage(),
-  s: (h) => void h.store.savePage(),
-  KeyC: (h) => h.store.copyUrl(),
-  c: (h) => h.store.copyUrl(),
-  KeyR: (h) => h.store.nav("reload-hard"),
-  r: (h) => h.store.nav("reload-hard"),
-  KeyG: (h) => h.store.findStep(false),
-  g: (h) => h.store.findStep(false),
-  Equal: (h) => h.store.zoom("in"),
-  "+": (h) => h.store.zoom("in"),
+const ACTION_HANDLERS: {
+  [K in BrowserInputAction["kind"]]: (
+    a: Extract<BrowserInputAction, { kind: K }>,
+    h: BrowserShortcutHandlers,
+  ) => boolean;
+} = {
+  "close-tab": (_a, h) => (h.onCloseActiveTab(), true),
+  "reopen-tab": (_a, h) => (h.onReopenTab(), true),
+  "save-page": (_a, h) => (void h.store.savePage(), true),
+  "copy-url": (_a, h) => (h.store.copyUrl(), true),
+  reload: (a, h) => (h.store.nav(a.ignoreCache ? "reload-hard" : "reload"), true),
+  nav: (a, h) => (h.store.nav(a.action), true),
+  "step-tab": (a, h) => (h.store.stepTab(a.delta), true),
+  "jump-tab": (a, h) => (h.store.jumpTab(a.index), true),
+  devtools: (_a, h) => (h.store.devtools(), true),
+  zoom: (a, h) => (h.store.zoom(a.delta), true),
+  print: (_a, h) => (h.store.print(), true),
+  host: (a, h) => {
+    const fn = HOST_HANDLERS[a.command];
+    if (!fn) return false;
+    fn(h.store);
+    return true;
+  },
 };
 
-const PLAIN_MAP: Readonly<Record<string, ActionFn>> = {
-  l: (h) => h.store.focusAddress(),
-  f: (h) => h.store.toggleFind(true),
-  g: (h) => h.store.findStep(true),
-  e: (h) => void h.store.useSelectionForFind(),
-  j: (h) => openDownloadsOverlay(h.store),
-  r: (h) => h.store.nav("reload"),
-  w: (h) => h.onCloseActiveTab(),
-  "[": (h) => h.store.nav("back"),
-  "]": (h) => h.store.nav("forward"),
-  p: (h) => h.store.print(),
-  "=": (h) => h.store.zoom("in"),
-  "+": (h) => h.store.zoom("in"),
-  "-": (h) => h.store.zoom("out"),
-  "0": (h) => h.store.zoom("reset"),
-};
-
-function matchPlainShortcut(key: string): ActionFn | null {
-  if (key >= "1" && key <= "9") {
-    const idx = Number(key) - 1;
-    return (h) => h.store.jumpTab(idx);
-  }
-  return PLAIN_MAP[key] ?? null;
-}
-
-function resolveShortcutAction(event: KeyboardEvent): ActionFn | null {
-  const key = event.key.toLowerCase();
-  if (event.altKey) return event.shiftKey ? null : (ALT_MAP[event.code] ?? ALT_MAP[event.key] ?? ALT_MAP[key] ?? null);
-  if (event.shiftKey) return SHIFT_MAP[event.code] ?? SHIFT_MAP[key] ?? null;
-  return matchPlainShortcut(key);
+function runAction<K extends BrowserInputAction["kind"]>(
+  a: Extract<BrowserInputAction, { kind: K }>,
+  h: BrowserShortcutHandlers,
+): boolean {
+  return ACTION_HANDLERS[a.kind](a, h);
 }
 
 /** Handle Arc-style browser shortcuts when host renderer DOM has focus on the Browser surface. */
-export function handleBrowserShortcut(event: KeyboardEvent, h: BrowserShortcutHandlers): boolean {
-  const primary = isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-  if (!primary) return false;
-  const run = resolveShortcutAction(event);
-  if (!run) return false;
-  event.preventDefault();
-  run(h);
+export function handleBrowserShortcut(e: KeyboardEvent, h: BrowserShortcutHandlers): boolean {
+  const { key, code, metaKey: meta, ctrlKey: control, altKey: alt, shiftKey: shift } = e;
+  const action = matchBrowserShortcut({ key, code, meta, control, alt, shift, repeat: false }, isMac());
+  if (!action || !runAction(action, h)) return false;
+  e.preventDefault();
   return true;
 }

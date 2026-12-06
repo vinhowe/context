@@ -1,16 +1,19 @@
 use super::ViewportPacker;
-use super::inline_cache::fnv1a_bytes;
+use super::cache::fnv1a_bytes;
 use super::shapes::{destructive_oklch, foreground_oklch, muted_oklch, srgb_to_linear_rgba};
 use crate::frame::{
-    INK_FLOATS_PER_SEGMENT, emit_capsule, project_screen_bounds, push_ink_op, push_rect_op,
-    safe_linear_srgb, surface_oklch,
+    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, emit_capsule,
+    project_screen_bounds, push_draw_op_span, push_ink_op, push_rect_op, safe_linear_srgb,
+    surface_oklch,
 };
 use crate::geometry::node_local_to_world;
+use crate::slug::CachedSlugGlyph;
 use canvas_layout::{CardLayout, RunKind};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardStyle};
 use canvas_sync::TextCrdt;
 use ratex_font::FontId;
+use skrifa::{FontRef, MetadataProvider};
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     pub(super) fn pack_card_node(
@@ -114,6 +117,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             (rot as f32).sin_cos()
         };
 
+        let start_idx = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE;
         for sg in &layout.shaped_glyphs {
             let Some(cached) = self.resolve_font_glyph(
                 (sg.blob_id, sg.font_index, sg.glyph_id),
@@ -131,11 +135,41 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 text_lin
             };
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (sg.x, sg.y));
-            self.emit_slug_glyph((p_world, sg.font_size, (c_rot, s_rot)), color, cached);
+            self.push_slug_glyph_instance((p_world, sg.font_size, (c_rot, s_rot)), color, cached);
         }
 
         self.pack_card_math_glyphs((eff, rot), layout, (c_rot, s_rot), fg_lin);
         self.pack_card_math_paths((eff, rot), layout, (c_rot, s_rot), fg_lin);
+        let added = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE - start_idx;
+        push_draw_op_span(&mut self.bufs.draw_ops, DRAW_OP_GLYPH, start_idx, added);
+    }
+
+    fn resolve_math_glyph(&mut self, font_name: &str, ch: char) -> Option<CachedSlugGlyph> {
+        let stripped = font_name.strip_prefix("KaTeX_").unwrap_or(font_name);
+        let mkey = (fnv1a_bytes(stripped.as_bytes()), ch);
+        if let Some(&hit) = self.slug_cache.math_glyphs.get(&mkey) {
+            return Some(hit);
+        }
+        let fid = FontId::parse(stripped)?;
+        let blob = self.env.fonts.math_font(fid)?;
+        let gid = FontRef::from_index(blob.data(), 0)
+            .ok()?
+            .charmap()
+            .map(ch)?
+            .to_u32();
+        if gid == 0 {
+            return None;
+        }
+        let cached = self.slug_cache.get_or_insert_font_glyph(
+            self.slug,
+            blob.data(),
+            blob.id(),
+            0,
+            &[],
+            gid,
+        )?;
+        self.slug_cache.math_glyphs.insert(mkey, cached);
+        Some(cached)
     }
 
     fn pack_card_math_glyphs(
@@ -147,48 +181,16 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     ) {
         let (eff, rot) = pose;
         let is_axis_aligned = rot.abs() < 1e-6;
-        let font_gen = self.env.fonts.generation();
         for mg in &layout.math_glyphs {
-            let stripped = mg.font_name.strip_prefix("KaTeX_").unwrap_or(&mg.font_name);
-            let mkey = (fnv1a_bytes(stripped.as_bytes()), mg.mapped_char);
-            let cached = if let Some(&hit) = self.bufs.fast_glyph_cache.math_glyphs.get(&mkey) {
-                hit
-            } else {
-                let Some(fid) = FontId::parse(stripped) else {
-                    continue;
-                };
-                let Some(blob) = self.env.fonts.math_font(fid) else {
-                    continue;
-                };
-                let Some(gid) = self
-                    .bufs
-                    .charmap_cache
-                    .resolve(blob, mg.mapped_char, font_gen)
-                else {
-                    continue;
-                };
-                let Some(inserted) = self.slug_cache.get_or_insert_font_glyph(
-                    self.scratch,
-                    blob.data(),
-                    blob.id(),
-                    0,
-                    &[],
-                    gid,
-                ) else {
-                    continue;
-                };
-                self.bufs
-                    .fast_glyph_cache
-                    .math_glyphs
-                    .insert(mkey, inserted);
-                inserted
+            let Some(cached) = self.resolve_math_glyph(&mg.font_name, mg.mapped_char) else {
+                continue;
             };
             if cached.is_empty() {
                 continue;
             }
             let color = mg.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mg.x, mg.y));
-            self.emit_slug_glyph((p_world, mg.font_size, trig), color, cached);
+            self.push_slug_glyph_instance((p_world, mg.font_size, trig), color, cached);
         }
     }
 
@@ -202,29 +204,18 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let (eff, rot) = pose;
         let is_axis_aligned = rot.abs() < 1e-6;
         for mp in &layout.math_paths {
-            let cached = if let Some(&hit) =
-                self.bufs.fast_glyph_cache.math_paths.get(&mp.path_hash)
-            {
-                hit
-            } else {
-                let Some(inserted) =
-                    self.slug_cache
-                        .get_or_insert_path(self.scratch, mp.path_hash, &mp.commands)
-                else {
-                    continue;
-                };
-                self.bufs
-                    .fast_glyph_cache
-                    .math_paths
-                    .insert(mp.path_hash, inserted);
-                inserted
+            let Some(cached) =
+                self.slug_cache
+                    .get_or_insert_path(self.slug, mp.path_hash, &mp.commands)
+            else {
+                continue;
             };
             if cached.is_empty() {
                 continue;
             }
             let color = mp.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mp.x, mp.y));
-            self.emit_slug_glyph((p_world, mp.scale_px, trig), color, cached);
+            self.push_slug_glyph_instance((p_world, mp.scale_px, trig), color, cached);
         }
     }
 }

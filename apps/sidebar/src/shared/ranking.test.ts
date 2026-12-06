@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Ev } from "./model";
 import { nextPair, ranked } from "./ranking";
-import { localModel } from "$shared/livestore/local";
+import { localModel } from "$shared/model";
 
 interface Case {
   name: string;

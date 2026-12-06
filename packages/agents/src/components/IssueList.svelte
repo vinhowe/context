@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon, cn, type IconName } from "@context/ui";
   import { nav } from "../keys/nav.svelte";
   import type { IssueAppId } from "../lib/issueApps";
   import { TAB_LABELS } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab } from "../lib/issues.svelte";
-  import { Icon, cn } from "@context/ui";
   import {
     hasNonLiveVerify,
     hasRestartableStaged,
@@ -63,7 +63,40 @@
     restarting = true;
     onRestartToUpdate();
   }
+
+  const cursorTone = (id: string, extra = ""): string =>
+    id === cursor
+      ? active
+        ? cn("border-l-primary bg-accent/80", extra)
+        : "border-l-muted-foreground/40 bg-accent/40"
+      : "";
 </script>
+
+{#snippet verifyRows(items: readonly Issue[], muted = false)}
+  {#each items as item (item.id)}
+    <IssueListRow {item} {cursor} {active} {muted} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
+  {/each}
+{/snippet}
+
+{#snippet sectionBanner(icon: IconName, label: string, count: number, cls: string)}
+  <div
+    class={cn(
+      "flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium",
+      cls,
+    )}
+  >
+    <Icon name={icon} class="size-3 shrink-0" />
+    <span>{label}</span>
+    <span class="ml-auto font-mono text-muted-foreground tabular-nums">{count}</span>
+  </div>
+{/snippet}
+
+{#snippet chevronLabel(expanded: boolean, icon: IconName, label: string, count: number)}
+  <Icon name="chevron-right" class={cn("size-3 shrink-0 transition-transform", expanded && "rotate-90")} />
+  <Icon name={icon} class="size-3 shrink-0" />
+  <span class="truncate">{label}</span>
+  <span class="ml-auto font-mono tabular-nums">{count}</span>
+{/snippet}
 
 <div class={cn("min-h-0 min-w-0 overflow-y-auto", showBorder && "border-r")} bind:this={listEl}>
   {#if tab === "copy"}
@@ -80,7 +113,7 @@
         }}
         class={cn(
           "flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-l-2 border-l-transparent py-2 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-xs hover:bg-accent/50",
-          key === cursor && (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
+          cursorTone(key),
         )}
       >
         <div class="flex w-full min-w-0 items-center gap-1.5">
@@ -104,16 +137,13 @@
   {:else if grouped && verifyGroups}
     <div data-verify-section="live">
       {#if verifyGroups.live.length > 0}
-        <div
-          class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-400"
-        >
-          <Icon name="check-circle" class="size-3 shrink-0" />
-          <span>Live in this build</span>
-          <span class="ml-auto font-mono text-muted-foreground tabular-nums">{verifyGroups.live.length}</span>
-        </div>
-        {#each verifyGroups.live as item (item.id)}
-          <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
-        {/each}
+        {@render sectionBanner(
+          "check-circle",
+          "Live in this build",
+          verifyGroups.live.length,
+          "text-emerald-700 dark:text-emerald-400",
+        )}
+        {@render verifyRows(verifyGroups.live)}
       {:else if verifyGroups.pending.length === 0}
         <p class="border-b px-(--issues-px) py-3 text-xs text-muted-foreground">
           Nothing live to verify in this build.
@@ -122,25 +152,13 @@
     </div>
 
     {#if verifyGroups.pending.length > 0}
-      <div data-verify-section="pending">
-        {#each verifyGroups.pending as item (item.id)}
-          <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
-        {/each}
-      </div>
+      <div data-verify-section="pending">{@render verifyRows(verifyGroups.pending)}</div>
     {/if}
 
     {#if verifyGroups.unchecked.length > 0}
       <div data-verify-section="unchecked">
-        <div
-          class="flex items-center gap-1.5 border-b bg-muted/25 px-(--issues-px) py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
-        >
-          <Icon name="circle-dashed" class="size-3 shrink-0" />
-          <span>Unchecked</span>
-          <span class="ml-auto font-mono tabular-nums">{verifyGroups.unchecked.length}</span>
-        </div>
-        {#each verifyGroups.unchecked as item (item.id)}
-          <IssueListRow {item} {cursor} {active} showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
-        {/each}
+        {@render sectionBanner("circle-dashed", "Unchecked", verifyGroups.unchecked.length, "text-muted-foreground")}
+        {@render verifyRows(verifyGroups.unchecked)}
       </div>
     {/if}
 
@@ -151,8 +169,7 @@
           data-cursor={VERIFY_STAGED_HEADER_ID === cursor || undefined}
           class={cn(
             "flex items-center gap-1 border-b border-l-2 border-l-transparent bg-amber-500/10 pr-(--issues-px)",
-            VERIFY_STAGED_HEADER_ID === cursor &&
-              (active ? "border-l-primary bg-accent/80" : "border-l-muted-foreground/40 bg-accent/40"),
+            cursorTone(VERIFY_STAGED_HEADER_ID),
           )}
         >
           <button
@@ -168,13 +185,7 @@
               canRestartStaged ? "pr-1.5" : "pr-0",
             )}
           >
-            <Icon
-              name="chevron-right"
-              class={cn("size-3 shrink-0 transition-transform", verifyExpanded.staged && "rotate-90")}
-            />
-            <Icon name="refresh" class="size-3 shrink-0" />
-            <span class="truncate">Restart to test</span>
-            <span class="ml-auto font-mono tabular-nums">{verifyGroups.staged.length}</span>
+            {@render chevronLabel(verifyExpanded.staged, "refresh", "Restart to test", verifyGroups.staged.length)}
           </button>
           {#if canRestartStaged}
             <button
@@ -193,11 +204,7 @@
             </button>
           {/if}
         </div>
-        {#if verifyExpanded.staged}
-          {#each verifyGroups.staged as item (item.id)}
-            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
-          {/each}
-        {/if}
+        {#if verifyExpanded.staged}{@render verifyRows(verifyGroups.staged, true)}{/if}
       </div>
     {/if}
 
@@ -215,23 +222,17 @@
           }}
           class={cn(
             "flex w-full items-center gap-1.5 border-b border-l-2 border-l-transparent bg-muted/35 py-1.5 pr-(--issues-px) pl-[calc(var(--issues-px)-2px)] text-left text-[0.6875rem] font-medium text-muted-foreground hover:bg-muted/60",
-            VERIFY_NOT_DEPLOYED_HEADER_ID === cursor &&
-              (active ? "border-l-primary bg-accent/80 text-foreground" : "border-l-muted-foreground/40 bg-accent/40"),
+            cursorTone(VERIFY_NOT_DEPLOYED_HEADER_ID, "text-foreground"),
           )}
         >
-          <Icon
-            name="chevron-right"
-            class={cn("size-3 shrink-0 transition-transform", verifyExpanded.notDeployed && "rotate-90")}
-          />
-          <Icon name="clock" class="size-3 shrink-0" />
-          <span class="truncate">Not deployed yet</span>
-          <span class="ml-auto font-mono tabular-nums">{verifyGroups.notDeployed.length}</span>
+          {@render chevronLabel(
+            verifyExpanded.notDeployed,
+            "clock",
+            "Not deployed yet",
+            verifyGroups.notDeployed.length,
+          )}
         </button>
-        {#if verifyExpanded.notDeployed}
-          {#each verifyGroups.notDeployed as item (item.id)}
-            <IssueListRow {item} {cursor} {active} muted showVerifyDot={false} onSelect={onSelectRow} {onOpen} />
-          {/each}
-        {/if}
+        {#if verifyExpanded.notDeployed}{@render verifyRows(verifyGroups.notDeployed, true)}{/if}
       </div>
     {/if}
   {:else}

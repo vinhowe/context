@@ -2,7 +2,8 @@
 // Configures git hooks and hydrates the read-only `vendor/t3code` submodule inside linked worktrees
 // by borrowing the main checkout's local git objects and node_modules (zero network, clean git status).
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -74,5 +75,32 @@ function hydrateSubmoduleInWorktree(): void {
   rmSync(join(ROOT, "node_modules/.cache/eslint"), { recursive: true, force: true });
 }
 
+function linkWasmPkgInWorktree(): void {
+  const mainRoot = mainCheckoutRoot();
+  if (!mainRoot) return;
+  const srcPkg = join(mainRoot, "crates/canvas-wasm/pkg");
+  const dstPkg = join(ROOT, "crates/canvas-wasm/pkg");
+  if (existsSync(join(srcPkg, "canvas_wasm_bg.wasm")) && !existsSync(dstPkg)) {
+    symlinkSync(srcPkg, dstPkg, "dir");
+  }
+}
+
+function linkCargoTargetInWorktree(): void {
+  if (!mainCheckoutRoot()) return;
+  const dstTarget = join(ROOT, "target");
+  try {
+    lstatSync(dstTarget);
+    return;
+  } catch {
+    // Missing: link to a single shared worktree Cargo target dir (isolated from main's target/).
+  }
+  const envTarget = process.env.CARGO_TARGET_DIR?.trim();
+  const sharedTarget = envTarget?.length ? envTarget : join(homedir(), ".cache/note-agent-worktree-target");
+  mkdirSync(sharedTarget, { recursive: true });
+  symlinkSync(sharedTarget, dstTarget, "dir");
+}
+
 configureHooks();
 hydrateSubmoduleInWorktree();
+linkWasmPkgInWorktree();
+linkCargoTargetInWorktree();

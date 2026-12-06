@@ -3,7 +3,7 @@
  * read this one table, so the help cannot drift from what the keys do.
  */
 import { copy, type CopyRef } from "../lib/copy";
-import { parseKeys } from "./notation";
+import { parseKeys } from "@context/ui/keys";
 
 /** A part of the screen with a cursor. The composer is an editor, reached with `i`, not a region. */
 export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues";

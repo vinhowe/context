@@ -8,11 +8,7 @@
 
 {#each list as d, i (i)}
   <span
-    class="text-[0.625rem] {d.warn
-      ? 'text-amber-600 dark:text-amber-400'
-      : strong
-        ? 'font-medium text-foreground/85'
-        : ''}"
+    class="text-3xs {d.warn ? 'text-amber-600 dark:text-amber-400' : strong ? 'font-medium text-foreground/85' : ''}"
     title={d.title}
   >
     {d.text}

@@ -1,4 +1,3 @@
-use super::storage::detect_media_mime;
 use super::test_support::{
     TestDirGuard, guest_get_status, has_temp_part_files, make_disk_state, post_blob_json,
     sample_media_node, sample_png_bytes, spawn_test_router, upload_test_blob,
@@ -10,6 +9,7 @@ use super::{
 use crate::share::now_unix_secs;
 use crate::{build_guest_router, build_router};
 use axum::http::StatusCode;
+use canvas_schema::detect_media_mime;
 use canvas_schema::{BoardId, Command, NodeId};
 use std::sync::Arc;
 

@@ -1,52 +1,25 @@
 // Reactive MRU history and switcher modal state shared across Agents switchers.
+import { defaultLocalStorage, readStorageJson, writeStorageJson, type StorageLike } from "@context/ui/storage";
 import { nav } from "../keys/nav.svelte";
 import type { SwitchTarget } from "./switcher";
 
 const STORAGE_KEY = "context-agents:mru";
 const MAX_ENTRIES = 40;
 
-export interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
+export type { StorageLike };
 export type SwitcherMode = "closed" | "quick" | "mru";
 
-function readStorage(storage: StorageLike | null): string[] {
-  if (!storage) return [];
-  try {
-    const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    const out: string[] = [];
-    for (const item of parsed) {
-      if (typeof item === "string" && item.length > 0 && !out.includes(item)) {
-        out.push(item);
-        if (out.length >= MAX_ENTRIES) break;
-      }
+function readMruEntries(storage: StorageLike | null): string[] {
+  const parsed = readStorageJson(STORAGE_KEY, storage);
+  if (!Array.isArray(parsed)) return [];
+  const out: string[] = [];
+  for (const item of parsed) {
+    if (typeof item === "string" && item.length > 0 && !out.includes(item)) {
+      out.push(item);
+      if (out.length >= MAX_ENTRIES) break;
     }
-    return out;
-  } catch {
-    return [];
   }
-}
-
-function writeStorage(storage: StorageLike | null, entries: readonly string[]): void {
-  if (!storage) return;
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Ignore storage quota or disabled storage.
-  }
-}
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
+  return out;
 }
 
 export class MruSwitcherStore {
@@ -57,16 +30,16 @@ export class MruSwitcherStore {
   mruIndex = $state(0);
   mruPending = $state("");
 
-  constructor(storage: StorageLike | null = defaultStorage()) {
+  constructor(storage: StorageLike | null = defaultLocalStorage()) {
     this.#storage = storage;
-    this.entries = readStorage(storage);
+    this.entries = readMruEntries(storage);
   }
 
   record(key: string): void {
     if (!key || this.entries[0] === key) return;
     const next = [key, ...this.entries.filter((item) => item !== key)].slice(0, MAX_ENTRIES);
     this.entries = next;
-    writeStorage(this.#storage, next);
+    writeStorageJson(STORAGE_KEY, next, this.#storage);
   }
 
   openQuick(): void {

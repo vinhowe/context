@@ -4,7 +4,7 @@
   import { nav } from "../keys/nav.svelte";
   import { Badge, Icon, Kbd, cn } from "@context/ui";
   import { copy } from "../lib/copy";
-  import { issueStatusLabel } from "../lib/issues-helpers";
+  import { issueStatusLabel, issueStatusTone, shortTime } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
   import IssueActions from "./IssueActions.svelte";
   import IssueAttachments from "./IssueAttachments.svelte";
@@ -64,17 +64,6 @@
   });
 
   const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
-
-  function shortTime(iso: string): string {
-    return iso.slice(0, 16).replace("T", " ");
-  }
-
-  function statusTone(status: string): string {
-    if (status === "verify") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
-    if (status === "in_progress") return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
-    if (status === "closed" || status === "approved") return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
-    return "bg-muted text-muted-foreground";
-  }
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -104,7 +93,7 @@
         <div class="flex min-w-0 flex-col gap-1.5">
           <div class="flex min-h-5 items-start justify-between gap-x-3 gap-y-1" data-issue-meta>
             <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <Badge variant="secondary" class={cn(metaBadge, "uppercase", statusTone(issue.status))}>
+              <Badge variant="secondary" class={cn(metaBadge, "uppercase", issueStatusTone(issue.status))}>
                 {issueStatusLabel(issue.status)}
               </Badge>
               <span class="font-mono leading-5 text-muted-foreground">{issue.id}</span>

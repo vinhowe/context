@@ -107,6 +107,12 @@ fn app_frame_derives_live_host_and_supports_custom_title_override() {
         },
         "nytimes.com"
     );
+
+    // Empty URL falls back to clean "Website" label rather than raw bundle_id.
+    assert_eq!(
+        widget_header_display_title(None, "app.frame", r#"{"url":""}"#),
+        "Website"
+    );
 }
 
 #[test]

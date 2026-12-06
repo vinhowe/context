@@ -4,7 +4,7 @@
  */
 import type { Issue } from "@context/issues/core";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 
 const ISSUE_APP_IDS = ["agents", "sidebar", "canvas", "canvas-ipad", "hub"] as const;
 export type IssueAppId = (typeof ISSUE_APP_IDS)[number];

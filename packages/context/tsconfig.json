@@ -4,19 +4,13 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["chrome", "node", "svelte", "vite/client", "@webgpu/types"],
+    "types": ["chrome", "node", "vite/client", "@webgpu/types"],
     "declaration": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "$shared/*": ["../../apps/sidebar/src/shared/*"],
-      "$lib/*": ["../../apps/sidebar/src/renderer/src/lib/*"]
+      "$shared/*": ["../../apps/sidebar/src/shared/*"]
     }
   },
-  "include": [
-    "src",
-    "vite.config.ts",
-    "../../apps/sidebar/src/renderer/src/lib/global.d.ts",
-    "../../apps/sidebar/src/renderer/src/copy-catalog.d.ts"
-  ]
+  "include": ["src", "vite.config.ts"]
 }

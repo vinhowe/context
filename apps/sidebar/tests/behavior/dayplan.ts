@@ -128,7 +128,7 @@ S(
   k("a"),
   t(" #recip"),
 );
-S("↵: filed in Recipes there and then, the #recip gone from its words", k("Enter"));
+S("⇧↵: filed in Recipes there and then, the #recip gone from its words", k("Shift+Enter"));
 S("Esc Esc: saved; u: out of Recipes again", k("Escape", "Escape", "u"));
 S(
   "back, Space into Groceries, then away: the sidebar stays in Groceries, where you left it",

@@ -1,6 +1,22 @@
 import { getCanvasHostConfig } from "../host-config.ts";
-import { deleteIdbBlob, openBlobDatabase, readIdbBlob, writeIdbBlob } from "./blob-idb.ts";
-import { decodeBlobImageSource, type GpuImageSource, isAvifMagic } from "./hdr-image.ts";
+import { idbRead, idbWrite, openIdbDatabase } from "../idb-store.ts";
+import { requireCanvasClientDelegates } from "../wasm/client-delegates.ts";
+import { decodeBlobImageSource, type GpuImageSource } from "./hdr-image.ts";
+
+const BLOB_IDB_OPTS = { name: "canvas-blob-cache", version: 1, storeName: "blobs", keyPath: "sha256" } as const;
+
+interface StoredBlobRecord {
+  sha256: string;
+  mime: string;
+  bytes: Uint8Array;
+  updatedAtMs: number;
+}
+
+function decodeStoredBlob(raw: unknown): StoredBlobRecord | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const rec = raw as { sha256?: unknown; bytes?: unknown };
+  return typeof rec.sha256 === "string" && rec.bytes instanceof Uint8Array ? (raw as StoredBlobRecord) : null;
+}
 
 export type MediaMime = "image/png" | "image/jpeg" | "image/webp" | "image/avif" | "application/pdf";
 
@@ -31,31 +47,13 @@ interface MemoryEntry {
 const DEFAULT_MAX_MEMORY_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_MEMORY_ENTRIES = 32;
 
-const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const JPEG_MAGIC = [0xff, 0xd8, 0xff];
-const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46];
-const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50];
-const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
-function matchesBytesAt(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {
-  if (bytes.byteLength < offset + expected.length) return false;
-  for (let i = 0; i < expected.length; i++) {
-    if (bytes[offset + i] !== expected[i]) return false;
-  }
-  return true;
-}
-
-/** Validate leading magic bytes matching `canvas-server/src/blobs.rs`. */
+/** Validate leading magic bytes via canonical Rust `canvas-client::detect_media_mime`. */
 export function validateMediaMagic(bytes: Uint8Array): MediaMime | null {
-  if (matchesBytesAt(bytes, 0, PNG_MAGIC)) return "image/png";
-  if (matchesBytesAt(bytes, 0, JPEG_MAGIC)) return "image/jpeg";
-  if (bytes.byteLength >= 12 && matchesBytesAt(bytes, 0, RIFF_MAGIC) && matchesBytesAt(bytes, 8, WEBP_MAGIC)) {
-    return "image/webp";
-  }
-  if (matchesBytesAt(bytes, 0, PDF_MAGIC)) return "application/pdf";
-  if (isAvifMagic(bytes)) return "image/avif";
-  return null;
+  const header = bytes.byteLength > 64 ? bytes.subarray(0, 64) : bytes;
+  const mime = requireCanvasClientDelegates().detectMediaMime(header);
+  return (mime as MediaMime | undefined) ?? null;
 }
 
 /** Compute lowercase 64-character hex SHA-256 digest of `bytes`. */
@@ -136,7 +134,9 @@ export class BlobCache {
     this.setMemory(sha256, { bytes: copy, mime: detected });
     const db = await this.getDb();
     if (db && !this.isDisposed()) {
-      await writeIdbBlob(db, { sha256, mime: detected, bytes: copy, updatedAtMs: Date.now() });
+      await idbWrite(db, BLOB_IDB_OPTS.storeName, (s) =>
+        s.put({ sha256, mime: detected, bytes: copy, updatedAtMs: Date.now() }),
+      );
     }
   }
 
@@ -214,7 +214,7 @@ export class BlobCache {
   }
 
   private async initDb(idb: IDBFactory): Promise<IDBDatabase | null> {
-    const db = await openBlobDatabase(idb);
+    const db = await openIdbDatabase(idb, BLOB_IDB_OPTS);
     if (this.disposed) {
       db?.close();
       return null;
@@ -230,12 +230,12 @@ export class BlobCache {
   private async readVerifiedIdb(sha256: string): Promise<MemoryEntry | null> {
     const db = await this.getDb();
     if (!db || this.isDisposed()) return null;
-    const record = await readIdbBlob(db, sha256);
+    const record = await idbRead(db, BLOB_IDB_OPTS.storeName, sha256, { decode: decodeStoredBlob, fallback: null });
     if (!record || this.isDisposed()) return null;
     const verified = await verifyBlobBytes(sha256, record.bytes);
     if (this.isDisposed()) return null;
     if (!verified) {
-      await deleteIdbBlob(db, sha256);
+      await idbWrite(db, BLOB_IDB_OPTS.storeName, (s) => s.delete(sha256));
       return null;
     }
     const entry: MemoryEntry = { bytes: record.bytes, mime: verified };
@@ -260,7 +260,7 @@ export class BlobCache {
       this.setMemory(sha256, { bytes, mime });
       const db = await this.getDb();
       if (db && !this.isDisposed()) {
-        await writeIdbBlob(db, { sha256, mime, bytes, updatedAtMs: Date.now() });
+        await idbWrite(db, BLOB_IDB_OPTS.storeName, (s) => s.put({ sha256, mime, bytes, updatedAtMs: Date.now() }));
       }
     }
     return { status: "loaded", bytes, mime };

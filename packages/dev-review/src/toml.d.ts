@@ -1,12 +1,6 @@
-export type CopyStatus = "draft" | "approved";
+import type { CopyCatalog, CopyEntry, CopyStatus } from "@context/issues/core";
 
-export interface CopyEntry {
-  status: CopyStatus;
-  template?: string;
-  variants?: Record<string, string>;
-}
-
-export type CopyCatalog = Record<string, CopyEntry>;
+export type { CopyCatalog, CopyEntry, CopyStatus };
 
 export interface RenderedSegment {
   text: string;

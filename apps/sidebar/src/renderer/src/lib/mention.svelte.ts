@@ -12,13 +12,14 @@
 import type { EditorView } from "@codemirror/view";
 import { CHILD_BIAS, childrenFirst } from "./kin";
 import { stanceOf, titleOf, type Entry, type Id, type Stance } from "$shared/model";
-import { exactMatch, fuzzyRank, startsWords } from "$shared/fuzzy";
+import { fuzzyFilter, listStep } from "@context/ui/keys";
+import { exactMatch, startsWords } from "$shared/fuzzy";
 import { named } from "$shared/names";
+import { refTo } from "$shared/refs";
 import { parseTerm, termLine } from "$shared/when";
 import * as act from "./actions";
 import { addDest, compose, toggleDest } from "./compose.svelte";
 import { chosen, onRow, rowThread } from "./rowchoices";
-import { listStep } from "./keys";
 import { pinOffer } from "./pinview";
 import { store } from "./store.svelte";
 import { track } from "./track";
@@ -134,7 +135,9 @@ function ranked(q: string, words = false): MentionItem[] {
           pool.filter((t) => startsWords(q, titleOf(t))),
           kids,
         )
-      : fuzzyRank(q, pool, titleOf, (t) => (kids.has(t.id) ? CHILD_BIAS : 0));
+      : fuzzyFilter(pool, q, titleOf, { bias: (t) => (kids.has(t.id) ? CHILD_BIAS : 0), minScore: 0 }).map(
+          (m) => m.item,
+        );
   const order = [...exact, ...matches.filter((t) => !exact.includes(t))];
   return order.slice(0, 6).map((entry) => ({ kind: "thread", entry, added: added.includes(entry.id) }));
 }
@@ -197,16 +200,42 @@ const PICKED = {
   today: "mention.today",
 } as const;
 
-/** Pick an item (by ↵, ⇥ or a click: `via`). */
-export async function acceptMention(item: MentionItem | undefined, via: string): Promise<void> {
+export type MentionMode = "link" | "file";
+type ThreadMention = Extract<MentionItem, { kind: "thread" | "create" }>;
+const isThreadMention = (item: MentionItem): item is ThreadMention => item.kind === "thread" || item.kind === "create";
+
+/** Insert an inline `[[ID]]` link for a thread (creating it first when needed) so it surfaces in
+ *  that thread's Linked from section without mutating its curated outline. */
+async function linkMention(editor: EditorView, at: { from: number; to: number }, item: ThreadMention): Promise<void> {
+  const id = item.kind === "create" ? await act.newThread(item.name) : item.entry.id;
+  const to = Math.min(at.to, editor.state.doc.length);
+  const from = Math.min(at.from, to);
+  const next = editor.state.doc.sliceString(to, Math.min(to + 1, editor.state.doc.length));
+  const text = `${refTo(id)}${next === " " || next === "\t" ? "" : " "}`;
+  editor.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+  editor.focus();
+}
+
+function applyMention(item: MentionItem, target: Target): Promise<void> {
+  if (target?.entry) return onEntry(item, target.entry);
+  return target ? onRow(item) : onBox(item);
+}
+
+/** Pick an item (by ↵/⇥ to link a thread, or ⇧↵ to formally file it; `via` records the trigger). */
+export async function acceptMention(
+  item: MentionItem | undefined,
+  via: string,
+  mode: MentionMode = "link",
+): Promise<void> {
   const at = mention.at;
   const target = mention.target;
   const editor = target?.editor ?? ui.composer;
   if (!at || !item || !editor) return;
   used(PICKED[item.kind], at.query.startsWith('"') ? '"' : via);
-  editor.dispatch({ changes: { from: spaceBefore(editor, at), to: at.to, insert: "" } });
   mention.at = null;
-  await (target?.entry ? onEntry(item, target.entry) : target ? onRow(item) : onBox(item));
+  if (mode === "link" && isThreadMention(item)) return linkMention(editor, at, item);
+  editor.dispatch({ changes: { from: spaceBefore(editor, at), to: at.to, insert: "" } });
+  await applyMention(item, target);
 }
 
 /** Where the "#query" taken out starts: with the space before it too when it ends its line, so
@@ -259,8 +288,12 @@ export function pinFromEx(term: string): void {
   compose.pin = item.term;
 }
 
-const isPick = (e: KeyboardEvent): boolean => (e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey;
-const pickedBy = (e: KeyboardEvent): string => (e.key === "Tab" ? "⇥" : "↵");
+function pickMode(e: KeyboardEvent): MentionMode | null {
+  if (e.ctrlKey) return null;
+  if (e.key === "Enter" && e.shiftKey) return "file";
+  return (e.key === "Enter" || e.key === "Tab") && !e.shiftKey ? "link" : null;
+}
+const pickedBy = (e: KeyboardEvent): string => (e.key === "Tab" ? "⇥" : e.shiftKey ? "⇧↵" : "↵");
 
 /** The picker's keys, ahead of vim and CodeMirror while it's open. True if it took the key. */
 /** The picker takes keys while it's on screen, and not chords with ⌘ or ⌥. */
@@ -271,11 +304,12 @@ export function mentionKey(e: KeyboardEvent): boolean {
   if (!at || !listening(e)) return false;
   const n = mention.items.length;
   const step = listStep(e);
+  const mode = pickMode(e);
   if (step) {
     if (n) mention.sel = (mention.sel + step + n) % n;
-  } else if (isPick(e)) {
+  } else if (mode) {
     if (!n) return false;
-    void acceptMention(mention.items[mention.sel], pickedBy(e));
+    void acceptMention(mention.items[mention.sel], pickedBy(e), mode);
   } else if (e.key === "Escape" && !e.shiftKey) {
     used("mention.dismiss", "Esc");
     dismissed = at.from;

@@ -77,15 +77,14 @@ CREATE INDEX IF NOT EXISTS idx_blobs_unreferenced
     ON blobs(unreferenced_since_ms)
     WHERE unreferenced_since_ms IS NOT NULL;";
 
+fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, rusqlite::Error> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(1))?;
+    rows.collect()
+}
+
 pub(super) fn init_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
-    let mut cols: Vec<String> = Vec::new();
-    {
-        let mut stmt = conn.prepare("PRAGMA table_info(boards)")?;
-        let rows = stmt.query_map([], |r| r.get::<_, String>(1))?;
-        for name in rows {
-            cols.push(name?);
-        }
-    }
+    let cols = table_columns(conn, "boards")?;
     if !cols.is_empty()
         && (!cols.iter().any(|c| c == "title") || !cols.iter().any(|c| c == "tags_json"))
     {
@@ -106,25 +105,24 @@ pub(super) fn init_schema(conn: &Connection) -> Result<(), rusqlite::Error> {
 }
 
 fn migrate_share_links_columns(conn: &Connection) -> Result<(), rusqlite::Error> {
-    let mut cols: Vec<String> = Vec::new();
-    {
-        let mut stmt = conn.prepare("PRAGMA table_info(share_links)")?;
-        let rows = stmt.query_map([], |r| r.get::<_, String>(1))?;
-        for name in rows {
-            cols.push(name?);
-        }
-    }
-    if !cols.iter().any(|c| c == "mcp") {
-        conn.execute(
+    let cols = table_columns(conn, "share_links")?;
+    for (name, sql) in [
+        (
+            "mcp",
             "ALTER TABLE share_links ADD COLUMN mcp INTEGER NOT NULL DEFAULT 0",
-            [],
-        )?;
-    }
-    if !cols.iter().any(|c| c == "token_hash") {
-        conn.execute("ALTER TABLE share_links ADD COLUMN token_hash TEXT", [])?;
-    }
-    if !cols.iter().any(|c| c == "share_url") {
-        conn.execute("ALTER TABLE share_links ADD COLUMN share_url TEXT", [])?;
+        ),
+        (
+            "token_hash",
+            "ALTER TABLE share_links ADD COLUMN token_hash TEXT",
+        ),
+        (
+            "share_url",
+            "ALTER TABLE share_links ADD COLUMN share_url TEXT",
+        ),
+    ] {
+        if !cols.iter().any(|c| c == name) {
+            conn.execute(sql, [])?;
+        }
     }
     Ok(())
 }

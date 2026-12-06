@@ -10,10 +10,14 @@
       "default": "./src/index.ts"
     },
     "./tooltip-state": "./src/tooltip-state.ts",
-    "./shortcut-keys": "./src/shortcut-keys.ts"
+    "./shortcut-keys": "./src/shortcut-keys.ts",
+    "./keys": "./src/keys.ts",
+    "./storage": "./src/storage.ts"
   },
   "scripts": {
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",
+    "test": "node --test src/*.test.ts",
+    "test:all": "node --test src/*.test.ts"
   },
   "dependencies": {
     "cn": "catalog:",

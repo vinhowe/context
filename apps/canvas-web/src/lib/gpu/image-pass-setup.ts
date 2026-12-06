@@ -22,6 +22,8 @@ import {
   TEX_USAGE_COPY_DST,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
+  USAGE_COPY_DST,
+  USAGE_UNIFORM,
 } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -48,8 +50,12 @@ export function createImagePassGpuResources(opts: {
   hdrCapable?: boolean | undefined;
 }): ImagePassGpuResources {
   const { device, format, uniformBuf, maxDim, canvas } = opts;
-  const pipeline = createPipeline(device, IMAGE_WGSL, format, "premult");
-  const quadStore = new DynamicStorageBuffer(device, pipeline, uniformBuf);
+  const pipeline = createPipeline(device, { code: IMAGE_WGSL, vs: "image_vs", fs: "image_fs" }, format, "premult");
+  const edrBuf = device.createBuffer({ size: 16, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+  device.queue.writeBuffer(edrBuf, 0, new Float32Array([1.0, 1.0, 0.0, 0.0]));
+  const quadStore = new DynamicStorageBuffer(device, pipeline, uniformBuf, {
+    extraBindings: [{ binding: 2, buffer: edrBuf, owned: true }],
+  });
   const sampler = device.createSampler({
     magFilter: "linear",
     minFilter: "linear",

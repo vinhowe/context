@@ -47,6 +47,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case code
   case command
   case connector
+  case context
   case copy
   case cornerDownLeft = "corner-down-left"
   case cornerUpRight = "corner-up-right"
@@ -73,6 +74,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case gripHorizontal = "grip-horizontal"
   case group
   case hand
+  case hardDrive = "hard-drive"
   case hash
   case image
   case images
@@ -93,6 +95,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case lock
   case lockOpen = "lock-open"
   case maximize
+  case memory
   case messageQuestion = "message-question"
   case messageSquare = "message-square"
   case minus

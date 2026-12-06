@@ -37,7 +37,7 @@
           >
             {titleOf(found.entry)}
           </span>
-          <span class="flex shrink-0 items-center gap-1 text-[0.625rem] text-muted-foreground/80">
+          <span class="flex shrink-0 items-center gap-1 text-3xs text-muted-foreground/80">
             {#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}">
                 {titleOf(found.thread)}
               </span>{/if}{stamp(found.entry.createdAt)}
@@ -47,7 +47,7 @@
         <div class="px-2 py-1 text-xs text-muted-foreground/70"><Copy id="sidebar.link_picker.no_matches" /></div>
       {/each}
       <div
-        class="mt-0.5 flex items-center gap-1 border-t border-pod-border px-2 pt-1 pb-0.5 text-[0.625rem] text-muted-foreground/70"
+        class="mt-1 flex items-center gap-1 border-t border-pod-border px-2 pt-1.5 pb-1 text-2xs text-muted-foreground/70"
       >
         <Keys keys="↵" class="h-3.5" /><Copy id="sidebar.link_picker.link" />
       </div>

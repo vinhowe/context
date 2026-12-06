@@ -1,9 +1,16 @@
-use canvas_ffi::c_abi::{
-    canvas_create, canvas_create_widget_json, canvas_destroy, canvas_free_string,
-    canvas_set_editing_widget, canvas_set_widget_title, canvas_visible_widgets_json,
-};
+#![expect(clippy::unwrap_used, reason = "FFI integration test")]
+
+use canvas_ffi::c_abi::{canvas_call_json, canvas_create, canvas_destroy, canvas_free_string};
 use std::ffi::{CStr, CString};
-use std::ptr;
+
+fn call_json(handle: *mut canvas_ffi::c_abi::CanvasHandle, req: &serde_json::Value) -> String {
+    let c = CString::new(req.to_string()).unwrap();
+    let ptr = unsafe { canvas_call_json(handle, c.as_ptr()) };
+    assert!(!ptr.is_null());
+    let text = unsafe { CStr::from_ptr(ptr) }.to_str().unwrap().to_owned();
+    unsafe { canvas_free_string(ptr) };
+    text
+}
 
 #[test]
 fn ffi_widget_title_editing_round_trip() {
@@ -11,35 +18,34 @@ fn ffi_widget_title_editing_round_trip() {
     let handle = unsafe { canvas_create(board.as_ptr()) };
     assert!(!handle.is_null());
 
-    let spec = CString::new(
-        r#"{"bundle_id":"ai.calc","title":"Initial","html":"<div>ok</div>","state_json":"{}"}"#,
-    )
+    let spec =
+        r#"{"bundle_id":"ai.calc","title":"Initial","html":"<div>ok</div>","state_json":"{}"}"#;
+    let wid: String = serde_json::from_str(&call_json(
+        handle,
+        &serde_json::json!({"op":"create_widget","spec_json":spec}),
+    ))
     .unwrap();
-    let wid_ptr = unsafe { canvas_create_widget_json(handle, spec.as_ptr()) };
-    assert!(!wid_ptr.is_null());
-    let wid = unsafe { CStr::from_ptr(wid_ptr) }
-        .to_str()
-        .unwrap()
-        .to_owned();
-    unsafe { canvas_free_string(wid_ptr) };
 
-    let wid_c = CString::new(wid).unwrap();
-    let renamed = CString::new("Scientific Calc").unwrap();
-    unsafe { canvas_set_editing_widget(handle, wid_c.as_ptr()) };
-    assert!(unsafe { canvas_set_widget_title(handle, wid_c.as_ptr(), renamed.as_ptr()) });
-    unsafe { canvas_set_editing_widget(handle, ptr::null()) };
+    call_json(
+        handle,
+        &serde_json::json!({"op":"set_editing_widget","node_id":wid}),
+    );
+    assert_eq!(
+        call_json(
+            handle,
+            &serde_json::json!({"op":"set_widget_title","node_id":wid,"title":"Scientific Calc"})
+        ),
+        "true"
+    );
+    call_json(
+        handle,
+        &serde_json::json!({"op":"set_editing_widget","node_id":null}),
+    );
 
-    let vis_ptr = canvas_visible_widgets_json(handle, 1280.0, 800.0);
-    assert!(!vis_ptr.is_null());
-    let vis_json = unsafe { CStr::from_ptr(vis_ptr) }
-        .to_str()
-        .unwrap()
-        .to_owned();
-    unsafe { canvas_free_string(vis_ptr) };
+    let vis_json = call_json(
+        handle,
+        &serde_json::json!({"op":"visible_widgets","viewport_w":1280.0,"viewport_h":800.0}),
+    );
     assert!(vis_json.contains("Scientific Calc"));
-
-    assert!(!unsafe { canvas_set_widget_title(handle, ptr::null(), renamed.as_ptr()) });
-    assert!(!unsafe { canvas_set_widget_title(handle, wid_c.as_ptr(), ptr::null()) });
-
     unsafe { canvas_destroy(handle) };
 }

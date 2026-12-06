@@ -13,28 +13,9 @@ impl BoardStore {
     /// # Errors
     /// Returns an error string if the `SQLite` update fails.
     pub fn reindex_board_fts(&self, state: &SyncServerState) -> Result<(), String> {
-        let tree = project_semantic_tree(&state.doc, &state.text, None);
-        let content = extract_searchable_content(&tree);
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| format!("sqlite tx begin: {e}"))?;
-        let meta: Option<(String, String)> = tx
-            .query_row(
-                "SELECT title, tags_json FROM boards WHERE board_id = ?1",
-                params![&state.doc.id.0],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()
-            .map_err(|e| format!("sqlite read board meta for fts: {e}"))?;
-        if let Some((title, tags_json)) = meta {
-            let tags_text = parse_tags_json(&tags_json).join(" ");
-            upsert_board_fts_tx(&tx, &state.doc.id.0, &title, &tags_text, &content)?;
-        }
-        tx.commit().map_err(|e| format!("sqlite tx commit: {e}"))
+        let content =
+            extract_searchable_content(&project_semantic_tree(&state.doc, &state.text, None));
+        self.with_tx(|tx| sync_fts_for_existing_board_tx(tx, &state.doc.id.0, &content))
     }
 
     /// Search boards using sanitized `FTS5` prefix matching and `bm25` column weights.
@@ -60,40 +41,38 @@ impl BoardStore {
             FolderFilter::RootOnly => (1_i64, None),
             FolderFilter::InFolder(fid) => (2_i64, Some(fid.0.as_str())),
         };
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT b.board_id, b.title, b.parent_folder_id, b.tags_json, b.archived,
-                        snippet(board_fts, -1, '', '', '...', 16) AS snippet,
-                        bm25(board_fts, 0.0, 10.0, 5.0, 1.0) AS rank
-                 FROM board_fts
-                 JOIN boards b ON b.board_id = board_fts.board_id
-                 WHERE board_fts MATCH ?1
-                   AND (?2 = 1 OR b.archived = 0)
-                   AND (?3 = 0
-                        OR (?3 = 1 AND b.parent_folder_id IS NULL)
-                        OR (?3 = 2 AND b.parent_folder_id = ?4))
-                 ORDER BY rank ASC, b.updated_at_ms DESC
-                 LIMIT ?5",
-            )
-            .map_err(|e| format!("sqlite prepare search: {e}"))?;
-        let rows = stmt
-            .query_map(
-                params![
-                    fts_query,
-                    i64::from(include_archived),
-                    folder_mode,
-                    folder_val,
-                    capped_limit
-                ],
-                parse_search_hit_row,
-            )
-            .map_err(|e| format!("sqlite query search: {e}"))?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("sqlite read search row: {e}"))
+        self.with_conn(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT b.board_id, b.title, b.parent_folder_id, b.tags_json, b.archived,
+                            snippet(board_fts, -1, '', '', '...', 16) AS snippet,
+                            bm25(board_fts, 0.0, 10.0, 5.0, 1.0) AS rank
+                     FROM board_fts
+                     JOIN boards b ON b.board_id = board_fts.board_id
+                     WHERE board_fts MATCH ?1
+                       AND (?2 = 1 OR b.archived = 0)
+                       AND (?3 = 0
+                            OR (?3 = 1 AND b.parent_folder_id IS NULL)
+                            OR (?3 = 2 AND b.parent_folder_id = ?4))
+                     ORDER BY rank ASC, b.updated_at_ms DESC
+                     LIMIT ?5",
+                )
+                .map_err(|e| format!("sqlite prepare search: {e}"))?;
+            let rows = stmt
+                .query_map(
+                    params![
+                        fts_query,
+                        i64::from(include_archived),
+                        folder_mode,
+                        folder_val,
+                        capped_limit
+                    ],
+                    parse_search_hit_row,
+                )
+                .map_err(|e| format!("sqlite query search: {e}"))?;
+            rows.collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("sqlite read search row: {e}"))
+        })
     }
 }
 

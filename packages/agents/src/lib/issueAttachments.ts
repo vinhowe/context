@@ -3,11 +3,10 @@
  * URI parsing/resolution, caption sanitization, `![` autocomplete query detection, candidate ranking,
  * cursor insertion edits, and asset reference extraction/rewriting.
  */
-import type { Extension } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { issueAssetUrl as buildIssueAssetUrl } from "@context/issues/client";
 import type { Issue, IssueAttachment } from "@context/issues/core";
 
-import { fuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch } from "@context/ui/keys";
 
 /** Standard content-addressed issue asset URI (`asset:<64-hex>.<ext>`). */
 export const ASSET_URI_RE = /^asset:([a-f0-9]{64}\.[a-z0-9]{1,8})$/i;
@@ -80,8 +79,7 @@ export function issueAssetUrl(
   if (!parsed) return undefined;
   const local = localUrls?.get(parsed.name);
   if (local) return local;
-  const cleanBase = baseUrl.trim().replace(/\/+$/, "");
-  return `${cleanBase}/issues/assets/${parsed.name}`;
+  return buildIssueAssetUrl(baseUrl.trim(), parsed.name);
 }
 
 /** Strip brackets and newlines from a caption so it stays valid inside `![caption](...)`. */
@@ -301,21 +299,4 @@ export function promptChipAttachments(
   const current = currentIssueId ? byId.get(currentIssueId) : undefined;
   if (current) collectIssueAttachments(current, "current", seen, out);
   return out;
-}
-
-/** CM6 update listener that reports the active `![` image citation query at the primary cursor. */
-export function createImageCiteExtension(onQuery: (query: ActiveImageCiteQuery | null) => void): Extension {
-  return EditorView.updateListener.of((update) => {
-    if (!update.docChanged && !update.selectionSet && !update.focusChanged) return;
-    if (!update.view.hasFocus) {
-      onQuery(null);
-      return;
-    }
-    const sel = update.state.selection.main;
-    if (!sel.empty) {
-      onQuery(null);
-      return;
-    }
-    onQuery(findActiveImageCiteQuery(update.state.doc.toString(), sel.head));
-  });
 }

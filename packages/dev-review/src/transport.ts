@@ -1,9 +1,18 @@
 // Pluggable transport contract for @context/dev-review (Vite HTTP, Electron IPC, or direct hub HTTP).
-import type { CopyEntry, CopyStatus } from "./toml.js";
+import {
+  fetchBuildInfo,
+  parseBuildInfoSummary,
+  type BuildIncludedIssue,
+  type BuildInfoSummary,
+} from "@context/issues/client";
+import { mimeToAssetExt, type CopyEntry, type CopyStatus, type IssueStatus } from "@context/issues/core";
 
 export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
 
-export type FeedbackStatus = "later" | "open" | "in_progress" | "verify" | "closed" | "dismissed";
+export type FeedbackStatus = IssueStatus;
+export type ReviewBuildIssue = BuildIncludedIssue;
+export type ReviewBuildSummary = BuildInfoSummary;
+export { parseBuildInfoSummary as parseReviewBuildSummary };
 
 export interface FeedbackPin {
   id: string;
@@ -51,21 +60,6 @@ export interface ReviewPinInput {
   images?: readonly ReviewImageInput[] | undefined;
 }
 
-export interface ReviewBuildIssue {
-  readonly id: string;
-  readonly title: string;
-  readonly app?: string | undefined;
-  readonly fixSha: string;
-}
-
-export interface ReviewBuildSummary {
-  readonly sha: string;
-  readonly subject?: string | undefined;
-  readonly onMain?: boolean | undefined;
-  readonly includedVerify: readonly ReviewBuildIssue[];
-  readonly missingVerifyCount: number;
-}
-
 export interface ReviewPendingUpdate {
   readonly sha: string;
   readonly commit?: string | undefined;
@@ -109,13 +103,29 @@ export interface ReviewTransport {
   openTracker?(issueId?: string): void;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   const CHUNK = 0x8000;
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
     parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
   }
   return btoa(parts.join(""));
+}
+
+export function base64ToBytes(encoded: string): Uint8Array | null {
+  try {
+    const bin = atob(encoded);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+export async function readImageFile(file: File): Promise<ReviewImageInput> {
+  const ext = file.type.startsWith("image/") ? mimeToAssetExt(file.type) : "png";
+  return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
 }
 
 /** Keep Tab / Shift+Tab cycling inside a popover or dialog container. */
@@ -142,9 +152,7 @@ export async function readPastedImages(event: ClipboardEvent): Promise<ReviewIma
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
-    const rawExt = item.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
-    const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-    out.push({ bytes: new Uint8Array(await file.arrayBuffer()), ext });
+    out.push(await readImageFile(file));
   }
   return out;
 }
@@ -157,52 +165,8 @@ export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImag
 
 const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
 
-function parseBuildIssue(raw: unknown): ReviewBuildIssue | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const r = raw as Record<string, unknown>;
-  const id = nonEmptyString(r.id);
-  const title = nonEmptyString(r.title);
-  const fixSha = nonEmptyString(r.fixSha);
-  if (!id || !title || !fixSha) return null;
-  const app = nonEmptyString(r.app);
-  return { id, title, fixSha, ...(app ? { app } : {}) };
-}
-
-/** Validate an untrusted JSON payload from `/issues/build-info`. */
-export function parseReviewBuildSummary(raw: unknown): ReviewBuildSummary | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const r = raw as Record<string, unknown>;
-  const sha = nonEmptyString(r.sha);
-  if (!sha || !Array.isArray(r.includedVerify)) return null;
-  const subject = nonEmptyString(r.subject);
-  const onMain = typeof r.onMain === "boolean" ? r.onMain : undefined;
-  const includedVerify = r.includedVerify
-    .map(parseBuildIssue)
-    .filter((item): item is ReviewBuildIssue => item !== null);
-  const missingVerifyCount =
-    typeof r.missingVerifyCount === "number" && Number.isFinite(r.missingVerifyCount)
-      ? Math.max(0, Math.round(r.missingVerifyCount))
-      : 0;
-  return {
-    sha,
-    ...(subject ? { subject } : {}),
-    ...(onMain !== undefined ? { onMain } : {}),
-    includedVerify,
-    missingVerifyCount,
-  };
-}
-
-async function httpLoadBuildSummary(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
-  if (!sha) return null;
-  try {
-    const params = new URLSearchParams({ sha });
-    if (app) params.set("app", app);
-    const res = await fetch(`/issues/build-info?${params.toString()}`);
-    if (!res.ok) return null;
-    return parseReviewBuildSummary((await res.json()) as unknown);
-  } catch {
-    return null;
-  }
+function httpLoadBuildSummary(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
+  return fetchBuildInfo("", sha, { app });
 }
 
 async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {

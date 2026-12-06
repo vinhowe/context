@@ -1826,7 +1826,7 @@ template = "a level in, under the row above, or out (>> <<; writing too)"
 
 [entries."sidebar.help.item.entries_move"]
 status = "draft"
-template = "move to another thread"
+template = "move to another thread (Linked from: move here)"
 
 [entries."sidebar.help.item.entries_new_row"]
 status = "draft"
@@ -2100,6 +2100,14 @@ template = "No matches"
 status = "approved"
 template = "Clear stance"
 
+[entries."sidebar.mention.file_hint"]
+status = "draft"
+template = "file"
+
+[entries."sidebar.mention.link_hint"]
+status = "draft"
+template = "link"
+
 [entries."sidebar.mention.new_thread"]
 status = "draft"
 template = "New thread “{name}”"
@@ -2274,6 +2282,10 @@ template = "Merge “{title}” into…"
 [entries."sidebar.picker.move_create"]
 status = "draft"
 template = "New thread “{name}”, and move this there"
+
+[entries."sidebar.picker.moved_here"]
+status = "draft"
+template = "Moved to {title}, u to undo"
 
 [entries."sidebar.picker.move_prompt"]
 status = "draft"
@@ -2650,6 +2662,126 @@ template = "Open linked agent session (gA)"
 status = "draft"
 template = "Context"
 
+[entries."sidebar.stats.title"]
+status = "approved"
+template = "Stats"
+
+[entries."sidebar.stats.refresh_title"]
+status = "approved"
+template = "Refresh stats"
+
+[entries."sidebar.stats.settings_title"]
+status = "approved"
+template = "Configure disk warning points"
+
+[entries."sidebar.stats.warn_default"]
+status = "approved"
+template = "Default"
+
+[entries."sidebar.stats.warn_unit_pct"]
+status = "approved"
+template = "% used"
+
+[entries."sidebar.stats.warn_unit_gb"]
+status = "approved"
+template = "GB left"
+
+[entries."sidebar.stats.warn_reset"]
+status = "approved"
+template = "Reset"
+
+[entries."sidebar.stats.offline"]
+status = "approved"
+template = "offline"
+
+[entries."sidebar.stats.less"]
+status = "approved"
+template = "Compact"
+
+[entries."sidebar.stats.labels"]
+status = "approved"
+template = "Labels"
+
+[entries."sidebar.stats.expand_title"]
+status = "approved"
+template = "Show machine names"
+
+[entries."sidebar.stats.compact_title"]
+status = "approved"
+template = "Collapse to compact grid"
+
+[entries."sidebar.stats.scanning"]
+status = "approved"
+template = "Checking machines"
+
+[entries."sidebar.stats.close_title"]
+status = "approved"
+template = "Close threshold editor"
+
+[entries."sidebar.stats.tab_warn"]
+status = "approved"
+template = "Warn"
+
+[entries."sidebar.stats.tab_hosts"]
+status = "approved"
+template = "Hosts"
+
+[entries."sidebar.stats.host_placeholder"]
+status = "approved"
+template = "host"
+
+[entries."sidebar.stats.mount_placeholder"]
+status = "approved"
+template = "/mount/path"
+
+[entries."sidebar.stats.add_mount_title"]
+status = "approved"
+template = "Add remote mountpoint"
+
+[entries."sidebar.stats.remove_mount_title"]
+status = "approved"
+template = "Remove mountpoint"
+
+[entries."sidebar.stats.free"]
+status = "approved"
+template = "{amount} free"
+
+[entries."sidebar.stats.tab_repos"]
+status = "approved"
+template = "Repos"
+
+[entries."sidebar.stats.repo_placeholder"]
+status = "approved"
+template = "~/dev/repo"
+
+[entries."sidebar.stats.add_repo_title"]
+status = "approved"
+template = "Add repo SLOC target"
+
+[entries."sidebar.stats.remove_repo_title"]
+status = "approved"
+template = "Remove repo target"
+
+[entries."sidebar.stats.sloc_no_history"]
+status = "approved"
+template = "No history yet, tracks commits"
+
+[entries."sidebar.stats.sloc_commits"]
+status = "approved"
+template = "{count} commits sampled"
+
+[entries."sidebar.stats.memory_label"]
+status = "approved"
+template = "Memory"
+
+[entries."sidebar.stats.ram_label"]
+status = "approved"
+template = "RAM"
+
+[entries."sidebar.stats.swap_label"]
+status = "approved"
+template = "Swap"
+
 [entries."agents.switcher.title"]
 status = "approved"
 template = "Quick switch"
@@ -2812,9 +2944,9 @@ template = "Root (Unfiled)"
 status = "draft"
 template = "Unfiled"
 
-[entries."boards.show_archived"]
+[entries."boards.archived_section"]
 status = "draft"
-template = "Show archived"
+template = "Archived"
 
 [entries."boards.archive"]
 status = "draft"
@@ -2824,9 +2956,41 @@ template = "Archive"
 status = "draft"
 template = "Unarchive"
 
+[entries."boards.archive_current"]
+status = "draft"
+template = "Archive board"
+
+[entries."boards.unarchive_current"]
+status = "draft"
+template = "Unarchive board"
+
 [entries."boards.archived_badge"]
 status = "draft"
 template = "Archived"
+
+[entries."boards.archived_notice"]
+status = "draft"
+template = "Archived “{title}”"
+
+[entries."boards.unarchived_notice"]
+status = "draft"
+template = "Restored “{title}”"
+
+[entries."boards.viewing_archived_notice"]
+status = "draft"
+template = "This board is archived"
+
+[entries."boards.restore_action"]
+status = "draft"
+template = "Restore"
+
+[entries."boards.undo_action"]
+status = "draft"
+template = "Undo"
+
+[entries."boards.dismiss_notice"]
+status = "draft"
+template = "Dismiss notice"
 
 [entries."boards.delete"]
 status = "draft"
@@ -3257,6 +3421,14 @@ template = "Showing synced Retina snapshot. Open in Context Desktop (Electron) f
 [entries."live_frame.unreachable_snapshot"]
 status = "draft"
 template = "{reason}, showing synced snapshot. Start the server or edit the URL above."
+
+[entries."live_frame.url_placeholder"]
+status = "draft"
+template = "Enter a URL..."
+
+[entries."live_frame.empty_hint"]
+status = "draft"
+template = "Enter a URL above and press Enter."
 
 [entries."browser.header.copied"]
 status = "draft"

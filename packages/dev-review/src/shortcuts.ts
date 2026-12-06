@@ -6,6 +6,10 @@
  * `Ctrl+Shift` inside text inputs can map to Cocoa selection commands (e.g. `⌃⇧N`).
  */
 
+import { isEditingTarget } from "@context/ui/keys";
+
+export { isEditingTarget as isEditableTarget };
+
 type OverlayAction = "inspect" | "quick" | "region";
 
 const CODE_ACTIONS: Readonly<Record<string, OverlayAction>> = {
@@ -20,16 +24,8 @@ const KEY_ACTIONS: Readonly<Record<string, OverlayAction>> = {
   s: "region",
 };
 
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  const tag = target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return Boolean(target.closest("[contenteditable='true'], [contenteditable=''], [role='textbox']"));
-}
-
 export function resolveOverlayShortcut(e: KeyboardEvent): OverlayAction | null {
-  if (e.isComposing || isEditableTarget(e.target)) return null;
+  if (e.isComposing || isEditingTarget(e.target)) return null;
   if (!e.ctrlKey || !e.shiftKey || e.metaKey || e.altKey) return null;
   return CODE_ACTIONS[e.code] ?? KEY_ACTIONS[e.key.toLowerCase()] ?? null;
 }

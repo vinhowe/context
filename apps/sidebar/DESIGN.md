@@ -116,10 +116,9 @@ The original brief asked for:
 
 **The sidebar tracks no time** (the user, 2026-11-23: "wholesale disable the bottom-of-screen time
 tracking facility and really any time tracking"). With the rebuild (docs/vocabulary.md) its facts
-went from the log too: focus and visits, looks, breaks, estimates. What stays is tasks (`task`,
-`back`, `leave`, `name`, `drop`): a message to Claude in a thread is a switch to that thread's
-task (the gateway's, `gateway/go.ts`, `shared/taskthreads.ts`), `F` offers first the threads its
-tasks began in (`parents.ts`), and where you are, for the gateway and a capture, is the current
+went from the log too: focus and visits, looks, breaks, estimates. What stays is historical tasks (`task`,
+`back`, `leave`, `name`, `drop`): `F` offers first the threads a thread's
+tasks began in (`parents.ts`, `shared/taskthreads.ts`), and capture defaults to the current
 task's thread (`hereNow`). The sidebar starts at Today. The history of how tasks worked is in
 `docs/archive/the-model.md` and `docs/archive/working-on-the-plan.md`.
 
@@ -350,7 +349,7 @@ The user's principle, applied repeatedly:
   everything after a sequence number. It never interprets events, so the vocabulary can grow
   without touching it.
 - **Devices push their own events until the hub acknowledges them.** The sidebar's store
-  (LiveStore, `src/shared/livestore/hubsync.ts`) says where each push follows, and the hub takes it
+  (`src/shared/synclog.ts`) says where each push follows, and the hub takes it
   whole or says it's `behind`; then the store pulls what came between and pushes again. What's
   waiting is in the store and survives restarts; the mode line counts it while the hub's out of
   reach.
@@ -366,27 +365,6 @@ The user's principle, applied repeatedly:
 - **One hub.** Neutron runs the hub (9330); the sandbox beside it went 2026-11-24, with `:dev` and
   `:prod`. Trying things out without touching the real log is a test's own data and hub
   (`SIDEBAR_DATA`, `SIDEBAR_HUB`), as the behavior record's fake hub is.
-- **Claude Code, from any machine** (`src/gateway/`): a hook (`client/hook.ts`, a
-  UserPromptSubmit hook in `~/.claude/settings.json`) holds back a session's messages until it's
-  in a thread, and then records `task` / `back` events from device `claude-<machine>`,
-  only when you weren't already in it. A message starting `#name` goes to a thread (found as the
-  finder finds one but stricter, each word's start, `#"two words"` for a whole title; a name that
-  finds nothing makes one, opened), `#parent/name` inside another, `#/name` inside the session's
-  own; on its own, nothing else is sent. Scripts (`claude -p`, the SDK) and what the app sends by
-  itself (a background task's news) are left alone; `CLAUDE_THREAD=off` turns it off. It talks to
-  the **threads gateway** on neutron (127.0.0.1:9432, `ops/threads-gateway.service`), the one part
-  of the system on the open internet (Tailscale Funnel, on 10000), so it does only that: with a machine's
-  token (`pnpm gateway token <machine>`, kept only as a hash; `revoke` takes it back) it finds or
-  makes a thread and focuses it, and answers with titles and ids, never anything written. A leaked
-  token shows thread names and can add focuses and threads; the hub itself stays on the tailnet,
-  and the hook's machines never hold the log. Offline, a focus is kept with its time and sent
-  later. Installed with `curl -fsSL <gateway>/install.sh | sh` (Node 22.6+); `set-url.sh` the
-  same way points an installed hook at a new address, and `install.sh` again updates one, keeping
-  its token. A thread is the conversation's, not the session's: resumed (reopened, or carried on
-  from the phone) it has a new session id, and keeps its thread by the ids its transcript had
-  before, or by the last `#name` that went through there (found, never made). With none, it takes
-  the thread last used in its folder (or the nearest around it, short of home); otherwise it's
-  held back with Recent's threads numbered, and a number sent alone chooses one.
 - **A hub names its log** (stored in the hub's SQLite DB), on every batch it sends. The name changes only when the
   log is started again. The sidebar's store, hearing a new name, stops syncing (it's offline, as far as it shows) and never throws
   its copy away by itself.
@@ -651,7 +629,7 @@ Rather than a file-by-file inventory (use `rg` / `ls` for live paths), the sideb
 - **`src/shared/`:** Pure event vocabulary (`events.ts`), projection (`model.ts`), exhaustive inverse undo (`undo.ts`), LiveStore schema + hub sync (`livestore/`), IPC contract (`ipc.ts`), and feature usage keys (`features.ts`). Platform-agnostic (no `process.platform`/`arch`).
 - **`src/main/` & `src/preload/`:** Electron main process (window docking/placement, `assets.ts`, staged `out.next` updater `update.ts`, primary Context window `context-window.ts` / `agents-backend.ts`, Live App Frames host `live-frames.ts`) and typed `window.sidebar` preload bridge.
 - **`src/renderer/src/`:** Svelte 5 runes UI (`livestore.worker.ts` + `lib/store.svelte.ts`), virtualized outliner, vim keybindings, CodeMirror editing via `@context/editor`, shared `@context/ui-theme`, `@context/dev-review` copy provenance, and embedded `@context/agents` / `@context/canvas-web` surfaces.
-- **`src/gateway/` & `hub/`:** Threads gateway for remote Claude Code hooks (`src/gateway/`) and the SQLite-backed WebSocket sync hub (`hub/src/`, `ops/context-hub.service`).
+- **`hub/`:** SQLite-backed WebSocket sync hub (`hub/src/`, `ops/context-hub.service`).
 
 - **Reactivity:** model objects are mutated in place, so Svelte views derive plain values that
   read `store.rev`. Always reach the model through `store.model`, never a cached reference: it's

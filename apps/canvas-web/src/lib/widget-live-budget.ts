@@ -1,16 +1,8 @@
-import { hasWidgetHtml, type VisibleWidget } from "./wasm/widget-types.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
+import { hasWidgetHtml, hasWidgetSnapshot, type VisibleWidget } from "./wasm/widget-types.ts";
 
 /** Hard cap on simultaneously mounted live HTML widget iframes to bound RAM & compositor layers. */
 export const LIVE_WIDGET_MAX_COUNT = 4;
-/** Minimum canvas zoom at which resting HTML widgets mount live (matches Rust Z-split threshold). */
-const LIVE_WIDGET_MIN_ZOOM = 0.45;
-/** Lower hysteresis threshold below which already-live resting HTML widgets evict cleanly. */
-const LIVE_WIDGET_EVICT_ZOOM = 0.38;
-/** Minimum physical CSS dimensions for a resting HTML widget to mount live (matches Rust). */
-const LIVE_WIDGET_MIN_SCREEN_W = 140;
-const LIVE_WIDGET_MIN_SCREEN_H = 100;
-const LIVE_WIDGET_EVICT_SCREEN_W = 115;
-const LIVE_WIDGET_EVICT_SCREEN_H = 82;
 
 export interface LiveWidgetReconcileOptions {
   readOnly: boolean;
@@ -25,66 +17,38 @@ export interface LiveWidgetReconcileResult {
   deferredNewcomers: boolean;
 }
 
-function meetsLiveLodThreshold(w: VisibleWidget, alreadyLive: boolean): boolean {
-  const minZoom = alreadyLive ? LIVE_WIDGET_EVICT_ZOOM : LIVE_WIDGET_MIN_ZOOM;
-  const minW = alreadyLive ? LIVE_WIDGET_EVICT_SCREEN_W : LIVE_WIDGET_MIN_SCREEN_W;
-  const minH = alreadyLive ? LIVE_WIDGET_EVICT_SCREEN_H : LIVE_WIDGET_MIN_SCREEN_H;
-  return w.zoom >= minZoom && w.screen_width >= minW && w.screen_height >= minH;
+function toWidgetCandidate(w: VisibleWidget, erroredIds: ReadonlySet<string>) {
+  return {
+    node_id: w.node_id,
+    bundle_id: w.bundle_id,
+    has_html: hasWidgetHtml(w),
+    has_error: Boolean(w.error_message) || erroredIds.has(w.node_id),
+    has_snapshot: hasWidgetSnapshot(w),
+    is_selected: w.is_selected,
+    is_interacting: w.is_interacting,
+    is_paused: w.is_paused === true,
+    untrusted: w.untrusted === true,
+    zoom: w.zoom,
+    screen_width: w.screen_width,
+    screen_height: w.screen_height,
+  };
 }
 
-/** True when a visible widget qualifies for a live DOM iframe under the performance budget (with LOD hysteresis). */
+/** True when a visible widget qualifies for a live DOM iframe under Rust's canonical LOD & security policy. */
 export function isWidgetLiveEligible(
   w: VisibleWidget,
   readOnly: boolean,
   erroredIds: ReadonlySet<string>,
   alreadyLive = false,
 ): boolean {
-  if (readOnly || w.bundle_id === "app.frame") return false;
-  if (!hasWidgetHtml(w) || w.error_message || erroredIds.has(w.node_id)) return false;
-  if (w.untrusted === true) return w.is_interacting;
-  return w.is_interacting || meetsLiveLodThreshold(w, alreadyLive);
-}
-
-function widgetArea(w: VisibleWidget): number {
-  return w.screen_width * w.screen_height;
-}
-
-function widgetPriority(w: VisibleWidget, activeId: string | null): number {
-  if (w.node_id === activeId) return 2;
-  return w.is_selected ? 1 : 0;
-}
-
-function collectEligible(
-  widgets: readonly VisibleWidget[],
-  currentLive: ReadonlySet<string>,
-  opts: LiveWidgetReconcileOptions,
-): Map<string, VisibleWidget> {
-  const out = new Map<string, VisibleWidget>();
-  for (const w of widgets) {
-    if (isWidgetLiveEligible(w, opts.readOnly, opts.erroredIds, currentLive.has(w.node_id))) out.set(w.node_id, w);
-  }
-  return out;
-}
-
-function sortNewcomers(
-  eligible: ReadonlyMap<string, VisibleWidget>,
-  current: ReadonlySet<string>,
-  activeId: string | null,
-): VisibleWidget[] {
-  return [...eligible.values()]
-    .filter((w) => !current.has(w.node_id))
-    .sort((a, b) => {
-      const diff = widgetPriority(b, activeId) - widgetPriority(a, activeId);
-      return diff !== 0 ? diff : widgetArea(b) - widgetArea(a);
-    });
-}
-
-function evictExcess(lru: string[], maxCount: number, activeId: string | null, evictedIds: string[]): void {
-  while (lru.length > maxCount) {
-    const idx = lru.findIndex((id) => id !== activeId);
-    const [evicted] = lru.splice(idx >= 0 ? idx : 0, 1);
-    if (evicted) evictedIds.push(evicted);
-  }
+  return staticCall<boolean>("is_widget_live_eligible", {
+    request_json: JSON.stringify({
+      widget: toWidgetCandidate(w, erroredIds),
+      read_only: readOnly,
+      already_live: alreadyLive,
+      use_deep_zoom_for_snapshot: false,
+    }),
+  });
 }
 
 export interface WidgetWheelPayload {
@@ -235,29 +199,27 @@ export class LiveWidgetBudget {
     activeId: string | null,
     opts: LiveWidgetReconcileOptions,
   ): LiveWidgetReconcileResult {
-    const currentSet = new Set(this.lru);
-    const eligible = collectEligible(widgets, currentSet, opts);
-    const evictedIds: string[] = [];
-    this.lru = this.lru.filter((id) => {
-      if (eligible.has(id)) return true;
-      evictedIds.push(id);
-      return false;
+    const res = staticCall<{
+      live_ids: string[];
+      evicted_ids: string[];
+      deferred_newcomers: boolean;
+    }>("reconcile_live_widget_pool", {
+      request_json: JSON.stringify({
+        max_count: this.maxCount,
+        mode: "web_lru",
+        read_only: opts.readOnly,
+        defer_new_mounts: opts.deferNewMounts === true,
+        active_id: activeId,
+        current_live: this.lru,
+        widgets: widgets.map((w) => toWidgetCandidate(w, opts.erroredIds)),
+      }),
     });
-
-    const newcomers = sortNewcomers(eligible, new Set(this.lru), activeId);
-    let deferredNewcomers = false;
-    for (const w of newcomers) {
-      const wantsSlot = this.lru.length < this.maxCount || w.node_id === activeId || w.is_selected;
-      if (!wantsSlot) continue;
-      if (opts.deferNewMounts && w.node_id !== activeId) {
-        deferredNewcomers = true;
-        continue;
-      }
-      this.lru.push(w.node_id);
-    }
-    if (activeId && eligible.has(activeId)) this.touch(activeId);
-    evictExcess(this.lru, this.maxCount, activeId, evictedIds);
-    return { liveIds: new Set(this.lru), evictedIds, deferredNewcomers };
+    this.lru = res.live_ids;
+    return {
+      liveIds: new Set(this.lru),
+      evictedIds: res.evicted_ids,
+      deferredNewcomers: res.deferred_newcomers,
+    };
   }
 }
 

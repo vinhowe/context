@@ -2,10 +2,8 @@
 // transparent WebContentsView (`shellView`) so embedded browser tabs can sit below or above the
 // shell in z-order with 0ms flips and zero screenshot capture.
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
-// sessions and the live issues stream stay warm; bounds persist in `context-window.json`
-// (falling back to legacy `agents-window.json` on first load).
+// sessions and the live issues stream stay warm; bounds persist in `context-window.json`.
 import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle, type WebContents } from "electron";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
@@ -288,16 +286,8 @@ export class ContextWindow {
     this.session.watchWindow(win);
   }
 
-  private readLegacyState(): unknown {
-    try {
-      return JSON.parse(readFileSync(join(this.o.dir, "agents-window.json"), "utf8")) as unknown;
-    } catch {
-      return null;
-    }
-  }
-
   private loadState(): void {
-    const raw = this.session.readRaw() ?? this.readLegacyState();
+    const raw = this.session.readRaw();
     if (typeof raw !== "object" || raw === null) return;
     const kept = raw as Kept;
     if (kept.bounds) this.bounds = kept.bounds;

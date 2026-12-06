@@ -1,15 +1,20 @@
 // Pure non-reactive helpers for the Agents issues view (kept out of .svelte.ts to avoid Svelte reactivity lint rules).
+import { readImageFile, readPastedImage as readClipboardImage } from "@context/dev-review";
 import {
-  ISSUE_ID_PREFIX,
   attachmentName,
-  isUnblocking,
+  isIssueBlocked,
+  newIssueId,
+  newOpId,
   parseIssueOp,
+  sha256Hex,
   type CreateIssueOp,
   type Issue,
   type IssueAttachment,
   type IssueOp,
   type IssueStatus,
 } from "@context/issues/core";
+
+export { isIssueBlocked, newOpId, readClipboardImage, readImageFile, sha256Hex };
 
 import { issueAppOf, type IssueAppId } from "./issueApps";
 import { extractAssetRefs } from "./issueAttachments";
@@ -65,7 +70,6 @@ export interface IssuePromptSubmitPayload {
   readonly app: IssueAppId | null;
   readonly later: boolean;
   readonly blockedBy?: string[];
-  readonly image?: PromptImage;
   readonly attachments?: readonly IssueAttachment[];
   readonly keepOpen?: boolean;
 }
@@ -94,14 +98,13 @@ export function issueStatusLabel(status: IssueStatus): string {
   return ISSUE_STATUS_LABELS[status];
 }
 
-export function isIssueBlocked(
-  issue: Pick<Issue, "blockedBy">,
-  byId: ReadonlyMap<string, Pick<Issue, "status">>,
-): boolean {
-  return issue.blockedBy.some((id) => {
-    const blocker = byId.get(id);
-    return blocker !== undefined && !isUnblocking(blocker.status);
-  });
+export const shortTime = (iso: string): string => iso.slice(0, 16).replace("T", " ");
+
+export function issueStatusTone(status: string): string {
+  if (status === "verify") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
+  if (status === "in_progress") return "bg-sky-500/15 text-sky-600 dark:text-sky-400";
+  if (status === "closed" || status === "approved") return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400";
+  return "bg-muted text-muted-foreground";
 }
 
 export function blockedIssues(byId: ReadonlyMap<string, Issue>): Issue[] {
@@ -127,14 +130,6 @@ export function tabForIssue(
   return tabForStatus(issue.status, isIssueBlocked(issue, byId));
 }
 
-function randHex(bytes: number): string {
-  const arr = new Uint8Array(bytes);
-  crypto.getRandomValues(arr);
-  return [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const newIssueId = (): string => `${ISSUE_ID_PREFIX}${randHex(3)}`;
-export const newOpId = (): string => `op-${Date.now().toString(36)}-${randHex(4)}`;
 export const nowIso = (): string => new Date().toISOString();
 export const normalizeHubBase = (url: string): string => url.trim().replace(/\/+$/, "");
 
@@ -195,32 +190,6 @@ export function buildCreateIssueOp(
 export interface PromptImage {
   readonly bytes: Uint8Array;
   readonly ext: string;
-}
-
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", copy);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-export async function readImageFile(file: File): Promise<PromptImage> {
-  const rawExt = file.type.startsWith("image/")
-    ? file.type.slice("image/".length).toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg")
-    : "png";
-  const ext = /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : "png";
-  return { bytes: new Uint8Array(await file.arrayBuffer()), ext };
-}
-
-export async function readClipboardImage(event: ClipboardEvent): Promise<PromptImage | null> {
-  const items = event.clipboardData?.items;
-  if (!items) return null;
-  for (const item of items) {
-    if (!item.type.startsWith("image/")) continue;
-    const file = item.getAsFile();
-    if (!file) continue;
-    return readImageFile(file);
-  }
-  return null;
 }
 
 export function parseStreamOps(raw: string): { ops: IssueOp[]; cursor: number } | null {

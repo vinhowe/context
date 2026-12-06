@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { classifyTarget, resolveShellKey, type TargetLike } from "./keyboard";
 import { shellBindingsFor } from "./keymap";
 import { Nav } from "./nav.svelte";
-import { keyName, parseKeys, type KeyInput } from "./notation";
-import { EMPTY, type Pending } from "./sequence";
+import { keyName, parseKeys, type KeyInput } from "@context/ui/keys";
+import { EMPTY, type Pending } from "@context/ui/keys";
 
 interface FakeNode {
   readonly selectors: ReadonlySet<string>;

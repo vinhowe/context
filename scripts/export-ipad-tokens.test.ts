@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { buildIpadTokensSwift, oklchToDisplayP3, parseThemeTokens } from "./export-ipad-tokens.ts";
+import {
+  buildIpadCatalogJson,
+  buildIpadTokensSwift,
+  oklchToDisplayP3,
+  parseThemeTokens,
+} from "./export-ipad-tokens.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const THEME_CSS = join(ROOT, "packages/ui-theme/theme.css");
 const IPAD_SOURCES = join(ROOT, "apps/canvas-ipad/Sources");
 const OUT_FILE = join(IPAD_SOURCES, "GeneratedDesignTokens.swift");
+const CATALOG_OUT_FILE = join(ROOT, "apps/canvas-ipad/Resources/Catalog.json");
 
 function walkSwiftFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -88,6 +94,33 @@ void describe("export-ipad-tokens", () => {
       readFileSync(OUT_FILE, "utf8"),
       buildIpadTokensSwift(),
       "Out-of-sync Swift tokens (run node scripts/export-ipad-tokens.ts)",
+    );
+  });
+
+  void it("keeps apps/canvas-ipad/Resources/Catalog.json in sync with copy/catalog.toml", () => {
+    const sample = buildIpadCatalogJson(
+      [
+        '[entries."sidebar.hidden"]',
+        'status = "draft"',
+        'template = "Ignored"',
+        '[entries."agents.hidden"]',
+        'status = "draft"',
+        'template = "Ignored"',
+        '[entries."status.sync"]',
+        'status = "approved"',
+        '[entries."status.sync".variants]',
+        'online = "Synced"',
+      ].join("\n"),
+    );
+    assert.deepEqual(JSON.parse(sample), {
+      "status.sync": { status: "approved", variants: { online: "Synced" } },
+    });
+
+    assert.equal(existsSync(CATALOG_OUT_FILE), true, "Missing Resources/Catalog.json");
+    assert.equal(
+      readFileSync(CATALOG_OUT_FILE, "utf8"),
+      buildIpadCatalogJson(),
+      "Out-of-sync iPad Catalog.json (run node scripts/export-ipad-tokens.ts)",
     );
   });
 });

@@ -50,12 +50,11 @@ void describe("gen-canvas-bindings", () => {
           ffi: {
             args: [
               { name: "node_id", ty: "str" },
-              { name: "summary", ty: "opt_str" },
               { name: "payload", ty: "bytes" },
             ],
             ret: "json",
             fallback: "{}",
-            body: "c.probe_update(node_id, summary, payload)",
+            body: "c.probe_update(node_id, payload)",
           },
         },
         {
@@ -87,11 +86,10 @@ void describe("gen-canvas-bindings", () => {
     assert.match(swift, /func probePing\(_ code: UInt32\) -> Bool \{ canvas_probe_ping\(raw, code\) \}/);
     assert.match(
       swift,
-      /func probeUpdate\(nodeId: String, summary: String\?, payload: Data\) -> String \{ CanvasClientFFI\.withC\(nodeId, "\{\}"\)/,
+      /func probeUpdate\(nodeId: String, payload: Data\) -> String \{ CanvasClientFFI\.withC\(nodeId, "\{\}"\)/,
     );
-    assert.match(swift, /CanvasClientFFI\.withOptC\(summary, "\{\}"\)/);
     assert.match(swift, /CanvasClientFFI\.withBytes\(payload, "\{\}"\)/);
-    assert.match(swift, /CanvasClientFFI\.takeString\(canvas_probe_update\(raw, p0, p1, p2, n2\)\) \?\? "\{\}"/);
+    assert.match(swift, /CanvasClientFFI\.takeString\(canvas_probe_update\(raw, p0, p1, n1\)\) \?\? "\{\}"/);
     assert.match(
       swift,
       /func probeExport\(_ coords: \[Double\]\) -> Data\? \{ var outLen = 0; return CanvasClientFFI\.withDoubles\(coords, nil\)/,
@@ -138,7 +136,7 @@ void describe("gen-canvas-bindings", () => {
     const genRs = readFileSync(resolve(REPO_ROOT, "crates/canvas-ffi/src/c_abi/generated.rs"), "utf8");
     const ffiSource = `${modRs}\n${genRs}`;
     const cSymbols = [...header.matchAll(/\b(canvas_[a-z0-9_]+)\s*\(/g)].map((m) => m[1] ?? "");
-    assert.ok(cSymbols.length >= 110, `Expected >= 110 C ABI symbols, got ${cSymbols.length}`);
+    assert.ok(cSymbols.length >= 25, `Expected >= 25 C ABI symbols, got ${cSymbols.length}`);
     for (const sym of cSymbols) {
       assert.ok(ffiSource.includes(sym), `C header symbol ${sym} missing from canvas-ffi Rust sources`);
     }

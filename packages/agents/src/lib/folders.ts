@@ -17,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/state/projects";
 
 import { copy, type Text } from "./copy";
-import { fuzzyMatch, type FuzzyMatch } from "../keys/fuzzy";
+import { fuzzyMatch, type FuzzyMatch } from "@context/ui/keys";
 import type { PickerItem, PickerSource } from "../keys/picker";
 import type { FolderListing } from "./t3";
 

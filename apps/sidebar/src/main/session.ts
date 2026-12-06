@@ -3,8 +3,7 @@
 // visibility, and focus state flush uniformly on every exit (⌘Q, SIGTERM, or Restart to update)
 // instead of each window hand-rolling timers or special-casing restart hooks.
 import type { BaseWindow } from "electron";
-import { readFileSync } from "node:fs";
-import { writeAtomic } from "./files.js";
+import { readJson, writeJson } from "./files.js";
 
 const DEBOUNCE_MS = 450;
 
@@ -29,11 +28,7 @@ export class SessionStore<T> {
 
   /** Read raw JSON from disk (null when missing or unreadable). */
   readRaw(): unknown {
-    try {
-      return JSON.parse(readFileSync(this.file, "utf8")) as unknown;
-    } catch {
-      return null;
-    }
+    return readJson<unknown>(this.file, null);
   }
 
   /** Debounced persist for rapid events like move/resize. */
@@ -46,11 +41,9 @@ export class SessionStore<T> {
   flush(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
-    try {
-      writeAtomic(this.file, JSON.stringify(this.snapshot()));
-    } catch (e) {
-      console.warn(`[${this.label}] couldn't save window state`, e);
-    }
+    writeJson(this.file, this.snapshot(), {
+      onError: (e) => console.warn(`[${this.label}] couldn't save window state`, e),
+    });
   }
 
   /** Attach standard geometry/visibility/focus persistence listeners to a BaseWindow or BrowserWindow. */

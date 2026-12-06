@@ -3,10 +3,12 @@
 // selectable/foldable GroupLine headers, and every line's visual indentation depth. Shared by
 // outline building (selection.svelte.ts), rendering (Outline.svelte / CrossPosts.svelte /
 // NewRow.svelte), in-place writing (newrow.ts), nesting (nesting.ts), and gf (goto.ts).
+import { nameOf, type Span } from "$shared/buffers";
 import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { isGlance } from "./glance";
 import { isGroup, isRow, type CrossPost, type GroupLine, type Line } from "./lines";
 import type { Row, Section } from "./outline";
+import { dayTitle } from "./plantext";
 
 export type { CrossPost };
 
@@ -25,11 +27,38 @@ export function otherParentsOf(model: Model, entry: Entry, context: Id | null): 
   return out;
 }
 
+const SPAN_RANK: Record<Span, number> = { day: 0, week: 1, month: 2 };
+
+function bufferTitle(span: Span, of: string, today?: string): string {
+  if (span === "day") return today ? dayTitle(of, today) : nameOf(span, of);
+  const full = nameOf(span, of);
+  if (!today) return full;
+  const year = today.slice(0, 4);
+  return span === "week" ? full.replace(`, ${year}`, "") : full.replace(` ${year}`, "");
+}
+
+/** Most specific live buffer (day > week > month, newest period first) an entry is filed in. */
+function bufferOriginOf(model: Model, entry: Entry, today?: string): CrossPost[] {
+  const candidates: { id: Id; span: Span; of: string }[] = [];
+  for (const id of entry.filings.keys()) {
+    const key = model.buffers.keyOf(id);
+    if (!key || model.get(id)?.deleted === true) continue;
+    candidates.push({ id, span: key.span, of: key.of });
+  }
+  candidates.sort((a, b) => SPAN_RANK[a.span] - SPAN_RANK[b.span] || (a.of > b.of ? -1 : a.of < b.of ? 1 : 0));
+  const best = candidates[0];
+  return best ? [{ id: best.id, title: bufferTitle(best.span, best.of, today) }] : [];
+}
+
 /** Canonical cross-post parents for an outline row. Suppressed ONLY in thread-index sections
- *  (`recent` / `areas`), never because a bullet happens to have children (`row.thread`). */
-export function crossPostsOf(model: Model, row: Row): CrossPost[] {
+ *  (`recent` / `areas`), never because a bullet happens to have children (`row.thread`). In
+ *  `links` (Linked from), entries filed only in day/week/month buffers surface their buffer so
+ *  backlinks from Today or past days show a clean day origin header. */
+export function crossPostsOf(model: Model, row: Row, today?: string): CrossPost[] {
   if (SUPPRESSED_SECTIONS.has(row.section)) return [];
-  return otherParentsOf(model, row.entry, row.context).map((t) => ({ id: t.id, title: titleOf(t) }));
+  const parents = otherParentsOf(model, row.entry, row.context).map((t) => ({ id: t.id, title: titleOf(t) }));
+  if (parents.length || row.section !== "links") return parents;
+  return bufferOriginOf(model, row.entry, today);
 }
 
 /** Resolve explicit extra thread ids (e.g. from a NewRow's `#` choices) into displayable parents. */
@@ -61,6 +90,7 @@ export interface GroupOutlineOpts {
   model: Model;
   shut: readonly string[];
   atGlance?: boolean;
+  today?: string;
   /** Optional break predicate on raw input line index (e.g. day/time break in a filtered log). */
   hasBreak?: (rawIndex: number) => boolean;
 }
@@ -117,6 +147,7 @@ class OutlineGrouper {
   private readonly model: Model;
   private readonly shut: ReadonlySet<string>;
   private readonly atGlance: boolean;
+  private readonly today: string | undefined;
   private readonly hasBreak: (rawIndex: number) => boolean;
   private readonly keyCounts = new Map<string, number>();
 
@@ -124,6 +155,7 @@ class OutlineGrouper {
     this.model = opts.model;
     this.shut = new Set(opts.shut);
     this.atGlance = opts.atGlance ?? false;
+    this.today = opts.today;
     this.hasBreak = opts.hasBreak ?? (() => false);
   }
 
@@ -211,7 +243,7 @@ class OutlineGrouper {
         continue;
       }
       const nodeBase = this.rootBase(node.line, baseVisualDepth, isRoot);
-      const parents = crossPostsOf(this.model, node.line);
+      const parents = crossPostsOf(this.model, node.line, this.today);
       if (!parents.length) {
         this.flushRun(pending, scope);
         pending = null;

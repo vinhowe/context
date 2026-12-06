@@ -1,8 +1,10 @@
-use canvas_ffi::c_abi::{canvas_free_string, canvas_style_schema_json};
+use canvas_ffi::c_abi::{canvas_free_string, canvas_static_call_json};
 use core::ffi::CStr;
+use std::ffi::CString;
 
 fn load_ffi_style_schema() -> Option<serde_json::Value> {
-    let ptr = canvas_style_schema_json();
+    let req = CString::new(r#"{"op":"style_schema"}"#).ok()?;
+    let ptr = unsafe { canvas_static_call_json(req.as_ptr()) };
     if ptr.is_null() {
         return None;
     }

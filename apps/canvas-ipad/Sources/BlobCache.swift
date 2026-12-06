@@ -93,63 +93,10 @@ actor BlobCache {
     return digest.map { String(format: "%02x", $0) }.joined()
   }
 
-  private static func isAvifBrand(_ header: [UInt8], at offset: Int) -> Bool {
-    guard offset + 4 <= header.count else { return false }
-    let isAvif =
-      header[offset] == 0x61 && header[offset + 1] == 0x76
-      && header[offset + 2] == 0x69 && (header[offset + 3] == 0x66 || header[offset + 3] == 0x73)
-    return isAvif
-  }
-
-  private static func isAvifHeader(_ header: [UInt8]) -> Bool {
-    guard header.count >= 12,
-      header[4] == 0x66, header[5] == 0x74, header[6] == 0x79, header[7] == 0x70
-    else {
-      return false
-    }
-    let boxSize =
-      (Int(header[0]) << 24) | (Int(header[1]) << 16) | (Int(header[2]) << 8) | Int(header[3])
-    guard boxSize >= 12 else { return false }
-    if isAvifBrand(header, at: 8) { return true }
-    let end = min(boxSize, header.count)
-    var off = 16
-    while off + 4 <= end {
-      if isAvifBrand(header, at: off) { return true }
-      off += 4
-    }
-    return false
-  }
-
   static func detectMediaMime(_ data: Data) -> String? {
-    let count = data.count
-    guard count >= 4 else { return nil }
-    var header = [UInt8](repeating: 0, count: min(64, count))
-    data.copyBytes(to: &header, count: header.count)
-
-    if header.count >= 8,
-      header[0] == 0x89, header[1] == 0x50, header[2] == 0x4E, header[3] == 0x47,
-      header[4] == 0x0D, header[5] == 0x0A, header[6] == 0x1A, header[7] == 0x0A
-    {
-      return "image/png"
-    }
-    if header[0] == 0xFF, header[1] == 0xD8, header[2] == 0xFF {
-      return "image/jpeg"
-    }
-    if header.count >= 12,
-      header[0] == 0x52, header[1] == 0x49, header[2] == 0x46, header[3] == 0x46,
-      header[8] == 0x57, header[9] == 0x45, header[10] == 0x42, header[11] == 0x50
-    {
-      return "image/webp"
-    }
-    if header.count >= 5,
-      header[0] == 0x25, header[1] == 0x50, header[2] == 0x44, header[3] == 0x46, header[4] == 0x2D
-    {
-      return "application/pdf"
-    }
-    if isAvifHeader(header) {
-      return "image/avif"
-    }
-    return nil
+    guard data.count >= 4 else { return nil }
+    let header = data.count > 64 ? data.prefix(64) : data
+    return CanvasClientFFI.detectMediaMime(Data(header))
   }
 
   func clearMissing(sha256: String) {

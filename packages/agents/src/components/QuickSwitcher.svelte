@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
 
   import { nav } from "../keys/nav.svelte";
-  import { revealElement } from "../keys/reveal";
   import { copy, plain, type CopyRef } from "../lib/copy";
   import { mruStore } from "../lib/mru.svelte";
   import {
@@ -25,8 +24,8 @@
     type QuickSection,
     type SwitchTarget,
   } from "../lib/switcher";
-  import { FloatingSurface, Icon, cn } from "@context/ui";
-  import QuickSwitcherFooter from "./QuickSwitcherFooter.svelte";
+  import { Icon, Kbd, cn } from "@context/ui";
+  import PaletteDialog from "./PaletteDialog.svelte";
   import SwitcherRow from "./SwitcherRow.svelte";
   import Text from "./Text.svelte";
 
@@ -55,7 +54,6 @@
   let pendingG = $state(false);
   let dialogEl: HTMLElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
-  let listEl: HTMLElement | undefined = $state();
 
   const makeAction = (actionId: QuickActionId, titleId: string, shortcut: string, keywords: string): QuickAction => ({
     kind: "action",
@@ -91,7 +89,7 @@
   let selected = $state(0);
   let lastPointerX = -1;
   let lastPointerY = -1;
-  const pendingText = $derived(describeQuickPending({ mode: "normal", selected: 0, count: pendingCount, pendingG }));
+  const pendingText = $derived(describeQuickPending({ count: pendingCount, pendingG }));
 
   $effect(() => scheduleProviderSearch(providers, query, (hits) => (asyncHits = hits)));
 
@@ -203,16 +201,16 @@
     window.addEventListener("keydown", onWindowKeyDown, true);
     return () => window.removeEventListener("keydown", onWindowKeyDown, true);
   });
-
-  $effect(() => {
-    if (!listEl) return;
-    revealElement(listEl, listEl.querySelector<HTMLElement>(`[data-index="${selected}"]`), 6);
-  });
 </script>
 
-<div
-  bind:this={dialogEl}
-  class="fixed inset-0 z-50 flex justify-center bg-background/55 pt-[14vh] outline-none"
+<PaletteDialog
+  onDialogEl={(el: HTMLElement | undefined) => {
+    dialogEl = el;
+  }}
+  selectedIndex={selected}
+  backdropClass="bg-background/55 pt-[14vh]"
+  surfaceClass="max-h-[64vh] w-[min(38rem,92vw)]"
+  headerClass="h-10 gap-2.5"
   role="dialog"
   aria-modal="true"
   aria-label={plain(copy("agents.switcher.title"))}
@@ -220,100 +218,114 @@
   data-modal-dialog="true"
   data-quick-switcher
   data-switcher-mode={vimMode}
-  onpointerdown={(event) => {
-    if (event.target === event.currentTarget) close();
-  }}
+  onClose={close}
 >
-  <FloatingSurface kind="palette" class="flex h-fit max-h-[64vh] w-[min(38rem,92vw)] flex-col">
-    <div class="flex h-10 shrink-0 items-center gap-2.5 border-b border-pod-border px-3">
-      <Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
-      <input
-        bind:this={inputEl}
-        bind:value={query}
-        type="text"
-        spellcheck="false"
-        autocomplete="off"
-        placeholder={plain(copy("agents.switcher.placeholder"))}
-        aria-label={plain(copy("agents.switcher.title"))}
-        onfocus={() => {
-          vimMode = "insert";
-          pendingCount = "";
-          pendingG = false;
+  {#snippet header()}
+    <Icon name="search" class="size-4 shrink-0 text-muted-foreground" />
+    <input
+      bind:this={inputEl}
+      bind:value={query}
+      type="text"
+      spellcheck="false"
+      autocomplete="off"
+      placeholder={plain(copy("agents.switcher.placeholder"))}
+      aria-label={plain(copy("agents.switcher.title"))}
+      onfocus={() => {
+        vimMode = "insert";
+        pendingCount = "";
+        pendingG = false;
+      }}
+      class={cn(
+        "min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground",
+        vimMode === "normal" ? "text-muted-foreground" : "text-foreground",
+      )}
+    />
+    {#if query}
+      <button
+        type="button"
+        tabindex={-1}
+        aria-label="Clear search"
+        class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-pod-hover hover:text-foreground"
+        onclick={() => {
+          query = "";
+          focusInput("end");
         }}
-        class={cn(
-          "min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground",
-          vimMode === "normal" ? "text-muted-foreground" : "text-foreground",
-        )}
-      />
-      {#if query}
-        <button
-          type="button"
-          tabindex={-1}
-          aria-label="Clear search"
-          class="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-pod-hover hover:text-foreground"
-          onclick={() => {
-            query = "";
-            focusInput("end");
-          }}
-        >
-          <Icon name="x" class="size-3.5" />
-        </button>
-      {/if}
-      {#if pendingText}
-        <span data-switcher-pending class="shrink-0 text-[0.6875rem] font-medium text-foreground tabular-nums">
-          {pendingText}
-        </span>
-      {/if}
-      <span
-        data-switcher-mode-pill
-        class={cn(
-          "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase",
-          vimMode === "insert" ? "surface-pod-active" : "bg-muted text-foreground",
-        )}
       >
-        <Text text={copy(vimMode === "insert" ? "agents.switcher.mode_insert" : "agents.switcher.mode_normal")} />
+        <Icon name="x" class="size-3.5" />
+      </button>
+    {/if}
+    {#if pendingText}
+      <span data-switcher-pending class="shrink-0 text-[0.6875rem] font-medium text-foreground tabular-nums">
+        {pendingText}
       </span>
-      <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
-    </div>
+    {/if}
+    <span
+      data-switcher-mode-pill
+      class={cn(
+        "shrink-0 rounded-sm px-1.5 py-0.5 text-[0.625rem] font-semibold tracking-wide uppercase",
+        vimMode === "insert" ? "surface-pod-active" : "bg-muted text-foreground",
+      )}
+    >
+      <Text text={copy(vimMode === "insert" ? "agents.switcher.mode_insert" : "agents.switcher.mode_normal")} />
+    </span>
+    <span class="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">{rows.length}</span>
+  {/snippet}
 
-    <div class="min-h-0 flex-1 overflow-y-auto p-1" role="listbox" bind:this={listEl}>
-      {#each rows as entry, idx (entry.item.key)}
-        {#if grouped && (idx === 0 || rows[idx - 1]?.section !== entry.section)}
-          <div
-            class="px-2.5 pt-2 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase first:pt-1"
-          >
-            <Text text={SECTION_COPY[entry.section]} />
-          </div>
-        {/if}
-        {@const disabled = entry.item.kind === "command" && entry.item.enabled === false}
-        <button
-          type="button"
-          role="option"
-          aria-selected={idx === selected}
-          aria-disabled={disabled}
-          tabindex={-1}
-          data-index={idx}
-          data-switch-key={entry.item.key}
-          class={cn(
-            "flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground",
-            disabled && "cursor-not-allowed opacity-45",
-          )}
-          onpointermove={(event) => onRowPointerMove(event, idx)}
-          onclick={() => choose(idx)}
-        >
-          <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
-        </button>
-      {:else}
-        <p class="px-3 py-6 text-center text-xs text-muted-foreground">
-          <Text
-            text={query.trim()
-              ? copy("agents.switcher.no_match", { query: query.trim() })
-              : copy("agents.switcher.empty")}
-          />
-        </p>
-      {/each}
-    </div>
+  {#each rows as entry, idx (entry.item.key)}
+    {#if grouped && (idx === 0 || rows[idx - 1]?.section !== entry.section)}
+      <div
+        class="px-2.5 pt-2 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase first:pt-1"
+      >
+        <Text text={SECTION_COPY[entry.section]} />
+      </div>
+    {/if}
+    {@const disabled = entry.item.kind === "command" && entry.item.enabled === false}
+    <button
+      type="button"
+      role="option"
+      aria-selected={idx === selected}
+      aria-disabled={disabled}
+      tabindex={-1}
+      data-index={idx}
+      data-switch-key={entry.item.key}
+      class={cn(
+        "flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground",
+        disabled && "cursor-not-allowed opacity-45",
+      )}
+      onpointermove={(event) => onRowPointerMove(event, idx)}
+      onclick={() => choose(idx)}
+    >
+      <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
+    </button>
+  {:else}
+    <p class="px-3 py-6 text-center text-xs text-muted-foreground">
+      <Text
+        text={query.trim() ? copy("agents.switcher.no_match", { query: query.trim() }) : copy("agents.switcher.empty")}
+      />
+    </p>
+  {/each}
 
-    <QuickSwitcherFooter mode={vimMode} />
-  </FloatingSurface>
-</div>
+  {#snippet footer()}
+    {#if vimMode === "insert"}
+      <span class="flex items-center gap-1">
+        <Kbd>Ctrl+J</Kbd><Kbd>Ctrl+K</Kbd><Text text={copy("agents.switcher.move")} />
+      </span>
+      <span class="flex items-center gap-1">
+        <Kbd><Icon name="corner-down-left" /></Kbd><Text text={copy("agents.switcher.open")} />
+      </span>
+      <span class="flex items-center gap-1"><Kbd>Esc</Kbd><Text text={copy("agents.switcher.normal")} /></span>
+    {:else}
+      <span class="flex items-center gap-1">
+        <Kbd>j</Kbd><Kbd>k</Kbd><Kbd>gg</Kbd><Kbd>G</Kbd><Text text={copy("agents.switcher.move")} />
+      </span>
+      <span class="flex items-center gap-1"><Kbd>/</Kbd><Text text={copy("agents.switcher.search")} /></span>
+      <span class="flex items-center gap-1">
+        <Kbd><Icon name="corner-down-left" /></Kbd><Kbd>l</Kbd><Text text={copy("agents.switcher.open")} />
+      </span>
+      <span class="flex items-center gap-1">
+        <Kbd>Esc</Kbd><Kbd>q</Kbd><Text text={copy("agents.switcher.close")} />
+      </span>
+    {/if}
+    <span class="ml-auto flex items-center gap-1"><Kbd>Ctrl+Tab</Kbd><Text text={copy("agents.mru.title")} /></span>
+  {/snippet}
+</PaletteDialog>

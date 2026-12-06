@@ -6,18 +6,16 @@ use crate::fonts::FontRegistry;
 use crate::geometry::{effective_card_size, layout_card_cached, rotated_rect_aabb};
 use crate::ink::{InkLodTier, InkSlice, emit_cached_ink_segments, pack_ink_segments};
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
+pub use crate::pack_media::{ImageAssetDescriptor, ImageAssetKind};
 use crate::pack_media::{
-    ImageAssetDedup, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus, finalize_image_assets_epoch,
+    MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus, finalize_image_assets_epoch,
     pack_prefetch_media,
 };
-pub use crate::pack_media::{ImageAssetDescriptor, ImageAssetKind};
-use crate::pack_viewport::{
-    FastGlyphCache, FontCharmapCache, FrameBuffers, InlineTextCache, PackEnv, VisibleNode,
-};
+use crate::pack_viewport::{FrameBuffers, PackEnv, VisibleNode};
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::slug::SlugGlyphCache;
-use crate::spatial::{InkTessCache, SpatialIndex};
+use crate::spatial::SpatialIndex;
 use crate::state::{CreatingConnectorState, InlineEditState, InputModality, ToolMode, ToolState};
 use crate::widget_header::widget_header_intersects;
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
@@ -296,32 +294,42 @@ impl GpuFrame<'_> {
     }
 }
 
-/// Reusable hot-path frame scratch buffers (zero `unsafe`, minimal per-frame allocations).
+/// Persistent Slug quadratic Bézier curve & band buffers owned by [`FrameScratch`].
+/// Target buffer storage receiving packed Slug curves and acceleration bands.
+pub trait SlugStorage {
+    fn slug_buffers_mut(&mut self) -> (&mut Vec<f32>, &mut Vec<u32>);
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct SlugBuffers {
+    pub curves: Vec<f32>,
+    pub bands: Vec<u32>,
+    pub epoch: u64,
+}
+
+impl SlugStorage for SlugBuffers {
+    fn slug_buffers_mut(&mut self) -> (&mut Vec<f32>, &mut Vec<u32>) {
+        (&mut self.curves, &mut self.bands)
+    }
+}
+
+impl SlugStorage for FrameScratch {
+    fn slug_buffers_mut(&mut self) -> (&mut Vec<f32>, &mut Vec<u32>) {
+        self.slug.slug_buffers_mut()
+    }
+}
+
+/// Reusable hot-path frame scratch buffers (zero `unsafe`, disjoint fields for native split borrows).
 #[derive(Debug, Default)]
 pub struct FrameScratch {
-    rect_floats: Vec<f32>,
-    ink_floats: Vec<f32>,
-    draw_ops: Vec<f32>,
-    overlay_draw_op_start: usize,
-    glyph_floats: Vec<f32>,
-    slug_curves: Vec<f32>,
-    slug_bands: Vec<u32>,
-    slug_epoch: u64,
-    image_quad_floats: Vec<f32>,
-    image_assets: Vec<ImageAssetDescriptor>,
-    image_dedup: ImageAssetDedup,
+    pub(crate) bufs: FrameBuffers,
+    pub(crate) slug: SlugBuffers,
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
-    remote_ink_scratch: Vec<canvas_schema::InkPointDelta>,
     text_memo_backing: HashMap<String, String>,
-    pub(crate) inline_cache: InlineTextCache,
-    charmap_cache: FontCharmapCache,
-    fast_glyph_cache: FastGlyphCache,
-    ink_cache: InkTessCache,
     spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
     live_override_scratch: Vec<NodeId>,
-    needed_fallback_scripts: u32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -380,64 +388,22 @@ pub struct FrameInput<'a, T: TextCrdt> {
 
 impl FrameScratch {
     fn clear_per_frame_buffers(&mut self) {
-        self.rect_floats.clear();
-        self.ink_floats.clear();
-        self.draw_ops.clear();
-        self.overlay_draw_op_start = 0;
-        self.glyph_floats.clear();
-        self.image_quad_floats.clear();
-        self.image_assets.clear();
-        self.image_dedup.clear();
-        self.needed_fallback_scripts = 0;
+        self.bufs.clear_per_frame();
     }
 
     #[must_use]
-    pub const fn overlay_draw_op_start(&self) -> usize {
-        self.overlay_draw_op_start
+    pub fn overlay_draw_op_start(&self) -> usize {
+        self.bufs
+            .overlay_draw_op_start
+            .unwrap_or(self.bufs.draw_ops.len())
     }
 
     pub(crate) const fn needed_fallback_scripts(&self) -> u32 {
-        self.needed_fallback_scripts
+        self.bufs.needed_fallback_scripts
     }
 
     pub(crate) fn clear_needed_fallback_scripts(&mut self, mask: u32) {
-        self.needed_fallback_scripts &= !mask;
-    }
-
-    fn take_buffers(&mut self) -> FrameBuffers {
-        FrameBuffers {
-            rect_floats: core::mem::take(&mut self.rect_floats),
-            ink_floats: core::mem::take(&mut self.ink_floats),
-            draw_ops: core::mem::take(&mut self.draw_ops),
-            overlay_draw_op_start: None,
-            glyph_floats: core::mem::take(&mut self.glyph_floats),
-            image_quad_floats: core::mem::take(&mut self.image_quad_floats),
-            image_assets: core::mem::take(&mut self.image_assets),
-            image_dedup: core::mem::take(&mut self.image_dedup),
-            remote_ink_scratch: core::mem::take(&mut self.remote_ink_scratch),
-            inline_cache: core::mem::take(&mut self.inline_cache),
-            charmap_cache: core::mem::take(&mut self.charmap_cache),
-            fast_glyph_cache: core::mem::take(&mut self.fast_glyph_cache),
-            ink_cache: core::mem::take(&mut self.ink_cache),
-            needed_fallback_scripts: 0,
-        }
-    }
-
-    fn restore_buffers(&mut self, bufs: FrameBuffers) {
-        self.rect_floats = bufs.rect_floats;
-        self.ink_floats = bufs.ink_floats;
-        self.draw_ops = bufs.draw_ops;
-        self.overlay_draw_op_start = bufs.overlay_draw_op_start.unwrap_or(self.draw_ops.len());
-        self.glyph_floats = bufs.glyph_floats;
-        self.image_quad_floats = bufs.image_quad_floats;
-        self.image_assets = bufs.image_assets;
-        self.image_dedup = bufs.image_dedup;
-        self.remote_ink_scratch = bufs.remote_ink_scratch;
-        self.inline_cache = bufs.inline_cache;
-        self.charmap_cache = bufs.charmap_cache;
-        self.fast_glyph_cache = bufs.fast_glyph_cache;
-        self.ink_cache = bufs.ink_cache;
-        self.needed_fallback_scripts = bufs.needed_fallback_scripts;
+        self.bufs.needed_fallback_scripts &= !mask;
     }
 
     fn prepare_spatial_candidates(
@@ -447,8 +413,8 @@ impl FrameScratch {
         view_world: Rect,
     ) {
         self.spatial_index.sync(doc);
-        self.ink_cache.sync_doc(doc);
-        self.image_dedup.sync_doc(doc);
+        self.bufs.ink_cache.sync_doc(doc);
+        self.bufs.image_dedup.sync_doc(doc);
         self.live_override_scratch.clear();
         peers.for_each_active_pose_id(|id| self.live_override_scratch.push(id.clone()));
         self.spatial_index.query_visible_ranks(
@@ -492,7 +458,6 @@ impl FrameScratch {
             (&memo_text, input.doc, view_world, zoom),
         );
 
-        let mut bufs = self.take_buffers();
         let env = PackEnv {
             scene: &scene,
             text: &memo_text,
@@ -518,31 +483,30 @@ impl FrameScratch {
         crate::pack_viewport::pack_viewport_frame(
             &visible,
             &env,
-            self,
+            &mut self.slug,
             input.slug_cache,
-            &mut bufs,
+            &mut self.bufs,
         );
-        pack_prefetch_media(&offscreen_media, input.camera, input.dpr, &mut bufs);
-        self.restore_buffers(bufs);
+        pack_prefetch_media(&offscreen_media, input.camera, input.dpr, &mut self.bufs);
         self.text_memo_backing = memo_text.into_backing();
         finalize_image_assets_epoch(
-            &self.image_assets,
+            &self.bufs.image_assets,
             &mut self.last_image_assets_hash,
             &mut self.image_assets_epoch,
         );
 
         GpuFrame {
             zoom: zoom as f32,
-            rect_floats: &self.rect_floats,
-            ink_floats: &self.ink_floats,
-            draw_ops: &self.draw_ops,
-            overlay_draw_op_start: self.overlay_draw_op_start,
-            glyph_floats: &self.glyph_floats,
-            slug_curves: &self.slug_curves,
-            slug_bands: &self.slug_bands,
-            slug_epoch: self.slug_epoch,
-            image_quad_floats: &self.image_quad_floats,
-            image_assets: &self.image_assets,
+            rect_floats: &self.bufs.rect_floats,
+            ink_floats: &self.bufs.ink_floats,
+            draw_ops: &self.bufs.draw_ops,
+            overlay_draw_op_start: self.overlay_draw_op_start(),
+            glyph_floats: &self.bufs.glyph_floats,
+            slug_curves: &self.slug.curves,
+            slug_bands: &self.slug.bands,
+            slug_epoch: self.slug.epoch,
+            image_quad_floats: &self.bufs.image_quad_floats,
+            image_assets: &self.bufs.image_assets,
             image_assets_epoch: self.image_assets_epoch,
         }
     }
@@ -920,58 +884,54 @@ pub(crate) fn pack_ink_node(
 impl FrameScratch {
     /// Clear persistent Slug curve/band storage and bump `slug_epoch` so GPU buffers re-upload cleanly.
     pub fn reset_slug_buffers(&mut self) {
-        self.slug_curves.clear();
-        self.slug_bands.clear();
-        self.slug_epoch = self.slug_epoch.saturating_add(1);
-    }
-
-    pub(crate) fn slug_buffers_mut(&mut self) -> (&mut Vec<f32>, &mut Vec<u32>) {
-        (&mut self.slug_curves, &mut self.slug_bands)
+        self.slug.curves.clear();
+        self.slug.bands.clear();
+        self.slug.epoch = self.slug.epoch.saturating_add(1);
     }
 
     #[must_use]
     pub fn rect_floats(&self) -> &[f32] {
-        &self.rect_floats
+        &self.bufs.rect_floats
     }
 
     #[must_use]
     pub fn ink_floats(&self) -> &[f32] {
-        &self.ink_floats
+        &self.bufs.ink_floats
     }
 
     #[must_use]
     pub fn draw_ops(&self) -> &[f32] {
-        &self.draw_ops
+        &self.bufs.draw_ops
     }
 
     #[must_use]
     pub fn glyph_floats(&self) -> &[f32] {
-        &self.glyph_floats
+        &self.bufs.glyph_floats
     }
 
     #[must_use]
     pub fn slug_curves(&self) -> &[f32] {
-        &self.slug_curves
+        &self.slug.curves
     }
 
     #[must_use]
     pub fn slug_bands(&self) -> &[u32] {
-        &self.slug_bands
+        &self.slug.bands
     }
 
     #[must_use]
     pub const fn slug_epoch(&self) -> u64 {
-        self.slug_epoch
+        self.slug.epoch
     }
 
     #[must_use]
     pub fn image_quad_floats(&self) -> &[f32] {
-        &self.image_quad_floats
+        &self.bufs.image_quad_floats
     }
 
     #[must_use]
     pub fn image_assets(&self) -> &[ImageAssetDescriptor] {
-        &self.image_assets
+        &self.bufs.image_assets
     }
 
     #[must_use]
@@ -1111,8 +1071,42 @@ pub(crate) fn push_ink_op(
     ]);
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "GPU rect f32")]
+/// Coalesce unit-opacity GPU draw-op instances (`RECT`, `GLYPH`, `IMAGE`) onto the last batch.
+#[inline]
 #[expect(clippy::cast_precision_loss, reason = "op span in f32")]
+pub(crate) fn push_draw_op_span(
+    draw_ops: &mut Vec<f32>,
+    op_kind: f32,
+    start_idx: usize,
+    item_count: usize,
+) {
+    if item_count == 0 {
+        return;
+    }
+    if let Some([kind, _, count, ..]) = draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
+        && (*kind - op_kind).abs() < 0.5
+    {
+        *count += item_count as f32;
+        return;
+    }
+    draw_ops.extend_from_slice(&[
+        op_kind,
+        start_idx as f32,
+        item_count as f32,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    ]);
+}
+
+#[inline]
+pub(crate) fn push_draw_op(draw_ops: &mut Vec<f32>, op_kind: f32, start_idx: usize) {
+    push_draw_op_span(draw_ops, op_kind, start_idx, 1);
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "GPU rect f32")]
 pub(crate) fn push_rect_op_with_mode(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,
@@ -1135,13 +1129,7 @@ pub(crate) fn push_rect_op_with_mode(
         spec.stroke_width,
         spec.stroke_mode,
     ]);
-    if let Some([kind, _, count, ..]) = draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
-        && (*kind - DRAW_OP_RECT).abs() < 0.5
-    {
-        *count += 1.0;
-        return;
-    }
-    draw_ops.extend_from_slice(&[DRAW_OP_RECT, start_idx as f32, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]);
+    push_draw_op(draw_ops, DRAW_OP_RECT, start_idx);
 }
 
 #[expect(clippy::too_many_arguments, reason = "flat helper over RectOpSpec")]
@@ -1196,13 +1184,13 @@ mod tests {
     #[test]
     fn slug_buffers_persist_across_builds_until_reset() {
         let mut scratch = FrameScratch::default();
-        SlugCurve::new([0.0, 0.0], [0.5, 1.0], [1.0, 0.0]).push_to(&mut scratch.slug_curves);
+        SlugCurve::new([0.0, 0.0], [0.5, 1.0], [1.0, 0.0]).push_to(&mut scratch.slug.curves);
         SlugBand {
             list_offset: 2,
             count: 1,
         }
-        .push_to(&mut scratch.slug_bands);
-        scratch.slug_bands.push(0);
+        .push_to(&mut scratch.slug.bands);
+        scratch.slug.bands.push(0);
 
         let doc = BoardDoc::new(canvas_schema::BoardId("abi".to_owned()));
         let text = canvas_sync::PlainTextCrdt::default();

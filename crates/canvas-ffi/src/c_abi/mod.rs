@@ -1,21 +1,10 @@
 mod generated;
 mod macros;
 #[cfg(test)]
-mod media {
-    pub use canvas_client::media_create::{alloc_monotonic_z_orders, parse_z_suffix};
-}
-#[cfg(test)]
 mod tests;
 
 pub use crate::ffi_bindings;
 pub use generated::*;
-
-#[cfg(test)]
-use canvas_engine::CanvasEngine;
-#[cfg(test)]
-use canvas_math::Rect;
-#[cfg(test)]
-use canvas_schema::BoardId;
 
 use canvas_client::CanvasClientCore;
 use core::ffi::{CStr, c_char};
@@ -139,26 +128,6 @@ pub(super) unsafe fn str_from_c<'a>(ptr: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(ptr) }.to_str().ok()
 }
 
-pub(super) unsafe fn str_lossy_from_c<'a>(ptr: *const c_char) -> &'a str {
-    if ptr.is_null() {
-        return "";
-    }
-    unsafe { CStr::from_ptr(ptr) }.to_str().unwrap_or("")
-}
-
-pub(super) fn optional_cstr(ptr: *const c_char) -> Option<String> {
-    if ptr.is_null() {
-        None
-    } else {
-        Some(
-            unsafe { CStr::from_ptr(ptr) }
-                .to_str()
-                .unwrap_or("")
-                .to_owned(),
-        )
-    }
-}
-
 pub(super) fn to_c_string(s: &str) -> *mut c_char {
     CString::new(s).map_or(ptr::null_mut(), CString::into_raw)
 }
@@ -246,7 +215,7 @@ pub unsafe extern "C" fn canvas_needs_redraw(handle: *const CanvasHandle) -> boo
     if handle.is_null() {
         return false;
     }
-    unsafe { &(*handle).core }.needs_redraw()
+    unsafe { &(*handle).core }.engine.needs_redraw()
 }
 
 /// Return whether the engine needs a redraw and clear the flag.
@@ -255,7 +224,7 @@ pub unsafe extern "C" fn canvas_needs_redraw(handle: *const CanvasHandle) -> boo
 /// `handle` must be null or point to a valid `CanvasHandle`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn canvas_take_needs_redraw(handle: *mut CanvasHandle) -> bool {
-    with_handle(handle, CanvasClientCore::take_needs_redraw)
+    with_handle(handle, |c| c.engine.take_needs_redraw())
 }
 
 /// Prepare flat 48-byte aligned GPU buffers and return a borrowed zero-copy view.
@@ -342,6 +311,29 @@ pub unsafe extern "C" fn canvas_toolbar3d_step_and_pack(
         let ptr = unsafe { &*ptr_9.cast::<[f32; 9]>() };
         let out = unsafe { &mut *out_24.cast::<[f32; 24]>() };
         canvas_client::step_and_pack_toolbar_icon_flat(spring, slot, ptr, dt, out)
+    }))
+    .unwrap_or(false)
+}
+
+/// Zero-allocation 120Hz 3D Context logo spring step & 24-float GPU instance packer.
+///
+/// # Safety
+/// `spring_18`, `input_12`, and `out_24` must be valid pointers for 18, 12, and 24 `f32`s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn canvas_logo3d_step_and_pack(
+    spring_18: *mut f32,
+    input_12: *const f32,
+    dt: f32,
+    out_24: *mut f32,
+) -> bool {
+    if spring_18.is_null() || input_12.is_null() || out_24.is_null() {
+        return false;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let spring = unsafe { &mut *spring_18.cast::<[f32; 18]>() };
+        let input = unsafe { &*input_12.cast::<[f32; 12]>() };
+        let out = unsafe { &mut *out_24.cast::<[f32; 24]>() };
+        canvas_client::step_and_pack_logo_3d_flat(spring, input, dt, out)
     }))
     .unwrap_or(false)
 }

@@ -1,4 +1,3 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { systemPreferences, type Session } from "electron";
 import type {
@@ -8,6 +7,7 @@ import type {
   BrowserPermissionPrompt,
   BrowserSiteInfo,
 } from "../../shared/browser-overlay.js";
+import { readJson, writeJson } from "../files.js";
 
 const FILE_NAME = "browser-permissions.json";
 
@@ -74,8 +74,10 @@ type PromptFn = (
 export class BrowserPermissionStore {
   private readonly grants = new Map<string, Map<BrowserPermissionKind, BrowserPermissionDecision>>();
   private readonly certOverrides = new Set<string>();
+  private readonly file: string;
 
-  constructor(private readonly userDataDir: string) {
+  constructor(userDataDir: string) {
+    this.file = join(userDataDir, FILE_NAME);
     this.load();
   }
 
@@ -210,30 +212,19 @@ export class BrowserPermissionStore {
   }
 
   private load(): void {
-    const path = join(this.userDataDir, FILE_NAME);
-    if (!existsSync(path)) return;
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-      if (typeof parsed !== "object" || parsed === null) return;
-      for (const [origin, perms] of Object.entries(parsed as Record<string, unknown>)) {
-        const map = this.parseOriginGrants(perms);
-        if (map.size > 0) this.grants.set(origin, map);
-      }
-    } catch {
-      /* ignore corrupt permissions file */
+    const parsed = readJson<unknown>(this.file, null);
+    if (typeof parsed !== "object" || parsed === null) return;
+    for (const [origin, perms] of Object.entries(parsed as Record<string, unknown>)) {
+      const map = this.parseOriginGrants(perms);
+      if (map.size > 0) this.grants.set(origin, map);
     }
   }
 
   private save(): void {
-    try {
-      mkdirSync(this.userDataDir, { recursive: true });
-      const out: Record<string, Record<string, BrowserPermissionDecision>> = {};
-      for (const [origin, map] of this.grants) {
-        out[origin] = Object.fromEntries(map.entries());
-      }
-      writeFileSync(join(this.userDataDir, FILE_NAME), JSON.stringify(out, null, 2) + "\n", "utf8");
-    } catch {
-      /* ignore write errors */
+    const out: Record<string, Record<string, BrowserPermissionDecision>> = {};
+    for (const [origin, map] of this.grants) {
+      out[origin] = Object.fromEntries(map.entries());
     }
+    writeJson(this.file, out, { pretty: true });
   }
 }

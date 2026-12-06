@@ -9,14 +9,15 @@ use canvas_engine::{
 };
 use canvas_math::{Camera, Vec2};
 use canvas_schema::{BoardId, SyncServerMsg};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 const DEFAULT_WIDTH: u32 = 1280;
 const DEFAULT_HEIGHT: u32 = 800;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(default)]
 pub struct ViewportRenderRequest {
     pub width: u32,
     pub height: u32,

@@ -321,9 +321,9 @@ fn project_visible_widget(
     };
     let (html_hash, has_snapshot) = engine.layout_runtime.lock().map_or_else(
         |_| {
-            let hh = html
-                .as_deref()
-                .and_then(|s| (!s.trim().is_empty()).then(|| crate::pack_media::fnv1a_str(s)));
+            let hh = html.as_deref().and_then(|s| {
+                (!s.trim().is_empty()).then(|| crate::pack_viewport::cache::fnv1a_str_js53(s))
+            });
             let hs = snapshot_data_url
                 .as_deref()
                 .is_some_and(crate::pack_media::is_safe_raster_snapshot_url);

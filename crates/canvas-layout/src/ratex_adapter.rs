@@ -1,20 +1,21 @@
 //! `RaTeX` LaTeX math engine adapter (`ratex-parser` + `ratex-layout` + `ratex-font`).
 //!
-//! Wraps `RaTeX` execution in `std::panic::catch_unwind`, preserves `BuiltInMathLayouter`'s
-//! `spoken_label` / `math_ml` and malformed-LaTeX fallback pill, and converts
+//! Wraps `RaTeX` execution in `std::panic::catch_unwind`, derives `spoken_label` / `math_ml`
+//! from the `ratex_parser` AST, preserves the malformed-LaTeX fallback pill, and converts
 //! `DisplayItem::{GlyphPath, Line, Rect, Path}` into portable metrics + vector items for Slug/GPU.
 
 use crate::markdown::RunKind;
 use crate::math::{
-    BuiltInMathLayouter, MathGlyphItem, MathLayout, MathLayouter, MathPathItem, MathRectItem,
-    MathRule, MathRun, MathStrokeSegment, fallback_layout,
+    MathGlyphItem, MathLayout, MathLayouter, MathPathItem, MathRectItem, MathRule, MathRun,
+    MathStrokeSegment, fallback_layout, spoken_and_mathml_from_ast,
 };
-use crate::metrics::{baseline_from_top, measure_text};
+use crate::metrics::baseline_from_top;
 use ratex_font::{
     FontId, font_and_metric_for_mathematical_alphanumeric, get_char_metrics, katex_ttf_glyph_char,
 };
 use ratex_layout::{LayoutOptions, layout, to_display_list, validate_layout};
 use ratex_parser::parse;
+use ratex_parser::parse_node::ParseNode;
 use ratex_types::color::Color;
 use ratex_types::display_item::{DisplayItem, DisplayList};
 use ratex_types::math_style::MathStyle;
@@ -62,7 +63,7 @@ impl MathLayouter for RatexMathLayouter {
         }
 
         let dl_res = run_ratex_pipeline(trimmed, display_mode);
-        let Ok(dl) = dl_res else {
+        let Ok((ast, dl)) = dl_res else {
             return fallback_layout(trimmed, fallback_base_px);
         };
 
@@ -74,11 +75,14 @@ impl MathLayouter for RatexMathLayouter {
             return fallback_layout(trimmed, fallback_base_px);
         }
 
-        convert_display_list(trimmed, display_mode, base_em, dl)
+        convert_display_list(&ast, display_mode, base_em, dl)
     }
 }
 
-fn run_ratex_pipeline(latex: &str, display_mode: bool) -> Result<DisplayList, ()> {
+fn run_ratex_pipeline(
+    latex: &str,
+    display_mode: bool,
+) -> Result<(Vec<ParseNode>, DisplayList), ()> {
     let style = if display_mode {
         MathStyle::Display
     } else {
@@ -96,7 +100,7 @@ fn run_ratex_pipeline(latex: &str, display_mode: bool) -> Result<DisplayList, ()
         }
         let lbox = layout(&ast, &opts);
         validate_layout(&lbox).map_err(|_| ())?;
-        Ok(to_display_list(&lbox))
+        Ok((ast, to_display_list(&lbox)))
     }));
     match caught {
         Ok(inner) => inner,
@@ -114,12 +118,12 @@ struct MathAccum {
 }
 
 fn convert_display_list(
-    latex: &str,
+    ast: &[ParseNode],
     display_mode: bool,
     em_px: f64,
     dl: DisplayList,
 ) -> MathLayout {
-    let (spoken_label, math_ml) = spoken_and_mathml(latex, display_mode);
+    let (spoken_label, math_ml) = spoken_and_mathml_from_ast(ast, display_mode);
     let mut acc = MathAccum {
         runs: Vec::new(),
         rules: Vec::new(),
@@ -265,14 +269,9 @@ fn push_glyph_item(
 
     let (adv_em, _, _) = font_id
         .and_then(|fid| get_char_metrics(fid, u32::from(mapped_char)))
-        .map_or_else(
-            || {
-                let s = mapped_char.to_string();
-                let w = measure_text(&s, RunKind::Math, glyph_px, false, is_italic) / glyph_px;
-                (w.max(0.25), 0.72, 0.22)
-            },
-            |m| (m.width.max(0.20), m.height.max(0.45), m.depth.max(0.15)),
-        );
+        .map_or((0.55, 0.72, 0.22), |m| {
+            (m.width.max(0.20), m.height.max(0.45), m.depth.max(0.15))
+        });
 
     let px_x = x * em_px;
     let px_baseline_y = y * em_px;
@@ -640,29 +639,17 @@ fn explicit_color_rgba(color: Color) -> Option<[f32; 4]> {
 
 fn hash_path_commands(commands: &[PathCommand]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mix = |h: &mut u64, v: u64| {
-        *h ^= v;
-        *h = h.wrapping_mul(0x0100_0000_01b3);
+    let mut mix = |tag: u64, coords: &[f64]| {
+        hash = (hash ^ tag).wrapping_mul(0x0100_0000_01b3);
+        for &c in coords {
+            hash = (hash ^ c.to_bits()).wrapping_mul(0x0100_0000_01b3);
+        }
     };
     for cmd in commands {
         match *cmd {
-            PathCommand::MoveTo { x, y } => {
-                mix(&mut hash, 1);
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::LineTo { x, y } => {
-                mix(&mut hash, 2);
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::QuadTo { x1, y1, x, y } => {
-                mix(&mut hash, 3);
-                mix(&mut hash, x1.to_bits());
-                mix(&mut hash, y1.to_bits());
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
+            PathCommand::MoveTo { x, y } => mix(1, &[x, y]),
+            PathCommand::LineTo { x, y } => mix(2, &[x, y]),
+            PathCommand::QuadTo { x1, y1, x, y } => mix(3, &[x1, y1, x, y]),
             PathCommand::CubicTo {
                 x1,
                 y1,
@@ -670,66 +657,9 @@ fn hash_path_commands(commands: &[PathCommand]) -> u64 {
                 y2,
                 x,
                 y,
-            } => {
-                mix(&mut hash, 4);
-                mix(&mut hash, x1.to_bits());
-                mix(&mut hash, y1.to_bits());
-                mix(&mut hash, x2.to_bits());
-                mix(&mut hash, y2.to_bits());
-                mix(&mut hash, x.to_bits());
-                mix(&mut hash, y.to_bits());
-            }
-            PathCommand::Close => {
-                mix(&mut hash, 5);
-            }
+            } => mix(4, &[x1, y1, x2, y2, x, y]),
+            PathCommand::Close => mix(5, &[]),
         }
     }
     hash
-}
-
-fn spoken_and_mathml(latex: &str, display_mode: bool) -> (String, String) {
-    let built_in = BuiltInMathLayouter.layout_math(latex, display_mode);
-    if !built_in.is_fallback {
-        return (built_in.spoken_label, built_in.math_ml);
-    }
-    let spoken = normalize_spoken_fallback(latex);
-    let escaped = escape_xml_str(latex);
-    let math_ml = format!(
-        "<math display=\"{}\"><mtext>{}</mtext></math>",
-        if display_mode { "block" } else { "inline" },
-        escaped
-    );
-    (spoken, math_ml)
-}
-
-fn normalize_spoken_fallback(latex: &str) -> String {
-    let mut out = String::with_capacity(latex.len());
-    let mut prev_space = true;
-    for ch in latex.chars() {
-        match ch {
-            '\\' | '{' | '}' => {
-                if !prev_space {
-                    out.push(' ');
-                    prev_space = true;
-                }
-            }
-            c if c.is_whitespace() => {
-                if !prev_space {
-                    out.push(' ');
-                    prev_space = true;
-                }
-            }
-            other => {
-                out.push(other);
-                prev_space = false;
-            }
-        }
-    }
-    out.trim().to_owned()
-}
-
-fn escape_xml_str(raw: &str) -> String {
-    raw.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }

@@ -2,7 +2,7 @@
   import { Kbd, cn } from "@context/ui";
   import { regionLabel } from "../keys/keymap";
   import { nav } from "../keys/nav.svelte";
-  import { describePending } from "../keys/sequence";
+  import { describePending } from "@context/ui/keys";
   import { copy, variant, type Text as Shown } from "../lib/copy";
   import Text from "./Text.svelte";
 

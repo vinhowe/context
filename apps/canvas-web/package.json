@@ -19,8 +19,8 @@
     "build": "vite build",
     "preview": "vite preview --port 5175",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",
-    "test": "node --test 'src/lib/**/*.test.ts'",
-    "test:all": "node --test 'src/lib/**/*.test.ts'"
+    "test": "node --import ./src/lib/wasm/node-preload.ts --test 'src/lib/**/*.test.ts'",
+    "test:all": "node --import ./src/lib/wasm/node-preload.ts --test 'src/lib/**/*.test.ts'"
   },
   "dependencies": {
     "@codemirror/commands": "catalog:",

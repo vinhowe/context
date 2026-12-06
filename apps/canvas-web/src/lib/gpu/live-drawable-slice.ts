@@ -1,20 +1,5 @@
-import { getCanvasClientDelegates } from "../wasm/client-delegates.ts";
+import { staticCall } from "../wasm/client-delegates.ts";
 import type { VisibleWidget } from "../wasm/widget-types.ts";
-
-const SLICE_ZOOM_BUCKETS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32] as const;
-const MAX_SLICE_ZOOM_BUCKET = 32;
-const MAX_SLICE_BACKING_EDGE_PX = 3840;
-const HYSTERESIS_RATIO = 0.15;
-const PROMOTE_THRESHOLD = 0.85;
-const OVERSCAN_FRACTION = 0.2;
-const MAX_OVERSCAN_CSS_PX = 240;
-const MIN_OVERSCAN_CSS_PX = 48;
-
-function computeOverscanPx(vpSpan: number, z: number, dpr: number, maxEdge: number): number {
-  const maxCssSpan = maxEdge / dpr;
-  const budgetPad = (maxCssSpan - vpSpan - 2 * z) * 0.4;
-  return Math.max(MIN_OVERSCAN_CSS_PX, Math.min(MAX_OVERSCAN_CSS_PX, vpSpan * OVERSCAN_FRACTION, budgetPad));
-}
 
 export type LiveWidgetPose = Pick<
   VisibleWidget,
@@ -52,11 +37,19 @@ export interface ComputeLiveSliceArgs {
   maxBackingEdgePx?: number | undefined;
 }
 
-interface WorldBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
+function finiteOr(value: number | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizePose(pose: LiveWidgetPose): LiveWidgetPose {
+  return {
+    screen_x: finiteOr(pose.screen_x, 0),
+    screen_y: finiteOr(pose.screen_y, 0),
+    screen_width: finiteOr(pose.screen_width, 1),
+    screen_height: finiteOr(pose.screen_height, 1),
+    zoom: finiteOr(pose.zoom, 1),
+    rotation_rad: finiteOr(pose.rotation_rad, 0),
+  };
 }
 
 export function isFullUvRect(uv: LiveDrawableUvRect): boolean {
@@ -86,10 +79,8 @@ export function computeVisibleQuadUvRect(
   let minV = Number.POSITIVE_INFINITY;
   let maxU = Number.NEGATIVE_INFINITY;
   let maxV = Number.NEGATIVE_INFINITY;
-  const xs = [0, camera.viewportW];
-  const ys = [0, camera.viewportH];
-  for (const sx of xs) {
-    for (const sy of ys) {
+  for (const sx of [0, camera.viewportW]) {
+    for (const sy of [0, camera.viewportH]) {
       const dx = sx - centerX;
       const dy = sy - centerY;
       const u = 0.5 + (dx * cos + dy * sin) / sizePxX;
@@ -102,9 +93,7 @@ export function computeVisibleQuadUvRect(
   }
   const u0 = Math.max(0, Math.min(1, minU));
   const v0 = Math.max(0, Math.min(1, minV));
-  const u1 = Math.max(u0, Math.min(1, maxU));
-  const v1 = Math.max(v0, Math.min(1, maxV));
-  return { u0, v0, u1, v1 };
+  return { u0, v0, u1: Math.max(u0, Math.min(1, maxU)), v1: Math.max(v0, Math.min(1, maxV)) };
 }
 
 /** Populate a reusable map of normalized visible UV bounds keyed by quad `texture_id`. */
@@ -137,35 +126,17 @@ export function collectVisibleQuadUvByTexId(
   }
 }
 
-function finiteOr(v: number | undefined, fallback: number): number {
-  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
-}
-
-function sanitizePose(pose: LiveWidgetPose): LiveWidgetPose {
-  return {
-    screen_x: finiteOr(pose.screen_x, 0),
-    screen_y: finiteOr(pose.screen_y, 0),
-    screen_width: finiteOr(pose.screen_width, 1),
-    screen_height: finiteOr(pose.screen_height, 1),
-    zoom: finiteOr(pose.zoom, 1),
-    rotation_rad: finiteOr(pose.rotation_rad, 0),
-  };
-}
-
-/**
- * Remap a WebGPU quad's `uv_min`/`uv_max` so a clipped slice texture covering `[u0..u1, v0..v1]`
- * renders at its exact sub-region of the full widget quad.
- */
+/** Remap a WebGPU quad's `uv_min`/`uv_max` so a clipped slice texture renders at its exact sub-region. */
 export function remapQuadUvsForSlice(uv: LiveDrawableUvRect): {
   uMin: number;
   vMin: number;
   uMax: number;
   vMax: number;
 } {
-  const u0 = finiteOr(uv.u0, 0);
-  const v0 = finiteOr(uv.v0, 0);
-  const u1 = finiteOr(uv.u1, 1);
-  const v1 = finiteOr(uv.v1, 1);
+  const u0 = Math.max(0, Math.min(1, finiteOr(uv.u0, 0)));
+  const v0 = Math.max(0, Math.min(1, finiteOr(uv.v0, 0)));
+  const u1 = Math.max(u0, Math.min(1, finiteOr(uv.u1, 1)));
+  const v1 = Math.max(v0, Math.min(1, finiteOr(uv.v1, 1)));
   const uSpan = Math.max(1e-6, u1 - u0);
   const vSpan = Math.max(1e-6, v1 - v0);
   return {
@@ -174,159 +145,6 @@ export function remapQuadUvsForSlice(uv: LiveDrawableUvRect): {
     uMax: (1 - u0) / uSpan,
     vMax: (1 - v0) / vSpan,
   };
-}
-
-function projectViewportToWidgetWorld(
-  widget: LiveWidgetPose,
-  worldW: number,
-  worldH: number,
-  rect: { left: number; top: number; right: number; bottom: number },
-): WorldBounds {
-  const z = Math.max(0.01, widget.zoom);
-  const cx = widget.screen_x + widget.screen_width * 0.5;
-  const cy = widget.screen_y + widget.screen_height * 0.5;
-  const cos = Math.cos(widget.rotation_rad);
-  const sin = Math.sin(widget.rotation_rad);
-  let minX = Number.POSITIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  const xs = [rect.left, rect.right];
-  const ys = [rect.top, rect.bottom];
-  for (const px of xs) {
-    for (const py of ys) {
-      const dx = px - cx;
-      const dy = py - cy;
-      const wx = (dx * cos + dy * sin) / z + worldW * 0.5;
-      const wy = (-dx * sin + dy * cos) / z + worldH * 0.5;
-      if (wx < minX) minX = wx;
-      if (wx > maxX) maxX = wx;
-      if (wy < minY) minY = wy;
-      if (wy > maxY) maxY = wy;
-    }
-  }
-  return {
-    minX: Math.max(0, Math.min(worldW, minX)),
-    minY: Math.max(0, Math.min(worldH, minY)),
-    maxX: Math.max(0, Math.min(worldW, maxX)),
-    maxY: Math.max(0, Math.min(worldH, maxY)),
-  };
-}
-
-function pickSliceScale(zoom: number, maxScale: number, previous?: number): number {
-  const desired = Math.max(1, Math.min(maxScale, Number.isFinite(zoom) ? zoom : 1));
-  if (previous !== undefined && previous >= 1 && previous <= maxScale) {
-    if (desired >= previous * (1 - HYSTERESIS_RATIO) && desired <= previous * (1 + HYSTERESIS_RATIO)) {
-      return previous;
-    }
-  }
-  let chosen = 1;
-  for (const bucket of SLICE_ZOOM_BUCKETS) {
-    if (bucket > maxScale) break;
-    if (desired >= bucket * PROMOTE_THRESHOLD) chosen = bucket;
-  }
-  return chosen;
-}
-
-function sliceCoversVisible(slice: LiveDrawableSlice, visible: WorldBounds): boolean {
-  const right = slice.cropX + slice.hostCssW / slice.rasterScale;
-  const bottom = slice.cropY + slice.hostCssH / slice.rasterScale;
-  return (
-    visible.minX >= slice.cropX - 0.5 &&
-    visible.maxX <= right + 0.5 &&
-    visible.minY >= slice.cropY - 0.5 &&
-    visible.maxY <= bottom + 0.5
-  );
-}
-
-function makeFullSlice(worldW: number, worldH: number, rasterScale: number): LiveDrawableSlice {
-  return {
-    worldW,
-    worldH,
-    cropX: 0,
-    cropY: 0,
-    hostCssW: Math.max(1, Math.round(worldW * rasterScale)),
-    hostCssH: Math.max(1, Math.round(worldH * rasterScale)),
-    rasterScale,
-    uvRect: FULL_UV_RECT,
-    isFull: true,
-  };
-}
-
-function makeCroppedSlice(
-  worldW: number,
-  worldH: number,
-  bounds: WorldBounds,
-  cfg: { zoom: number; dpr: number; maxEdge: number; prevScale?: number | undefined },
-): LiveDrawableSlice {
-  const cropX = Math.max(0, Math.min(worldW - 1, Math.floor(bounds.minX)));
-  const cropY = Math.max(0, Math.min(worldH - 1, Math.floor(bounds.minY)));
-  const cropRight = Math.max(cropX + 1, Math.min(worldW, Math.ceil(bounds.maxX)));
-  const cropBottom = Math.max(cropY + 1, Math.min(worldH, Math.ceil(bounds.maxY)));
-  const cropW = cropRight - cropX;
-  const cropH = cropBottom - cropY;
-  const maxScale = Math.max(1, cfg.maxEdge / (Math.max(cropW, cropH) * cfg.dpr));
-  const rasterScale = pickSliceScale(cfg.zoom, maxScale, cfg.prevScale);
-  const hostCssW = Math.min(Math.round((worldW - cropX) * rasterScale), Math.max(1, Math.round(cropW * rasterScale)));
-  const hostCssH = Math.min(Math.round((worldH - cropY) * rasterScale), Math.max(1, Math.round(cropH * rasterScale)));
-  const uvRect: LiveDrawableUvRect = {
-    u0: cropX / worldW,
-    v0: cropY / worldH,
-    u1: Math.min(1, (cropX + hostCssW / rasterScale) / worldW),
-    v1: Math.min(1, (cropY + hostCssH / rasterScale) / worldH),
-  };
-  return { worldW, worldH, cropX, cropY, hostCssW, hostCssH, rasterScale, uvRect, isFull: isFullUvRect(uvRect) };
-}
-
-function getValidPrev(
-  prev: LiveDrawableSlice | null | undefined,
-  worldW: number,
-  worldH: number,
-): LiveDrawableSlice | null {
-  return prev?.worldW === worldW && prev.worldH === worldH ? prev : null;
-}
-
-function computeOverscannedSlice(
-  args: ComputeLiveSliceArgs,
-  ctx: {
-    worldW: number;
-    worldH: number;
-    z: number;
-    dpr: number;
-    maxEdge: number;
-    vpW: number;
-    vpH: number;
-    visible: WorldBounds;
-    fullMaxScale: number;
-    prev: LiveDrawableSlice | null;
-  },
-): LiveDrawableSlice {
-  const padX = computeOverscanPx(ctx.vpW, ctx.z, ctx.dpr, ctx.maxEdge);
-  const padY = computeOverscanPx(ctx.vpH, ctx.z, ctx.dpr, ctx.maxEdge);
-  const overscanned = projectViewportToWidgetWorld(args.widget, ctx.worldW, ctx.worldH, {
-    left: -padX,
-    top: -padY,
-    right: ctx.vpW + padX,
-    bottom: ctx.vpH + padY,
-  });
-  if (overscanned.maxX <= overscanned.minX || overscanned.maxY <= overscanned.minY) {
-    return ctx.prev ?? makeFullSlice(ctx.worldW, ctx.worldH, Math.min(1, ctx.fullMaxScale));
-  }
-  const next = makeCroppedSlice(ctx.worldW, ctx.worldH, overscanned, {
-    zoom: ctx.z,
-    dpr: ctx.dpr,
-    maxEdge: ctx.maxEdge,
-    prevScale: ctx.prev?.rasterScale,
-  });
-  if (
-    ctx.prev &&
-    !ctx.prev.isFull &&
-    ctx.prev.rasterScale === next.rasterScale &&
-    sliceCoversVisible(ctx.prev, ctx.visible)
-  ) {
-    return ctx.prev;
-  }
-  return next;
 }
 
 interface RustSliceWire {
@@ -372,12 +190,13 @@ function encodePreviousSlice(prev: LiveDrawableSlice): RustSliceWire {
   };
 }
 
-function computeLiveDrawableSliceViaWasm(
-  args: ComputeLiveSliceArgs,
-  wasmCompute: (requestJson: string) => string,
-): LiveDrawableSlice | null {
-  const raw = wasmCompute(
-    JSON.stringify({
+/**
+ * Compute the viewport-clipped drawable slice and vector rasterization scale for a live HTML-in-Canvas widget
+ * via canonical Rust `canvas-client::live_widget_slice`.
+ */
+export function computeLiveDrawableSlice(args: ComputeLiveSliceArgs): LiveDrawableSlice {
+  const wire = staticCall<RustSliceWire | null>("compute_live_widget_slice", {
+    request_json: JSON.stringify({
       widget: sanitizePose(args.widget),
       viewport_w: finiteOr(args.viewportW, 1),
       viewport_h: finiteOr(args.viewportH, 1),
@@ -387,14 +206,10 @@ function computeLiveDrawableSliceViaWasm(
       max_backing_edge_px:
         args.maxBackingEdgePx !== undefined && Number.isFinite(args.maxBackingEdgePx) ? args.maxBackingEdgePx : null,
     }),
-  );
-  let wire: RustSliceWire | null;
-  try {
-    wire = JSON.parse(raw) as RustSliceWire | null;
-  } catch {
-    return null;
+  });
+  if (!wire) {
+    throw new Error("canvas-client compute_live_widget_slice returned null");
   }
-  if (!wire) return null;
   if (args.previous && sameSliceAsPrevious(wire, args.previous)) return args.previous;
   return {
     worldW: wire.world_w,
@@ -407,38 +222,4 @@ function computeLiveDrawableSliceViaWasm(
     uvRect: wire.is_full ? FULL_UV_RECT : wire.uv_rect,
     isFull: wire.is_full,
   };
-}
-
-/**
- * Compute the viewport-clipped drawable slice and vector rasterization scale for a live HTML-in-Canvas widget.
- * Delegates to canonical Rust `canvas-client` when WASM is initialized, with an algorithmically locked TS fallback
- * for Node tests without prebuilt WASM.
- */
-export function computeLiveDrawableSlice(args: ComputeLiveSliceArgs): LiveDrawableSlice {
-  const wasmCompute = getCanvasClientDelegates().computeLiveWidgetSliceJson;
-  if (wasmCompute) {
-    const delegated = computeLiveDrawableSliceViaWasm(args, wasmCompute);
-    if (delegated) return delegated;
-  }
-  const widget = sanitizePose(args.widget);
-  const z = Math.max(0.01, widget.zoom);
-  const worldW = Math.max(1, Math.round(widget.screen_width / z));
-  const worldH = Math.max(1, Math.round(widget.screen_height / z));
-  const dpr = Math.max(1, finiteOr(args.dpr, 1));
-  const maxEdge = Math.max(256, finiteOr(args.maxBackingEdgePx, MAX_SLICE_BACKING_EDGE_PX));
-  const vpW = Math.max(1, finiteOr(args.viewportW, 1));
-  const vpH = Math.max(1, finiteOr(args.viewportH, 1));
-  const visible = projectViewportToWidgetWorld(widget, worldW, worldH, { left: 0, top: 0, right: vpW, bottom: vpH });
-
-  const prev = getValidPrev(args.previous, worldW, worldH);
-  if (prev && args.cameraMoving && sliceCoversVisible(prev, visible)) return prev;
-
-  const fullMaxScale = Math.max(1, maxEdge / (Math.max(worldW, worldH) * dpr));
-  const desiredBucket = pickSliceScale(z, MAX_SLICE_ZOOM_BUCKET, prev?.rasterScale);
-  if (desiredBucket <= fullMaxScale) return makeFullSlice(worldW, worldH, desiredBucket);
-
-  return computeOverscannedSlice(
-    { ...args, widget },
-    { worldW, worldH, z, dpr, maxEdge, vpW, vpH, visible, fullMaxScale, prev },
-  );
 }

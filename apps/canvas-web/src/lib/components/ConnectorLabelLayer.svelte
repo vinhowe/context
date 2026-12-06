@@ -1,7 +1,7 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
   import { CANVAS_Z } from "#lib/canvas-layers";
-  import { inlineTitleEditor } from "#lib/inline-vim-input";
+  import InlineTitleInput from "#lib/components/InlineTitleInput.svelte";
   import type { VimSubMode } from "#lib/live-preview";
   import type { VisibleConnector } from "#lib/wasm/bridge";
 
@@ -29,13 +29,10 @@
     editingConnectorId ? (connectors.find((c) => c.node_id === editingConnectorId) ?? null) : null,
   );
 
-  function handleBlur(e: FocusEvent & { currentTarget: EventTarget & HTMLInputElement }): void {
+  function handleCommit(value: string): void {
     const current = editingConnector;
     if (!current) return;
-    const mountedId = e.currentTarget.parentElement?.getAttribute("data-connector-id");
-    if (mountedId === current.node_id) {
-      onCommitLabel(current.node_id, e.currentTarget.value);
-    }
+    onCommitLabel(current.node_id, value);
   }
 </script>
 
@@ -49,20 +46,16 @@
         class="absolute top-0 left-0 flex items-center"
         style:transform="translate3d({editingConnector.mid_x}px, {editingConnector.mid_y}px, 0) translate(-50%, -50%)"
       >
-        <input
-          data-connector-label-input
-          type="text"
+        <InlineTitleInput
+          data-connector-label-input=""
           placeholder={placeholderCopy.text}
-          use:inlineTitleEditor={{
-            initialValue: editingConnector.label ?? "",
-            vimMode,
-            onCommit: (next) => onCommitLabel(editingConnector.node_id, next),
-            onCancel: onCancelEdit,
-            onVimSubModeChange,
-          }}
-          class="pointer-events-auto h-6 min-w-[84px] rounded-[6px] border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
-          style:font-size="{Math.max(10, 12 * z)}px"
-          onblur={handleBlur}
+          initialValue={editingConnector.label ?? ""}
+          {vimMode}
+          {onVimSubModeChange}
+          onCommit={handleCommit}
+          onCancel={onCancelEdit}
+          class="pointer-events-auto h-6 min-w-21 rounded-control border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
+          style="font-size: {Math.max(10, 12 * z)}px"
         />
       </div>
     {/key}

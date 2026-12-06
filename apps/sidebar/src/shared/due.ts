@@ -5,39 +5,44 @@
 // The phone mirrors `asking` and `pastDue` (DueCases in day-proto, held to due.cases.json).
 import type { EventData, Id } from "./events";
 import type { Draft, Model } from "./model";
-import type { Standing } from "./livestore/standing";
 import { addDays } from "./plan";
 import { daysOf, doneDays, doneOn } from "./daythreads";
 
 /** Days before it's due you start, unless you've said. */
 export const DEFAULT_LEAD = 3;
 
-export interface Said {
+interface Said {
   /** None: only a lead (once said of a Canvas item), so not due. */
   day?: string;
   lead?: number;
 }
 
-/** What you've said is due, and when you'd start. */
-/** What's due, as last said: the latest stands whole (livestore/standing.ts). */
+/** What's due, as last said: the latest stands whole. */
 export class Dues {
-  private readonly said: Standing<Said>;
+  private readonly byEntry = new Map<Id, Said>();
 
-  constructor(said: Standing<Said>) {
-    this.said = said;
+  apply(d: EventData["due"]): void {
+    if (d.day === null) {
+      this.byEntry.delete(d.entry);
+      return;
+    }
+    this.byEntry.set(d.entry, {
+      ...(d.day === undefined ? {} : { day: d.day }),
+      ...(d.lead === undefined ? {} : { lead: d.lead }),
+    });
   }
 
   get(entry: Id): Said | undefined {
-    return this.said.get(entry);
+    return this.byEntry.get(entry);
   }
 
   entries(): Id[] {
-    return this.said.keys();
+    return [...this.byEntry.keys()];
   }
 
   /** What puts it back as it is now. */
   asNow(entry: Id): EventData["due"] {
-    const s = this.said.get(entry);
+    const s = this.byEntry.get(entry);
     return s ? { entry, ...s } : { entry, day: null };
   }
 }

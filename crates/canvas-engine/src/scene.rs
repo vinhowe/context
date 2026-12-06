@@ -4,7 +4,8 @@
 use crate::connector::connector_bounds_in_scene;
 use crate::ephemeral::ResolvedPose;
 use crate::geometry::{
-    SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, effective_card_size, rotated_rect_aabb,
+    LayoutHook, effective_card_size, layout_card_cached, rotated_rect_aabb,
+    section_header_rect_for_bounds,
 };
 use crate::layout_cache::LayoutRuntime;
 use crate::presence::PeerTracker;
@@ -53,11 +54,19 @@ pub struct EffectiveScene<'a> {
 impl<'a> EffectiveScene<'a> {
     #[must_use]
     pub const fn durable(doc: &'a BoardDoc) -> Self {
+        Self::durable_with_layout(doc, None)
+    }
+
+    #[must_use]
+    pub(crate) const fn durable_with_layout(
+        doc: &'a BoardDoc,
+        layout: Option<LayoutHook<'a>>,
+    ) -> Self {
         Self {
             doc,
             tool: None,
             peers: None,
-            layout: None,
+            layout,
         }
     }
 
@@ -153,19 +162,7 @@ impl<'a> EffectiveScene<'a> {
 
     #[must_use]
     pub fn section_header_rect(&self, node: &Node) -> Rect {
-        let bounds = self.node_bounds_raw(node);
-        let title_len = match &node.kind {
-            NodeKind::Section { title, .. } => title.chars().count().clamp(6, 36),
-            _ => 7,
-        };
-        #[expect(clippy::cast_precision_loss, reason = "title char count to f64 width")]
-        let est_w = (title_len as f64 * 8.2 + 24.0).min(bounds.width.max(120.0));
-        Rect::new(
-            bounds.x,
-            bounds.y - SECTION_HEADER_HEIGHT - SECTION_HEADER_GAP,
-            est_w,
-            SECTION_HEADER_HEIGHT,
-        )
+        section_header_rect_for_bounds(node, self.node_bounds_raw(node))
     }
 
     #[must_use]
@@ -231,15 +228,8 @@ impl<'a> EffectiveScene<'a> {
                     return raw;
                 }
                 let body = text.get_text(text_key);
-                let (w, h) = if let Some((rt, font_gen)) = self.layout
-                    && let Ok(mut guard) = rt.lock()
-                {
-                    let layout = guard.layout_card(&body, raw.width, style, font_gen);
-                    effective_card_size(raw, *style, &layout)
-                } else {
-                    let layout = canvas_layout::layout_card_styled(&body, raw.width, style);
-                    effective_card_size(raw, *style, &layout)
-                };
+                let laid = layout_card_cached(&body, raw.width, style, self.layout);
+                let (w, h) = effective_card_size(raw, *style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
             }
             NodeKind::Group => self.group_bounds(text, node, raw, depth),

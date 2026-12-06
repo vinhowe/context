@@ -20,10 +20,13 @@ S(
     link(2, "file", { entry: "lk", thread: "blog" }),
   ]),
 );
-S("into Groceries: it shows under Linked from, after its rows", k("q"), row("Groceries"), k("g", "d"));
-S("G, f: filed in Groceries, its last row", k("G", "f"));
+S("into Groceries: Linked from starts folded after its rows", k("q"), row("Groceries"), k("g", "d"));
+S("G, l: open Linked from", k("G", "l"));
+S("G, f: filed in Groceries, cursor drops on its new row", k("G", "f"));
 S("u: back under Linked from", k("u"));
-S("j, gd on it: to where it lives, Blog renamed, it selected there", k("j", "g", "d"));
+S("G, m: moved straight into Groceries from Blog renamed", k("G", "m"));
+S("u: back in Blog renamed and Linked from", k("u"));
+S("G, gd on it: to where it lives, Blog renamed, it selected there", k("G", "g", "d"));
 S("_: back up to Groceries, where it came from", k("_"));
 
 // ---- A window of its own (popout.ts): ⌃w T pops the pane you're in out (main opens it).
@@ -80,7 +83,7 @@ S("⇧Tab: out again, still being written; Esc Esc: kept", k("Shift+Tab", "Escap
 S("i, Tab: saved, a level in, still editing it", k("i", "Tab"));
 S("Esc Esc, u: out a level again", k("Escape", "Escape", "u"));
 
-// ---- At glance too: the row above isn't a thread yet, and glance's folds aren't open by default.
+// ---- At glance too: the row above isn't a thread yet, and glance's folds open by default.
 S("q, Tab on Morning run: under the row above it, its fold open", k("q"), row("Morning run"), k("Tab"));
 S("⇧Tab: out again, right after it", k("Shift+Tab"));
 
@@ -92,7 +95,7 @@ S(
   k("Enter", "G", "o"),
   t("flour for the bread #reci"),
 );
-S("↵: Recipes chosen, a chip under the row, #reci gone from its words", k("Enter"));
+S("⇧↵: Recipes chosen to file, a chip under the row, #reci gone from its words", k("Shift+Enter"));
 S("#3 ↵: stance 3; #pin 2w ↵: a pin", t(" #3"), k("Enter"), t(" #pin 2w"), k("Enter"));
 S("Esc Esc: kept, in Groceries and Recipes, felt, pinned", k("Escape", "Escape"));
 
@@ -115,10 +118,10 @@ S("Esc with nothing written: highlight returns to previous row", k("Escape"));
 S("Tab on a saved plain row below a Recipes row: joins Recipes", k("Tab"));
 S("⇧Tab on that saved cross-posted row: unfiles Recipes, stays in Groceries", k("Shift+Tab"));
 S(
-  "o, #reci ↵, ↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
+  "o, #reci ⇧↵, ↵: kept in Groceries and Recipes; next row inherits Recipes under the same header",
   k("o"),
   t("yeast #reci"),
-  k("Enter", "Enter"),
+  k("Shift+Enter", "Enter"),
 );
 S(
   "words, ↵, ↵ (empty): second row joins under one Recipes header; empty ↵ steps out to plain Groceries",

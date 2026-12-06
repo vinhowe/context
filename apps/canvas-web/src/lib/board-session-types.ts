@@ -1,3 +1,4 @@
+import type { BoardArchiveNotice } from "./board-archive.ts";
 import type { BoardSummary, FolderSummary } from "./boards-api.ts";
 import type { GuestAuthError, ResolvedBootSession } from "./guest.ts";
 import type { ToolMode } from "./input.ts";
@@ -10,9 +11,7 @@ export interface SessionRenderer {
 
 export interface SessionBridge {
   readonly canvas: {
-    applyToolPrefsJson(raw: string): void;
-    setReadOnly(readOnly: boolean): void;
-    setToolMode(mode: string): void;
+    callJson(reqJson: string): string;
   };
   dispose(): void;
 }
@@ -83,6 +82,7 @@ export interface BoardMetaState {
   folders: FolderSummary[];
   title: string;
   deletedNotice: string | null;
+  archiveNotice: BoardArchiveNotice | null;
   gpuError: string | null;
 }
 
@@ -91,6 +91,7 @@ export const EMPTY_BOARD_META: BoardMetaState = {
   folders: [],
   title: "Home",
   deletedNotice: null,
+  archiveNotice: null,
   gpuError: null,
 };
 

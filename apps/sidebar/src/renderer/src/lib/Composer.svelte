@@ -14,10 +14,10 @@
   import type { Feature } from "$shared/features";
   import { titleOf, type Stance } from "$shared/model";
   import { choicesOf, compose, openBox, placeOf, removeDest, submitComposer, switchBox } from "./compose.svelte";
-  import { createEditor, exitInsert, setDoc, type EditorHooks } from "./editor";
+  import { attachEditorPickers, createEditor, exitInsert, isPlainKey, setDoc, type EditorHooks } from "./editor";
   import { stanceLine } from "./filter";
   import { setFilter } from "./filters.svelte";
-  import { mention, mentionKey, pinFromEx, settleMention, watchMention } from "./mention.svelte";
+  import { mention, pinFromEx, settleMention, watchMention } from "./mention.svelte";
   import { toOutline } from "./selection.svelte";
   import { openSwitcher } from "./pickers";
   import { STANCE_TONE } from "./stance";
@@ -29,7 +29,7 @@
   import { view } from "./view.svelte";
   import { editing } from "./mdmode.svelte";
   import MentionPicker from "./MentionPicker.svelte";
-  import { linkKey, watchLink } from "./linkpick.svelte";
+  import { watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
   import StancePreview from "./StancePreview.svelte";
@@ -108,11 +108,9 @@
     openSwitcher({ purpose: "dest" });
   }
 
-  const plain = (e: KeyboardEvent): boolean => !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
-
   /** Esc in an empty entry box goes straight to the outline (nothing to edit in normal mode). */
   function leaveIfEmpty(e: KeyboardEvent): boolean {
-    if (e.key !== "Escape" || !plain(e)) return false;
+    if (e.key !== "Escape" || !isPlainKey(e)) return false;
     const composer = ui.composer;
     if (!composer || composer.state.doc.length > 0) return false;
     used("write.leave-empty", "Esc");
@@ -124,7 +122,7 @@
   /** ⇥ while the stance preview shows: filter the thread to what it shows. */
   function filterToPreview(e: KeyboardEvent): boolean {
     const o = compose.other;
-    if (e.key !== "Tab" || !plain(e) || !o || mention.shown || (ui.composer && onListItem(ui.composer.state)))
+    if (e.key !== "Tab" || !isPlainKey(e) || !o || mention.shown || (ui.composer && onListItem(ui.composer.state)))
       return false;
     const line = stanceLine(o.stances);
     used("preview.filter", "⇥");
@@ -172,19 +170,47 @@
       hooks,
       doc: initial,
     });
-    el.addEventListener(
-      "keydown",
-      (e) => {
-        const box = ui.composer;
-        if (!(box && linkKey(e, box)) && !mentionKey(e) && !leaveIfEmpty(e) && !filterToPreview(e)) return;
-        e.preventDefault();
-        e.stopPropagation();
-      },
-      { capture: true },
-    );
+    attachEditorPickers(el, () => ui.composer ?? undefined, {
+      extra: (e) => leaveIfEmpty(e) || filterToPreview(e),
+    });
   });
   onDestroy(() => ui.composer?.destroy());
 </script>
+
+{#snippet modeBadge(padClass: string)}
+  {#if ui.windowFocused}
+    <span
+      class="ui-trim inline-flex h-7 shrink-0 items-center rounded-pod-control {padClass} text-3xs font-semibold tracking-wider uppercase {modePillClass}"
+    >
+      <span><Copy id="sidebar.mode.badge" variant={mode} /></span>
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet destTrigger(btnClass: string, icon: "layers" | "inbox" | null, text: string | null)}
+  <Tooltip
+    label={copyPlain("sidebar.composer.choose_dest_title")}
+    shortcut="⌃T"
+    side="top"
+    align="start"
+    class="min-w-0 shrink"
+  >
+    <button
+      type="button"
+      class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control {btnClass}"
+      onclick={openDestPicker}
+    >
+      {#if icon === "layers"}
+        <Icon name="layers" class="size-3 shrink-0 text-muted-foreground" />
+      {:else if icon === "inbox"}
+        <Icon name="inbox" class="size-3 shrink-0" />
+      {/if}
+      <span class="min-w-0 truncate">
+        {#if text !== null}{text}{:else}<Copy id="sidebar.composer.no_thread" />{/if}
+      </span>
+    </button>
+  </Tooltip>
+{/snippet}
 
 <footer class="pointer-events-auto relative shrink-0">
   <MentionPicker />
@@ -220,13 +246,7 @@
     ></div>
 
     {#if !expanded}
-      {#if ui.windowFocused}
-        <span
-          class="ui-trim inline-flex h-7 shrink-0 items-center rounded-pod-control px-2 text-3xs font-semibold tracking-wider uppercase {modePillClass}"
-        >
-          <span><Copy id="sidebar.mode.badge" variant={mode} /></span>
-        </span>
-      {/if}
+      {@render modeBadge("px-2")}
     {:else}
       {#if hasChoices}
         <!-- Wrapping secondary chip row for extra cross-posts, stance, pin, and today -->
@@ -301,60 +321,25 @@
       <div class="flex min-w-0 flex-nowrap items-center gap-1 text-2xs text-muted-foreground">
         <div class="flex min-w-0 flex-1 items-center gap-1">
           {#if compose.into}
-            <Tooltip
-              label={copyPlain("sidebar.composer.choose_dest_title")}
-              shortcut="⌃T"
-              side="top"
-              align="start"
-              class="min-w-0 shrink"
-            >
-              <button
-                type="button"
-                class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-sans font-medium text-foreground transition-colors hover:bg-accent"
-                onclick={openDestPicker}
-              >
-                <Icon name="layers" class="size-3 shrink-0 text-muted-foreground" />
-                <span class="min-w-0 truncate">{compose.into}</span>
-              </button>
-            </Tooltip>
+            {@render destTrigger(
+              "bg-(--color-pod-hover) px-2 font-sans font-medium text-foreground transition-colors hover:bg-accent",
+              "layers",
+              compose.into,
+            )}
           {:else if baseDests.length}
             {#each baseDests as d, i (d.id)}
-              <Tooltip
-                label={copyPlain("sidebar.composer.choose_dest_title")}
-                shortcut="⌃T"
-                side="top"
-                align="start"
-                class="min-w-0 shrink"
-              >
-                <button
-                  type="button"
-                  class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control bg-(--color-pod-hover) px-2 font-medium transition-colors hover:bg-accent {nameFontOf(
-                    d.id,
-                  )} {i === 0 ? 'text-foreground' : 'text-foreground/80'}"
-                  onclick={openDestPicker}
-                >
-                  {#if i === 0}<Icon name="layers" class="size-3 shrink-0 text-muted-foreground" />{/if}
-                  <span class="min-w-0 truncate">{d.title}</span>
-                </button>
-              </Tooltip>
+              {@render destTrigger(
+                `bg-(--color-pod-hover) px-2 font-medium transition-colors hover:bg-accent ${nameFontOf(d.id)} ${i === 0 ? "text-foreground" : "text-foreground/80"}`,
+                i === 0 ? "layers" : null,
+                d.title,
+              )}
             {/each}
           {:else}
-            <Tooltip
-              label={copyPlain("sidebar.composer.choose_dest_title")}
-              shortcut="⌃T"
-              side="top"
-              align="start"
-              class="min-w-0 shrink"
-            >
-              <button
-                type="button"
-                class="ui-trim inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-pod-control px-2 text-muted-foreground transition-colors hover:bg-(--color-pod-hover) hover:text-foreground"
-                onclick={openDestPicker}
-              >
-                <Icon name="inbox" class="size-3 shrink-0" />
-                <span class="min-w-0 truncate"><Copy id="sidebar.composer.no_thread" /></span>
-              </button>
-            </Tooltip>
+            {@render destTrigger(
+              "px-2 text-muted-foreground transition-colors hover:bg-(--color-pod-hover) hover:text-foreground",
+              "inbox",
+              null,
+            )}
           {/if}
 
           <Tooltip label={copyPlain("sidebar.composer.mention_hint")} shortcut="#" side="top" align="start">
@@ -381,13 +366,7 @@
             </Tooltip>
           {/if}
 
-          {#if ui.windowFocused}
-            <span
-              class="ui-trim inline-flex h-7 shrink-0 items-center rounded-pod-control px-1.5 text-3xs font-semibold tracking-wider uppercase {modePillClass}"
-            >
-              <span><Copy id="sidebar.mode.badge" variant={mode} /></span>
-            </span>
-          {/if}
+          {@render modeBadge("px-1.5")}
 
           <Tooltip label={copyPlain("sidebar.composer.save_title")} shortcut="⌘↵" side="top" align="end">
             <button

@@ -46,6 +46,63 @@ export function asciiAt(bytes: Uint8Array, off: number, text: string): boolean {
   return true;
 }
 
+export function isStandaloneJpegMarker(marker: number): boolean {
+  return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
+}
+
+export function skipJpegPadding(bytes: Uint8Array, offset: number): number {
+  let off = offset;
+  while (off < bytes.byteLength && bytes[off] === 0xff) off++;
+  return off;
+}
+
+/** Iterate PNG header chunks until `IDAT`/`IEND` or `visit` returns a non-null value. */
+export function scanPngChunks<T>(
+  bytes: Uint8Array,
+  visit: (typeOff: number, dataOff: number, len: number) => T | null | undefined,
+): T | null {
+  let off = 8;
+  for (let i = 0; i < MAX_PNG_CHUNKS && off + 12 <= bytes.byteLength; i++) {
+    const len = readU32Be(bytes, off);
+    const hit = visit(off + 4, off + 8, len);
+    if (hit !== null && hit !== undefined) return hit;
+    if (asciiAt(bytes, off + 4, "IDAT") || asciiAt(bytes, off + 4, "IEND")) return null;
+    const nextOff = off + 12 + len;
+    if (nextOff <= off) return null;
+    off = nextOff;
+  }
+  return null;
+}
+
+function isJpegHeaderEnd(marker: number | undefined): marker is undefined {
+  return marker === undefined || marker === 0xda || marker === 0xd9;
+}
+
+/** Iterate JPEG APP/header segments before SOS (`0xda`)/EOI (`0xd9`) until `visit` returns a non-null value. */
+export function scanJpegHeaderSegments<T>(
+  bytes: Uint8Array,
+  maxSegments: number,
+  visit: (marker: number, start: number, end: number) => T | null | undefined,
+): T | null {
+  let off = 2;
+  for (let i = 0; i < maxSegments && off + 4 <= bytes.byteLength; i++) {
+    const afterPad = skipJpegPadding(bytes, off);
+    const marker = bytes[afterPad];
+    if (isJpegHeaderEnd(marker)) return null;
+    const bodyOff = afterPad + 1;
+    if (isStandaloneJpegMarker(marker)) {
+      off = bodyOff;
+      continue;
+    }
+    const segLen = bodyOff + 2 <= bytes.byteLength ? readU16Be(bytes, bodyOff) : 0;
+    if (segLen < 2) return null;
+    const hit = visit(marker, bodyOff + 2, Math.min(bytes.byteLength, bodyOff + segLen));
+    if (hit !== null && hit !== undefined) return hit;
+    off = bodyOff + segLen;
+  }
+  return null;
+}
+
 function safeDiv(num: number, den: number, fallback: number): number {
   return den === 0 || !Number.isFinite(num / den) ? fallback : num / den;
 }
@@ -187,24 +244,17 @@ export function parseGainMapXmp(xmp: string): GainMapMetadata | null {
   };
 }
 
-function readPngCicpChunk(bytes: Uint8Array, off: number, len: number): CicpColorInfo | null {
-  if (len < 4 || off + 12 > bytes.byteLength) return null;
-  const transfer = bytes[off + 9];
+function readPngCicpChunk(bytes: Uint8Array, dataOff: number, len: number): CicpColorInfo | null {
+  if (len < 4 || dataOff + 4 > bytes.byteLength) return null;
+  const transfer = bytes[dataOff + 1];
   if (transfer !== 16 && transfer !== 18) return null;
-  return { primaries: bytes[off + 8] ?? 1, transfer, fullRange: (bytes[off + 11] ?? 1) !== 0 };
+  return { primaries: bytes[dataOff] ?? 1, transfer, fullRange: (bytes[dataOff + 3] ?? 1) !== 0 };
 }
 
 function parsePngCicp(bytes: Uint8Array): CicpColorInfo | null {
-  let off = 8;
-  for (let i = 0; i < MAX_PNG_CHUNKS && off + 12 <= bytes.byteLength; i++) {
-    const len = readU32Be(bytes, off);
-    if (asciiAt(bytes, off + 4, "cICP")) return readPngCicpChunk(bytes, off, len);
-    if (asciiAt(bytes, off + 4, "IDAT") || asciiAt(bytes, off + 4, "IEND")) break;
-    const nextOff = off + 12 + len;
-    if (nextOff <= off) break;
-    off = nextOff;
-  }
-  return null;
+  return scanPngChunks(bytes, (typeOff, dataOff, len) =>
+    asciiAt(bytes, typeOff, "cICP") ? readPngCicpChunk(bytes, dataOff, len) : null,
+  );
 }
 
 function parseAvifColrNclx(bytes: Uint8Array): CicpColorInfo | null {

@@ -22,7 +22,7 @@
 </script>
 
 <span
-  class="flex max-w-[45%] min-w-0 shrink items-baseline gap-0.5 text-[0.625rem] text-muted-foreground/70"
+  class="flex max-w-[45%] min-w-0 shrink items-baseline gap-0.5 text-3xs text-muted-foreground/70"
   title={copyPlain("sidebar.areas.in_title", { areas: all })}
 >
   {#each named.slice(0, SHOWN) as a, i (a.id)}

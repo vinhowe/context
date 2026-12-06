@@ -12,7 +12,7 @@ extension CanvasEngineBridge {
 
   func searchActions(query: String) -> [CanvasActionDescriptor] {
     guard let ffi else { return [] }
-    let decoded = CanvasClientFFI.decodeJSON([CanvasActionDescriptor].self, from: ffi.searchActionsJson(query: query, isApple: true)) ?? []
+    let decoded = ffi.call("search_actions", ["query": query, "is_apple": true], as: [CanvasActionDescriptor].self) ?? []
     return decoded.filter { !Self.unsupportedIPadActions.contains($0.id) }
   }
 
@@ -23,8 +23,13 @@ extension CanvasEngineBridge {
     source: CanvasInvocationSource = .toolbar
   ) {
     guard let ffi, !Self.unsupportedIPadActions.contains(id) else { return }
-    let json = ffi.runActionWithSourceJson(actionId: id, source: source.rawValue, viewportW: viewportW, viewportH: viewportH)
-    guard let outcome = CanvasClientFFI.decodeJSON(CanvasActionOutcome.self, from: json) else { return }
+    guard
+      let outcome = ffi.call(
+        "run_action_with_source",
+        ["action_id": id, "source": source.rawValue, "viewport_w": viewportW, "viewport_h": viewportH],
+        as: CanvasActionOutcome.self
+      )
+    else { return }
     if let toast = outcome.toast {
       toastController.show(toast)
     }
@@ -64,8 +69,13 @@ extension CanvasEngineBridge {
     viewportH: Double
   ) -> Bool {
     guard let ffi else { return false }
-    let json = ffi.handleKeyDownJson(key: key, code: code, mods: mods, nowMs: nowMs, viewportW: viewportW, viewportH: viewportH)
-    guard let outcome = CanvasClientFFI.decodeJSON(CanvasKeyOutcome.self, from: json) else { return false }
+    guard
+      let outcome = ffi.call(
+        "handle_key_down",
+        ["key": key, "code": code, "mods": mods, "now_ms": nowMs, "viewport_w": viewportW, "viewport_h": viewportH],
+        as: CanvasKeyOutcome.self
+      )
+    else { return false }
     if let toast = outcome.toast {
       toastController.show(toast)
     }
@@ -103,14 +113,15 @@ extension CanvasEngineBridge {
   }
 
   func handleKeyUp(code: String, nowMs: Double) -> Bool {
-    guard let ffi else { return false }
-    let result = ffi.handleKeyUp(code: code, nowMs: nowMs)
-    if result == 5 {
+    guard let outcome = ffi?.call("handle_key_up", ["code": code, "now_ms": nowMs], as: CanvasKeyOutcome.self) else {
+      return false
+    }
+    if outcome.space_pan == false {
       isSpacePanning = false
       onNeedsRedraw?()
       return true
     }
-    if result == 1 {
+    if outcome.handled {
       onNeedsRedraw?()
       return true
     }
@@ -122,22 +133,21 @@ extension CanvasEngineBridge {
     if isReadOnly != readOnly {
       isReadOnly = readOnly
     }
-    ffi.setReadOnly(readOnly)
+    ffi.callVoid("set_read_only", ["read_only": readOnly])
     if readOnly, activeWidget != nil {
       endWidgetInteraction()
     }
   }
 
   func hitTestSelectionHandle(atX x: Double, y: Double) -> Bool {
-    guard let ffi else { return false }
-    return ffi.hitTestSelectionHandle(screenX: x, screenY: y) != 0
+    ffi?.call("hit_test_selection_handle", ["screen_x": x, "screen_y": y], as: String.self) != nil
   }
 
   // MARK: - Tool & Preference Controls
 
   func setPrimaryInputCoarse(_ coarse: Bool) {
     guard let ffi else { return }
-    ffi.setPrimaryInputCoarse(coarse)
+    ffi.callVoid("set_primary_input_coarse", ["coarse": coarse])
     refreshSelectionOverlay()
   }
 
@@ -146,14 +156,14 @@ extension CanvasEngineBridge {
       endEditing()
     }
     toolMode = mode
-    ffi?.setToolMode(mode.rawValue)
+    ffi?.callVoid("set_tool_mode", ["mode": mode.rawValue])
     reemitPresenceForToolChange()
     refreshSelectionOverlay()
     onNeedsRedraw?()
   }
 
   func toggleEraser() {
-    if let raw = ffi?.toggleEraser(), let next = CanvasToolMode(rawValue: raw) {
+    if let raw = ffi?.call("toggle_eraser", as: UInt8.self), let next = CanvasToolMode(rawValue: raw) {
       toolMode = next
       reemitPresenceForToolChange()
     }
@@ -161,62 +171,55 @@ extension CanvasEngineBridge {
   }
 
   func togglePreviousTool() {
-    if let raw = ffi?.togglePreviousTool(), let next = CanvasToolMode(rawValue: raw) {
+    if let raw = ffi?.call("toggle_previous_tool", as: UInt8.self), let next = CanvasToolMode(rawValue: raw) {
       toolMode = next
       reemitPresenceForToolChange()
     }
     onNeedsRedraw?()
   }
 
-  func selectPenPreset(_ index: Int) {
-    ffi?.selectPenPreset(UInt8(max(0, min(2, index))))
+  private func mutatePrefs(_ apply: (CanvasHandleFFI) -> Void) {
+    if let ffi { apply(ffi) }
     hydratePrefsFromRust()
     scheduleSavePrefs()
     onNeedsRedraw?()
+  }
+
+  func selectPenPreset(_ index: Int) {
+    mutatePrefs { $0.callVoid("select_pen_preset", ["index": UInt8(max(0, min(2, index)))]) }
   }
 
   func setPenPresetWidth(_ index: Int, width: Float) {
-    ffi?.setPenPresetWidth(index: UInt8(max(0, min(2, index))), width: max(1.0, min(24.0, width)))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs {
+      $0.callVoid("set_pen_preset_width", ["index": UInt8(max(0, min(2, index))), "width": max(1.0, min(24.0, width))])
+    }
   }
 
   func selectEraserPreset(_ index: Int) {
-    ffi?.selectEraserPreset(UInt8(max(0, min(2, index))))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.callVoid("select_eraser_preset", ["index": UInt8(max(0, min(2, index)))]) }
   }
 
   func setEraserPresetRadius(_ index: Int, radius: Float) {
-    ffi?.setEraserPresetRadius(index: UInt8(max(0, min(2, index))), radius: max(4.0, min(64.0, radius)))
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs {
+      $0.callVoid(
+        "set_eraser_preset_radius",
+        ["index": UInt8(max(0, min(2, index))), "radius": max(4.0, min(64.0, radius))]
+      )
+    }
   }
 
   func setEraserMode(_ mode: CanvasEraserMode) {
-    ffi?.setEraserMode(mode.rawValue)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.callVoid("set_eraser_mode", ["mode": mode.rawValue]) }
   }
 
   func selectColor(_ index: Int) {
     guard index >= 0, index < colors.count else { return }
-    ffi?.selectColor(index)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.callVoid("select_color", ["index": index]) }
   }
 
   func addColor(_ color: Color) {
     let oklch = OklchColor.fromUIColor(UIColor(color))
-    _ = ffi?.addColorOklch(l: oklch.l, c: oklch.c, h: oklch.h)
-    hydratePrefsFromRust()
-    scheduleSavePrefs()
-    onNeedsRedraw?()
+    mutatePrefs { $0.callVoid("add_color_oklch", ["l": oklch.l, "c": oklch.c, "h": oklch.h]) }
   }
 
   func pan(dx: Double, dy: Double) {
@@ -230,34 +233,8 @@ extension CanvasEngineBridge {
   }
 
   func resetCamera() {
-    ffi?.resetCamera()
+    ffi?.callVoid("reset_camera")
     zoomPercent = 100
-    onNeedsRedraw?()
-  }
-
-  func pointerDown(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    guard let ffi else { return }
-    ffi.pointerDown(x: x, y: y, tsMs: tsMs, pressure: pressure)
-    emitPresence(x: x, y: y, visible: true, force: true)
-    onNeedsRedraw?()
-  }
-
-  func pointerMoveBatch(_ packed: [Double]) {
-    guard let ffi, packed.count >= 4 else { return }
-    ffi.pointerMoveBatch(packed)
-    let lastX = packed[packed.count - 4]
-    let lastY = packed[packed.count - 3]
-    emitPresence(x: lastX, y: lastY, visible: true)
-    onNeedsRedraw?()
-  }
-
-  func pointerUp(x: Double, y: Double, tsMs: Double, pressure: Float) {
-    guard let ffi else { return }
-    ffi.pointerUp(x: x, y: y, tsMs: tsMs, pressure: pressure)
-    emitPresence(x: x, y: y, visible: true, force: true)
-    refreshSemanticTree()
-    scheduleOcrIfNeeded()
-    flushSyncOutbox()
     onNeedsRedraw?()
   }
 
@@ -269,7 +246,7 @@ extension CanvasEngineBridge {
   }
 
   func createCardCentered(viewportW: Double, viewportH: Double) {
-    _ = ffi?.createCardCentered(viewportW: viewportW, viewportH: viewportH)
+    ffi?.callVoid("create_card_centered", ["viewport_w": viewportW, "viewport_h": viewportH])
     refreshSelectionOverlay()
     refreshEditSession()
     flushSyncOutbox()
@@ -277,7 +254,7 @@ extension CanvasEngineBridge {
   }
 
   func undo() {
-    _ = ffi?.undo()
+    ffi?.callVoid("undo")
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()
@@ -287,12 +264,12 @@ extension CanvasEngineBridge {
   }
 
   func setHtmlInCanvasEnabled(_ enabled: Bool) {
-    ffi?.setHtmlInCanvasEnabled(enabled)
+    ffi?.callVoid("set_html_in_canvas_enabled", ["enabled": enabled])
     onNeedsRedraw?()
   }
 
   func redo() {
-    _ = ffi?.redo()
+    ffi?.callVoid("redo")
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()

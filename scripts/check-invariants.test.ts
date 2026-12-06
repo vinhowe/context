@@ -444,7 +444,7 @@ void describe("test-hygiene and suppression invariants", () => {
         ["invariant/single-key-scope-classifier", "ad-hoc-editing-selector"],
       ],
     );
-    // Canonical keyScope.ts is allowed to own the selector.
-    assert.deepEqual(lintInvariantFile("packages/agents/src/keys/keyScope.ts", badScope), []);
+    // Canonical key-scope.ts is allowed to own the selector.
+    assert.deepEqual(lintInvariantFile("packages/ui/src/key-scope.ts", badScope), []);
   });
 });

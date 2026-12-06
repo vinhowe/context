@@ -72,11 +72,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
         let pad = 14.0_f64.min(bounds.width * 0.12).min(bounds.height * 0.14);
         let inner_w = (bounds.width - pad * 2.0).max(0.0);
-        let title_str = w
-            .title
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or(w.bundle_id);
+        let title_str =
+            crate::widget_header::widget_header_display_title(w.title, w.bundle_id, w.state_json);
 
         if let Some(err) = w.error_message.map(str::trim).filter(|s| !s.is_empty()) {
             let dest = destructive_oklch(self.env.is_dark);
@@ -95,18 +92,18 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 self.env.camera,
             );
             if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
-                self.pack_widget_error_chrome((bounds, rot, pad, inner_w), title_str, err);
+                self.pack_widget_error_chrome((bounds, rot, pad, inner_w), &title_str, err);
             }
         } else if self.pack_widget_resting_quad(node, pose, w, is_live_dom_eligible) {
         } else if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
             self.pack_widget_preview_chrome(
                 (bounds, rot, pad, inner_w),
-                title_str,
+                &title_str,
                 w.summary,
                 w.state_json,
             );
         }
-        if is_live_dom_eligible {
+        if is_live_dom_eligible || (w.bundle_id == "app.frame" && is_interacting) {
             self.emit_overlay_split_boundary();
         }
     }
@@ -249,7 +246,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             (inner_w / body_font_w, max_lines),
             (
                 InlineRole::SansRegular,
-                self.env.fonts,
+                self.env.scene.layout,
                 &mut self.bufs.inline_cache,
             ),
         );
@@ -298,7 +295,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let badge_text_w = self
             .bufs
             .inline_cache
-            .get_or_shape("Widget", InlineRole::SansMedium, self.env.fonts)
+            .get_or_shape("Widget", InlineRole::SansMedium, self.env.scene.layout)
             .map_or(badge_font_px * 3.4, |l| l.width_per_px * badge_font_px);
         let badge_w = badge_text_w + badge_pad_x * 2.0;
         let icon_sz = 14.0;
@@ -372,7 +369,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let preview = summary
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .map_or_else(|| format_widget_state_preview(state_json), str::to_owned);
+            .map_or_else(
+                || crate::semantic::concise_state_preview(state_json).unwrap_or_default(),
+                str::to_owned,
+            );
         let body_px = 11.0;
         let line_step = body_px * 1.35;
         let body_top = pad + badge_h + 8.0;
@@ -397,7 +397,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let lines = wrap_inline_lines(
             &body_text,
             (inner_w / body_px, max_lines),
-            (body_role, self.env.fonts, &mut self.bufs.inline_cache),
+            (
+                body_role,
+                self.env.scene.layout,
+                &mut self.bufs.inline_cache,
+            ),
         );
         let mut y = (bounds.height - pad - lines.len() as f64 * line_step).max(body_top);
         let base_off = baseline_from_top_for_font(RunKind::Prose, voice, body_px);
@@ -414,32 +418,5 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             });
             y += line_step;
         }
-    }
-}
-
-fn format_widget_state_preview(state_json: &str) -> String {
-    let Ok(val) = serde_json::from_str::<serde_json::Value>(state_json) else {
-        return String::new();
-    };
-    match val {
-        serde_json::Value::String(s) => s.trim().chars().take(80).collect(),
-        serde_json::Value::Object(map) => {
-            let mut pairs = Vec::with_capacity(3);
-            for (k, v) in map.into_iter().take(3) {
-                let scalar = match v {
-                    serde_json::Value::String(s) => Some(s),
-                    serde_json::Value::Number(n) => Some(n.to_string()),
-                    serde_json::Value::Bool(b) => Some(b.to_string()),
-                    _ => None,
-                };
-                if let Some(s) = scalar {
-                    pairs.push(format!("{k}={s}"));
-                } else {
-                    pairs.push(k);
-                }
-            }
-            pairs.join(", ").chars().take(80).collect()
-        }
-        _ => String::new(),
     }
 }

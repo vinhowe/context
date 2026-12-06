@@ -1,4 +1,4 @@
-use super::{BlobRecord, BoardStore, to_i64_ms, to_u64_ms};
+use super::{BlobRecord, BoardStore, row_exists, to_i64_ms, to_u64_ms};
 use canvas_schema::{MediaSource, Node, NodeKind};
 use rusqlite::{OptionalExtension, Transaction, params};
 use std::collections::BTreeSet;
@@ -49,30 +49,28 @@ impl BoardStore {
     ) -> Result<(), String> {
         let len_i64 = i64::try_from(byte_len).unwrap_or(i64::MAX);
         let now_i64 = to_i64_ms(now_ms);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.execute(
-            "INSERT INTO blobs (sha256, mime, byte_len, created_at_ms, unreferenced_since_ms)
-             VALUES (
-                 ?1,
-                 ?2,
-                 ?3,
-                 ?4,
-                 CASE WHEN EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = ?1) THEN NULL ELSE ?4 END
-             )
-             ON CONFLICT(sha256) DO UPDATE SET
-                 mime = excluded.mime,
-                 byte_len = excluded.byte_len,
-                 unreferenced_since_ms = CASE
-                     WHEN EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = excluded.sha256) THEN NULL
-                     ELSE ?4
-                 END",
-            params![sha256, mime, len_i64, now_i64],
-        )
-        .map(|_| ())
-        .map_err(|e| format!("sqlite upsert blob: {e}"))
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO blobs (sha256, mime, byte_len, created_at_ms, unreferenced_since_ms)
+                 VALUES (
+                     ?1,
+                     ?2,
+                     ?3,
+                     ?4,
+                     CASE WHEN EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = ?1) THEN NULL ELSE ?4 END
+                 )
+                 ON CONFLICT(sha256) DO UPDATE SET
+                     mime = excluded.mime,
+                     byte_len = excluded.byte_len,
+                     unreferenced_since_ms = CASE
+                         WHEN EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = excluded.sha256) THEN NULL
+                         ELSE ?4
+                     END",
+                params![sha256, mime, len_i64, now_i64],
+            )
+            .map(|_| ())
+            .map_err(|e| format!("sqlite upsert blob: {e}"))
+        })
     }
 
     /// Look up persisted metadata for `sha256`.
@@ -80,18 +78,16 @@ impl BoardStore {
     /// # Errors
     /// Returns an error string if the `SQLite` query fails.
     pub fn get_blob(&self, sha256: &str) -> Result<Option<BlobRecord>, String> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.query_row(
-            "SELECT sha256, mime, byte_len, created_at_ms, unreferenced_since_ms
-             FROM blobs WHERE sha256 = ?1",
-            params![sha256],
-            parse_blob_record_row,
-        )
-        .optional()
-        .map_err(|e| format!("sqlite get blob: {e}"))
+        self.with_conn(|conn| {
+            conn.query_row(
+                "SELECT sha256, mime, byte_len, created_at_ms, unreferenced_since_ms
+                 FROM blobs WHERE sha256 = ?1",
+                params![sha256],
+                parse_blob_record_row,
+            )
+            .optional()
+            .map_err(|e| format!("sqlite get blob: {e}"))
+        })
     }
 
     /// Return `true` if `board_id` actively references `sha256` via `board_blobs`.
@@ -99,18 +95,14 @@ impl BoardStore {
     /// # Errors
     /// Returns an error string if the `SQLite` query fails.
     pub fn board_references_blob(&self, board_id: &str, sha256: &str) -> Result<bool, String> {
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        conn.query_row(
-            "SELECT 1 FROM board_blobs WHERE board_id = ?1 AND sha256 = ?2",
-            params![board_id, sha256],
-            |r| r.get::<_, i64>(0),
-        )
-        .optional()
-        .map(|opt| opt.is_some())
-        .map_err(|e| format!("sqlite check board_blobs: {e}"))
+        self.with_conn(|conn| {
+            row_exists(
+                conn,
+                "SELECT 1 FROM board_blobs WHERE board_id = ?1 AND sha256 = ?2",
+                params![board_id, sha256],
+            )
+            .map_err(|e| format!("sqlite check board_blobs: {e}"))
+        })
     }
 
     /// List `sha256` digests eligible for delayed GC (`unreferenced_since_ms <= cutoff_ms` and zero refs).
@@ -119,23 +111,21 @@ impl BoardStore {
     /// Returns an error string if the `SQLite` query fails.
     pub fn list_expired_unreferenced_blobs(&self, cutoff_ms: u64) -> Result<Vec<String>, String> {
         let cutoff_i64 = to_i64_ms(cutoff_ms);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT sha256 FROM blobs
-                 WHERE unreferenced_since_ms IS NOT NULL
-                   AND unreferenced_since_ms <= ?1
-                   AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE board_blobs.sha256 = blobs.sha256)",
-            )
-            .map_err(|e| format!("sqlite prepare expired blobs: {e}"))?;
-        let rows = stmt
-            .query_map(params![cutoff_i64], |r| r.get::<_, String>(0))
-            .map_err(|e| format!("sqlite query expired blobs: {e}"))?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("sqlite read expired blob row: {e}"))
+        self.with_conn(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT sha256 FROM blobs
+                     WHERE unreferenced_since_ms IS NOT NULL
+                       AND unreferenced_since_ms <= ?1
+                       AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE board_blobs.sha256 = blobs.sha256)",
+                )
+                .map_err(|e| format!("sqlite prepare expired blobs: {e}"))?;
+            let rows = stmt
+                .query_map(params![cutoff_i64], |r| r.get::<_, String>(0))
+                .map_err(|e| format!("sqlite query expired blobs: {e}"))?;
+            rows.collect::<Result<Vec<_>, _>>()
+                .map_err(|e| format!("sqlite read expired blob row: {e}"))
+        })
     }
 
     /// Atomically delete a `blobs` row only if it is still unreferenced and expired at `cutoff_ms`.
@@ -144,21 +134,19 @@ impl BoardStore {
     /// Returns an error string if the `SQLite` delete fails.
     pub fn delete_blob_if_expired(&self, sha256: &str, cutoff_ms: u64) -> Result<bool, String> {
         let cutoff_i64 = to_i64_ms(cutoff_ms);
-        let conn = self
-            .conn
-            .lock()
-            .map_err(|_| "sqlite mutex poisoned".to_owned())?;
-        let changed = conn
-            .execute(
-                "DELETE FROM blobs
-                 WHERE sha256 = ?1
-                   AND unreferenced_since_ms IS NOT NULL
-                   AND unreferenced_since_ms <= ?2
-                   AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = ?1)",
-                params![sha256, cutoff_i64],
-            )
-            .map_err(|e| format!("sqlite delete expired blob: {e}"))?;
-        Ok(changed > 0)
+        self.with_conn(|conn| {
+            let changed = conn
+                .execute(
+                    "DELETE FROM blobs
+                     WHERE sha256 = ?1
+                       AND unreferenced_since_ms IS NOT NULL
+                       AND unreferenced_since_ms <= ?2
+                       AND NOT EXISTS (SELECT 1 FROM board_blobs WHERE sha256 = ?1)",
+                    params![sha256, cutoff_i64],
+                )
+                .map_err(|e| format!("sqlite delete expired blob: {e}"))?;
+            Ok(changed > 0)
+        })
     }
 }
 

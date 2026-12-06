@@ -2,6 +2,7 @@
   import { Icon } from "@context/ui";
 
   import { nav } from "../keys/nav.svelte";
+  import { shortTime } from "../lib/issues-helpers";
   import type { Issue } from "../lib/issues.svelte";
   import Markdown from "./Markdown.svelte";
 
@@ -10,10 +11,6 @@
   }: {
     notes: Issue["notes"];
   } = $props();
-
-  function shortTime(iso: string): string {
-    return iso.slice(0, 16).replace("T", " ");
-  }
 
   function isAgentActor(actor: string): boolean {
     return /^(?:antigravity|claude|codex|t3)(?::|$)/.test(actor);

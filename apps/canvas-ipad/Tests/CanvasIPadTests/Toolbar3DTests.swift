@@ -6,28 +6,23 @@ import XCTest
 
 final class Toolbar3DTests: XCTestCase {
   func testBundledBezierAssetBuildsAllTwelveIconMeshes() throws {
-    let asset = try XCTUnwrap(ToolbarIconsAsset.loadBundled(), "toolbar-icons-bezier.json must be bundled")
-    XCTAssertEqual(asset.icons.count, 12)
+    let pack = try XCTUnwrap(ToolbarMeshPack.loadBundled(), "toolbar-icons-bezier.json must be bundled")
+    XCTAssertEqual(pack.icons.count, 12)
     XCTAssertEqual(
-      asset.icons.map(\.id),
+      pack.icons.map(\.id),
       ["select", "lasso", "hand", "text", "card", "section", "connector", "ink", "eraser", "media", "website", "plus"]
     )
 
-    let geo = Toolbar3DMeshBuilder.build(from: asset)
-    XCTAssertGreaterThan(geo.vertCount, 5_000)
-    XCTAssertEqual(geo.ranges.count, 12)
-    for rg in geo.ranges {
+    XCTAssertGreaterThan(pack.vertCount, 5_000)
+    XCTAssertEqual(pack.ranges.count, 12)
+    for rg in pack.ranges {
       XCTAssertGreaterThan(rg.indexCount, 100, "Icon \(rg.id) mesh unexpectedly empty")
     }
-
-    let packed = Toolbar3DMeshBuilder.packBakeData(from: asset)
-    XCTAssertEqual(packed.bezierFloats.count, asset.beziers.count * 12)
-    XCTAssertEqual(packed.chunkFloats.count, asset.chunks.count * 8)
-    XCTAssertEqual(packed.tileFloats.count, asset.icons.count * 8)
+    XCTAssertEqual(pack.tileByteRange.count, pack.icons.count * 8 * 4)
   }
 
   func testPhysicsSettlesAndHonorsReduceMotion() throws {
-    let asset = try XCTUnwrap(ToolbarIconsAsset.loadBundled())
+    let asset = try XCTUnwrap(ToolbarMeshPack.loadBundled())
     let icon = try XCTUnwrap(asset.icons.first)
     let metric = ToolbarButtonMetric(cx: 60, cy: 60, quadSz: 54, dockCx: 24, dockCy: 24, size: 48)
     var out = [Float](repeating: 0, count: asset.icons.count * 24)

@@ -1,16 +1,16 @@
 // Universal local issue store (<git-common-dir>/issues/ops.jsonl) + isolated content-addressed
 // attachment folder (<git-common-dir>/issues/assets/<sha256>.<ext>).
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { detectActor } from "./actor.ts";
+import { newIssueId, newOpId } from "./ids.ts";
 import { projectCopy, projectIssues } from "./project.ts";
 import {
   ISSUE_ASSET_EXT,
   ISSUE_ASSET_NAME,
-  ISSUE_ID_PREFIX,
   type CopyDecision,
   type Issue,
   type IssueAttachment,
@@ -18,8 +18,7 @@ import {
 } from "./types.ts";
 import { parseIssueOp } from "./validate.ts";
 
-export const newIssueId = (): string => `${ISSUE_ID_PREFIX}${randomBytes(3).toString("hex")}`;
-export const newOpId = (): string => `op-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+export { newIssueId, newOpId };
 export const defaultDevice = (): string => hostname().replace(/\.local$/, "");
 export const defaultActor = (env: NodeJS.ProcessEnv = process.env): string => detectActor(env).actor;
 
@@ -40,19 +39,23 @@ export function cleanGitEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.Proce
   return env;
 }
 
-/** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
-export function resolveGitCommonDir(cwd = process.cwd()): string | null {
+function tryGit(cwd: string, args: readonly string[]): string | null {
   try {
-    const out = execFileSync("git", ["rev-parse", "--git-common-dir"], {
+    return execFileSync("git", args, {
       cwd,
       env: cleanGitEnv(),
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    return out ? resolve(cwd, out) : null;
   } catch {
     return null;
   }
+}
+
+/** Resolve the shared git common directory for `cwd` (same across all linked worktrees), or null. */
+export function resolveGitCommonDir(cwd = process.cwd()): string | null {
+  const out = tryGit(cwd, ["rev-parse", "--git-common-dir"]);
+  return out ? resolve(cwd, out) : null;
 }
 
 /** Resolve the universal issues directory: `CONTEXT_ISSUES_DIR`, else `<git-common-dir>/issues`. */
@@ -65,51 +68,24 @@ export function resolveIssuesDir(cwd = process.cwd(), env = process.env): string
 
 /** Current git branch name for `cwd`, or undefined if detached / outside git. */
 export function currentGitBranch(cwd = process.cwd()): string | undefined {
-  try {
-    const branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return branch && branch !== "HEAD" ? branch : undefined;
-  } catch {
-    return undefined;
-  }
+  const branch = tryGit(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  return branch && branch !== "HEAD" ? branch : undefined;
 }
 
 const HEX_COMMIT = /^[0-9a-f]{7,40}$/i;
 
 /** Current HEAD full commit SHA for `cwd`, or undefined outside git. */
 export function currentGitCommit(cwd = process.cwd()): string | undefined {
-  try {
-    const sha = execFileSync("git", ["rev-parse", "HEAD"], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return HEX_COMMIT.test(sha) ? sha : undefined;
-  } catch {
-    return undefined;
-  }
+  const sha = tryGit(cwd, ["rev-parse", "HEAD"]);
+  return sha && HEX_COMMIT.test(sha) ? sha : undefined;
 }
 
 /** Resolve symbolic git refs (e.g. `HEAD`, `HEAD~1`) to a full SHA; preserve explicit hex SHAs verbatim. */
 export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
   const clean = ref.trim();
   if (!clean || HEX_COMMIT.test(clean)) return clean;
-  try {
-    const sha = execFileSync("git", ["rev-parse", "--verify", `${clean}^{commit}`], {
-      cwd,
-      env: cleanGitEnv(),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return HEX_COMMIT.test(sha) ? sha : clean;
-  } catch {
-    return clean;
-  }
+  const sha = tryGit(cwd, ["rev-parse", "--verify", `${clean}^{commit}`]);
+  return sha && HEX_COMMIT.test(sha) ? sha : clean;
 }
 
 /**
@@ -117,26 +93,8 @@ export function resolveGitCommit(ref: string, cwd = process.cwd()): string {
  * Returns `null` outside git or when `refs/heads/main` does not exist so non-git fixtures stay unaffected.
  */
 export function isGitCommitOnMain(commit: string, cwd = process.cwd()): boolean | null {
-  const env = cleanGitEnv();
-  try {
-    execFileSync("git", ["rev-parse", "--verify", "refs/heads/main^{commit}"], {
-      cwd,
-      env,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
-  } catch {
-    return null;
-  }
-  try {
-    execFileSync("git", ["merge-base", "--is-ancestor", commit, "refs/heads/main"], {
-      cwd,
-      env,
-      stdio: ["ignore", "ignore", "ignore"],
-    });
-    return true;
-  } catch {
-    return false;
-  }
+  if (tryGit(cwd, ["rev-parse", "--verify", "refs/heads/main^{commit}"]) === null) return null;
+  return tryGit(cwd, ["merge-base", "--is-ancestor", commit, "refs/heads/main"]) !== null;
 }
 
 /** Append-only JSONL issue operation log, shared across worktrees and served by context-hub. */

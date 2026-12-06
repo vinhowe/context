@@ -2,16 +2,16 @@ use super::commit::restore_originals;
 use super::snap::compute_snap;
 use crate::CanvasEngine;
 use crate::clipboard::{
-    apply_text_copies, detach_external_connector_endpoints, prefix_for_kind, remap_endpoint,
-    set_smart_duplicate,
+    CloneParent, CloneSubtreeOpts, apply_text_copies, clone_node_subtree, collect_selected_subtree,
+    detach_external_connector_endpoints, set_smart_duplicate,
 };
-use crate::geometry::{descendants_of, translate_node};
+use crate::geometry::translate_node;
 use crate::hierarchy::apply_section_drop_reparenting;
 use crate::keymap::{MOD_ALT, MOD_PRIMARY, MOD_SHIFT};
 use crate::state::{AltDragClones, DraggingState, ToolState};
 use canvas_math::Vec2;
 use canvas_schema::{Command, ConnectorEndpoint, Node, NodeId, NodeKind};
-use canvas_sync::{BoardDoc, TextCrdt};
+use canvas_sync::BoardDoc;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,61 +25,34 @@ fn spawn_alt_drag_clones(
     originals: &BTreeMap<NodeId, Node>,
     original_selection: &BTreeSet<NodeId>,
 ) -> AltDragClones {
-    let covered_ids: BTreeSet<NodeId> = originals.keys().cloned().collect();
-    let mut id_remap: BTreeMap<NodeId, NodeId> = BTreeMap::new();
-    for (old_id, orig) in originals {
-        id_remap.insert(
-            old_id.clone(),
-            engine.alloc_node_id(prefix_for_kind(&orig.kind)),
-        );
-    }
+    let subtree = clone_node_subtree(
+        engine,
+        originals.values(),
+        original_selection,
+        &CloneSubtreeOpts {
+            delta: Vec2::ZERO,
+            detach_external: true,
+            // Keep original text_key during live preview; remap + splice Loro only on commit.
+            remap_card_text_key: false,
+            parent: CloneParent::PreserveExternal,
+            text_snapshots: None,
+        },
+    );
     let mut clones = BTreeMap::new();
-    let mut text_copies = Vec::new();
-    for (old_id, orig) in originals {
-        let Some(new_id) = id_remap.get(old_id).cloned() else {
-            continue;
-        };
-        let mut copy = orig.clone();
-        copy.id = new_id.clone();
-        copy.z_order = engine.alloc_foreground_z_order();
-        copy.parent = orig
-            .parent
-            .as_ref()
-            .and_then(|p| id_remap.get(p).cloned().or_else(|| Some(p.clone())));
-        detach_external_connector_endpoints(
-            &engine.sync.view_doc,
-            &engine.sync.text,
-            &mut copy,
-            &covered_ids,
-        );
-        match &mut copy.kind {
-            NodeKind::Card { text_key, .. } => {
-                // Keep original text_key during live preview; remap + splice Loro only on commit.
-                text_copies.push((new_id.0.clone(), engine.sync.text.get_text(text_key)));
-            }
-            NodeKind::Connector { start, end, .. } => {
-                remap_endpoint(start, &id_remap);
-                remap_endpoint(end, &id_remap);
-            }
-            _ => {}
-        }
+    for copy in subtree.nodes {
         engine
             .sync
             .view_doc
             .nodes
-            .insert(new_id.clone(), copy.clone());
-        clones.insert(new_id, copy);
+            .insert(copy.id.clone(), copy.clone());
+        clones.insert(copy.id.clone(), copy);
     }
-    let root_ids: BTreeSet<NodeId> = original_selection
-        .iter()
-        .filter_map(|id| id_remap.get(id).cloned())
-        .collect();
-    engine.selection.clone_from(&root_ids);
+    engine.selection.clone_from(&subtree.root_ids);
     AltDragClones {
         clones,
-        root_ids,
-        id_remap,
-        text_copies,
+        root_ids: subtree.root_ids,
+        id_remap: subtree.id_remap,
+        text_copies: subtree.text_copies,
     }
 }
 
@@ -240,38 +213,11 @@ pub(super) fn collect_selected_originals(
     engine: &CanvasEngine,
     include_section_children: bool,
 ) -> BTreeMap<NodeId, Node> {
-    let mut ids = BTreeSet::new();
-    for id in &engine.selection {
-        let Some(node) = engine.sync.view_doc.nodes.get(id) else {
-            continue;
-        };
-        if node.is_locked() {
-            continue;
-        }
-        ids.insert(id.clone());
-        let expand = matches!(node.kind, NodeKind::Group)
-            || (include_section_children && matches!(node.kind, NodeKind::Section { .. }));
-        if expand {
-            for did in descendants_of(&engine.sync.view_doc, id) {
-                if engine
-                    .sync
-                    .view_doc
-                    .nodes
-                    .get(&did)
-                    .is_some_and(|n| !n.is_locked())
-                {
-                    ids.insert(did);
-                }
-            }
-        }
-    }
-    let mut map = BTreeMap::new();
-    for id in ids {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id) {
-            map.insert(id, node.clone());
-        }
-    }
-    map
+    collect_selected_subtree(
+        &engine.sync.view_doc,
+        &engine.selection,
+        include_section_children,
+    )
 }
 
 pub(crate) fn sync_snapshot_links(orig: &mut Node, nodes: &BTreeMap<NodeId, Node>) {

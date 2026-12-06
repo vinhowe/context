@@ -61,9 +61,9 @@
   </div>
 {/if}
 
-{#if part === "rail" && (!ui.bare || Boolean(quietEcho) || Boolean(ui.pending) || !store.ready)}
+{#if part === "rail"}
   <div
-    class="pointer-events-auto flex h-5 items-center gap-2 px-1.5 text-3xs whitespace-nowrap text-muted-foreground/75"
+    class="pointer-events-auto flex h-5 items-center gap-2 px-1.5 text-2xs whitespace-nowrap text-muted-foreground/75"
   >
     <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
       {#if quietEcho}
@@ -90,33 +90,31 @@
       {/if}
     </div>
 
-    {#if !ui.bare}
-      <div class="flex shrink-0 items-center gap-2">
-        {#if !ui.inContextWindow}
-          <Tooltip label={copyPlain("sidebar.mode.dock_title")} shortcut="⌥P" side="top" align="end">
-            <button
-              type="button"
-              aria-label={copyPlain("sidebar.mode.dock_title")}
-              class="hover:text-foreground"
-              use:tally={"window.dock"}
-              onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
-            >
-              <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
-            </button>
-          </Tooltip>
-        {/if}
-        <Tooltip label={copyPlain("sidebar.mode.help_title")} shortcut="?" side="top" align="end">
+    <div class="flex shrink-0 items-center gap-2">
+      {#if !ui.inContextWindow}
+        <Tooltip label={copyPlain("sidebar.mode.dock_title")} shortcut="⌥P" side="top" align="end">
           <button
             type="button"
-            aria-label={copyPlain("sidebar.mode.help_title")}
-            class="font-semibold hover:text-foreground"
-            use:tally={"help"}
-            onclick={toggleHelp}
+            aria-label={copyPlain("sidebar.mode.dock_title")}
+            class="hover:text-foreground"
+            use:tally={"window.dock"}
+            onclick={() => void setLayout({ pinned: !ui.status?.pinned })}
           >
-            ?
+            <Copy id="sidebar.mode.dock" variant={ui.status?.pinned ? "docked" : "floating"} />
           </button>
         </Tooltip>
-      </div>
-    {/if}
+      {/if}
+      <Tooltip label={copyPlain("sidebar.mode.help_title")} shortcut="?" side="top" align="end">
+        <button
+          type="button"
+          aria-label={copyPlain("sidebar.mode.help_title")}
+          class="font-semibold hover:text-foreground"
+          use:tally={"help"}
+          onclick={toggleHelp}
+        >
+          ?
+        </button>
+      </Tooltip>
+    </div>
   </div>
 {/if}

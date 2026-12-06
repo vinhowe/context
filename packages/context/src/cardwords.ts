@@ -2,7 +2,7 @@
 // with no link, the first line) and the text box (everything else, as written, less what the cut
 // left hanging: the comma after a name). A stashed page is only its link: its text box is empty,
 // and the card shows the page's description there instead.
-import type { Piece } from "./pane/words";
+import type { Piece } from "./words";
 
 /** The rest, its first words' leading punctuation and spaces (left by the cut) taken off. */
 function tidy(rest: Piece[]): Piece[] {

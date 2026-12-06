@@ -3,15 +3,14 @@ import XCTest
 
 @MainActor
 final class ContextLogoAndLuminanceTests: XCTestCase {
-  func testContextLogoMeshGeneratesFiveLobeClosedBezierAsset() {
-    let asset = ContextLogo3DMesh.buildAsset()
-    XCTAssertEqual(asset.icons.count, 1)
-    XCTAssertEqual(asset.icons.first?.id, "context-logo")
-    XCTAssertEqual(asset.beziers.count, 60)
-    XCTAssertEqual(asset.chunks.count, 10)
-    let geo = Toolbar3DMeshBuilder.build(from: asset)
-    XCTAssertGreaterThan(geo.vertCount, 0)
-    XCTAssertGreaterThan(geo.idxData.count, 0)
+  func testContextLogoMeshGeneratesFiveLobeClosedBezierAsset() throws {
+    let pack = try XCTUnwrap(ToolbarMeshPack.loadContextLogo())
+    XCTAssertEqual(pack.icons.count, 1)
+    XCTAssertEqual(pack.icons.first?.id, "context-logo")
+    XCTAssertEqual(pack.bezByteRange.count, 60 * 12 * 4)
+    XCTAssertEqual(pack.chunkByteRange.count, 10 * 8 * 4)
+    XCTAssertGreaterThan(pack.vertCount, 0)
+    XCTAssertGreaterThan(pack.idxByteRange.count, 0)
   }
 
   func testAdaptiveObsidianHysteresisMatchesWebThresholds() {

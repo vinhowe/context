@@ -83,7 +83,7 @@
       </button>
     {/each}
   </div>
-  <div class="mt-1 px-2 pb-1 text-[0.625rem] text-muted-foreground">
+  <div class="mt-1 px-2 pb-1 text-2xs text-muted-foreground">
     <Copy id="sidebar.names.footer" params={{ check: "x", name: "↵", leave: "Esc" }} />
   </div>
 </FloatingSurface>

@@ -5,13 +5,12 @@
 mod cache;
 
 pub(crate) use cache::{
-    ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, fnv1a_str,
-    is_safe_raster_snapshot_url,
+    ImageAssetDedup, WidgetMetaCache, finalize_image_assets_epoch, is_safe_raster_snapshot_url,
 };
 pub use cache::{ImageAssetDescriptor, ImageAssetKind};
 
 use crate::frame::{
-    DRAW_OP_FLOATS, DRAW_OP_IMAGE, FrameScratch, IMAGE_FLOATS_PER_QUAD, ImageQuadInstance,
+    DRAW_OP_IMAGE, IMAGE_FLOATS_PER_QUAD, ImageQuadInstance, SlugBuffers, push_draw_op,
     safe_linear_srgb,
 };
 use crate::geometry::node_local_to_world;
@@ -106,7 +105,6 @@ fn compute_target_px(bounds: Rect, zoom: f64, dpr: f64) -> (u32, u32) {
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU quad f32")]
-#[expect(clippy::cast_precision_loss, reason = "op span in f32")]
 fn push_image_quad_op(
     bufs: &mut FrameBuffers,
     camera: Camera,
@@ -136,22 +134,7 @@ fn push_image_quad_op(
         tint_a: alpha,
     };
     quad.push_to(&mut bufs.image_quad_floats);
-    if let Some([kind, _, count, ..]) = bufs.draw_ops.last_chunk_mut::<DRAW_OP_FLOATS>()
-        && (*kind - DRAW_OP_IMAGE).abs() < 0.5
-    {
-        *count += 1.0;
-        return;
-    }
-    bufs.draw_ops.extend_from_slice(&[
-        DRAW_OP_IMAGE,
-        start_idx as f32,
-        1.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-    ]);
+    push_draw_op(&mut bufs.draw_ops, DRAW_OP_IMAGE, start_idx);
 }
 
 fn allocate_media_source_id(
@@ -227,7 +210,7 @@ pub(crate) fn pack_media_node<T: TextCrdt>(
     pose: (Rect, f64),
     media: (&MediaSource, bool),
     env: &PackEnv<'_, T>,
-    gpu: (&mut FrameScratch, &mut SlugGlyphCache, &mut FrameBuffers),
+    gpu: (&mut SlugBuffers, &mut SlugGlyphCache, &mut FrameBuffers),
 ) {
     let (bounds, raw_rot) = pose;
     let (source, is_locked) = media;
@@ -280,7 +263,7 @@ fn emit_fallback_label<T: TextCrdt>(
     text: &str,
     style: (MediaAssetStatus, f32),
     env: &PackEnv<'_, T>,
-    gpu: (&mut FrameScratch, &mut SlugGlyphCache, &mut FrameBuffers),
+    gpu: (&mut SlugBuffers, &mut SlugGlyphCache, &mut FrameBuffers),
 ) {
     let (bounds, rot) = pose;
     let (status, alpha) = style;

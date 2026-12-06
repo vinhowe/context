@@ -8,7 +8,7 @@ func isSubmitIssueKeyPress(_ press: KeyPress) -> Bool {
   return isReturn && hasSubmitMod
 }
 
-/// Compact bottom-right trigger for Copy Review Mode & the offline-first Issues / Feedback drawer.
+/// Compact bottom-right trigger for region/video issue capture, offline issue composer, and build identity chip.
 struct ReviewFloatingTrigger: View {
   @Environment(ReviewStore.self) private var review
   let viewportSize: CGSize
@@ -41,22 +41,6 @@ struct ReviewFloatingTrigger: View {
       Divider().frame(height: 18)
 
       Button {
-        review.reviewMode.toggle()
-      } label: {
-        HStack(spacing: 5) {
-          ContextIcon(review.reviewMode ? .checkCircle : .penLine, size: 16)
-          if review.reviewMode {
-            Text("Review")
-              .font(.subheadline.weight(.semibold))
-          }
-        }
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: review.reviewMode))
-      .accessibilityLabel("Toggle Copy Review Mode")
-
-      Divider().frame(height: 18)
-
-      Button {
         review.openIssueSheet()
       } label: {
         HStack(spacing: 5) {
@@ -65,8 +49,8 @@ struct ReviewFloatingTrigger: View {
             Circle()
               .fill(draftGold)
               .frame(width: 6, height: 6)
-          } else if review.ipadOpenCount > 0 {
-            Text("\(review.ipadOpenCount)")
+          } else if review.pendingOutboxCount > 0 {
+            Text("\(review.pendingOutboxCount)")
               .font(.footnote.weight(.semibold).monospacedDigit())
           }
         }
@@ -80,24 +64,7 @@ struct ReviewFloatingTrigger: View {
       ReviewDrawerSheet(viewportSize: viewportSize)
         .environment(review)
     }
-    .sheet(
-      isPresented: Binding(
-        get: { review.selectedCopyId != nil },
-        set: { if !$0 { review.selectedCopyId = nil } }
-      )
-    ) {
-      if let copyId = review.selectedCopyId {
-        CopyReviewSheet(copyId: copyId, viewportSize: viewportSize)
-          .environment(review)
-      }
-    }
   }
-}
-
-private enum DrawerTab: String, CaseIterable {
-  case issues = "Issues"
-  case copy = "Copy"
-  case sync = "Sync"
 }
 
 private struct ReviewDrawerSheet: View {
@@ -106,43 +73,20 @@ private struct ReviewDrawerSheet: View {
 
   let viewportSize: CGSize
 
-  @State private var tab: DrawerTab = .issues
-  @State private var filterToIpadOnly: Bool = true
   @State private var hasSubmitted: Bool = false
   @FocusState private var isTitleFocused: Bool
 
-  private var visibleIssues: [ProjectedIssue] {
-    review.openIssues.filter { !filterToIpadOnly || $0.app == "canvas-ipad" }
-  }
-
   var body: some View {
     NavigationStack {
-      VStack(spacing: 0) {
-        Picker("Section", selection: $tab) {
-          ForEach(DrawerTab.allCases, id: \.self) { t in
-            Text(t.rawValue).tag(t)
-          }
-        }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-
-        Divider()
-
-        switch tab {
-        case .issues:
-          issuesTab
-        case .copy:
-          copyTab
-        case .sync:
-          syncTab
-        }
+      List {
+        composerSection
+        syncSection
       }
-      .navigationTitle(tab == .issues && review.canSubmitDraft ? "New Issue" : "Context Review")
+      .navigationTitle("New Issue")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          if tab == .issues && review.canSubmitDraft {
+          if review.canSubmitDraft {
             Button("Close") {
               dismiss()
             }
@@ -156,7 +100,7 @@ private struct ReviewDrawerSheet: View {
           }
         }
         ToolbarItem(placement: .confirmationAction) {
-          if tab == .issues && review.canSubmitDraft {
+          if review.canSubmitDraft {
             Button(review.draftLater ? "Park Idea" : "File Issue") {
               submitIssue()
             }
@@ -171,7 +115,7 @@ private struct ReviewDrawerSheet: View {
         }
       }
       .background {
-        if tab == .issues && review.canSubmitDraft {
+        if review.canSubmitDraft {
           Group {
             Button("") {
               submitIssue()
@@ -194,11 +138,11 @@ private struct ReviewDrawerSheet: View {
         }
       }
     }
-    .interactiveDismissDisabled(tab == .issues && review.hasDraftContent)
+    .interactiveDismissDisabled(review.hasDraftContent)
     .presentationDetents([.large])
     .onAppear {
       hasSubmitted = false
-      if tab == .issues && GCKeyboard.coalesced != nil {
+      if GCKeyboard.coalesced != nil {
         isTitleFocused = true
       }
     }
@@ -209,215 +153,112 @@ private struct ReviewDrawerSheet: View {
     case .idle: .cloud
     case .syncing: .refresh
     case .offline: .cloudOff
-    case .error: .alertTriangle
     }
   }
 
-  private var issuesTab: some View {
-    List {
-      Section {
-        TextField("Describe a bug or future idea...", text: Bindable(review).draftTitle, axis: .vertical)
-          .lineLimit(2...5)
-          .focused($isTitleFocused)
-          .onKeyPress(phases: .down) { press in
-            guard isSubmitIssueKeyPress(press), review.canSubmitDraft else { return .ignored }
-            submitIssue(keepOpen: press.modifiers.contains(.shift))
-            return .handled
-          }
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 6) {
-            ForEach(FeedbackIntent.allCases, id: \.self) { item in
-              Button {
-                review.draftIntent = item
-              } label: {
-                Text(item.label)
-                  .font(.system(size: 13, weight: review.draftIntent == item ? .semibold : .regular))
-                  .padding(.horizontal, 10)
-                  .padding(.vertical, 6)
-                  .background(
-                    review.draftIntent == item ? Color.primary : Color.primary.opacity(0.08),
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                  )
-                  .foregroundStyle(review.draftIntent == item ? Color(uiColor: .systemBackground) : Color.primary)
-              }
-              .buttonStyle(.plain)
-            }
-          }
+  private var composerSection: some View {
+    Section {
+      TextField("Describe a bug or future idea...", text: Bindable(review).draftTitle, axis: .vertical)
+        .lineLimit(2...5)
+        .focused($isTitleFocused)
+        .onKeyPress(phases: .down) { press in
+          guard isSubmitIssueKeyPress(press), review.canSubmitDraft else { return .ignored }
+          submitIssue(keepOpen: press.modifiers.contains(.shift))
+          return .handled
         }
 
-        ReviewAttachmentsSection(isTitleFocused: isTitleFocused)
-
-        Toggle("Create more", isOn: Bindable(review).draftCreateMore)
-          .font(.system(size: 14))
-
-        Toggle("Park for later (excluded from agent ready queue)", isOn: Bindable(review).draftLater)
-          .font(.system(size: 14))
-
-        if GCKeyboard.coalesced != nil || review.draftQueuedCount > 0 {
-          HStack(spacing: 12) {
-            if GCKeyboard.coalesced != nil {
-              Text("⌘↵ File")
-              Text("⌘⇧↵ File and create another")
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 6) {
+          ForEach(FeedbackIntent.allCases, id: \.self) { item in
+            Button {
+              review.draftIntent = item
+            } label: {
+              Text(item.label)
+                .font(.system(size: 13, weight: review.draftIntent == item ? .semibold : .regular))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                  review.draftIntent == item ? Color.primary : Color.primary.opacity(0.08),
+                  in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .foregroundStyle(review.draftIntent == item ? Color(uiColor: .systemBackground) : Color.primary)
             }
-            Spacer()
-            if review.draftQueuedCount > 0 {
-              Text("Queued \(review.draftQueuedCount)")
-                .fontWeight(.medium)
-                .foregroundStyle(.primary)
-            }
+            .buttonStyle(.plain)
           }
-          .font(.caption)
-          .foregroundStyle(.secondary)
         }
-      } header: {
-        HStack(spacing: 10) {
-          Text("New Issue or Idea")
+      }
+
+      ReviewAttachmentsSection(isTitleFocused: isTitleFocused)
+
+      Toggle("Create more", isOn: Bindable(review).draftCreateMore)
+        .font(.system(size: 14))
+
+      Toggle("Park for later (excluded from agent ready queue)", isOn: Bindable(review).draftLater)
+        .font(.system(size: 14))
+
+      if GCKeyboard.coalesced != nil || review.draftQueuedCount > 0 {
+        HStack(spacing: 12) {
+          if GCKeyboard.coalesced != nil {
+            Text("⌘↵ File")
+            Text("⌘⇧↵ File and create another")
+          }
           Spacer()
-          if !review.pendingAttachments.isEmpty {
-            Text("\(review.pendingAttachments.count) attached")
-              .font(.caption.weight(.semibold).monospacedDigit())
+          if review.draftQueuedCount > 0 {
+            Text("Queued \(review.draftQueuedCount)")
+              .fontWeight(.medium)
               .foregroundStyle(.primary)
-              .textCase(nil)
           }
-          if review.hasDraftContent {
-            Button("Clear", role: .destructive) {
-              review.resetDraft()
-            }
-            .font(.caption.weight(.medium))
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      }
+    } header: {
+      HStack(spacing: 10) {
+        Text("New Issue or Idea")
+        Spacer()
+        if !review.pendingAttachments.isEmpty {
+          Text("\(review.pendingAttachments.count) attached")
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.primary)
             .textCase(nil)
-          }
         }
-      }
-
-      Section {
-        Toggle("Only canvas-ipad issues", isOn: $filterToIpadOnly)
-          .font(.system(size: 13))
-
-        if visibleIssues.isEmpty {
-          Text("No active issues.")
-            .foregroundStyle(.secondary)
-            .font(.system(size: 14))
-        } else {
-          ForEach(visibleIssues) { issue in
-            HStack(alignment: .top, spacing: 10) {
-              VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                  Text(issue.status.rawValue.uppercased())
-                    .font(.system(size: 10, weight: .semibold).monospaced())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                  if let app = issue.app {
-                    Text(app)
-                      .font(.system(size: 11))
-                      .foregroundStyle(.secondary)
-                  }
-                  if !issue.attachments.isEmpty {
-                    let hasVideo = issue.attachments.contains { ReviewAttachmentFormatting.isVideoExt($0.ext) }
-                    HStack(spacing: 4) {
-                      ContextIcon(hasVideo ? .video : .image, size: 12)
-                      Text("\(issue.attachments.count) attached")
-                    }
-                      .font(.system(size: 11))
-                      .foregroundStyle(.secondary)
-                  }
-                }
-                Text(issue.title)
-                  .font(.system(size: 14))
-                if let note = issue.reopenNote {
-                  Text("Reopened: \(note)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.orange)
-                }
-              }
-              Spacer()
-              Button(role: .destructive) {
-                review.dismissIssue(id: issue.id)
-              } label: {
-                ContextIcon(.x, size: 12, strokeWidth: 2.25)
-                  .foregroundStyle(.secondary)
-              }
-              .buttonStyle(.plain)
-            }
-            .padding(.vertical, 2)
+        if review.hasDraftContent {
+          Button("Clear", role: .destructive) {
+            review.resetDraft()
           }
-        }
-      } header: {
-        Text("Queue (\(visibleIssues.count))")
-      }
-    }
-  }
-
-  private var copyTab: some View {
-    List {
-      Section {
-        Toggle("Inline Copy Review Mode (tap UI labels to edit)", isOn: Bindable(review).reviewMode)
-      }
-      Section("Canvas Copy Catalog (\(review.canvasCopyIds.count))") {
-        ForEach(review.canvasCopyIds, id: \.self) { id in
-          let entry = review.entry(id: id)
-          Button {
-            review.isSheetOpen = false
-            Task { @MainActor in
-              try? await Task.sleep(for: .milliseconds(150))
-              review.selectedCopyId = id
-            }
-          } label: {
-            HStack {
-              VStack(alignment: .leading, spacing: 3) {
-                Text(id)
-                  .font(.system(size: 11).monospaced())
-                  .foregroundStyle(.secondary)
-                Text(entry?.template ?? id)
-                  .font(
-                    (entry?.status ?? .draft) == .approved
-                      ? .custom("DMSans9pt-Regular", size: 15)
-                      : .custom("ComicRelief-Regular", size: 14)
-                  )
-                  .foregroundStyle(.primary)
-              }
-              Spacer()
-              Text((entry?.status ?? .draft).rawValue)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle((entry?.status ?? .draft) == .approved ? .green : .orange)
-            }
-          }
-          .buttonStyle(.plain)
+          .font(.caption.weight(.medium))
+          .textCase(nil)
         }
       }
     }
   }
 
-  private var syncTab: some View {
-    Form {
-      Section("context-hub Endpoint") {
-        TextField("https://hub.tailnet.ts.net:9430", text: Bindable(review).hubURL)
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .font(.system(size: 14).monospaced())
-        HStack {
-          Text("Status")
-          Spacer()
-          Text(review.syncState.label)
-            .foregroundStyle(.secondary)
-        }
-        if let at = review.lastSyncAt {
-          HStack {
-            Text("Last synced")
-            Spacer()
-            Text(at, style: .time)
-              .foregroundStyle(.secondary)
-          }
-        }
-        Button("Sync Now") {
-          Task { await review.sync() }
-        }
-      }
-      Section("How it works") {
-        Text("Issues, screenshots, and copy approvals save offline on this iPad first and sync to context-hub on neutron over Tailscale.")
-          .font(.system(size: 13))
+  private var syncSection: some View {
+    Section("context-hub Endpoint") {
+      TextField("https://hub.tailnet.ts.net:9430", text: Bindable(review).hubURL)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .font(.system(size: 14).monospaced())
+      HStack {
+        Text("Status")
+        Spacer()
+        Text(review.syncState.label)
           .foregroundStyle(.secondary)
+      }
+      if review.pendingOutboxCount > 0 {
+        Text("Queued \(review.pendingOutboxCount)")
+          .foregroundStyle(.secondary)
+      }
+      if let at = review.lastSyncAt {
+        HStack {
+          Text("Last synced")
+          Spacer()
+          Text(at, style: .time)
+            .foregroundStyle(.secondary)
+        }
+      }
+      Button("Sync Now") {
+        Task { await review.sync() }
       }
     }
   }

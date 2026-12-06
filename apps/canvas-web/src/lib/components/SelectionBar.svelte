@@ -7,7 +7,7 @@
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
-  import { Button, FloatingBar, Icon, Separator } from "@context/ui";
+  import { Button, FloatingBar, Icon, type IconName, Separator } from "@context/ui";
   import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
   import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
   import type { ContextAction } from "#lib/wasm/types";
@@ -51,6 +51,34 @@
   const aspectLockCopyId = $derived(isAspectLocked ? "action.unlock_aspect_ratio" : "action.lock_aspect_ratio");
   const aspectLockLabel = $derived(copyText(copyStore, aspectLockCopyId).text);
   const apple = $derived(Boolean(p.isApple));
+  const mod = $derived(apple ? "⌘" : "Ctrl+");
+  const shift = $derived(apple ? "⇧⌘" : "Ctrl+Shift+");
+
+  interface SelectionAction {
+    id: string;
+    action?: string;
+    label: string;
+    icon: IconName;
+    shortcut: string;
+    gate?: "canGroup" | "canUngroup";
+    destructive?: boolean;
+  }
+
+  const selectionActions: SelectionAction[] = $derived([
+    { id: "arrange.group", label: "Group Selection", icon: "group", shortcut: `${mod}G`, gate: "canGroup" },
+    { id: "arrange.ungroup", label: "Ungroup Selection", icon: "ungroup", shortcut: `${shift}G`, gate: "canUngroup" },
+    { id: "edit.duplicate_selection", action: "duplicate", label: "Duplicate", icon: "copy", shortcut: `${mod}D` },
+    { id: "arrange.bring_forward", label: "Bring to Front", icon: "arrow-up", shortcut: `${mod}]` },
+    { id: "arrange.send_backward", label: "Send to Back", icon: "arrow-down", shortcut: `${mod}[` },
+    {
+      id: "edit.delete_selection",
+      action: "delete",
+      label: "Delete",
+      icon: "trash",
+      shortcut: apple ? "⌫" : "Del",
+      destructive: true,
+    },
+  ]);
 
   function preventFocusLoss(e: MouseEvent): void {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -139,7 +167,7 @@
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">
         {#if canToggleLock}
-          <CanvasTooltip label={lockLabel} shortcut={apple ? "⇧⌘L" : "Ctrl+Shift+L"} side="top">
+          <CanvasTooltip label={lockLabel} shortcut={`${shift}L`} side="top">
             <Button
               data-selection-action="toggle_lock"
               variant={isMediaLocked ? "default" : "ghost"}
@@ -170,96 +198,29 @@
             </Button>
           </CanvasTooltip>
         {/if}
-        {#if p.canGroup}
-          <CanvasTooltip label="Group Selection" shortcut={apple ? "⌘G" : "Ctrl+G"} side="top">
-            <Button
-              variant="ghost"
-              data-selection-action="group"
-              aria-label="Group Selection"
-              class="px-1.5"
-              onclick={() => p.onRunAction("arrange.group")}
+        {#each selectionActions as btn (btn.id)}
+          {#if btn.gate === undefined || p[btn.gate]}
+            {@const isDisabled = btn.gate === undefined && !hasUnlockedSelection}
+            <CanvasTooltip
+              label={btn.label}
+              shortcut={btn.shortcut}
+              side="top"
+              align={btn.destructive ? "end" : "center"}
+              disabled={isDisabled}
             >
-              <Icon name="group" class="size-3.5" />
-            </Button>
-          </CanvasTooltip>
-        {/if}
-        {#if p.canUngroup}
-          <CanvasTooltip label="Ungroup Selection" shortcut={apple ? "⇧⌘G" : "Ctrl+Shift+G"} side="top">
-            <Button
-              variant="ghost"
-              data-selection-action="ungroup"
-              aria-label="Ungroup Selection"
-              class="px-1.5"
-              onclick={() => p.onRunAction("arrange.ungroup")}
-            >
-              <Icon name="ungroup" class="size-3.5" />
-            </Button>
-          </CanvasTooltip>
-        {/if}
-        <CanvasTooltip label="Duplicate" shortcut={apple ? "⌘D" : "Ctrl+D"} side="top" disabled={!hasUnlockedSelection}>
-          <Button
-            variant="ghost"
-            data-selection-action="duplicate"
-            aria-label="Duplicate"
-            disabled={!hasUnlockedSelection}
-            class="px-1.5"
-            onclick={() => p.onRunAction("edit.duplicate_selection")}
-          >
-            <Icon name="copy" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
-        <CanvasTooltip
-          label="Bring to Front"
-          shortcut={apple ? "⌘]" : "Ctrl+]"}
-          side="top"
-          disabled={!hasUnlockedSelection}
-        >
-          <Button
-            variant="ghost"
-            data-selection-action="bring_forward"
-            aria-label="Bring to Front"
-            disabled={!hasUnlockedSelection}
-            class="px-1.5"
-            onclick={() => p.onRunAction("arrange.bring_forward")}
-          >
-            <Icon name="arrow-up" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
-        <CanvasTooltip
-          label="Send to Back"
-          shortcut={apple ? "⌘[" : "Ctrl+["}
-          side="top"
-          disabled={!hasUnlockedSelection}
-        >
-          <Button
-            variant="ghost"
-            data-selection-action="send_backward"
-            aria-label="Send to Back"
-            disabled={!hasUnlockedSelection}
-            class="px-1.5"
-            onclick={() => p.onRunAction("arrange.send_backward")}
-          >
-            <Icon name="arrow-down" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
-        <CanvasTooltip
-          label="Delete"
-          shortcut={apple ? "⌫" : "Del"}
-          side="top"
-          align="end"
-          disabled={!hasUnlockedSelection}
-        >
-          <Button
-            variant="ghost-destructive"
-            data-selection-action="delete"
-            aria-label="Delete"
-            disabled={!hasUnlockedSelection}
-            class="px-1.5"
-            onclick={() => p.onRunAction("edit.delete_selection")}
-          >
-            <Icon name="trash" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
+              <Button
+                variant={btn.destructive ? "ghost-destructive" : "ghost"}
+                data-selection-action={btn.action ?? btn.id.replace("arrange.", "")}
+                aria-label={btn.label}
+                disabled={isDisabled}
+                class="px-1.5"
+                onclick={() => p.onRunAction(btn.id)}
+              >
+                <Icon name={btn.icon} class="size-3.5" />
+              </Button>
+            </CanvasTooltip>
+          {/if}
+        {/each}
       </div>
     {/if}
   </FloatingBar>

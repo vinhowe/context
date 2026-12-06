@@ -2,12 +2,12 @@
  * Prompt-bar image upload, local blob preview, and submit-time annotation baking helpers.
  */
 import { renderAnnotatedShot, type NormBox, type ShotMode } from "@context/dev-review";
-import type { IssueAttachment } from "@context/issues/core";
+import { assetMimeType, dedupAttachments, sha256Hex, type IssueAttachment } from "@context/issues/core";
 
 import type { IssueAppId } from "./issueApps";
 import { replaceAssetUri, type PendingAttachmentRef } from "./issueAttachments";
 import { resolveIssueCommit } from "./issueCommit";
-import { sha256Hex, type IssuePromptMode, type IssuePromptSubmitPayload, type PromptImage } from "./issues-helpers";
+import type { IssuePromptMode, IssuePromptSubmitPayload, PromptImage } from "./issues-helpers";
 import { issuesStore } from "./issues.svelte";
 
 export interface TrackedPendingAttachment extends PendingAttachmentRef {
@@ -34,23 +34,14 @@ export interface ActiveShotState {
   readonly shotMode: ShotMode;
 }
 
-const MIME_BY_EXT: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  avif: "image/avif",
-};
-
 export function promptIssueId(mode: IssuePromptMode): string | null {
   return mode.kind === "new" ? null : mode.issueId;
 }
 
 function createObjectPreviewUrl(bytes: Uint8Array, ext: string): string | undefined {
   if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return undefined;
-  const mime = MIME_BY_EXT[ext.toLowerCase()] ?? "image/png";
+  const detected = assetMimeType(ext);
+  const mime = detected === "application/octet-stream" ? "image/png" : detected;
   return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime }));
 }
 
@@ -105,8 +96,7 @@ async function finalizePromptAttachments(
   activeShot: ActiveShotState | null,
 ): Promise<{ readonly text: string; readonly attachments: readonly IssueAttachment[] }> {
   const baked = await bakeActiveShot(rawText, pending, activeShot);
-  const seen = new Set<string>();
-  const attachments: IssueAttachment[] = [];
+  const raw: IssueAttachment[] = [];
   for (const item of baked.pending) {
     let sha = item.sha;
     let ext = item.ext;
@@ -117,12 +107,9 @@ async function finalizePromptAttachments(
         ext = retry.ext;
       }
     }
-    const key = `${sha}.${ext}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    attachments.push(item.caption ? { sha, ext, caption: item.caption } : { sha, ext });
+    raw.push(item.caption ? { sha, ext, caption: item.caption } : { sha, ext });
   }
-  return { text: baked.text, attachments };
+  return { text: baked.text, attachments: dedupAttachments(raw) };
 }
 
 /** Build a `<sha>.<ext> -> blob:` map for live preview resolution inside CM6. */
@@ -169,20 +156,12 @@ export interface SubmitPromptContext {
   readonly stayOpen: boolean;
   readonly pending: readonly TrackedPendingAttachment[];
   readonly activeShot: ActiveShotState | null;
-  readonly legacyImage: {
-    readonly image: PromptImage;
-    readonly boxes: readonly NormBox[];
-    readonly shotMode: ShotMode;
-  } | null;
 }
 
 /** Finalize pending/annotated images and construct the submission payload. */
 export async function prepareSubmitPayload(ctx: SubmitPromptContext): Promise<IssuePromptSubmitPayload> {
   const commitMode = ctx.mode.kind === "new" || ctx.mode.kind === "edit";
   const finalized = await finalizePromptAttachments(ctx.raw, ctx.pending, ctx.activeShot);
-  const bakedLegacy = ctx.legacyImage
-    ? await renderAnnotatedShot(ctx.legacyImage.image, ctx.legacyImage.boxes, ctx.legacyImage.shotMode)
-    : undefined;
   const resolved = resolveIssueCommit(finalized.text, commitMode, ctx.app);
   const blockedBy =
     ctx.mode.kind === "new" && ctx.blockedBySelected && ctx.mode.blocker ? [ctx.mode.blocker.id] : undefined;
@@ -190,7 +169,6 @@ export async function prepareSubmitPayload(ctx: SubmitPromptContext): Promise<Is
     ...resolved,
     later: ctx.later,
     ...(blockedBy ? { blockedBy } : {}),
-    ...(bakedLegacy ? { image: bakedLegacy } : {}),
     ...(finalized.attachments.length > 0 ? { attachments: finalized.attachments } : {}),
     ...(ctx.stayOpen ? { keepOpen: true } : {}),
   };

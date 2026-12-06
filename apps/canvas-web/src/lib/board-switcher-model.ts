@@ -1,4 +1,6 @@
 import type { BoardSummary, FolderSummary } from "./boards-api.ts";
+import { type ListNavAction, type ListNavKeyInput, resolveListNavKey, stepListIndex } from "./list-nav-keys.ts";
+import { staticCall } from "./wasm/client-delegates.ts";
 
 export type SwitcherFormState =
   | { kind: "create_board"; title: string; folderId: string | null; tagsText: string }
@@ -16,27 +18,19 @@ export type BoardSection =
 export type SwitcherKeyMode = "list" | "filter" | "form";
 
 export type SwitcherNavAction =
-  { kind: "move"; delta: 1 | -1 } | { kind: "open" } | { kind: "escape" } | { kind: "none" };
+  | { kind: "move"; delta: 1 | -1 }
+  | { kind: "open" }
+  | { kind: "toggle_archive" }
+  | { kind: "escape" }
+  | { kind: "none" };
 
-export interface SwitcherKeyInput {
-  key: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
+export interface SwitcherKeyInput extends ListNavKeyInput {
   isButtonTarget?: boolean;
 }
 
-/** Parse a comma-separated tag list into unique trimmed tags. */
+/** Parse a comma-separated tag list into unique trimmed tags via canonical Rust `canvas-client`. */
 export function parseTagsInput(raw: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const part of raw.split(",")) {
-    const tag = part.trim();
-    if (!tag || seen.has(tag)) continue;
-    seen.add(tag);
-    out.push(tag);
-  }
-  return out;
+  return staticCall<string[]>("parse_tags_input", { raw });
 }
 
 /** Format tags into an editable comma-separated string. */
@@ -62,111 +56,49 @@ export function formFocusKey(form: SwitcherFormState): string {
   return form.kind;
 }
 
-function matchesBoardQuery(board: BoardSummary, needle: string): boolean {
-  if (!needle) return true;
-  if (board.title.toLowerCase().includes(needle)) return true;
-  if (board.id.toLowerCase().includes(needle)) return true;
-  return board.tags.some((t) => t.toLowerCase().includes(needle));
+export interface BoardSwitcherQueryResult {
+  filtered: BoardSummary[];
+  sections: BoardSection[];
+  archivedBoards: BoardSummary[];
+  nextFolderFilter: FolderFilter;
 }
 
-function matchesFolderFilter(board: BoardSummary, filter: FolderFilter, knownFolderIds: Set<string>): boolean {
-  if (filter.kind === "all") return true;
-  if (filter.kind === "unfiled") {
-    return board.parent_folder_id === null || !knownFolderIds.has(board.parent_folder_id);
-  }
-  return board.parent_folder_id === filter.folderId;
-}
-
-/** Filter boards by archived flag, selected folder scope, and search query. */
-export function filterBoards(
+/** Filter and partition boards into active folder/unfiled sections plus matching archived boards via Rust. */
+export function queryBoardSwitcher(
   boards: readonly BoardSummary[],
   folders: readonly FolderSummary[],
-  opts: { query: string; folderFilter: FolderFilter; showArchived: boolean },
-): BoardSummary[] {
-  const needle = opts.query.trim().toLowerCase();
-  const knownIds = new Set(folders.map((f) => f.id));
-  return boards.filter((board) => {
-    if (!opts.showArchived && board.archived) return false;
-    if (!matchesFolderFilter(board, opts.folderFilter, knownIds)) return false;
-    return matchesBoardQuery(board, needle);
+  opts: { query: string; folderFilter: FolderFilter },
+): BoardSwitcherQueryResult {
+  return staticCall<BoardSwitcherQueryResult>("query_board_switcher", {
+    request_json: JSON.stringify({
+      boards,
+      folders,
+      query: opts.query,
+      folderFilter: opts.folderFilter,
+    }),
   });
 }
 
-function bucketBoardsByFolder(
-  boards: readonly BoardSummary[],
-  folderIds: Set<string>,
-): { byFolder: Map<string, BoardSummary[]>; unfiled: BoardSummary[] } {
-  const byFolder = new Map<string, BoardSummary[]>();
-  const unfiled: BoardSummary[] = [];
-  for (const board of boards) {
-    const fid = board.parent_folder_id;
-    if (fid && folderIds.has(fid)) {
-      const bucket = byFolder.get(fid);
-      if (bucket) bucket.push(board);
-      else byFolder.set(fid, [board]);
-    } else {
-      unfiled.push(board);
-    }
-  }
-  return { byFolder, unfiled };
-}
-
-function includesFolder(filter: FolderFilter, folderId: string): boolean {
-  if (filter.kind === "unfiled") return false;
-  return filter.kind !== "folder" || filter.folderId === folderId;
-}
-
-/** Group filtered boards under folder headings plus an unfiled section. */
-export function groupBoardsByFolder(
-  filteredBoards: readonly BoardSummary[],
-  folders: readonly FolderSummary[],
-  folderFilter: FolderFilter,
-): BoardSection[] {
-  const { byFolder, unfiled } = bucketBoardsByFolder(filteredBoards, new Set(folders.map((f) => f.id)));
-  const sections: BoardSection[] = [];
-  for (const folder of folders) {
-    if (!includesFolder(folderFilter, folder.id)) continue;
-    const list = byFolder.get(folder.id) ?? [];
-    if (list.length > 0 || folderFilter.kind === "folder") {
-      sections.push({ kind: "folder", folder, boards: list });
-    }
-  }
-  if (unfiled.length > 0 && folderFilter.kind !== "folder") {
-    sections.push({ kind: "unfiled", boards: unfiled });
-  }
-  return sections;
-}
-
-/** Flatten grouped sections into linear row order matching keyboard navigation. */
-export function flattenBoardRows(sections: readonly BoardSection[]): BoardSummary[] {
+/** Flatten active sections and optional visible archived boards into linear row order for keyboard nav. */
+export function flattenBoardRows(
+  sections: readonly BoardSection[],
+  archivedBoards: readonly BoardSummary[] = [],
+): BoardSummary[] {
   const rows: BoardSummary[] = [];
   for (const section of sections) rows.push(...section.boards);
+  if (archivedBoards.length > 0) rows.push(...archivedBoards);
   return rows;
 }
 
 /** Wrap-around index stepping for list navigation. */
-export function stepSwitcherIndex(current: number, delta: 1 | -1, length: number): number {
-  if (length <= 0) return 0;
-  const clamped = Math.max(0, Math.min(current, length - 1));
-  return (clamped + delta + length) % length;
-}
+export const stepSwitcherIndex = stepListIndex;
 
-const CTRL_NAV_MAP: Record<string, SwitcherNavAction> = {
-  j: { kind: "move", delta: 1 },
-  n: { kind: "move", delta: 1 },
-  k: { kind: "move", delta: -1 },
-  p: { kind: "move", delta: -1 },
-};
-
-const DIRECT_NAV_MAP: Record<string, SwitcherNavAction> = {
-  ArrowDown: { kind: "move", delta: 1 },
-  ArrowUp: { kind: "move", delta: -1 },
-  Enter: { kind: "open" },
-};
-
-const LIST_VIM_MAP: Record<string, SwitcherNavAction> = {
-  j: { kind: "move", delta: 1 },
-  k: { kind: "move", delta: -1 },
+const SWITCHER_ACTIONS: Record<ListNavAction, SwitcherNavAction> = {
+  close: { kind: "escape" },
+  next: { kind: "move", delta: 1 },
+  prev: { kind: "move", delta: -1 },
+  select: { kind: "open" },
+  none: { kind: "none" },
 };
 
 /** Reset folder filter to `"all"` when its target folder no longer exists. */
@@ -175,18 +107,12 @@ export function resolveNextFolderFilter(current: FolderFilter, folders: readonly
   return folders.some((f) => f.id === current.folderId) ? current : { kind: "all" };
 }
 
-function resolveNavKey(ev: SwitcherKeyInput, mode: SwitcherKeyMode): SwitcherNavAction {
-  const direct = DIRECT_NAV_MAP[ev.key];
-  if (direct) return direct;
-  if (ev.metaKey || ev.altKey) return { kind: "none" };
-  if (ev.ctrlKey) return CTRL_NAV_MAP[ev.key.toLowerCase()] ?? { kind: "none" };
-  if (mode !== "list") return { kind: "none" };
-  return LIST_VIM_MAP[ev.key] ?? { kind: "none" };
-}
-
-/** Resolve keyboard/Vim navigation action without breaking typing in inputs or native button Enter. */
+/** Resolve keyboard/Vim navigation and archive shortcut without breaking typing in inputs or native button Enter. */
 export function resolveSwitcherKeyAction(ev: SwitcherKeyInput, mode: SwitcherKeyMode): SwitcherNavAction {
   if (ev.key === "Escape") return { kind: "escape" };
   if (mode === "form" || (ev.key === "Enter" && ev.isButtonTarget)) return { kind: "none" };
-  return resolveNavKey(ev, mode);
+  if (mode === "list" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key.toLowerCase() === "a") {
+    return { kind: "toggle_archive" };
+  }
+  return SWITCHER_ACTIONS[resolveListNavKey(ev, mode === "list")];
 }
