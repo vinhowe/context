@@ -6,17 +6,74 @@
 
 use crate::pack_viewport::cache::{BoundedLru, Fnv1aHasher, fnv1a_bytes};
 use canvas_layout::{
-    CardLayout, MathLayouter, ParleyShaper, RatexMathLayouter, layout_card_styled_with_context,
+    CardLayout, MathLayout, MathLayouter, ParleyShaper, RatexMathLayouter,
+    layout_card_styled_with_context,
 };
 use canvas_schema::CardStyle;
 use canvas_sync::{TextCrdt, Utf16Splice};
 use core::hash::{Hash, Hasher};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Default maximum number of cached card layouts retained in [`CardLayoutCache`].
 pub const DEFAULT_LAYOUT_CACHE_CAPACITY: usize = 1024;
+const DEFAULT_MATH_CACHE_CAPACITY: usize = 256;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct MathCacheKey {
+    latex_hash: u64,
+    display_mode: bool,
+    body_size_bits: u64,
+}
+
+/// Bounded LRU wrapper around [`RatexMathLayouter`] so card resize and prose typing skip
+/// re-parsing and re-laying out unchanged LaTeX equations.
+#[derive(Debug)]
+pub(crate) struct CachedMathLayouter {
+    inner: RatexMathLayouter,
+    entries: Mutex<BoundedLru<MathCacheKey, (String, MathLayout)>>,
+}
+
+impl Default for CachedMathLayouter {
+    fn default() -> Self {
+        Self {
+            inner: RatexMathLayouter,
+            entries: Mutex::new(BoundedLru::new(DEFAULT_MATH_CACHE_CAPACITY)),
+        }
+    }
+}
+
+impl MathLayouter for CachedMathLayouter {
+    fn layout_math(&self, latex: &str, display_mode: bool) -> MathLayout {
+        self.layout_math_sized(latex, display_mode, 14.0)
+    }
+
+    fn layout_math_sized(
+        &self,
+        latex: &str,
+        display_mode: bool,
+        body_font_size: f64,
+    ) -> MathLayout {
+        let key = MathCacheKey {
+            latex_hash: fnv1a_bytes(latex.as_bytes()),
+            display_mode,
+            body_size_bits: canonical_width_bits(body_font_size),
+        };
+        if let Ok(mut guard) = self.entries.lock()
+            && let Some((_, cached)) = guard.get_if(&key, |(s, _)| s == latex)
+        {
+            return cached.clone();
+        }
+        let computed = self
+            .inner
+            .layout_math_sized(latex, display_mode, body_font_size);
+        if let Ok(mut guard) = self.entries.lock() {
+            guard.insert(key, (latex.to_owned(), computed.clone()));
+        }
+        computed
+    }
+}
 
 /// Cache key for [`CardLayoutCache`]: `(text_hash, style_hash, width_bits, font_generation)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -165,6 +222,7 @@ impl CardLayoutCache {
 pub struct LayoutRuntime {
     pub shaper: ParleyShaper,
     pub math: RatexMathLayouter,
+    pub(crate) math_cache: CachedMathLayouter,
     pub cache: CardLayoutCache,
     pub(crate) widget_meta: crate::pack_media::WidgetMetaCache,
 }
@@ -181,7 +239,7 @@ impl LayoutRuntime {
             text,
             style,
             (width, font_generation),
-            (&mut self.shaper, &self.math),
+            (&mut self.shaper, &self.math_cache),
         )
     }
 }
@@ -191,12 +249,12 @@ impl LayoutRuntime {
 #[derive(Debug)]
 pub struct PerFrameTextMemo<'a, T: TextCrdt> {
     inner: &'a T,
-    memo: RefCell<HashMap<String, String>>,
+    memo: RefCell<HashMap<String, Arc<str>>>,
 }
 
 impl<'a, T: TextCrdt> PerFrameTextMemo<'a, T> {
     #[must_use]
-    pub fn with_backing(inner: &'a T, mut backing: HashMap<String, String>) -> Self {
+    pub fn with_backing(inner: &'a T, mut backing: HashMap<String, Arc<str>>) -> Self {
         backing.clear();
         Self {
             inner,
@@ -205,7 +263,7 @@ impl<'a, T: TextCrdt> PerFrameTextMemo<'a, T> {
     }
 
     #[must_use]
-    pub fn into_backing(self) -> HashMap<String, String> {
+    pub fn into_backing(self) -> HashMap<String, Arc<str>> {
         let mut map = self.memo.into_inner();
         map.clear();
         map
@@ -214,16 +272,24 @@ impl<'a, T: TextCrdt> PerFrameTextMemo<'a, T> {
 
 impl<T: TextCrdt> TextCrdt for PerFrameTextMemo<'_, T> {
     fn get_text(&self, key: &str) -> String {
+        self.get_text_arc(key).as_ref().to_owned()
+    }
+
+    fn get_text_arc(&self, key: &str) -> Arc<str> {
         if let Ok(guard) = self.memo.try_borrow()
             && let Some(cached) = guard.get(key)
         {
-            return cached.clone();
+            return Arc::clone(cached);
         }
-        let val = self.inner.get_text(key);
+        let val = self.inner.get_text_arc(key);
         if let Ok(mut guard) = self.memo.try_borrow_mut() {
-            guard.insert(key.to_owned(), val.clone());
+            guard.insert(key.to_owned(), Arc::clone(&val));
         }
         val
+    }
+
+    fn text_revision(&self) -> u64 {
+        self.inner.text_revision()
     }
 
     fn apply_utf16_splice(&mut self, _key: &str, _splice: &Utf16Splice) {}

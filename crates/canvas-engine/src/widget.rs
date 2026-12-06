@@ -4,7 +4,7 @@ mod ocr;
 pub use ocr::{InkOcrResult, PendingOcrStroke};
 
 use crate::CanvasEngine;
-use crate::geometry::{hit_test_leaf_node, rotated_rect_aabb};
+use crate::geometry::{hit_test_leaf_node_with_layout, rotated_rect_aabb};
 use crate::resolve::resolve_command;
 use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
@@ -153,11 +153,12 @@ impl CanvasEngine {
         if !world_pt.is_finite() {
             return None;
         }
-        let leaf_id = hit_test_leaf_node(
+        let leaf_id = hit_test_leaf_node_with_layout(
             &self.sync.view_doc,
             &self.sync.text,
             world_pt,
             self.camera.zoom,
+            Some(self.layout_hook()),
         )?;
         self.begin_widget_interaction(&leaf_id)
     }

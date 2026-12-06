@@ -3,8 +3,8 @@
 use crate::CanvasEngine;
 use crate::actions::ActionEffect;
 use crate::geometry::{
-    descendants_of, effective_node_bounds, is_descendant_or_self, rect_center, section_at_point,
-    union_node_aabbs,
+    descendants_of, effective_node_bounds_with_layout, is_descendant_or_self, rect_center,
+    section_at_point, union_node_aabbs_with_layout,
 };
 use crate::state::{ToolMode, ToolState};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -64,10 +64,11 @@ pub fn group_selection(engine: &mut CanvasEngine) {
     if selected_nodes.len() < 2 {
         return;
     }
-    let Some(group_bounds) = union_node_aabbs(
+    let Some(group_bounds) = union_node_aabbs_with_layout(
         &engine.sync.view_doc,
         selected_nodes.iter(),
         &engine.sync.text,
+        Some(engine.layout_hook()),
     ) else {
         return;
     };
@@ -230,10 +231,11 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
         {
             continue;
         }
-        let center = rect_center(effective_node_bounds(
+        let center = rect_center(effective_node_bounds_with_layout(
             &engine.sync.view_doc,
             &engine.sync.text,
             existing,
+            Some(engine.layout_hook()),
         ));
         if bounds.contains_point(center) {
             let mut adopted = existing.clone();
@@ -469,10 +471,11 @@ pub fn apply_section_drop_reparenting(
             continue;
         }
 
-        let center = rect_center(effective_node_bounds(
+        let center = rect_center(effective_node_bounds_with_layout(
             &engine.sync.view_doc,
             &engine.sync.text,
             node,
+            Some(engine.layout_hook()),
         ));
         let mut target_section = section_at_point(&engine.sync.view_doc, center, &exclude);
         if let Some(sec_id) = &target_section

@@ -17,10 +17,10 @@ use std::sync::{Arc, Mutex};
 
 pub(crate) use crate::hit_test::{
     hit_test_candidates_with_layout, hit_test_context_menu_node_with_layout,
-    hit_test_deep_node_with_layout, hit_test_node_with_layout, polygon_aabb,
-    polygon_intersects_node_with_layout, segments_intersect,
+    hit_test_deep_node_with_layout, hit_test_leaf_node_with_layout, hit_test_node_with_layout,
+    polygon_aabb, polygon_intersects_node_with_layout, segments_intersect,
 };
-pub use crate::hit_test::{hit_test_leaf_node, section_at_point, seg_dist_sq};
+pub use crate::hit_test::{section_at_point, seg_dist_sq};
 
 pub(crate) type LayoutHook<'a> = (&'a Mutex<LayoutRuntime>, u64);
 
@@ -197,11 +197,6 @@ pub fn effective_card_size(bounds: Rect, style: CardStyle, layout: &CardLayout) 
 
 /// Effective visual world bounds of `node` (Card auto-layout, Group dynamic descendant union, Connector route AABB).
 #[must_use]
-pub fn effective_node_bounds(doc: &BoardDoc, text: &impl TextCrdt, node: &Node) -> Rect {
-    EffectiveScene::durable(doc).effective_node_bounds(text, node)
-}
-
-#[must_use]
 pub(crate) fn effective_node_bounds_with_layout(
     doc: &BoardDoc,
     text: &impl TextCrdt,
@@ -268,15 +263,6 @@ pub(crate) fn node_world_aabb_with_layout(
     layout: Option<LayoutHook<'_>>,
 ) -> Rect {
     EffectiveScene::durable_with_layout(doc, layout).node_world_aabb(text, node)
-}
-
-#[must_use]
-pub fn union_node_aabbs<'a>(
-    doc: &BoardDoc,
-    nodes: impl Iterator<Item = &'a Node>,
-    text: &impl TextCrdt,
-) -> Option<Rect> {
-    EffectiveScene::durable(doc).union_node_aabbs(nodes, text)
 }
 
 #[must_use]

@@ -157,6 +157,16 @@ pub(crate) struct ClonedSubtree {
     pub root_ids: BTreeSet<NodeId>,
 }
 
+fn alloc_z_order_after(engine: &mut CanvasEngine, max_z: Option<&str>) -> String {
+    let seq = engine.next_id_seq;
+    engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+    let cand = format!("a{seq:06}");
+    match max_z {
+        Some(m) if m >= cand.as_str() => format!("{m}z{seq:06}"),
+        _ => cand,
+    }
+}
+
 pub(crate) fn clone_node_subtree<'a>(
     engine: &mut CanvasEngine,
     sources: impl IntoIterator<Item = &'a Node, IntoIter: Clone>,
@@ -176,13 +186,21 @@ pub(crate) fn clone_node_subtree<'a>(
 
     let mut nodes = Vec::with_capacity(id_remap.len());
     let mut text_copies = Vec::new();
+    let max_z = engine
+        .sync
+        .view_doc
+        .nodes
+        .values()
+        .map(|n| n.z_order.as_str())
+        .max()
+        .map(str::to_owned);
     for orig in iter {
         let Some(new_id) = id_remap.get(&orig.id).cloned() else {
             continue;
         };
         let mut copy = orig.clone();
         copy.id = new_id.clone();
-        copy.z_order = engine.alloc_foreground_z_order();
+        copy.z_order = alloc_z_order_after(engine, max_z.as_deref());
         copy.parent = match &opts.parent {
             CloneParent::PreserveExternal => orig
                 .parent

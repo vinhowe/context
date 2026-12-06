@@ -155,7 +155,7 @@ pub struct CanvasEngine {
     pub(crate) smart_dup: Option<clipboard::SmartDuplicateState>,
     peers: PeerTracker,
     action_mru: Vec<ActionId>,
-    next_id_seq: u64,
+    pub(crate) next_id_seq: u64,
     next_gesture_id: u64,
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,

@@ -2,7 +2,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use canvas_schema::ClientId;
 use loro::{ExportMode, LoroDoc, LoroValue, ValueOrContainer};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 const TEXTS_ROOT: &str = "texts";
 
@@ -17,6 +18,12 @@ pub struct Utf16Splice {
 /// Thin abstraction over per-board text CRDTs.
 pub trait TextCrdt {
     fn get_text(&self, key: &str) -> String;
+    fn get_text_arc(&self, key: &str) -> Arc<str> {
+        Arc::from(self.get_text(key))
+    }
+    fn text_revision(&self) -> u64 {
+        0
+    }
     fn apply_utf16_splice(&mut self, key: &str, splice: &Utf16Splice);
 }
 
@@ -24,11 +31,16 @@ pub trait TextCrdt {
 #[derive(Debug, Default, Clone)]
 pub struct PlainTextCrdt {
     docs: BTreeMap<String, String>,
+    revision: u64,
 }
 
 impl TextCrdt for PlainTextCrdt {
     fn get_text(&self, key: &str) -> String {
         self.docs.get(key).cloned().unwrap_or_default()
+    }
+
+    fn text_revision(&self) -> u64 {
+        self.revision
     }
 
     fn apply_utf16_splice(&mut self, key: &str, splice: &Utf16Splice) {
@@ -41,6 +53,7 @@ impl TextCrdt for PlainTextCrdt {
         let replacement: Vec<u16> = splice.insert_text.encode_utf16().collect();
         units.splice(start..end, replacement);
         *current = String::from_utf16_lossy(&units);
+        self.revision = self.revision.saturating_add(1);
     }
 }
 
@@ -49,13 +62,16 @@ impl TextCrdt for PlainTextCrdt {
 pub struct LoroTextCrdt {
     doc: LoroDoc,
     peer_id: u64,
+    cached_texts: HashMap<String, Arc<str>>,
+    empty_text: Arc<str>,
+    revision: u64,
 }
 
 impl core::fmt::Debug for LoroTextCrdt {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("LoroTextCrdt")
             .field("peer_id", &self.peer_id)
-            .field("keys", &self.all_texts().len())
+            .field("keys", &self.cached_texts.len())
             .finish_non_exhaustive()
     }
 }
@@ -88,6 +104,22 @@ impl LoroTextCrdt {
         Self {
             doc,
             peer_id: safe_peer,
+            cached_texts: HashMap::new(),
+            empty_text: Arc::from(""),
+            revision: 0,
+        }
+    }
+
+    fn rebuild_cache(&mut self) {
+        self.cached_texts.clear();
+        let map = self.doc.get_map(TEXTS_ROOT);
+        let deep = map.get_deep_value();
+        if let LoroValue::Map(entries) = deep {
+            for (k, v) in entries.iter() {
+                if let LoroValue::String(s) = v {
+                    self.cached_texts.insert(k.clone(), Arc::from(s.as_str()));
+                }
+            }
         }
     }
 
@@ -114,6 +146,9 @@ impl LoroTextCrdt {
         let del = splice.utf16_delete_len.min(len_utf16.saturating_sub(start));
         let _ = text.splice_utf16(start, del, &splice.insert_text);
         self.doc.commit();
+        let updated = text.to_string();
+        self.cached_texts.insert(key.to_owned(), Arc::from(updated));
+        self.revision = self.revision.saturating_add(1);
         self.doc
             .export(ExportMode::updates(&before))
             .unwrap_or_default()
@@ -128,7 +163,7 @@ impl LoroTextCrdt {
     /// Export a base64-encoded full `Loro` snapshot (or `None` when empty).
     #[must_use]
     pub fn export_snapshot_b64(&self) -> Option<String> {
-        if self.doc.get_map(TEXTS_ROOT).is_empty() {
+        if self.cached_texts.is_empty() && self.doc.get_map(TEXTS_ROOT).is_empty() {
             return None;
         }
         let bytes = self.export_snapshot();
@@ -153,7 +188,12 @@ impl LoroTextCrdt {
         self.doc
             .import(bytes)
             .map_err(|e| format!("loro import error: {e}"))?;
-        Ok(self.doc.oplog_vv() != before)
+        let changed = self.doc.oplog_vv() != before;
+        if changed {
+            self.rebuild_cache();
+            self.revision = self.revision.saturating_add(1);
+        }
+        Ok(changed)
     }
 
     /// Decode and merge a base64-encoded `Loro` update or snapshot.
@@ -206,31 +246,29 @@ impl LoroTextCrdt {
     /// Deterministic snapshot of all `(key, text)` entries (used for canonical hashing & DST).
     #[must_use]
     pub fn all_texts(&self) -> BTreeMap<String, String> {
-        if self.doc.oplog_vv().is_empty() {
-            return BTreeMap::new();
-        }
-        let mut out = BTreeMap::new();
-        let map = self.doc.get_map(TEXTS_ROOT);
-        let deep = map.get_deep_value();
-        if let LoroValue::Map(entries) = deep {
-            for (k, v) in entries.iter() {
-                if let LoroValue::String(s) = v {
-                    out.insert(k.clone(), s.to_string());
-                }
-            }
-        }
-        out
+        self.cached_texts
+            .iter()
+            .map(|(k, v)| (k.clone(), v.as_ref().to_owned()))
+            .collect()
     }
 }
 
 impl TextCrdt for LoroTextCrdt {
     fn get_text(&self, key: &str) -> String {
-        let map = self.doc.get_map(TEXTS_ROOT);
-        match map.get(key) {
-            Some(ValueOrContainer::Container(loro::Container::Text(text))) => text.to_string(),
-            Some(ValueOrContainer::Value(LoroValue::String(s))) => s.to_string(),
-            _ => String::new(),
-        }
+        self.cached_texts
+            .get(key)
+            .map(|s| s.as_ref().to_owned())
+            .unwrap_or_default()
+    }
+
+    fn get_text_arc(&self, key: &str) -> Arc<str> {
+        self.cached_texts
+            .get(key)
+            .map_or_else(|| Arc::clone(&self.empty_text), Arc::clone)
+    }
+
+    fn text_revision(&self) -> u64 {
+        self.revision
     }
 
     fn apply_utf16_splice(&mut self, key: &str, splice: &Utf16Splice) {

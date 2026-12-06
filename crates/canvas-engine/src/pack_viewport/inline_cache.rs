@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 pub(super) const UNIT_SHAPE_PX: f64 = 16.0;
 const INLINE_CACHE_CAPACITY: usize = 256;
+const WRAP_CACHE_CAPACITY: usize = 128;
 
 #[derive(Debug, Clone)]
 pub(super) struct CanonicalGlyph {
@@ -52,11 +53,22 @@ struct InlineKey {
     font_gen: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct WrapKey {
+    text_hash: u64,
+    role: InlineRole,
+    max_em_centi: u32,
+    max_lines: u8,
+    font_gen: u64,
+}
+
 /// Canonical-size inline label LRU cache delegating cold shapes to the engine's `ParleyShaper`.
 pub(crate) struct InlineTextCache {
     last_font_gen: u64,
     entries: BoundedLru<InlineKey, (String, Arc<CachedInlineLine>)>,
+    wrapped: BoundedLru<WrapKey, (String, Arc<Vec<String>>)>,
     ellipsis: [Option<Arc<CachedInlineLine>>; 3],
+    space_em: [Option<f64>; 3],
 }
 
 impl Default for InlineTextCache {
@@ -64,7 +76,9 @@ impl Default for InlineTextCache {
         Self {
             last_font_gen: u64::MAX,
             entries: BoundedLru::new(INLINE_CACHE_CAPACITY),
+            wrapped: BoundedLru::new(WRAP_CACHE_CAPACITY),
             ellipsis: [None, None, None],
+            space_em: [None, None, None],
         }
     }
 }
@@ -97,7 +111,92 @@ impl InlineTextCache {
         }
         self.last_font_gen = font_gen;
         self.entries.clear();
+        self.wrapped.clear();
         self.ellipsis = [None, None, None];
+        self.space_em = [None, None, None];
+    }
+
+    pub(super) fn measure_word_em(
+        &mut self,
+        word: &str,
+        role: InlineRole,
+        layout: Option<LayoutHook<'_>>,
+    ) -> f64 {
+        #[expect(clippy::cast_precision_loss, reason = "fallback char count to f64")]
+        let fallback = || word.chars().count() as f64 * 0.55;
+        let Some((rt, font_gen)) = layout else {
+            return fallback();
+        };
+        self.sync_font_gen(font_gen);
+        let (voice, weight) = role.voice_and_weight();
+        rt.lock()
+            .ok()
+            .and_then(|mut g| {
+                g.shaper
+                    .shape_inline_label(word, voice, weight, UNIT_SHAPE_PX)
+            })
+            .map_or_else(fallback, |(width, _, _, _)| width / UNIT_SHAPE_PX)
+    }
+
+    pub(super) fn space_width_em(
+        &mut self,
+        role: InlineRole,
+        layout: Option<LayoutHook<'_>>,
+    ) -> f64 {
+        let Some((rt, font_gen)) = layout else {
+            return 0.28;
+        };
+        self.sync_font_gen(font_gen);
+        if let Some(Some(w)) = self.space_em.get(role as usize) {
+            return *w;
+        }
+        let (voice, weight) = role.voice_and_weight();
+        let w = rt
+            .lock()
+            .ok()
+            .and_then(|mut g| {
+                g.shaper
+                    .shape_inline_label(" ", voice, weight, UNIT_SHAPE_PX)
+            })
+            .map_or(0.28, |(width, _, _, _)| (width / UNIT_SHAPE_PX).max(0.18));
+        if let Some(slot) = self.space_em.get_mut(role as usize) {
+            *slot = Some(w);
+        }
+        w
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped positive em width quantized to centi-em"
+    )]
+    pub(super) fn get_or_wrap(
+        &mut self,
+        trimmed: &str,
+        limits: (f64, usize),
+        style: (InlineRole, Option<LayoutHook<'_>>),
+        compute: impl FnOnce(&mut Self) -> Vec<String>,
+    ) -> Arc<Vec<String>> {
+        let (max_em, max_lines) = limits;
+        let (role, layout) = style;
+        let font_gen = layout.map_or(0, |(_, g)| g);
+        if layout.is_some() {
+            self.sync_font_gen(font_gen);
+        }
+        let key = WrapKey {
+            text_hash: fnv1a_bytes(trimmed.as_bytes()),
+            role,
+            max_em_centi: (max_em.clamp(0.0, 40_000.0) * 100.0).round() as u32,
+            max_lines: u8::try_from(max_lines).unwrap_or(u8::MAX),
+            font_gen,
+        };
+        if let Some((_, lines)) = self.wrapped.get_if(&key, |(s, _)| s == trimmed) {
+            return Arc::clone(lines);
+        }
+        let arc = Arc::new(compute(self));
+        self.wrapped
+            .insert(key, (trimmed.to_owned(), Arc::clone(&arc)));
+        arc
     }
 
     pub(super) fn get_or_shape(

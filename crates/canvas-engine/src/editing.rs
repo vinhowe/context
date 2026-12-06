@@ -1,6 +1,6 @@
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds_in_scene, connector_midpoint, route_connector_in_scene};
-use crate::geometry::{hit_test_leaf_node, selectable_unit_for, world_to_node_local};
+use crate::geometry::{hit_test_leaf_node_with_layout, selectable_unit_for, world_to_node_local};
 use crate::state::ToolState;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardStyle, Node, NodeId, NodeKind, TextAlign, TextSizing};
@@ -66,11 +66,12 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
     if !crate::is_bounded_world(world) {
         return None;
     }
-    let leaf_id = hit_test_leaf_node(
+    let leaf_id = hit_test_leaf_node_with_layout(
         &engine.sync.view_doc,
         &engine.sync.text,
         world,
         engine.camera.zoom,
+        Some(engine.layout_hook()),
     )?;
 
     // Figma-style Group drill-in: double-click enters one group nesting level instead of jumping straight into text.

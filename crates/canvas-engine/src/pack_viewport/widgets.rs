@@ -72,8 +72,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         }
         let pad = 14.0_f64.min(bounds.width * 0.12).min(bounds.height * 0.14);
         let inner_w = (bounds.width - pad * 2.0).max(0.0);
-        let title_str =
-            crate::widget_header::widget_header_display_title(w.title, w.bundle_id, w.state_json);
+        let title_str = self.resolve_widget_title(node, w);
 
         if let Some(err) = w.error_message.map(str::trim).filter(|s| !s.is_empty()) {
             let dest = destructive_oklch(self.env.is_dark);
@@ -98,7 +97,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         } else if bounds.width * zoom >= 24.0 && bounds.height * zoom >= 20.0 {
             self.pack_widget_preview_chrome(
                 (bounds, rot, pad, inner_w),
-                &title_str,
+                (&node.id.0, &title_str),
                 w.summary,
                 w.state_json,
             );
@@ -106,6 +105,29 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         if is_live_dom_eligible || (w.bundle_id == "app.frame" && is_interacting) {
             self.emit_overlay_split_boundary();
         }
+    }
+
+    fn resolve_widget_title<'a>(
+        &self,
+        node: &Node,
+        w: &WidgetPayload<'a>,
+    ) -> std::borrow::Cow<'a, str> {
+        let live_host = (w.bundle_id == "app.frame")
+            .then(|| {
+                if let Some((rt, _)) = self.env.scene.layout
+                    && let Ok(mut guard) = rt.lock()
+                {
+                    guard.widget_meta.resolve_live_host(
+                        self.env.scene.doc,
+                        &node.id.0,
+                        w.state_json,
+                    )
+                } else {
+                    crate::widget_header::live_frame_host_from_state(w.state_json)
+                }
+            })
+            .flatten();
+        crate::widget_header::widget_header_display_title_with_host(w.title, w.bundle_id, live_host)
     }
 
     fn emit_overlay_split_boundary(&mut self) {
@@ -252,7 +274,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
         let mut y = body_top + (avail_h - lines.len() as f64 * line_step) * 0.5;
         let body_base_off = baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, body_font_w);
-        for line in &lines {
+        for line in lines.iter() {
             self.emit_inline_text(&InlineDraw {
                 text: line,
                 role: InlineRole::SansRegular,
@@ -270,10 +292,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     fn pack_widget_preview_chrome(
         &mut self,
         geom: (Rect, f64, f64, f64),
-        title: &str,
+        id_and_title: (&str, &str),
         summary: Option<&str>,
         state_json: &str,
     ) {
+        let (node_id, title) = id_and_title;
         let (bounds, rot, pad, inner_w) = geom;
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg_lin = safe_linear_srgb(foreground_oklch(self.env.is_dark));
@@ -348,7 +371,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 color: fg_lin,
             });
         }
-        self.emit_widget_preview_body((bounds, rot, pad, inner_w), badge_h, summary, state_json);
+        self.emit_widget_preview_body(
+            (bounds, rot, pad, inner_w),
+            badge_h,
+            (node_id, summary, state_json),
+        );
     }
 
     #[expect(
@@ -361,16 +388,27 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         &mut self,
         geom: (Rect, f64, f64, f64),
         badge_h: f64,
-        summary: Option<&str>,
-        state_json: &str,
+        meta: (&str, Option<&str>, &str),
     ) {
         let (bounds, rot, pad, inner_w) = geom;
+        let (node_id, summary, state_json) = meta;
         let muted_fg_lin = safe_linear_srgb(muted_foreground_oklch(self.env.is_dark));
         let preview = summary
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map_or_else(
-                || crate::semantic::concise_state_preview(state_json).unwrap_or_default(),
+                || {
+                    if let Some((rt, _)) = self.env.scene.layout
+                        && let Ok(mut guard) = rt.lock()
+                    {
+                        guard
+                            .widget_meta
+                            .resolve_state_preview(self.env.scene.doc, node_id, state_json)
+                            .unwrap_or_default()
+                    } else {
+                        crate::semantic::concise_state_preview(state_json).unwrap_or_default()
+                    }
+                },
                 str::to_owned,
             );
         let body_px = 11.0;
@@ -405,7 +443,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         );
         let mut y = (bounds.height - pad - lines.len() as f64 * line_step).max(body_top);
         let base_off = baseline_from_top_for_font(RunKind::Prose, voice, body_px);
-        for line in &lines {
+        for line in lines.iter() {
             self.emit_inline_text(&InlineDraw {
                 text: line,
                 role: body_role,

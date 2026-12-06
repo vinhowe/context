@@ -326,7 +326,7 @@ pub struct FrameScratch {
     pub(crate) slug: SlugBuffers,
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
-    text_memo_backing: HashMap<String, String>,
+    text_memo_backing: HashMap<String, std::sync::Arc<str>>,
     pub(crate) spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
     live_override_scratch: Vec<NodeId>,
@@ -584,7 +584,7 @@ fn evaluate_visible_node<'a, T: TextCrdt>(
             {
                 return None;
             }
-            let body = memo_text.get_text(text_key);
+            let body = memo_text.get_text_arc(text_key);
             let laid = layout_card_cached(&body, raw.width, style, scene.layout);
             let eff = if style.sizing == TextSizing::Fixed {
                 raw

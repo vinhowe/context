@@ -218,16 +218,6 @@ pub(crate) fn hit_test_node_with_layout(
 
 /// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).
 #[must_use]
-pub fn hit_test_leaf_node(
-    doc: &BoardDoc,
-    text: &impl TextCrdt,
-    world: Vec2,
-    zoom: f64,
-) -> Option<NodeId> {
-    hit_test_leaf_node_with_layout(doc, text, world, zoom, None)
-}
-
-#[must_use]
 pub(crate) fn hit_test_leaf_node_with_layout(
     doc: &BoardDoc,
     text: &impl TextCrdt,

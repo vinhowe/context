@@ -58,25 +58,19 @@ fn extract_url_host(url: &str) -> Option<&str> {
 }
 
 #[must_use]
-fn live_frame_host_from_state(state_json: &str) -> Option<String> {
+pub(crate) fn live_frame_host_from_state(state_json: &str) -> Option<String> {
     let val = serde_json::from_str::<serde_json::Value>(state_json).ok()?;
     let url = val.get("url").and_then(serde_json::Value::as_str)?;
     extract_url_host(url).map(str::to_owned)
 }
 
-/// Canonical display label for a widget's GPU header pill: uses explicit user `title` override,
-/// or derives the live URL host for `app.frame` widgets (auto-healing stale `localhost:5175` titles).
+/// Canonical display label for a widget's GPU header pill given an optional pre-resolved host.
 #[must_use]
-pub(crate) fn widget_header_display_title<'a>(
+pub(crate) fn widget_header_display_title_with_host<'a>(
     title: Option<&'a str>,
     bundle_id: &'a str,
-    state_json: &str,
+    live_host: Option<String>,
 ) -> Cow<'a, str> {
-    let live_host = if bundle_id == "app.frame" {
-        live_frame_host_from_state(state_json)
-    } else {
-        None
-    };
     if let Some(custom) = title.map(str::trim).filter(|s| !s.is_empty()) {
         let is_stale_legacy = bundle_id == "app.frame"
             && custom == LEGACY_LIVE_FRAME_TITLE
@@ -94,6 +88,20 @@ pub(crate) fn widget_header_display_title<'a>(
         return Cow::Borrowed("Website");
     }
     Cow::Borrowed(bundle_id)
+}
+
+/// Canonical display label for a widget's GPU header pill: uses explicit user `title` override,
+/// or derives the live URL host for `app.frame` widgets (auto-healing stale `localhost:5175` titles).
+#[must_use]
+pub(crate) fn widget_header_display_title<'a>(
+    title: Option<&'a str>,
+    bundle_id: &'a str,
+    state_json: &str,
+) -> Cow<'a, str> {
+    let live_host = (bundle_id == "app.frame")
+        .then(|| live_frame_host_from_state(state_json))
+        .flatten();
+    widget_header_display_title_with_host(title, bundle_id, live_host)
 }
 
 #[must_use]
