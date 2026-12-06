@@ -55,7 +55,7 @@
         onplace={leaving}
       />
     {:else if view.body}
-      <!-- svelte-ignore a11y_no_static_element_interactions (delegated click follows markdown links and dblclick enters edit mode) -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (delegated click follows ref chips and dblclick enters edit mode; keyboard uses b at the vim root) -->
       <!-- design-ignore: web/no-clickable-div -- delegated click handler follows markdown links inside rendered prose -->
       <div
         class="prose-entry scroll-quiet max-h-[40vh] overflow-y-auto text-foreground"

@@ -22,8 +22,8 @@
   type ActiveOverlaySpec = Exclude<BrowserOverlaySpec, { kind: "none" }>;
 
   const SURFACE_CLASS: Record<ActiveOverlaySpec["kind"], string> = {
-    "basic-auth": "w-full max-w-sm",
-    "display-media": "flex max-h-full w-full max-w-2xl flex-col overflow-hidden p-0",
+    "basic-auth": "w-full max-w-sm outline-none",
+    "display-media": "flex max-h-full w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
     downloads: "fixed flex w-90 flex-col gap-2.5 outline-none",
     "site-info": "fixed flex w-80 flex-col gap-3 outline-none",
     permission: "fixed flex w-85 flex-col justify-between gap-3 outline-none",
@@ -79,13 +79,8 @@
       })
     : null}
   <div
-    class={anchored
-      ? "fixed inset-0 z-50"
-      : "fixed inset-0 z-50 grid place-items-center bg-background/55 p-4 outline-none"}
-    role={anchored ? "presentation" : "dialog"}
-    aria-modal={anchored ? undefined : true}
-    aria-label={anchored ? undefined : label}
-    tabindex={anchored ? undefined : -1}
+    class={anchored ? "fixed inset-0 z-50" : "fixed inset-0 z-50 grid place-items-center bg-background/55 p-4"}
+    role="presentation"
     data-modal-dialog="true"
     onpointerdown={(e) => {
       if (e.target === e.currentTarget) dismissBackdrop(spec);
@@ -93,9 +88,10 @@
   >
     <FloatingSurface
       kind="dialog"
-      role={anchored ? "dialog" : undefined}
-      aria-label={anchored ? label : undefined}
-      tabindex={anchored ? -1 : undefined}
+      role="dialog"
+      aria-modal={anchored ? undefined : true}
+      aria-label={label}
+      tabindex={-1}
       class={SURFACE_CLASS[spec.kind]}
       style={pos ? `left: ${pos.left}px; top: ${pos.top}px;` : undefined}
     >

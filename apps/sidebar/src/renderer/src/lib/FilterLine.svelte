@@ -14,7 +14,7 @@
 
   const { place, deep }: { place: string | null; deep: boolean } = $props();
 
-  const start = keptAt(place)?.line ?? "";
+  let start = "";
   let el: HTMLDivElement;
   let view: EditorView | undefined;
 
@@ -78,6 +78,7 @@
   }
 
   onMount(() => {
+    start = keptAt(place)?.line ?? "";
     const v = createEditor(el, {
       doc: start,
       insert: "end",

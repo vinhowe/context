@@ -170,17 +170,24 @@ function look() {
     const placeholder = el instanceof HTMLInputElement && el.placeholder ? ` "${el.placeholder}"` : "";
     return `${el.tagName.toLowerCase()}${el.closest(".cm-editor") ? " in cm" : ""}${where ? " @" + where : ""}${placeholder}`;
   };
-  // What only says how things were timed: the space standing in for rows out of view (inview: a
-  // guess from the rows measured so far), and the editor's cursor blink (two names it alternates
-  // between as it restarts).
+  // What only says how things were timed or where the tree lives: the space standing in for rows
+  // out of view (inview: a guess from the rows measured so far), the editor's cursor blink (two
+  // names it alternates between as it restarts), and Svelte's scoped CSS hashes (which hash the
+  // absolute path for workspace packages outside Vite's root, so they differ across worktrees).
   const steady = (el: Element, a: Attr): string => {
+    if (a.name === "class") {
+      return a.value
+        .split(/\s+/)
+        .filter((token) => token && !/^svelte-[a-z0-9]+$/.test(token))
+        .join(" ");
+    }
     if (a.name !== "style") return a.value;
     if (el.childNodes.length === 0 && /^height: [\d.]+px;$/.test(a.value)) return "height: (stand-in)";
     return a.value.replace("cm-blink2", "cm-blink");
   };
   const dom = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent?.trim() ? JSON.stringify(node.textContent) : "";
-    if (!(node instanceof Element)) return "";
+    if (!(node instanceof Element) || node.hasAttribute("data-dev-overlay")) return "";
     const attrs = [...node.attributes]
       .filter((a) => a.name !== "data-row" && a.name !== "data-entry")
       .map((a) => `${a.name}=${JSON.stringify(steady(node, a))}`);
