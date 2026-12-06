@@ -16,17 +16,13 @@ const DEFAULT_SECTION_H: f64 = 280.0;
 const MIN_SECTION_W: f64 = 160.0;
 const MIN_SECTION_H: f64 = 120.0;
 
-fn connector_binds_outside(node: &Node, covered_ids: &BTreeSet<NodeId>) -> bool {
+fn connector_binds_outside(node: &Node, covered: &BTreeSet<NodeId>) -> bool {
     let NodeKind::Connector { start, end, .. } = &node.kind else {
         return false;
     };
-    let start_out = start
-        .bound_node_id()
-        .is_some_and(|id| !covered_ids.contains(id));
-    let end_out = end
-        .bound_node_id()
-        .is_some_and(|id| !covered_ids.contains(id));
-    start_out || end_out
+    [start, end]
+        .iter()
+        .any(|ep| ep.bound_node_id().is_some_and(|id| !covered.contains(id)))
 }
 
 /// Collect selected nodes eligible to join a new `Group` (`FigJam` rule: connectors bound to
@@ -54,11 +50,9 @@ pub fn can_group_selection(engine: &CanvasEngine) -> bool {
 /// True if current selection contains at least one `NodeKind::Group` or `NodeKind::Section`.
 #[must_use]
 pub fn can_ungroup_selection(engine: &CanvasEngine) -> bool {
+    let nodes = &engine.sync.view_doc.nodes;
     engine.selection.iter().any(|id| {
-        engine
-            .sync
-            .view_doc
-            .nodes
+        nodes
             .get(id)
             .is_some_and(|n| matches!(n.kind, NodeKind::Group | NodeKind::Section { .. }))
     })
@@ -119,50 +113,57 @@ pub fn group_selection(engine: &mut CanvasEngine) {
     }
 }
 
+fn surviving_ungroup_ancestor(
+    map: &BTreeMap<NodeId, Option<NodeId>>,
+    start: &NodeId,
+) -> Option<NodeId> {
+    let mut cur = map.get(start)?.as_ref();
+    for _ in 0..=map.len() {
+        let pid = cur?;
+        let Some(next) = map.get(pid) else {
+            return Some(pid.clone());
+        };
+        cur = next.as_ref();
+    }
+    None
+}
+
 /// Dissolve every selected `NodeKind::Group` or `NodeKind::Section`, promoting its direct children (`⇧⌘G`).
 pub fn ungroup_selection(engine: &mut CanvasEngine) {
-    let containers: Vec<Node> = engine
+    let container_map: BTreeMap<NodeId, Option<NodeId>> = engine
         .selection
         .iter()
-        .filter_map(|id| engine.sync.view_doc.nodes.get(id).cloned())
+        .filter_map(|id| engine.sync.view_doc.nodes.get(id))
         .filter(|n| matches!(n.kind, NodeKind::Group | NodeKind::Section { .. }))
-        .collect();
-    if containers.is_empty() {
-        return;
-    }
-
-    let container_map: BTreeMap<NodeId, Option<NodeId>> = containers
-        .iter()
         .map(|c| (c.id.clone(), c.parent.clone()))
         .collect();
-    let remove: Vec<NodeId> = container_map.keys().cloned().collect();
-    let mut insert = Vec::new();
-    let mut next_sel = BTreeSet::new();
-
+    if container_map.is_empty() {
+        return;
+    }
+    let (mut insert, mut next_sel) = (Vec::new(), BTreeSet::new());
     for node in engine.sync.view_doc.nodes.values() {
         if container_map.contains_key(&node.id) {
             continue;
         }
-        if let Some(pid) = &node.parent
-            && let Some(grandparent) = container_map.get(pid)
+        if let Some(pid) = node
+            .parent
+            .as_ref()
+            .filter(|p| container_map.contains_key(*p))
         {
             let mut promoted = node.clone();
-            promoted.parent.clone_from(grandparent);
+            promoted.parent = surviving_ungroup_ancestor(&container_map, pid);
             next_sel.insert(promoted.id.clone());
             insert.push(promoted);
         } else if engine.selection.contains(&node.id) {
             next_sel.insert(node.id.clone());
         }
     }
-
-    if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove,
-            insert,
-            agent_turn: None,
-        })
-        .is_ok()
-    {
+    let cmd = Command::ReplaceNodes {
+        remove: container_map.keys().cloned().collect(),
+        insert,
+        agent_turn: None,
+    };
+    if engine.dispatch(&cmd).is_ok() {
         engine.selection = next_sel;
         engine.entered_group = None;
     }
