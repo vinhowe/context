@@ -95,19 +95,37 @@
   // A row the filter hides can't stay selected.
   $effect(() => keepShown(outline));
 
-  // Keep the selection in sight (the newest row: scrolled to the very bottom). In a long log, the
-  // rows around it are rendered first (inview.svelte.ts), and where it scrolled to is taken in at
-  // once, not a frame later.
+  /** Row index to keep mounted & visible: when writing a new row (`o`/`O`), its anchor (`at`) may
+   *  differ from `selIndex` (e.g. the last child of a parent's subtree, or before Linked from). */
+  function revealIndex(): number {
+    if (here && ui.editing?.kind === "new") {
+      const at = ui.editing.at;
+      if (at === null) return outline.rows.length - 1;
+      const idx = outline.rows.findIndex((r) => r.key === at);
+      if (idx >= 0) return idx;
+    }
+    return outline.selIndex;
+  }
+
+  // Keep the selection (or active new-row editor) mounted and in sight above the floating composer.
   $effect(() => {
-    const i = outline.selIndex;
+    const editing = ui.editing;
+    const isNew = here && editing?.kind === "new";
+    const i = revealIndex();
     const key = outline.selLine?.key;
-    track(outline.rows.length, ui.editing);
+    track(outline.rows.length, editing);
     inview.reveal(i);
     void tick().then(() => {
       const log = outline.log;
-      if (i === outline.rows.length - 1) log?.scrollTo({ top: log.scrollHeight });
-      else log?.querySelector(`[data-row="${CSS.escape(key ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
-      if (log && inview.on) inview.scrolled(log.scrollTop);
+      if (!log) return;
+      if (isNew) {
+        log.querySelector("[data-new-row]")?.scrollIntoView({ block: "nearest" });
+      } else if (i === outline.rows.length - 1) {
+        log.scrollTo({ top: log.scrollHeight });
+      } else {
+        log.querySelector(`[data-row="${CSS.escape(key ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
+      }
+      if (inview.on) inview.scrolled(log.scrollTop);
     });
   });
 
@@ -250,7 +268,9 @@
   bind:this={outline.log}
   bind:clientHeight={inview.height}
   onscroll={() => inview.on && outline.log && inview.scrolled(outline.log.scrollTop)}
-  class="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pt-1 {ui.composerFocused ? 'pb-44' : 'pb-24'}"
+  class="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2 pt-1 scroll-pt-2 {ui.composerFocused
+    ? 'pb-44 scroll-pb-44'
+    : 'pb-24 scroll-pb-24'}"
 >
   {#if !outline.rows.length && !outline.rootLayout.after.length}
     <EmptyHints />
