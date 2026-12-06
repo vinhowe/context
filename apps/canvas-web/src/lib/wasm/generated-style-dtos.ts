@@ -11,6 +11,8 @@ export type TextSizing = "auto_height" | "auto_width" | "fixed";
 
 export type TextAlign = "left" | "center" | "right";
 
+type TextVerticalAlign = "top" | "middle" | "bottom";
+
 export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
 
 export type ConnectorCap = "none" | "arrow";
@@ -28,6 +30,7 @@ export interface CardStyle {
   chrome: CardChrome;
   sizing: TextSizing;
   align: TextAlign;
+  vertical_align?: TextVerticalAlign | undefined;
   font: TextFont;
   base_font_size: number;
   text_color?: OklchColor | null | undefined;

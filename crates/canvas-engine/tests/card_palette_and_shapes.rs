@@ -279,3 +279,79 @@ fn edit_session_carries_theme_resolved_fill_for_colored_card() {
         "dark mode fill should be adapted dark, got {resolved:?}"
     );
 }
+
+#[test]
+fn middle_vertical_align_centers_short_pills_tall_shapes_narrow_boxes_and_links() {
+    use canvas_layout::card_vertical_offset;
+    use canvas_schema::{TextAlign, TextSizing, TextVerticalAlign};
+
+    let pill_style = CardStyle {
+        sizing: TextSizing::Fixed,
+        align: TextAlign::Center,
+        vertical_align: TextVerticalAlign::Middle,
+        ..CardStyle::card()
+    };
+    let pill_layout = canvas_layout::layout_card_styled("LM layer 1", 144.0, &pill_style);
+    let pill_dy = card_vertical_offset(&pill_style, 32.0, pill_layout.content_height);
+    let run = pill_layout.runs.first().expect("pill run");
+    let shifted_top = run.y + pill_dy;
+    assert!(
+        shifted_top > 2.0 && shifted_top + run.height < 30.0,
+        "short 32px pill text should sit vertically centered inside [0,32], got top={shifted_top} h={}",
+        run.height
+    );
+
+    let ellipse_style = CardStyle {
+        sizing: TextSizing::Fixed,
+        shape: CardShape::Ellipse,
+        align: TextAlign::Center,
+        vertical_align: TextVerticalAlign::Middle,
+        ..CardStyle::card()
+    };
+    let ellipse_layout = canvas_layout::layout_card_styled("Decision", 200.0, &ellipse_style);
+    let ellipse_dy = card_vertical_offset(&ellipse_style, 140.0, ellipse_layout.content_height);
+    assert!(
+        ellipse_dy > 20.0,
+        "tall 140px ellipse text should shift down toward vertical center, got dy={ellipse_dy}"
+    );
+
+    let narrow_layout = canvas_layout::layout_card_styled("Hi", 80.0, &ellipse_style);
+    let narrow_run = narrow_layout.runs.first().expect("narrow run");
+    let narrow_mid_x = narrow_run.x + narrow_run.width * 0.5;
+    assert!(
+        (narrow_mid_x - 40.0).abs() < 6.0,
+        "narrow 80px centered shape should center near x=40, got mid_x={narrow_mid_x}"
+    );
+
+    // Link hit-testing honors vertical_align: Middle on tall shapes.
+    let mut engine = CanvasEngine::new(BoardId("b-valign-link".to_owned()));
+    engine
+        .dispatch(&Command::CreateNode {
+            node: make_card(
+                "el1",
+                Rect::new(0.0, 0.0, 220.0, 160.0),
+                CARD_FILL_DEFAULT,
+                ellipse_style,
+            ),
+            agent_turn: None,
+        })
+        .expect("el1");
+    engine.sync.apply_local_text_splice(
+        "card:el1",
+        &canvas_sync::Utf16Splice {
+            utf16_start: 0,
+            utf16_delete_len: 0,
+            insert_text: "[Paper](https://arxiv.org/abs/1234.5678)".to_owned(),
+        },
+    );
+    assert_eq!(
+        engine.hit_test_link_at(Vec2::new(110.0, 80.0)).as_deref(),
+        Some("https://arxiv.org/abs/1234.5678"),
+        "clicking vertical center of middle-aligned ellipse should hit the link"
+    );
+    assert_eq!(
+        engine.hit_test_link_at(Vec2::new(110.0, 22.0)),
+        None,
+        "top padding area should no longer hit the centered link"
+    );
+}

@@ -6,6 +6,8 @@ import UIKit
 final class CanvasCardTextView: UITextView {
   var onFinishEditing: (() -> Void)?
   var shouldAutoFocus = false
+  var verticalAlign: String = "top"
+  var baseInsets: UIEdgeInsets = .zero
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -20,8 +22,25 @@ final class CanvasCardTextView: UITextView {
     }
   }
 
+  func applyVerticalAlignmentInsets() {
+    guard verticalAlign == "middle" || verticalAlign == "bottom", bounds.height > 1 else {
+      if textContainerInset != baseInsets { textContainerInset = baseInsets }
+      return
+    }
+    let availW = max(16, bounds.width - baseInsets.left - baseInsets.right)
+    let measured = sizeThatFits(CGSize(width: availW, height: .greatestFiniteMagnitude))
+    let textH = max(0, measured.height - textContainerInset.top - textContainerInset.bottom)
+    let top: CGFloat =
+      verticalAlign == "middle"
+      ? max(0, (bounds.height - textH) * 0.5)
+      : max(0, bounds.height - textH - baseInsets.bottom)
+    let next = UIEdgeInsets(top: top, left: baseInsets.left, bottom: 0, right: baseInsets.right)
+    if textContainerInset != next { textContainerInset = next }
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
+    applyVerticalAlignmentInsets()
     if !isScrollEnabled && contentOffset != .zero {
       contentOffset = .zero
     }
@@ -104,7 +123,9 @@ struct NativeCardTextView: UIViewRepresentable {
       tv.contentOffset = .zero
     }
     tv.clipsToBounds = isFixed
-    tv.textContainerInset = insets
+    tv.verticalAlign = style.chrome == "loose" ? "top" : style.vertical_align
+    tv.baseInsets = insets
+    tv.applyVerticalAlignmentInsets()
   }
 
   private func setContent(

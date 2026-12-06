@@ -74,9 +74,12 @@ void describe("convertFigJamDump", () => {
     assert.equal(hiddenSec.kind.is_hidden, true);
 
     const trap = findNode(res.nodes, "fj_1_3");
-    assert.equal((trap.kind.style as Record<string, unknown>).shape, "rect");
+    const trapStyle = trap.kind.style as Record<string, unknown>;
+    assert.equal(trapStyle.shape, "rect");
+    assert.equal(trapStyle.align, "center");
+    assert.equal(trapStyle.vertical_align, "middle");
     assert.equal((trap.kind.fill as Record<string, number>).a, 0);
-    assert.ok((trap.kind.style as Record<string, unknown>).stroke);
+    assert.ok(trapStyle.stroke);
 
     const md = res.cardTexts.find((c) => c.nodeId === "fj_1_4")?.text;
     assert.equal(md, "# Big Title\nBody with ~~strike~~ and [paper](https://arxiv.org/abs/1234.5678)");

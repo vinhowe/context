@@ -9,7 +9,7 @@ import type { EditSessionView } from "./wasm/types.ts";
  */
 export function editorMountKey(session: EditSessionView): string {
   const s = session.style;
-  return `${session.node_id}:${Math.round(session.zoom * 100)}:${s.chrome}:${s.sizing}:${s.font}:${s.align}:${Math.round(s.base_font_size)}`;
+  return `${session.node_id}:${Math.round(session.zoom * 100)}:${s.chrome}:${s.sizing}:${s.font}:${s.align}:${s.vertical_align ?? "top"}:${s.shape ?? "rect"}:${Math.round(s.base_font_size)}`;
 }
 
 function editorDimDecls(isAutoWidth: boolean, isFixed: boolean, width: number, height: number): string {

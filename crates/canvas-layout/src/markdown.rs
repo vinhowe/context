@@ -1,7 +1,7 @@
 use crate::inline_decor::{InlineTextDecor, LayoutLink, extract_http_host};
 use crate::math::{MathGlyphItem, MathLayouter, MathPathItem, MathRectItem, MathStrokeSegment};
 use crate::math_segments::{SegmentKind, emit_math_layout, split_math_segments};
-use crate::metrics::{PROSE_LINE_HEIGHT_EM, card_padding, heading_scale};
+use crate::metrics::{PROSE_LINE_HEIGHT_EM, card_layout_dims, heading_scale};
 use crate::parley_shaper::{BlockShapeParams, InlinePiece, ParleyShaper, ShapedOutput};
 use crate::shaped_types::{FontBlobMap, ShapedGlyph};
 use crate::source_lines::{
@@ -78,6 +78,8 @@ pub struct LayoutPill {
 pub struct CardLayout {
     pub size_width: f64,
     pub size_height: f64,
+    #[serde(default)]
+    pub content_height: f64,
     pub runs: Vec<LayoutRun>,
     pub rules: Vec<LayoutRule>,
     pub pills: Vec<LayoutPill>,
@@ -231,18 +233,7 @@ fn layout_card_with_shaper(
     shaper: &mut ParleyShaper,
     math: &dyn MathLayouter,
 ) -> CardLayout {
-    let (pad_x, pad_y) = card_padding(style);
-    let safe_max_w = if max_width.is_finite() {
-        max_width
-    } else {
-        min_chrome_width(style.chrome)
-    };
-    let effective_max_w = safe_max_w.max(min_chrome_width(style.chrome));
-    let inner_w = if style.sizing == TextSizing::AutoWidth {
-        10_000.0
-    } else {
-        (effective_max_w - pad_x * 2.0).max(40.0)
-    };
+    let (effective_max_w, inner_w, pad_x, pad_y) = card_layout_dims(style, max_width);
     let mut ctx = LayoutBuilder::new(markdown, (inner_w, pad_x, pad_y), *style, shaper, math);
     let parser = Parser::new_ext(
         markdown,
@@ -851,9 +842,11 @@ impl<'a> LayoutBuilder<'a> {
             TextSizing::AutoHeight => max_width.max(content_width),
             TextSizing::Fixed => max_width.max(min_w),
         };
+        let content_height = (max_y - self.pad_y).max(0.0);
         CardLayout {
             size_width,
             size_height: (max_y + self.pad_y).max(min_h),
+            content_height,
             runs: self.runs,
             rules: self.rules,
             pills: self.pills,

@@ -97,6 +97,16 @@ pub enum TextAlign {
     Right,
 }
 
+/// Vertical text alignment inside framed cards and shapes (`Top` for notes, `Middle` for shapes).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextVerticalAlign {
+    #[default]
+    Top,
+    Middle,
+    Bottom,
+}
+
 /// Curated 5-voice typography set shared across Web (`@context/ui-theme`) and iPad.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -118,6 +128,8 @@ pub struct CardStyle {
     pub sizing: TextSizing,
     #[serde(default)]
     pub align: TextAlign,
+    #[serde(default)]
+    pub vertical_align: TextVerticalAlign,
     #[serde(default)]
     pub font: TextFont,
     #[serde(default = "default_font_size")]
@@ -144,6 +156,7 @@ impl Default for CardStyle {
             chrome: CardChrome::Card,
             sizing: TextSizing::AutoHeight,
             align: TextAlign::Left,
+            vertical_align: TextVerticalAlign::Top,
             font: TextFont::Serif,
             base_font_size: default_font_size(),
             text_color: None,
@@ -161,6 +174,7 @@ impl CardStyle {
             chrome: CardChrome::Card,
             sizing: TextSizing::AutoHeight,
             align: TextAlign::Left,
+            vertical_align: TextVerticalAlign::Top,
             font: TextFont::Serif,
             base_font_size: DEFAULT_NEW_TEXT_FONT_SIZE,
             text_color: None,
@@ -176,6 +190,7 @@ impl CardStyle {
             chrome: CardChrome::Loose,
             sizing,
             align: TextAlign::Left,
+            vertical_align: TextVerticalAlign::Top,
             font: TextFont::Sans,
             base_font_size: DEFAULT_NEW_TEXT_FONT_SIZE,
             text_color: None,

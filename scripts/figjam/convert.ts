@@ -111,22 +111,28 @@ function recordLinkHosts(n: FigJamNode, linkHosts: Set<string>): void {
   }
 }
 
+function resolveLooseTextColor(n: FigJamNode): OklchColor | undefined {
+  const solid = firstVisibleSolid(n.fills);
+  const color = solid ? srgbToOklch(solid.color, 1) : null;
+  return color && !isNeutralDark(color) ? color : undefined;
+}
+
 function buildCardStyle(n: FigJamNode, baseFontSize: number): Record<string, unknown> {
   const isLoose = n.type === "TEXT";
+  const isShape = n.type === "SHAPE_WITH_TEXT";
   const stroke = resolveCardStroke(n, isLoose);
-  const textSolid = isLoose ? firstVisibleSolid(n.fills) : null;
-  const textColor = textSolid ? srgbToOklch(textSolid.color, 1) : null;
-  const style: Record<string, unknown> = {
+  const textColor = isLoose ? resolveLooseTextColor(n) : undefined;
+  return {
     chrome: isLoose ? "loose" : "card",
     sizing: isLoose ? "auto_height" : "fixed",
-    align: toAlign(n.textAlignHorizontal),
+    align: toAlign(n.textAlignHorizontal ?? (isShape ? "CENTER" : undefined)),
+    vertical_align: isShape ? "middle" : "top",
     font: "sans",
     base_font_size: baseFontSize,
-    shape: n.type === "SHAPE_WITH_TEXT" ? toCardShape(n.shapeType) : "rect",
+    shape: isShape ? toCardShape(n.shapeType) : "rect",
+    ...(textColor ? { text_color: textColor } : {}),
+    ...(stroke ? { stroke } : {}),
   };
-  if (textColor && !isNeutralDark(textColor)) style.text_color = textColor;
-  if (stroke) style.stroke = stroke;
-  return style;
 }
 
 function convertCardLike(n: FigJamNode, parent: string | null, ctx: ConvertContext): void {

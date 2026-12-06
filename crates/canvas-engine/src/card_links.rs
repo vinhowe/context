@@ -95,7 +95,12 @@ impl CanvasEngine {
                     {
                         continue;
                     }
-                    return hit_layout_link(&layout.links, local);
+                    let dy = canvas_layout::card_vertical_offset(
+                        style,
+                        eff.height,
+                        layout.content_height,
+                    );
+                    return hit_layout_link(&layout.links, Vec2::new(local.x, local.y - dy));
                 }
                 NodeKind::LinkUnfurl { url, .. } => {
                     let bounds = scene.node_bounds_raw(node);

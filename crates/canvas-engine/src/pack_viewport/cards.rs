@@ -74,12 +74,15 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             }
         }
         let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
-        self.pack_card_decorations(eff, rot, layout, text_oklch);
-        self.pack_card_glyphs(eff, rot, text_oklch, layout);
+        let dy = canvas_layout::card_vertical_offset(&style, eff.height, layout.content_height);
+        self.pack_card_decorations((eff, rot, dy), layout, text_oklch);
+        self.pack_card_glyphs((eff, rot, dy), text_oklch, layout);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU deco f32")]
-    fn pack_card_decorations(&mut self, eff: Rect, rot: f64, layout: &CardLayout, fg: Oklch) {
+    fn pack_card_decorations(&mut self, pose: (Rect, f64, f64), layout: &CardLayout, fg: Oklch) {
+        let (eff, rot, dy) = pose;
+        let shift = |r: Rect| Rect::new(r.x, r.y + dy, r.width, r.height);
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let fg_lin = safe_linear_srgb(fg);
         let muted = muted_oklch(self.env.is_dark);
@@ -90,50 +93,63 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let bw = (1.0 / zoom) as f32;
 
         for pill in &layout.pills {
+            let rect = shift(pill.rect);
             if pill.is_error {
-                self.emit_card_sub_rect((eff, rot), pill.rect, (err_fill, 4.0, 0.0, 0.0));
-                self.emit_card_sub_rect((eff, rot), pill.rect, (err_border, 4.0, bw, 1.0));
+                self.emit_card_sub_rect((eff, rot), rect, (err_fill, 4.0, 0.0, 0.0));
+                self.emit_card_sub_rect((eff, rot), rect, (err_border, 4.0, bw, 1.0));
             } else {
-                self.emit_card_sub_rect((eff, rot), pill.rect, (muted_pill, 4.0, 0.0, 0.0));
+                self.emit_card_sub_rect((eff, rot), rect, (muted_pill, 4.0, 0.0, 0.0));
             }
         }
         for mr in &layout.math_rects {
             let color = mr.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
-            let local = Rect::new(mr.x, mr.y, mr.width, mr.height);
+            let local = Rect::new(mr.x, mr.y + dy, mr.width, mr.height);
             self.emit_card_sub_rect((eff, rot), local, (color, 0.0, 0.0, 0.0));
         }
         let rule_col = safe_linear_srgb(Oklch::new(fg.l, 0.0, 0.0, 0.80));
         let min_rule_h = 1.0 / zoom;
         for rule in &layout.rules {
-            let local = Rect::new(rule.x, rule.y, rule.width, rule.thickness.max(min_rule_h));
+            let local = Rect::new(
+                rule.x,
+                rule.y + dy,
+                rule.width,
+                rule.thickness.max(min_rule_h),
+            );
             self.emit_card_sub_rect((eff, rot), local, (rule_col, 0.0, 0.0, 0.0));
         }
         if !layout.links.is_empty() {
             let link_fallback = safe_linear_srgb(Oklch::new(fg.l, 0.0, 0.0, 0.20));
             for link in &layout.links {
-                if let (Some(icon_rect), Some(host)) = (link.icon_rect, link.host.as_deref())
-                    && !try_pack_inline_favicon((eff, rot), icon_rect, host, self.env, self.bufs)
-                {
-                    let r = (icon_rect.width * 0.28) as f32;
-                    self.emit_card_sub_rect((eff, rot), icon_rect, (link_fallback, r, 0.0, 0.0));
+                if let (Some(icon_rect), Some(host)) = (link.icon_rect, link.host.as_deref()) {
+                    let shifted = shift(icon_rect);
+                    if !try_pack_inline_favicon((eff, rot), shifted, host, self.env, self.bufs) {
+                        let r = (shifted.width * 0.28) as f32;
+                        self.emit_card_sub_rect((eff, rot), shifted, (link_fallback, r, 0.0, 0.0));
+                    }
                 }
             }
         }
-        self.pack_math_strokes(eff, rot, layout, fg_lin);
+        self.pack_math_strokes(pose, layout, fg_lin);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU stroke f32")]
-    fn pack_math_strokes(&mut self, eff: Rect, rot: f64, layout: &CardLayout, fg_lin: LinearRgb) {
+    fn pack_math_strokes(
+        &mut self,
+        pose: (Rect, f64, f64),
+        layout: &CardLayout,
+        fg_lin: LinearRgb,
+    ) {
         if layout.math_strokes.is_empty() {
             return;
         }
+        let (eff, rot, dy) = pose;
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let start_seg = self.bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
         let min_r = (0.5 / zoom) as f32;
         for st in &layout.math_strokes {
             let color = st.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
-            let p0 = node_local_to_world(Vec2::new(st.x0, st.y0), eff, rot);
-            let p1 = node_local_to_world(Vec2::new(st.x1, st.y1), eff, rot);
+            let p0 = node_local_to_world(Vec2::new(st.x0, st.y0 + dy), eff, rot);
+            let p1 = node_local_to_world(Vec2::new(st.x1, st.y1 + dy), eff, rot);
             emit_capsule(
                 (p0, p1),
                 color,
@@ -154,7 +170,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
-    fn pack_card_glyphs(&mut self, eff: Rect, rot: f64, text_oklch: Oklch, layout: &CardLayout) {
+    fn pack_card_glyphs(&mut self, pose: (Rect, f64, f64), text_oklch: Oklch, layout: &CardLayout) {
+        let (eff, rot, dy) = pose;
         let text_lin = safe_linear_srgb(text_oklch);
         let fg_lin = text_lin;
         let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
@@ -192,12 +209,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 RunKind::Link => link_lin,
                 _ => text_lin,
             };
-            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (sg.x, sg.y));
+            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (sg.x, sg.y + dy));
             self.push_slug_glyph_instance((p_world, sg.font_size, (c_rot, s_rot)), color, cached);
         }
 
-        self.pack_card_math_glyphs((eff, rot), layout, (c_rot, s_rot), fg_lin);
-        self.pack_card_math_paths((eff, rot), layout, (c_rot, s_rot), fg_lin);
+        self.pack_card_math_glyphs(pose, layout, (c_rot, s_rot), fg_lin);
+        self.pack_card_math_paths(pose, layout, (c_rot, s_rot), fg_lin);
         let added = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE - start_idx;
         push_draw_op_span(&mut self.bufs.draw_ops, DRAW_OP_GLYPH, start_idx, added);
     }
@@ -232,12 +249,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     fn pack_card_math_glyphs(
         &mut self,
-        pose: (Rect, f64),
+        pose: (Rect, f64, f64),
         layout: &CardLayout,
         trig: (f32, f32),
         fg_lin: LinearRgb,
     ) {
-        let (eff, rot) = pose;
+        let (eff, rot, dy) = pose;
         let is_axis_aligned = rot.abs() < 1e-6;
         for mg in &layout.math_glyphs {
             let Some(cached) = self.resolve_math_glyph(&mg.font_name, mg.mapped_char) else {
@@ -247,19 +264,19 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 continue;
             }
             let color = mg.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
-            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mg.x, mg.y));
+            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mg.x, mg.y + dy));
             self.push_slug_glyph_instance((p_world, mg.font_size, trig), color, cached);
         }
     }
 
     fn pack_card_math_paths(
         &mut self,
-        pose: (Rect, f64),
+        pose: (Rect, f64, f64),
         layout: &CardLayout,
         trig: (f32, f32),
         fg_lin: LinearRgb,
     ) {
-        let (eff, rot) = pose;
+        let (eff, rot, dy) = pose;
         let is_axis_aligned = rot.abs() < 1e-6;
         for mp in &layout.math_paths {
             let Some(cached) =
@@ -272,7 +289,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 continue;
             }
             let color = mp.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
-            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mp.x, mp.y));
+            let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mp.x, mp.y + dy));
             self.push_slug_glyph_instance((p_world, mp.scale_px, trig), color, cached);
         }
     }

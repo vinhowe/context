@@ -301,6 +301,9 @@ pub fn set_selection_card_shape(engine: &mut CanvasEngine, shape: CardShape) {
     mutate_selected_card_style(engine, |style| {
         if style.chrome == CardChrome::Card {
             style.shape = shape;
+            if matches!(shape, CardShape::Ellipse | CardShape::Diamond) {
+                style.vertical_align = canvas_schema::TextVerticalAlign::Middle;
+            }
         }
     });
 }

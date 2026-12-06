@@ -112,7 +112,8 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
     };
     let layout = engine.layout_card(&text, eff_bounds.width, &style);
     let local = world_to_node_local(world, eff_bounds, rot);
-    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
+    let dy = canvas_layout::card_vertical_offset(&style, eff_bounds.height, layout.content_height);
+    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y - dy);
     engine.selection.clear();
     engine.selection.insert(target.id.clone());
     engine.tool = ToolState::EditingText {

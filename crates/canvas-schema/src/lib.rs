@@ -33,5 +33,5 @@ pub use sync::{
 };
 pub use text_style::{
     CardChrome, CardShape, CardStroke, CardStyle, DEFAULT_NEW_TEXT_FONT_SIZE, TextAlign, TextFont,
-    TextSizing,
+    TextSizing, TextVerticalAlign,
 };
