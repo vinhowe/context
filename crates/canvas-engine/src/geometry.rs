@@ -284,6 +284,28 @@ pub fn section_has_children(doc: &BoardDoc, section_id: &NodeId) -> bool {
         .any(|n| n.parent.as_ref() == Some(section_id))
 }
 
+/// Fast O(1) axis-aligned rejection for card hit-testing before reading CRDT text or layout cache.
+#[must_use]
+pub(crate) fn card_may_contain_world(node: &Node, world: Vec2, pad: f64) -> bool {
+    let NodeKind::Card { style, .. } = &node.kind else {
+        return true;
+    };
+    if effective_node_rotation(node).abs() >= 1e-6 {
+        return true;
+    }
+    let b = node.bounds;
+    if world.x < b.x - pad || world.y < b.y - pad {
+        return false;
+    }
+    match style.sizing {
+        canvas_schema::TextSizing::Fixed => {
+            world.x <= b.x + b.width + pad && world.y <= b.y + b.height + pad
+        }
+        canvas_schema::TextSizing::AutoHeight => world.x <= b.x + b.width + pad,
+        canvas_schema::TextSizing::AutoWidth => true,
+    }
+}
+
 /// True if `world` lies within `band` of the 4 border edges of `bounds`.
 #[must_use]
 pub fn point_near_rect_border(bounds: Rect, world: Vec2, band: f64) -> bool {

@@ -2,11 +2,12 @@
 
 use crate::connector::{connector_near_point, route_connector_in_scene};
 use crate::geometry::{
-    LayoutHook, effective_node_rotation, node_local_to_world, point_near_rect_border, rect_center,
-    rotated_rect_aabb, section_has_children, section_header_rect, selectable_unit_for,
-    world_to_node_local,
+    LayoutHook, card_may_contain_world, effective_node_rotation, node_local_to_world,
+    point_near_rect_border, rect_center, rotated_rect_aabb, section_has_children,
+    section_header_rect, selectable_unit_for, world_to_node_local,
 };
 use crate::scene::EffectiveScene;
+use crate::selection_style::section_nested::SectionHierarchyCache;
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{InkStroke, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
@@ -31,8 +32,8 @@ fn hit_unlocked_content(
         .find(|n| {
             !n.is_locked()
                 && !matches!(n.kind, NodeKind::Group | NodeKind::Section { .. })
-                && !crate::selection_style::section_nested::is_node_masked(doc, n)
                 && node_contains_world(doc, n, text_and_layout, world, tol)
+                && !crate::selection_style::section_nested::is_node_masked(doc, n)
         })
         .map(|n| n.id.clone())
 }
@@ -50,8 +51,8 @@ fn hit_locked_media(
         .find(|n| {
             n.is_locked()
                 && matches!(n.kind, NodeKind::Media { .. })
-                && !crate::selection_style::section_nested::is_node_masked(doc, n)
                 && node_contains_world(doc, n, text_and_layout, world, tol)
+                && !crate::selection_style::section_nested::is_node_masked(doc, n)
         })
         .map(|n| n.id.clone())
 }
@@ -73,6 +74,7 @@ struct HitTestOpts<'a> {
     section_rule: SectionHitRule,
     include_locked_media: bool,
     resolve_group: GroupResolution<'a>,
+    hierarchy: Option<&'a SectionHierarchyCache>,
 }
 
 fn hit_test_in_candidates(
@@ -123,7 +125,12 @@ fn hit_test_in_candidates(
                 if point_near_rect_border(node.bounds, world, border_band) {
                     return Some(wrap(node.id.clone()));
                 }
-                if !section_has_children(doc, &node.id) && node.bounds.contains_point(world) {
+                if node.bounds.contains_point(world)
+                    && !opts.hierarchy.map_or_else(
+                        || section_has_children(doc, &node.id),
+                        |h| h.has_children(&node.id),
+                    )
+                {
                     if opts.include_locked_media
                         && let Some(id) = hit_locked_media(doc, text_and_layout, nodes, world, tol)
                     {
@@ -158,6 +165,7 @@ pub(crate) fn hit_test_candidates_with_layout(
     candidates: &[&Node],
     text_and_layout: (&impl TextCrdt, Option<LayoutHook<'_>>),
     view: (Vec2, f64, Option<&NodeId>, bool),
+    hierarchy: Option<&SectionHierarchyCache>,
 ) -> Option<NodeId> {
     let (world, zoom, entered_group, deep) = view;
     let resolve_group = if deep {
@@ -165,17 +173,13 @@ pub(crate) fn hit_test_candidates_with_layout(
     } else {
         GroupResolution::Selectable(entered_group)
     };
-    hit_test_in_candidates(
-        doc,
-        candidates,
-        text_and_layout,
-        (world, zoom),
-        HitTestOpts {
-            section_rule: SectionHitRule::BorderOrEmpty,
-            include_locked_media: false,
-            resolve_group,
-        },
-    )
+    let opts = HitTestOpts {
+        section_rule: SectionHitRule::BorderOrEmpty,
+        include_locked_media: false,
+        resolve_group,
+        hierarchy,
+    };
+    hit_test_in_candidates(doc, candidates, text_and_layout, (world, zoom), opts)
 }
 
 /// Hit-test the top-most directly selectable target under `world` bypassing all `NodeKind::Group` wrappers.
@@ -187,17 +191,13 @@ pub(crate) fn hit_test_deep_node_with_layout(
     zoom: f64,
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    hit_test_with_opts(
-        doc,
-        (text, layout),
-        world,
-        zoom,
-        HitTestOpts {
-            section_rule: SectionHitRule::BorderOrEmpty,
-            include_locked_media: false,
-            resolve_group: GroupResolution::Deep,
-        },
-    )
+    let opts = HitTestOpts {
+        section_rule: SectionHitRule::BorderOrEmpty,
+        include_locked_media: false,
+        resolve_group: GroupResolution::Deep,
+        hierarchy: None,
+    };
+    hit_test_with_opts(doc, (text, layout), world, zoom, opts)
 }
 
 /// Hit-test top-most selectable node under `world` (resolved to outer `Group` unless drilled in).
@@ -209,18 +209,13 @@ pub(crate) fn hit_test_node_with_layout(
     view: (f64, Option<&NodeId>),
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    let (zoom, entered_group) = view;
-    hit_test_with_opts(
-        doc,
-        (text, layout),
-        world,
-        zoom,
-        HitTestOpts {
-            section_rule: SectionHitRule::BorderOrEmpty,
-            include_locked_media: false,
-            resolve_group: GroupResolution::Selectable(entered_group),
-        },
-    )
+    let opts = HitTestOpts {
+        section_rule: SectionHitRule::BorderOrEmpty,
+        include_locked_media: false,
+        resolve_group: GroupResolution::Selectable(view.1),
+        hierarchy: None,
+    };
+    hit_test_with_opts(doc, (text, layout), world, view.0, opts)
 }
 
 /// Hit-test the exact leaf node under `world` ignoring group aggregation (used for double-click drill-in / card edit).
@@ -232,17 +227,13 @@ pub(crate) fn hit_test_leaf_node_with_layout(
     zoom: f64,
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    hit_test_with_opts(
-        doc,
-        (text, layout),
-        world,
-        zoom,
-        HitTestOpts {
-            section_rule: SectionHitRule::AnyInterior,
-            include_locked_media: false,
-            resolve_group: GroupResolution::Deep,
-        },
-    )
+    let opts = HitTestOpts {
+        section_rule: SectionHitRule::AnyInterior,
+        include_locked_media: false,
+        resolve_group: GroupResolution::Deep,
+        hierarchy: None,
+    };
+    hit_test_with_opts(doc, (text, layout), world, zoom, opts)
 }
 
 /// Single-precedence hit-test for context menus.
@@ -254,18 +245,13 @@ pub(crate) fn hit_test_context_menu_node_with_layout(
     view: (f64, Option<&NodeId>),
     layout: Option<LayoutHook<'_>>,
 ) -> Option<NodeId> {
-    let (zoom, entered_group) = view;
-    hit_test_with_opts(
-        doc,
-        (text, layout),
-        world,
-        zoom,
-        HitTestOpts {
-            section_rule: SectionHitRule::BorderOrEmpty,
-            include_locked_media: true,
-            resolve_group: GroupResolution::Selectable(entered_group),
-        },
-    )
+    let opts = HitTestOpts {
+        section_rule: SectionHitRule::BorderOrEmpty,
+        include_locked_media: true,
+        resolve_group: GroupResolution::Selectable(view.1),
+        hierarchy: None,
+    };
+    hit_test_with_opts(doc, (text, layout), world, view.0, opts)
 }
 
 /// Find deepest visible `NodeKind::Section` containing `world` (excluding any IDs in `exclude`).
@@ -295,9 +281,12 @@ fn node_contains_world(
         | NodeKind::Media { .. }
         | NodeKind::Widget { .. }
         | NodeKind::LinkUnfurl { .. } => {
+            let pad = tol.min(6.0);
+            if !card_may_contain_world(node, world, pad) {
+                return false;
+            }
             let bounds = scene.effective_node_bounds(text, node);
             let local = world_to_node_local(world, bounds, effective_node_rotation(node));
-            let pad = tol.min(6.0);
             crate::node_local_contains(&node.kind, bounds, local, pad)
         }
     }

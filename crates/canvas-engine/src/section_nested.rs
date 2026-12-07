@@ -2,15 +2,116 @@
 
 use crate::CanvasEngine;
 use crate::geometry::section_header_rect;
+use crate::pack_viewport::cache::FastSet;
 use crate::selection_style::{
     PropertyFold, PropertyState, fold_selected_nodes, is_selection_style_active,
     mutate_selected_nodes, oklch_eq, sanitize_oklch,
 };
 use canvas_math::{Oklch, Vec2};
-use canvas_schema::{Command, Node, NodeId, NodeKind};
+use canvas_schema::{BoardId, Command, Node, NodeId, NodeKind};
 use canvas_sync::BoardDoc;
 use serde::Serialize;
 use std::collections::BTreeSet;
+
+/// Doc-revision-cached parent-children & hidden-section mask sets for O(1) render & hover queries.
+#[derive(Debug, Default)]
+pub(crate) struct SectionHierarchyCache {
+    synced_board: Option<BoardId>,
+    synced_rev: u64,
+    synced_len: usize,
+    has_hidden_sections: bool,
+    parents_with_children: FastSet<NodeId>,
+    masked_ids: FastSet<NodeId>,
+}
+
+impl SectionHierarchyCache {
+    pub(crate) fn sync(&mut self, doc: &BoardDoc) {
+        if self.synced_board.as_ref() == Some(&doc.id)
+            && self.synced_rev == doc.revision
+            && self.synced_len == doc.nodes.len()
+        {
+            return;
+        }
+        if self.synced_board.as_ref() == Some(&doc.id)
+            && let Some(deltas) = doc.deltas_since(self.synced_rev)
+            && !deltas.is_empty()
+            && self.try_apply_unparented_deltas(doc, deltas)
+        {
+            self.synced_rev = doc.revision;
+            self.synced_len = doc.nodes.len();
+            return;
+        }
+        self.rebuild(doc);
+    }
+
+    fn try_apply_unparented_deltas(
+        &self,
+        doc: &BoardDoc,
+        deltas: &[canvas_sync::BoardDelta],
+    ) -> bool {
+        for d in deltas {
+            if !d.removed.is_empty() {
+                return false;
+            }
+            for id in &d.upserted {
+                let Some(n) = doc.nodes.get(id) else {
+                    return false;
+                };
+                if n.parent.is_some()
+                    || matches!(
+                        n.kind,
+                        NodeKind::Section { .. } | NodeKind::Connector { .. }
+                    )
+                    || self.parents_with_children.contains(id)
+                    || self.masked_ids.contains(id)
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn rebuild(&mut self, doc: &BoardDoc) {
+        self.parents_with_children.clear();
+        self.masked_ids.clear();
+        self.has_hidden_sections = false;
+        for node in doc.nodes.values() {
+            if let Some(pid) = &node.parent {
+                self.parents_with_children.insert(pid.clone());
+            }
+            if matches!(
+                node.kind,
+                NodeKind::Section {
+                    is_hidden: true,
+                    ..
+                }
+            ) {
+                self.has_hidden_sections = true;
+            }
+        }
+        if self.has_hidden_sections {
+            for node in doc.nodes.values() {
+                if is_node_masked(doc, node) {
+                    self.masked_ids.insert(node.id.clone());
+                }
+            }
+        }
+        self.synced_board = Some(doc.id.clone());
+        self.synced_rev = doc.revision;
+        self.synced_len = doc.nodes.len();
+    }
+
+    #[must_use]
+    pub(crate) fn is_masked(&self, id: &NodeId) -> bool {
+        self.has_hidden_sections && self.masked_ids.contains(id)
+    }
+
+    #[must_use]
+    pub(crate) fn has_children(&self, id: &NodeId) -> bool {
+        self.parents_with_children.contains(id)
+    }
+}
 
 /// Aggregated section style projected when the selection includes one or more `Section` nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

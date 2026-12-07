@@ -183,7 +183,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             self.pack_section_surface(sec);
         }
         self.pack_section_headers_batched(&sections);
-        self.pack_content_nodes_batched(visible);
+        self.pack_content_nodes_batched(visible, false);
     }
 
     fn pack_dynamic(
@@ -200,7 +200,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 self.pack_section_surface(sec);
             }
             self.pack_section_headers_batched(&sections);
-            self.pack_content_nodes_batched(excluded_visible);
+            self.pack_content_nodes_batched(excluded_visible, true);
         }
         self.pack_ephemeral_and_wet();
         self.pack_widget_headers_and_paused_frames(widget_visible);

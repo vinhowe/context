@@ -194,12 +194,21 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     /// Pack visible content nodes in exact z-order while coalescing contiguous runs of
     /// non-overlapping Cards and non-overlapping Connectors into batched `DrawOp` layers.
-    pub(super) fn pack_content_nodes_batched(&mut self, visible: &[VisibleNode<'_>]) {
+    pub(super) fn pack_content_nodes_batched(
+        &mut self,
+        visible: &[VisibleNode<'_>],
+        check_masked: bool,
+    ) {
         let mut card_run: Vec<BatchedCard<'_>> = Vec::new();
         let mut conn_run: Vec<BatchedConnector<'_>> = Vec::new();
 
         for vn in visible {
-            if crate::selection_style::section_nested::is_node_masked(self.env.scene.doc, vn.node) {
+            if check_masked
+                && crate::selection_style::section_nested::is_node_masked(
+                    self.env.scene.doc,
+                    vn.node,
+                )
+            {
                 continue;
             }
             match &vn.node.kind {

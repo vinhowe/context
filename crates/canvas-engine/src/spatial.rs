@@ -2,6 +2,7 @@
 
 use crate::geometry::{SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, rotated_rect_aabb};
 use crate::pack_viewport::cache::FastMap;
+use crate::selection_style::section_nested::SectionHierarchyCache;
 use canvas_math::Rect;
 use canvas_schema::{BoardId, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDelta, BoardDoc};
@@ -25,16 +26,12 @@ struct IndexedNode {
 
 impl IndexedNode {
     fn from_node(node: &Node, in_always_check: bool, static_aabb: Rect) -> Self {
-        let mut flags = FLAG_ALIVE;
-        if matches!(node.kind, NodeKind::Section { .. }) {
-            flags |= FLAG_SECTION;
-        }
-        if matches!(node.kind, NodeKind::Widget { .. }) {
-            flags |= FLAG_WIDGET;
-        }
-        if in_always_check {
-            flags |= FLAG_ALWAYS_CHECK;
-        }
+        let is_sec = u8::from(matches!(node.kind, NodeKind::Section { .. }));
+        let is_wid = u8::from(matches!(node.kind, NodeKind::Widget { .. }));
+        let flags = FLAG_ALIVE
+            | (is_sec * FLAG_SECTION)
+            | (is_wid * FLAG_WIDGET)
+            | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -73,16 +70,14 @@ pub(crate) struct SpatialIndex {
     media_ranks: Vec<u32>,
     seen_gen: Vec<u32>,
     query_gen: u32,
+    pub(crate) hierarchy: SectionHierarchyCache,
 }
 
 impl SpatialIndex {
     /// Return whether `doc` contains any widgets (`O(1)` when synced, falling back to scan once).
     #[must_use]
     pub(crate) fn has_widgets(&self, doc: &BoardDoc) -> bool {
-        if self.synced_board.as_ref() == Some(&doc.id)
-            && self.synced_rev == doc.revision
-            && self.synced_len == doc.nodes.len()
-        {
+        if self.is_synced(doc) {
             return self.widget_count > 0;
         }
         doc.nodes
@@ -90,14 +85,18 @@ impl SpatialIndex {
             .any(|n| matches!(n.kind, NodeKind::Widget { .. }))
     }
 
-    /// Ensure the index matches `doc`, applying incremental deltas when possible.
-    pub(crate) fn sync(&mut self, doc: &BoardDoc) {
-        if self.synced_board.as_ref() == Some(&doc.id)
+    fn is_synced(&self, doc: &BoardDoc) -> bool {
+        self.synced_board.as_ref() == Some(&doc.id)
             && self.synced_rev == doc.revision
             && self.synced_len == doc.nodes.len()
-        {
+    }
+
+    /// Ensure the index matches `doc`, applying incremental deltas when possible.
+    pub(crate) fn sync(&mut self, doc: &BoardDoc) {
+        if self.is_synced(doc) {
             return;
         }
+        self.hierarchy.sync(doc);
         if self.synced_board.as_ref() == Some(&doc.id)
             && let Some(deltas) = doc.deltas_since(self.synced_rev)
             && !deltas.is_empty()
@@ -230,11 +229,11 @@ impl SpatialIndex {
             self.always_check.push(rank);
         }
         if was_widget != is_widget {
-            if is_widget {
-                self.widget_count = self.widget_count.saturating_add(1);
+            self.widget_count = if is_widget {
+                self.widget_count.saturating_add(1)
             } else {
-                self.widget_count = self.widget_count.saturating_sub(1);
-            }
+                self.widget_count.saturating_sub(1)
+            };
         }
         if let Some(slot) = self.ordered.get_mut(rank as usize) {
             slot.static_aabb = aabb;

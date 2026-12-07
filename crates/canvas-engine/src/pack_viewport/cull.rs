@@ -23,6 +23,9 @@ pub(crate) fn collect_frame_nodes<'a, T: TextCrdt>(
         let Some(id) = spatial.node_id_at(rank) else {
             continue;
         };
+        if spatial.hierarchy.is_masked(id) {
+            continue;
+        }
         let Some(node) = doc.nodes.get(id) else {
             continue;
         };
@@ -79,7 +82,9 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
                     return None;
                 }
             } else if rot.abs() < 1e-6
-                && (raw.x > view.0.x + view.0.width || raw.y > view.0.y + view.0.height)
+                && (raw.x > view.0.x + view.0.width
+                    || raw.y > view.0.y + view.0.height
+                    || (style.sizing == TextSizing::AutoHeight && raw.x + raw.width < view.0.x))
             {
                 return None;
             }

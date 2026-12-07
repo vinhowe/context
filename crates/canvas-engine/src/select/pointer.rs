@@ -86,6 +86,7 @@ fn hit_test_indexed(engine: &mut CanvasEngine, world: Vec2, deep: bool) -> Optio
         &candidates,
         (&engine.sync.text, hook),
         (world, zoom, engine.entered_group.as_ref(), deep),
+        Some(&engine.scratch.spatial_index.hierarchy),
     )
 }
 
