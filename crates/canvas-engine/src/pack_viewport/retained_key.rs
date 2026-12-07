@@ -13,7 +13,7 @@ use std::collections::{BTreeSet, HashMap};
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct StaticSceneKey {
     pub(crate) board_id: String,
-    doc_rev: u64,
+    pub(crate) doc_rev: u64,
     doc_len: usize,
     text_rev: u64,
     font_gen: u64,
@@ -80,6 +80,14 @@ impl StaticSceneKey {
             excluded_len: excluded_ordered.len(),
         };
         (key, all_media_hash)
+    }
+
+    /// True when every non-document key field matches `other` (eligible for O(1) append-only commit).
+    pub(crate) fn matches_ignoring_doc(&self, other: &Self) -> bool {
+        let mut copy = self.clone();
+        copy.doc_rev = other.doc_rev;
+        copy.doc_len = other.doc_len;
+        copy == *other
     }
 }
 

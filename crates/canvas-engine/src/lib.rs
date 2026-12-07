@@ -41,7 +41,7 @@ mod pack_viewport;
 mod png_encode;
 mod presence;
 #[cfg(feature = "raster")]
-mod raster;
+pub mod raster;
 mod resolve;
 mod scene;
 mod select;

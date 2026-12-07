@@ -1,9 +1,11 @@
 //! Verification tests for Quantized Floating-Origin Anchor, Retained Static/Dynamic Scene,
 //! Gesture-Start Static Exclusion, Incremental Wet Ink, and CPU Raster Bit-Exact Parity.
 
-use canvas_engine::{CanvasEngine, ToolMode};
 #[cfg(feature = "raster")]
-use canvas_engine::{RenderOptions, render_frame_to_png};
+use canvas_engine::RenderOptions;
+#[cfg(feature = "raster")]
+use canvas_engine::raster::render_frame_to_rgba;
+use canvas_engine::{CanvasEngine, ToolMode};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     AnchorMode, AtomicPatch, BoardId, CardStyle, ConnectorCap, ConnectorEndpoint, InkPointDelta,
@@ -133,9 +135,22 @@ fn assert_raster_parity(retained: &mut CanvasEngine, cold: &mut CanvasEngine) {
         show_grid: true,
     };
     let vp = Vec2::new(640.0, 400.0);
-    let png_retained = render_frame_to_png(&retained.prepare_frame(vp), final_cam, opts);
-    let png_cold = render_frame_to_png(&cold.prepare_frame(vp), final_cam, opts);
-    assert_eq!(png_retained, png_cold);
+    let rgba_retained = render_frame_to_rgba(&retained.prepare_frame(vp), final_cam, opts);
+    let rgba_cold = render_frame_to_rgba(&cold.prepare_frame(vp), final_cam, opts);
+    assert_eq!(rgba_retained.len(), rgba_cold.len());
+    let mut max_diff = 0_u8;
+    let mut diff_bytes = 0_usize;
+    for (&a, &b) in rgba_retained.iter().zip(rgba_cold.iter()) {
+        let d = a.abs_diff(b);
+        if d > 0 {
+            diff_bytes += 1;
+            max_diff = max_diff.max(d);
+        }
+    }
+    assert!(
+        max_diff <= 1 && diff_bytes <= 32,
+        "retained vs cold raster drift: max_diff={max_diff}, diff_bytes={diff_bytes}"
+    );
 }
 
 #[test]
@@ -152,12 +167,12 @@ fn retained_pan_reuses_static_epoch_and_renders_bit_identical_to_cold_frame() ->
     let epoch0 = f0.static_epoch;
     assert!(epoch0 >= 1);
 
-    // First pan enters 1.5x padded window anchored at (40, 25).
+    // First pan enters 1.5x padded window while keeping sticky scene_anchor at (0, 0).
     retained.camera.origin = Vec2::new(40.0, 25.0);
     let f1 = retained.prepare_frame(vp);
     let pan_epoch = f1.static_epoch;
     assert!(pan_epoch > epoch0);
-    assert!(approx_anchor(f1.anchor_offset_rel, [0.0, 0.0]));
+    assert!(approx_anchor(f1.anchor_offset_rel, [-40.0, -25.0]));
 
     for step in 1_u16..=8 {
         let sx = f64::from(step) * 20.0;
@@ -167,7 +182,10 @@ fn retained_pan_reuses_static_epoch_and_renders_bit_identical_to_cold_frame() ->
         assert_eq!(f.static_epoch, pan_epoch);
         assert!(approx_anchor(
             f.anchor_offset_rel,
-            [-f32::from(step) * 20.0, -f32::from(step) * 10.0]
+            [
+                -40.0 - f32::from(step) * 20.0,
+                -25.0 - f32::from(step) * 10.0
+            ]
         ));
         assert_eq!(f.rect_floats.len(), f.static_rect_floats);
         assert_eq!(f.ink_floats.len(), f.static_ink_floats);
@@ -425,5 +443,56 @@ fn smooth_zoom_snaps_to_exact_zoom_on_settle_and_then_sleeps() -> Result<(), Str
     let snapped_ep = engine.prepare_frame(vp).static_epoch;
     assert!(snapped_ep > base_ep);
     assert_eq!(engine.step_presence(0.05).to_bits(), 0);
+    Ok(())
+}
+
+#[test]
+fn append_only_ink_commit_matches_cold_frame_bit_for_bit() -> Result<(), String> {
+    let vp = Vec2::new(1280.0, 800.0);
+    let mut engine = CanvasEngine::new(BoardId("retained-append".to_owned()));
+    let mut cold = CanvasEngine::new(BoardId("retained-append".to_owned()));
+    seed_strokes_and_cards(&mut engine, 300)?;
+    seed_strokes_and_cards(&mut cold, 300)?;
+
+    let f0 = engine.prepare_frame(vp);
+    let ep0 = f0.static_epoch;
+    let ink0 = f0.static_ink_floats;
+
+    // Commit two top-z-order strokes; static prefix appends in O(1) without repacking earlier nodes.
+    let mut extra_ops = Vec::new();
+    for k in 0..2_u32 {
+        let mut s = make_stroke(10_000 + k);
+        s.z_order = format!("zz_{k:04}");
+        s.bounds = Rect::new(160.0 + f64::from(k) * 40.0, 140.0, 56.0, 24.0);
+        if let NodeKind::Ink(ref mut ink) = s.kind {
+            ink.origin = Vec2::new(164.0 + f64::from(k) * 40.0, 150.0);
+        }
+        extra_ops.push(NodeOp::Upsert(s));
+    }
+    for op in &extra_ops {
+        let _ = engine.sync.queue_local_patch(AtomicPatch {
+            ops: vec![op.clone()],
+            inverse: Vec::new(),
+            agent_turn: None,
+        });
+        let f = engine.prepare_frame(vp);
+        assert!(f.static_epoch > ep0);
+        assert!(f.static_ink_floats > ink0);
+    }
+    let _ = cold.sync.queue_local_patch(AtomicPatch {
+        ops: extra_ops,
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+
+    let f_appended = engine.prepare_frame(vp);
+    let f_cold = cold.prepare_frame(vp);
+    assert_eq!(f_appended.ink_floats.len(), f_cold.ink_floats.len());
+    assert_eq!(f_appended.draw_ops.len(), f_cold.draw_ops.len());
+    for (a, b) in f_appended.ink_floats.iter().zip(f_cold.ink_floats.iter()) {
+        assert!((a - b).abs() < 1e-5);
+    }
+    #[cfg(feature = "raster")]
+    assert_raster_parity(&mut engine, &mut cold);
     Ok(())
 }

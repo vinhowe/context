@@ -111,6 +111,11 @@ impl SectionHierarchyCache {
     }
 
     #[must_use]
+    pub(crate) const fn has_hidden_sections(&self) -> bool {
+        self.has_hidden_sections
+    }
+
+    #[must_use]
     pub(crate) fn is_masked(&self, id: &NodeId) -> bool {
         self.has_hidden_sections && self.masked_ids.contains(id)
     }

@@ -422,6 +422,11 @@ impl SpatialIndex {
     }
 
     #[must_use]
+    pub(crate) fn rank_len(&self) -> usize {
+        self.ordered.len()
+    }
+
+    #[must_use]
     pub(crate) fn rank_of(&self, id: &NodeId) -> Option<u32> {
         self.rank_by_id.get(id).copied()
     }
