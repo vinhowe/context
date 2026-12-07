@@ -149,6 +149,18 @@ impl<'a> EffectiveScene<'a> {
     }
 
     #[must_use]
+    pub fn has_active_ink_overrides(&self) -> bool {
+        let local_erasing = matches!(
+            self.tool,
+            Some(ToolState::Erasing(e)) if !e.pending_removals.is_empty()
+        );
+        local_erasing
+            || self
+                .peers
+                .is_some_and(PeerTracker::has_active_poses_or_dimmed)
+    }
+
+    #[must_use]
     pub fn is_dimmed(&self, id: &NodeId) -> bool {
         let local_dimmed = matches!(
             self.tool,

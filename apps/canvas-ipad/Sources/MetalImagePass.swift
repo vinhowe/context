@@ -17,7 +17,7 @@ final class MetalImagePass {
   static let stateLoading: UInt32 = 1
   static let stateMissing: UInt32 = 2
   static let stateCorrupt: UInt32 = 3
-  private static let maxInFlightSlots = 3
+  private static let maxInFlightSlots = PrefixTailRingBuffer.slotCount
 
   private struct ImageEdrUniforms {
     var sourceHeadroom: Float
@@ -41,7 +41,7 @@ final class MetalImagePass {
   private var pdfSnapshotCache: MetalPdfSnapshotCache!
   private let liveWidgetTiles = MetalLiveWidgetTileStore()
   private let textureViews = MetalTextureViewBridge()
-  private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private var quadBuffers: [MTLBuffer?] = Array(repeating: nil, count: maxInFlightSlots)
   private var activeQuadSlot: Int = 0
   var resolvedTextures: [MTLTexture] = []
   var resolvedUvRects: [LiveWidgetUvRect?] = []
@@ -309,45 +309,14 @@ final class MetalImagePass {
 
   func prepareRawQuadsForTesting(quads: [Float], assets: [CanvasImageAssetDescriptor]) {
     quads.withUnsafeBufferPointer { ptr in
-      let view = CanvasFrameView(
-        origin_x: 0,
-        origin_y: 0,
-        zoom: 1,
-        rect_ptr: nil,
-        rect_float_len: 0,
-        ink_ptr: nil,
-        ink_float_len: 0,
-        draw_op_ptr: nil,
-        draw_op_float_len: 0,
-        node_count: 0,
-        tool_mode: 0,
-        eraser_mode: 0,
-        active_pen_width: 4,
-        active_eraser_radius: 16,
-        active_color_r: 0,
-        active_color_g: 0,
-        active_color_b: 0,
-        active_color_a: 1,
-        can_undo: false,
-        can_redo: false,
-        glyph_ptr: nil,
-        glyph_float_len: 0,
-        slug_curve_ptr: nil,
-        slug_curve_float_len: 0,
-        slug_band_ptr: nil,
-        slug_band_u32_len: 0,
-        slug_epoch: 0,
-        image_quad_ptr: ptr.baseAddress,
-        image_quad_float_len: quads.count,
-        image_assets_epoch: assets.isEmpty ? 0 : 1,
-        anchor_offset_rel_x: 0,
-        anchor_offset_rel_y: 0,
-        static_epoch: 0,
-        static_rect_float_len: 0,
-        static_ink_float_len: 0,
-        static_glyph_float_len: 0,
-        static_image_quad_float_len: 0
-      )
+      var view = CanvasFrameView()
+      view.zoom = 1
+      view.active_pen_width = 4
+      view.active_eraser_radius = 16
+      view.active_color_a = 1
+      view.image_quad_ptr = ptr.baseAddress
+      view.image_quad_float_len = quads.count
+      view.image_assets_epoch = assets.isEmpty ? 0 : 1
       prepareFrame(frame: view, assets: assets)
     }
   }
@@ -448,7 +417,7 @@ final class MetalImagePass {
     textureHeadrooms.removeAll()
     textureViews.removeAll()
     lastReportedStatuses.removeAll()
-    quadBuffers = [nil, nil, nil]
+    quadBuffers = Array(repeating: nil, count: Self.maxInFlightSlots)
   }
 
   private func reportStatus(sha256: String, pageIndex: UInt32?, status: String) {

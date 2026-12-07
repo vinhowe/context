@@ -8,7 +8,7 @@ import MetalKit
 final class MetalSlugPass {
   static let floatsPerGlyph = 16
   static let floatsPerCurve = 8
-  private static let maxInFlightSlots = 3
+  private static let maxInFlightSlots = PrefixTailRingBuffer.slotCount
   private static let minBufferBytes = 64
   private static let initialBufferBytes = 4096
 

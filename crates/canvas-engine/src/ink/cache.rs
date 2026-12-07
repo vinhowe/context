@@ -1,34 +1,59 @@
-//! Persistent world-space ink segment cache keyed by `(InkLodTier, NodeId)`.
+//! Dense rank-indexed GPU ink segment arena keyed by `(InkLodTier, SpatialIndex rank)`.
+//!
+//! Stores pre-packed 12-float (`[x0, y0, x1, y1, r, g, b, a, r0, r1, cx, cy]`) capsule records
+//! relative to `packed_anchor` in one contiguous `Vec<f32>` arena, invalidated strictly via
+//! `BoardDoc` deltas and `SpatialIndex::layout_epoch` — eliminating per-stroke `String` `HashMap`
+//! probes, fingerprinting, OKLCH conversions, and per-segment `f64 -> f32` casts on warm rebuilds.
 
-use super::{CachedInkSeg, InkLodTier, tessellate_world_segments};
-use crate::frame::safe_linear_srgb;
-use crate::pack_viewport::cache::{FastMap, FxHasher};
-use canvas_math::{LinearRgb, Oklch};
-use canvas_schema::{BoardId, InkStroke, NodeId};
+use super::InkLodTier;
+use super::tessellate::tessellate_packed_segments;
+use crate::frame::{DIMMED_ERASE_OPACITY, INK_FLOATS_PER_SEGMENT, safe_linear_srgb};
+use crate::pack_viewport::cache::FastMap;
+use crate::spatial::SpatialIndex;
+use canvas_math::{Camera, LinearRgb, Oklch, Vec2};
+use canvas_schema::{BoardId, InkStroke};
 use canvas_sync::BoardDoc;
-use core::hash::Hasher;
 
-const MAX_CACHED_INK_SEGMENTS: usize = 1_500_000;
+const MISS_LEN: u32 = u32::MAX;
+const MAX_CACHED_INK_FLOATS: usize = 1_500_000 * INK_FLOATS_PER_SEGMENT;
 
-#[derive(Debug, Clone)]
-struct CachedInkEntry {
-    fingerprint: u64,
-    segments: Vec<CachedInkSeg>,
+#[derive(Debug, Clone, Copy)]
+struct PackedSpan {
+    start: u32,
+    len: u32,
+    raw_alpha: f32,
+    base_width: f32,
 }
 
-/// Persistent world-space ink segment cache partitioned by `InkLodTier` so hits borrow `&NodeId`
-/// with zero `String` allocations and delta-sync in `O(|removed|)`.
+impl PackedSpan {
+    const MISS: Self = Self {
+        start: 0,
+        len: MISS_LEN,
+        raw_alpha: 1.0,
+        base_width: 0.0,
+    };
+
+    const fn is_hit(self) -> bool {
+        self.len != MISS_LEN
+    }
+}
+
+/// Dense rank-indexed pre-packed GPU ink arena partitioned by `InkLodTier`.
 #[derive(Debug, Default)]
 pub(crate) struct InkTessCache {
     synced_board: Option<BoardId>,
+    synced_layout_epoch: u64,
     synced_rev: u64,
-    total_segments: usize,
-    tiers: [FastMap<NodeId, CachedInkEntry>; 5],
+    synced_len: usize,
+    has_anchor: bool,
+    packed_anchor: Vec2,
+    arena: Vec<f32>,
+    tiers: [Vec<PackedSpan>; 5],
     color_cache: FastMap<[u32; 4], LinearRgb>,
 }
 
 impl InkTessCache {
-    /// Cached `Oklch -> LinearRgb` conversion avoiding 25k+ trig/cube calls across palette-shared strokes.
+    /// Cached `Oklch -> LinearRgb` conversion avoiding repeated trig/cube calls on palette colors.
     pub(crate) fn resolve_color(&mut self, color: Oklch) -> LinearRgb {
         let key = [
             color.l.to_bits(),
@@ -46,119 +71,237 @@ impl InkTessCache {
         self.color_cache.insert(key, lin);
         lin
     }
-    /// Drop entries for deleted strokes or board switches while keeping unchanged strokes hot.
-    pub(crate) fn sync_doc(&mut self, doc: &BoardDoc) {
-        if self.synced_board.as_ref() != Some(&doc.id) {
+
+    /// Synchronize the dense rank table with `doc` and `spatial` in `O(|deltas|)`.
+    pub(crate) fn sync_doc(&mut self, doc: &BoardDoc, spatial: &SpatialIndex) {
+        let layout_epoch = spatial.layout_epoch();
+        if self.synced_board.as_ref() != Some(&doc.id) || self.synced_layout_epoch != layout_epoch {
             self.clear_all();
             self.synced_board = Some(doc.id.clone());
+            self.synced_layout_epoch = layout_epoch;
             self.synced_rev = doc.revision;
+            self.synced_len = doc.nodes.len();
             return;
         }
-        if self.synced_rev == doc.revision {
+        if self.synced_rev == doc.revision && self.synced_len == doc.nodes.len() {
             return;
         }
         let prev_rev = self.synced_rev;
         self.synced_rev = doc.revision;
-        if self.total_segments == 0 {
+        self.synced_len = doc.nodes.len();
+        if self.arena.is_empty() {
             return;
         }
         if let Some(deltas) = doc.deltas_since(prev_rev) {
             for delta in deltas {
-                for id in &delta.removed {
-                    if !doc.nodes.contains_key(id) {
-                        self.remove_id(id);
+                for id in &delta.upserted {
+                    if let Some(rank) = spatial.rank_of(id) {
+                        self.invalidate_rank(rank);
                     }
                 }
             }
             return;
         }
-        let mut total = 0_usize;
-        for map in &mut self.tiers {
-            map.retain(|id, entry| {
-                let keep = doc.nodes.contains_key(id);
-                if keep {
-                    total = total.saturating_add(entry.segments.len());
-                }
-                keep
-            });
+        self.clear_all();
+    }
+
+    /// Ensure `packed_anchor` stays within sub-millipixel `f32` precision of `pack_camera.origin`.
+    pub(crate) fn ensure_anchor(&mut self, pack_camera: Camera) {
+        if !self.has_anchor {
+            self.packed_anchor = pack_camera.origin;
+            self.has_anchor = true;
+            return;
         }
-        self.total_segments = total;
+        let max_shift =
+            (16_384.0 / Camera::clamped_zoom(pack_camera.zoom)).clamp(16_384.0, 262_144.0);
+        let dx = (pack_camera.origin.x - self.packed_anchor.x).abs();
+        let dy = (pack_camera.origin.y - self.packed_anchor.y).abs();
+        if !dx.is_finite() || !dy.is_finite() || dx > max_shift || dy > max_shift {
+            self.clear_all();
+            self.packed_anchor = pack_camera.origin;
+            self.has_anchor = true;
+        }
+    }
+
+    /// Fast O(1) probe indicating whether `rank` already has pre-packed floats at `lod`.
+    #[must_use]
+    pub(crate) fn has_cached(&self, rank: u32, lod: InkLodTier) -> bool {
+        self.tiers
+            .get(lod as usize)
+            .and_then(|tier| tier.get(rank as usize))
+            .is_some_and(|span| span.is_hit())
+    }
+
+    /// Emit a cached static stroke directly from the arena (`memcpy` when anchor matches).
+    /// Returns `Some((raw_alpha, base_width))` on hit.
+    pub(crate) fn emit_cached_hit(
+        &self,
+        rank: u32,
+        lod: InkLodTier,
+        camera: Camera,
+        out: &mut Vec<f32>,
+    ) -> Option<(f32, f32)> {
+        let span = self
+            .tiers
+            .get(lod as usize)
+            .and_then(|tier| tier.get(rank as usize))
+            .copied()
+            .filter(|s| s.is_hit())?;
+        Some(emit_packed_span(
+            &self.arena,
+            self.packed_anchor,
+            span,
+            (camera, false),
+            out,
+        ))
+    }
+
+    /// Populate (on miss) and emit pre-packed GPU segments for `rank`, returning effective opacity.
+    pub(crate) fn populate_and_emit(
+        &mut self,
+        rank: u32,
+        stroke: &InkStroke,
+        opts: (InkLodTier, Camera, bool),
+        out: &mut Vec<f32>,
+    ) -> f32 {
+        let (lod, camera, is_dimmed) = opts;
+        self.ensure_anchor(camera);
+        let tier_idx = lod as usize;
+        let rank_idx = rank as usize;
+        let span = match self
+            .tiers
+            .get(tier_idx)
+            .and_then(|tier| tier.get(rank_idx))
+            .copied()
+            .filter(|s| s.is_hit())
+        {
+            Some(hit) => hit,
+            None => self.pack_into_arena(rank_idx, stroke, lod, camera),
+        };
+        emit_packed_span(
+            &self.arena,
+            self.packed_anchor,
+            span,
+            (camera, is_dimmed),
+            out,
+        )
+        .0
+    }
+
+    fn pack_into_arena(
+        &mut self,
+        rank_idx: usize,
+        stroke: &InkStroke,
+        lod: InkLodTier,
+        camera: Camera,
+    ) -> PackedSpan {
+        if self.arena.len() > MAX_CACHED_INK_FLOATS {
+            self.clear_all();
+            self.packed_anchor = camera.origin;
+            self.has_anchor = true;
+        }
+        let mut color = self.resolve_color(stroke.color);
+        let raw_alpha = color.a;
+        if raw_alpha < 0.999 {
+            color.a = 1.0;
+        }
+        let start = self.arena.len();
+        tessellate_packed_segments(stroke, lod, color, self.packed_anchor, &mut self.arena);
+        let len = self.arena.len().saturating_sub(start);
+        let span = match (u32::try_from(start), u32::try_from(len)) {
+            (Ok(start_u32), Ok(len_u32)) if len_u32 != MISS_LEN => PackedSpan {
+                start: start_u32,
+                len: len_u32,
+                raw_alpha,
+                base_width: stroke.base_width,
+            },
+            _ => PackedSpan::MISS,
+        };
+        if let Some(tier) = self.tiers.get_mut(lod as usize) {
+            if tier.len() <= rank_idx {
+                tier.resize(rank_idx.saturating_add(1), PackedSpan::MISS);
+            }
+            if let Some(slot) = tier.get_mut(rank_idx) {
+                *slot = span;
+            }
+        }
+        span
+    }
+
+    fn invalidate_rank(&mut self, rank: u32) {
+        let idx = rank as usize;
+        for tier in &mut self.tiers {
+            if let Some(slot) = tier.get_mut(idx) {
+                *slot = PackedSpan::MISS;
+            }
+        }
     }
 
     fn clear_all(&mut self) {
-        for map in &mut self.tiers {
-            map.clear();
+        self.arena.clear();
+        for tier in &mut self.tiers {
+            tier.clear();
         }
-        self.total_segments = 0;
-    }
-
-    fn remove_id(&mut self, id: &NodeId) {
-        for map in &mut self.tiers {
-            if let Some(prev) = map.remove(id) {
-                self.total_segments = self.total_segments.saturating_sub(prev.segments.len());
-            }
-        }
-    }
-
-    /// Return cached world-space capsule segments for `stroke` at `lod`, tessellating on miss.
-    pub(crate) fn get_or_tessellate(
-        &mut self,
-        id: &NodeId,
-        stroke: &InkStroke,
-        lod: InkLodTier,
-    ) -> &[CachedInkSeg] {
-        let fp = stroke_fingerprint(stroke);
-        let tier_idx = lod as usize;
-        let hit = self
-            .tiers
-            .get(tier_idx)
-            .and_then(|map| map.get(id))
-            .is_some_and(|entry| entry.fingerprint == fp);
-        if !hit {
-            let segs = tessellate_world_segments(stroke, lod);
-            if self.total_segments.saturating_add(segs.len()) > MAX_CACHED_INK_SEGMENTS {
-                self.clear_all();
-            }
-            let added = segs.len();
-            if let Some(map) = self.tiers.get_mut(tier_idx) {
-                if let Some(prev) = map.insert(
-                    id.clone(),
-                    CachedInkEntry {
-                        fingerprint: fp,
-                        segments: segs,
-                    },
-                ) {
-                    self.total_segments = self.total_segments.saturating_sub(prev.segments.len());
-                }
-                self.total_segments = self.total_segments.saturating_add(added);
-            }
-        }
-        self.tiers
-            .get(tier_idx)
-            .and_then(|map| map.get(id))
-            .map_or(&[], |entry| entry.segments.as_slice())
+        self.has_anchor = false;
     }
 }
 
-fn stroke_fingerprint(stroke: &InkStroke) -> u64 {
-    let mut h = FxHasher::default();
-    h.write_usize(stroke.points.len());
-    h.write_u64(stroke.origin.x.to_bits());
-    h.write_u64(stroke.origin.y.to_bits());
-    h.write_u32(stroke.base_width.to_bits());
-    if let Some(first) = stroke.points.first() {
-        h.write_u32(first.dx.to_bits());
-        h.write_u32(first.dy.to_bits());
-        h.write_u32(first.pressure.to_bits());
+#[expect(clippy::cast_possible_truncation, reason = "bounded anchor shift f32")]
+fn emit_packed_span(
+    arena: &[f32],
+    packed_anchor: Vec2,
+    span: PackedSpan,
+    opts: (Camera, bool),
+    out: &mut Vec<f32>,
+) -> (f32, f32) {
+    let (camera, is_dimmed) = opts;
+    let start = span.start as usize;
+    let end = start.saturating_add(span.len as usize);
+    let opacity = if is_dimmed {
+        span.raw_alpha * DIMMED_ERASE_OPACITY
+    } else {
+        span.raw_alpha
+    };
+    let Some(src) = arena.get(start..end) else {
+        return (opacity, span.base_width);
+    };
+    let force_unit_alpha = opacity < 0.999 && span.raw_alpha >= 0.999 && span.raw_alpha < 1.0;
+    let same_anchor = packed_anchor.x.to_bits() == camera.origin.x.to_bits()
+        && packed_anchor.y.to_bits() == camera.origin.y.to_bits();
+    if same_anchor && !force_unit_alpha {
+        out.extend_from_slice(src);
+    } else {
+        let dx = (packed_anchor.x - camera.origin.x) as f32;
+        let dy = (packed_anchor.y - camera.origin.y) as f32;
+        copy_shifted_ink_floats(src, (dx, dy), force_unit_alpha, out);
     }
-    if let Some(mid) = stroke.points.get(stroke.points.len() / 2) {
-        h.write_u32(mid.dx.to_bits());
-        h.write_u32(mid.dy.to_bits());
+    (opacity, span.base_width)
+}
+
+fn copy_shifted_ink_floats(
+    src: &[f32],
+    shift: (f32, f32),
+    force_unit_alpha: bool,
+    out: &mut Vec<f32>,
+) {
+    let (dx, dy) = shift;
+    out.reserve(src.len());
+    for chunk in src.chunks_exact(INK_FLOATS_PER_SEGMENT) {
+        if let [x0, y0, x1, y1, r, g, b, a, r0, r1, cx, cy] = *chunk {
+            out.extend_from_slice(&[
+                x0 + dx,
+                y0 + dy,
+                x1 + dx,
+                y1 + dy,
+                r,
+                g,
+                b,
+                if force_unit_alpha { 1.0 } else { a },
+                r0,
+                r1,
+                cx,
+                cy,
+            ]);
+        }
     }
-    if let Some(last) = stroke.points.last() {
-        h.write_u32(last.dx.to_bits());
-        h.write_u32(last.dy.to_bits());
-        h.write_u32(last.pressure.to_bits());
-    }
-    h.finish()
 }

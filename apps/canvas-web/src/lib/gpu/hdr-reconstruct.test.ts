@@ -10,7 +10,7 @@ import { resolveDisplayHdrHeadroom } from "./webgpu-surface.ts";
 import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
 
 function makeFakeDevice() {
-  const createdTextures: { size: [number, number]; format: string; usage: number }[] = [];
+  const createdTextures: { size: [number, number] | [number, number, number]; format: string; usage: number }[] = [];
   const copies: { format: string; colorSpace?: string | undefined; premult?: boolean | undefined }[] = [];
   const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
   const formatByTex = new WeakMap<object, string>();

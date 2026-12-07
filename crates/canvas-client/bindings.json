@@ -301,6 +301,114 @@
     {
       "name": "static_image_quad_float_count",
       "wasm": { "js": "staticImageQuadFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().static_image_quad_floats()" }
+    },
+    {
+      "name": "set_tile_pool_capacity",
+      "shared": { "js": "setTilePoolCapacity", "mut": true, "args": [{ "name": "capacity", "ty": "u32" }], "ret": "void", "body": "c.engine.set_tile_pool_capacity(u16::try_from(capacity).unwrap_or(u16::MAX))" }
+    },
+    {
+      "name": "invalidate_tile_pool",
+      "shared": { "js": "invalidateTilePool", "mut": true, "args": [], "ret": "void", "body": "c.engine.invalidate_tile_pool()" }
+    },
+    {
+      "name": "pending_tile_bake_count",
+      "shared": { "js": "pendingTileBakeCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().pending_tile_bake_count()" }
+    },
+    {
+      "name": "tile_bake_image_assets_json",
+      "shared": { "js": "tileBakeImageAssetsJson", "mut": true, "args": [], "ret": "json", "fallback": "[]", "body": "c.tile_bake_image_assets_json()" }
+    },
+    {
+      "name": "tile_composite_data_ptr",
+      "wasm": { "js": "tileCompositeDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().tile_composite_floats().as_ptr() as usize" }
+    },
+    {
+      "name": "tile_composite_float_count",
+      "wasm": { "js": "tileCompositeFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().tile_composite_floats().len()" }
+    },
+    {
+      "name": "prepare_tile_bake_frame",
+      "wasm": { "js": "prepareTileBakeFrame", "mut": true, "args": [{ "name": "bake_idx", "ty": "usize" }], "ret": "bool", "body": "c.engine.prepare_tile_bake_frame(bake_idx).is_some()" }
+    },
+    {
+      "name": "tile_bake_layer",
+      "wasm": { "js": "tileBakeLayer", "mut": false, "args": [], "ret": "u32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| u32::from(f.layer))" }
+    },
+    {
+      "name": "tile_bake_tile_px",
+      "wasm": { "js": "tileBakeTilePx", "mut": false, "args": [], "ret": "u32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_px)" }
+    },
+    {
+      "name": "tile_bake_origin_x",
+      "wasm": { "js": "tileBakeOriginX", "mut": false, "args": [], "ret": "f64", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.origin_x)" }
+    },
+    {
+      "name": "tile_bake_origin_y",
+      "wasm": { "js": "tileBakeOriginY", "mut": false, "args": [], "ret": "f64", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.origin_y)" }
+    },
+    {
+      "name": "tile_bake_viewport_w",
+      "wasm": { "js": "tileBakeViewportW", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.viewport_w)" }
+    },
+    {
+      "name": "tile_bake_viewport_h",
+      "wasm": { "js": "tileBakeViewportH", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.viewport_h)" }
+    },
+    {
+      "name": "tile_bake_zoom",
+      "wasm": { "js": "tileBakeZoom", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(1.0, |f| f.zoom)" }
+    },
+    {
+      "name": "tile_bake_dpr",
+      "wasm": { "js": "tileBakeDpr", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().last_tile_bake_frame().map_or(1.0, |f| f.dpr)" }
+    },
+    {
+      "name": "tile_bake_is_dark",
+      "wasm": { "js": "tileBakeIsDark", "mut": false, "args": [], "ret": "bool", "body": "c.engine().scratch().last_tile_bake_frame().is_some_and(|f| f.is_dark)" }
+    },
+    {
+      "name": "tile_bake_rect_data_ptr",
+      "wasm": { "js": "tileBakeRectDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.rect_floats.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_rect_float_count",
+      "wasm": { "js": "tileBakeRectFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.rect_floats.len())" }
+    },
+    {
+      "name": "tile_bake_ink_data_ptr",
+      "wasm": { "js": "tileBakeInkDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.ink_floats.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_ink_float_count",
+      "wasm": { "js": "tileBakeInkFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.ink_floats.len())" }
+    },
+    {
+      "name": "tile_bake_draw_op_data_ptr",
+      "wasm": { "js": "tileBakeDrawOpDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.draw_ops.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_draw_op_float_count",
+      "wasm": { "js": "tileBakeDrawOpFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.draw_ops.len())" }
+    },
+    {
+      "name": "tile_bake_glyph_data_ptr",
+      "wasm": { "js": "tileBakeGlyphDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.glyph_floats.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_glyph_float_count",
+      "wasm": { "js": "tileBakeGlyphFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.glyph_floats.len())" }
+    },
+    {
+      "name": "tile_bake_image_quad_data_ptr",
+      "wasm": { "js": "tileBakeImageQuadDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_image_quad_float_count",
+      "wasm": { "js": "tileBakeImageQuadFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.len())" }
+    },
+    {
+      "name": "tile_bake_image_assets_epoch",
+      "wasm": { "js": "tileBakeImageAssetsEpoch", "mut": false, "args": [], "ret": "u64", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_assets_epoch)" }
     }
   ]
 }

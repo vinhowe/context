@@ -12,12 +12,14 @@ struct CameraUniforms {
   var pad: SIMD2<Float> = .zero
 }
 
-/// Triple-buffered shared Metal storage ring that skips copying the immutable static prefix
-/// (`0..<staticFloatLen`) whenever a slot already holds `staticEpoch`.
+/// Multi-slot shared Metal storage ring (3 in-flight frames × up to 2 tile bakes + 1 main pass)
+/// that skips copying the immutable static prefix (`0..<staticFloatLen`) whenever a slot already
+/// holds `staticEpoch`.
 struct PrefixTailRingBuffer {
-  private var buffers: [MTLBuffer?] = [nil, nil, nil]
-  private var epochs: [UInt64] = [0, 0, 0]
-  private var staticLens: [Int] = [0, 0, 0]
+  static let slotCount = 9
+  private var buffers: [MTLBuffer?] = Array(repeating: nil, count: slotCount)
+  private var epochs: [UInt64] = Array(repeating: 0, count: slotCount)
+  private var staticLens: [Int] = Array(repeating: 0, count: slotCount)
 
   mutating func upload(
     device: MTLDevice,
@@ -31,7 +33,7 @@ struct PrefixTailRingBuffer {
     let totalFloats = baseFloats + extraTail.count
     guard totalFloats > 0 else { return nil }
     let totalBytes = totalFloats * MemoryLayout<Float>.stride
-    let idx = ((slot % 3) + 3) % 3
+    let idx = ((slot % Self.slotCount) + Self.slotCount) % Self.slotCount
     var reallocated = false
     if buffers[idx] == nil || (buffers[idx]?.length ?? 0) < totalBytes {
       var cap = max(4096, buffers[idx]?.length ?? 4096)
@@ -138,6 +140,8 @@ struct MetalCanvasPipelines {
   let reticle: MTLRenderPipelineState
   let composite: MTLRenderPipelineState
   let compositeSampler: MTLSamplerState
+  let tileComposite: MTLRenderPipelineState
+  let tileCompositeSampler: MTLSamplerState
 
   init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat) {
     let sampDesc = MTLSamplerDescriptor()
@@ -145,8 +149,16 @@ struct MetalCanvasPipelines {
     sampDesc.magFilter = .nearest
     sampDesc.sAddressMode = .clampToEdge
     sampDesc.tAddressMode = .clampToEdge
-    guard let compSamp = device.makeSamplerState(descriptor: sampDesc) else { return nil }
+    let tileSampDesc = MTLSamplerDescriptor()
+    tileSampDesc.minFilter = .linear
+    tileSampDesc.magFilter = .linear
+    tileSampDesc.sAddressMode = .clampToEdge
+    tileSampDesc.tAddressMode = .clampToEdge
+    guard let compSamp = device.makeSamplerState(descriptor: sampDesc),
+      let tileSamp = device.makeSamplerState(descriptor: tileSampDesc)
+    else { return nil }
     compositeSampler = compSamp
+    tileCompositeSampler = tileSamp
     do {
       grid = try Self.makePipeline(
         device: device, library: library, vs: "grid_vs", fs: "grid_fs",
@@ -170,6 +182,10 @@ struct MetalCanvasPipelines {
       )
       composite = try Self.makePipeline(
         device: device, library: library, vs: "composite_vs", fs: "composite_fs",
+        format: pixelFormat, blend: .premultipliedAlpha
+      )
+      tileComposite = try Self.makePipeline(
+        device: device, library: library, vs: "tile_composite_vs", fs: "tile_composite_fs",
         format: pixelFormat, blend: .premultipliedAlpha
       )
     } catch {

@@ -178,6 +178,14 @@ impl PeerTracker {
         result
     }
 
+    /// True if any connected peer currently has an active spatial pose or eraser-dimmed node.
+    #[must_use]
+    pub fn has_active_poses_or_dimmed(&self) -> bool {
+        self.peers
+            .values()
+            .any(|e| e.scene.pose_ids().next().is_some() || e.scene.dimmed_ids().next().is_some())
+    }
+
     /// Look up any active smoothed remote pose override for `node_id` (deterministic `ClientId` order).
     #[must_use]
     pub fn active_pose(&self, node_id: &NodeId) -> Option<ResolvedPose> {

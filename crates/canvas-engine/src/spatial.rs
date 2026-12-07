@@ -1,21 +1,25 @@
 //! Slice 6A spatial tile index with incremental delta sync for 10k+ stroke boards.
 
-use crate::geometry::{SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, rotated_rect_aabb};
+#[path = "spatial_grid.rs"]
+mod grid;
+
 use crate::pack_viewport::cache::FastMap;
 use crate::selection_style::section_nested::SectionHierarchyCache;
 use canvas_math::Rect;
-use canvas_schema::{BoardId, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{BoardId, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDelta, BoardDoc};
-
-const CELL_SIZE: f64 = 512.0;
-const MAX_CELLS_PER_NODE: usize = 16;
-const MAX_QUERY_CELLS: usize = 512;
+use grid::{
+    CELL_SIZE, MACRO_CELL_SIZE, MAX_QUERY_CELLS, cell_bounds_sized, collect_grid_span,
+    estimate_count_in_macro_grid, has_any_in_macro_grid, insert_grid_cells, is_dynamic_bounds_node,
+    mark_rank, remove_grid_cells, static_node_aabb,
+};
 
 const FLAG_ALIVE: u8 = 1 << 0;
 const FLAG_SECTION: u8 = 1 << 1;
 const FLAG_WIDGET: u8 = 1 << 2;
 const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
 const FLAG_HAS_PARENT: u8 = 1 << 4;
+const FLAG_INK: u8 = 1 << 5;
 
 #[derive(Debug, Clone)]
 struct IndexedNode {
@@ -31,7 +35,8 @@ impl IndexedNode {
             | (u8::from(matches!(node.kind, NodeKind::Section { .. })) * FLAG_SECTION)
             | (u8::from(matches!(node.kind, NodeKind::Widget { .. })) * FLAG_WIDGET)
             | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK)
-            | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT);
+            | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT)
+            | (u8::from(matches!(node.kind, NodeKind::Ink(_))) * FLAG_INK);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -61,11 +66,13 @@ pub(crate) struct SpatialIndex {
     synced_board: Option<BoardId>,
     synced_rev: u64,
     synced_len: usize,
+    layout_epoch: u64,
     tombstones: usize,
     widget_count: usize,
     ordered: Vec<IndexedNode>,
     rank_by_id: FastMap<NodeId, u32>,
     cells: FastMap<(i32, i32), Vec<u32>>,
+    macro_cells: FastMap<(i32, i32), Vec<u32>>,
     always_check: Vec<u32>,
     media_ranks: Vec<u32>,
     seen_gen: Vec<u32>,
@@ -246,14 +253,17 @@ impl SpatialIndex {
             slot.set_flag(FLAG_WIDGET, is_widget);
             slot.set_flag(FLAG_ALWAYS_CHECK, in_always_check);
             slot.set_flag(FLAG_HAS_PARENT, node.parent.is_some());
+            slot.set_flag(FLAG_INK, matches!(node.kind, NodeKind::Ink(_)));
         }
         true
     }
 
     fn rebuild(&mut self, doc: &BoardDoc) {
+        self.layout_epoch = self.layout_epoch.saturating_add(1);
         self.ordered.clear();
         self.rank_by_id.clear();
         self.cells.clear();
+        self.macro_cells.clear();
         self.always_check.clear();
         self.media_ranks.clear();
         self.tombstones = 0;
@@ -286,30 +296,48 @@ impl SpatialIndex {
     }
 
     fn try_insert_into_grid(&mut self, rank: u32, aabb: Rect) -> bool {
-        let Some(span) =
-            cell_bounds(aabb).filter(|s| (1..=MAX_CELLS_PER_NODE).contains(&s.cell_count()))
-        else {
+        if !insert_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE) {
             return false;
-        };
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                self.cells.entry((col, row)).or_default().push(rank);
-            }
         }
+        let _ = insert_grid_cells(&mut self.macro_cells, rank, aabb, MACRO_CELL_SIZE);
         true
     }
 
     fn remove_from_grid(&mut self, rank: u32, aabb: Rect) {
-        let Some(span) = cell_bounds(aabb).filter(|s| s.cell_count() <= MAX_CELLS_PER_NODE) else {
-            return;
-        };
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                if let Some(bucket) = self.cells.get_mut(&(col, row)) {
-                    bucket.retain(|&r| r != rank);
-                }
-            }
+        remove_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE);
+        remove_grid_cells(&mut self.macro_cells, rank, aabb, MACRO_CELL_SIZE);
+    }
+
+    /// Fast `O(macro cells)` check whether any alive node may intersect `area`.
+    #[must_use]
+    pub(crate) fn has_any_in_rect(&self, area: Rect) -> bool {
+        if self.ordered.is_empty() {
+            return false;
         }
+        let padded = Rect::new(
+            area.x - 128.0,
+            area.y - 128.0,
+            area.width + 256.0,
+            area.height + 256.0,
+        );
+        if self.always_check.iter().any(|&rank| {
+            self.ordered
+                .get(rank as usize)
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(padded))
+        }) {
+            return true;
+        }
+        has_any_in_macro_grid(&self.macro_cells, area, |rank| {
+            self.ordered
+                .get(rank as usize)
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
+        })
+    }
+
+    /// Fast `O(macro cells)` upper-bound estimate of node count intersecting `area`.
+    #[must_use]
+    pub(crate) fn estimate_count_in_rect(&self, area: Rect) -> usize {
+        estimate_count_in_macro_grid(&self.macro_cells, area, self.ordered.len())
     }
 
     /// Query candidate ranks intersecting `area` (syncing first unless `sync_if_stale == false` and already on `doc.id`).
@@ -337,24 +365,30 @@ impl SpatialIndex {
         if self.ordered.is_empty() {
             return;
         }
-        let Some(span) = cell_bounds(view_world) else {
-            self.push_all_intersecting(view_world, live_override_ids, out_ranks);
-            return;
+        let fine =
+            cell_bounds_sized(view_world, CELL_SIZE).filter(|s| s.cell_count() <= MAX_QUERY_CELLS);
+        let macro_span = if fine.is_none() {
+            cell_bounds_sized(view_world, MACRO_CELL_SIZE)
+                .filter(|s| s.cell_count() <= MAX_QUERY_CELLS)
+        } else {
+            None
         };
-        if span.cell_count() > MAX_QUERY_CELLS {
+        if fine.is_none() && macro_span.is_none() {
             self.push_all_intersecting(view_world, live_override_ids, out_ranks);
             return;
         }
 
         let gen_tag = self.next_query_gen();
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                if let Some(bucket) = self.cells.get(&(col, row)) {
-                    for &rank in bucket {
-                        mark_rank(rank, gen_tag, &mut self.seen_gen, out_ranks);
-                    }
-                }
-            }
+        if let Some(span) = fine {
+            collect_grid_span(&self.cells, span, gen_tag, &mut self.seen_gen, out_ranks);
+        } else if let Some(span) = macro_span {
+            collect_grid_span(
+                &self.macro_cells,
+                span,
+                gen_tag,
+                &mut self.seen_gen,
+                out_ranks,
+            );
         }
         for &rank in &self.always_check {
             mark_rank(rank, gen_tag, &mut self.seen_gen, out_ranks);
@@ -410,6 +444,31 @@ impl SpatialIndex {
     }
 
     #[must_use]
+    pub(crate) const fn layout_epoch(&self) -> u64 {
+        self.layout_epoch
+    }
+
+    #[must_use]
+    pub(crate) fn rank_len(&self) -> usize {
+        self.ordered.len()
+    }
+
+    #[must_use]
+    pub(crate) fn rank_of(&self, id: &NodeId) -> Option<u32> {
+        self.rank_by_id.get(id).copied()
+    }
+
+    #[must_use]
+    pub(crate) fn static_ink_at(&self, rank: u32) -> Option<(&NodeId, Rect)> {
+        let item = self.ordered.get(rank as usize)?;
+        if (item.flags & (FLAG_ALIVE | FLAG_INK)) == (FLAG_ALIVE | FLAG_INK) {
+            Some((&item.id, item.static_aabb))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
     pub(crate) fn node_id_at(&self, rank: u32) -> Option<&NodeId> {
         self.ordered
             .get(rank as usize)
@@ -430,78 +489,6 @@ fn sort_key_gt(node: &Node, is_section: bool, prev: &IndexedNode) -> bool {
             prev.z_order.as_str(),
             prev.id.0.as_str(),
         )
-}
-
-fn mark_rank(rank: u32, gen_tag: u32, seen_gen: &mut [u32], out_ranks: &mut Vec<u32>) {
-    if let Some(slot) = seen_gen.get_mut(rank as usize)
-        && *slot != gen_tag
-    {
-        *slot = gen_tag;
-        out_ranks.push(rank);
-    }
-}
-
-fn is_dynamic_bounds_node(node: &Node) -> bool {
-    matches!(node.kind, NodeKind::Connector { .. })
-        || matches!(&node.kind, NodeKind::Card { style, .. } if style.sizing != TextSizing::Fixed)
-}
-
-fn static_node_aabb(node: &Node) -> Rect {
-    let base = rotated_rect_aabb(node.bounds, node.rotation_rad);
-    let extra_top = match &node.kind {
-        NodeKind::Section { .. } => SECTION_HEADER_HEIGHT + SECTION_HEADER_GAP + 4.0,
-        NodeKind::Widget { .. } => crate::widget_header::WIDGET_HEADER_MAX_TOP_WORLD,
-        _ => return base,
-    };
-    Rect::new(
-        base.x,
-        base.y - extra_top,
-        base.width,
-        base.height + extra_top,
-    )
-}
-
-#[derive(Debug, Clone, Copy)]
-struct CellSpan {
-    col_min: i32,
-    col_max: i32,
-    row_min: i32,
-    row_max: i32,
-}
-
-impl CellSpan {
-    fn cell_count(self) -> usize {
-        let cols = (i64::from(self.col_max) - i64::from(self.col_min) + 1).max(0);
-        let rows = (i64::from(self.row_max) - i64::from(self.row_min) + 1).max(0);
-        usize::try_from(cols.saturating_mul(rows)).unwrap_or(usize::MAX)
-    }
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "clamped grid cell i32")]
-fn cell_bounds(rect: Rect) -> Option<CellSpan> {
-    if ![rect.x, rect.y, rect.width, rect.height]
-        .into_iter()
-        .all(f64::is_finite)
-    {
-        return None;
-    }
-    let col_min = (rect.x / CELL_SIZE).floor();
-    let col_max = ((rect.x + rect.width.max(0.0)) / CELL_SIZE).floor();
-    let row_min = (rect.y / CELL_SIZE).floor();
-    let row_max = ((rect.y + rect.height.max(0.0)) / CELL_SIZE).floor();
-    let limit = f64::from(i32::MAX - 2);
-    if [col_min, col_max, row_min, row_max]
-        .into_iter()
-        .any(|v| v.abs() > limit)
-    {
-        return None;
-    }
-    Some(CellSpan {
-        col_min: col_min as i32,
-        col_max: col_max as i32,
-        row_min: row_min as i32,
-        row_max: row_max as i32,
-    })
 }
 
 #[cfg(test)]

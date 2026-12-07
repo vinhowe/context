@@ -1,6 +1,6 @@
 import type { WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
-import type { FrameView, HoverReticle } from "#lib/gpu/types";
+import type { FrameView, HoverReticle, TileBakeFrameView } from "#lib/gpu/types";
 import { canvasCall, canvasCallRaw, canvasCallVoid } from "./client-delegates.ts";
 import { ensureFallbackFonts } from "#lib/wasm/fallback-fonts";
 import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
@@ -108,6 +108,62 @@ function readImageAssets(
   return parsed;
 }
 
+function copyF32(buf: ArrayBuffer, ptr: number, count: number): Float32Array {
+  return count > 0 ? new Float32Array(buf, ptr, count).slice() : new Float32Array(0);
+}
+
+interface StagedTileBake {
+  readonly layer: number;
+  readonly tilePx: number;
+  readonly originX: number;
+  readonly originY: number;
+  readonly viewportW: number;
+  readonly viewportH: number;
+  readonly zoom: number;
+  readonly dpr: number;
+  readonly isDark: boolean;
+  readonly rects: Float32Array;
+  readonly inkSegments: Float32Array;
+  readonly drawOps: Float32Array;
+  readonly glyphs: Float32Array;
+  readonly imageQuads: Float32Array;
+  readonly imageAssets: readonly ImageAssetDescriptor[];
+  readonly imageAssetsEpoch: bigint;
+}
+
+function collectPendingTileBakes(canvas: WasmCanvas, memory: WebAssembly.Memory): StagedTileBake[] {
+  if (typeof canvas.pendingTileBakeCount !== "function") return [];
+  const count = canvas.pendingTileBakeCount();
+  if (count <= 0) return [];
+  const bakes: StagedTileBake[] = [];
+  for (let i = 0; i < count; i++) {
+    if (!canvas.prepareTileBakeFrame(i)) continue;
+    const imageQuadCount = canvas.tileBakeImageQuadFloatCount();
+    const imageAssets =
+      imageQuadCount > 0 ? parseJson<ImageAssetDescriptor[]>(canvas.tileBakeImageAssetsJson(), []) : [];
+    const buf = memory.buffer;
+    bakes.push({
+      layer: canvas.tileBakeLayer(),
+      tilePx: canvas.tileBakeTilePx(),
+      originX: canvas.tileBakeOriginX(),
+      originY: canvas.tileBakeOriginY(),
+      viewportW: canvas.tileBakeViewportW(),
+      viewportH: canvas.tileBakeViewportH(),
+      zoom: canvas.tileBakeZoom(),
+      dpr: canvas.tileBakeDpr(),
+      isDark: canvas.tileBakeIsDark(),
+      rects: copyF32(buf, canvas.tileBakeRectDataPtr(), canvas.tileBakeRectFloatCount()),
+      inkSegments: copyF32(buf, canvas.tileBakeInkDataPtr(), canvas.tileBakeInkFloatCount()),
+      drawOps: copyF32(buf, canvas.tileBakeDrawOpDataPtr(), canvas.tileBakeDrawOpFloatCount()),
+      glyphs: copyF32(buf, canvas.tileBakeGlyphDataPtr(), canvas.tileBakeGlyphFloatCount()),
+      imageQuads: copyF32(buf, canvas.tileBakeImageQuadDataPtr(), imageQuadCount),
+      imageAssets,
+      imageAssetsEpoch: canvas.tileBakeImageAssetsEpoch(),
+    });
+  }
+  return bakes;
+}
+
 /**
  * Phase 2 (pure read-only): borrow all zero-copy linear-memory views from a single `memory.buffer`
  * snapshot using scalar pointer/length getters only. Never call any allocating WASM method here
@@ -116,6 +172,10 @@ function readImageAssets(
 function sliceFrameBuffers(canvas: WasmCanvas, memory: WebAssembly.Memory, imageQuadCount: number) {
   const buf = memory.buffer;
   const drawOps = sliceF32(buf, canvas.drawOpDataPtr(), canvas.drawOpFloatCount());
+  const tileCompositeQuads =
+    typeof canvas.tileCompositeFloatCount === "function"
+      ? sliceF32(buf, canvas.tileCompositeDataPtr(), canvas.tileCompositeFloatCount())
+      : undefined;
   return {
     rects: sliceF32(buf, canvas.rectDataPtr(), canvas.rectFloatCount()),
     inkSegments: sliceF32(buf, canvas.inkDataPtr(), canvas.inkFloatCount()),
@@ -125,6 +185,7 @@ function sliceFrameBuffers(canvas: WasmCanvas, memory: WebAssembly.Memory, image
     slugCurves: sliceF32(buf, canvas.slugCurveDataPtr(), canvas.slugCurveFloatCount()),
     slugBands: sliceU32(buf, canvas.slugBandDataPtr(), canvas.slugBandU32Count()),
     imageQuads: sliceF32(buf, canvas.imageQuadDataPtr(), imageQuadCount),
+    ...(tileCompositeQuads && tileCompositeQuads.length > 0 ? { tileCompositeQuads } : {}),
   };
 }
 
@@ -175,9 +236,15 @@ export function buildFrameView(
   const imageQuadCount = canvas.imageQuadFloatCount();
   const imageAssetsEpoch = canvas.imageAssetsEpoch();
   const imageAssets = readImageAssets(canvas, imageQuadCount, imageAssetsEpoch, assetCache);
+  const stagedBakes = collectPendingTileBakes(canvas, memory);
 
   // Phase 2: pure read-only linear-memory slicing after all WASM allocations have completed.
   const buffers = sliceFrameBuffers(canvas, memory, imageQuadCount);
+  const slugEpoch = (assetCache.bridgeSeq << 32n) | (canvas.slugEpoch() & 0xffff_ffffn);
+  const tileBakeFrames: readonly TileBakeFrameView[] | undefined =
+    stagedBakes.length > 0
+      ? stagedBakes.map((b) => ({ ...b, slugCurves: buffers.slugCurves, slugBands: buffers.slugBands, slugEpoch }))
+      : undefined;
   return {
     originX: canvas.cameraOriginX(),
     originY: canvas.cameraOriginY(),
@@ -188,7 +255,8 @@ export function buildFrameView(
     isDark: query.isDark,
     ...readRetainedFrameMeta(canvas, assetCache.bridgeSeq),
     ...buffers,
-    slugEpoch: (assetCache.bridgeSeq << 32n) | (canvas.slugEpoch() & 0xffff_ffffn),
+    ...(tileBakeFrames ? { tileBakeFrames } : {}),
+    slugEpoch,
     imageAssets,
     imageAssetsEpoch,
     reticle: query.reticle,

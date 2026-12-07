@@ -13,23 +13,23 @@ use std::collections::{BTreeSet, HashMap};
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct StaticSceneKey {
     pub(crate) board_id: String,
-    doc_rev: u64,
+    pub(crate) doc_rev: u64,
     doc_len: usize,
-    text_rev: u64,
-    font_gen: u64,
-    slug_epoch: u64,
+    pub(crate) text_rev: u64,
+    pub(crate) font_gen: u64,
+    pub(crate) slug_epoch: u64,
     ink_lod_tier: u8,
-    dpr_bits: u64,
-    is_dark: bool,
-    html_in_canvas_enabled: bool,
-    editing_id: Option<NodeId>,
-    interacting_widget: Option<NodeId>,
+    pub(crate) dpr_bits: u64,
+    pub(crate) is_dark: bool,
+    pub(crate) html_in_canvas_enabled: bool,
+    pub(crate) editing_id: Option<NodeId>,
+    pub(crate) interacting_widget: Option<NodeId>,
     inline_edit: InlineEditState,
-    selection_hash: u64,
-    paused_widgets_hash: u64,
+    pub(crate) selection_hash: u64,
+    pub(crate) paused_widgets_hash: u64,
     media_error_statuses_hash: u64,
-    favicons_epoch: u64,
-    dimmed_hash: u64,
+    pub(crate) favicons_epoch: u64,
+    pub(crate) dimmed_hash: u64,
     excluded_hash: u64,
     excluded_len: usize,
 }
@@ -80,6 +80,14 @@ impl StaticSceneKey {
             excluded_len: excluded_ordered.len(),
         };
         (key, all_media_hash)
+    }
+
+    /// True when every non-document key field matches `other` (eligible for O(1) append-only commit).
+    pub(crate) fn matches_ignoring_doc(&self, other: &Self) -> bool {
+        let mut copy = self.clone();
+        copy.doc_rev = other.doc_rev;
+        copy.doc_len = other.doc_len;
+        copy == *other
     }
 }
 

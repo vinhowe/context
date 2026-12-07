@@ -99,6 +99,33 @@ declare module "$canvas-wasm" {
     staticInkFloatCount(): number;
     staticGlyphFloatCount(): number;
     staticImageQuadFloatCount(): number;
+    setTilePoolCapacity(capacity: number): void;
+    invalidateTilePool(): void;
+    pendingTileBakeCount(): number;
+    tileBakeImageAssetsJson(): string;
+    tileCompositeDataPtr(): number;
+    tileCompositeFloatCount(): number;
+    prepareTileBakeFrame(bakeIdx: number): boolean;
+    tileBakeLayer(): number;
+    tileBakeTilePx(): number;
+    tileBakeOriginX(): number;
+    tileBakeOriginY(): number;
+    tileBakeViewportW(): number;
+    tileBakeViewportH(): number;
+    tileBakeZoom(): number;
+    tileBakeDpr(): number;
+    tileBakeIsDark(): boolean;
+    tileBakeRectDataPtr(): number;
+    tileBakeRectFloatCount(): number;
+    tileBakeInkDataPtr(): number;
+    tileBakeInkFloatCount(): number;
+    tileBakeDrawOpDataPtr(): number;
+    tileBakeDrawOpFloatCount(): number;
+    tileBakeGlyphDataPtr(): number;
+    tileBakeGlyphFloatCount(): number;
+    tileBakeImageQuadDataPtr(): number;
+    tileBakeImageQuadFloatCount(): number;
+    tileBakeImageAssetsEpoch(): bigint;
   }
 
   export default function init(): Promise<InitOutput>;

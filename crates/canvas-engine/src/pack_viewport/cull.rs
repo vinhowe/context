@@ -1,38 +1,84 @@
 //! Viewport spatial culling & visibility evaluation for `FrameScratch::build`.
 
-use super::VisibleNode;
+use super::cache::FastSet;
+use super::{StaticEntry, VisibleNode};
 use crate::geometry::{effective_card_size, layout_card_cached, rotated_rect_aabb};
+use crate::ink::{InkLodTier, InkTessCache};
 use crate::layout_cache::PerFrameTextMemo;
 use crate::pack_media::MAX_PREFETCH_OFFSCREEN_MEDIA;
 use crate::scene::EffectiveScene;
 use crate::spatial::SpatialIndex;
 use crate::widget_header::widget_header_intersects;
-use canvas_math::Rect;
-use canvas_schema::{Node, NodeKind, TextSizing};
+use canvas_math::{Camera, Rect};
+use canvas_schema::{Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
 
-pub(crate) fn collect_frame_nodes<'a, T: TextCrdt>(
+pub(crate) fn collect_static_entries<'a, T: TextCrdt>(
     spatial: &SpatialIndex,
     candidate_ranks: &[u32],
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
-    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, f64),
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (memo_text, doc, view_world, zoom) = ctx;
-    let mut visible: Vec<VisibleNode<'a>> = Vec::with_capacity(candidate_ranks.len());
+    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, Camera),
+) -> (Vec<StaticEntry<'a>>, Vec<&'a Node>) {
+    let (memo_text, doc, view_world, _pack_cam) = ctx;
+    let visible = collect_static_visible_only(spatial, candidate_ranks, filters, scene, ctx);
+    let offscreen_media = collect_offscreen_media(spatial, scene, memo_text, (doc, view_world));
+    (visible, offscreen_media)
+}
+
+pub(crate) fn collect_static_visible_only<'a, T: TextCrdt>(
+    spatial: &SpatialIndex,
+    candidate_ranks: &[u32],
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
+    scene: &EffectiveScene<'_>,
+    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, Camera),
+) -> Vec<StaticEntry<'a>> {
+    let (excluded, ink_cache) = filters;
+    let (memo_text, doc, view_world, pack_cam) = ctx;
+    let zoom = pack_cam.zoom;
+    ink_cache.ensure_anchor(pack_cam);
+    let lod = InkLodTier::from_zoom(zoom);
+    let can_fast_ink = !scene.has_active_ink_overrides();
+    let has_excluded = !excluded.is_empty();
+    let mut visible: Vec<StaticEntry<'a>> = Vec::with_capacity(candidate_ranks.len());
     for &rank in candidate_ranks {
+        if can_fast_ink
+            && let Some((id, aabb)) = spatial.static_ink_at(rank)
+            && ink_cache.has_cached(rank, lod)
+        {
+            if aabb.intersects(view_world)
+                && (!has_excluded || !excluded.contains(id))
+                && !spatial.hierarchy.is_masked(id)
+            {
+                visible.push(StaticEntry::CachedInk { rank, aabb });
+            }
+            continue;
+        }
         let Some(id) = spatial.node_id_at(rank) else {
             continue;
         };
-        if spatial.hierarchy.is_masked(id) {
+        if (has_excluded && excluded.contains(id)) || spatial.hierarchy.is_masked(id) {
             continue;
         }
         let Some(node) = doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, (view_world, zoom)) {
-            visible.push(vis);
+        if let Some(vis) =
+            evaluate_visible_node(node, Some(rank), scene, memo_text, (view_world, zoom))
+        {
+            visible.push(StaticEntry::Node(vis));
         }
     }
+    visible
+}
+
+fn collect_offscreen_media<'a, T: TextCrdt>(
+    spatial: &SpatialIndex,
+    scene: &EffectiveScene<'_>,
+    memo_text: &PerFrameTextMemo<'_, T>,
+    ctx: (&'a BoardDoc, Rect),
+) -> Vec<&'a Node> {
+    let (doc, view_world) = ctx;
     let media_ranks = spatial.media_ranks();
     let mut offscreen_media: Vec<&'a Node> =
         Vec::with_capacity(media_ranks.len().min(MAX_PREFETCH_OFFSCREEN_MEDIA));
@@ -56,11 +102,12 @@ pub(crate) fn collect_frame_nodes<'a, T: TextCrdt>(
             offscreen_media.push(node);
         }
     }
-    (visible, offscreen_media)
+    offscreen_media
 }
 
 pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
     node: &'a Node,
+    rank: Option<u32>,
     scene: &EffectiveScene<'_>,
     memo_text: &PerFrameTextMemo<'_, T>,
     view: (Rect, f64),
@@ -71,8 +118,17 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
             || scene.section_header_rect(node).intersects(view.0))
         .then_some(VisibleNode {
             node,
+            rank,
             card_layout: None,
         }),
+        NodeKind::Ink(_) => scene
+            .node_bounds_raw(node)
+            .intersects(view.0)
+            .then_some(VisibleNode {
+                node,
+                rank,
+                card_layout: None,
+            }),
         NodeKind::Card {
             text_key, style, ..
         } => {
@@ -97,6 +153,7 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
             (style.sizing == TextSizing::Fixed || rotated_rect_aabb(eff, rot).intersects(view.0))
                 .then_some(VisibleNode {
                     node,
+                    rank,
                     card_layout: Some((laid, eff)),
                 })
         }
@@ -106,6 +163,7 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
             || widget_header_intersects(node, scene, view))
         .then_some(VisibleNode {
             node,
+            rank,
             card_layout: None,
         }),
     }

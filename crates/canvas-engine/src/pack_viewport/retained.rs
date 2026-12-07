@@ -8,16 +8,17 @@
 //! dynamic tail (`static_len..total_len`) is repacked and sub-uploaded.
 
 use super::cache::FastSet;
-use super::cull::{collect_frame_nodes, evaluate_visible_node};
+use super::cull::{collect_static_entries, evaluate_visible_node};
 pub(crate) use super::retained_key::StaticSceneKey;
-use super::{FrameBuffers, VisibleNode};
+use super::{FrameBuffers, StaticEntry, VisibleNode};
 use crate::frame::{DRAW_OP_FLOATS, FrameInput};
+use crate::ink::InkTessCache;
 use crate::pack_media::MediaAssetStatus;
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::spatial::SpatialIndex;
 use crate::state::ToolState;
-use canvas_math::{Rect, Vec2};
+use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::HashMap;
@@ -62,6 +63,8 @@ pub(crate) struct RetainedSceneState {
     zoom_drift_elapsed_secs: f64,
     padded_world: Rect,
     static_epoch: u64,
+    static_layout_epoch: u64,
+    static_rank_watermark: usize,
     last_all_media_hash: u64,
     pending_all_media_hash: u64,
     prefix: StaticPrefixLens,
@@ -82,6 +85,27 @@ impl RetainedSceneState {
 
     pub(crate) const fn scene_anchor(&self) -> Vec2 {
         self.scene_anchor
+    }
+
+    pub(crate) const fn key_doc_rev(&self) -> u64 {
+        self.key.doc_rev
+    }
+
+    pub(crate) const fn static_rank_watermark(&self) -> usize {
+        self.static_rank_watermark
+    }
+
+    pub(crate) const fn pending_all_media_hash(&self) -> u64 {
+        self.pending_all_media_hash
+    }
+
+    /// Clear retained static validity when switching to tile-pyramid compositing so a later
+    /// fallback to direct vector rendering always performs a fresh static build.
+    pub(crate) fn enter_tiled_composite(&mut self, origin: Vec2) {
+        self.valid = false;
+        self.scene_anchor = origin;
+        self.prefix = StaticPrefixLens::default();
+        self.static_widget_ids.clear();
     }
 
     pub(crate) fn excluded_ids(&self) -> &FastSet<NodeId> {
@@ -183,7 +207,27 @@ impl RetainedSceneState {
         camera_origin: Vec2,
         zoom: f64,
     ) -> bool {
-        if !self.valid || self.key != *next_key || self.static_zoom <= 0.0 {
+        self.valid
+            && self.key == *next_key
+            && self.geometry_reusable(view_world, camera_origin, zoom)
+    }
+
+    pub(crate) fn can_append_delta_ink(
+        &self,
+        next_key: &StaticSceneKey,
+        spatial: &SpatialIndex,
+        view: (Rect, Vec2, f64),
+    ) -> bool {
+        let (view_world, camera_origin, zoom) = view;
+        self.valid
+            && next_key.doc_rev > self.key.doc_rev
+            && self.static_layout_epoch == spatial.layout_epoch()
+            && self.key.matches_ignoring_doc(next_key)
+            && self.geometry_reusable(view_world, camera_origin, zoom)
+    }
+
+    fn geometry_reusable(&self, view_world: Rect, camera_origin: Vec2, zoom: f64) -> bool {
+        if self.static_zoom <= 0.0 {
             return false;
         }
         let zoom_ok = zoom <= self.static_zoom * ZOOM_REUSE_RATIO
@@ -198,11 +242,8 @@ impl RetainedSceneState {
             && rect_contains(self.padded_world, view_world)
     }
 
-    /// Begin a static rebuild anchored at `(origin, zoom)`.
-    /// Uses exact `view_world` on cold load and zoom-in (where `view_world` stays inside the
-    /// prior window), and expands to a 1.5× padded window whenever `view_world` exits the prior
-    /// window on the same board (panning or zooming out) so subsequent motion frames hit zero
-    /// repacks.
+    /// Begin a static rebuild anchored at `(origin, zoom)`, keeping `scene_anchor` sticky within
+    /// `MAX_ANCHOR_DRIFT` on the same board so pre-packed `InkTessCache` segments stream via raw `memcpy`.
     pub(crate) fn begin_rebuild(
         &mut self,
         key: StaticSceneKey,
@@ -210,17 +251,22 @@ impl RetainedSceneState {
         origin: Vec2,
         zoom: f64,
     ) {
-        let exited_window = self.valid
-            && self.key.board_id == key.board_id
-            && !rect_contains(self.padded_world, view_world);
+        let same_board = self.static_epoch > 0 && self.key.board_id == key.board_id;
+        let exited_window =
+            self.valid && same_board && !rect_contains(self.padded_world, view_world);
         let pad_fraction = if exited_window {
             STATIC_PAD_FRACTION
         } else {
             0.0
         };
+        let keep_anchor = same_board
+            && (origin.x - self.scene_anchor.x).abs() <= MAX_ANCHOR_DRIFT
+            && (origin.y - self.scene_anchor.y).abs() <= MAX_ANCHOR_DRIFT;
         self.key = key;
         self.last_all_media_hash = self.pending_all_media_hash;
-        self.scene_anchor = origin;
+        if !keep_anchor {
+            self.scene_anchor = origin;
+        }
         self.static_zoom = zoom;
         self.last_observed_zoom = zoom;
         self.zoom_drift_elapsed_secs = 0.0;
@@ -234,15 +280,20 @@ impl RetainedSceneState {
         &mut self,
         bufs: &mut FrameBuffers,
         isolated_passes: usize,
-        visible: &[VisibleNode<'_>],
+        visible: &[StaticEntry<'_>],
+        spatial_watermark: (u64, usize),
     ) {
         self.static_widget_ids.clear();
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Widget { .. }) {
+        for entry in visible {
+            if let StaticEntry::Node(vn) = entry
+                && matches!(vn.node.kind, NodeKind::Widget { .. })
+            {
                 self.static_widget_ids.push(vn.node.id.clone());
             }
         }
         bufs.image_dedup.checkpoint_static();
+        self.static_layout_epoch = spatial_watermark.0;
+        self.static_rank_watermark = spatial_watermark.1;
         self.prefix = StaticPrefixLens {
             rect_floats: bufs.rect_floats.len(),
             ink_floats: bufs.ink_floats.len(),
@@ -257,6 +308,22 @@ impl RetainedSceneState {
         };
         self.static_epoch = self.static_epoch.saturating_add(1).max(1);
         self.valid = true;
+    }
+
+    pub(crate) fn commit_appended_static(
+        &mut self,
+        key: StaticSceneKey,
+        rank_watermark: usize,
+        state: (&FrameBuffers, usize, Option<[f32; DRAW_OP_FLOATS]>),
+    ) {
+        let (bufs, isolated_passes, last_static_draw_op) = state;
+        self.key = key;
+        self.static_rank_watermark = rank_watermark;
+        self.prefix.ink_floats = bufs.ink_floats.len();
+        self.prefix.draw_ops = bufs.draw_ops.len();
+        self.prefix.isolated_passes = isolated_passes;
+        self.prefix.last_static_draw_op = last_static_draw_op;
+        self.static_epoch = self.static_epoch.saturating_add(1).max(1);
     }
 
     pub(crate) fn padded_world(&self) -> Rect {
@@ -285,6 +352,7 @@ impl RetainedSceneState {
             if let Some(node) = doc.nodes.get(id) {
                 out.push(VisibleNode {
                     node,
+                    rank: None,
                     card_layout: None,
                 });
             }
@@ -363,31 +431,27 @@ pub(crate) fn collect_dynamic_excluded_nodes<'a, T: TextCrdt>(
         let Some(node) = scene.doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, view) {
+        if let Some(vis) = evaluate_visible_node(node, None, scene, memo_text, view) {
             out.push(vis);
         }
     }
     out
 }
 
-/// Collect static nodes inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
+/// Collect static entries inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
 pub(crate) fn collect_static_nodes<'a, T: TextCrdt>(
     spatial: &SpatialIndex,
     candidate_ranks: &[u32],
-    excluded: &FastSet<NodeId>,
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
     ctx: (
         &crate::layout_cache::PerFrameTextMemo<'_, T>,
         &'a BoardDoc,
         Rect,
-        f64,
+        Camera,
     ),
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (mut visible, offscreen_media) = collect_frame_nodes(spatial, candidate_ranks, scene, ctx);
-    if !excluded.is_empty() {
-        visible.retain(|vn| !excluded.contains(&vn.node.id));
-    }
-    (visible, offscreen_media)
+) -> (Vec<StaticEntry<'a>>, Vec<&'a Node>) {
+    collect_static_entries(spatial, candidate_ranks, filters, scene, ctx)
 }
 
 fn scene_order_key<'a>(id: &'a NodeId, n: Option<&'a Node>) -> (usize, &'a str, &'a str) {
@@ -429,8 +493,17 @@ pub(crate) fn step_presence(
     engine: &mut crate::CanvasEngine,
     dt_secs: f64,
 ) -> crate::presence::PresenceStep {
-    engine
-        .scratch
-        .retained
-        .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs)
+    let mut step =
+        engine
+            .scratch
+            .retained
+            .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs);
+    let (tiles_dirty, tiles_settling) = engine.scratch.tile_planner.step(dt_secs);
+    if tiles_dirty {
+        step.scene_moved = true;
+    }
+    if tiles_settling {
+        step.zoom_settling = true;
+    }
+    step
 }

@@ -8,6 +8,7 @@ mod inline_cache;
 mod link_unfurl;
 mod peer_chrome;
 pub(crate) mod retained;
+pub(crate) mod retained_append;
 mod retained_key;
 mod shapes;
 mod text_emit;
@@ -47,7 +48,15 @@ pub(crate) use text_emit::{InlineLabelSpec, emit_centered_inline_label};
 
 pub(crate) struct VisibleNode<'a> {
     pub node: &'a Node,
+    pub rank: Option<u32>,
     pub card_layout: Option<(Arc<CardLayout>, Rect)>,
+}
+
+pub(crate) enum StaticEntry<'a> {
+    /// Warm cache hit for a static ink stroke: zero `BTreeMap` lookup during pan/zoom rebuilds.
+    CachedInk { rank: u32, aabb: Rect },
+    /// General visible node (sections, cards, connectors, media, widgets, or cold/overridden ink).
+    Node(VisibleNode<'a>),
 }
 
 /// Reusable per-frame GPU staging buffers & inline caches owned by `FrameScratch`.
@@ -137,7 +146,7 @@ pub(super) struct ViewportPacker<'a, T: TextCrdt> {
 /// Pack static scene geometry (sections, headers, content nodes) into the prefix of `bufs`.
 /// Returns the `isolated_passes` count accumulated during the static pass.
 pub(crate) fn pack_static_viewport_frame<T: TextCrdt>(
-    visible: &[VisibleNode<'_>],
+    visible: &[StaticEntry<'_>],
     env: &PackEnv<'_, T>,
     slug: &mut SlugBuffers,
     slug_cache: &mut SlugGlyphCache,
@@ -175,16 +184,19 @@ pub(crate) fn pack_dynamic_viewport_frame<T: TextCrdt>(
 }
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
-    fn pack_static(&mut self, visible: &[VisibleNode<'_>]) {
+    fn pack_static(&mut self, visible: &[StaticEntry<'_>]) {
         let sections = crate::selection_style::section_nested::visible_sections_ordered(
             self.env.scene.doc,
-            visible.iter().map(|vn| vn.node),
+            visible.iter().filter_map(|entry| match entry {
+                StaticEntry::Node(vn) => Some(vn.node),
+                StaticEntry::CachedInk { .. } => None,
+            }),
         );
         for sec in &sections {
             self.pack_section_surface(sec);
         }
         self.pack_section_headers_batched(&sections);
-        self.pack_content_nodes_batched(visible, false);
+        self.pack_static_entries_batched(visible);
     }
 
     fn pack_dynamic(
@@ -234,8 +246,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 }
             }
             NodeKind::Ink(stroke) => pack_ink_node(
-                node,
-                stroke,
+                (node, vn.rank, stroke),
                 self.env.scene,
                 (self.env.camera, self.env.viewport),
                 (self.bufs, &mut self.isolated_passes),

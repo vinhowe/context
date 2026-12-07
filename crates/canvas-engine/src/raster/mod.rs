@@ -84,9 +84,9 @@ impl CanvasBuf {
     }
 }
 
-/// Rasterize a prepared `GpuFrame` into a standard compressed RGBA8 PNG byte buffer.
+/// Rasterize a prepared `GpuFrame` into packed RGBA8 bytes (`width * height * 4`).
 #[must_use]
-pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
+pub fn render_frame_to_rgba(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
     let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
     let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
     let zoom = frame.zoom.max(1e-4);
@@ -115,7 +115,16 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
         }
     }
 
-    encode_rgba_png(w, h, &buf.rgba)
+    buf.rgba
+}
+
+/// Rasterize a prepared `GpuFrame` into a standard compressed RGBA8 PNG byte buffer.
+#[must_use]
+pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
+    let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
+    let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
+    let rgba = render_frame_to_rgba(frame, camera, opts);
+    encode_rgba_png(w, h, &rgba)
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "grid f64 to f32")]

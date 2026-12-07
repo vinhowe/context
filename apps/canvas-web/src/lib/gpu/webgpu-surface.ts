@@ -192,6 +192,53 @@ export function switchSurfaceHdrMode(
   });
 }
 
+export interface HdrTransitionPlan {
+  readonly action: "none" | "defer_tiled" | "switch";
+  readonly wantHdr: boolean;
+  readonly lastHdrVisibleAtMs: number;
+  readonly clearPendingPromote: boolean;
+}
+
+function shouldKeepLinearHdr(args: {
+  isLinear: boolean;
+  hasAnyHdrTiles: boolean;
+  hasTiledQuads: boolean;
+  elapsedMs: number;
+  demoteHysteresisMs: number;
+}): boolean {
+  if (!args.isLinear) return false;
+  return args.elapsedMs < args.demoteHysteresisMs || args.hasAnyHdrTiles || args.hasTiledQuads;
+}
+
+/** Decide whether to stay in current SDR/HDR mode, defer promotion until a non-tiled frame, or reconfigure now. */
+export function resolveNextHdrMode(args: {
+  surface: Pick<SurfaceColorConfig, "isLinear" | "hdrCapable" | "hdrDisplayActive">;
+  hasVisibleHdr: boolean;
+  pendingPromote: boolean;
+  hasAnyHdrTiles: boolean;
+  hasTiledQuads: boolean;
+  nowMs: number;
+  lastHdrVisibleAtMs: number;
+  demoteHysteresisMs: number;
+}): HdrTransitionPlan {
+  const visible = args.hasVisibleHdr || args.pendingPromote;
+  const lastHdrVisibleAtMs = visible ? args.nowMs : args.lastHdrVisibleAtMs;
+  const keepHdr = shouldKeepLinearHdr({
+    isLinear: args.surface.isLinear,
+    hasAnyHdrTiles: args.hasAnyHdrTiles,
+    hasTiledQuads: args.hasTiledQuads,
+    elapsedMs: args.nowMs - lastHdrVisibleAtMs,
+    demoteHysteresisMs: args.demoteHysteresisMs,
+  });
+  const canHdr = args.surface.hdrCapable && args.surface.hdrDisplayActive;
+  const wantHdr = canHdr && (visible || keepHdr);
+  if (wantHdr === args.surface.isLinear) {
+    return { action: "none", wantHdr, lastHdrVisibleAtMs, clearPendingPromote: wantHdr };
+  }
+  const action = args.hasTiledQuads ? "defer_tiled" : "switch";
+  return { action, wantHdr, lastHdrVisibleAtMs, clearPendingPromote: action === "switch" };
+}
+
 export interface GpuErrorTracker {
   gpuErrorCount: number;
   lastGpuError: string | null;

@@ -107,7 +107,11 @@ pub fn project_semantic_tree_with_runtime(
     camera: Option<Camera>,
     runtime: Option<(&Mutex<LayoutRuntime>, u64)>,
 ) -> SemanticTree {
-    let memo_text = PerFrameTextMemo::with_backing(text, HashMap::new());
+    let memo_text = PerFrameTextMemo::with_backing(
+        text,
+        &doc.id,
+        crate::layout_cache::TextMemoBacking::default(),
+    );
     let scene = EffectiveScene {
         doc,
         tool: None,

@@ -2,9 +2,9 @@
 //! and section header pills coalesce into minimal `DrawOp` runs while preserving exact
 //! pixel-level z-order whenever bounding boxes intersect.
 
-use super::ink_ops::pack_connector_route;
+use super::ink_ops::{pack_cached_ink_rank, pack_connector_route};
 use super::text_emit::InlineDraw;
-use super::{InlineRole, ViewportPacker, VisibleNode};
+use super::{InlineRole, StaticEntry, ViewportPacker, VisibleNode};
 use crate::connector::{ConnectorRoute, connector_midpoint, route_connector_in_scene};
 use crate::frame::{push_rect_op, safe_linear_srgb, surface_oklch};
 use crate::geometry::rotated_rect_aabb;
@@ -192,6 +192,32 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         });
     }
 
+    /// Pack static entries in exact z-order, streaming cached ink hits directly from the arena
+    /// while coalescing contiguous runs of non-overlapping Cards and Connectors.
+    pub(super) fn pack_static_entries_batched(&mut self, entries: &[StaticEntry<'_>]) {
+        let mut card_run: Vec<BatchedCard<'_>> = Vec::new();
+        let mut conn_run: Vec<BatchedConnector<'_>> = Vec::new();
+        for entry in entries {
+            match entry {
+                StaticEntry::CachedInk { rank, aabb } => {
+                    self.flush_card_run(&mut card_run);
+                    self.flush_connector_run(&mut conn_run);
+                    pack_cached_ink_rank(
+                        *rank,
+                        *aabb,
+                        self.env.camera,
+                        (self.bufs, &mut self.isolated_passes),
+                    );
+                }
+                StaticEntry::Node(vn) => {
+                    self.pack_batched_visible_node(vn, &mut card_run, &mut conn_run);
+                }
+            }
+        }
+        self.flush_card_run(&mut card_run);
+        self.flush_connector_run(&mut conn_run);
+    }
+
     /// Pack visible content nodes in exact z-order while coalescing contiguous runs of
     /// non-overlapping Cards and non-overlapping Connectors into batched `DrawOp` layers.
     pub(super) fn pack_content_nodes_batched(
@@ -211,37 +237,46 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             {
                 continue;
             }
-            match &vn.node.kind {
-                NodeKind::Section { .. } | NodeKind::Group => {}
-                NodeKind::Card { fill, style, .. } => {
-                    self.flush_connector_run(&mut conn_run);
-                    self.push_or_flush_card(&mut card_run, vn, *fill, *style);
-                }
-                NodeKind::Connector {
-                    color,
-                    width,
-                    start_cap,
-                    end_cap,
-                    label,
-                    ..
-                } => {
-                    self.flush_card_run(&mut card_run);
-                    self.push_or_flush_connector(
-                        &mut conn_run,
-                        vn.node,
-                        (*color, *width, *start_cap, *end_cap),
-                        label.as_deref(),
-                    );
-                }
-                _ => {
-                    self.flush_card_run(&mut card_run);
-                    self.flush_connector_run(&mut conn_run);
-                    self.pack_content_node(vn);
-                }
-            }
+            self.pack_batched_visible_node(vn, &mut card_run, &mut conn_run);
         }
         self.flush_card_run(&mut card_run);
         self.flush_connector_run(&mut conn_run);
+    }
+
+    fn pack_batched_visible_node<'a>(
+        &mut self,
+        vn: &'a VisibleNode<'a>,
+        card_run: &mut Vec<BatchedCard<'a>>,
+        conn_run: &mut Vec<BatchedConnector<'a>>,
+    ) {
+        match &vn.node.kind {
+            NodeKind::Section { .. } | NodeKind::Group => {}
+            NodeKind::Card { fill, style, .. } => {
+                self.flush_connector_run(conn_run);
+                self.push_or_flush_card(card_run, vn, *fill, *style);
+            }
+            NodeKind::Connector {
+                color,
+                width,
+                start_cap,
+                end_cap,
+                label,
+                ..
+            } => {
+                self.flush_card_run(card_run);
+                self.push_or_flush_connector(
+                    conn_run,
+                    vn.node,
+                    (*color, *width, *start_cap, *end_cap),
+                    label.as_deref(),
+                );
+            }
+            _ => {
+                self.flush_card_run(card_run);
+                self.flush_connector_run(conn_run);
+                self.pack_content_node(vn);
+            }
+        }
     }
 
     fn push_or_flush_card<'a>(

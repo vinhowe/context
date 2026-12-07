@@ -298,3 +298,70 @@ export function makeStaticImagePrepKey(
   if (hasWidgetHtml || !frame.staticEpoch || frame.staticEpoch <= 0n) return null;
   return { epoch: frame.staticEpoch, assetEpoch: frame.imageAssetsEpoch, quadLen: frame.imageQuads.length, cacheVer };
 }
+
+/** Schedule a debounced higher-LOD photo decode when a cached texture has not yet reached its source ceiling. */
+export function maybeScheduleCachedPhotoUpgrade(opts: {
+  photoLod: PhotoLodScheduler;
+  key: string;
+  sha256: string;
+  hit: { reachedCeiling?: boolean | undefined; lodBucket?: number | undefined };
+  targetPxW: number;
+  targetPxH: number;
+  maxDim: number;
+  debounceMs: number;
+  isActive: () => boolean;
+  getCached: () => { reachedCeiling?: boolean | undefined; lodBucket?: number | undefined } | undefined;
+}): void {
+  if (opts.hit.reachedCeiling !== false) return;
+  const upgradeBucket = upgradePhotoLodBucketIfNeeded({
+    currentBucket: opts.hit.lodBucket ?? opts.maxDim,
+    reachedCeiling: false,
+    targetPxW: opts.targetPxW,
+    targetPxH: opts.targetPxH,
+    maxDim: opts.maxDim,
+  });
+  if (upgradeBucket === null) return;
+  opts.photoLod.recordDesired(opts.key, upgradeBucket);
+  opts.photoLod.scheduleUpgrade({
+    key: opts.key,
+    targetBucket: upgradeBucket,
+    debounceMs: opts.debounceMs,
+    canRun: (desired) => {
+      const cur = opts.getCached();
+      return opts.isActive() && Boolean(cur && !cur.reachedCeiling && desired > (cur.lodBucket ?? opts.maxDim));
+    },
+    run: (bucket) =>
+      opts.photoLod.enqueueLoad(
+        { key: opts.key, sha256: opts.sha256, bucket, priority: bucket * bucket, isUpgrade: true },
+        true,
+      ),
+  });
+}
+
+/** Demote one oversized visible cached photo when GPU texture memory exceeds budget. */
+export function maybeDemoteOversizedVisiblePhoto(opts: {
+  photoLod: PhotoLodScheduler;
+  isOverByteBudget: boolean;
+  pickOversized: (args: {
+    desiredBuckets: ReadonlyMap<string, number>;
+    inFlight: ReadonlyMap<string, number>;
+    protectedKey: string;
+  }) => { key: string; targetBucket: number } | null;
+  protectedKey: string;
+}): void {
+  if (!opts.isOverByteBudget) return;
+  const victim = opts.pickOversized({
+    desiredBuckets: opts.photoLod.desiredBucket,
+    inFlight: opts.photoLod.inFlight,
+    protectedKey: opts.protectedKey,
+  });
+  if (!victim) return;
+  const task = {
+    key: victim.key,
+    sha256: victim.key.slice(4),
+    bucket: victim.targetBucket,
+    priority: 1e15,
+    isUpgrade: true,
+  };
+  opts.photoLod.runInPlaceDemote(victim.key, victim.targetBucket, () => opts.photoLod.enqueueLoad(task, true));
+}

@@ -42,11 +42,12 @@ import {
   collectVisibleAssetKeys,
   makeStaticImagePrepKey,
   matchesStaticImagePrep,
+  maybeDemoteOversizedVisiblePhoto,
+  maybeScheduleCachedPhotoUpgrade,
   photoLoadPriority,
   PhotoLodScheduler,
   selectPhotoLodBucket,
   type StaticImagePrepKey,
-  upgradePhotoLodBucketIfNeeded,
 } from "./photo-lod.ts";
 import type { FrameView, MediaRenderContext } from "./types.ts";
 import { isLinearSurfaceFormat } from "./webgpu-helpers.ts";
@@ -169,25 +170,13 @@ export class ImagePass {
     this.lastStaticPrep = null;
   }
 
-  prepare(frame: FrameView): void {
-    const retryMissing = this.cache.hasRetryableMissing(this.cfg.nowMs());
-    if (this.disposed || matchesStaticImagePrep(this.lastStaticPrep, frame, this.cache.version, retryMissing)) return;
+  prepare(frame: FrameView, isTileBake = false): void {
     const quadCount = Math.floor(frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD);
+    if (this.shouldSkipPrepare(frame, quadCount, isTileBake)) return;
     this.uploadedQuadCount = quadCount;
     this.visibleHdrCount = 0;
-
-    if (quadCount === 0 && frame.imageAssets.length === 0) {
-      if (this.hasActiveAssets) this.clearEmptyFrameState();
-      return;
-    }
     this.hasActiveAssets = true;
-
-    const hasWidgetHtml = this.refreshVisibleKeys(frame.imageAssets, frame.imageQuads, quadCount);
-    if (quadCount > 0 && hasWidgetHtml) {
-      collectVisibleQuadUvByTexId(frame.imageQuads, quadCount, frame, this.visibleUvByTexId);
-    } else {
-      this.visibleUvByTexId.clear();
-    }
+    const hasWidgetHtml = this.syncVisibleForPrepare(frame, quadCount, isTileBake);
     this.slotByTexId.clear();
     for (const desc of frame.imageAssets) this.slotByTexId.set(desc.texture_id, this.resolveAsset(desc));
     this.photoLod.flushLoads();
@@ -208,7 +197,42 @@ export class ImagePass {
     this.staging = prepared.staging;
     this.visibleHdrCount = prepared.visibleHdrCount;
     this.gpu.quadStore.upload(this.staging.f32.subarray(0, prepared.neededFloats));
-    this.lastStaticPrep = makeStaticImagePrepKey(frame, this.cache.version, hasWidgetHtml);
+    if (!isTileBake) this.lastStaticPrep = makeStaticImagePrepKey(frame, this.cache.version, hasWidgetHtml);
+  }
+
+  private shouldSkipPrepare(frame: FrameView, quadCount: number, isTileBake: boolean): boolean {
+    if (this.disposed) return true;
+    if (isTileBake) {
+      this.lastStaticPrep = null;
+      if (quadCount > 0) return false;
+      this.uploadedQuadCount = 0;
+      this.visibleHdrCount = 0;
+      return true;
+    }
+    if (
+      matchesStaticImagePrep(
+        this.lastStaticPrep,
+        frame,
+        this.cache.version,
+        this.cache.hasRetryableMissing(this.cfg.nowMs()),
+      )
+    )
+      return true;
+    if (quadCount === 0 && frame.imageAssets.length === 0) {
+      this.uploadedQuadCount = 0;
+      this.visibleHdrCount = 0;
+      if (!frame.tileCompositeQuads?.length && this.hasActiveAssets) this.clearEmptyFrameState();
+      return true;
+    }
+    return false;
+  }
+
+  private syncVisibleForPrepare(frame: FrameView, quadCount: number, isTileBake: boolean): boolean {
+    const hasWidgetHtml = !isTileBake && this.refreshVisibleKeys(frame.imageAssets, frame.imageQuads, quadCount);
+    if (quadCount > 0 && hasWidgetHtml)
+      collectVisibleQuadUvByTexId(frame.imageQuads, quadCount, frame, this.visibleUvByTexId);
+    else this.visibleUvByTexId.clear();
+    return hasWidgetHtml;
   }
 
   private clearEmptyFrameState(): void {
@@ -317,36 +341,6 @@ export class ImagePass {
     return hasWidgetHtml;
   }
 
-  private schedulePhotoUpgrade(key: string, sha256: string, targetBucket: number): void {
-    this.photoLod.scheduleUpgrade({
-      key,
-      targetBucket,
-      debounceMs: this.cfg.lodUpgradeDebounceMs,
-      canRun: (desired) => {
-        const cur = this.cache.texByKey.get(key);
-        return (
-          !this.disposed &&
-          this.visibleKeys.has(key) &&
-          Boolean(cur && !cur.reachedCeiling && desired > (cur.lodBucket ?? this.maxDim))
-        );
-      },
-      run: (bucket) =>
-        this.photoLod.enqueueLoad({ key, sha256, bucket, priority: bucket * bucket, isUpgrade: true }, true),
-    });
-  }
-
-  private maybeDemoteOversizedVisible(protectedKey: string): void {
-    if (!this.cache.isOverByteBudget()) return;
-    const v = this.cache.pickOversizedVisibleKey({
-      desiredBuckets: this.photoLod.desiredBucket,
-      inFlight: this.photoLod.inFlight,
-      protectedKey,
-    });
-    if (!v) return;
-    const task = { key: v.key, sha256: v.key.slice(4), bucket: v.targetBucket, priority: 1e15, isUpgrade: true };
-    this.photoLod.runInPlaceDemote(v.key, v.targetBucket, () => this.photoLod.enqueueLoad(task, true));
-  }
-
   private reportLoaded(sha256: string, pageIndex?: number): void {
     if (this.mediaCtx.onAssetStatusChange) this.statusReporter.report(this.mediaCtx, { sha256, pageIndex }, "loaded");
   }
@@ -376,19 +370,18 @@ export class ImagePass {
 
   private resolveCachedPhoto(desc: ImageAssetDescriptor, sha256: string, key: string, hit: TextureEntry): ResolvedSlot {
     this.reportLoaded(sha256);
-    if (hit.reachedCeiling === false) {
-      const upgradeBucket = upgradePhotoLodBucketIfNeeded({
-        currentBucket: hit.lodBucket ?? this.maxDim,
-        reachedCeiling: false,
-        targetPxW: desc.target_px_w,
-        targetPxH: desc.target_px_h,
-        maxDim: this.maxDim,
-      });
-      if (upgradeBucket !== null) {
-        this.photoLod.recordDesired(key, upgradeBucket);
-        this.schedulePhotoUpgrade(key, sha256, upgradeBucket);
-      }
-    }
+    maybeScheduleCachedPhotoUpgrade({
+      photoLod: this.photoLod,
+      key,
+      sha256,
+      hit,
+      targetPxW: desc.target_px_w,
+      targetPxH: desc.target_px_h,
+      maxDim: this.maxDim,
+      debounceMs: this.cfg.lodUpgradeDebounceMs,
+      isActive: () => !this.disposed && this.visibleKeys.has(key),
+      getCached: () => this.cache.texByKey.get(key),
+    });
     return this.textureSlot(hit);
   }
 
@@ -445,8 +438,8 @@ export class ImagePass {
       cfg: this.cfg,
       cache: this.cache,
       isLinear: this.hdrCapable,
-      guestBoardParam: this.mediaCtx.isGuest ? this.mediaCtx.boardId : undefined,
       isUpgrade,
+      guestBoardParam: this.mediaCtx.isGuest ? this.mediaCtx.boardId : undefined,
       isDisposed: () => this.disposed,
       commit: (o) => this.commitImageSource(o),
       onTerminal: (k, s, r) => this.markTerminalStatus(k, s, r),
@@ -471,7 +464,12 @@ export class ImagePass {
         hdrHeadroom: this.hdrHeadroom,
         isDisposed: () => this.disposed,
         onCommitted: (key, ref) => {
-          this.maybeDemoteOversizedVisible(key);
+          maybeDemoteOversizedVisiblePhoto({
+            photoLod: this.photoLod,
+            isOverByteBudget: this.cache.isOverByteBudget(),
+            pickOversized: (args) => this.cache.pickOversizedVisibleKey(args),
+            protectedKey: key,
+          });
           this.statusReporter.report(this.mediaCtx, ref, "loaded");
           this.mediaCtx.onAssetReady?.();
         },

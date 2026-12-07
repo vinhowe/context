@@ -31,4 +31,8 @@ ffi_bindings! {
   method canvas_set_dpr(f64 dpr) -> void => |c| { c.engine.set_dpr(dpr) };
   method canvas_semantic_hash() -> u64 => |c| { c.engine.semantic_tree_hash() };
   method canvas_frame_overlay_flags() -> u32 => |c| { c.engine.frame_overlay_flags() };
+  method canvas_set_tile_pool_capacity(u32 capacity) -> void => |c| { c.engine.set_tile_pool_capacity(u16::try_from(capacity).unwrap_or(u16::MAX)) };
+  method canvas_invalidate_tile_pool() -> void => |c| { c.engine.invalidate_tile_pool() };
+  method canvas_pending_tile_bake_count() -> usize => |c| { c.engine().pending_tile_bake_count() };
+  method canvas_tile_bake_image_assets_json() -> json("[]") => |c| { c.tile_bake_image_assets_json() };
 }
