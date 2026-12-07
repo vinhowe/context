@@ -162,6 +162,8 @@ final class ImageMemoryTests: XCTestCase {
   }
 
   func testPhotoLodPolicyBucketsHysteresisAndCeiling() {
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 64, targetPxH: 48), 128)
+    XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 128, targetPxH: 96), 128)
     XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 180, targetPxH: 120), 256)
     XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 256, targetPxH: 120), 256)
     XCTAssertEqual(PhotoLodPolicy.selectBucket(targetPxW: 257, targetPxH: 120), 512)

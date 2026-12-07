@@ -343,7 +343,7 @@ function attachLumaGrid(entry: TextureEntry | null, lumaGrid: Uint8Array | null)
   return entry && lumaGrid ? { ...entry, lumaGrid } : entry;
 }
 
-export async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
+async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
   if (opts.hdrReconstructor && opts.source.kind === "gainmap") {
     const lumaGrid = extractLumaGrid(opts.source.base);
     return attachLumaGrid(
@@ -369,4 +369,79 @@ export async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<T
     );
   }
   return uploadSimpleImageTexture(opts);
+}
+
+/** Upload a decoded `GpuImageSource` via the frame pacer, store it in `ImageTextureCache`, and notify host callbacks. */
+export async function commitGpuImageSource(
+  ctx: {
+    device: GpuDeviceLike;
+    gpu: ImagePassGpuResources;
+    cfg: ReturnType<typeof resolveImagePassConfig>;
+    cache: ImageTextureCache;
+    hdrCapable: boolean;
+    hdrHeadroom: number;
+    isDisposed: () => boolean;
+    onCommitted: (key: string, ref?: MediaAssetRef) => void;
+    onTerminal: (key: string, status: "missing" | "corrupt", ref?: MediaAssetRef) => void;
+  },
+  opts: CommitImageSourceOpts,
+): Promise<void> {
+  const { key, source, isHdrOrWide, pdfPageKey, ref, targetMaxDim, isUpgrade } = opts;
+  if (ctx.isDisposed() || source.width <= 0 || source.height <= 0) {
+    source.release();
+    if (!ctx.isDisposed() && !isUpgrade) ctx.onTerminal(key, "corrupt", ref);
+    return;
+  }
+  try {
+    const entry = await ctx.gpu.paceUpload(() =>
+      uploadGpuImageTexture({
+        device: ctx.device,
+        pipeline: ctx.gpu.pipeline,
+        sampler: ctx.gpu.sampler,
+        source,
+        maxDim: ctx.cfg.maxDim,
+        targetMaxDim,
+        resizeBitmapImpl: ctx.cfg.resizeBitmapImpl,
+        isDisposed: ctx.isDisposed,
+        isLinear: ctx.hdrCapable,
+        isHdrOrWide,
+        mipmapGen: ctx.gpu.mipmapGen,
+        hdrReconstructor: ctx.gpu.hdrReconstructor,
+        hdrHeadroom: ctx.hdrHeadroom,
+      }),
+    );
+    if (!entry) return;
+    ctx.cache.store(key, entry, pdfPageKey);
+    ctx.onCommitted(key, ref);
+  } catch {
+    source.release();
+    if (!isUpgrade) ctx.onTerminal(key, "corrupt", ref);
+  }
+}
+
+/** Build `fetchAndCommitMediaImage` / `fetchAndRasterizePdfPage` dependency callbacks for `ImagePass`. */
+export function buildMediaLoaderDeps(opts: {
+  cfg: ReturnType<typeof resolveImagePassConfig>;
+  cache: ImageTextureCache;
+  isLinear: boolean;
+  guestBoardParam: string | undefined;
+  isUpgrade: boolean;
+  isDisposed: () => boolean;
+  commit: (o: CommitImageSourceOpts) => Promise<void>;
+  onTerminal: (k: string, s: "missing" | "corrupt", r: MediaAssetRef) => void;
+}) {
+  return {
+    cfg: opts.cfg,
+    cache: opts.cache,
+    isLinear: opts.isLinear,
+    guestBoardParam: opts.guestBoardParam,
+    isDisposed: opts.isDisposed,
+    onCommit: (o: { key: string; bitmap: ImageBitmap; pdfPageKey?: string; ref?: MediaAssetRef }) =>
+      opts.commit({ ...o, source: wrapBitmapImageSource(o.bitmap), isHdrOrWide: false, isUpgrade: opts.isUpgrade }),
+    onCommitSource: (o: Omit<CommitImageSourceOpts, "pdfPageKey" | "isUpgrade">) =>
+      opts.commit({ ...o, isUpgrade: opts.isUpgrade }),
+    onTerminal: (k: string, s: "missing" | "corrupt", r: MediaAssetRef) => {
+      if (!opts.isUpgrade) opts.onTerminal(k, s, r);
+    },
+  };
 }

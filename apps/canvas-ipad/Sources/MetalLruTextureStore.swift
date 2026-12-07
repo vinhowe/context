@@ -126,7 +126,7 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
 
   func evictDownTo(_ targetCount: Int, protectedKeys: Set<Key> = []) {
     while entries.count > targetCount {
-      guard let victim = selectVictim(protectedKeys: protectedKeys) else { break }
+      guard let victim = selectVictim(protectedKeys: protectedKeys, allowProtectedFallback: true) else { break }
       evict(victim)
     }
   }
@@ -143,24 +143,25 @@ final class MetalLruTextureStore<Key: Hashable, Meta> {
     failures.removeAll()
   }
 
-  private func selectVictim(protectedKeys: Set<Key>) -> Key? {
+  private func selectVictim(protectedKeys: Set<Key>, allowProtectedFallback: Bool) -> Key? {
     var bestUnprotected: (Key, UInt64)?
     var bestAny: (Key, UInt64)?
     for key in entries.keys {
       let tick = lastUsedTick[key] ?? 0
-      if bestAny == nil || tick < bestAny!.1 { bestAny = (key, tick) }
+      if allowProtectedFallback && (bestAny == nil || tick < bestAny!.1) { bestAny = (key, tick) }
       if !protectedKeys.contains(key), bestUnprotected == nil || tick < bestUnprotected!.1 {
         bestUnprotected = (key, tick)
       }
     }
-    return bestUnprotected?.0 ?? bestAny?.0
+    return bestUnprotected?.0 ?? (allowProtectedFallback ? bestAny?.0 : nil)
   }
 
   private func enforceBudget(protectedKeys: Set<Key>) {
     while entries.count > maxCount
       || (maxBytes.map { totalBytes > $0 && entries.count > minCountForByteEviction } ?? false)
     {
-      guard let victim = selectVictim(protectedKeys: protectedKeys) else { break }
+      // Never evict currently-visible textures during normal budget enforcement (prevents reload-evict flicker loops).
+      guard let victim = selectVictim(protectedKeys: protectedKeys, allowProtectedFallback: false) else { break }
       evict(victim)
     }
   }

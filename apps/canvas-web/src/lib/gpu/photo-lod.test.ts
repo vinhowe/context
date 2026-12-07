@@ -106,6 +106,8 @@ function makeFrame(quads: Float32Array, imageAssets: ImageAssetDescriptor[]): Fr
 
 void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
   void it("picks power-of-2 buckets, enforces 1.15x upgrade hysteresis, and never re-decodes on zoom-out or ceiling", () => {
+    assert.equal(selectPhotoLodBucket(64, 48, 4096), 128);
+    assert.equal(selectPhotoLodBucket(128, 96, 4096), 128);
     assert.equal(selectPhotoLodBucket(180, 120, 4096), 256);
     assert.equal(selectPhotoLodBucket(256, 120, 4096), 256);
     assert.equal(selectPhotoLodBucket(257, 120, 4096), 512);
@@ -236,6 +238,128 @@ void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
     pass.prepare(makeFrame(quads, [lowDesc]));
     await flushMicrotasks();
     assert.equal(fetchCount, 2);
+    pass.dispose();
+  });
+
+  void it("never evicts currently-visible textures past maxCachedTextures (zero overview flicker)", () => {
+    const destroyed: string[] = [];
+    const cache = new ImageTextureCache(4, 4000, 1024 * 1024);
+    const visible = new Set<string>();
+    for (let i = 0; i < 10; i++) visible.add(`img:vis${i}`);
+    cache.setVisibleKeys(visible);
+
+    for (let i = 0; i < 10; i++) {
+      cache.store(`img:vis${i}`, {
+        texture: makeFakeTexture(128, 128, destroyed, `vis${i}`),
+        bindGroup: {},
+        estimatedBytes: 1000,
+        lodBucket: 128,
+      });
+    }
+    assert.deepEqual(destroyed, []);
+    assert.equal(cache.texByKey.size, 10);
+
+    // Once keys scroll offscreen, normal budget eviction trims them cleanly.
+    cache.setVisibleKeys(new Set(["img:vis8", "img:vis9"]));
+    cache.store("img:vis9", {
+      texture: makeFakeTexture(128, 128, destroyed, "vis9-new"),
+      bindGroup: {},
+      estimatedBytes: 1000,
+      lodBucket: 128,
+    });
+    assert.equal(cache.texByKey.size, 4);
+    assert.equal(cache.texByKey.has("img:vis8"), true);
+    assert.equal(cache.texByKey.has("img:vis9"), true);
+    cache.dispose();
+  });
+
+  void it("demotes oversized visible textures in-place under VRAM pressure without loading flash", async () => {
+    const gpu = makeTestGpu();
+    const shaA = "a".repeat(64);
+    const shaB = "b".repeat(64);
+    const pass = new ImagePass(gpu.device, "bgra8unorm", gpu.uniformBuf, {
+      maxCachedBytes: 600_000,
+      lodUpgradeDebounceMs: 0,
+      resizeImageBitmapImpl: (_bmp, width, height) => Promise.resolve({ width, height, close: () => undefined }),
+      blobCache: {
+        getImageBitmap: (): Promise<ImageBitmapResult> =>
+          Promise.resolve({ status: "loaded", bitmap: { width: 1024, height: 1024, close: () => undefined } }),
+        getBlobBytes: (): Promise<BlobBytesResult> => Promise.resolve({ status: "missing" }),
+        dispose: () => undefined,
+      } as unknown as BlobCache,
+      pdfRasterizer: { requestPageBitmap: () => undefined, dispose: () => undefined } as unknown as PdfRasterizer,
+    });
+
+    const quads1 = new Float32Array(IMAGE_FLOATS_PER_QUAD);
+    quads1[11] = packU23(1);
+    const bigA: ImageAssetDescriptor = {
+      texture_id: 1,
+      kind: "media_image",
+      sha256: shaA,
+      world_width: 500,
+      world_height: 500,
+      target_px_w: 500,
+      target_px_h: 500,
+    };
+    pass.prepare(makeFrame(quads1, [bigA]));
+    await flushMicrotasks();
+    assert.deepEqual(gpu.createdSizes.at(-1), [512, 512]);
+
+    // Zoom out so A & B are both visible at 64px (bucket 128) while A is resident at 512px (~1.4 MB > 600 KB budget).
+    const quads2 = new Float32Array(2 * IMAGE_FLOATS_PER_QUAD);
+    quads2[11] = packU23(1);
+    quads2[IMAGE_FLOATS_PER_QUAD + 11] = packU23(2);
+    const smallA: ImageAssetDescriptor = { ...bigA, target_px_w: 64, target_px_h: 64 };
+    const smallB: ImageAssetDescriptor = { ...smallA, texture_id: 2, sha256: shaB };
+    pass.prepare(makeFrame(quads2, [smallA, smallB]));
+    // A stays rendered (IMAGE_STATE_TEXTURE) throughout!
+    assert.equal(gpu.getLastFlags()[0], IMAGE_STATE_TEXTURE);
+    await flushMicrotasks();
+    // Both A (demoted in-place to 128x128) and B (loaded at 128x128) render cleanly with zero loading flash!
+    pass.prepare(makeFrame(quads2, [smallA, smallB]));
+    assert.deepEqual(gpu.getLastFlags(), [IMAGE_STATE_TEXTURE, IMAGE_STATE_TEXTURE]);
+    assert.deepEqual(gpu.createdSizes.at(-1), [128, 128]);
+    pass.dispose();
+  });
+
+  void it("skips redundant quadStore uploads on unchanged retained static frames", async () => {
+    let writeCount = 0;
+    const gpu = makeTestGpu();
+    const origWrite = gpu.device.queue.writeBuffer;
+    gpu.device.queue.writeBuffer = (buf, off, data) => {
+      writeCount++;
+      origWrite(buf, off, data);
+    };
+    const sha = "c".repeat(64);
+    const pass = new ImagePass(gpu.device, "bgra8unorm", gpu.uniformBuf, {
+      blobCache: {
+        getImageBitmap: (): Promise<ImageBitmapResult> =>
+          Promise.resolve({ status: "loaded", bitmap: { width: 64, height: 64, close: () => undefined } }),
+        getBlobBytes: (): Promise<BlobBytesResult> => Promise.resolve({ status: "missing" }),
+        dispose: () => undefined,
+      } as unknown as BlobCache,
+      pdfRasterizer: { requestPageBitmap: () => undefined, dispose: () => undefined } as unknown as PdfRasterizer,
+    });
+
+    const quads = new Float32Array(IMAGE_FLOATS_PER_QUAD);
+    quads[11] = packU23(1);
+    const desc: ImageAssetDescriptor = {
+      texture_id: 1,
+      kind: "media_image",
+      sha256: sha,
+      world_width: 100,
+      world_height: 100,
+      target_px_w: 100,
+      target_px_h: 100,
+    };
+    const frame = { ...makeFrame(quads, [desc]), staticEpoch: 7n, staticImageQuadFloats: IMAGE_FLOATS_PER_QUAD };
+    pass.prepare(frame);
+    await flushMicrotasks();
+    pass.prepare(frame); // uploads resolved texture state once
+    const afterReadyWrites = writeCount;
+    pass.prepare(frame); // retained hit -> zero upload
+    pass.prepare(frame); // retained hit -> zero upload
+    assert.equal(writeCount, afterReadyWrites);
     pass.dispose();
   });
 });

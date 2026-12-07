@@ -3,7 +3,7 @@
  * accounting — conceptually 1:1 with iPad Metal `PhotoLodPolicy` (`MetalImageTextureCache.swift`).
  */
 
-const PHOTO_LOD_BUCKETS = [256, 512, 1024, 2048, 4096] as const;
+const PHOTO_LOD_BUCKETS = [128, 256, 512, 1024, 2048, 4096] as const;
 const DEFAULT_PHOTO_LOD_BUCKET = 1024;
 const PHOTO_LOD_UPGRADE_HYSTERESIS = 1.15;
 export const PHOTO_LOD_UPGRADE_DEBOUNCE_MS = 120;
@@ -59,4 +59,137 @@ export function estimateTextureVramBytes(width: number, height: number, format: 
   else if (format === "rgba32float") bpp = 16;
   const base = w * h * bpp;
   return mipLevelCount > 1 ? Math.floor((base * 4) / 3) : base;
+}
+
+/** Coordinates zoom-in photo LOD upgrades and VRAM-pressure in-place demotions without flicker. */
+export class PhotoLodScheduler {
+  readonly desiredBucket = new Map<string, number>();
+  readonly inFlight = new Map<string, number>();
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  beginFrame(): void {
+    this.desiredBucket.clear();
+  }
+
+  recordDesired(key: string, bucket: number): void {
+    this.desiredBucket.set(key, Math.max(this.desiredBucket.get(key) ?? 0, bucket));
+  }
+
+  prune(visibleKeys: ReadonlySet<string>): void {
+    if (this.timers.size === 0) return;
+    for (const [key, timer] of this.timers) {
+      if (!visibleKeys.has(key)) {
+        clearTimeout(timer);
+        this.timers.delete(key);
+      }
+    }
+  }
+
+  scheduleUpgrade(opts: {
+    key: string;
+    targetBucket: number;
+    debounceMs: number;
+    run: (desired: number) => Promise<void>;
+    canRun: (desired: number) => boolean;
+  }): void {
+    const { key, targetBucket, debounceMs } = opts;
+    if ((this.inFlight.get(key) ?? 0) >= targetBucket) return;
+    const execute = () => {
+      this.timers.delete(key);
+      const desired = this.desiredBucket.get(key) ?? targetBucket;
+      if (!opts.canRun(desired) || (this.inFlight.get(key) ?? 0) >= desired) return;
+      this.inFlight.set(key, desired);
+      void opts.run(desired).finally(() => {
+        if (this.inFlight.get(key) === desired) this.inFlight.delete(key);
+      });
+    };
+    if (debounceMs === 0) return execute();
+    if (this.timers.has(key)) return;
+    this.timers.set(key, setTimeout(execute, debounceMs));
+  }
+
+  runInPlaceDemote(key: string, targetBucket: number, run: () => Promise<void>): void {
+    if (this.inFlight.has(key)) return;
+    this.inFlight.set(key, targetBucket);
+    void run().finally(() => {
+      if (this.inFlight.get(key) === targetBucket) this.inFlight.delete(key);
+    });
+  }
+
+  clear(): void {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+    this.timers.clear();
+    this.desiredBucket.clear();
+    this.inFlight.clear();
+  }
+}
+
+/** Populate genuinely-visible cache keys from `assets` referenced by on-screen quads; returns `true` if any `widget_html` is present. */
+export function collectVisibleAssetKeys(args: {
+  assets: readonly {
+    texture_id: number;
+    kind: string;
+    sha256?: string | undefined;
+    page_index?: number | undefined;
+  }[];
+  visibleTexIds: ReadonlySet<number>;
+  quadCount: number;
+  latestPdfByPage: ReadonlyMap<string, string>;
+  outKeys: Set<string>;
+}): boolean {
+  args.outKeys.clear();
+  let hasWidgetHtml = false;
+  for (const desc of args.assets) {
+    if (desc.kind === "widget_html") {
+      hasWidgetHtml = true;
+      continue;
+    }
+    if (args.quadCount > 0 && !args.visibleTexIds.has(desc.texture_id)) continue;
+    if (!desc.sha256) continue;
+    if (desc.kind === "media_image") args.outKeys.add(`img:${desc.sha256}`);
+    else if (desc.kind === "media_pdf_page" && desc.page_index !== undefined) {
+      const latest = args.latestPdfByPage.get(`pdf:${desc.sha256}:${desc.page_index}`);
+      if (latest) args.outKeys.add(latest);
+    }
+  }
+  return hasWidgetHtml;
+}
+
+export interface StaticImagePrepKey {
+  readonly epoch: bigint;
+  readonly assetEpoch: bigint;
+  readonly quadLen: number;
+  readonly cacheVer: number;
+}
+
+/** True when `frame` reuses the exact static image quad buffer and texture cache state from `prev`. */
+export function matchesStaticImagePrep(
+  prev: StaticImagePrepKey | null,
+  frame: {
+    staticEpoch?: bigint | undefined;
+    imageAssetsEpoch: bigint;
+    imageQuads: Float32Array;
+    staticImageQuadFloats?: number | undefined;
+  },
+  cacheVer: number,
+): boolean {
+  if (!prev || !frame.staticEpoch || frame.staticEpoch <= 0n) return false;
+  const staticLen = frame.staticImageQuadFloats ?? frame.imageQuads.length;
+  return (
+    frame.imageQuads.length === staticLen &&
+    prev.epoch === frame.staticEpoch &&
+    prev.assetEpoch === frame.imageAssetsEpoch &&
+    prev.quadLen === frame.imageQuads.length &&
+    prev.cacheVer === cacheVer
+  );
+}
+
+/** Build a retained static-prep cache key when `frame` has a stable static prefix and no live HTML widgets. */
+export function makeStaticImagePrepKey(
+  frame: { staticEpoch?: bigint | undefined; imageAssetsEpoch: bigint; imageQuads: Float32Array },
+  cacheVer: number,
+  hasWidgetHtml: boolean,
+): StaticImagePrepKey | null {
+  if (hasWidgetHtml || !frame.staticEpoch || frame.staticEpoch <= 0n) return null;
+  return { epoch: frame.staticEpoch, assetEpoch: frame.imageAssetsEpoch, quadLen: frame.imageQuads.length, cacheVer };
 }

@@ -151,6 +151,17 @@ function applySlotToStagingQuad(staging: StagingBuffers, base: number, origFlags
   }
 }
 
+/** Collect the set of non-zero 23-bit `texture_id`s actually referenced by visible `imageQuads`. */
+export function collectQuadTextureIds(quads: Float32Array, quadCount: number, out: Set<number>): void {
+  out.clear();
+  if (quadCount <= 0) return;
+  const u32 = new Uint32Array(quads.buffer, quads.byteOffset, quadCount * IMAGE_FLOATS_PER_QUAD);
+  for (let q = 0; q < quadCount; q++) {
+    const texId = (u32[q * IMAGE_FLOATS_PER_QUAD + 11] ?? 0) & 0x007f_ffff;
+    if (texId > 0) out.add(texId);
+  }
+}
+
 /** Populate staging quad buffers, per-quad bind groups, and visible HDR count for `ImagePass.prepare`. */
 export function prepareImageQuadSlots(args: {
   quads: Float32Array;

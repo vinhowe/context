@@ -45,7 +45,7 @@ interface MemoryEntry {
 }
 
 const DEFAULT_MAX_MEMORY_BYTES = 64 * 1024 * 1024;
-const DEFAULT_MAX_MEMORY_ENTRIES = 32;
+const DEFAULT_MAX_MEMORY_ENTRIES = 256;
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
