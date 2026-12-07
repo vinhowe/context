@@ -54,4 +54,48 @@ describe("BrowserPermissionStore", () => {
     expect(originOfUrl("about:blank")).toBeNull();
     expect(permissionDetail("media", ["video", "audio"])).toContain("camera and microphone");
   });
+
+  it("auto-allows challenge-critical storage/attestation permissions while keeping sensitive ones gated", () => {
+    const store = new BrowserPermissionStore(makeDir());
+    type CheckFn = (wc: unknown, perm: string, origin: string) => boolean;
+    type ReqFn = (wc: unknown, perm: string, cb: (ok: boolean) => void, details: { requestingUrl: string }) => void;
+    const handlers: { check?: CheckFn; req?: ReqFn } = {};
+    const fakeSession = {
+      setPermissionCheckHandler: (fn: CheckFn) => {
+        handlers.check = fn;
+      },
+      setPermissionRequestHandler: (fn: ReqFn) => {
+        handlers.req = fn;
+      },
+    };
+    const promptUser = vi.fn().mockResolvedValue({ decision: "block" as const, remember: false });
+    store.installOn(fakeSession as never, promptUser);
+
+    expect(handlers.check).toBeTypeOf("function");
+    expect(handlers.req).toBeTypeOf("function");
+
+    for (const perm of [
+      "storage-access",
+      "top-level-storage-access",
+      "persistent-storage",
+      "mediaKeySystem",
+      "sensors",
+      "unknown",
+    ]) {
+      expect(handlers.check?.(null, perm, "https://challenges.cloudflare.com")).toBe(true);
+      const cb = vi.fn();
+      handlers.req?.({ getURL: () => "https://challenges.cloudflare.com" }, perm, cb, {
+        requestingUrl: "https://challenges.cloudflare.com",
+      });
+      expect(cb).toHaveBeenCalledWith(true);
+    }
+
+    for (const denied of ["geolocation", "usb", "hid", "serial", "local-fonts"]) {
+      expect(handlers.check?.(null, denied, "https://example.com")).toBe(false);
+      const cb = vi.fn();
+      handlers.req?.({ getURL: () => "https://example.com" }, denied, cb, { requestingUrl: "https://example.com" });
+      expect(cb).toHaveBeenCalledWith(false);
+    }
+    expect(promptUser).not.toHaveBeenCalled();
+  });
 });

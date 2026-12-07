@@ -12,6 +12,7 @@ import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc, registerStatsIpc } from "./ipc.js";
+import { chromeUserAgent } from "./browser/helpers.js";
 import { registerBrowserIpc } from "./browser/ipc.js";
 import { BrowserManager } from "./browser/manager.js";
 import { LiveFrameManager } from "./live-frames.js";
@@ -52,6 +53,7 @@ const CONTEXT_WARM_DELAY_MS = 1500;
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 startReached("modules");
 app.setName("Context");
+app.userAgentFallback = chromeUserAgent();
 // Enable HTML-in-Canvas (CanvasDrawElement) on Electron 45 (on by default in Electron 46).
 app.commandLine.appendSwitch("enable-blink-features", "CanvasDrawElement");
 initDiagnostics({ build: readRunningBuild(here), plannedRestart: restarting() });
@@ -62,7 +64,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "crx", privileges: { standard: true, secure: true, bypassCSP: true, supportFetchAPI: true } },
 ]);
 
-if (process.env.SIDEBAR_DEBUG) {
+if (process.env.SIDEBAR_DEBUG && process.env.SIDEBAR_DEBUG !== "0") {
   app.commandLine.appendSwitch("remote-debugging-port", process.env.SIDEBAR_DEBUG_PORT ?? "9334");
   app.commandLine.appendSwitch("remote-allow-origins", "*");
 }

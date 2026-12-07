@@ -20,7 +20,25 @@ const MANAGED_PERMISSIONS = new Set<BrowserPermissionKind>([
   "window-management",
 ]);
 
-const AUTO_ALLOW_PERMISSIONS = new Set(["fullscreen", "pointerLock"]);
+/**
+ * Non-sensitive and challenge-critical Chromium permissions allowed by default (matching standard
+ * Chrome behavior). Includes `storage-access` / `top-level-storage-access` for cross-origin
+ * verification iframes (e.g. Cloudflare Turnstile) and `unknown` for unmapped internal Chromium
+ * permissions such as Private State Tokens / Privacy Pass, while all hardware, location, network,
+ * and sensitive user-data permissions remain explicitly gated.
+ */
+const AUTO_ALLOW_PERMISSIONS = new Set([
+  "fullscreen",
+  "pointerLock",
+  "storage-access",
+  "top-level-storage-access",
+  "persistent-storage",
+  "mediaKeySystem",
+  "screen-wake-lock",
+  "background-sync",
+  "sensors",
+  "unknown",
+]);
 
 function isManagedPermission(permission: string): permission is BrowserPermissionKind {
   return MANAGED_PERMISSIONS.has(permission as BrowserPermissionKind);

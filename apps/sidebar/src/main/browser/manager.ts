@@ -20,7 +20,7 @@ import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js"
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
-import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl } from "./helpers.js";
+import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
 import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
@@ -58,8 +58,13 @@ export class BrowserManager {
 
   constructor(private readonly opts: BrowserManagerOptions) {
     const userDataDir = app.getPath("userData");
+    const userAgent = chromeUserAgent();
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
-    this.browserSession.setUserAgent(chromeUserAgent());
+    this.browserSession.setUserAgent(userAgent);
+    this.browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
+      const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent);
+      callback(updated ? { requestHeaders: updated } : {});
+    });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);

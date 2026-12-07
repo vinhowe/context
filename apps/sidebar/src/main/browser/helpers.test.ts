@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLoadErrorUrl,
+  chromeUserAgent,
   DEFAULT_BROWSER_URL,
   formatPopupTitle,
   isExternalUrl,
   nextZoom,
   normalizeBrowserUrl,
+  reducedChromeVersion,
+  sanitizeBrowserRequestHeaders,
 } from "./helpers.js";
 
 describe("browser URL, popup, external scheme, and zoom helpers", () => {
@@ -60,5 +63,44 @@ describe("browser URL, popup, external scheme, and zoom helpers", () => {
     expect(nextZoom(1.75, "reset")).toBe(1);
     expect(nextZoom(3, "in")).toBe(3);
     expect(nextZoom(0.5, "out")).toBe(0.5);
+  });
+
+  it("formats a reduced Chrome User-Agent string without unreduced build numbers", () => {
+    expect(reducedChromeVersion("156.0.7890.42")).toBe("156.0.0.0");
+    expect(reducedChromeVersion("")).toBe("156.0.0.0");
+    expect(chromeUserAgent("156.0.7890.42", "darwin")).toBe(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    );
+    expect(chromeUserAgent("156.0.7890.42", "linux")).toBe(
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+    );
+  });
+
+  it("scrubs leaked Electron/Context tokens from UA and Client Hint headers only when present", () => {
+    const fallback = chromeUserAgent("156.0.7890.42", "darwin");
+    expect(
+      sanitizeBrowserRequestHeaders(
+        {
+          "User-Agent": fallback,
+          "Sec-CH-UA": '"Chromium";v="156", "Not;A=Brand";v="24"',
+        },
+        fallback,
+      ),
+    ).toBeNull();
+
+    expect(
+      sanitizeBrowserRequestHeaders(
+        {
+          "User-Agent": "Mozilla/5.0 Context/0.0.0 Chrome/156.0.7890.42 Electron/45.5.0 Safari/537.36",
+          "Sec-CH-UA": '"Electron";v="45", "Chromium";v="156", "Not;A=Brand";v="24"',
+          "Sec-CH-UA-Full-Version-List": '"Context";v="0.0.0", "Chromium";v="156.0.7890.42"',
+        },
+        fallback,
+      ),
+    ).toEqual({
+      "User-Agent": fallback,
+      "Sec-CH-UA": '"Chromium";v="156", "Not;A=Brand";v="24"',
+      "Sec-CH-UA-Full-Version-List": '"Chromium";v="156.0.7890.42"',
+    });
   });
 });

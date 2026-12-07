@@ -32,11 +32,58 @@ export function normalizeBrowserUrl(raw: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
 }
 
-export function chromeUserAgent(): string {
-  const chrome = process.versions.chrome || "156.0.0.0";
-  return process.platform === "darwin"
-    ? `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36`
-    : `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome} Safari/537.36`;
+const FALLBACK_CHROME_MAJOR = "156";
+const ELECTRON_OR_CONTEXT_TOKEN_RE = /\b(?:Electron|Context)\/[^\s]+/i;
+const ELECTRON_OR_CONTEXT_BRAND_RE = /"(?:Electron|Context)"/i;
+
+/** Chrome User-Agent Reduction format (`<major>.0.0.0`) matching modern Chromium's reduced UA string. */
+export function reducedChromeVersion(fullVersion = process.versions.chrome): string {
+  const major = /^(\d+)/.exec(fullVersion)?.[1] ?? FALLBACK_CHROME_MAJOR;
+  return `${major}.0.0.0`;
+}
+
+export function chromeUserAgent(chromeVersion = process.versions.chrome, platform = process.platform): string {
+  const reduced = reducedChromeVersion(chromeVersion);
+  return platform === "darwin"
+    ? `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${reduced} Safari/537.36`
+    : `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${reduced} Safari/537.36`;
+}
+
+function stripAppBrandsFromClientHint(value: string): string {
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0 && !ELECTRON_OR_CONTEXT_BRAND_RE.test(entry))
+    .join(", ");
+}
+
+/**
+ * Scrub Electron/Context tokens if any internal request slips past `setUserAgent` or adds app brands to
+ * `Sec-CH-UA*` headers, while leaving Chromium's native `Sec-CH-UA` consistent with `navigator.userAgentData`.
+ * Returns a cloned header map only when a header changed, or `null` on the clean fast path.
+ */
+export function sanitizeBrowserRequestHeaders(
+  headers: Readonly<Record<string, string>>,
+  fallbackUserAgent: string,
+): Record<string, string> | null {
+  let next: Record<string, string> | null = null;
+  for (const [key, value] of Object.entries(headers)) {
+    const lower = key.toLowerCase();
+    if (lower === "user-agent" && ELECTRON_OR_CONTEXT_TOKEN_RE.test(value)) {
+      next ??= { ...headers };
+      next[key] = fallbackUserAgent;
+    } else if (
+      (lower === "sec-ch-ua" || lower === "sec-ch-ua-full-version-list") &&
+      ELECTRON_OR_CONTEXT_BRAND_RE.test(value)
+    ) {
+      const cleaned = stripAppBrandsFromClientHint(value);
+      if (cleaned) {
+        next ??= { ...headers };
+        next[key] = cleaned;
+      }
+    }
+  }
+  return next;
 }
 
 export function nextZoom(current: number, delta: "in" | "out" | "reset"): number {
