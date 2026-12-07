@@ -48,7 +48,7 @@
 </script>
 
 {#if resolvedImages.length > 0}
-  <div class="mt-2 flex flex-wrap gap-2">
+  <div class="mt-2 flex flex-wrap gap-2 first:mt-0">
     {#each resolvedImages as { attachment, state } (attachment.id)}
       {#if state._tag === "Success" && !failedIds.has(attachment.id)}
         <button
@@ -84,7 +84,7 @@
 {/if}
 
 {#if files.length > 0}
-  <div class="mt-1.5 flex flex-wrap gap-1.5">
+  <div class="mt-1.5 flex flex-wrap gap-1.5 first:mt-0">
     {#each files as file (file.id)}
       <span
         class="inline-flex items-center gap-1 rounded-control border bg-background/60 px-2 py-0.5 text-2xs text-muted-foreground"

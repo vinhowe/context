@@ -18,6 +18,7 @@
     shellView,
     threadState,
     unarchiveThread,
+    type ChatAttachment,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
@@ -308,16 +309,19 @@
 <Requests {environmentId} {threadId} {requests} />
 <QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
 <Composer
+  {environmentId}
   draftKey={threadId}
   placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.running")}
   sendLabel={runId === null ? undefined : copy("agents.composer.queue_action")}
   sendKind={runId === null ? "send" : "queue"}
-  onSend={(text: string) => sendMessage(environmentId, threadId, text, runId === null ? "start" : "queue")}
+  onSend={(text: string, attachments: readonly ChatAttachment[]) =>
+    sendMessage(environmentId, threadId, { text, mode: runId === null ? "start" : "queue", attachments })}
   alternate={runId === null
     ? undefined
     : {
         label: copy("agents.composer.steer"),
         kind: "steer",
-        onSend: (text: string) => sendMessage(environmentId, threadId, text, "steer"),
+        onSend: (text: string, attachments: readonly ChatAttachment[]) =>
+          sendMessage(environmentId, threadId, { text, mode: "steer", attachments }),
       }}
 />

@@ -36,7 +36,7 @@ rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exc
   "$ROOT/apps/sidebar/" "$REMOTE":dev/note-agent/apps/sidebar/
 rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude .svelte-check --exclude test-results --exclude .playwright-cli \
   "$ROOT/apps/canvas-web/" "$REMOTE":dev/note-agent/apps/canvas-web/
-( cd "$ROOT" && rsync -azR --delete \
+( cd "$ROOT" && rsync -azRL --delete \
   crates/canvas-wasm/pkg assets/fonts assets/fallback-fonts \
   "$REMOTE":dev/note-agent/ )
 rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \

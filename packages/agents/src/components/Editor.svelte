@@ -16,7 +16,7 @@
   import { editorKeyAction, type EditorKeyAction } from "../keys/editorKeys";
   import { nav, type EditorControls } from "../keys/nav.svelte";
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
-  import { clipboardImageFile } from "../lib/editorHelpers";
+  import { clipboardFiles, clipboardImageFile } from "../lib/editorHelpers";
   import { getLinkMeta } from "../lib/linkMeta";
   import { cn } from "@context/ui";
   import "../lib/vimHooks";
@@ -36,6 +36,7 @@
     onSubmit,
     onAlternateSubmit,
     onPasteImage,
+    onPasteFiles,
     onLeave,
     resolveImageUrl,
     extraExtensions,
@@ -56,6 +57,8 @@
     onAlternateSubmit?: ((text: string) => boolean | Promise<boolean>) | undefined;
     /** Intercept pasted or dropped image files before default handling. */
     onPasteImage?: ((file: File) => void | Promise<void>) | undefined;
+    /** Intercept all pasted or dropped files (images and attachments) before default handling. */
+    onPasteFiles?: ((files: readonly File[]) => void | Promise<void>) | undefined;
     /** Custom Escape-in-idle-normal handler (defaults to `nav.leaveEditor()`). */
     onLeave?: (() => void) | undefined;
     /** Resolve markdown image URLs (e.g. `asset:<sha>.<ext>`) for inline CM6 live preview. */
@@ -162,7 +165,7 @@
 
   // Capture runs before CodeMirror's own handlers on the content element.
   function onKeydown(event: KeyboardEvent) {
-    if (event.target !== view?.contentDOM) return;
+    if (!view || !(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return;
     const action = editorKeyAction(
       {
         key: event.key,
@@ -193,30 +196,34 @@
     const md = useMarkdown();
     const { fetchLinkTitle, fetchLinkIcon } = getLinkMeta();
     const pasteLink = md ? createLinkPasteHandler(fetchLinkTitle) : undefined;
-    const handlePaste = (event: ClipboardEvent, editorView: EditorView): boolean => {
+    const handleTransfer = (data: DataTransfer | null | undefined, event: Event): boolean => {
+      if (onPasteFiles) {
+        const files = clipboardFiles(data);
+        if (files.length > 0) {
+          event.preventDefault();
+          void onPasteFiles(files);
+          return true;
+        }
+      }
       if (onPasteImage) {
-        const file = clipboardImageFile(event.clipboardData);
+        const file = clipboardImageFile(data);
         if (file) {
           event.preventDefault();
           void onPasteImage(file);
           return true;
         }
       }
-      return pasteLink ? pasteLink(event, editorView) : false;
+      return false;
     };
-    const handleDrop = (event: DragEvent): boolean => {
-      if (!onPasteImage) return false;
-      const file = clipboardImageFile(event.dataTransfer);
-      if (!file) return false;
-      event.preventDefault();
-      void onPasteImage(file);
-      return true;
-    };
+    const handlePaste = (event: ClipboardEvent, editorView: EditorView): boolean =>
+      handleTransfer(event.clipboardData, event) || (pasteLink ? pasteLink(event, editorView) : false);
+    const handleDrop = (event: DragEvent): boolean => handleTransfer(event.dataTransfer, event);
+    const editorDefaultKeymap = defaultKeymap.filter((binding) => binding.key !== "Mod-Enter");
     return [
       createVimExtension(),
       history(),
       drawSelection(),
-      keymap.of([...defaultKeymap, ...historyKeymap]),
+      keymap.of([...editorDefaultKeymap, ...historyKeymap]),
       placeholderText(plain(placeholder)),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ "aria-label": plain(placeholder) }),

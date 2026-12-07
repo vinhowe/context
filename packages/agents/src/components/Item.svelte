@@ -45,9 +45,9 @@
   checkpoints, notices, types added upstream later) falls through to a one-line summary.
 -->
 {#if item.type === "user_message"}
-  <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-body/relaxed whitespace-pre-wrap">
+  <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-body/relaxed">
     {#if (item.textOmitted ?? false) || item.text.length > 0}
-      <div>{item.textOmitted ? omitted : item.text}</div>
+      <div class="whitespace-pre-wrap">{item.textOmitted ? omitted : item.text}</div>
     {/if}
     {#if item.attachments.length > 0}
       <MessageAttachments attachments={item.attachments} {environmentId} />

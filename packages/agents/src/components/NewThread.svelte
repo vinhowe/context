@@ -26,6 +26,7 @@
     serverConfig,
     shellView,
     startThread,
+    type ChatAttachment,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
@@ -268,7 +269,7 @@
     }),
   );
 
-  async function start(text: string) {
+  async function start(text: string, attachments: readonly ChatAttachment[]) {
     if (!projectId || !instanceId || !model || needsBaseRef) throw new Error(plain(copy("agents.form.pick_first")));
     const modelSelection = { instanceId: instanceId as ProviderInstanceId, model } as ModelSelection;
     const project = projectId === SCRATCH ? await scratchProject(environmentId) : (projectId as ProjectId);
@@ -286,6 +287,7 @@
       runtimeMode: runtimeMode as RuntimeMode,
       workspaceStrategy,
       text,
+      attachments,
     });
     onThreadCreated?.(environmentId, threadId);
     nav.leaveEditor();
@@ -316,6 +318,7 @@
 </div>
 {#key initialDraft?.text ?? ""}
   <Composer
+    {environmentId}
     draftKey={initialDraft ? `seed:${initialDraft.entryTitle ?? "draft"}` : "new"}
     initialText={initialDraft?.text}
     placeholder={copy("agents.composer.first")}
