@@ -6,8 +6,8 @@ use crate::frame::{
     DRAW_OP_IMAGE, IMAGE_FLOATS_PER_QUAD, ImageAssetKind, ImageQuadInstance, push_draw_op,
 };
 use crate::geometry::{
-    effective_card_size, layout_card_cached, node_local_to_world, rotated_rect_aabb,
-    world_to_node_local,
+    card_may_contain_world, effective_card_size, layout_card_cached, node_local_to_world,
+    rotated_rect_aabb, world_to_node_local,
 };
 use crate::pack_media::{AssetKeySpec, MediaAssetStatus, allocate_texture_id};
 use crate::pack_viewport::{FrameBuffers, PackEnv};
@@ -19,6 +19,7 @@ use canvas_sync::TextCrdt;
 use std::collections::{BTreeSet, HashMap};
 
 const LINK_HIT_PAD_WORLD: f64 = 2.0;
+const MIN_FAVICON_HYDRATE_ZOOM: f64 = 0.20;
 
 /// Session-scoped map of normalized lowercase ASCII hostname -> `(sha256, mime)` blob identity.
 #[derive(Debug, Default, Clone)]
@@ -82,7 +83,13 @@ impl CanvasEngine {
             return None;
         }
         let scene = self.effective_scene();
-        let mut nodes: Vec<&Node> = self.sync.view_doc.nodes.values().collect();
+        let mut nodes: Vec<&Node> = self
+            .sync
+            .view_doc
+            .nodes
+            .values()
+            .filter(|n| matches!(n.kind, NodeKind::Card { .. } | NodeKind::LinkUnfurl { .. }))
+            .collect();
         nodes.sort_by(|a, b| b.z_order.cmp(&a.z_order).then_with(|| b.id.cmp(&a.id)));
 
         for node in nodes {
@@ -90,6 +97,9 @@ impl CanvasEngine {
                 NodeKind::Card {
                     text_key, style, ..
                 } => {
+                    if !card_may_contain_world(node, world, LINK_HIT_PAD_WORLD) {
+                        continue;
+                    }
                     let raw = scene.node_bounds_raw(node);
                     let rot = scene.node_rotation(node);
                     let body = self.sync.text.get_text(text_key);
@@ -129,9 +139,13 @@ impl CanvasEngine {
     }
 
     /// Return sorted unique hostnames for resting Markdown links and `LinkUnfurl` cards intersecting `viewport`.
+    /// Skips hydration at macro zoom (`< 0.20`) where inline favicons are sub-pixel, and skips hosts already registered.
     #[must_use]
     pub fn visible_link_hosts(&self, viewport: Vec2) -> Vec<String> {
         let zoom = Camera::clamped_zoom(self.camera.zoom);
+        if zoom < MIN_FAVICON_HYDRATE_ZOOM {
+            return Vec::new();
+        }
         let view_world = Rect::new(
             self.camera.origin.x,
             self.camera.origin.y,
@@ -164,7 +178,10 @@ impl CanvasEngine {
                 _ => {}
             }
         }
-        hosts.into_iter().collect()
+        hosts
+            .into_iter()
+            .filter(|h| self.favicons.get(h).is_none())
+            .collect()
     }
 }
 
@@ -179,7 +196,13 @@ fn collect_card_hosts<T: TextCrdt>(
     let (text_key, style) = card;
     let raw = scene.node_bounds_raw(node);
     let rot = scene.node_rotation(node);
-    if style.sizing == TextSizing::Fixed && !rotated_rect_aabb(raw, rot).intersects(view_world) {
+    if style.sizing == TextSizing::Fixed {
+        if !rotated_rect_aabb(raw, rot).intersects(view_world) {
+            return;
+        }
+    } else if rot.abs() < 1e-6
+        && (raw.x > view_world.x + view_world.width || raw.y > view_world.y + view_world.height)
+    {
         return;
     }
     let body = text.get_text(text_key);

@@ -259,7 +259,12 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     },
   };
   bridge.hydrateVisibleLinkFavicons = (viewportW, viewportH) => {
-    if (!disposed) hydrateVisibleLinkFavicons(bridge, viewportW, viewportH, opts?.onFontsUpdated);
+    if (!disposed) {
+      hydrateVisibleLinkFavicons(bridge, viewportW, viewportH, {
+        onRegistered: opts?.onFontsUpdated,
+        isDisposed: () => disposed,
+      });
+    }
   };
   return bridge;
 }

@@ -7,8 +7,22 @@ interface FaviconApiResponse {
   mime?: unknown;
 }
 
-const resolvedFavicons = new Map<string, { sha256: string; mime: string } | null>();
+interface ResolvedFavicon {
+  sha256: string;
+  mime: string;
+}
+
+interface PendingBatch {
+  entries: Map<string, ResolvedFavicon>;
+  timer: ReturnType<typeof setTimeout> | null;
+  onRegistered?: (() => void) | undefined;
+  isDisposed?: (() => boolean) | undefined;
+}
+
+const FAVICON_BATCH_DELAY_MS = 50;
+const resolvedFavicons = new Map<string, ResolvedFavicon | null>();
 const inFlightHosts = new Set<string>();
+const pendingByBridge = new WeakMap<CanvasBridge, PendingBatch>();
 
 function isSafeHttpUrl(url: string): boolean {
   return url.startsWith("https://") || url.startsWith("http://");
@@ -20,29 +34,82 @@ export function openExternalLink(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-/** Hydrate site-direct favicons for all visible Markdown link hosts on the active viewport. */
+function flushBridgeFavicons(bridge: CanvasBridge, batch: PendingBatch): void {
+  batch.timer = null;
+  if (batch.isDisposed?.() || batch.entries.size === 0) {
+    batch.entries.clear();
+    return;
+  }
+  let changed = false;
+  for (const [host, entry] of batch.entries) {
+    if (bridge.registerFavicon(host, entry.sha256, entry.mime)) changed = true;
+  }
+  batch.entries.clear();
+  if (changed) batch.onRegistered?.();
+}
+
+function queueBridgeFavicon(
+  bridge: CanvasBridge,
+  host: string,
+  entry: ResolvedFavicon,
+  hooks: { onRegistered?: (() => void) | undefined; isDisposed?: (() => boolean) | undefined },
+): void {
+  if (hooks.isDisposed?.()) return;
+  let batch = pendingByBridge.get(bridge);
+  if (!batch) {
+    batch = { entries: new Map(), timer: null };
+    pendingByBridge.set(bridge, batch);
+  }
+  batch.entries.set(host, entry);
+  batch.onRegistered = hooks.onRegistered;
+  batch.isDisposed = hooks.isDisposed;
+  batch.timer ??= setTimeout(() => flushBridgeFavicons(bridge, batch), FAVICON_BATCH_DELAY_MS);
+}
+
+function requestHostFavicon(
+  bridge: CanvasBridge,
+  host: string,
+  hooks: { onRegistered?: (() => void) | undefined; isDisposed?: (() => boolean) | undefined },
+): void {
+  if (inFlightHosts.has(host)) return;
+  inFlightHosts.add(host);
+  void fetchHostFavicon(host).then((entry) => {
+    inFlightHosts.delete(host);
+    resolvedFavicons.set(host, entry);
+    if (entry) queueBridgeFavicon(bridge, host, entry, hooks);
+  });
+}
+
+interface FaviconHooks {
+  onRegistered?: (() => void) | undefined;
+  isDisposed?: (() => boolean) | undefined;
+}
+
+function hydrateOneHost(bridge: CanvasBridge, host: string, hooks: FaviconHooks): boolean {
+  const cached = resolvedFavicons.get(host);
+  if (cached === undefined) {
+    requestHostFavicon(bridge, host, hooks);
+    return false;
+  }
+  return Boolean(cached && bridge.registerFavicon(host, cached.sha256, cached.mime));
+}
+
+/** Hydrate site-direct favicons for visible Markdown link hosts, batching registrations per frame window. */
 export function hydrateVisibleLinkFavicons(
   bridge: CanvasBridge,
   viewportW: number,
   viewportH: number,
-  onRegistered?: () => void,
+  hooks?: FaviconHooks,
 ): void {
+  const safeHooks: FaviconHooks = hooks ?? {};
+  if (safeHooks.isDisposed?.()) return;
   const hosts = bridge.visibleLinkHosts(viewportW, viewportH);
   if (!Array.isArray(hosts) || hosts.length === 0) return;
+  let registeredAny = false;
   for (const host of hosts) {
-    const cached = resolvedFavicons.get(host);
-    if (cached !== undefined) {
-      if (cached && bridge.registerFavicon(host, cached.sha256, cached.mime)) onRegistered?.();
-      continue;
-    }
-    if (inFlightHosts.has(host)) continue;
-    inFlightHosts.add(host);
-    void fetchHostFavicon(host).then((entry) => {
-      inFlightHosts.delete(host);
-      resolvedFavicons.set(host, entry);
-      if (entry && bridge.registerFavicon(host, entry.sha256, entry.mime)) onRegistered?.();
-    });
+    if (hydrateOneHost(bridge, host, safeHooks)) registeredAny = true;
   }
+  if (registeredAny) safeHooks.onRegistered?.();
 }
 
 async function fetchHostFavicon(host: string): Promise<{ sha256: string; mime: string } | null> {

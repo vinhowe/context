@@ -50,6 +50,15 @@ fn engine_link_hit_testing_hover_cursor_and_inline_favicon_quad_work() {
     let hosts = engine.visible_link_hosts(Vec2::new(1280.0, 800.0));
     assert_eq!(hosts, vec!["docs.example.org".to_owned()]);
 
+    // Macro zoom (< 0.20) skips favicon discovery since inline favicons are sub-pixel.
+    engine.camera.zoom = 0.05;
+    assert!(
+        engine
+            .visible_link_hosts(Vec2::new(1280.0, 800.0))
+            .is_empty()
+    );
+    engine.camera.zoom = 1.0;
+
     // Locate the link rect via layout to probe exact screen coordinates.
     let layout = layout_card_markdown(
         "See [Context Docs](https://docs.example.org/guide) today",
