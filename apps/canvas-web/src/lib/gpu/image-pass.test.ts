@@ -26,7 +26,12 @@ interface DrawCall {
 interface FakeGpuHarness {
   device: GpuDeviceLike;
   uniformBuf: GpuBufferLike;
-  createdTextures: { size: [number, number]; format: string; usage: number; destroyed: boolean }[];
+  createdTextures: {
+    size: [number, number] | [number, number, number];
+    format: string;
+    usage: number;
+    destroyed: boolean;
+  }[];
   destroyedBuffers: number;
   lastUploadedQuads: Uint32Array | null;
   samplerConfigs: { addressModeU?: string; addressModeV?: string }[];
@@ -41,7 +46,7 @@ function packU23(val: number): number {
 }
 
 function makeFakeGpu(): FakeGpuHarness {
-  const createdTextures: { size: [number, number]; format: string; usage: number; destroyed: boolean }[] = [];
+  const createdTextures: FakeGpuHarness["createdTextures"] = [];
   const samplerConfigs: { addressModeU?: string; addressModeV?: string }[] = [];
   const copyPreMultFlags: boolean[] = [];
   let destroyedBuffers = 0;
@@ -444,6 +449,50 @@ void describe("ImagePass", () => {
     assert.equal(decodeCalls, 1);
     assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
 
+    pass.dispose();
+  });
+
+  void it("preserves in-flight photo loads across tile bakes and tiled composite frames", async () => {
+    const gpu = makeFakeGpu();
+    let fetchCount = 0;
+    let resolveLoad!: (res: ImageBitmapResult) => void;
+    const pass = makePass(gpu, {
+      getImageBitmap: () => {
+        fetchCount += 1;
+        return new Promise<ImageBitmapResult>((r) => {
+          resolveLoad = r;
+        });
+      },
+    });
+    const sha = "a".repeat(64);
+    const desc: ImageAssetDescriptor = {
+      texture_id: 1,
+      kind: "media_image",
+      sha256: sha,
+      world_width: 200,
+      world_height: 150,
+      target_px_w: 200,
+      target_px_h: 150,
+    };
+    // Tile bake starts loading the photo.
+    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
+    assert.equal(fetchCount, 1);
+    // An empty tile bake and a tiled composite frame (0 direct image quads, non-empty tileCompositeQuads)
+    // must NOT clear or cancel the in-flight photo load.
+    pass.prepare(makeFrame(new Float32Array(0), []), true);
+    const compositeFrame: FrameView = {
+      ...makeFrame(new Float32Array(0), []),
+      tileCompositeQuads: new Float32Array(12),
+    };
+    pass.prepare(compositeFrame);
+    // Re-baking the photo tile while still in flight must NOT re-trigger a duplicate fetch.
+    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
+    assert.equal(fetchCount, 1);
+
+    resolveLoad({ status: "loaded", bitmap: makeBitmap(64, 64, { closed: 0 }) });
+    await tick();
+    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
+    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
     pass.dispose();
   });
 });

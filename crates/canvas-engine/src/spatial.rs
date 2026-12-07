@@ -9,8 +9,9 @@ use canvas_math::Rect;
 use canvas_schema::{BoardId, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDelta, BoardDoc};
 use grid::{
-    MAX_CELLS_PER_NODE, MAX_QUERY_CELLS, cell_bounds, is_dynamic_bounds_node, mark_rank,
-    static_node_aabb,
+    CELL_SIZE, MACRO_CELL_SIZE, MAX_QUERY_CELLS, cell_bounds_sized, collect_grid_span,
+    estimate_count_in_macro_grid, has_any_in_macro_grid, insert_grid_cells, is_dynamic_bounds_node,
+    mark_rank, remove_grid_cells, static_node_aabb,
 };
 
 const FLAG_ALIVE: u8 = 1 << 0;
@@ -71,6 +72,7 @@ pub(crate) struct SpatialIndex {
     ordered: Vec<IndexedNode>,
     rank_by_id: FastMap<NodeId, u32>,
     cells: FastMap<(i32, i32), Vec<u32>>,
+    macro_cells: FastMap<(i32, i32), Vec<u32>>,
     always_check: Vec<u32>,
     media_ranks: Vec<u32>,
     seen_gen: Vec<u32>,
@@ -261,6 +263,7 @@ impl SpatialIndex {
         self.ordered.clear();
         self.rank_by_id.clear();
         self.cells.clear();
+        self.macro_cells.clear();
         self.always_check.clear();
         self.media_ranks.clear();
         self.tombstones = 0;
@@ -293,30 +296,48 @@ impl SpatialIndex {
     }
 
     fn try_insert_into_grid(&mut self, rank: u32, aabb: Rect) -> bool {
-        let Some(span) =
-            cell_bounds(aabb).filter(|s| (1..=MAX_CELLS_PER_NODE).contains(&s.cell_count()))
-        else {
+        if !insert_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE) {
             return false;
-        };
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                self.cells.entry((col, row)).or_default().push(rank);
-            }
         }
+        let _ = insert_grid_cells(&mut self.macro_cells, rank, aabb, MACRO_CELL_SIZE);
         true
     }
 
     fn remove_from_grid(&mut self, rank: u32, aabb: Rect) {
-        let Some(span) = cell_bounds(aabb).filter(|s| s.cell_count() <= MAX_CELLS_PER_NODE) else {
-            return;
-        };
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                if let Some(bucket) = self.cells.get_mut(&(col, row)) {
-                    bucket.retain(|&r| r != rank);
-                }
-            }
+        remove_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE);
+        remove_grid_cells(&mut self.macro_cells, rank, aabb, MACRO_CELL_SIZE);
+    }
+
+    /// Fast `O(macro cells)` check whether any alive node may intersect `area`.
+    #[must_use]
+    pub(crate) fn has_any_in_rect(&self, area: Rect) -> bool {
+        if self.ordered.is_empty() {
+            return false;
         }
+        let padded = Rect::new(
+            area.x - 128.0,
+            area.y - 128.0,
+            area.width + 256.0,
+            area.height + 256.0,
+        );
+        if self.always_check.iter().any(|&rank| {
+            self.ordered
+                .get(rank as usize)
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(padded))
+        }) {
+            return true;
+        }
+        has_any_in_macro_grid(&self.macro_cells, area, |rank| {
+            self.ordered
+                .get(rank as usize)
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
+        })
+    }
+
+    /// Fast `O(macro cells)` upper-bound estimate of node count intersecting `area`.
+    #[must_use]
+    pub(crate) fn estimate_count_in_rect(&self, area: Rect) -> usize {
+        estimate_count_in_macro_grid(&self.macro_cells, area, self.ordered.len())
     }
 
     /// Query candidate ranks intersecting `area` (syncing first unless `sync_if_stale == false` and already on `doc.id`).
@@ -344,24 +365,30 @@ impl SpatialIndex {
         if self.ordered.is_empty() {
             return;
         }
-        let Some(span) = cell_bounds(view_world) else {
-            self.push_all_intersecting(view_world, live_override_ids, out_ranks);
-            return;
+        let fine =
+            cell_bounds_sized(view_world, CELL_SIZE).filter(|s| s.cell_count() <= MAX_QUERY_CELLS);
+        let macro_span = if fine.is_none() {
+            cell_bounds_sized(view_world, MACRO_CELL_SIZE)
+                .filter(|s| s.cell_count() <= MAX_QUERY_CELLS)
+        } else {
+            None
         };
-        if span.cell_count() > MAX_QUERY_CELLS {
+        if fine.is_none() && macro_span.is_none() {
             self.push_all_intersecting(view_world, live_override_ids, out_ranks);
             return;
         }
 
         let gen_tag = self.next_query_gen();
-        for row in span.row_min..=span.row_max {
-            for col in span.col_min..=span.col_max {
-                if let Some(bucket) = self.cells.get(&(col, row)) {
-                    for &rank in bucket {
-                        mark_rank(rank, gen_tag, &mut self.seen_gen, out_ranks);
-                    }
-                }
-            }
+        if let Some(span) = fine {
+            collect_grid_span(&self.cells, span, gen_tag, &mut self.seen_gen, out_ranks);
+        } else if let Some(span) = macro_span {
+            collect_grid_span(
+                &self.macro_cells,
+                span,
+                gen_tag,
+                &mut self.seen_gen,
+                out_ranks,
+            );
         }
         for &rank in &self.always_check {
             mark_rank(rank, gen_tag, &mut self.seen_gen, out_ranks);

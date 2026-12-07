@@ -1,8 +1,13 @@
 //! Fixed-capacity LRU tile layer pool with spatial dirty-rect invalidation and mip lookup.
 
 use super::{MIN_TILE_LEVEL, TileCompositeQuad, TileKey, ancestor_tile_uv, tile_world_rect};
+use crate::pack_media::MediaAssetStatus;
 use crate::pack_viewport::cache::{FastMap, FastSet};
+use crate::spatial::SpatialIndex;
 use canvas_math::Rect;
+use canvas_schema::{MediaSource, NodeKind};
+use canvas_sync::BoardDoc;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct TileSlot {
@@ -138,22 +143,31 @@ impl TileSlotPool {
         Some(layer)
     }
 
-    /// Resolve every tile in `range` to an exact layer, cropped ancestor mip, or 4 child layers.
-    /// Returns `true` if 100% of `range` is covered with zero blank gaps.
-    pub(crate) fn resolve_coverage(
+    /// Resolve every non-empty tile in `range` to an exact layer, cropped ancestor mip, or 4 child layers.
+    /// Empty tiles (where `is_non_empty` returns `false`) are skipped with zero GPU slots or quads.
+    /// Returns `true` if 100% of non-empty tiles in `range` are covered with zero blank gaps.
+    pub(crate) fn resolve_coverage<F>(
         &mut self,
         level: i8,
         range: (i32, i32, i32, i32),
+        mut is_non_empty: F,
         out: &mut Vec<TileCompositeQuad>,
-    ) -> bool {
+    ) -> bool
+    where
+        F: FnMut(Rect) -> bool,
+    {
         let mut complete = true;
         for ty in range.2..=range.3 {
             for tx in range.0..=range.1 {
                 let key = TileKey { level, tx, ty };
+                let world_rect = tile_world_rect(key);
+                if !is_non_empty(world_rect) {
+                    continue;
+                }
                 if let Some(layer) = self.ready_slot_for(key) {
                     self.touch(layer);
                     out.push(TileCompositeQuad {
-                        world_rect: tile_world_rect(key),
+                        world_rect,
                         uv: [0.0, 0.0, 1.0, 1.0],
                         layer,
                         opacity: 1.0,
@@ -161,7 +175,7 @@ impl TileSlotPool {
                 } else if let Some((layer, uv)) = self.find_ready_ancestor(key) {
                     self.touch(layer);
                     out.push(TileCompositeQuad {
-                        world_rect: tile_world_rect(key),
+                        world_rect,
                         uv,
                         layer,
                         opacity: 1.0,
@@ -180,7 +194,7 @@ impl TileSlotPool {
     }
 
     fn find_ready_ancestor(&self, key: TileKey) -> Option<(u16, [f32; 4])> {
-        for steps in 1..=4_i8 {
+        for steps in 1..=6_i8 {
             if let Some((anc, uv)) = ancestor_tile_uv(key, steps)
                 && let Some(layer) = self.ready_slot_for(anc)
             {
@@ -229,6 +243,53 @@ impl TileSlotPool {
             full_tile_quad(keys[2], layers[2]),
             full_tile_quad(keys[3], layers[3]),
         ])
+    }
+    /// Diff media statuses against `prev_statuses` and invalidate only tiles intersecting changed media nodes.
+    pub(crate) fn sync_media_status_deltas(
+        &mut self,
+        doc: &BoardDoc,
+        spatial: &SpatialIndex,
+        prev_statuses: &mut FastMap<(String, Option<u32>), MediaAssetStatus>,
+        next_statuses: &HashMap<(String, Option<u32>), MediaAssetStatus>,
+    ) {
+        if next_statuses.len() == prev_statuses.len()
+            && next_statuses
+                .iter()
+                .all(|(k, v)| prev_statuses.get(k) == Some(v))
+        {
+            return;
+        }
+        let mut changed: FastSet<(String, Option<u32>)> = FastSet::default();
+        for (k, &v) in next_statuses {
+            if prev_statuses.get(k) != Some(&v) {
+                changed.insert(k.clone());
+            }
+        }
+        for k in prev_statuses.keys() {
+            if !next_statuses.contains_key(k) {
+                changed.insert(k.clone());
+            }
+        }
+        prev_statuses.clear();
+        for (k, &v) in next_statuses {
+            prev_statuses.insert(k.clone(), v);
+        }
+        for &rank in spatial.media_ranks() {
+            let Some(node) = spatial.node_id_at(rank).and_then(|id| doc.nodes.get(id)) else {
+                continue;
+            };
+            if let NodeKind::Media { source, .. } = &node.kind {
+                let key = match source {
+                    MediaSource::Image { blob, .. } => (blob.0.clone(), None),
+                    MediaSource::PdfPage { blob, page_index } => {
+                        (blob.0.clone(), Some(*page_index))
+                    }
+                };
+                if changed.contains(&key) {
+                    self.invalidate_world_rect(node.bounds);
+                }
+            }
+        }
     }
 }
 

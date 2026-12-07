@@ -20,6 +20,19 @@ pub(crate) fn collect_static_entries<'a, T: TextCrdt>(
     scene: &EffectiveScene<'_>,
     ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, Camera),
 ) -> (Vec<StaticEntry<'a>>, Vec<&'a Node>) {
+    let (memo_text, doc, view_world, _pack_cam) = ctx;
+    let visible = collect_static_visible_only(spatial, candidate_ranks, filters, scene, ctx);
+    let offscreen_media = collect_offscreen_media(spatial, scene, memo_text, (doc, view_world));
+    (visible, offscreen_media)
+}
+
+pub(crate) fn collect_static_visible_only<'a, T: TextCrdt>(
+    spatial: &SpatialIndex,
+    candidate_ranks: &[u32],
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
+    scene: &EffectiveScene<'_>,
+    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, Camera),
+) -> Vec<StaticEntry<'a>> {
     let (excluded, ink_cache) = filters;
     let (memo_text, doc, view_world, pack_cam) = ctx;
     let zoom = pack_cam.zoom;
@@ -56,8 +69,7 @@ pub(crate) fn collect_static_entries<'a, T: TextCrdt>(
             visible.push(StaticEntry::Node(vis));
         }
     }
-    let offscreen_media = collect_offscreen_media(spatial, scene, memo_text, (doc, view_world));
-    (visible, offscreen_media)
+    visible
 }
 
 fn collect_offscreen_media<'a, T: TextCrdt>(

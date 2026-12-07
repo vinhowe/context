@@ -120,14 +120,24 @@ fn bake_until_tiled(engine: &mut CanvasEngine, vp: Vec2) -> (usize, usize) {
 #[test]
 fn dense_board_bakes_progressively_then_composites_with_zero_static_swapchain_ink() {
     let mut engine = seed_dense_board(6_000);
-    // Offset origin so 1024x512 @ z=0.125 straddles 3x2 = 6 level-3 tiles, exercising multi-frame
-    // progressive baking (<= MAX_BAKE_TILES_PER_FRAME per frame) and steady-pan cache hits.
+    // Add 3 sparse clusters in adjacent level-3 tiles (1,0), (0,1), (1,1) while leaving
+    // column x=2 empty — verifies progressive baking of only the 4 non-empty tiles (skipping empty margins).
+    let extra = vec![
+        make_stroke(7_001, 4_500.0, 400.0, 10),
+        make_stroke(7_002, 400.0, 4_500.0, 10),
+        make_stroke(7_003, 4_500.0, 4_500.0, 10),
+    ];
+    let _ = engine.sync.queue_local_patch(AtomicPatch {
+        ops: extra.iter().cloned().map(NodeOp::Upsert).collect(),
+        inverse: extra.into_iter().map(|n| NodeOp::Remove(n.id)).collect(),
+        agent_turn: None,
+    });
     engine.camera.origin = Vec2::new(200.0, 200.0);
     let vp = Vec2::new(1024.0, 512.0);
 
     let (quads, total_bakes) = bake_until_tiled(&mut engine, vp);
-    assert_eq!(quads, 6);
-    assert!(total_bakes >= 6);
+    assert_eq!(quads, 4);
+    assert_eq!(total_bakes, 4);
 
     // Steady pan inside already-baked tiles requires 0 bakes and 0 swapchain ink segments!
     engine.camera.origin = Vec2::new(260.0, 240.0);
@@ -135,7 +145,7 @@ fn dense_board_bakes_progressively_then_composites_with_zero_static_swapchain_in
         let f_pan = engine.prepare_frame(vp);
         (f_pan.tile_composite_quad_count(), f_pan.ink_segment_count())
     };
-    assert_eq!(pan_quads, 6);
+    assert_eq!(pan_quads, 4);
     assert_eq!(pan_segs, 0);
     assert_eq!(engine.pending_tile_bake_count(), 0);
 
@@ -281,6 +291,64 @@ fn tiled_composite_matches_direct_cpu_raster_parity() {
         max_diff <= 1,
         "baked 512x512 tile must match direct CPU raster (max_diff={max_diff})"
     );
+}
+
+#[test]
+fn media_loading_keeps_tiling_active_and_invalidates_only_intersecting_tile() {
+    use canvas_schema::{BlobHash, MediaFrame, MediaSource};
+
+    let mut engine = seed_dense_board(6_000);
+    let make_media = |id: &str, x: f64, sha: String, z: &str| Node {
+        id: NodeId(id.to_owned()),
+        bounds: Rect::new(x, 200.0, 180.0, 120.0),
+        z_order: z.to_owned(),
+        parent: None,
+        rotation_rad: 0.0,
+        kind: NodeKind::Media {
+            source: MediaSource::Image {
+                blob: BlobHash(sha),
+                mime: "image/png".to_owned(),
+            },
+            is_locked: false,
+            crop: None,
+            frame: MediaFrame::default(),
+        },
+        extra: BTreeMap::new(),
+    };
+    let sha_a = "a".repeat(64);
+    let sha_b = "b".repeat(64);
+    let _ = engine.sync.queue_local_patch(AtomicPatch {
+        ops: vec![
+            NodeOp::Upsert(make_media("media_a", 200.0, sha_a.clone(), "z1")),
+            NodeOp::Upsert(make_media("media_b", 4_500.0, sha_b.clone(), "z2")),
+        ],
+        inverse: vec![],
+        agent_turn: None,
+    });
+
+    engine.set_media_asset_status(&sha_a, None, canvas_engine::MediaAssetStatus::Loading);
+    engine.set_media_asset_status(&sha_b, None, canvas_engine::MediaAssetStatus::Loading);
+
+    let vp = Vec2::new(1280.0, 800.0);
+    let (quads, initial_bakes) = bake_until_tiled(&mut engine, vp);
+    assert!(quads >= 2 && initial_bakes >= 2);
+    // Steady frame after bakes finish schedules zero additional bakes.
+    let f_steady = engine.prepare_frame(vp);
+    assert_eq!(f_steady.tile_composite_quad_count(), quads);
+    assert_eq!(engine.pending_tile_bake_count(), 0);
+
+    // Transition ONLY media_a from Loading -> Loaded: ONLY the single tile intersecting media_a re-bakes.
+    engine.set_media_asset_status(&sha_a, None, canvas_engine::MediaAssetStatus::Loaded);
+    let _ = engine.prepare_frame(vp);
+    assert_eq!(
+        engine.pending_tile_bake_count(),
+        1,
+        "only the single tile intersecting media_a should re-bake"
+    );
+    assert!(engine.prepare_tile_bake_frame(0).is_some());
+    let f_settled = engine.prepare_frame(vp);
+    assert_eq!(f_settled.tile_composite_quad_count(), quads);
+    assert_eq!(engine.pending_tile_bake_count(), 0);
 }
 
 #[test]

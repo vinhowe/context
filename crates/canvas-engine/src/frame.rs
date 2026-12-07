@@ -8,7 +8,7 @@ use crate::fonts::FontRegistry;
 pub use crate::frame_types::{
     GlyphInstance, GpuFrame, ImageQuadInstance, SlugBand, SlugCurve, pack_u23_bits,
 };
-use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
+use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo, TextMemoBacking};
 pub use crate::pack_media::{ImageAssetDescriptor, ImageAssetKind};
 use crate::pack_media::{MediaAssetStatus, finalize_image_assets_epoch, pack_prefetch_media};
 use crate::pack_viewport::retained::{
@@ -93,7 +93,7 @@ pub struct FrameScratch {
     pub(crate) retained: RetainedSceneState,
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
-    pub(crate) text_memo_backing: HashMap<String, std::sync::Arc<str>>,
+    pub(crate) text_memo_backing: TextMemoBacking,
     pub(crate) spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
     pub(crate) tile_planner: TilePyramidPlanner,
@@ -220,6 +220,7 @@ impl FrameScratch {
         );
         let memo_text = PerFrameTextMemo::with_backing(
             input.text,
+            &input.doc.id,
             core::mem::take(&mut self.text_memo_backing),
         );
         let scene = match input.layout {

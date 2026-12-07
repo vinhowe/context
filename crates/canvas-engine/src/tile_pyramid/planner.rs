@@ -10,12 +10,19 @@ use super::{
 };
 use crate::frame::FrameInput;
 use crate::pack_media::MediaAssetStatus;
-use crate::pack_viewport::cache::FastSet;
+use crate::pack_viewport::cache::{FastMap, FastSet};
 use crate::pack_viewport::retained::StaticSceneKey;
 use crate::spatial::SpatialIndex;
 use canvas_math::Rect;
 use canvas_schema::{NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
+use std::collections::HashMap;
+
+/// Node-count threshold above which a single tile bake consumes the entire frame bake budget
+/// so two heavy macro tiles never stack CPU/GPU execution in one 120 Hz frame.
+const HEAVY_TILE_NODE_THRESHOLD: usize = 1_200;
+
+type MediaStatusMap = HashMap<(String, Option<u32>), MediaAssetStatus>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TilePlanOutcome {
@@ -39,13 +46,12 @@ struct TileEnvSig {
     interacting_widget: Option<NodeId>,
     selection_hash: u64,
     paused_widgets_hash: u64,
-    media_all_hash: u64,
     favicons_epoch: u64,
     dimmed_hash: u64,
 }
 
 impl TileEnvSig {
-    fn from_static_key(k: &StaticSceneKey, media_all_hash: u64) -> Self {
+    fn from_static_key(k: &StaticSceneKey) -> Self {
         Self {
             board_id: k.board_id.clone(),
             text_rev: k.text_rev,
@@ -58,7 +64,6 @@ impl TileEnvSig {
             interacting_widget: k.interacting_widget.clone(),
             selection_hash: k.selection_hash,
             paused_widgets_hash: k.paused_widgets_hash,
-            media_all_hash,
             favicons_epoch: k.favicons_epoch,
             dimmed_hash: k.dimmed_hash,
         }
@@ -75,6 +80,7 @@ pub(crate) struct TilePyramidPlanner {
     synced_doc_len: usize,
     synced_layout_epoch: u64,
     last_excluded: FastSet<NodeId>,
+    last_media_statuses: FastMap<(String, Option<u32>), MediaAssetStatus>,
     hot_ink_ids: Vec<NodeId>,
     hot_ink_set: FastSet<NodeId>,
     hot_settle_secs: f64,
@@ -199,7 +205,12 @@ impl TilePyramidPlanner {
         if self.pool.capacity() == 0 || has_live_tile_blockers(input, spatial) {
             return TilePlanOutcome::DirectVector;
         }
-        self.sync_state(input.doc, spatial, (static_key, media_all_hash, excluded));
+        let _ = media_all_hash;
+        self.sync_state(
+            input.doc,
+            spatial,
+            (static_key, input.media_statuses, excluded),
+        );
         if self.active && input.doc.nodes.len() < TILE_EXIT_PRIMITIVES {
             self.active = false;
         }
@@ -221,16 +232,18 @@ impl TilePyramidPlanner {
         self.pool.advance_clock();
         let protected = self.pool.collect_protected(level, range);
         self.schedule_center_first_bakes(
-            level,
-            range,
+            spatial,
+            (level, range),
             (view_world, dpr, input.is_dark),
             &protected,
         );
 
-        if self
-            .pool
-            .resolve_coverage(level, range, &mut self.composite_quads)
-        {
+        if self.pool.resolve_coverage(
+            level,
+            range,
+            |rect| spatial.has_any_in_rect(rect),
+            &mut self.composite_quads,
+        ) {
             pack_tile_quad_floats(
                 &self.composite_quads,
                 input.camera.origin,
@@ -247,10 +260,10 @@ impl TilePyramidPlanner {
         &mut self,
         doc: &BoardDoc,
         spatial: &SpatialIndex,
-        keys: (&StaticSceneKey, u64, &FastSet<NodeId>),
+        keys: (&StaticSceneKey, &MediaStatusMap, &FastSet<NodeId>),
     ) {
-        let (static_key, media_all_hash, excluded) = keys;
-        let next_env = TileEnvSig::from_static_key(static_key, media_all_hash);
+        let (static_key, media_statuses, excluded) = keys;
+        let next_env = TileEnvSig::from_static_key(static_key);
         if next_env != self.env_sig || spatial.layout_epoch() != self.synced_layout_epoch {
             self.invalidate_all();
             self.env_sig = next_env;
@@ -258,8 +271,18 @@ impl TilePyramidPlanner {
             self.synced_doc_len = doc.nodes.len();
             self.synced_layout_epoch = spatial.layout_epoch();
             self.last_excluded.clone_from(excluded);
+            self.last_media_statuses.clear();
+            for (k, &v) in media_statuses {
+                self.last_media_statuses.insert(k.clone(), v);
+            }
             return;
         }
+        self.pool.sync_media_status_deltas(
+            doc,
+            spatial,
+            &mut self.last_media_statuses,
+            media_statuses,
+        );
         if self.pending_hot_compact {
             self.compact_hot_strokes(doc);
         }
@@ -371,23 +394,27 @@ impl TilePyramidPlanner {
 
     fn schedule_center_first_bakes(
         &mut self,
-        level: i8,
-        range: (i32, i32, i32, i32),
+        spatial: &SpatialIndex,
+        target: (i8, (i32, i32, i32, i32)),
         view: (Rect, f64, bool),
         protected: &FastSet<u16>,
     ) {
+        let (level, range) = target;
         let (view_world, dpr, is_dark) = view;
         let cx = view_world.x + view_world.width * 0.5;
         let cy = view_world.y + view_world.height * 0.5;
-        let mut missing: Vec<(f64, TileKey)> = Vec::new();
+        let mut missing: Vec<(f64, TileKey, Rect)> = Vec::new();
         for ty in range.2..=range.3 {
             for tx in range.0..=range.1 {
                 let key = TileKey { level, tx, ty };
+                let r = tile_world_rect(key);
+                if !spatial.has_any_in_rect(r) {
+                    continue;
+                }
                 if self.pool.ready_slot_for(key).is_none() {
-                    let r = tile_world_rect(key);
                     let dx = (r.x + r.width * 0.5) - cx;
                     let dy = (r.y + r.height * 0.5) - cy;
-                    missing.push((dx * dx + dy * dy, key));
+                    missing.push((dx * dx + dy * dy, key, r));
                 }
             }
         }
@@ -395,13 +422,17 @@ impl TilePyramidPlanner {
             return;
         }
         missing.sort_by(|a, b| a.0.total_cmp(&b.0));
-        if missing.len() > MAX_BAKE_TILES_PER_FRAME {
-            self.has_more_dirty_visible = true;
-        }
         let tile_logical_px = f64::from(TILE_PX) / dpr;
         let tile_zoom = tile_logical_px / tile_world_size(level);
         let mut newly_pinned = protected.clone();
-        for (_, key) in missing.into_iter().take(MAX_BAKE_TILES_PER_FRAME) {
+        let total_missing = missing.len();
+        let mut scheduled = 0_usize;
+        for (_, key, world_rect) in missing.into_iter().take(MAX_BAKE_TILES_PER_FRAME) {
+            if scheduled > 0
+                && spatial.estimate_count_in_rect(world_rect) >= HEAVY_TILE_NODE_THRESHOLD
+            {
+                break;
+            }
             let Some(layer) = self.pool.alloc_slot_for(key, &newly_pinned) else {
                 self.has_more_dirty_visible = true;
                 break;
@@ -410,24 +441,26 @@ impl TilePyramidPlanner {
             self.pending_bakes.push(TileBakeSpec {
                 layer,
                 key,
-                world_rect: tile_world_rect(key),
+                world_rect,
                 tile_px: TILE_PX,
                 tile_logical_px,
                 tile_zoom,
                 dpr,
                 is_dark,
             });
+            scheduled += 1;
+            if spatial.estimate_count_in_rect(world_rect) >= HEAVY_TILE_NODE_THRESHOLD {
+                break;
+            }
+        }
+        if scheduled < total_missing {
+            self.has_more_dirty_visible = true;
         }
     }
 }
 
 fn has_live_tile_blockers<T: TextCrdt>(input: &FrameInput<'_, T>, spatial: &SpatialIndex) -> bool {
-    let has_loading_media = input
-        .media_statuses
-        .values()
-        .any(|s| matches!(s, MediaAssetStatus::Loading));
-    let has_live_widgets = input.html_in_canvas_enabled && spatial.has_widgets(input.doc);
-    has_loading_media || has_live_widgets
+    input.html_in_canvas_enabled && spatial.has_widgets(input.doc)
 }
 
 fn choose_pool_fitting_level(

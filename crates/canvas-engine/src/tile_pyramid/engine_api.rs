@@ -6,8 +6,7 @@ use crate::frame::{FrameInput, FrameScratch, pack_env_from_input};
 use crate::layout_cache::PerFrameTextMemo;
 use crate::pack_media::finalize_image_assets_epoch;
 use crate::pack_viewport::cache::FastSet;
-use crate::pack_viewport::cull::evaluate_visible_node;
-use crate::pack_viewport::retained::collect_static_nodes;
+use crate::pack_viewport::cull::{collect_static_visible_only, evaluate_visible_node};
 use crate::pack_viewport::{VisibleNode, pack_static_viewport_frame};
 use crate::scene::EffectiveScene;
 use canvas_math::{Camera, Rect, Vec2};
@@ -78,6 +77,7 @@ impl FrameScratch {
 
         let memo_text = PerFrameTextMemo::with_backing(
             input.text,
+            &input.doc.id,
             core::mem::take(&mut self.text_memo_backing),
         );
         let scene = match input.layout {
@@ -102,7 +102,7 @@ impl FrameScratch {
         };
 
         core::mem::swap(&mut self.bufs.ink_cache, &mut self.tile_bake_bufs.ink_cache);
-        let (tile_visible, _) = collect_static_nodes(
+        let tile_visible = collect_static_visible_only(
             &self.spatial_index,
             &self.tile_bake_ranks_scratch,
             (excluded_ref, &mut self.tile_bake_bufs.ink_cache),

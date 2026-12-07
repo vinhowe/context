@@ -240,7 +240,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     t0: number,
     isTileBake = false,
   ): number {
-    this.imagePass.prepare(frame);
+    this.imagePass.prepare(frame, isTileBake);
     if (!isTileBake) this.syncHdrPromotion(frame, t0);
     const tImg = performance.now();
     writeFrameUniforms(this.device, this.core.uniforms, frame, this.surfaceConfig.surfaceMode);

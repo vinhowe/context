@@ -21,7 +21,7 @@ import {
 import type { GpuBufferLike, GpuCanvasConfigureDesc, GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
 
 function makeFakeDevice() {
-  const createdTextures: { size: [number, number]; format: string; usage: number }[] = [];
+  const createdTextures: { size: [number, number] | [number, number, number]; format: string; usage: number }[] = [];
   const copies: {
     source: unknown;
     format: string;
