@@ -43,21 +43,54 @@ export interface SidebarNavIndex {
   readonly archiveKeyByThread: ReadonlyMap<string, string>;
 }
 
-function activeActivity(thread: ThreadShell): number {
-  const at = thread.latestRunRequestedAt ?? thread.latestRunStartedAt;
+/**
+ * Activity timestamp for sorting a thread: prefers the latest message authored by the user
+ * (ignoring background/agent wakes), falling back through run start, visible message, and creation.
+ */
+export function threadActivityMs(thread: ThreadShell): number {
+  const candidates = [
+    thread.latestUserAuthoredMessageAt,
+    thread.latestUserMessageAt,
+    thread.latestRunRequestedAt,
+    thread.latestRunStartedAt,
+    thread.latestVisibleMessage?.updatedAt,
+    thread.createdAt,
+  ];
+  const at = candidates.find((value) => value != null);
   return at ? at.epochMilliseconds : 0;
 }
 
+function comparePinOrder(a: ThreadShell, b: ThreadShell): number {
+  const aKey = a.pinOrderKey ?? null;
+  const bKey = b.pinOrderKey ?? null;
+  if (aKey === bKey) return 0;
+  if (aKey === null) return 1;
+  if (bKey === null) return -1;
+  return aKey < bKey ? -1 : 1;
+}
+
+/** Sorts active threads with pinned first (respecting pinOrderKey), then newest user activity first. */
+export function compareActiveThreads(a: ThreadShell, b: ThreadShell): number {
+  const aPinned = a.pinnedAt != null;
+  const bPinned = b.pinnedAt != null;
+  if (aPinned !== bPinned) return aPinned ? -1 : 1;
+  if (aPinned) {
+    const pinDiff = comparePinOrder(a, b);
+    if (pinDiff !== 0) return pinDiff;
+  }
+  return threadActivityMs(b) - threadActivityMs(a) || a.id.localeCompare(b.id);
+}
+
 function archivedActivity(thread: ThreadShell): number {
-  const at = thread.archivedAt ?? thread.latestRunRequestedAt ?? thread.latestRunStartedAt ?? thread.updatedAt;
-  return at.epochMilliseconds;
+  if (thread.archivedAt) return thread.archivedAt.epochMilliseconds;
+  return threadActivityMs(thread) || thread.updatedAt.epochMilliseconds;
 }
 
 function toEntry(environmentId: EnvironmentId, thread: ThreadShell, archived: boolean): SidebarThreadEntry {
   return { key: threadNavKey(environmentId, thread.id), environmentId, thread, archived };
 }
 
-/** Groups active and archived threads under each non-archived project, most recent first. */
+/** Groups active and archived threads under each non-archived project, pinned then most recent first. */
 export function buildProjectGroups(
   environmentId: EnvironmentId,
   projects: readonly Project[],
@@ -70,11 +103,11 @@ export function buildProjectGroups(
     .map((project) => {
       const entries = activeThreads
         .filter((thread) => thread.projectId === project.id && !thread.archivedAt)
-        .toSorted((a, b) => activeActivity(b) - activeActivity(a))
+        .toSorted(compareActiveThreads)
         .map((thread) => toEntry(environmentId, thread, false));
       const archivedEntries = archivedThreads
         .filter((thread) => thread.projectId === project.id && !activeIds.has(thread.id))
-        .toSorted((a, b) => archivedActivity(b) - archivedActivity(a))
+        .toSorted((a, b) => archivedActivity(b) - archivedActivity(a) || a.id.localeCompare(b.id))
         .map((thread) => toEntry(environmentId, thread, true));
       return {
         project,

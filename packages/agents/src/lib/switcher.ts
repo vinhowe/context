@@ -16,6 +16,7 @@ import {
 
 export { highlightRuns, issueStatusTone };
 import type { Route } from "./route.svelte";
+import { compareActiveThreads, threadActivityMs } from "./sidebarSections";
 import type { ShellView, ThreadShell } from "./t3";
 
 export interface ThreadTarget {
@@ -103,17 +104,12 @@ export function routeSwitchKey(current: Route, localId: EnvironmentId | null): s
   return null;
 }
 
-function threadActivity(thread: ThreadShell): number {
-  const at = thread.latestRunRequestedAt ?? thread.latestRunStartedAt;
-  return at ? at.epochMilliseconds : 0;
-}
-
 export function buildThreadTargets(
   machines: readonly Machine[],
   shells: ReadonlyMap<EnvironmentId, ShellView>,
 ): ThreadTarget[] {
   const multiMachine = machines.length > 1;
-  const out: ThreadTarget[] = [];
+  const ranked: { readonly thread: ThreadShell; readonly target: ThreadTarget }[] = [];
   for (const machine of machines) {
     const shell = shells.get(machine.id);
     if (!shell) continue;
@@ -121,20 +117,25 @@ export function buildThreadTargets(
     for (const thread of shell.threads) {
       const project = projects.get(thread.projectId);
       if (!project) continue;
-      out.push({
-        kind: "thread",
-        key: threadSwitchKey(machine.id, thread.id),
-        environmentId: machine.id,
-        threadId: thread.id,
-        title: thread.title,
-        projectTitle: project.title,
-        machineLabel: multiMachine ? machine.label : null,
-        status: thread.status,
-        activityMs: threadActivity(thread),
+      ranked.push({
+        thread,
+        target: {
+          kind: "thread",
+          key: threadSwitchKey(machine.id, thread.id),
+          environmentId: machine.id,
+          threadId: thread.id,
+          title: thread.title,
+          projectTitle: project.title,
+          machineLabel: multiMachine ? machine.label : null,
+          status: thread.status,
+          activityMs: threadActivityMs(thread),
+        },
       });
     }
   }
-  return out.sort((a, b) => b.activityMs - a.activityMs || a.title.localeCompare(b.title));
+  return ranked
+    .toSorted((a, b) => compareActiveThreads(a.thread, b.thread) || a.target.title.localeCompare(b.target.title))
+    .map((entry) => entry.target);
 }
 
 function issueRankKey(item: IssueTarget): number {

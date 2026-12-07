@@ -159,6 +159,53 @@ describe("switcher catalog", () => {
     expect(targets[0]?.machineLabel).toBeNull();
   });
 
+  it("orders pinned threads first and uses user-message fallback timestamps for activityMs", () => {
+    const machines: Machine[] = [{ id: env("local"), label: "photon", kind: "local", address: null }];
+    const shells = new Map<EnvironmentId, ShellView>([
+      [
+        env("local"),
+        {
+          status: "live",
+          projects: [
+            { id: pid("p1"), title: "note-agent", workspaceRoot: "/dev", archivedAt: null },
+          ] as unknown as ShellView["projects"],
+          threads: [
+            {
+              id: tid("t-imported"),
+              projectId: pid("p1"),
+              title: "Imported recent",
+              status: "idle",
+              latestUserAuthoredMessageAt: { epochMilliseconds: 500 },
+            },
+            {
+              id: tid("t-blank"),
+              projectId: pid("p1"),
+              title: "Fresh blank",
+              status: "idle",
+              createdAt: { epochMilliseconds: 400 },
+            },
+            {
+              id: tid("t-pinned"),
+              projectId: pid("p1"),
+              title: "Pinned older",
+              status: "idle",
+              pinnedAt: { epochMilliseconds: 100 },
+              latestUserAuthoredMessageAt: { epochMilliseconds: 200 },
+            },
+          ] as unknown as ShellView["threads"],
+          archivedThreads: [],
+        },
+      ],
+    ]);
+
+    const targets = buildThreadTargets(machines, shells);
+    expect(targets.map((t) => [t.threadId, t.activityMs])).toEqual([
+      [tid("t-pinned"), 200],
+      [tid("t-imported"), 500],
+      [tid("t-blank"), 400],
+    ]);
+  });
+
   it("prioritizes verify, active, ready, blocked, later, and done issues with proper tabs", () => {
     const byId = new Map<string, Issue>([
       ["i-closed", makeIssue({ id: "i-closed", title: "Closed", status: "closed" })],
