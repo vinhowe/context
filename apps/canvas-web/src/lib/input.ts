@@ -23,6 +23,7 @@ import {
   type ToolMode,
 } from "#lib/pointer-modifiers";
 import { MultiTouchTracker } from "#lib/touch-gesture";
+import { isBrowserZoomShortcut } from "#lib/viewport-zoom-guard";
 import { isWidgetOverlayTarget } from "#lib/widget-live-budget";
 
 export type { PointerDownArgs, RawKeyEvent, ToolMode };
@@ -344,7 +345,9 @@ export class CanvasInputController {
   }
 
   private handleKeyDown(e: KeyboardEvent): void {
-    if (this.isKeyBlocked() || e.defaultPrevented) return;
+    // Root capture-phase viewport-zoom-guard calls `preventDefault()` on Cmd/Ctrl +/-/0 so the
+    // browser never zooms; still allow those zoom chords to reach the canvas keymap when unblocked.
+    if (this.isKeyBlocked() || (e.defaultPrevented && !isBrowserZoomShortcut(e))) return;
     const mods = encodeKeyMods(e);
     if (shouldIgnoreKeyDown(e, mods)) return;
     if (!e.repeat) this.refreshHoverForModifier(e);

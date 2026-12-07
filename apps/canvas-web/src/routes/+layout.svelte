@@ -2,6 +2,7 @@
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import { onMount, type Snippet } from "svelte";
   import { copyStore } from "#lib/copy/store.svelte";
+  import { attachViewportZoomGuard } from "#lib/viewport-zoom-guard";
   import {
     canvasBuildBranch,
     canvasBuildCommit,
@@ -32,6 +33,7 @@
 
   setCopyStore(copyStore);
   onMount(() => {
+    const disposeZoomGuard = attachViewportZoomGuard();
     if (buildCommit) reportCanvasDeployment(buildCommit, buildBranch);
     const narrowQuery = window.matchMedia("(max-width: 63.99rem)");
     const perfHudQuery = window.matchMedia("(min-width: 40rem)");
@@ -46,6 +48,7 @@
     perfHudQuery.addEventListener("change", syncViewport);
     shortQuery.addEventListener("change", syncViewport);
     return () => {
+      disposeZoomGuard();
       narrowQuery.removeEventListener("change", syncViewport);
       perfHudQuery.removeEventListener("change", syncViewport);
       shortQuery.removeEventListener("change", syncViewport);
