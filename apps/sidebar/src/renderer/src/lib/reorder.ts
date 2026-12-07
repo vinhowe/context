@@ -1,7 +1,7 @@
 // Pure row-reordering helpers for J / K (orderkeys.ts): resolves which parent thread governs a
 // row's sibling order and collects the visible siblings in that exact parent fold.
 import type { Id } from "$shared/model";
-import { isRow, type Line, type Row } from "./outline";
+import { isDirectorySection, isRow, type Line, type Row } from "./outline";
 
 /** The key of the line a row's key is under (its path less its last step). */
 const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
@@ -11,7 +11,7 @@ const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
 export function reorderThreadOf(r: Row | undefined, rootThread: Id | undefined): Id | undefined {
   if (!r?.context) return undefined;
   if (r.depth === 0) return r.context === rootThread ? r.context : undefined;
-  if (r.section === "areas" || r.section === "recent") return undefined;
+  if (isDirectorySection(r.section)) return undefined;
   if (pathOf(r.key) === `${r.context}/closed`) return undefined;
   return r.context;
 }

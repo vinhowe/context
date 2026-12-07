@@ -146,6 +146,14 @@ const COMMANDS: Command[] = [
   { f: "nav.today", names: ["leave", "close", "top", "root"], run: () => leave() },
   // What's in no thread is in the threads view now, with Recent and By area.
   { f: "threads.view", names: ["threads", "unfiled"], run: () => void (view.over = "threads") },
+  {
+    f: "threads.sort",
+    names: ["largest"],
+    run: () => {
+      view.threadSort = "largest";
+      view.over = "threads";
+    },
+  },
   { f: "thread.delete", names: ["delete"], run: onCurrent(deleteThread) },
   { f: "thread.rename", names: ["rename"], run: onCurrent(rename) },
   {

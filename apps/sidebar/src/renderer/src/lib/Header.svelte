@@ -14,7 +14,7 @@
   import { syncTitle } from "./status";
   import { tally } from "./tally";
   import { used } from "./usage";
-  import { switchTo, toggleThreads } from "./view.svelte";
+  import { switchTo, toggleThreads, toggleThreadSort } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
   import SectionChips from "./SectionChips.svelte";
@@ -124,10 +124,36 @@
       </FloatingBar>
     </div>
 
-    <!-- Right 38px FloatingBar pod: unfiled inbox count + quick switcher -->
-    {#if primaryPane}
+    <!-- Right 38px FloatingBar pod: threads sort toggle or unfiled inbox count + quick switcher -->
+    {#if primaryPane || view.threadsView}
       <FloatingBar class="shrink-0 gap-0.5">
-        {#if view.unfiledCount && !view.threadsView}
+        {#if view.threadsView}
+          <Tooltip
+            label={copyPlain("sidebar.threads.sort_title", undefined, view.threadSort)}
+            shortcut="gs"
+            side="bottom"
+            align="end"
+          >
+            <Button
+              variant="ghost"
+              size="default"
+              aria-label={copyPlain("sidebar.threads.sort_title", undefined, view.threadSort)}
+              aria-pressed={view.threadSort === "largest"}
+              tabindex={-1}
+              class="gap-1 {view.threadSort === 'largest'
+                ? 'text-foreground'
+                : 'text-muted-foreground hover:text-foreground'}"
+              onclick={() => {
+                used("threads.sort", "click");
+                toggleThreadSort(view);
+              }}
+            >
+              <Icon name="arrow-up-down" class="size-3.5 shrink-0" />
+              <span><Copy id="sidebar.threads.sort" variant={view.threadSort} /></span>
+            </Button>
+          </Tooltip>
+          {#if primaryPane}<Separator orientation="vertical" class="mx-0.5 h-4" />{/if}
+        {:else if primaryPane && view.unfiledCount}
           <Tooltip
             label={copyPlain("sidebar.mode.unfiled", { count: view.unfiledCount })}
             shortcut="gt"
@@ -151,17 +177,19 @@
           </Tooltip>
           <Separator orientation="vertical" class="mx-0.5 h-4" />
         {/if}
-        <Tooltip label={copyPlain("sidebar.header.find_title")} shortcut="Space" side="bottom" align="end">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={copyPlain("sidebar.header.find_title")}
-            tabindex={-1}
-            onclick={() => openSwitcher({ purpose: "go" })}
-          >
-            <Icon name="search" class="size-3.5" />
-          </Button>
-        </Tooltip>
+        {#if primaryPane}
+          <Tooltip label={copyPlain("sidebar.header.find_title")} shortcut="Space" side="bottom" align="end">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={copyPlain("sidebar.header.find_title")}
+              tabindex={-1}
+              onclick={() => openSwitcher({ purpose: "go" })}
+            >
+              <Icon name="search" class="size-3.5" />
+            </Button>
+          </Tooltip>
+        {/if}
       </FloatingBar>
     {/if}
   </div>

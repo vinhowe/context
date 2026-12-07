@@ -1,12 +1,16 @@
 // The threads view's sections and a day's log, worked out from the model. Today itself is a day's
 // own thread (docs/day-threads.md: view.svelte.ts opens it). The threads view (gt) has the threads:
-// by attention (Recent), then by structure (By area, areas.ts), then the entries in no thread; the
-// day's log (gL) is everything written that day, from every thread.
-import { isThread, type Entry, type Model } from "$shared/model";
+// by attention (Recent) and structure (By area, areas.ts), or toggled (gs) to a flat ranked list
+// by direct live entry count (Largest), followed by the entries in no thread; the day's log (gL)
+// is everything written that day, from every thread.
+import { isThread, type Entry, type Id, type Model } from "$shared/model";
 import { dayOf, waitingUntil } from "$shared/plan";
 import type { Areas } from "./areas";
 import type { Section, TopSection } from "./outline";
+import { isAddressable } from "./outlinepath";
 import { daysBefore, nestRecent, QUIET_DAYS, recentOf } from "./recency";
+
+export type ThreadSort = "active" | "largest";
 
 /** The day on screen, the day it is, and the time (open visits count up to it). */
 export interface DayAt {
@@ -61,11 +65,54 @@ export function logOf(m: Model, day: string): Entry[] {
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 }
 
-/** The threads view: the unfinished threads in Recent and By area (from `areas`), and the entries
- *  in no thread, less what's waiting for a later day (By area aside: it's every area). */
-export function threadsTop(m: Model, at: DayAt, areas: Areas): Top {
+/** Live, visible direct entries filed into `thread` (excluding deleted and hidden private items). */
+export function liveEntryCount(m: Model, thread: Id, hidden?: ReadonlySet<Id>): number {
+  const members = m.members(thread);
+  if (!hidden?.size) return members.length;
+  let n = 0;
+  for (const e of members) if (!hidden.has(e.id)) n += 1;
+  return n;
+}
+
+/** Live, unfinished addressable threads ("threads as such": named, open pursuits, or top-level
+ *  containers), sorted by direct live entry count descending, then latest activity descending. */
+export function largestThreads(m: Model, areas: Areas, hidden?: ReadonlySet<Id>): Entry[] {
+  const counts = new Map<Id, number>();
+  const countOf = (id: Id): number => {
+    let n = counts.get(id);
+    if (n === undefined) counts.set(id, (n = liveEntryCount(m, id, hidden)));
+    return n;
+  };
+  return areas.threads
+    .filter((t) => !hidden?.has(t.id) && isAddressable(m, t))
+    .sort((a, b) => {
+      const diff = countOf(b.id) - countOf(a.id);
+      if (diff !== 0) return diff;
+      const ax = areas.activity.get(a.id) ?? "";
+      const bx = areas.activity.get(b.id) ?? "";
+      return ax < bx ? 1 : ax > bx ? -1 : a.id < b.id ? -1 : 1;
+    });
+}
+
+/** The threads view: in `active` mode, Recent and By area; in `largest` mode, addressable threads
+ *  ranked by direct live entry count; followed in both modes by entries in no thread. */
+export function threadsTop(
+  m: Model,
+  at: DayAt,
+  areas: Areas,
+  opts?: { sort?: ThreadSort; hidden?: ReadonlySet<Id> },
+): Top {
   const later = (e: Entry) => waitingUntil(m, e.id, at.day) !== undefined;
   const unfiled = m.unfiled();
+  if (opts?.sort === "largest") {
+    return {
+      sections: [
+        { section: "largest", entries: largestThreads(m, areas, opts.hidden), areas },
+        { section: "unfiled", entries: unfiled.filter((e) => !later(e)) },
+      ],
+      waiting: { unfiled: unfiled.filter(later).length },
+    };
+  }
   return {
     sections: [
       ...threadSections(

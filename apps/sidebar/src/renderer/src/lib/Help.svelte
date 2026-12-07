@@ -80,6 +80,7 @@
         [["gr"], "sidebar.help.item.pins_goto_ref"],
         [["g'"], "sidebar.help.item.pins_all"],
         [["gt"], "sidebar.help.item.pins_threads"],
+        [["gs"], "sidebar.help.item.pins_threads_sort"],
         [["gL"], "sidebar.help.item.pins_log"],
         [["gl"], "sidebar.help.item.pins_glance_wide"],
         [["↵"], "sidebar.help.item.pins_glance_enter"],

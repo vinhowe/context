@@ -8,7 +8,7 @@ import { hereNow } from "$shared/taskthreads";
 import { editCaption } from "./edit";
 import * as act from "./actions";
 import * as history from "./history";
-import type { Row } from "./outline";
+import { isDirectorySection, type Row } from "./outline";
 import { outline, selectNeighbor } from "./selection.svelte";
 import { store } from "./store.svelte";
 import { flash } from "./ui.svelte";
@@ -106,11 +106,9 @@ export async function capture(): Promise<void> {
 }
 
 /** 1–5, 0: set or clear stance on all selected outline bullets (leaves AND parents, excluding
- *  directory index rows in Recent / By area). One atomic undo. */
+ *  directory index rows in Recent / By area / Largest). One atomic undo. */
 export function setSelectedStance(n: Stance | null, target?: readonly Row[]): void {
-  const rows = (target ?? outline.selectedRoots).filter(
-    (r) => !(r.depth === 0 && (r.section === "recent" || r.section === "areas")),
-  );
+  const rows = (target ?? outline.selectedRoots).filter((r) => !(r.depth === 0 && isDirectorySection(r.section)));
   const ids = [...new Set(rows.map((r) => r.entry.id))];
   if (!ids.length) return;
   void history.perform(

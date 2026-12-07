@@ -129,6 +129,7 @@ export const AREAS = {
     "fold.earlier": 'clicking a fold\'s "N earlier, ↵ to go in"',
     "pins.view": "g' (before, '), or \"+N more pinned\" in the strip",
     "threads.view": 'gt, :threads, or "N in no thread": Recent, By area and No thread',
+    "threads.sort": "gs, :largest, or clicking Active/Largest in gt: toggle threads between activity and entry count",
     "log.view": "gL: the day's log, everything written that day from every thread",
     glance: "gl: glance wide, the month, the week, today, tomorrow and the day after, side by side (again: back)",
     "pane.split": "⌃w s (or v): the pane you're in split, the same below it",

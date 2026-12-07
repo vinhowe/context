@@ -2004,6 +2004,10 @@ template = "pin in the thread it's shown under (at Today: overall), or renew (2w
 status = "draft"
 template = "the threads: Recent, By area, and what's in no thread"
 
+[entries."sidebar.help.item.pins_threads_sort"]
+status = "draft"
+template = "threads by most entries (in gt: toggle Active and Largest)"
+
 [entries."sidebar.help.item.pins_unpin"]
 status = "draft"
 template = "unpin"
@@ -2417,6 +2421,10 @@ template = "Due"
 status = "approved"
 template = "Finished threads"
 
+[entries."sidebar.section.largest"]
+status = "draft"
+template = "Largest"
+
 [entries."sidebar.section.links"]
 status = "approved"
 template = "Linked from"
@@ -2627,6 +2635,18 @@ none = "nothing waiting"
 [entries."sidebar.thread_notes.popout_title"]
 status = "draft"
 template = "The notes in a window of their own (:notes)"
+
+[entries."sidebar.threads.sort"]
+status = "draft"
+[entries."sidebar.threads.sort".variants]
+active = "Active"
+largest = "Largest"
+
+[entries."sidebar.threads.sort_title"]
+status = "draft"
+[entries."sidebar.threads.sort_title".variants]
+active = "Sort by most entries"
+largest = "Sort by activity"
 
 [entries."sidebar.view.glance"]
 status = "approved"

@@ -3,7 +3,7 @@ import { newId } from "$shared/ids";
 import { weekOf } from "$shared/weeks";
 import { type Model, type Draft } from "$shared/model";
 import { areasIn } from "./areas";
-import { logOf, threadsTop, type DayAt } from "./today";
+import { largestThreads, liveEntryCount, logOf, threadsTop, type DayAt } from "./today";
 import { localModel } from "$shared/model";
 
 const FRI = "2026-10-02";
@@ -51,6 +51,49 @@ describe("the threads view", () => {
     expect(ids(top.sections)).toEqual([
       ["recent", ["A", "C", "B"]],
       ["areas", ["A", "B", "C"]],
+      ["unfiled", ["D"]],
+    ]);
+  });
+
+  it("largest mode ranks live addressable threads by direct live entry count, excluding local bullets and deleted entries", () => {
+    const m = history();
+    // Add 3 entries to C (now 4 total), delete 1 (now 3 live); add a named nested sub-thread Csub with 2 entries,
+    // and an untitled local bullet under A with 4 sub-bullets (must stay excluded as non-addressable).
+    apply(
+      m,
+      ...create("c2", "C"),
+      ...create("c3", "C"),
+      ...create("c4", "C"),
+      { type: "delete", data: { entry: "c4" } },
+      ...create("Csub", "C"),
+      { type: "title", data: { entry: "Csub", title: "Agents" } },
+      ...create("cs1", "Csub"),
+      ...create("cs2", "Csub"),
+      ...create("localBullet", "A"),
+      ...create("lb1", "localBullet"),
+      ...create("lb2", "localBullet"),
+      ...create("lb3", "localBullet"),
+      ...create("lb4", "localBullet"),
+    );
+    const areas = areasIn(m, SAT);
+    // C has 4 live members (c1, c2, c3, Csub), A has 3 (a1, wrote on fri, localBullet), Csub has 2, B has 0.
+    expect(largestThreads(m, areas).map((e) => [e.id, liveEntryCount(m, e.id)])).toEqual([
+      ["C", 4],
+      ["A", 3],
+      ["Csub", 2],
+      ["B", 0],
+    ]);
+    // Hidden entries are omitted from both the list and direct counts (tied at 3, A wins on newer activity).
+    expect(
+      largestThreads(m, areas, new Set(["Csub"])).map((e) => [e.id, liveEntryCount(m, e.id, new Set(["Csub"]))]),
+    ).toEqual([
+      ["A", 3],
+      ["C", 3],
+      ["B", 0],
+    ]);
+    const top = threadsTop(m, when(SAT), areas, { sort: "largest" });
+    expect(ids(top.sections)).toEqual([
+      ["largest", ["C", "A", "Csub", "B"]],
       ["unfiled", ["D"]],
     ]);
   });

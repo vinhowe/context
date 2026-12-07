@@ -99,6 +99,14 @@ describe("Today's outline", () => {
     ];
     expect(arrivalKey(rowsOf(m, unplanned))).toBe("/c");
     expect(arrivalKey(rowsOf(m, [["today", ["a", "b"]]]))).toBe("today/a");
+    expect(
+      arrivalKey(
+        rowsOf(m, [
+          ["largest", ["a", "b"]],
+          ["unfiled", ["c"]],
+        ]),
+      ),
+    ).toBe("largest/a");
     expect(arrivalKey([])).toBeNull();
   });
 
