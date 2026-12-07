@@ -3,7 +3,7 @@
 //! LSM hot-stroke buffering + settle compaction, and CPU raster compositing parity.
 
 use canvas_engine::CanvasEngine;
-use canvas_engine::frame::tile_pyramid::{MAX_BAKE_TILES_PER_FRAME, TILE_PX, TILE_QUAD_FLOATS};
+use canvas_engine::frame::tile_pyramid::{MAX_BAKE_TILES_PER_FRAME, TILE_PX};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 use canvas_schema::{
     AtomicPatch, BoardId, InkPointDelta, InkStroke, Node, NodeId, NodeKind, NodeOp, SyncServerMsg,
@@ -205,6 +205,7 @@ fn lsm_hot_ink_renders_live_above_tiles_then_compacts_on_idle_settle() {
 #[test]
 fn tiled_composite_matches_direct_cpu_raster_parity() {
     use canvas_engine::RenderOptions;
+    use canvas_engine::frame::tile_pyramid::TILE_QUAD_FLOATS;
     use canvas_engine::raster::render_frame_to_rgba;
 
     let vp = Vec2::new(512.0, 512.0);
@@ -279,5 +280,69 @@ fn tiled_composite_matches_direct_cpu_raster_parity() {
     assert!(
         max_diff <= 1,
         "baked 512x512 tile must match direct CPU raster (max_diff={max_diff})"
+    );
+}
+
+#[test]
+#[ignore = "release-mode scalability benchmark"]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "release benchmark timing and stdout/stderr reporting"
+)]
+fn bench_tile_pyramid_25k_pan_zoom_and_hot_ink() {
+    use std::time::Instant;
+
+    let mut engine = seed_dense_board(25_000);
+    engine.camera = Camera {
+        origin: Vec2::new(200.0, 200.0),
+        zoom: 0.08,
+    };
+    let vp = Vec2::new(1440.0, 900.0);
+    let (quads, bakes) = bake_until_tiled(&mut engine, vp);
+    assert!(quads > 0 && bakes > 0);
+
+    // 1. Steady pan inside tiled pyramid (60 frames)
+    let t_pan = Instant::now();
+    let mut pan_segs = 0_usize;
+    for i in 0..60_u32 {
+        engine.camera.origin = Vec2::new(200.0 + f64::from(i) * 4.0, 200.0 + f64::from(i) * 2.0);
+        let f = engine.prepare_frame(vp);
+        pan_segs += f.ink_segment_count();
+    }
+    let pan_ms = t_pan.elapsed().as_secs_f64() * 1000.0 / 60.0;
+
+    // 2. Continuous 2x zoom sweep with ancestor mip fallback + budgeted tile bake (12 frames)
+    let t_zoom = Instant::now();
+    let mut zoom_bakes = 0_usize;
+    let mut zoom_segs = 0_usize;
+    for i in 1..=12_u32 {
+        engine.camera.zoom = 0.08 * (1.0 + f64::from(i) * 0.08);
+        let f = engine.prepare_frame(vp);
+        zoom_segs += f.ink_segment_count();
+        let n = engine.pending_tile_bake_count();
+        for b in 0..n {
+            let _ = engine.prepare_tile_bake_frame(b);
+            zoom_bakes += 1;
+        }
+    }
+    let zoom_ms = t_zoom.elapsed().as_secs_f64() * 1000.0 / 12.0;
+
+    // 3. Hot stroke commit directly onto tiled 25k board (10 strokes, 0 tile re-bakes)
+    let t_hot = Instant::now();
+    for s in 0..10_u32 {
+        let mut hot = make_stroke(90_000 + s, 500.0 + f64::from(s) * 20.0, 500.0, 12);
+        hot.z_order = format!("zz_{s:05}");
+        let _ = engine.sync.queue_local_patch(AtomicPatch {
+            ops: vec![NodeOp::Upsert(hot.clone())],
+            inverse: vec![NodeOp::Remove(hot.id)],
+            agent_turn: None,
+        });
+        let _ = engine.prepare_frame(vp);
+    }
+    let hot_ms = t_hot.elapsed().as_secs_f64() * 1000.0 / 10.0;
+
+    eprintln!(
+        "[tile-bench] 25k strokes (quads={quads}, warmup_bakes={bakes}): pan={pan_ms:.4}ms (swapchain_segs={pan_segs}), zoom_sweep={zoom_ms:.3}ms (bakes={zoom_bakes}, swapchain_segs={zoom_segs}), hot_commit={hot_ms:.3}ms"
     );
 }
