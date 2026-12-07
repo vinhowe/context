@@ -16,6 +16,7 @@ import {
 } from "#lib/canvas-perf";
 import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
 import type { InvocationSource } from "#lib/canvas-toast-state";
+import { TILE_POOL_CAPACITY_WEBGPU } from "#lib/gpu/tile-atlas";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
 import { getCanvasHostConfig } from "#lib/host-config";
@@ -151,6 +152,16 @@ function createRuntimeInput(
   });
 }
 
+function configureTilePool(bridge: CanvasBridge | null, renderer: SurfaceRenderer | null): void {
+  const canvas = bridge?.canvas;
+  if (canvas && typeof canvas.setTilePoolCapacity === "function") {
+    canvas.setTilePoolCapacity(renderer ? TILE_POOL_CAPACITY_WEBGPU : 0);
+  }
+  renderer?.setOnTilePoolInvalidated?.(() => {
+    if (canvas && typeof canvas.invalidateTilePool === "function") canvas.invalidateTilePool();
+  });
+}
+
 function createRuntimeSession(
   session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
@@ -187,6 +198,7 @@ function createRuntimeSession(
         canvasCallVoid(res.bridge?.canvas, "set_html_in_canvas_enabled", {
           enabled: Boolean(res.renderer?.supportsHtmlInCanvas),
         });
+        configureTilePool(res.bridge, res.renderer);
         res.renderer?.setGpuExecCallback?.(hooks.onGpuExec ?? null);
         syncMedia(res.renderer, markDirty);
         session.setResources(res);

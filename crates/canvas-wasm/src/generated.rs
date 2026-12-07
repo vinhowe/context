@@ -70,6 +70,33 @@ mod inner {
       ref #[wasm_bindgen(js_name = staticInkFloatCount)] static_ink_float_count() -> usize |c| { c.engine().scratch().static_ink_floats() };
       ref #[wasm_bindgen(js_name = staticGlyphFloatCount)] static_glyph_float_count() -> usize |c| { c.engine().scratch().static_glyph_floats() };
       ref #[wasm_bindgen(js_name = staticImageQuadFloatCount)] static_image_quad_float_count() -> usize |c| { c.engine().scratch().static_image_quad_floats() };
+      mut #[wasm_bindgen(js_name = setTilePoolCapacity)] set_tile_pool_capacity(u32 capacity) -> void |c| { c.engine.set_tile_pool_capacity(u16::try_from(capacity).unwrap_or(u16::MAX)) };
+      mut #[wasm_bindgen(js_name = invalidateTilePool)] invalidate_tile_pool() -> void |c| { c.engine.invalidate_tile_pool() };
+      ref #[wasm_bindgen(js_name = pendingTileBakeCount)] pending_tile_bake_count() -> usize |c| { c.engine().pending_tile_bake_count() };
+      mut #[wasm_bindgen(js_name = tileBakeImageAssetsJson)] tile_bake_image_assets_json() -> json |c| { c.tile_bake_image_assets_json() };
+      ref #[wasm_bindgen(js_name = tileCompositeDataPtr)] tile_composite_data_ptr() -> usize |c| { c.engine().scratch().tile_composite_floats().as_ptr() as usize };
+      ref #[wasm_bindgen(js_name = tileCompositeFloatCount)] tile_composite_float_count() -> usize |c| { c.engine().scratch().tile_composite_floats().len() };
+      mut #[wasm_bindgen(js_name = prepareTileBakeFrame)] prepare_tile_bake_frame(usize bake_idx) -> bool |c| { c.engine.prepare_tile_bake_frame(bake_idx).is_some() };
+      ref #[wasm_bindgen(js_name = tileBakeLayer)] tile_bake_layer() -> u32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| u32::from(f.layer)) };
+      ref #[wasm_bindgen(js_name = tileBakeTilePx)] tile_bake_tile_px() -> u32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_px) };
+      ref #[wasm_bindgen(js_name = tileBakeOriginX)] tile_bake_origin_x() -> f64 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.origin_x) };
+      ref #[wasm_bindgen(js_name = tileBakeOriginY)] tile_bake_origin_y() -> f64 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.origin_y) };
+      ref #[wasm_bindgen(js_name = tileBakeViewportW)] tile_bake_viewport_w() -> f32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.viewport_w) };
+      ref #[wasm_bindgen(js_name = tileBakeViewportH)] tile_bake_viewport_h() -> f32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0.0, |f| f.viewport_h) };
+      ref #[wasm_bindgen(js_name = tileBakeZoom)] tile_bake_zoom() -> f32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(1.0, |f| f.zoom) };
+      ref #[wasm_bindgen(js_name = tileBakeDpr)] tile_bake_dpr() -> f32 |c| { c.engine().scratch().last_tile_bake_frame().map_or(1.0, |f| f.dpr) };
+      ref #[wasm_bindgen(js_name = tileBakeIsDark)] tile_bake_is_dark() -> bool |c| { c.engine().scratch().last_tile_bake_frame().is_some_and(|f| f.is_dark) };
+      ref #[wasm_bindgen(js_name = tileBakeRectDataPtr)] tile_bake_rect_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.rect_floats.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeRectFloatCount)] tile_bake_rect_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.rect_floats.len()) };
+      ref #[wasm_bindgen(js_name = tileBakeInkDataPtr)] tile_bake_ink_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.ink_floats.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeInkFloatCount)] tile_bake_ink_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.ink_floats.len()) };
+      ref #[wasm_bindgen(js_name = tileBakeDrawOpDataPtr)] tile_bake_draw_op_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.draw_ops.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeDrawOpFloatCount)] tile_bake_draw_op_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.draw_ops.len()) };
+      ref #[wasm_bindgen(js_name = tileBakeGlyphDataPtr)] tile_bake_glyph_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.glyph_floats.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeGlyphFloatCount)] tile_bake_glyph_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.glyph_floats.len()) };
+      ref #[wasm_bindgen(js_name = tileBakeImageQuadDataPtr)] tile_bake_image_quad_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeImageQuadFloatCount)] tile_bake_image_quad_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.len()) };
+      ref #[wasm_bindgen(js_name = tileBakeImageAssetsEpoch)] tile_bake_image_assets_epoch() -> u64 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_assets_epoch) };
     }
 }
 pub use inner::*;

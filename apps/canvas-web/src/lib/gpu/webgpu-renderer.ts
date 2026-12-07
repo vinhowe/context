@@ -16,12 +16,14 @@ import { LiveTextureLumaProbe } from "./live-luma-probe";
 import { COMPOSITE_WGSL, RETICLE_WGSL } from "./generated-overlay-shaders";
 import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./generated-core-shaders";
 import { SlugPass } from "./slug-pass";
+import { TileAtlasPool, tileBakeAsFrameView } from "./tile-atlas";
 import {
   DRAW_OP_FLOATS,
   type FrameView,
   type MediaRenderContext,
   type RendererDiagnostics,
   type SurfaceRenderer,
+  type TileBakeFrameView,
 } from "./types";
 import { beginColorPass, DynamicStorageBuffer, InkCompositePass, writeFrameUniforms } from "./webgpu-helpers";
 import { disposeRendererPasses, rebindRendererTargetFormat } from "./webgpu-pipelines";
@@ -53,6 +55,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private compositePass: InkCompositePass;
   private imagePass: ImagePass;
   private slugPass: SlugPass;
+  private tileAtlas: TileAtlasPool;
   private surfaceConfig: SurfaceColorConfig;
   private gpuErrors: GpuErrorTracker;
   private overlayCanvas: HTMLCanvasElement | null = null;
@@ -82,6 +85,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private lastHdrVisibleAtMs = 0;
   private onSurfaceDirty: (() => void) | undefined;
   private onDeviceLost: ((reason: string) => void) | null = null;
+  private onTilePoolInvalidated: (() => void) | null = null;
   private deviceLost = false;
   private stopWatchingDynamicRange: () => void;
 
@@ -118,6 +122,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       hdrHeadroom: resolveDisplayHdrHeadroom(cfg.surface.hdrDisplayActive),
     });
     this.slugPass = new SlugPass(device, format, uniformBuf);
+    this.tileAtlas = new TileAtlasPool(device, format, uniformBuf);
     this.passWritesFn = (label) => this.passProfiler.passWrites(label);
     this.sampleLumaFn = (id, u, v) => this.imagePass.sampleLumaAt(id, u, v);
     this.drawTargets = {
@@ -186,6 +191,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   setOnDeviceLost(cb: ((reason: string) => void) | null): void {
     this.onDeviceLost = cb;
   }
+  setOnTilePoolInvalidated(cb: (() => void) | null): void {
+    this.onTilePoolInvalidated = cb;
+  }
 
   setMediaContext(ctx: MediaRenderContext): void {
     this.onSurfaceDirty = ctx.onAssetReady;
@@ -201,6 +209,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       compositePass: this.compositePass,
       slugPass: this.slugPass,
       imagePass: this.imagePass,
+      tileAtlas: this.tileAtlas,
       passProfiler: this.passProfiler,
     };
   }
@@ -215,15 +224,24 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     if (next === this.surfaceConfig) return;
     const formatChanged = next.format !== this.surfaceConfig.format;
     this.surfaceConfig = next;
-    if (!formatChanged) return;
+    if (formatChanged) this.rebindAfterFormatChange(frame, next);
+  }
+
+  private rebindAfterFormatChange(frame: FrameView, next: SurfaceColorConfig): void {
     rebindRendererTargetFormat(this.device, next.format, CORE_SHADERS, this.passBundle());
+    this.onTilePoolInvalidated?.();
     if (this.overlayCtx) configureOverlaySurface(this.overlayCtx, this.device, next);
     this.imagePass.prepare(frame);
   }
 
-  private preparePasses(frame: FrameView, pixelW: number, pixelH: number, t0: number): number {
+  private preparePasses(
+    frame: FrameView,
+    size: { pixelW: number; pixelH: number },
+    t0: number,
+    isTileBake = false,
+  ): number {
     this.imagePass.prepare(frame);
-    this.syncHdrPromotion(frame, t0);
+    if (!isTileBake) this.syncHdrPromotion(frame, t0);
     const tImg = performance.now();
     writeFrameUniforms(this.device, this.core.uniforms, frame, this.surfaceConfig.surfaceMode);
     this.rectStore.upload(frame.rects, frame.staticRectFloats ?? 0, frame.staticEpoch);
@@ -232,13 +250,38 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     this.slugPass.prepare(frame);
     const tSlug = performance.now();
     this.strokeAtlas.prepare(frame, this.inkStore.buffer);
-    if (this.strokeAtlas.hasOverflow) this.compositePass.prepare(frame, pixelW, pixelH);
+    if (this.strokeAtlas.hasOverflow) this.compositePass.prepare(frame, size.pixelW, size.pixelH);
+    if (!isTileBake) this.tileAtlas.prepare(frame.tileCompositeQuads);
     const tComp = performance.now();
-    this.phaseTimings.imageMs = tImg - t0;
-    this.phaseTimings.uploadMs = tUp - tImg;
-    this.phaseTimings.slugMs = tSlug - tUp;
-    this.phaseTimings.compMs = tComp - tSlug;
+    if (!isTileBake) {
+      this.phaseTimings.imageMs = tImg - t0;
+      this.phaseTimings.uploadMs = tUp - tImg;
+      this.phaseTimings.slugMs = tSlug - tUp;
+      this.phaseTimings.compMs = tComp - tSlug;
+    }
     return tComp;
+  }
+
+  private bakeTileLayers(bakes: readonly TileBakeFrameView[], t0: number): void {
+    for (const bake of bakes) {
+      const bakeFrame = tileBakeAsFrameView(bake);
+      this.preparePasses(bakeFrame, { pixelW: bake.tilePx, pixelH: bake.tilePx }, t0, true);
+      const tileView = this.tileAtlas.layerView(bake.layer);
+      const encoder = this.device.createCommandEncoder();
+      this.strokeAtlas.encodePrePass(encoder, this.passWritesFn);
+      const initPass = beginColorPass(encoder, tileView, "clear", true);
+      const base = this.encodeDrawOps(encoder, {
+        targetView: tileView,
+        initialPass: initPass,
+        ops: bakeFrame.drawOps,
+        initialCompIdx: 0,
+        splitLabel: null,
+      });
+      base.pass.end();
+      this.submitBatch[0] = encoder.finish();
+      this.device.queue.submit(this.submitBatch);
+      this.submitBatch[0] = null;
+    }
   }
 
   private resolveOverlaySplit(frame: FrameView): number {
@@ -270,6 +313,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     initPass.setPipeline(this.core.gridPipeline);
     initPass.setBindGroup(0, this.core.gridBindGroup);
     initPass.draw(3);
+    this.tileAtlas.encodeComposite(initPass);
     const base = this.encodeDrawOps(encoder, {
       targetView: mainView,
       initialPass: initPass,
@@ -297,8 +341,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     const size = computeCanvasBackingSize(frame.viewportW, frame.viewportH, frame.dpr);
     syncCanvasPixelSize(this.canvas, size.pixelW, size.pixelH);
     const effectiveFrame = size.effectiveDpr === frame.dpr ? frame : { ...frame, dpr: size.effectiveDpr };
+    if (effectiveFrame.tileBakeFrames && effectiveFrame.tileBakeFrames.length > 0) {
+      this.bakeTileLayers(effectiveFrame.tileBakeFrames, t0);
+    }
 
-    const tComp = this.preparePasses(effectiveFrame, size.pixelW, size.pixelH, t0);
+    const tComp = this.preparePasses(effectiveFrame, size, t0);
     const mainView = this.ctx.getCurrentTexture().createView();
     const tAcq = performance.now();
     const encoder = this.device.createCommandEncoder();

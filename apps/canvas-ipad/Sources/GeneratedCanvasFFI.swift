@@ -97,6 +97,7 @@ struct CanvasHandleFFI {
   var needsRedraw: Bool { canvas_needs_redraw(raw) }
   func takeNeedsRedraw() -> Bool { canvas_take_needs_redraw(raw) }
   func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }
+  func prepareTileBakeFrame(bakeIdx: Int) -> CanvasTileBakeView { canvas_prepare_tile_bake_frame(raw, bakeIdx) }
   func callRaw(_ op: String, _ args: [String: Any?] = [:]) -> String? {
     guard let req = CanvasClientFFI.encodeRPC(op, args) else { return nil }
     return callJson(reqJson: req)
@@ -123,4 +124,8 @@ struct CanvasHandleFFI {
   func setDpr(_ dpr: Double) { canvas_set_dpr(raw, dpr) }
   func semanticHash() -> UInt64 { canvas_semantic_hash(raw) }
   func frameOverlayFlags() -> UInt32 { canvas_frame_overlay_flags(raw) }
+  func setTilePoolCapacity(_ capacity: UInt32) { canvas_set_tile_pool_capacity(raw, capacity) }
+  func invalidateTilePool() { canvas_invalidate_tile_pool(raw) }
+  func pendingTileBakeCount() -> Int { canvas_pending_tile_bake_count(raw) }
+  func tileBakeImageAssetsJson() -> String { CanvasClientFFI.takeString(canvas_tile_bake_image_assets_json(raw)) ?? "[]" }
 }

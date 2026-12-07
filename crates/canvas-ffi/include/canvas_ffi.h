@@ -51,7 +51,39 @@ typedef struct CanvasFrameView {
   size_t static_ink_float_len;
   size_t static_glyph_float_len;
   size_t static_image_quad_float_len;
+  const float *tile_composite_ptr;
+  size_t tile_composite_float_len;
+  size_t pending_tile_bake_count;
 } CanvasFrameView;
+
+typedef struct CanvasTileBakeView {
+  bool valid;
+  uint32_t layer;
+  uint32_t tile_px;
+  double origin_x;
+  double origin_y;
+  float viewport_w;
+  float viewport_h;
+  float zoom;
+  float dpr;
+  bool is_dark;
+  const float *rect_ptr;
+  size_t rect_float_len;
+  const float *ink_ptr;
+  size_t ink_float_len;
+  const float *draw_op_ptr;
+  size_t draw_op_float_len;
+  const float *glyph_ptr;
+  size_t glyph_float_len;
+  const float *slug_curve_ptr;
+  size_t slug_curve_float_len;
+  const uint32_t *slug_band_ptr;
+  size_t slug_band_u32_len;
+  uint64_t slug_epoch;
+  const float *image_quad_ptr;
+  size_t image_quad_float_len;
+  uint64_t image_assets_epoch;
+} CanvasTileBakeView;
 
 CanvasHandle *canvas_create(const char *board_id);
 void canvas_destroy(CanvasHandle *handle);
@@ -60,6 +92,7 @@ void canvas_free_bytes(uint8_t *ptr, size_t len);
 bool canvas_needs_redraw(const CanvasHandle *handle);
 bool canvas_take_needs_redraw(CanvasHandle *handle);
 CanvasFrameView canvas_prepare_frame(CanvasHandle *handle, double viewport_w, double viewport_h);
+CanvasTileBakeView canvas_prepare_tile_bake_frame(CanvasHandle *handle, size_t bake_idx);
 bool canvas_toolbar3d_step_and_pack(
     float *spring_21,
     const float *slot_10,
@@ -100,6 +133,10 @@ void canvas_pointer_hover_unified(CanvasHandle *handle, double screen_x, double 
 void canvas_set_dpr(CanvasHandle *handle, double dpr);
 uint64_t canvas_semantic_hash(CanvasHandle *handle);
 uint32_t canvas_frame_overlay_flags(CanvasHandle *handle);
+void canvas_set_tile_pool_capacity(CanvasHandle *handle, uint32_t capacity);
+void canvas_invalidate_tile_pool(CanvasHandle *handle);
+size_t canvas_pending_tile_bake_count(CanvasHandle *handle);
+char *canvas_tile_bake_image_assets_json(CanvasHandle *handle);
 
 #ifdef __cplusplus
 }

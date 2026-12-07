@@ -299,6 +299,10 @@ interface StepFrameArgs {
   onOverlayChanged?: (() => void) | undefined;
 }
 
+function isPostRenderActive(step: number, bridge: CanvasBridge): boolean {
+  return step !== 0 || bridge.canvas.needsRedraw() || bridge.canvas.stepPresence(0) !== 0;
+}
+
 /** Step presence interpolation and render one dirty canvas frame; returns remaining dirty & active-presence flags. */
 export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presenceActive: boolean } {
   if (!args.bridge) return { dirty: args.dirty, presenceActive: false };
@@ -310,5 +314,5 @@ export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presence
   if (!dirty || !args.renderer) return { dirty, presenceActive: step !== 0 };
   dirty = false;
   renderCanvasFrame({ ...args, bridge: args.bridge, renderer: args.renderer });
-  return { dirty, presenceActive: step !== 0 };
+  return { dirty, presenceActive: isPostRenderActive(step, args.bridge) };
 }

@@ -213,6 +213,7 @@ export function rebindRendererTargetFormat(
     compositePass: { setTargetFormat: (f: string) => void };
     slugPass: { setTargetFormat: (f: string) => void };
     imagePass: { setTargetFormat: (f: string) => void };
+    tileAtlas?: { setTargetFormat: (f: string) => void } | undefined;
   },
 ): void {
   rebindCorePipelines(device, passes.core, format, shaders);
@@ -222,6 +223,7 @@ export function rebindRendererTargetFormat(
   passes.compositePass.setTargetFormat(format);
   passes.slugPass.setTargetFormat(format);
   passes.imagePass.setTargetFormat(format);
+  passes.tileAtlas?.setTargetFormat(format);
 }
 
 /** Destroy all WebGPU pass & buffer resources owned by `WebGpuSurfaceRenderer`. */
@@ -235,6 +237,7 @@ export function disposeRendererPasses(
     compositePass: { dispose: () => void };
     imagePass: { dispose: () => void };
     slugPass: { dispose: () => void };
+    tileAtlas?: { dispose: () => void } | undefined;
     passProfiler: { dispose: () => void };
   },
 ): void {
@@ -246,6 +249,7 @@ export function disposeRendererPasses(
   passes.compositePass.dispose();
   passes.imagePass.dispose();
   passes.slugPass.dispose();
+  passes.tileAtlas?.dispose();
   passes.passProfiler.dispose();
   device.destroy();
 }
