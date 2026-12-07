@@ -382,16 +382,16 @@ fn smooth_zoom_within_lod_band_reuses_static_epoch() -> Result<(), String> {
     };
     let ep0 = engine.prepare_frame(vp).static_epoch;
 
-    // First zoom step enters padded retained window; next 5 small 1.5% steps reuse static_epoch.
-    engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.015);
+    // First zoom step enters retained window; next 12 small 2% steps (~27% total, < 1.45x) reuse static_epoch.
+    engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.02);
     let zoom_ep = engine.prepare_frame(vp).static_epoch;
     assert!(zoom_ep >= ep0);
-    for _ in 0..5 {
-        engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.015);
+    for _ in 0..12 {
+        engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.02);
         assert_eq!(engine.prepare_frame(vp).static_epoch, zoom_ep);
     }
 
-    // Crossing the 1.25x InkLodTier boundary (or >12% zoom ratio) rebuilds cleanly.
+    // Crossing the 1.25x InkLodTier boundary (or >1.45x zoom ratio) rebuilds cleanly.
     engine.camera.zoom = 1.40;
     assert!(engine.prepare_frame(vp).static_epoch > zoom_ep);
     Ok(())

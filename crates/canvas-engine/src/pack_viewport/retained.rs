@@ -29,9 +29,10 @@ pub(crate) const MAX_ANCHOR_DRIFT: f64 = 16_384.0;
 /// Margin fraction added on each side of `view_world` (`0.25` => `1.5×` width × `1.5×` height).
 pub(crate) const STATIC_PAD_FRACTION: f64 = 0.25;
 
-/// Maximum zoom ratio drift (`1.12×`, strictly tighter than photo LOD's `1.15×` hysteresis)
-/// within which smooth pinch/wheel zoom reuses the retained static GPU scene with zero repacking.
-pub(crate) const ZOOM_REUSE_RATIO: f64 = 1.12;
+/// Maximum mid-gesture zoom ratio drift (`1.45×`) within which smooth pinch/wheel zoom reuses
+/// the retained static GPU scene with zero repacking (bounded further by `InkLodTier` transitions,
+/// `padded_world` containment, and `ZOOM_SETTLE_SECS` snap-on-settle for exact chrome/LOD at rest).
+pub(crate) const ZOOM_REUSE_RATIO: f64 = 1.45;
 
 /// Idle duration after smooth zoom stops before snapping the retained static scene to exact zoom
 /// (crisp 1px card hairlines, section/connector pills, and exact resting photo/PDF LOD buckets).
