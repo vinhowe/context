@@ -81,36 +81,51 @@ SWIFT
   iconutil --convert icns "$T/AppIcon.iconset" -o "$R/AppIcon.icns"
 fi
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$PL" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$PL" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Delete :CFBundleDocumentTypes" "$PL" 2>/dev/null || true
 /usr/libexec/PlistBuddy \
   -c "Set :CFBundleIdentifier ${APP_BUNDLE_ID:-vin.howe.context}" \
   -c "Set :CFBundleName Context" \
   -c "Set :CFBundleDisplayName Context" \
   -c "Set :CFBundleIconFile AppIcon" \
   -c "Add :CFBundleIconName string AppIcon" \
-  -c "Add :CFBundleURLTypes array" \
-  -c "Add :CFBundleURLTypes:0 dict" \
-  -c "Add :CFBundleURLTypes:0:CFBundleURLName string 'Web site URL'" \
-  -c "Add :CFBundleURLTypes:0:CFBundleTypeRole string Viewer" \
-  -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" \
-  -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string http" \
-  -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string https" \
-  -c "Add :CFBundleDocumentTypes array" \
-  -c "Add :CFBundleDocumentTypes:0 dict" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeName string 'HTML document'" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Viewer" \
-  -c "Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions array" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:0 string html" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:1 string htm" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:2 string xhtml" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:3 string shtml" \
-  -c "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:4 string xht" \
-  -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes array" \
-  -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.html" \
-  -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.xhtml" \
   "$PL"
+plutil -replace CFBundleURLTypes -xml '
+<array>
+  <dict>
+    <key>CFBundleURLName</key>
+    <string>Web site URL</string>
+    <key>CFBundleTypeRole</key>
+    <string>Viewer</string>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>http</string>
+      <string>https</string>
+    </array>
+  </dict>
+</array>' "$PL"
+plutil -replace CFBundleDocumentTypes -xml '
+<array>
+  <dict>
+    <key>CFBundleTypeName</key>
+    <string>HTML document</string>
+    <key>CFBundleTypeRole</key>
+    <string>Viewer</string>
+    <key>LSHandlerRank</key>
+    <string>Alternate</string>
+    <key>CFBundleTypeExtensions</key>
+    <array>
+      <string>html</string>
+      <string>htm</string>
+      <string>xhtml</string>
+      <string>shtml</string>
+      <string>xht</string>
+    </array>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.html</string>
+      <string>public.xhtml</string>
+    </array>
+  </dict>
+</array>' "$PL"
 
 # Minimal self-contained entrypoint so macOS cold-launches (clicking a URL as default browser or
 # opening Context.app from Spotlight/Finder) load the live sidebar build instead of Electron's demo
