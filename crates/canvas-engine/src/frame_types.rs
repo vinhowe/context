@@ -1,6 +1,7 @@
 //! Frozen GPU instance & draw-buffer view types shared across `frame`, `pack_viewport`,
 //! `pack_media`, `card_links`, and the headless `raster` engine.
 
+use crate::frame::tile_pyramid::TILE_QUAD_FLOATS;
 use crate::frame::{
     DRAW_OP_FLOATS, GLYPH_FLOATS_PER_INSTANCE, IMAGE_FLOATS_PER_QUAD, INK_FLOATS_PER_SEGMENT,
     RECT_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE,
@@ -218,6 +219,7 @@ pub struct GpuFrame<'a> {
     pub image_quad_floats: &'a [f32],
     pub image_assets: &'a [ImageAssetDescriptor],
     pub image_assets_epoch: u64,
+    pub tile_composite_floats: &'a [f32],
 }
 
 impl GpuFrame<'_> {
@@ -254,5 +256,10 @@ impl GpuFrame<'_> {
     #[must_use]
     pub fn image_quad_count(&self) -> usize {
         self.image_quad_floats.len() / IMAGE_FLOATS_PER_QUAD
+    }
+
+    #[must_use]
+    pub fn tile_composite_quad_count(&self) -> usize {
+        self.tile_composite_floats.len() / TILE_QUAD_FLOATS
     }
 }

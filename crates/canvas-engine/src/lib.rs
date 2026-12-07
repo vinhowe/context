@@ -25,7 +25,7 @@ mod ephemeral_spring;
 mod ephemeral_tests;
 mod eraser;
 mod fonts;
-mod frame;
+pub mod frame;
 mod frame_types;
 mod geometry;
 mod hierarchy;
@@ -380,12 +380,12 @@ impl CanvasEngine {
     /// True if a font registration or invalidation requested an immediate redraw.
     #[must_use]
     pub const fn needs_redraw(&self) -> bool {
-        self.needs_redraw
+        self.needs_redraw || self.scratch.has_dirty_tiles()
     }
 
     /// Return and clear the `needs_redraw` flag.
     pub fn take_needs_redraw(&mut self) -> bool {
-        core::mem::take(&mut self.needs_redraw)
+        core::mem::take(&mut self.needs_redraw) || self.scratch.has_dirty_tiles()
     }
 
     /// Borrow registered font assets (used by `canvas-layout` shaping and GPU vector glyph packing).

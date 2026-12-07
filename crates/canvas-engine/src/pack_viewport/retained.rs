@@ -95,6 +95,19 @@ impl RetainedSceneState {
         self.static_rank_watermark
     }
 
+    pub(crate) const fn pending_all_media_hash(&self) -> u64 {
+        self.pending_all_media_hash
+    }
+
+    /// Clear retained static validity when switching to tile-pyramid compositing so a later
+    /// fallback to direct vector rendering always performs a fresh static build.
+    pub(crate) fn enter_tiled_composite(&mut self, origin: Vec2) {
+        self.valid = false;
+        self.scene_anchor = origin;
+        self.prefix = StaticPrefixLens::default();
+        self.static_widget_ids.clear();
+    }
+
     pub(crate) fn excluded_ids(&self) -> &FastSet<NodeId> {
         &self.excluded_ids
     }
@@ -480,8 +493,17 @@ pub(crate) fn step_presence(
     engine: &mut crate::CanvasEngine,
     dt_secs: f64,
 ) -> crate::presence::PresenceStep {
-    engine
-        .scratch
-        .retained
-        .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs)
+    let mut step =
+        engine
+            .scratch
+            .retained
+            .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs);
+    let (tiles_dirty, tiles_settling) = engine.scratch.tile_planner.step(dt_secs);
+    if tiles_dirty {
+        step.scene_moved = true;
+    }
+    if tiles_settling {
+        step.zoom_settling = true;
+    }
+    step
 }

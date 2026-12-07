@@ -1,5 +1,7 @@
 #[path = "frame_emit.rs"]
 mod emit;
+#[path = "tile_pyramid/mod.rs"]
+pub mod tile_pyramid;
 
 use crate::card_links::FaviconRegistry;
 use crate::fonts::FontRegistry;
@@ -30,6 +32,8 @@ pub(crate) use emit::{
 };
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
+use tile_pyramid::TileBakeSpec;
+use tile_pyramid::planner::{TilePlanOutcome, TilePyramidPlanner};
 
 /// Stride in `f32` elements for each 48-byte aligned GPU rect instance (`3 x vec4<f32>`).
 pub const RECT_FLOATS_PER_INSTANCE: usize = 12;
@@ -89,9 +93,15 @@ pub struct FrameScratch {
     pub(crate) retained: RetainedSceneState,
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
-    text_memo_backing: HashMap<String, std::sync::Arc<str>>,
+    pub(crate) text_memo_backing: HashMap<String, std::sync::Arc<str>>,
     pub(crate) spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
+    pub(crate) tile_planner: TilePyramidPlanner,
+    pub(crate) tile_bake_bufs: FrameBuffers,
+    pub(crate) tile_bake_ranks_scratch: Vec<u32>,
+    pub(crate) tile_bake_assets_hash: u64,
+    pub(crate) tile_bake_assets_epoch: u64,
+    pub(crate) last_tile_bake_spec: Option<TileBakeSpec>,
 }
 
 /// Borrowed scene inputs for one zero-allocation GPU frame pack.
@@ -201,9 +211,13 @@ impl FrameScratch {
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.bufs.image_dedup.sync_doc(input.doc);
         let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);
-        let reuse_static =
-            self.retained
-                .can_reuse(&next_key, view_world, input.camera.origin, zoom);
+        let media_all_hash = self.retained.pending_all_media_hash();
+        let tile_outcome = self.tile_planner.plan_frame(
+            input,
+            &self.spatial_index,
+            (&next_key, media_all_hash, self.retained.excluded_ids()),
+            (view_world, zoom),
+        );
         let memo_text = PerFrameTextMemo::with_backing(
             input.text,
             core::mem::take(&mut self.text_memo_backing),
@@ -215,33 +229,38 @@ impl FrameScratch {
             None => EffectiveScene::live(input.doc, input.tool, input.peers),
         };
 
-        if reuse_static {
-            self.retained
-                .reuse_static_buffers(&mut self.bufs, input.media_statuses, zoom);
-        } else if !try_append_static_ink(
-            (&mut self.retained, &self.spatial_index, &mut self.bufs),
-            (input, &scene),
-            (&next_key, view_world, viewport, zoom),
-        ) {
-            self.build_static_prefix(
+        let (reuse_static, tile_outcome) = if tile_outcome == TilePlanOutcome::CompositeTiles {
+            self.clear_per_frame_buffers();
+            self.retained.enter_tiled_composite(input.camera.origin);
+            (false, TilePlanOutcome::CompositeTiles)
+        } else {
+            self.prepare_direct_static(
                 input,
                 &scene,
                 &memo_text,
                 (next_key, view_world, viewport, zoom),
-            );
-        }
+            )
+        };
 
         let pack_cam = Camera {
             origin: self.retained.scene_anchor(),
             zoom,
         };
         let env = pack_env_from_input(input, &scene, &memo_text, (pack_cam, viewport));
-        let excluded_visible = collect_dynamic_excluded_nodes(
+        let mut excluded_visible = collect_dynamic_excluded_nodes(
             self.retained.excluded_ordered(),
             &scene,
             &memo_text,
             (view_world, zoom),
         );
+        if tile_outcome == TilePlanOutcome::CompositeTiles {
+            self.collect_hot_tile_overlay_nodes(
+                &scene,
+                &memo_text,
+                (view_world, zoom),
+                &mut excluded_visible,
+            );
+        }
         let widget_visible = self.retained.collect_dynamic_widget_nodes(input.doc);
         let prefix = self.retained.prefix();
         pack_dynamic_viewport_frame(
@@ -260,6 +279,61 @@ impl FrameScratch {
             );
         }
         self.finish_gpu_frame(zoom, input.camera.origin)
+    }
+
+    fn prepare_direct_static<T: TextCrdt>(
+        &mut self,
+        input: &mut FrameInput<'_, T>,
+        scene: &EffectiveScene<'_>,
+        memo_text: &PerFrameTextMemo<'_, T>,
+        ctx: (
+            crate::pack_viewport::retained::StaticSceneKey,
+            Rect,
+            Vec2,
+            f64,
+        ),
+    ) -> (bool, TilePlanOutcome) {
+        let (next_key, view_world, viewport, zoom) = ctx;
+        let reuse_static =
+            self.retained
+                .can_reuse(&next_key, view_world, input.camera.origin, zoom);
+        if reuse_static {
+            self.retained
+                .reuse_static_buffers(&mut self.bufs, input.media_statuses, zoom);
+        } else if !try_append_static_ink(
+            (&mut self.retained, &self.spatial_index, &mut self.bufs),
+            (input, scene),
+            (&next_key, view_world, viewport, zoom),
+        ) {
+            self.build_static_prefix(
+                input,
+                scene,
+                memo_text,
+                (next_key.clone(), view_world, viewport, zoom),
+            );
+        }
+        let p = self.retained.prefix();
+        let static_prims = p.ink_floats / INK_FLOATS_PER_SEGMENT
+            + p.rect_floats / RECT_FLOATS_PER_INSTANCE
+            + p.glyph_floats / GLYPH_FLOATS_PER_INSTANCE;
+        let was_active = self.tile_planner.is_active();
+        self.tile_planner
+            .observe_direct_static_primitives(static_prims);
+        if !was_active && self.tile_planner.is_active() {
+            let media_all_hash = self.retained.pending_all_media_hash();
+            let outcome = self.tile_planner.plan_frame(
+                input,
+                &self.spatial_index,
+                (&next_key, media_all_hash, self.retained.excluded_ids()),
+                (view_world, zoom),
+            );
+            if outcome == TilePlanOutcome::CompositeTiles {
+                self.clear_per_frame_buffers();
+                self.retained.enter_tiled_composite(input.camera.origin);
+                return (false, TilePlanOutcome::CompositeTiles);
+            }
+        }
+        (reuse_static, TilePlanOutcome::DirectVector)
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU uniforms f32")]
@@ -284,11 +358,12 @@ impl FrameScratch {
             image_quad_floats: &self.bufs.image_quad_floats,
             image_assets: &self.bufs.image_assets,
             image_assets_epoch: self.image_assets_epoch,
+            tile_composite_floats: self.tile_planner.composite_floats(),
         }
     }
 }
 
-fn pack_env_from_input<'a, T: TextCrdt>(
+pub(crate) fn pack_env_from_input<'a, T: TextCrdt>(
     input: &FrameInput<'a, T>,
     scene: &'a EffectiveScene<'a>,
     memo_text: &'a PerFrameTextMemo<'a, T>,
@@ -415,114 +490,5 @@ impl FrameScratch {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use core::mem::{align_of, size_of};
-
-    #[test]
-    fn gpu_abi_pod_structs_match_frozen_byte_sizes_and_strides() {
-        fn check<T>(bytes: usize, exact: usize) {
-            assert_eq!((size_of::<T>(), align_of::<T>(), bytes), (exact, 4, exact));
-        }
-        check::<GlyphInstance>(GLYPH_FLOATS_PER_INSTANCE * 4, 64);
-        check::<SlugCurve>(SLUG_FLOATS_PER_CURVE * 4, 32);
-        check::<SlugBand>(8, 8);
-        check::<ImageQuadInstance>(IMAGE_FLOATS_PER_QUAD * 4, 64);
-    }
-
-    #[test]
-    fn band_meta_bits_never_encode_nan_exponent() {
-        let f = GlyphInstance::pack_band_meta(255, 255, 0x7f);
-        assert!(f.is_finite());
-        assert_eq!(f.to_bits(), 0x007f_ffff);
-    }
-
-    #[test]
-    fn slug_buffers_persist_across_builds_until_reset() {
-        let mut scratch = FrameScratch::default();
-        SlugCurve::new([0.0, 0.0], [0.5, 1.0], [1.0, 0.0]).push_to(&mut scratch.slug.curves);
-        SlugBand {
-            list_offset: 2,
-            count: 1,
-        }
-        .push_to(&mut scratch.slug.bands);
-        scratch.slug.bands.push(0);
-
-        let doc = BoardDoc::new(canvas_schema::BoardId("abi".to_owned()));
-        let text = canvas_sync::PlainTextCrdt::default();
-        let tool = ToolState::Idle;
-        let peers = PeerTracker::default();
-        let fonts = FontRegistry::default();
-        let mut slug_cache = SlugGlyphCache::new();
-        let media_statuses = HashMap::new();
-        let favicons = FaviconRegistry::default();
-        let selection = BTreeSet::new();
-        let paused_widgets = BTreeSet::new();
-        let inline_edit = InlineEditState::default();
-        let mut input = FrameInput {
-            doc: &doc,
-            text: &text,
-            tool: &tool,
-            peers: &peers,
-            camera: Camera::default(),
-            viewport: Vec2::new(1280.0, 800.0),
-            dpr: 1.0,
-            active_color: Oklch::new(0.5, 0.1, 200.0, 1.0),
-            is_dark: true,
-            layout: None,
-            fonts: &fonts,
-            slug_cache: &mut slug_cache,
-            media_statuses: &media_statuses,
-            favicons: &favicons,
-            paused_widgets: &paused_widgets,
-            selection: &selection,
-            hovered_node: None,
-            hover_screen: None,
-            tool_mode: ToolMode::Select,
-            input_modality: InputModality::Fine,
-            inline_edit: &inline_edit,
-            html_in_canvas_enabled: false,
-        };
-
-        let frame1 = scratch.build(&mut input);
-        assert_eq!(frame1.slug_epoch, 0);
-        assert_eq!(frame1.slug_curve_count(), 1);
-        assert_eq!(frame1.slug_band_u32_count(), 3);
-
-        scratch.reset_slug_buffers();
-        let frame2 = scratch.build(&mut input);
-        assert_eq!(frame2.slug_epoch, 1);
-        assert_eq!(frame2.slug_curve_count(), 0);
-        assert_eq!(frame2.slug_band_u32_count(), 0);
-    }
-
-    #[test]
-    fn pack_u23_bits_never_encodes_nan_exponent() {
-        for raw in [0_u32, 1, 42, 0x007f_ffff, 0x7f80_0001, u32::MAX] {
-            let packed = pack_u23_bits(raw);
-            assert!(packed.is_finite());
-            let want = raw & 0x007f_ffff;
-            assert_eq!(packed.to_bits(), want);
-            assert_eq!(GlyphInstance::pack_band_offset(raw).to_bits(), want);
-            assert_eq!(ImageQuadInstance::pack_flags(raw).to_bits(), want);
-            assert_eq!(ImageQuadInstance::pack_texture_id(raw).to_bits(), want);
-        }
-    }
-
-    #[test]
-    fn pack_anchor_bounds_handles_non_finite_and_preserves_order() {
-        let world = Rect::new(10.0, 20.0, 100.0, 80.0);
-        let cam = Camera {
-            origin: Vec2::new(5.0, 10.0),
-            zoom: 1.0,
-        };
-        let b = pack_anchor_bounds(world, cam, 4.0);
-        assert_eq!(
-            (b.min_x, b.min_y, b.max_x, b.max_y),
-            (1.0, 6.0, 109.0, 94.0)
-        );
-        let nan = pack_anchor_bounds(Rect::new(f64::NAN, 20.0, 100.0, 80.0), cam, f64::NAN);
-        assert!(nan.min_x.is_finite() && nan.min_y.is_finite());
-        assert!(nan.max_x >= nan.min_x && nan.max_y >= nan.min_y);
-    }
-}
+#[path = "frame_tests.rs"]
+mod tests;
