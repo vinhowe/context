@@ -9,7 +9,7 @@ out.next/
 out.staging/
 out.prev/
 build/
-target/
+target
 .svelte-kit/
 .svelte-check/
 crates/canvas-wasm/pkg/
