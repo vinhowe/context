@@ -219,3 +219,60 @@ fn ten_thousand_stroke_board_culls_and_projects_fast_across_zooms() {
         );
     }
 }
+
+#[test]
+fn unparenting_last_child_invalidates_section_hierarchy_cache() {
+    use canvas_schema::CardStyle;
+
+    let mut engine = CanvasEngine::new(BoardId("b-unparent-sec".to_owned()));
+    let sec_id = NodeId("sec_1".to_owned());
+    let card_id = NodeId("card_1".to_owned());
+    let section = Node {
+        id: sec_id.clone(),
+        parent: None,
+        bounds: Rect::new(0.0, 0.0, 400.0, 300.0),
+        rotation_rad: 0.0,
+        z_order: "a00001".to_owned(),
+        kind: NodeKind::Section {
+            title: "S".to_owned(),
+            fill: Oklch::new(0.9, 0.02, 200.0, 0.16),
+            is_hidden: false,
+        },
+        extra: BTreeMap::new(),
+    };
+    let mut card = Node {
+        id: card_id.clone(),
+        parent: Some(sec_id.clone()),
+        bounds: Rect::new(20.0, 20.0, 100.0, 80.0),
+        rotation_rad: 0.0,
+        z_order: "a00002".to_owned(),
+        kind: NodeKind::Card {
+            text_key: "t_1".to_owned(),
+            fill: Oklch::new(0.95, 0.01, 0.0, 1.0),
+            style: CardStyle::default(),
+        },
+        extra: BTreeMap::new(),
+    };
+    let _ = engine.sync.queue_local_patch(AtomicPatch {
+        ops: vec![NodeOp::Upsert(section), NodeOp::Upsert(card.clone())],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+    let _ = engine.prepare_frame(Vec2::new(800.0, 600.0));
+    assert!(engine.scratch.spatial_index.hierarchy.has_children(&sec_id));
+    // Hovering empty interior of a non-empty section should NOT select the section.
+    engine.pointer_hover_unified(Vec2::new(300.0, 200.0));
+    assert_eq!(engine.hovered_node, None);
+
+    // Drag card out of the section (parent: Some(sec_1) -> None, no removals).
+    card.parent = None;
+    card.bounds = Rect::new(500.0, 20.0, 100.0, 80.0);
+    let _ = engine.sync.queue_local_patch(AtomicPatch {
+        ops: vec![NodeOp::Upsert(card)],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+    engine.pointer_hover_unified(Vec2::new(300.0, 200.0));
+    assert!(!engine.scratch.spatial_index.hierarchy.has_children(&sec_id));
+    assert_eq!(engine.hovered_node, Some(sec_id));
+}

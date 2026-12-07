@@ -25,17 +25,23 @@ pub(crate) struct SectionHierarchyCache {
 }
 
 impl SectionHierarchyCache {
-    pub(crate) fn sync(&mut self, doc: &BoardDoc) {
+    pub(crate) fn sync(
+        &mut self,
+        doc: &BoardDoc,
+        allow_delta: bool,
+        was_parented_or_section: impl Fn(&NodeId) -> bool,
+    ) {
         if self.synced_board.as_ref() == Some(&doc.id)
             && self.synced_rev == doc.revision
             && self.synced_len == doc.nodes.len()
         {
             return;
         }
-        if self.synced_board.as_ref() == Some(&doc.id)
+        if allow_delta
+            && self.synced_board.as_ref() == Some(&doc.id)
             && let Some(deltas) = doc.deltas_since(self.synced_rev)
             && !deltas.is_empty()
-            && self.try_apply_unparented_deltas(doc, deltas)
+            && self.try_apply_unparented_deltas(doc, deltas, &was_parented_or_section)
         {
             self.synced_rev = doc.revision;
             self.synced_len = doc.nodes.len();
@@ -48,6 +54,7 @@ impl SectionHierarchyCache {
         &self,
         doc: &BoardDoc,
         deltas: &[canvas_sync::BoardDelta],
+        was_parented_or_section: &impl Fn(&NodeId) -> bool,
     ) -> bool {
         for d in deltas {
             if !d.removed.is_empty() {
@@ -58,6 +65,7 @@ impl SectionHierarchyCache {
                     return false;
                 };
                 if n.parent.is_some()
+                    || was_parented_or_section(id)
                     || matches!(
                         n.kind,
                         NodeKind::Section { .. } | NodeKind::Connector { .. }

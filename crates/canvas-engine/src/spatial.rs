@@ -15,6 +15,7 @@ const FLAG_ALIVE: u8 = 1 << 0;
 const FLAG_SECTION: u8 = 1 << 1;
 const FLAG_WIDGET: u8 = 1 << 2;
 const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
+const FLAG_HAS_PARENT: u8 = 1 << 4;
 
 #[derive(Debug, Clone)]
 struct IndexedNode {
@@ -26,12 +27,11 @@ struct IndexedNode {
 
 impl IndexedNode {
     fn from_node(node: &Node, in_always_check: bool, static_aabb: Rect) -> Self {
-        let is_sec = u8::from(matches!(node.kind, NodeKind::Section { .. }));
-        let is_wid = u8::from(matches!(node.kind, NodeKind::Widget { .. }));
         let flags = FLAG_ALIVE
-            | (is_sec * FLAG_SECTION)
-            | (is_wid * FLAG_WIDGET)
-            | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK);
+            | (u8::from(matches!(node.kind, NodeKind::Section { .. })) * FLAG_SECTION)
+            | (u8::from(matches!(node.kind, NodeKind::Widget { .. })) * FLAG_WIDGET)
+            | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK)
+            | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -45,11 +45,11 @@ impl IndexedNode {
     }
 
     fn set_flag(&mut self, mask: u8, on: bool) {
-        if on {
-            self.flags |= mask;
+        self.flags = if on {
+            self.flags | mask
         } else {
-            self.flags &= !mask;
-        }
+            self.flags & !mask
+        };
     }
 }
 
@@ -96,8 +96,16 @@ impl SpatialIndex {
         if self.is_synced(doc) {
             return;
         }
-        self.hierarchy.sync(doc);
-        if self.synced_board.as_ref() == Some(&doc.id)
+        let same_board = self.synced_board.as_ref() == Some(&doc.id);
+        let (ranks, ordered) = (&self.rank_by_id, &self.ordered);
+        let mask = FLAG_HAS_PARENT | FLAG_SECTION;
+        self.hierarchy.sync(doc, same_board, |id| {
+            ranks
+                .get(id)
+                .and_then(|&r| ordered.get(r as usize))
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && (e.flags & mask) != 0)
+        });
+        if same_board
             && let Some(deltas) = doc.deltas_since(self.synced_rev)
             && !deltas.is_empty()
             && self.try_apply_deltas(doc, deltas)
@@ -229,16 +237,15 @@ impl SpatialIndex {
             self.always_check.push(rank);
         }
         if was_widget != is_widget {
-            self.widget_count = if is_widget {
-                self.widget_count.saturating_add(1)
-            } else {
-                self.widget_count.saturating_sub(1)
-            };
+            self.widget_count =
+                self.widget_count
+                    .saturating_add_signed(if is_widget { 1 } else { -1 });
         }
         if let Some(slot) = self.ordered.get_mut(rank as usize) {
             slot.static_aabb = aabb;
             slot.set_flag(FLAG_WIDGET, is_widget);
             slot.set_flag(FLAG_ALWAYS_CHECK, in_always_check);
+            slot.set_flag(FLAG_HAS_PARENT, node.parent.is_some());
         }
         true
     }
@@ -253,13 +260,12 @@ impl SpatialIndex {
         self.widget_count = 0;
 
         let mut refs: Vec<&Node> = doc.nodes.values().collect();
-        refs.sort_by(|a, b| {
-            let a_sec = usize::from(!matches!(a.kind, NodeKind::Section { .. }));
-            let b_sec = usize::from(!matches!(b.kind, NodeKind::Section { .. }));
-            a_sec
-                .cmp(&b_sec)
-                .then_with(|| a.z_order.cmp(&b.z_order))
-                .then_with(|| a.id.0.cmp(&b.id.0))
+        refs.sort_by_key(|n| {
+            (
+                !matches!(n.kind, NodeKind::Section { .. }),
+                n.z_order.as_str(),
+                n.id.0.as_str(),
+            )
         });
 
         self.ordered.reserve(refs.len());
@@ -280,13 +286,11 @@ impl SpatialIndex {
     }
 
     fn try_insert_into_grid(&mut self, rank: u32, aabb: Rect) -> bool {
-        let Some(span) = cell_bounds(aabb) else {
+        let Some(span) =
+            cell_bounds(aabb).filter(|s| (1..=MAX_CELLS_PER_NODE).contains(&s.cell_count()))
+        else {
             return false;
         };
-        let cell_count = span.cell_count();
-        if cell_count == 0 || cell_count > MAX_CELLS_PER_NODE {
-            return false;
-        }
         for row in span.row_min..=span.row_max {
             for col in span.col_min..=span.col_max {
                 self.cells.entry((col, row)).or_default().push(rank);
@@ -296,12 +300,9 @@ impl SpatialIndex {
     }
 
     fn remove_from_grid(&mut self, rank: u32, aabb: Rect) {
-        let Some(span) = cell_bounds(aabb) else {
+        let Some(span) = cell_bounds(aabb).filter(|s| s.cell_count() <= MAX_CELLS_PER_NODE) else {
             return;
         };
-        if span.cell_count() > MAX_CELLS_PER_NODE {
-            return;
-        }
         for row in span.row_min..=span.row_max {
             for col in span.col_min..=span.col_max {
                 if let Some(bucket) = self.cells.get_mut(&(col, row)) {
@@ -423,10 +424,12 @@ impl SpatialIndex {
 }
 
 fn sort_key_gt(node: &Node, is_section: bool, prev: &IndexedNode) -> bool {
-    let a_sec = usize::from(!is_section);
-    let b_sec = usize::from(!prev.has_flag(FLAG_SECTION));
-    (a_sec, node.z_order.as_str(), node.id.0.as_str())
-        > (b_sec, prev.z_order.as_str(), prev.id.0.as_str())
+    (!is_section, node.z_order.as_str(), node.id.0.as_str())
+        > (
+            !prev.has_flag(FLAG_SECTION),
+            prev.z_order.as_str(),
+            prev.id.0.as_str(),
+        )
 }
 
 fn mark_rank(rank: u32, gen_tag: u32, seen_gen: &mut [u32], out_ranks: &mut Vec<u32>) {
@@ -439,11 +442,8 @@ fn mark_rank(rank: u32, gen_tag: u32, seen_gen: &mut [u32], out_ranks: &mut Vec<
 }
 
 fn is_dynamic_bounds_node(node: &Node) -> bool {
-    match &node.kind {
-        NodeKind::Connector { .. } => true,
-        NodeKind::Card { style, .. } => style.sizing != TextSizing::Fixed,
-        _ => false,
-    }
+    matches!(node.kind, NodeKind::Connector { .. })
+        || matches!(&node.kind, NodeKind::Card { style, .. } if style.sizing != TextSizing::Fixed)
 }
 
 fn static_node_aabb(node: &Node) -> Rect {
@@ -479,10 +479,9 @@ impl CellSpan {
 
 #[expect(clippy::cast_possible_truncation, reason = "clamped grid cell i32")]
 fn cell_bounds(rect: Rect) -> Option<CellSpan> {
-    if !(rect.x.is_finite()
-        && rect.y.is_finite()
-        && rect.width.is_finite()
-        && rect.height.is_finite())
+    if ![rect.x, rect.y, rect.width, rect.height]
+        .into_iter()
+        .all(f64::is_finite)
     {
         return None;
     }
@@ -491,10 +490,9 @@ fn cell_bounds(rect: Rect) -> Option<CellSpan> {
     let row_min = (rect.y / CELL_SIZE).floor();
     let row_max = ((rect.y + rect.height.max(0.0)) / CELL_SIZE).floor();
     let limit = f64::from(i32::MAX - 2);
-    if col_min.abs() > limit
-        || col_max.abs() > limit
-        || row_min.abs() > limit
-        || row_max.abs() > limit
+    if [col_min, col_max, row_min, row_max]
+        .into_iter()
+        .any(|v| v.abs() > limit)
     {
         return None;
     }
