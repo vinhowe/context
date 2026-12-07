@@ -98,6 +98,11 @@ impl TileSlotPool {
                 } else if let Some((idx, _)) = self.find_ready_ancestor(key) {
                     self.touch(idx);
                     protected.insert(idx);
+                } else if let Some(children) = self.find_ready_children(key) {
+                    for c in children {
+                        self.touch(c.layer);
+                        protected.insert(c.layer);
+                    }
                 }
             }
         }

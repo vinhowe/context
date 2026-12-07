@@ -202,7 +202,13 @@ export class ImagePass {
 
   private shouldSkipPrepare(frame: FrameView, quadCount: number, isTileBake: boolean): boolean {
     if (this.disposed) return true;
-    if (isTileBake) return quadCount === 0 ? ((this.uploadedQuadCount = 0), true) : false;
+    if (isTileBake) {
+      this.lastStaticPrep = null;
+      if (quadCount > 0) return false;
+      this.uploadedQuadCount = 0;
+      this.visibleHdrCount = 0;
+      return true;
+    }
     if (
       matchesStaticImagePrep(
         this.lastStaticPrep,
@@ -335,15 +341,6 @@ export class ImagePass {
     return hasWidgetHtml;
   }
 
-  private maybeDemoteOversizedVisible(protectedKey: string): void {
-    maybeDemoteOversizedVisiblePhoto({
-      photoLod: this.photoLod,
-      isOverByteBudget: this.cache.isOverByteBudget(),
-      pickOversized: (args) => this.cache.pickOversizedVisibleKey(args),
-      protectedKey,
-    });
-  }
-
   private reportLoaded(sha256: string, pageIndex?: number): void {
     if (this.mediaCtx.onAssetStatusChange) this.statusReporter.report(this.mediaCtx, { sha256, pageIndex }, "loaded");
   }
@@ -467,7 +464,12 @@ export class ImagePass {
         hdrHeadroom: this.hdrHeadroom,
         isDisposed: () => this.disposed,
         onCommitted: (key, ref) => {
-          this.maybeDemoteOversizedVisible(key);
+          maybeDemoteOversizedVisiblePhoto({
+            photoLod: this.photoLod,
+            isOverByteBudget: this.cache.isOverByteBudget(),
+            pickOversized: (args) => this.cache.pickOversizedVisibleKey(args),
+            protectedKey: key,
+          });
           this.statusReporter.report(this.mediaCtx, ref, "loaded");
           this.mediaCtx.onAssetReady?.();
         },

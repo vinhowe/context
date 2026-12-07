@@ -37,6 +37,7 @@ export class TileAtlasPool {
   private arrayTexture: GpuTextureLike | null = null;
   private arrayView: unknown = null;
   private layerViews: unknown[] = [];
+  private layerHasHdr: boolean[] = [];
   private bindGroup: unknown = null;
   private quadCount = 0;
 
@@ -60,6 +61,26 @@ export class TileAtlasPool {
 
   get isAllocated(): boolean {
     return this.arrayTexture !== null;
+  }
+
+  get hasAnyHdr(): boolean {
+    return this.layerHasHdr.some(Boolean);
+  }
+
+  /** Record whether `layer` contains any HDR/wide-gamut imagery after baking it. */
+  setLayerHasHdr(layer: number, hasHdr: boolean): void {
+    const clamped = Math.max(0, Math.min(this.capacity - 1, Math.trunc(layer)));
+    this.layerHasHdr[clamped] = hasHdr;
+  }
+
+  /** True if any tile quad in `quads` composites a layer containing HDR imagery. */
+  hasVisibleHdr(quads: Float32Array | undefined): boolean {
+    if (!quads || quads.length < TILE_QUAD_FLOATS || !this.arrayTexture) return false;
+    for (let i = 8; i < quads.length; i += TILE_QUAD_FLOATS) {
+      const layer = Math.trunc(quads[i] ?? -1);
+      if (layer >= 0 && this.layerHasHdr[layer]) return true;
+    }
+    return false;
   }
 
   /** Lazily allocate the `512 × 512 × capacity` texture array and return a 2D view for `layer`. */
@@ -134,6 +155,7 @@ export class TileAtlasPool {
       arrayLayerCount: this.capacity,
     });
     this.layerViews = new Array<unknown>(this.capacity);
+    this.layerHasHdr = new Array<boolean>(this.capacity).fill(false);
     this.bindGroup = this.makeBindGroup();
   }
 
@@ -142,6 +164,7 @@ export class TileAtlasPool {
     this.arrayTexture = null;
     this.arrayView = null;
     this.layerViews = [];
+    this.layerHasHdr = [];
     this.bindGroup = null;
   }
 

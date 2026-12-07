@@ -36,6 +36,7 @@ import {
   reconfigureSurfaceToneMapping,
   requestWebGpuSurface,
   resolveDisplayHdrHeadroom,
+  resolveNextHdrMode,
   type SurfaceColorConfig,
   switchSurfaceHdrMode,
   syncCanvasPixelSize,
@@ -83,6 +84,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     totalMs: 0,
   };
   private lastHdrVisibleAtMs = 0;
+  private pendingHdrPromote = false;
   private onSurfaceDirty: (() => void) | undefined;
   private onDeviceLost: ((reason: string) => void) | null = null;
   private onTilePoolInvalidated: (() => void) | null = null;
@@ -215,12 +217,25 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   }
 
   private syncHdrPromotion(frame: FrameView, nowMs: number): void {
-    const visible = this.imagePass.hasVisibleHdr;
-    if (visible) this.lastHdrVisibleAtMs = nowMs;
-    const keepHdr = this.surfaceConfig.isLinear && nowMs - this.lastHdrVisibleAtMs < HDR_DEMOTE_HYSTERESIS_MS;
-    const wantHdr = this.surfaceConfig.hdrCapable && this.surfaceConfig.hdrDisplayActive && (visible || keepHdr);
-    if (wantHdr === this.surfaceConfig.isLinear) return;
-    const next = switchSurfaceHdrMode(this.ctx, this.device, this.surfaceConfig, wantHdr);
+    const plan = resolveNextHdrMode({
+      surface: this.surfaceConfig,
+      hasVisibleHdr: this.imagePass.hasVisibleHdr || this.tileAtlas.hasVisibleHdr(frame.tileCompositeQuads),
+      pendingPromote: this.pendingHdrPromote,
+      hasAnyHdrTiles: this.tileAtlas.hasAnyHdr,
+      hasTiledQuads: Boolean(frame.tileCompositeQuads?.length),
+      nowMs,
+      lastHdrVisibleAtMs: this.lastHdrVisibleAtMs,
+      demoteHysteresisMs: HDR_DEMOTE_HYSTERESIS_MS,
+    });
+    this.lastHdrVisibleAtMs = plan.lastHdrVisibleAtMs;
+    if (plan.clearPendingPromote) this.pendingHdrPromote = false;
+    if (plan.action === "none") return;
+    if (plan.action === "defer_tiled") {
+      this.onTilePoolInvalidated?.();
+      this.onSurfaceDirty?.();
+      return;
+    }
+    const next = switchSurfaceHdrMode(this.ctx, this.device, this.surfaceConfig, plan.wantHdr);
     if (next === this.surfaceConfig) return;
     const formatChanged = next.format !== this.surfaceConfig.format;
     this.surfaceConfig = next;
@@ -230,6 +245,7 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
   private rebindAfterFormatChange(frame: FrameView, next: SurfaceColorConfig): void {
     rebindRendererTargetFormat(this.device, next.format, CORE_SHADERS, this.passBundle());
     this.onTilePoolInvalidated?.();
+    this.onSurfaceDirty?.();
     if (this.overlayCtx) configureOverlaySurface(this.overlayCtx, this.device, next);
     this.imagePass.prepare(frame);
   }
@@ -267,6 +283,9 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
       const bakeFrame = tileBakeAsFrameView(bake);
       this.preparePasses(bakeFrame, { pixelW: bake.tilePx, pixelH: bake.tilePx }, t0, true);
       const tileView = this.tileAtlas.layerView(bake.layer);
+      const hasHdr = this.imagePass.hasVisibleHdr;
+      this.tileAtlas.setLayerHasHdr(bake.layer, hasHdr);
+      if (hasHdr && !this.surfaceConfig.isLinear) this.pendingHdrPromote = true;
       const encoder = this.device.createCommandEncoder();
       this.strokeAtlas.encodePrePass(encoder, this.passWritesFn);
       const initPass = beginColorPass(encoder, tileView, "clear", true);
