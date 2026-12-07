@@ -77,6 +77,22 @@ pub const fn canonical_link_unfurl_dimensions(
     }
 }
 
+/// Shared local-space rect for the right-side landscape thumbnail in `LinkUnfurlSize::Small`.
+#[must_use]
+pub(crate) fn small_unfurl_thumb_rect(bounds: Rect, pad: f64) -> Option<Rect> {
+    if bounds.width < 180.0 || bounds.height < 64.0 {
+        return None;
+    }
+    let thumb_h = (bounds.height - pad * 2.0).clamp(44.0, 88.0);
+    let thumb_w = (thumb_h * 1.65).min(bounds.width * 0.34);
+    Some(Rect::new(
+        bounds.width - pad - thumb_w,
+        (bounds.height - thumb_h) * 0.5,
+        thumb_w,
+        thumb_h,
+    ))
+}
+
 /// Resize `bounds` to `(width, height)` while keeping the node's visual top-left corner fixed in world space.
 #[must_use]
 pub(crate) fn resize_preserving_top_left(bounds: Rect, rot: f64, width: f64, height: f64) -> Rect {

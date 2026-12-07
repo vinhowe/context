@@ -136,12 +136,10 @@ impl CanvasEngine {
                     }
                     let in_small_thumb = *size == canvas_schema::LinkUnfurlSize::Small
                         && thumbnail_blob.is_some()
-                        && bounds.width >= 180.0
-                        && bounds.height >= 64.0
                         && {
                             let pad = 12.0_f64.min(bounds.width * 0.1).min(bounds.height * 0.15);
-                            let thumb_s = (bounds.height - pad * 2.0).clamp(44.0, 88.0);
-                            local.x >= bounds.width - pad - thumb_s
+                            crate::link_unfurl::small_unfurl_thumb_rect(bounds, pad)
+                                .is_some_and(|tr| local.x >= tr.x)
                         };
                     let on_footer = !in_small_thumb
                         && (bounds.height <= 64.0 || local.y >= bounds.height - 32.0);

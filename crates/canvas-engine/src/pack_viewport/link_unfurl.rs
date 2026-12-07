@@ -98,16 +98,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let inner_w = (bounds.width - pad * 2.0).max(0.0);
         let mut text_w = inner_w;
         if let (Some(blob), Some(mime)) = (u.thumbnail_blob, u.thumbnail_mime)
-            && bounds.width >= 180.0
-            && bounds.height >= 64.0
+            && let Some(thumb_rect) = crate::link_unfurl::small_unfurl_thumb_rect(bounds, pad)
         {
-            let thumb_s = (bounds.height - pad * 2.0).clamp(44.0, 88.0);
-            let thumb_rect = Rect::new(
-                bounds.width - pad - thumb_s,
-                (bounds.height - thumb_s) * 0.5,
-                thumb_s,
-                thumb_s,
-            );
             let _ = pack_local_blob_image(
                 (pose, thumb_rect),
                 (&blob.0, mime),
@@ -115,7 +107,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 self.env,
                 self.bufs,
             );
-            text_w = (inner_w - thumb_s - 12.0).max(0.0);
+            text_w = (inner_w - thumb_rect.width - 12.0).max(0.0);
         }
         let footer_top = (bounds.height - FOOTER_HEIGHT).max(pad);
         let text_avail_h = (footer_top - pad - 2.0).max(0.0);
@@ -126,7 +118,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 pose,
                 (pad, pad, text_w, text_avail_h),
                 u,
-                (host, title_max, 1),
+                (host, title_max, 2),
             );
         }
         self.pack_unfurl_footer(pose, (pad, text_w, footer_top), u, (host, false));
