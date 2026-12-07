@@ -300,6 +300,14 @@ export class ImageTextureCache {
     if (prev !== status) this.cacheVersion++;
   }
 
+  /** Clear a `"loading"` placeholder when a queued photo scrolls offscreen before decoding starts. */
+  clearLoadingStatus(key: string): void {
+    if (this.statusByKey.get(key) === "loading") {
+      this.statusByKey.delete(key);
+      this.cacheVersion++;
+    }
+  }
+
   /** True if any visible missing asset has passed its retry cooldown; prunes expired offscreen entries. */
   hasRetryableMissing(nowMs: number): boolean {
     if (this.missingAtByKey.size === 0) return false;

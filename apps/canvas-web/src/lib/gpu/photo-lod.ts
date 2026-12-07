@@ -9,6 +9,20 @@ const PHOTO_LOD_UPGRADE_HYSTERESIS = 1.15;
 export const PHOTO_LOD_UPGRADE_DEBOUNCE_MS = 120;
 export const MAX_HDR_IMAGE_DIM = 2048;
 export const DEFAULT_MAX_CACHED_VRAM_BYTES = 256 * 1024 * 1024;
+const DEFAULT_MAX_CONCURRENT_PHOTO_LOADS = 4;
+
+export function photoLoadPriority(isVisibleQuad: boolean, targetPxW: number, targetPxH: number): number {
+  const area = Math.max(1, targetPxW * targetPxH);
+  return isVisibleQuad ? 1e12 + area : area;
+}
+
+export interface PhotoLoadTask {
+  key: string;
+  sha256: string;
+  bucket: number;
+  priority: number;
+  isUpgrade: boolean;
+}
 
 /** Pick the smallest power-of-2 bucket covering `max(targetPxW, targetPxH)`, clamped to `maxDim`. */
 export function selectPhotoLodBucket(targetPxW: number, targetPxH: number, maxDim: number): number {
@@ -61,11 +75,23 @@ export function estimateTextureVramBytes(width: number, height: number, format: 
   return mipLevelCount > 1 ? Math.floor((base * 4) / 3) : base;
 }
 
-/** Coordinates zoom-in photo LOD upgrades and VRAM-pressure in-place demotions without flicker. */
+/** Coordinates zoom-in photo LOD upgrades, priority-queued bounded decodes, and VRAM-pressure demotions. */
 export class PhotoLodScheduler {
   readonly desiredBucket = new Map<string, number>();
   readonly inFlight = new Map<string, number>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly pendingLoads = new Map<string, PhotoLoadTask & { resolve: () => void; promise: Promise<void> }>();
+  private readonly activeLoads = new Set<string>();
+  private readonly maxConcurrent: number;
+  private loadRunner: ((task: PhotoLoadTask) => Promise<void>) | null = null;
+
+  constructor(maxConcurrent = DEFAULT_MAX_CONCURRENT_PHOTO_LOADS) {
+    this.maxConcurrent = Math.max(1, maxConcurrent);
+  }
+
+  setLoadRunner(runner: (task: PhotoLoadTask) => Promise<void>): void {
+    this.loadRunner = runner;
+  }
 
   beginFrame(): void {
     this.desiredBucket.clear();
@@ -75,12 +101,63 @@ export class PhotoLodScheduler {
     this.desiredBucket.set(key, Math.max(this.desiredBucket.get(key) ?? 0, bucket));
   }
 
-  prune(visibleKeys: ReadonlySet<string>): void {
-    if (this.timers.size === 0) return;
+  /** Queue a photo decode prioritized by on-screen visibility + screen area; call `flushLoads()` after frame pass. */
+  enqueueLoad(task: PhotoLoadTask, flushNow = false): Promise<void> {
+    const prev = this.pendingLoads.get(task.key);
+    if (prev) {
+      prev.bucket = task.bucket;
+      prev.priority = Math.max(prev.priority, task.priority);
+      if (flushNow) this.flushLoads();
+      return prev.promise;
+    }
+    let resolve!: () => void;
+    const promise = new Promise<void>((r) => {
+      resolve = r;
+    });
+    this.pendingLoads.set(task.key, { ...task, resolve, promise });
+    if (flushNow) this.flushLoads();
+    return promise;
+  }
+
+  /** Start highest-priority queued photo decodes up to `maxConcurrent`. */
+  flushLoads(): void {
+    if (!this.loadRunner) return;
+    while (this.activeLoads.size < this.maxConcurrent && this.pendingLoads.size > 0) {
+      const next = this.pickHighestPriorityLoad();
+      if (!next) break;
+      this.pendingLoads.delete(next.key);
+      this.activeLoads.add(next.key);
+      void this.loadRunner(next).finally(() => {
+        this.activeLoads.delete(next.key);
+        next.resolve();
+        this.flushLoads();
+      });
+    }
+  }
+
+  private pickHighestPriorityLoad(): (PhotoLoadTask & { resolve: () => void; promise: Promise<void> }) | null {
+    let best: (PhotoLoadTask & { resolve: () => void; promise: Promise<void> }) | null = null;
+    for (const task of this.pendingLoads.values()) {
+      if (this.activeLoads.has(task.key)) continue;
+      if (!best || task.priority > best.priority) best = task;
+    }
+    return best;
+  }
+
+  /** Prune offscreen debounce timers and queued loads that haven't started decoding. */
+  prune(visibleKeys: ReadonlySet<string>, onDrop?: (key: string) => void): void {
     for (const [key, timer] of this.timers) {
       if (!visibleKeys.has(key)) {
         clearTimeout(timer);
         this.timers.delete(key);
+      }
+    }
+    if (this.pendingLoads.size === 0) return;
+    for (const [key, task] of this.pendingLoads) {
+      if (!visibleKeys.has(key) && !task.isUpgrade) {
+        this.pendingLoads.delete(key);
+        task.resolve();
+        onDrop?.(key);
       }
     }
   }
@@ -121,6 +198,9 @@ export class PhotoLodScheduler {
     this.timers.clear();
     this.desiredBucket.clear();
     this.inFlight.clear();
+    for (const task of this.pendingLoads.values()) task.resolve();
+    this.pendingLoads.clear();
+    this.activeLoads.clear();
   }
 }
 

@@ -286,6 +286,7 @@ interface UploadGpuImageOpts {
   mipmapGen?: GpuMipmapGenerator | null | undefined;
   hdrReconstructor?: HdrReconstructor | null | undefined;
   hdrHeadroom?: number | undefined;
+  existingLumaGrid?: Uint8Array | undefined;
 }
 
 function resolveSimpleUploadBounds(
@@ -296,6 +297,10 @@ function resolveSimpleUploadBounds(
   const ceiling = Math.min(opts.maxDim, format === "rgba16float" ? MAX_HDR_IMAGE_DIM : MAX_MEDIA_IMAGE_DIM);
   const effectiveMax = Math.min(ceiling, opts.targetMaxDim ?? ceiling);
   return { effectiveMax, reachedCeiling: origLongest <= effectiveMax || effectiveMax >= ceiling };
+}
+
+function resolveLumaGrid(source: CanvasImageSource, existing?: Uint8Array): Uint8Array | null {
+  return existing ?? extractLumaGrid(source);
 }
 
 async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
@@ -321,7 +326,7 @@ async function uploadSimpleImageTexture(opts: UploadGpuImageOpts): Promise<Textu
     ...(mipLevelCount > 1 ? { mipLevelCount } : {}),
   });
   const extSrc = src.kind === "image" ? src.element : src.bitmap;
-  const lumaGrid = extractLumaGrid(extSrc);
+  const lumaGrid = resolveLumaGrid(extSrc, opts.existingLumaGrid);
   const dst = opts.isLinear
     ? { texture, colorSpace: "srgb" as const, premultipliedAlpha: true }
     : { texture, premultipliedAlpha: true };
@@ -345,7 +350,7 @@ function attachLumaGrid(entry: TextureEntry | null, lumaGrid: Uint8Array | null)
 
 async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureEntry | null> {
   if (opts.hdrReconstructor && opts.source.kind === "gainmap") {
-    const lumaGrid = extractLumaGrid(opts.source.base);
+    const lumaGrid = opts.existingLumaGrid ?? extractLumaGrid(opts.source.base);
     return attachLumaGrid(
       await uploadReconstructedGainMap({
         ...opts,
@@ -357,7 +362,7 @@ async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureE
     );
   }
   if (opts.hdrReconstructor && opts.source.kind === "cicp") {
-    const lumaGrid = extractLumaGrid(opts.source.bitmap);
+    const lumaGrid = opts.existingLumaGrid ?? extractLumaGrid(opts.source.bitmap);
     return attachLumaGrid(
       await uploadReconstructedCicp({
         ...opts,
@@ -369,6 +374,10 @@ async function uploadGpuImageTexture(opts: UploadGpuImageOpts): Promise<TextureE
     );
   }
   return uploadSimpleImageTexture(opts);
+}
+
+function reusableLumaGrid(cache: ImageTextureCache, key: string, isUpgrade?: boolean): Uint8Array | undefined {
+  return isUpgrade ? cache.texByKey.get(key)?.lumaGrid : undefined;
 }
 
 /** Upload a decoded `GpuImageSource` via the frame pacer, store it in `ImageTextureCache`, and notify host callbacks. */
@@ -393,6 +402,7 @@ export async function commitGpuImageSource(
     return;
   }
   try {
+    const existingLumaGrid = reusableLumaGrid(ctx.cache, key, isUpgrade);
     const entry = await ctx.gpu.paceUpload(() =>
       uploadGpuImageTexture({
         device: ctx.device,
@@ -408,6 +418,7 @@ export async function commitGpuImageSource(
         mipmapGen: ctx.gpu.mipmapGen,
         hdrReconstructor: ctx.gpu.hdrReconstructor,
         hdrHeadroom: ctx.hdrHeadroom,
+        existingLumaGrid,
       }),
     );
     if (!entry) return;

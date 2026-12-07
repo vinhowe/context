@@ -14,6 +14,7 @@ import {
 import {
   collectVisibleAssetKeys,
   estimateTextureVramBytes,
+  PhotoLodScheduler,
   selectPhotoLodBucket,
   upgradePhotoLodBucketIfNeeded,
 } from "./photo-lod.ts";
@@ -469,5 +470,31 @@ void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
     assert.equal(cache.statusByKey.has("img:offscreen"), false);
     assert.equal(cache.statusByKey.has(pdfKey), true);
     cache.dispose();
+  });
+
+  void it("bounds concurrent photo decodes, prioritizes largest visible first, and prunes offscreen", async () => {
+    const sched = new PhotoLodScheduler(2);
+    const started: string[] = [];
+    const resolvers = new Map<string, () => void>();
+    sched.setLoadRunner(
+      (t) =>
+        new Promise<void>((r) => {
+          started.push(t.key);
+          resolvers.set(t.key, r);
+        }),
+    );
+    void sched.enqueueLoad({ key: "img:small", sha256: "1", bucket: 128, priority: 10, isUpgrade: false });
+    void sched.enqueueLoad({ key: "img:big", sha256: "2", bucket: 512, priority: 900, isUpgrade: false });
+    void sched.enqueueLoad({ key: "img:mid", sha256: "3", bucket: 256, priority: 300, isUpgrade: false });
+    void sched.enqueueLoad({ key: "img:off", sha256: "4", bucket: 128, priority: 5, isUpgrade: false });
+    sched.flushLoads();
+    assert.deepEqual(started, ["img:big", "img:mid"]);
+    const dropped: string[] = [];
+    sched.prune(new Set(["img:big", "img:mid", "img:small"]), (k) => dropped.push(k));
+    assert.deepEqual(dropped, ["img:off"]);
+    resolvers.get("img:big")?.();
+    await flushMicrotasks();
+    assert.deepEqual(started, ["img:big", "img:mid", "img:small"]);
+    sched.clear();
   });
 });

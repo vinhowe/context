@@ -42,6 +42,7 @@ import {
   collectVisibleAssetKeys,
   makeStaticImagePrepKey,
   matchesStaticImagePrep,
+  photoLoadPriority,
   PhotoLodScheduler,
   selectPhotoLodBucket,
   type StaticImagePrepKey,
@@ -109,6 +110,9 @@ export class ImagePass {
       canvas: options.canvas,
       hdrCapable: this.hdrCapable,
     });
+    this.photoLod.setLoadRunner((t) =>
+      fetchAndCommitMediaImage(this.mediaLoaderDeps(t.isUpgrade), t.key, t.sha256, t.bucket),
+    );
   }
 
   get hasVisibleHdr(): boolean {
@@ -186,6 +190,7 @@ export class ImagePass {
     }
     this.slotByTexId.clear();
     for (const desc of frame.imageAssets) this.slotByTexId.set(desc.texture_id, this.resolveAsset(desc));
+    this.photoLod.flushLoads();
     if (quadCount === 0) {
       this.quadBindGroups.length = 0;
       this.lastStaticPrep = null;
@@ -214,7 +219,7 @@ export class ImagePass {
     this.visibleUvByTexId.clear();
     this.slotByTexId.clear();
     this.quadBindGroups.length = 0;
-    this.photoLod.prune(this.visibleKeys);
+    this.photoLod.prune(this.visibleKeys, (k) => this.cache.clearLoadingStatus(k));
   }
 
   sampleLumaAt(texId: number, u: number, v: number): number | null {
@@ -261,17 +266,14 @@ export class ImagePass {
   }
 
   private resolveWidgetHtml(desc: ImageAssetDescriptor): ResolvedSlot {
-    const visibleUv = this.visibleUvByTexId.get(desc.texture_id);
+    const uv = this.visibleUvByTexId.get(desc.texture_id);
     const hasSafeSnap = this.hasDescriptorSnapshot(desc);
     const slot =
-      this.gpu.liveFrames.resolve(desc.node_id, visibleUv, !hasSafeSnap) ??
-      this.gpu.htmlInCanvas?.resolve(desc, visibleUv, hasSafeSnap);
+      this.gpu.liveFrames.resolve(desc.node_id, uv, !hasSafeSnap) ??
+      this.gpu.htmlInCanvas?.resolve(desc, uv, hasSafeSnap);
     if (slot) {
-      if (!slot.lumaGrid && hasSafeSnap) {
-        const snap = this.resolveWidgetSnapshot(desc);
-        if (snap.lumaGrid) return { ...slot, lumaGrid: snap.lumaGrid };
-      }
-      return slot;
+      const lumaGrid = !slot.lumaGrid && hasSafeSnap ? this.resolveWidgetSnapshot(desc).lumaGrid : undefined;
+      return lumaGrid ? { ...slot, lumaGrid } : slot;
     }
     return hasSafeSnap ? this.resolveWidgetSnapshot(desc) : this.fallbackSlot(IMAGE_STATE_LOADING);
   }
@@ -311,7 +313,7 @@ export class ImagePass {
       outKeys: this.visibleKeys,
     });
     this.cache.setVisibleKeys(this.visibleKeys);
-    this.photoLod.prune(this.visibleKeys);
+    this.photoLod.prune(this.visibleKeys, (k) => this.cache.clearLoadingStatus(k));
     return hasWidgetHtml;
   }
 
@@ -328,21 +330,21 @@ export class ImagePass {
           Boolean(cur && !cur.reachedCeiling && desired > (cur.lodBucket ?? this.maxDim))
         );
       },
-      run: (desired) => fetchAndCommitMediaImage(this.mediaLoaderDeps(true), key, sha256, desired),
+      run: (bucket) =>
+        this.photoLod.enqueueLoad({ key, sha256, bucket, priority: bucket * bucket, isUpgrade: true }, true),
     });
   }
 
   private maybeDemoteOversizedVisible(protectedKey: string): void {
     if (!this.cache.isOverByteBudget()) return;
-    const victim = this.cache.pickOversizedVisibleKey({
+    const v = this.cache.pickOversizedVisibleKey({
       desiredBuckets: this.photoLod.desiredBucket,
       inFlight: this.photoLod.inFlight,
       protectedKey,
     });
-    if (!victim) return;
-    this.photoLod.runInPlaceDemote(victim.key, victim.targetBucket, () =>
-      fetchAndCommitMediaImage(this.mediaLoaderDeps(true), victim.key, victim.key.slice(4), victim.targetBucket),
-    );
+    if (!v) return;
+    const task = { key: v.key, sha256: v.key.slice(4), bucket: v.targetBucket, priority: 1e15, isUpgrade: true };
+    this.photoLod.runInPlaceDemote(v.key, v.targetBucket, () => this.photoLod.enqueueLoad(task, true));
   }
 
   private reportLoaded(sha256: string, pageIndex?: number): void {
@@ -367,7 +369,8 @@ export class ImagePass {
     if (!isVisibleQuad && this.cache.isAtOrOverBudget()) return this.fallbackSlot(IMAGE_STATE_LOADING);
     this.cache.setStatus(key, "loading");
     this.statusReporter.report(this.mediaCtx, ref, "loading");
-    void fetchAndCommitMediaImage(this.mediaLoaderDeps(false), key, sha256, desiredBucket);
+    const priority = photoLoadPriority(isVisibleQuad, desc.target_px_w, desc.target_px_h);
+    void this.photoLod.enqueueLoad({ key, sha256, bucket: desiredBucket, priority, isUpgrade: false });
     return this.fallbackSlot(IMAGE_STATE_LOADING);
   }
 
