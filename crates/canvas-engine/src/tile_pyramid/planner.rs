@@ -191,7 +191,7 @@ impl TilePyramidPlanner {
     pub(crate) fn plan_frame<T: TextCrdt>(
         &mut self,
         input: &FrameInput<'_, T>,
-        spatial: &SpatialIndex,
+        spatial: &mut SpatialIndex,
         keys: (&StaticSceneKey, u64, &FastSet<NodeId>),
         view: (Rect, f64),
     ) -> TilePlanOutcome {
@@ -211,7 +211,9 @@ impl TilePyramidPlanner {
             spatial,
             (static_key, input.media_statuses, excluded),
         );
-        if self.active && input.doc.nodes.len() < TILE_EXIT_PRIMITIVES {
+        if self.active
+            && spatial.is_below_primitive_threshold(input.doc, view_world, TILE_EXIT_PRIMITIVES)
+        {
             self.active = false;
         }
         if !self.active {

@@ -103,7 +103,7 @@ impl FrameScratch {
 
         core::mem::swap(&mut self.bufs.ink_cache, &mut self.tile_bake_bufs.ink_cache);
         let tile_visible = collect_static_visible_only(
-            &self.spatial_index,
+            &mut self.spatial_index,
             &self.tile_bake_ranks_scratch,
             (excluded_ref, &mut self.tile_bake_bufs.ink_cache),
             &scene,

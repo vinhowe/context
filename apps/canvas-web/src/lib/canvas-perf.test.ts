@@ -452,4 +452,36 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(sdr1, sdr2);
     assert.equal(hdr1, hdr2);
   });
+
+  void it("retains the worst early hitch across a 120-frame beacon window even after >20 smaller hitches", () => {
+    const prof = new CanvasFrameProfiler();
+    let t = 1000;
+    for (let i = 0; i < 6; i++) {
+      prof.record({ nowMs: t, wasmPrepMs: 0.5, gpuRenderMs: 0.5, cpuMs: 1.0, zoom: 0.2 });
+      t += 8.33;
+    }
+    // Early 150ms spike
+    t += 141.67;
+    prof.record({ nowMs: t, wasmPrepMs: 60, gpuRenderMs: 2, cpuMs: 62, zoom: 0.11 });
+    // Followed by 25 smaller 18ms hitches that would evict the 150ms spike from a 20-item FIFO
+    for (let i = 0; i < 25; i++) {
+      t += 18;
+      prof.record({ nowMs: t, wasmPrepMs: 2, gpuRenderMs: 1, cpuMs: 3, zoom: 0.5 });
+    }
+    const beacon = prof.buildBeacon({ platform: "sidebar", boardId: "b1" });
+    assert.ok(beacon);
+    assert.equal(beacon.max_frame_ms, 150);
+    const worst = beacon.top_hitches[0];
+    assert.ok(worst);
+    assert.equal(worst.gap_ms, 150);
+    assert.equal(worst.wasm_ms, 60);
+    prof.markBeaconFlushed();
+    for (let i = 0; i < 5; i++) {
+      t += 8.33;
+      prof.record({ nowMs: t, wasmPrepMs: 0.5, gpuRenderMs: 0.5, cpuMs: 1.0, zoom: 1.0 });
+    }
+    const next = prof.buildBeacon({ platform: "sidebar", boardId: "b1" });
+    assert.ok(next);
+    assert.equal(next.top_hitches.length, 0);
+  });
 });

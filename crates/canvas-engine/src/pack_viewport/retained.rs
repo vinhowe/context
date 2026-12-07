@@ -440,7 +440,7 @@ pub(crate) fn collect_dynamic_excluded_nodes<'a, T: TextCrdt>(
 
 /// Collect static entries inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
 pub(crate) fn collect_static_nodes<'a, T: TextCrdt>(
-    spatial: &SpatialIndex,
+    spatial: &mut SpatialIndex,
     candidate_ranks: &[u32],
     filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,

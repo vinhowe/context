@@ -175,7 +175,7 @@ impl FrameScratch {
             zoom,
         };
         let (static_visible, offscreen_media) = collect_static_nodes(
-            &self.spatial_index,
+            &mut self.spatial_index,
             &self.visible_ranks_scratch,
             (self.retained.excluded_ids(), &mut self.bufs.ink_cache),
             scene,
@@ -208,20 +208,25 @@ impl FrameScratch {
             (viewport.y / zoom).max(0.0),
         );
         self.spatial_index.sync(input.doc);
+        let memo_text = PerFrameTextMemo::with_backing(
+            input.text,
+            &input.doc.id,
+            core::mem::take(&mut self.text_memo_backing),
+        );
+        self.spatial_index.sync_dynamic_bounds(
+            input.doc,
+            input.text.text_revision(),
+            input.layout.map_or(0, |(_, g)| g),
+        );
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.bufs.image_dedup.sync_doc(input.doc);
         let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);
         let media_all_hash = self.retained.pending_all_media_hash();
         let tile_outcome = self.tile_planner.plan_frame(
             input,
-            &self.spatial_index,
+            &mut self.spatial_index,
             (&next_key, media_all_hash, self.retained.excluded_ids()),
             (view_world, zoom),
-        );
-        let memo_text = PerFrameTextMemo::with_backing(
-            input.text,
-            &input.doc.id,
-            core::mem::take(&mut self.text_memo_backing),
         );
         let scene = match input.layout {
             Some((rt, font_gen)) => {
@@ -324,7 +329,7 @@ impl FrameScratch {
             let media_all_hash = self.retained.pending_all_media_hash();
             let outcome = self.tile_planner.plan_frame(
                 input,
-                &self.spatial_index,
+                &mut self.spatial_index,
                 (&next_key, media_all_hash, self.retained.excluded_ids()),
                 (view_world, zoom),
             );

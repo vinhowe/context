@@ -1,5 +1,7 @@
 //! Slice 6A spatial tile index with incremental delta sync for 10k+ stroke boards.
 
+#[path = "spatial_dynamic.rs"]
+mod dynamic;
 #[path = "spatial_grid.rs"]
 mod grid;
 
@@ -10,33 +12,34 @@ use canvas_schema::{BoardId, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDelta, BoardDoc};
 use grid::{
     CELL_SIZE, MACRO_CELL_SIZE, MAX_QUERY_CELLS, cell_bounds_sized, collect_grid_span,
-    estimate_count_in_macro_grid, has_any_in_macro_grid, insert_grid_cells, is_dynamic_bounds_node,
-    mark_rank, remove_grid_cells, static_node_aabb,
+    insert_grid_cells, is_dynamic_bounds_node, mark_rank, remove_grid_cells, static_node_aabb,
 };
 
-const FLAG_ALIVE: u8 = 1 << 0;
+pub(super) const FLAG_ALIVE: u8 = 1 << 0;
 const FLAG_SECTION: u8 = 1 << 1;
 const FLAG_WIDGET: u8 = 1 << 2;
-const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
+pub(super) const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
 const FLAG_HAS_PARENT: u8 = 1 << 4;
 const FLAG_INK: u8 = 1 << 5;
+const FLAG_DYNAMIC: u8 = 1 << 6;
 
 #[derive(Debug, Clone)]
-struct IndexedNode {
-    id: NodeId,
+pub(super) struct IndexedNode {
+    pub(super) id: NodeId,
     z_order: String,
-    flags: u8,
-    static_aabb: Rect,
+    pub(super) flags: u8,
+    pub(super) static_aabb: Rect,
 }
 
 impl IndexedNode {
-    fn from_node(node: &Node, in_always_check: bool, static_aabb: Rect) -> Self {
+    fn from_node(node: &Node, in_always_check: bool, is_dynamic: bool, static_aabb: Rect) -> Self {
         let flags = FLAG_ALIVE
             | (u8::from(matches!(node.kind, NodeKind::Section { .. })) * FLAG_SECTION)
             | (u8::from(matches!(node.kind, NodeKind::Widget { .. })) * FLAG_WIDGET)
             | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK)
             | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT)
-            | (u8::from(matches!(node.kind, NodeKind::Ink(_))) * FLAG_INK);
+            | (u8::from(matches!(node.kind, NodeKind::Ink(_))) * FLAG_INK)
+            | (u8::from(is_dynamic) * FLAG_DYNAMIC);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -45,11 +48,11 @@ impl IndexedNode {
         }
     }
 
-    const fn has_flag(&self, mask: u8) -> bool {
+    pub(super) const fn has_flag(&self, mask: u8) -> bool {
         (self.flags & mask) != 0
     }
 
-    fn set_flag(&mut self, mask: u8, on: bool) {
+    pub(super) fn set_flag(&mut self, mask: u8, on: bool) {
         self.flags = if on {
             self.flags | mask
         } else {
@@ -69,13 +72,17 @@ pub(crate) struct SpatialIndex {
     layout_epoch: u64,
     tombstones: usize,
     widget_count: usize,
-    ordered: Vec<IndexedNode>,
-    rank_by_id: FastMap<NodeId, u32>,
-    cells: FastMap<(i32, i32), Vec<u32>>,
-    macro_cells: FastMap<(i32, i32), Vec<u32>>,
-    always_check: Vec<u32>,
+    pub(super) ordered: Vec<IndexedNode>,
+    pub(super) rank_by_id: FastMap<NodeId, u32>,
+    pub(super) cells: FastMap<(i32, i32), Vec<u32>>,
+    pub(super) macro_cells: FastMap<(i32, i32), Vec<u32>>,
+    pub(super) always_check: Vec<u32>,
+    pub(super) dynamic_ranks: Vec<u32>,
+    pub(super) synced_dynamic_text: Option<(u64, u64)>,
+    pub(super) cards_dirty: bool,
+    pub(super) connectors_dirty: bool,
     media_ranks: Vec<u32>,
-    seen_gen: Vec<u32>,
+    pub(super) seen_gen: Vec<u32>,
     query_gen: u32,
     pub(crate) hierarchy: SectionHierarchyCache,
 }
@@ -161,11 +168,19 @@ impl SpatialIndex {
         let old_aabb = entry.static_aabb;
         let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
         let was_widget = entry.has_flag(FLAG_WIDGET);
+        let was_ink = entry.has_flag(FLAG_INK);
+        let was_dynamic = entry.has_flag(FLAG_DYNAMIC);
         entry.set_flag(FLAG_ALIVE, false);
         entry.set_flag(FLAG_ALWAYS_CHECK, false);
         self.tombstones = self.tombstones.saturating_add(1);
         if was_widget {
             self.widget_count = self.widget_count.saturating_sub(1);
+        }
+        if !was_ink {
+            self.connectors_dirty = true;
+        }
+        if was_dynamic {
+            self.cards_dirty = true;
         }
         if was_always {
             self.always_check.retain(|&r| r != rank);
@@ -197,10 +212,19 @@ impl SpatialIndex {
     }
 
     fn register_new_rank(&mut self, rank: u32, node: &Node, aabb: Rect) {
-        let in_always_check =
-            is_dynamic_bounds_node(node) || !self.try_insert_into_grid(rank, aabb);
+        let is_dynamic = is_dynamic_bounds_node(node);
+        let in_always_check = is_dynamic || !self.try_insert_into_grid(rank, aabb);
         if in_always_check {
             self.always_check.push(rank);
+        }
+        if is_dynamic {
+            self.dynamic_ranks.push(rank);
+            if matches!(node.kind, NodeKind::Card { .. }) {
+                self.cards_dirty = true;
+            }
+            self.connectors_dirty = true;
+        } else if !matches!(node.kind, NodeKind::Ink(_)) {
+            self.connectors_dirty = true;
         }
         if matches!(node.kind, NodeKind::Media { .. }) {
             self.media_ranks.push(rank);
@@ -209,8 +233,12 @@ impl SpatialIndex {
             self.widget_count = self.widget_count.saturating_add(1);
         }
         self.rank_by_id.insert(node.id.clone(), rank);
-        self.ordered
-            .push(IndexedNode::from_node(node, in_always_check, aabb));
+        self.ordered.push(IndexedNode::from_node(
+            node,
+            in_always_check,
+            is_dynamic,
+            aabb,
+        ));
     }
 
     fn update_existing_rank(
@@ -233,6 +261,7 @@ impl SpatialIndex {
         let old_aabb = entry.static_aabb;
         let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
         let was_widget = entry.has_flag(FLAG_WIDGET);
+        let was_dynamic = entry.has_flag(FLAG_DYNAMIC);
 
         if was_always {
             self.always_check.retain(|&r| r != rank);
@@ -242,6 +271,15 @@ impl SpatialIndex {
         let in_always_check = dynamic || !self.try_insert_into_grid(rank, aabb);
         if in_always_check {
             self.always_check.push(rank);
+        }
+        if dynamic && !was_dynamic {
+            self.dynamic_ranks.push(rank);
+        }
+        if matches!(node.kind, NodeKind::Card { .. }) {
+            self.cards_dirty = true;
+            self.connectors_dirty = true;
+        } else if !matches!(node.kind, NodeKind::Ink(_)) {
+            self.connectors_dirty = true;
         }
         if was_widget != is_widget {
             self.widget_count =
@@ -254,6 +292,7 @@ impl SpatialIndex {
             slot.set_flag(FLAG_ALWAYS_CHECK, in_always_check);
             slot.set_flag(FLAG_HAS_PARENT, node.parent.is_some());
             slot.set_flag(FLAG_INK, matches!(node.kind, NodeKind::Ink(_)));
+            slot.set_flag(FLAG_DYNAMIC, dynamic);
         }
         true
     }
@@ -265,6 +304,10 @@ impl SpatialIndex {
         self.cells.clear();
         self.macro_cells.clear();
         self.always_check.clear();
+        self.dynamic_ranks.clear();
+        self.synced_dynamic_text = None;
+        self.cards_dirty = true;
+        self.connectors_dirty = true;
         self.media_ranks.clear();
         self.tombstones = 0;
         self.widget_count = 0;
@@ -295,7 +338,7 @@ impl SpatialIndex {
         self.synced_len = doc.nodes.len();
     }
 
-    fn try_insert_into_grid(&mut self, rank: u32, aabb: Rect) -> bool {
+    pub(super) fn try_insert_into_grid(&mut self, rank: u32, aabb: Rect) -> bool {
         if !insert_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE) {
             return false;
         }
@@ -303,41 +346,9 @@ impl SpatialIndex {
         true
     }
 
-    fn remove_from_grid(&mut self, rank: u32, aabb: Rect) {
+    pub(super) fn remove_from_grid(&mut self, rank: u32, aabb: Rect) {
         remove_grid_cells(&mut self.cells, rank, aabb, CELL_SIZE);
         remove_grid_cells(&mut self.macro_cells, rank, aabb, MACRO_CELL_SIZE);
-    }
-
-    /// Fast `O(macro cells)` check whether any alive node may intersect `area`.
-    #[must_use]
-    pub(crate) fn has_any_in_rect(&self, area: Rect) -> bool {
-        if self.ordered.is_empty() {
-            return false;
-        }
-        let padded = Rect::new(
-            area.x - 128.0,
-            area.y - 128.0,
-            area.width + 256.0,
-            area.height + 256.0,
-        );
-        if self.always_check.iter().any(|&rank| {
-            self.ordered
-                .get(rank as usize)
-                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(padded))
-        }) {
-            return true;
-        }
-        has_any_in_macro_grid(&self.macro_cells, area, |rank| {
-            self.ordered
-                .get(rank as usize)
-                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
-        })
-    }
-
-    /// Fast `O(macro cells)` upper-bound estimate of node count intersecting `area`.
-    #[must_use]
-    pub(crate) fn estimate_count_in_rect(&self, area: Rect) -> usize {
-        estimate_count_in_macro_grid(&self.macro_cells, area, self.ordered.len())
     }
 
     /// Query candidate ranks intersecting `area` (syncing first unless `sync_if_stale == false` and already on `doc.id`).
@@ -401,40 +412,7 @@ impl SpatialIndex {
         out_ranks.sort_unstable();
     }
 
-    fn push_all_intersecting(
-        &mut self,
-        view_world: Rect,
-        live_override_ids: &[NodeId],
-        out_ranks: &mut Vec<u32>,
-    ) {
-        let gen_tag = self.next_query_gen();
-        for id in live_override_ids {
-            if let Some(&rank) = self.rank_by_id.get(id)
-                && let Some(slot) = self.seen_gen.get_mut(rank as usize)
-            {
-                *slot = gen_tag;
-            }
-        }
-        for &rank in &self.always_check {
-            if let Some(slot) = self.seen_gen.get_mut(rank as usize) {
-                *slot = gen_tag;
-            }
-        }
-        for (idx, item) in self.ordered.iter().enumerate() {
-            if !item.has_flag(FLAG_ALIVE) {
-                continue;
-            }
-            let Ok(rank) = u32::try_from(idx) else {
-                break;
-            };
-            let forced = self.seen_gen.get(idx).copied() == Some(gen_tag);
-            if forced || item.static_aabb.intersects(view_world) {
-                out_ranks.push(rank);
-            }
-        }
-    }
-
-    fn next_query_gen(&mut self) -> u32 {
+    pub(super) fn next_query_gen(&mut self) -> u32 {
         self.query_gen = self.query_gen.wrapping_add(1);
         if self.query_gen == 0 {
             self.seen_gen.fill(0);

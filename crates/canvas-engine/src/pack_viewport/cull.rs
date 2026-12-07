@@ -14,7 +14,7 @@ use canvas_schema::{Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
 
 pub(crate) fn collect_static_entries<'a, T: TextCrdt>(
-    spatial: &SpatialIndex,
+    spatial: &mut SpatialIndex,
     candidate_ranks: &[u32],
     filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
@@ -27,7 +27,7 @@ pub(crate) fn collect_static_entries<'a, T: TextCrdt>(
 }
 
 pub(crate) fn collect_static_visible_only<'a, T: TextCrdt>(
-    spatial: &SpatialIndex,
+    spatial: &mut SpatialIndex,
     candidate_ranks: &[u32],
     filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
@@ -41,6 +41,7 @@ pub(crate) fn collect_static_visible_only<'a, T: TextCrdt>(
     let can_fast_ink = !scene.has_active_ink_overrides();
     let has_excluded = !excluded.is_empty();
     let mut visible: Vec<StaticEntry<'a>> = Vec::with_capacity(candidate_ranks.len());
+    let mut measured_cards: Vec<(u32, Rect)> = Vec::new();
     for &rank in candidate_ranks {
         if can_fast_ink
             && let Some((id, aabb)) = spatial.static_ink_at(rank)
@@ -63,12 +64,18 @@ pub(crate) fn collect_static_visible_only<'a, T: TextCrdt>(
         let Some(node) = doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) =
-            evaluate_visible_node(node, Some(rank), scene, memo_text, (view_world, zoom))
-        {
+        let vis = evaluate_visible_node_recording(
+            node,
+            Some(rank),
+            (scene, memo_text),
+            (view_world, zoom),
+            Some(&mut measured_cards),
+        );
+        if let Some(vis) = vis {
             visible.push(StaticEntry::Node(vis));
         }
     }
+    spatial.promote_measured_cards(&measured_cards);
     visible
 }
 
@@ -112,6 +119,17 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
     memo_text: &PerFrameTextMemo<'_, T>,
     view: (Rect, f64),
 ) -> Option<VisibleNode<'a>> {
+    evaluate_visible_node_recording(node, rank, (scene, memo_text), view, None)
+}
+
+fn evaluate_visible_node_recording<'a, T: TextCrdt>(
+    node: &'a Node,
+    rank: Option<u32>,
+    ctx: (&EffectiveScene<'_>, &PerFrameTextMemo<'_, T>),
+    view: (Rect, f64),
+    measured_cards: Option<&mut Vec<(u32, Rect)>>,
+) -> Option<VisibleNode<'a>> {
+    let (scene, memo_text) = ctx;
     let rot = scene.node_rotation(node);
     match &node.kind {
         NodeKind::Section { .. } => (scene.node_bounds_raw(node).intersects(view.0)
@@ -150,12 +168,17 @@ pub(crate) fn evaluate_visible_node<'a, T: TextCrdt>(
                 let (w, h) = effective_card_size(raw, *style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
             };
-            (style.sizing == TextSizing::Fixed || rotated_rect_aabb(eff, rot).intersects(view.0))
-                .then_some(VisibleNode {
-                    node,
-                    rank,
-                    card_layout: Some((laid, eff)),
-                })
+            let aabb = rotated_rect_aabb(eff, rot);
+            if style.sizing != TextSizing::Fixed
+                && let (Some(r), Some(out)) = (rank, measured_cards)
+            {
+                out.push((r, aabb));
+            }
+            (style.sizing == TextSizing::Fixed || aabb.intersects(view.0)).then_some(VisibleNode {
+                node,
+                rank,
+                card_layout: Some((laid, eff)),
+            })
         }
         _ => (scene
             .node_visible_bounds(memo_text, node)

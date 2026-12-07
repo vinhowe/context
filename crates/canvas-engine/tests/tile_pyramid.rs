@@ -352,6 +352,28 @@ fn media_loading_keeps_tiling_active_and_invalidates_only_intersecting_tile() {
 }
 
 #[test]
+fn zooming_in_to_sparse_closeup_exits_tiling_cleanly() {
+    let mut engine = seed_dense_board(6_000);
+    let vp = Vec2::new(1280.0, 800.0);
+    let (quads, _) = bake_until_tiled(&mut engine, vp);
+    assert!(quads > 0);
+
+    // Zoom in to 1.6x over a sparse corner (few visible strokes -> < TILE_EXIT_PRIMITIVES).
+    engine.camera = Camera {
+        origin: Vec2::new(0.0, 0.0),
+        zoom: 1.6,
+    };
+    let f_close = engine.prepare_frame(vp);
+    assert_eq!(
+        f_close.tile_composite_quad_count(),
+        0,
+        "sparse closeup should exit tiling into crisp direct vector"
+    );
+    assert!(f_close.ink_segment_count() > 0);
+    assert_eq!(engine.pending_tile_bake_count(), 0);
+}
+
+#[test]
 #[ignore = "release-mode scalability benchmark"]
 #[expect(
     clippy::disallowed_methods,
