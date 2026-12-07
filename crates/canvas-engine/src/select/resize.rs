@@ -70,6 +70,10 @@ pub(super) fn begin_resize(
     if originals.is_empty() {
         return;
     }
+    let crop_media = originals.len() == 1
+        && originals.keys().next().is_some_and(|id| {
+            crate::selection_style::selection_media::is_node_cropping(engine, id)
+        });
     engine.tool = ToolState::Resizing(ResizingState {
         handle,
         start_world,
@@ -77,6 +81,7 @@ pub(super) fn begin_resize(
         group_rotation,
         originals,
         last_preview: None,
+        crop_media,
     });
 }
 
@@ -157,8 +162,15 @@ fn apply_single_resize(
                 ..opts
             },
         ),
+        NodeKind::Media { crop, .. } if res.crop_media => {
+            let (b, next_crop) =
+                crate::selection_style::selection_media::compute_cropped_resize(orig, res, world);
+            *crop = next_crop;
+            b
+        }
         NodeKind::Media { .. }
         | NodeKind::Widget { .. }
+        | NodeKind::LinkUnfurl { .. }
         | NodeKind::Group
         | NodeKind::Connector { .. } => {
             resize_single_rotated(orig.bounds, effective_node_rotation(orig), opts)
@@ -187,15 +199,25 @@ fn apply_multi_resize(
     } else {
         1.0
     };
-    let orig_doc = doc.clone();
-    for (id, orig) in &res.originals {
+    let orig_effs: Vec<(&NodeId, &Node, Rect)> = res
+        .originals
+        .iter()
+        .map(|(id, orig)| {
+            let eff = if matches!(orig.kind, NodeKind::Group) {
+                orig.bounds
+            } else {
+                effective_node_bounds_with_layout(doc, text, orig, layout)
+            };
+            (id, orig, eff)
+        })
+        .collect();
+    for (id, orig, orig_eff) in orig_effs {
         if matches!(orig.kind, NodeKind::Group) {
             let mut next = orig.clone();
             next.bounds = next_group;
             doc.nodes.insert(id.clone(), next);
             continue;
         }
-        let orig_eff = effective_node_bounds_with_layout(&orig_doc, text, orig, layout);
         let mut b = Rect::new(
             next_group.x + (orig_eff.x - res.initial_box.x) * sx,
             next_group.y + (orig_eff.y - res.initial_box.y) * sy,
@@ -223,7 +245,8 @@ fn apply_multi_resize(
             NodeKind::Section { .. }
             | NodeKind::Group
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => {}
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => {}
         }
         next.bounds = b;
         doc.nodes.insert(id.clone(), next);

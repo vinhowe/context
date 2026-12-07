@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   // The / filter, at the top of the log: while it's typed, its line (FilterLine.svelte, filtering
   // as it's typed); while one is on, what it is, where it looks and how much it shows, a click to
   // change it and × to clear it. Nothing when there's no filter here.
@@ -32,15 +32,17 @@
     {#if typing}
       {#key typing}<FilterLine place={typing.place} deep={typing.deep} />{/key}
     {:else if a}
-      <button
-        type="button"
-        class="min-w-0 flex-1 truncate text-left text-foreground/90 hover:text-foreground"
-        title={copyPlain("sidebar.filter.edit_title")}
-        use:tally={"filter.edit"}
-        onclick={() => startFilter(a.deep)}
-      >
-        {a.line}
-      </button>
+      <Tooltip label={copyPlain("sidebar.filter.edit_title")} side="bottom" class="min-w-0 flex-1">
+        <button
+          type="button"
+          class="min-w-0 flex-1 truncate text-left text-foreground/90 hover:text-foreground"
+          aria-label={copyPlain("sidebar.filter.edit_title")}
+          use:tally={"filter.edit"}
+          onclick={() => startFilter(a.deep)}
+        >
+          {a.line}
+        </button>
+      </Tooltip>
     {/if}
     <span class="max-w-[40%] shrink truncate text-2xs">
       <Copy
@@ -53,19 +55,21 @@
       <span class="shrink-0 text-2xs whitespace-nowrap tabular-nums">
         <Copy id="sidebar.filter.count" params={{ shown: outline.shownCount, total: outline.scopeCount }} />
       </span>
-      <button
-        type="button"
-        class="shrink-0 rounded-sm p-0.5 hover:bg-accent hover:text-foreground"
-        title={copyPlain("sidebar.filter.clear_title")}
-        onmousedown={(e) => {
-          e.preventDefault();
-          clearFilter(a.place);
-          if (typing) closeOverlay();
-          focusRoot();
-        }}
-      >
-        <Icon name="x" class="size-3" />
-      </button>
+      <Tooltip label={copyPlain("sidebar.filter.clear_title")} side="bottom" align="end">
+        <button
+          type="button"
+          class="shrink-0 rounded-sm p-0.5 hover:bg-accent hover:text-foreground"
+          aria-label={copyPlain("sidebar.filter.clear_title")}
+          onmousedown={(e) => {
+            e.preventDefault();
+            clearFilter(a.place);
+            if (typing) closeOverlay();
+            focusRoot();
+          }}
+        >
+          <Icon name="x" class="size-3" />
+        </button>
+      </Tooltip>
     {/if}
   </div>
 {/if}

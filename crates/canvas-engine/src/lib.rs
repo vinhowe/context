@@ -9,6 +9,7 @@ mod action_toast_tests;
 mod actions;
 mod align;
 mod canvas_icons;
+mod card_links;
 mod clipboard;
 mod connector;
 mod double_click;
@@ -25,12 +26,15 @@ mod ephemeral_tests;
 mod eraser;
 mod fonts;
 mod frame;
+mod frame_types;
 mod geometry;
 mod hierarchy;
+mod hit_test;
 mod ink;
 mod inspect;
 mod keymap;
 mod layout_cache;
+mod link_unfurl;
 mod pack_media;
 mod pack_viewport;
 #[cfg(feature = "raster")]
@@ -50,10 +54,11 @@ mod widget;
 mod widget_header;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
+#[cfg(test)]
+use canvas_schema::TextFont;
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, ConnectorCap, InputEvent, Node,
-    NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
-    TextAlign, TextFont, ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, InputEvent, Node, NodeId,
+    NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -83,6 +88,7 @@ pub use inspect::{
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, MOD_STYLUS, SpringHold};
 pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
+pub use link_unfurl::LinkUnfurlMeta;
 pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };
@@ -154,7 +160,7 @@ pub struct CanvasEngine {
     pub(crate) smart_dup: Option<clipboard::SmartDuplicateState>,
     peers: PeerTracker,
     action_mru: Vec<ActionId>,
-    next_id_seq: u64,
+    pub(crate) next_id_seq: u64,
     next_gesture_id: u64,
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
@@ -167,6 +173,7 @@ pub struct CanvasEngine {
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) favicons: card_links::FaviconRegistry,
     pub(crate) paused_widgets: BTreeSet<NodeId>,
     host_caps: HostRenderCaps,
     needs_redraw: bool,
@@ -225,6 +232,7 @@ impl CanvasEngine {
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
+            favicons: card_links::FaviconRegistry::default(),
             paused_widgets: BTreeSet::new(),
             host_caps: HostRenderCaps(false),
             needs_redraw: false,
@@ -520,8 +528,7 @@ impl CanvasEngine {
         match msg {
             SyncServerMsg::PeerPresence { peers } => {
                 self.peers
-                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc));
-                true
+                    .apply_peers(peers, &self.sync.client_id, Some(&self.sync.view_doc))
             }
             SyncServerMsg::Committed {
                 server_seq,
@@ -531,6 +538,7 @@ impl CanvasEngine {
             } => {
                 let remote_peer =
                     (op_id.client != self.sync.client_id).then(|| op_id.client.clone());
+                let patch_ops = matches!(self.tool, ToolState::Erasing(_)).then(|| ops.clone());
                 let changed = self.sync.receive_server_msg(SyncServerMsg::Committed {
                     server_seq,
                     op_id,
@@ -541,7 +549,7 @@ impl CanvasEngine {
                     if let Some(cid) = remote_peer {
                         self.peers.on_peer_committed(&cid);
                     }
-                    self.reconcile_tool_after_sync(true);
+                    self.reconcile_after_committed(patch_ops.as_deref());
                 }
                 changed
             }
@@ -617,12 +625,7 @@ impl CanvasEngine {
     pub fn frame_overlay_flags(&self) -> u32 {
         let mut flags = 0_u32;
         if matches!(self.tool, ToolState::InteractingWidget { .. })
-            || self
-                .sync
-                .view_doc
-                .nodes
-                .values()
-                .any(|n| matches!(n.kind, NodeKind::Widget { .. }))
+            || self.scratch.spatial_index.has_widgets(&self.sync.view_doc)
         {
             flags |= 1;
         }
@@ -712,67 +715,10 @@ impl CanvasEngine {
         self.input_modality = modality;
     }
 
-    pub fn set_selection_font(&mut self, font: TextFont) {
-        selection_style::set_selected_font(self, font);
-    }
-
-    pub fn set_selection_align(&mut self, align: TextAlign) {
-        selection_style::set_selected_align(self, align);
-    }
-
-    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
-        selection_style::set_selected_text_sizing(self, sizing);
-    }
-
-    pub fn set_selected_text_size(&mut self, size_px: f64) {
-        selection_style::set_selected_text_size(self, size_px);
-    }
-
-    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        selection_style::adjust_selected_font_size(self, delta_px);
-    }
-
-    pub fn set_selection_ink_color(&mut self, color: Oklch) {
-        selection_style::set_selected_ink_color(self, color);
-    }
-
-    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        selection_style::adjust_selected_ink_width(self, delta);
-    }
-
-    pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
-        hierarchy::set_section_title(self, node_id, title)
-    }
-
-    pub fn set_selection_section_fill(&mut self, color: Oklch) {
-        selection_style::set_selection_section_fill(self, color);
-    }
-
-    pub fn set_selection_connector_color(&mut self, color: Oklch) {
-        selection_style::set_selection_connector_color(self, color);
-    }
-
-    pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        selection_style::adjust_selection_connector_width(self, delta);
-    }
-
-    pub fn set_selection_connector_caps(&mut self, start_cap: ConnectorCap, end_cap: ConnectorCap) {
-        selection_style::set_selection_connector_caps(self, start_cap, end_cap);
-    }
-
-    pub fn cycle_selection_connector_caps(&mut self) {
-        selection_style::cycle_selection_connector_caps(self);
-    }
-
     /// Project all visible `FigJam` Sections with header pill screen geometry.
     #[must_use]
     pub fn visible_sections(&self, viewport: Vec2) -> Vec<VisibleSection> {
         editing::visible_sections(self, viewport)
-    }
-
-    /// Set or clear a Connector's mid-line label atomically.
-    pub fn set_connector_label(&mut self, node_id: &NodeId, label: &str) -> bool {
-        hierarchy::set_connector_label(self, node_id, label)
     }
 
     /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
@@ -811,7 +757,7 @@ impl CanvasEngine {
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
-            ToolMode::Ink | ToolMode::Eraser => {
+            ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser => {
                 self.handle_input(&InputEvent::PointerDown(sample));
                 if let ToolState::DrawingInk(wet) = &mut self.tool {
                     wet.is_stylus = (mods & MOD_STYLUS) != 0;
@@ -838,11 +784,7 @@ impl CanvasEngine {
                 self.handle_input(&InputEvent::PointerMove(samples.to_vec()));
             }
             ToolState::Lasso { .. } => {
-                for s in samples {
-                    if !s.is_predicted {
-                        select::pointer_move(self, s.screen, mods);
-                    }
-                }
+                select::pointer_move_lasso_batch(self, samples);
             }
             ToolState::Marquee { .. }
             | ToolState::Dragging(_)
@@ -937,9 +879,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_agent_turn(turn) else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1099,9 +1039,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_undo() else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1109,9 +1047,7 @@ impl CanvasEngine {
         let Some(patch) = self.undo.pop_redo() else {
             return false;
         };
-        let ops = patch.ops.clone();
-        let _ = self.sync.queue_local_patch(patch);
-        self.reconcile_after_patch(&ops);
+        self.apply_reconciled_patch(patch);
         true
     }
 
@@ -1164,6 +1100,7 @@ impl CanvasEngine {
             fonts: &self.fonts,
             slug_cache: &mut self.slug_cache,
             media_statuses: &self.media_statuses,
+            favicons: &self.favicons,
             paused_widgets: &self.paused_widgets,
             selection: &self.selection,
             hovered_node: self.hovered_node.as_ref(),
@@ -1285,15 +1222,14 @@ impl CanvasEngine {
             return;
         }
         match self.tool_mode {
-            ToolMode::Ink => {
+            ToolMode::Ink | ToolMode::Highlighter => {
                 let world = self.camera.screen_to_world(sample.screen);
                 if !is_bounded_world(world) {
                     return;
                 }
                 let id = self.alloc_node_id("ink");
-                let (color, width) = (self.prefs.active_color(), self.prefs.active_pen_width());
-                let wet = begin_wet_stroke(id, self.camera, sample, color, width);
-                self.tool = ToolState::DrawingInk(wet);
+                let (c, w) = self.prefs.active_brush(self.tool_mode.is_highlighter());
+                self.tool = ToolState::DrawingInk(begin_wet_stroke(id, self.camera, sample, c, w));
             }
             ToolMode::Eraser => {
                 let world = self.camera.screen_to_world(sample.screen);
@@ -1303,13 +1239,14 @@ impl CanvasEngine {
                 let radius = f64::from(self.prefs.active_eraser_radius())
                     / Camera::clamped_zoom(self.camera.zoom);
                 let mut active = begin_erase(world, radius, self.prefs.eraser_mode);
-                let client_tag = self.sync.client_id.0.clone();
-                let seq = &mut self.next_id_seq;
-                sweep_erase(&mut active, &mut self.sync.view_doc, world, || {
-                    let id = *seq;
-                    *seq = seq.saturating_add(1);
-                    NodeId(format!("ink-{client_tag}-{id}"))
-                });
+                self.scratch.spatial_index.sync(&self.sync.view_doc);
+                sweep_erase(
+                    &mut active,
+                    &mut self.sync.view_doc,
+                    &mut self.scratch.spatial_index,
+                    world,
+                    (self.sync.client_id.0.as_str(), &mut self.next_id_seq),
+                );
                 self.tool = ToolState::Erasing(active);
             }
             ToolMode::Select
@@ -1330,8 +1267,7 @@ impl CanvasEngine {
                 }
             }
             ToolState::Erasing(erase) => {
-                let client_tag = self.sync.client_id.0.clone();
-                let seq = &mut self.next_id_seq;
+                let client_tag = self.sync.client_id.0.as_str();
                 for sample in samples {
                     if sample.is_predicted || !sample.screen.is_finite() {
                         continue;
@@ -1340,11 +1276,13 @@ impl CanvasEngine {
                     if !is_bounded_world(world) {
                         continue;
                     }
-                    sweep_erase(erase, &mut self.sync.view_doc, world, || {
-                        let id = *seq;
-                        *seq = seq.saturating_add(1);
-                        NodeId(format!("ink-{client_tag}-{id}"))
-                    });
+                    sweep_erase(
+                        erase,
+                        &mut self.sync.view_doc,
+                        &mut self.scratch.spatial_index,
+                        world,
+                        (client_tag, &mut self.next_id_seq),
+                    );
                 }
             }
             ToolState::Idle
@@ -1382,18 +1320,18 @@ impl CanvasEngine {
                 if sample.screen.is_finite() {
                     let world = self.camera.screen_to_world(sample.screen);
                     if is_bounded_world(world) {
-                        let client_tag = self.sync.client_id.0.clone();
-                        let seq = &mut self.next_id_seq;
-                        sweep_erase(&mut erase, &mut self.sync.view_doc, world, || {
-                            let id = *seq;
-                            *seq = seq.saturating_add(1);
-                            NodeId(format!("ink-{client_tag}-{id}"))
-                        });
+                        sweep_erase(
+                            &mut erase,
+                            &mut self.sync.view_doc,
+                            &mut self.scratch.spatial_index,
+                            world,
+                            (self.sync.client_id.0.as_str(), &mut self.next_id_seq),
+                        );
                     }
                 }
                 if let Some(patch) = finalize_erase_patch(&erase, &mut self.sync.view_doc) {
                     self.undo.record(&patch);
-                    let _ = self.sync.queue_local_patch(patch);
+                    self.apply_reconciled_patch(patch);
                 }
             }
             ToolState::Idle

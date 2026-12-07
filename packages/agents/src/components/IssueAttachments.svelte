@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, Tooltip } from "@context/ui";
   import { isVideoAssetExt, type IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
+  import { copy } from "../lib/copy";
   import { formatAttachmentCitation } from "../lib/issueAttachments";
   import { issuesStore } from "../lib/issues.svelte";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
   import IssueAttachmentCard from "./IssueAttachmentCard.svelte";
+  import Text from "./Text.svelte";
 
   const {
     issueId,
@@ -63,8 +65,8 @@
 
 {#if attachments.length > 0}
   <section class="flex flex-col gap-2">
-    <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
-      Attachments ({attachments.length})
+    <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
+      <Text text={copy("agents.issues.attachments_heading", { count: attachments.length })} />
     </h3>
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {#each attachments as att (`${att.sha}.${att.ext}`)}
@@ -76,23 +78,29 @@
             onOpenImage={() => openImageLightbox(att)}
           />
           {#if !isVideoAssetExt(att.ext)}
-            <button
-              type="button"
-              tabindex={-1}
-              data-action="cite-attachment"
-              data-attachment-name={name}
-              title={onCite ? `Insert ${formatAttachmentCitation(att)}` : `Copy ${formatAttachmentCitation(att)}`}
-              onclick={(e) => handleCiteClick(e, att)}
-              class="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-control border bg-popover/90 px-1.5 py-0.5 text-[0.6875rem] font-medium text-foreground opacity-0 shadow-xs backdrop-blur-xs transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent"
+            <Tooltip
+              label={onCite ? `Insert ${formatAttachmentCitation(att)}` : `Copy ${formatAttachmentCitation(att)}`}
+              side="top"
+              align="end"
+              class="absolute top-1.5 right-1.5"
             >
-              {#if copiedName === name}
-                <Icon name="check" class="size-3 text-success" />
-                <span>Copied</span>
-              {:else}
-                <Icon name="link" class="size-3 text-muted-foreground" />
-                <span>{onCite ? "Cite" : "Copy link"}</span>
-              {/if}
-            </button>
+              <button
+                type="button"
+                tabindex={-1}
+                data-action="cite-attachment"
+                data-attachment-name={name}
+                onclick={(e) => handleCiteClick(e, att)}
+                class="inline-flex items-center gap-1 rounded-control border bg-popover/90 px-1.5 py-0.5 text-2xs font-medium text-foreground opacity-0 shadow-xs backdrop-blur-xs transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-accent"
+              >
+                {#if copiedName === name}
+                  <Icon name="check" class="size-3 text-success" />
+                  <Text text={copy("agents.issues.copied")} />
+                {:else}
+                  <Icon name="link" class="size-3 text-muted-foreground" />
+                  <span>{onCite ? "Cite" : "Copy link"}</span>
+                {/if}
+              </button>
+            </Tooltip>
           {/if}
         </div>
       {/each}

@@ -298,6 +298,7 @@ fn resolve_shift_key(key: &str) -> Option<ActionId> {
         "ArrowUp" => Some(ActionId::NudgeUpFast),
         "ArrowDown" => Some(ActionId::NudgeDownFast),
         "e" | "E" => Some(ActionId::ToggleEraserMode),
+        "p" | "P" => Some(ActionId::ToolHighlighter),
         "s" | "S" => Some(ActionId::ToolSection),
         "0" | ")" => Some(ActionId::ZoomReset),
         _ => None,
@@ -305,7 +306,10 @@ fn resolve_shift_key(key: &str) -> Option<ActionId> {
 }
 
 const fn resolve_positional_code(mode: ToolMode, code: &str) -> Option<ActionId> {
-    let sized = matches!(mode, ToolMode::Ink | ToolMode::Eraser);
+    let sized = matches!(
+        mode,
+        ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser
+    );
     match code.as_bytes() {
         b"Digit1" => preset_for_tool(mode, 0),
         b"Digit2" => preset_for_tool(mode, 1),
@@ -340,7 +344,10 @@ fn resolve_selection_key(engine: &CanvasEngine, key: &str) -> Option<ActionId> {
 }
 
 fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
-    let sized = matches!(mode, ToolMode::Ink | ToolMode::Eraser);
+    let sized = matches!(
+        mode,
+        ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser
+    );
     match key.to_ascii_lowercase().as_str() {
         "v" => Some(ActionId::ToolSelect),
         "h" => Some(ActionId::ToolHand),
@@ -363,7 +370,7 @@ fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
 
 const fn preset_for_tool(mode: ToolMode, slot: u8) -> Option<ActionId> {
     match mode {
-        ToolMode::Ink => Some(ActionId::SelectPenPreset(slot)),
+        ToolMode::Ink | ToolMode::Highlighter => Some(ActionId::SelectPenPreset(slot)),
         ToolMode::Eraser => Some(ActionId::SelectEraserPreset(slot)),
         ToolMode::Select
         | ToolMode::Hand

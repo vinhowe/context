@@ -193,8 +193,21 @@ enum CanvasCardMetrics {
     let alignment: NSTextAlignment
   }
 
-  static func padding(chrome: String) -> (x: Double, y: Double) {
-    chrome == "loose" ? (loosePadX, loosePadY) : (cardPadX, cardPadY)
+  static func padding(chrome: String, shape: String = "rect", worldWidth: Double? = nil) -> (x: Double, y: Double) {
+    let spec = CanvasStyleSchema.shared.card_shape_padding
+    let pair = { (arr: [Double]?, fallback: (Double, Double)) -> (Double, Double) in
+      guard let arr, arr.count >= 2 else { return fallback }
+      return (arr[0], arr[1])
+    }
+    if chrome == "loose" { return pair(spec?.loose, (loosePadX, loosePadY)) }
+    let base: (Double, Double) = switch shape {
+    case "ellipse": pair(spec?.ellipse, (28.0, 22.0))
+    case "diamond": pair(spec?.diamond, (36.0, 28.0))
+    default: pair(spec?.rect, (cardPadX, cardPadY))
+    }
+    guard let w = worldWidth, w.isFinite, w > 0 else { return base }
+    let ratio = spec?.narrow_pad_x_ratio ?? 0.22
+    return (min(base.0, max(4.0, w * ratio)), base.1)
   }
 
   static func bodyFontSize(for style: CanvasCardStyle) -> Double {
@@ -255,12 +268,12 @@ enum CanvasCardMetrics {
 
   /// Compute `UITextView` font, insets, alignment, and `lineSpacing` so Line 0 and every subsequent
   /// line match Rust's canonical baselines identically while empty, typing, and after commit.
-  static func editorLayout(style: CanvasCardStyle, zoom: Double) -> EditorLayout {
+  static func editorLayout(style: CanvasCardStyle, zoom: Double, worldWidth: Double? = nil) -> EditorLayout {
     let z = max(zoom, 0.01)
     let base = bodyFontSize(for: style)
     let scaledSize = CGFloat(max(1.0, base * z))
     let font = CanvasFonts.uiFont(voice: style.font, size: scaledSize)
-    let pad = padding(chrome: style.chrome)
+    let pad = padding(chrome: style.chrome, shape: style.shape, worldWidth: worldWidth)
     let targetBaseline0 = CGFloat((pad.y + proseFirstLineAscent(voice: style.font, fontSize: base)) * z)
     let insetTop = targetBaseline0 - font.ascender
     let rustPitch = CGFloat(proseLinePitch(fontSize: base) * z)

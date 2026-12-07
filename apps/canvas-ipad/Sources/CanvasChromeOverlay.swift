@@ -154,7 +154,7 @@ struct CanvasChromeOverlay: View {
 
   private var bottomChromeStack: some View {
     let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
-    let showToolConfig = bridge.editSession == nil && (bridge.toolMode == .ink || bridge.toolMode == .eraser)
+    let showToolConfig = bridge.editSession == nil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser)
     let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
       if let agentTurn = bridge.activeAgentTurn {
@@ -398,21 +398,32 @@ struct CanvasChromeOverlay: View {
       maxWidth: availableBarWidth,
       textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
         ?? bridge.selectionOverlay.active_text_style,
+      cardStyle: inlineEditing ? nil : bridge.selectionOverlay.active_card_style,
       inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
       sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
       connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
+      mediaStyle: inlineEditing ? nil : bridge.selectionOverlay.active_media_style,
       colors: bridge.colors,
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
+      onSetVerticalAlign: { bridge.setSelectionVerticalAlign($0) },
       onSetTextSizing: { bridge.setSelectedTextSizing($0) },
       onSetTextSize: { bridge.setSelectedTextSize($0) },
       onAdjustSize: { bridge.adjustSelectionFontSize($0) },
+      onSetCardFill: { bridge.setSelectionCardFill($0) },
+      onSetCardShape: { bridge.setSelectionCardShape($0) },
+      onSetCardStroke: { bridge.setSelectionCardStroke($0, width: $1) },
       onSetInkColor: { bridge.setSelectionInkColor($0) },
       onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
       onSetSectionFill: { bridge.setSelectionSectionFill($0) },
+      onSetSectionHidden: { bridge.setSelectionSectionHidden($0) },
       onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
       onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
       onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
+      onSetConnectorRouting: { bridge.setSelectionConnectorRouting($0) },
+      onSetMediaFrame: { bridge.setSelectionMediaFrame($0) },
+      onSetMediaCropping: { bridge.setMediaCropping($0) },
+      onResetMediaCrop: { bridge.resetSelectionMediaCrop() },
       onEditConnectorLabel: {
         bridge.runAction(
           id: "connector.edit_label",

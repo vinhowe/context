@@ -30,11 +30,23 @@ impl EraserMode {
     }
 }
 
+const fn default_highlighter_presets() -> [f32; 3] {
+    [16.0, 24.0, 40.0]
+}
+
+const fn default_active_highlighter_preset() -> u8 {
+    1
+}
+
 /// Sync-ready per-user drawing & eraser tool preferences (presets + custom OKLCH palette).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ToolPreferences {
     pub pen_presets: [f32; 3],
     pub active_pen_preset: u8,
+    #[serde(default = "default_highlighter_presets")]
+    pub highlighter_presets: [f32; 3],
+    #[serde(default = "default_active_highlighter_preset")]
+    pub active_highlighter_preset: u8,
     pub eraser_presets: [f32; 3],
     pub active_eraser_preset: u8,
     pub eraser_mode: EraserMode,
@@ -53,6 +65,8 @@ impl Default for ToolPreferences {
         Self {
             pen_presets: [2.0, 4.0, 8.0],
             active_pen_preset: 1,
+            highlighter_presets: default_highlighter_presets(),
+            active_highlighter_preset: default_active_highlighter_preset(),
             eraser_presets: [8.0, 16.0, 32.0],
             active_eraser_preset: 1,
             eraser_mode: EraserMode::VectorSplit,
@@ -74,6 +88,9 @@ impl Default for ToolPreferences {
 impl ToolPreferences {
     pub const MIN_PEN_WIDTH: f32 = 1.0;
     pub const MAX_PEN_WIDTH: f32 = 24.0;
+    pub const MIN_HIGHLIGHTER_WIDTH: f32 = 8.0;
+    pub const MAX_HIGHLIGHTER_WIDTH: f32 = 64.0;
+    pub const HIGHLIGHTER_ALPHA: f32 = 0.55;
     pub const MIN_ERASER_RADIUS: f32 = 4.0;
     pub const MAX_ERASER_RADIUS: f32 = 64.0;
 
@@ -81,6 +98,65 @@ impl ToolPreferences {
     pub fn active_pen_width(&self) -> f32 {
         let idx = usize::from(self.active_pen_preset).min(2);
         self.pen_presets.get(idx).copied().unwrap_or(4.0)
+    }
+
+    #[must_use]
+    pub fn active_highlighter_width(&self) -> f32 {
+        let idx = usize::from(self.active_highlighter_preset).min(2);
+        self.highlighter_presets.get(idx).copied().unwrap_or(24.0)
+    }
+
+    #[must_use]
+    pub fn active_highlighter_color(&self) -> Oklch {
+        let base = self.active_color();
+        Oklch::new(base.l, base.c, base.h, Self::HIGHLIGHTER_ALPHA)
+    }
+
+    /// Resolve active `(color, base_width)` for either Pen (`false`) or translucent Highlighter (`true`).
+    #[must_use]
+    pub fn active_brush(&self, is_highlighter: bool) -> (Oklch, f32) {
+        if is_highlighter {
+            (
+                self.active_highlighter_color(),
+                self.active_highlighter_width(),
+            )
+        } else {
+            (self.active_color(), self.active_pen_width())
+        }
+    }
+
+    pub fn select_highlighter_preset(&mut self, index: u8) {
+        self.active_highlighter_preset = index.min(2);
+    }
+
+    pub fn set_highlighter_preset_width(&mut self, index: u8, width: f32) {
+        if !width.is_finite() {
+            return;
+        }
+        if let Some(slot) = self.highlighter_presets.get_mut(usize::from(index)) {
+            *slot = width.clamp(Self::MIN_HIGHLIGHTER_WIDTH, Self::MAX_HIGHLIGHTER_WIDTH);
+        }
+    }
+
+    pub fn nudge_brush_size(&mut self, tool: u8, dir: f32) {
+        match tool {
+            1 => {
+                let slot = self.active_pen_preset;
+                self.set_pen_preset_width(slot, self.active_pen_width() + dir * 1.5);
+            }
+            2 => {
+                let slot = self.active_eraser_preset;
+                self.set_eraser_preset_radius(slot, self.active_eraser_radius() + dir * 4.0);
+            }
+            9 => {
+                let slot = self.active_highlighter_preset;
+                self.set_highlighter_preset_width(
+                    slot,
+                    self.active_highlighter_width() + dir * 4.0,
+                );
+            }
+            _ => {}
+        }
     }
 
     #[must_use]

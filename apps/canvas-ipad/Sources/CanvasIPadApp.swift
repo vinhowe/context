@@ -129,7 +129,7 @@ struct CanvasIPadApp: App {
                   .frame(width: editW, height: editH)
                   .background(
                     RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                      .fill(isLoose ? Color.clear : CanvasSurfaceColors.cardSurface)
+                      .fill(isLoose ? Color.clear : (editSession.fill?.swiftUIColor ?? CanvasSurfaceColors.cardSurface))
                       .overlay(
                         RoundedRectangle(cornerRadius: cornerR, style: .continuous)
                           .strokeBorder(

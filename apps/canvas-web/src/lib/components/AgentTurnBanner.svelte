@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon } from "@context/ui";
-  import { Copy } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { onDestroy } from "svelte";
   import {
     type ActiveAgentTurn,
@@ -15,6 +15,8 @@
   }
 
   const { bottomOffsetPx = 0 }: Props = $props();
+  const copyStore = getCopyStore();
+  const dismissLabel = $derived(copyText(copyStore, "agent.turn_dismiss_label").text);
 
   let active = $state<ActiveAgentTurn | null>(null);
   const unsubscribe = subscribeAgentTurn((next) => (active = next));
@@ -59,7 +61,7 @@
       </button>
       <button
         type="button"
-        aria-label="Dismiss agent update banner"
+        aria-label={dismissLabel}
         onclick={() => dismissAgentTurn()}
         class="inline-flex size-6 items-center justify-center rounded-control text-muted-foreground hover:bg-accent hover:text-foreground"
       >

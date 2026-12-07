@@ -155,10 +155,12 @@ enum BackdropLuminanceProbe {
 
       if kind == drawOpRect, let rPtr = frame.rect_ptr {
         let end = min(start + count, rectCount)
+        let ax = frame.anchor_offset_rel_x
+        let ay = frame.anchor_offset_rel_y
         for i in start..<end {
           let rBase = i * rectFloats
-          let ox = rPtr[rBase] * zoom
-          let oy = rPtr[rBase + 1] * zoom
+          let ox = (rPtr[rBase] + ax) * zoom
+          let oy = (rPtr[rBase + 1] + ay) * zoom
           let sw = rPtr[rBase + 2] * zoom
           let sh = rPtr[rBase + 3] * zoom
           let rot = rPtr[rBase + 9]
@@ -183,10 +185,12 @@ enum BackdropLuminanceProbe {
         }
       } else if kind == drawOpImage, let qPtr = frame.image_quad_ptr {
         let end = min(start + count, quadCount)
+        let ax = frame.anchor_offset_rel_x
+        let ay = frame.anchor_offset_rel_y
         for i in start..<end {
           let qBase = i * quadFloats
-          let ox = qPtr[qBase] * zoom
-          let oy = qPtr[qBase + 1] * zoom
+          let ox = (qPtr[qBase] + ax) * zoom
+          let oy = (qPtr[qBase + 1] + ay) * zoom
           let sw = qPtr[qBase + 2] * zoom
           let sh = qPtr[qBase + 3] * zoom
           let rot = qPtr[qBase + 8]

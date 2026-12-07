@@ -1,3 +1,4 @@
+import type { OklchColor } from "#lib/color";
 import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state";
 import type { RawKeyEvent } from "#lib/input";
 import { saveUserPrefs } from "#lib/prefs-sync";
@@ -7,12 +8,16 @@ import {
   type CanvasBridge,
   canvasCallRaw,
   canvasCallVoid,
+  type CardShape,
   type ConnectorCap,
+  type ConnectorRouting,
+  type MediaFrame,
   type EraserMode,
   type TextAlign,
   type TextFont,
   type TextSizing,
   type TextSpliceInput,
+  type TextVerticalAlign,
   type ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
 
@@ -168,6 +173,8 @@ export function executeCanvasAction(
 export interface PrefsActions {
   selectPenPreset: (index: number) => void;
   setPenPresetWidth: (index: number, width: number) => void;
+  selectHighlighterPreset: (index: number) => void;
+  setHighlighterPresetWidth: (index: number, width: number) => void;
   selectEraserPreset: (index: number) => void;
   setEraserPresetRadius: (index: number, radius: number) => void;
   setEraserMode: (mode: EraserMode) => void;
@@ -178,6 +185,7 @@ export interface PrefsActions {
 export interface SelectionStyleActions {
   setFont: (font: TextFont) => void;
   setAlign: (align: TextAlign) => void;
+  setVerticalAlign: (verticalAlign: TextVerticalAlign) => void;
   setTextSizing: (sizing: TextSizing) => void;
   setTextSize: (sizePx: number) => void;
   adjustSize: (deltaPx: number) => void;
@@ -185,10 +193,18 @@ export interface SelectionStyleActions {
   adjustInkWidth: (delta: number) => void;
   setSectionTitle: (nodeId: string, title: string) => void;
   setSectionFill: (l: number, c: number, h: number) => void;
+  setSectionHidden: (isHidden: boolean) => void;
+  setCardFill: (color: OklchColor) => void;
+  setCardShape: (shape: CardShape) => void;
+  setCardStroke: (color: OklchColor | null, width: number) => void;
   setConnectorColor: (l: number, c: number, h: number) => void;
   adjustConnectorWidth: (delta: number) => void;
   setConnectorCaps: (startCap: ConnectorCap, endCap: ConnectorCap) => void;
+  setConnectorRouting: (routing: ConnectorRouting) => void;
   setConnectorLabel: (nodeId: string, label: string) => void;
+  setMediaFrame: (frame: MediaFrame) => void;
+  setMediaCropping: (active: boolean) => void;
+  resetMediaCrop: () => void;
   setWidgetTitle: (nodeId: string, title: string) => void;
 }
 
@@ -197,6 +213,9 @@ export function createPrefsActions(update: (fn: (c: CanvasBridge["canvas"]) => v
   return {
     selectPenPreset: (index) => update((c) => canvasCallVoid(c, "select_pen_preset", { index })),
     setPenPresetWidth: (index, width) => update((c) => canvasCallVoid(c, "set_pen_preset_width", { index, width })),
+    selectHighlighterPreset: (index) => update((c) => canvasCallVoid(c, "select_highlighter_preset", { index })),
+    setHighlighterPresetWidth: (index, width) =>
+      update((c) => canvasCallVoid(c, "set_highlighter_preset_width", { index, width })),
     selectEraserPreset: (index) => update((c) => canvasCallVoid(c, "select_eraser_preset", { index })),
     setEraserPresetRadius: (index, radius) =>
       update((c) => canvasCallVoid(c, "set_eraser_preset_radius", { index, radius })),
@@ -213,6 +232,8 @@ export function createSelectionStyleActions(
   return {
     setFont: (font) => mutate((c) => canvasCallVoid(c, "set_selection_font", { font })),
     setAlign: (align) => mutate((c) => canvasCallVoid(c, "set_selection_align", { align })),
+    setVerticalAlign: (verticalAlign) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_vertical_align", { vertical_align: verticalAlign })),
     setTextSizing: (sizing) => mutate((c) => canvasCallVoid(c, "set_selected_text_sizing", { sizing })),
     setTextSize: (sizePx) => mutate((c) => canvasCallVoid(c, "set_selected_text_size", { size_px: sizePx })),
     adjustSize: (deltaPx) => mutate((c) => canvasCallVoid(c, "adjust_selection_font_size", { delta_px: deltaPx })),
@@ -221,12 +242,29 @@ export function createSelectionStyleActions(
     setSectionTitle: (nodeId, title) =>
       mutate((c) => canvasCallVoid(c, "set_section_title", { node_id: nodeId, title })),
     setSectionFill: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_section_fill", { l, c: ch, h })),
+    setSectionHidden: (isHidden) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_section_hidden", { is_hidden: isHidden })),
+    setCardFill: (color) =>
+      mutate((c) => canvasCallVoid(c, "set_selection_card_fill", { l: color.l, c: color.c, h: color.h, a: color.a })),
+    setCardShape: (shape) => mutate((c) => canvasCallVoid(c, "set_selection_card_shape", { shape })),
+    setCardStroke: (color, width) =>
+      mutate((c) =>
+        canvasCallVoid(
+          c,
+          "set_selection_card_stroke",
+          color ? { l: color.l, c: color.c, h: color.h, a: color.a, width } : { l: 0, c: 0, h: 0, a: 0, width: 0 },
+        ),
+      ),
     setConnectorColor: (l, ch, h) => mutate((c) => canvasCallVoid(c, "set_selection_connector_color", { l, c: ch, h })),
     adjustConnectorWidth: (delta) => mutate((c) => canvasCallVoid(c, "adjust_selection_connector_width", { delta })),
     setConnectorCaps: (startCap, endCap) =>
       mutate((c) => canvasCallVoid(c, "set_selection_connector_caps", { start_cap: startCap, end_cap: endCap })),
+    setConnectorRouting: (routing) => mutate((c) => canvasCallVoid(c, "set_selection_connector_routing", { routing })),
     setConnectorLabel: (nodeId, label) =>
       mutate((c) => canvasCallVoid(c, "set_connector_label", { node_id: nodeId, label })),
+    setMediaFrame: (frame) => mutate((c) => canvasCallVoid(c, "set_selection_media_frame", { frame })),
+    setMediaCropping: (active) => mutate((c) => canvasCallVoid(c, "set_media_cropping", { active })),
+    resetMediaCrop: () => mutate((c) => canvasCallVoid(c, "reset_selection_media_crop")),
     setWidgetTitle: (nodeId, title) => mutate((c) => canvasCallVoid(c, "set_widget_title", { node_id: nodeId, title })),
   };
 }

@@ -131,7 +131,7 @@ struct CanvasToolDockView: View {
   }
 
   private var activeIdx: Int {
-    Self.toolSpecs.firstIndex(where: { $0.mode == bridge.toolMode }) ?? 0
+    Self.toolSpecs.firstIndex(where: { $0.mode == bridge.toolMode.dockMode }) ?? 0
   }
 
   private var maxToolsSpan: CGFloat {
@@ -231,7 +231,7 @@ struct CanvasToolDockView: View {
               spec: spec,
               tileSize: tileSize,
               tooltipPlacement: tooltipSide,
-              active: spec.mode == bridge.toolMode,
+              active: spec.mode == bridge.toolMode.dockMode,
               hovered: hoverIdx == spec.idx,
               engine: engine,
               tooltipEnabled: !dock.isDragging,

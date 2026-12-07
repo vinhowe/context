@@ -27,6 +27,12 @@ struct BufferedCommit {
     ops: Vec<NodeOp>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ViewSyncKind {
+    Incremental,
+    Rebuilt,
+}
+
 /// Pure Sans-IO sync client state machine with offline queue, gap-free ordering,
 /// flicker-free optimistic rebase, and per-board `Loro` text CRDT sync.
 #[derive(Debug, Clone)]
@@ -45,6 +51,7 @@ pub struct SyncClient {
     outbox: VecDeque<SyncClientMsg>,
     connected: bool,
     has_unsent_text: bool,
+    last_view_sync: ViewSyncKind,
 }
 
 impl SyncClient {
@@ -76,6 +83,7 @@ impl SyncClient {
             outbox: VecDeque::new(),
             connected: false,
             has_unsent_text: false,
+            last_view_sync: ViewSyncKind::Incremental,
         }
     }
 
@@ -107,7 +115,7 @@ impl SyncClient {
         if self.connected {
             self.outbox.push_back(SyncClientMsg::PushPatch {
                 op_id: op_id.clone(),
-                patch: patch.clone(),
+                patch: wire_push_patch(&patch),
             });
         }
         self.pending.push_back(PendingOp {
@@ -127,7 +135,7 @@ impl SyncClient {
         for item in &self.pending {
             self.outbox.push_back(SyncClientMsg::PushPatch {
                 op_id: item.op_id.clone(),
-                patch: item.patch.clone(),
+                patch: wire_push_patch(&item.patch),
             });
         }
         if let Some(snap_b64) = self.text.export_snapshot_b64() {
@@ -171,6 +179,7 @@ impl SyncClient {
     /// Apply an incoming server message in exact `server_seq` order, rebasing remaining pending ops
     /// cleanly over `server_doc`. Returns `true` if `view_doc` or `text` may have changed.
     pub fn receive_server_msg(&mut self, msg: SyncServerMsg) -> bool {
+        self.last_view_sync = ViewSyncKind::Incremental;
         match msg {
             SyncServerMsg::Snapshot {
                 server_seq,
@@ -213,6 +222,12 @@ impl SyncClient {
     #[must_use]
     pub const fn is_connected(&self) -> bool {
         self.connected
+    }
+
+    /// True if the most recent `receive_server_msg` rebuilt `view_doc` from `server_doc`.
+    #[must_use]
+    pub const fn last_view_rebuilt(&self) -> bool {
+        matches!(self.last_view_sync, ViewSyncKind::Rebuilt)
     }
 
     /// Synchronize a direct in-place mutation (e.g. non-synced tests) into `server_doc` & `view_doc`.
@@ -276,18 +291,50 @@ impl SyncClient {
         }
         let expected = self.last_seen_seq.saturating_add(1);
         if server_seq > expected {
-            // Buffer out-of-order commit and ask server to catch us up if connected.
+            // Buffer out-of-order commit and ask server to catch us up once per gap.
+            let already_waiting_gap = !self.buffered.is_empty();
             self.buffered
                 .insert(server_seq, BufferedCommit { op_id, ops });
-            if self.connected {
+            if self.connected && !already_waiting_gap {
                 self.outbox.push_back(self.hello_msg());
             }
             return false;
         }
+
+        // Fast path 1: exact self-ACK of the oldest pending op with no extra server repairs.
+        // `view_doc` already reflects `server_doc + pending`, so skip cloning & revision churn!
+        let is_exact_head_ack = self
+            .pending
+            .front()
+            .is_some_and(|head| head.op_id == op_id && head.patch.ops == ops);
+        if is_exact_head_ack {
+            let _ = self.pending.pop_front();
+            let _ = self.server_doc.apply_ops_sanitized(&ops);
+            self.last_seen_seq = server_seq;
+            if self.drain_buffered_commits_fast() {
+                self.rebuild_view();
+            }
+            return true;
+        }
+
         let _ = self.remove_pending(&op_id);
         let _ = self.server_doc.apply_ops_sanitized(&ops);
         self.last_seen_seq = server_seq;
+
+        // Fast path 2: no in-flight local pending ops — apply committed ops directly to `view_doc`
+        // without deep-cloning `server_doc`.
+        if self.pending.is_empty() {
+            let _ = self.view_doc.apply_ops_sanitized(&ops);
+            if self.drain_buffered_commits_fast() {
+                self.rebuild_view();
+            }
+            return true;
+        }
+
         let _ = self.drain_buffered_commits();
+        if self.connected && !self.buffered.is_empty() {
+            self.outbox.push_back(self.hello_msg());
+        }
         self.rebuild_view();
         true
     }
@@ -303,6 +350,34 @@ impl SyncClient {
             acked_ops: Vec::new(),
             text_snapshot_b64: self.text.export_snapshot_b64(),
         }
+    }
+
+    fn drain_buffered_commits_fast(&mut self) -> bool {
+        let mut needs_rebuild = false;
+        loop {
+            let next_seq = self.last_seen_seq.saturating_add(1);
+            let Some(entry) = self.buffered.remove(&next_seq) else {
+                break;
+            };
+            let is_head_ack = self
+                .pending
+                .front()
+                .is_some_and(|head| head.op_id == entry.op_id && head.patch.ops == entry.ops);
+            if is_head_ack {
+                let _ = self.pending.pop_front();
+                let _ = self.server_doc.apply_ops_sanitized(&entry.ops);
+            } else {
+                let _ = self.remove_pending(&entry.op_id);
+                let _ = self.server_doc.apply_ops_sanitized(&entry.ops);
+                if self.pending.is_empty() && !needs_rebuild {
+                    let _ = self.view_doc.apply_ops_sanitized(&entry.ops);
+                } else {
+                    needs_rebuild = true;
+                }
+            }
+            self.last_seen_seq = next_seq;
+        }
+        needs_rebuild
     }
 
     fn drain_buffered_commits(&mut self) -> bool {
@@ -327,11 +402,27 @@ impl SyncClient {
     }
 
     fn rebuild_view(&mut self) {
+        self.last_view_sync = ViewSyncKind::Rebuilt;
         let prev_rev = self.view_doc.revision;
         self.view_doc = self.server_doc.clone();
+        self.view_doc.clear_delta_log();
         for item in &self.pending {
             let _ = self.view_doc.apply_ops_sanitized(&item.patch.ops);
         }
         self.view_doc.revision = self.view_doc.revision.max(prev_rev).saturating_add(1);
+        self.view_doc.clear_delta_log();
+    }
+}
+
+/// Human patches do not need `inverse` over the wire (server only stores `inverse` for AI `agent_turn` undo).
+fn wire_push_patch(patch: &AtomicPatch) -> AtomicPatch {
+    if patch.agent_turn.is_some() {
+        patch.clone()
+    } else {
+        AtomicPatch {
+            ops: patch.ops.clone(),
+            inverse: Vec::new(),
+            agent_turn: None,
+        }
     }
 }

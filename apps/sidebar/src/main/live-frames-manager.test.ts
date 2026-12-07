@@ -161,4 +161,56 @@ describe("LiveFrameManager lifecycle and resource safety", () => {
     expect(lastPayload?.phase).toBe("error");
     mgr.disposeAll();
   });
+
+  it("blocks stale loadURL rejections after reload, prevents double-detach, and releases late paints after dispose", async () => {
+    let rejectInitial!: (err: unknown) => void;
+    FakeBrowserWindow.nextLoadImpl = () =>
+      new Promise<void>((_res, rej) => {
+        rejectInitial = rej;
+      });
+
+    const mgr = new LiveFrameManager();
+    const { owner, sent } = makeOwner();
+    mgr.syncFrames(owner as unknown as WebContents, [
+      { frameId: "f1", url: "http://localhost:5175/a", width: 800, height: 600, active: true },
+    ]);
+    const win = FakeBrowserWindow.instances[0]!;
+    let detachCalls = 0;
+    win.webContents.debugger = {
+      isAttached: () => true,
+      detach: () => {
+        detachCalls += 1;
+      },
+    };
+
+    // Reload advances loadGen, so non-abort rejection from prior loadURL must be ignored.
+    mgr.reload("f1");
+    rejectInitial(new Error("ERR_CONNECTION_REFUSED"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sent.map((m) => (m.payload as { phase: string }).phase)).toEqual(["loading", "loading"]);
+
+    // Dispose transitions to terminal disposed once (no double detach when win emits closed).
+    mgr.disposeAll();
+    mgr.disposeAll();
+    expect(detachCalls).toBe(1);
+
+    // Late lifecycle events and paint after dispose emit zero status updates and release textures.
+    const countBefore = sent.length;
+    win.webContents.emit("did-finish-load");
+    win.webContents.emit("did-fail-load", {}, -105, "ERR_NAME_NOT_RESOLVED", "http://localhost:5175/a", true);
+    win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+    let released = 0;
+    win.webContents.emit("paint", {
+      texture: {
+        textureInfo: {},
+        release: () => {
+          released += 1;
+        },
+      },
+    });
+    expect(sent.length).toBe(countBefore);
+    expect(released).toBe(1);
+    expect(sharedTextureMock.importSharedTexture).not.toHaveBeenCalled();
+  });
 });

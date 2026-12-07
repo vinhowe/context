@@ -5,8 +5,95 @@
 //! `font-size-adjust: 0.52` and iPad `CanvasFonts`.
 
 use crate::markdown::RunKind;
-use canvas_schema::TextFont;
+use canvas_schema::{CardChrome, CardShape, CardStyle, TextFont, TextSizing, TextVerticalAlign};
 use serde::Serialize;
+
+/// Canonical shape padding presets exported from Rust to Web/iPad via `STYLE_SCHEMA`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CardShapePaddingSpec {
+    pub rect: [f64; 2],
+    pub ellipse: [f64; 2],
+    pub diamond: [f64; 2],
+    pub loose: [f64; 2],
+    pub narrow_pad_x_ratio: f64,
+}
+
+/// Single source of truth for card/shape horizontal and vertical inner padding across Rust, Web, and iPad.
+pub const CARD_SHAPE_PADDING: CardShapePaddingSpec = CardShapePaddingSpec {
+    rect: [16.0, 14.0],
+    ellipse: [28.0, 22.0],
+    diamond: [36.0, 28.0],
+    loose: [2.0, 0.0],
+    narrow_pad_x_ratio: 0.22,
+};
+
+/// Shape-aware inner padding `(pad_x, pad_y)` for framed cards and loose canvas text.
+#[must_use]
+pub const fn card_padding(style: &CardStyle) -> (f64, f64) {
+    let [x, y] = match style.chrome {
+        CardChrome::Card => match style.shape {
+            CardShape::Rect => CARD_SHAPE_PADDING.rect,
+            CardShape::Ellipse => CARD_SHAPE_PADDING.ellipse,
+            CardShape::Diamond => CARD_SHAPE_PADDING.diamond,
+        },
+        CardChrome::Loose => CARD_SHAPE_PADDING.loose,
+    };
+    (x, y)
+}
+
+/// Width-clamped shape padding so narrow fixed shapes keep symmetric horizontal margins around `width / 2`.
+#[must_use]
+pub fn card_padding_for_width(style: &CardStyle, width: f64) -> (f64, f64) {
+    let (base_x, base_y) = card_padding(style);
+    if style.chrome == CardChrome::Loose || !width.is_finite() || width <= 0.0 {
+        return (base_x, base_y);
+    }
+    let pad_x = base_x.min((width * CARD_SHAPE_PADDING.narrow_pad_x_ratio).max(4.0));
+    (pad_x, base_y)
+}
+
+/// Resolve `(effective_max_w, inner_w, pad_x, pad_y)` for card layout, honoring narrow fixed shapes.
+#[must_use]
+pub fn card_layout_dims(style: &CardStyle, max_width: f64) -> (f64, f64, f64, f64) {
+    let min_w = match (style.chrome, style.sizing) {
+        (CardChrome::Loose, _) => 16.0,
+        (CardChrome::Card, TextSizing::Fixed) => 24.0,
+        (CardChrome::Card, _) => 120.0,
+    };
+    let effective_max_w = if max_width.is_finite() {
+        max_width.max(min_w)
+    } else {
+        min_w
+    };
+    let (pad_x, pad_y) = card_padding_for_width(style, effective_max_w);
+    let inner_w = if style.sizing == TextSizing::AutoWidth {
+        10_000.0
+    } else {
+        (effective_max_w - pad_x * 2.0).max(16.0)
+    };
+    (effective_max_w, inner_w, pad_x, pad_y)
+}
+
+/// Additional card-local Y offset `dy` applied to laid-out card text and decorations to honor
+/// `style.vertical_align` within `card_height` (0.0 for `Top` and loose text).
+#[must_use]
+pub fn card_vertical_offset(style: &CardStyle, card_height: f64, content_height: f64) -> f64 {
+    if style.chrome == CardChrome::Loose
+        || style.vertical_align == TextVerticalAlign::Top
+        || !card_height.is_finite()
+        || !content_height.is_finite()
+    {
+        return 0.0;
+    }
+    let (_, pad_y) = card_padding(style);
+    let inner_h = content_height.max(0.0);
+    let target_top = match style.vertical_align {
+        TextVerticalAlign::Top => pad_y,
+        TextVerticalAlign::Middle => ((card_height - inner_h) * 0.5).max(0.0),
+        TextVerticalAlign::Bottom => (card_height - inner_h - pad_y).max(0.0),
+    };
+    target_top - pad_y
+}
 
 /// Canonical target x-height ratio (`sxHeight / UPM`) normalizing all 5 typography voices
 /// across Rust `canvas-layout` (including direct-on-canvas GPU text), Web CSS
@@ -139,7 +226,7 @@ pub const fn resolve_run_voice(kind: RunKind, font: TextFont) -> TextFont {
     match kind {
         RunKind::Code | RunKind::MathFallback => TextFont::Mono,
         RunKind::Math => TextFont::Serif,
-        RunKind::Heading | RunKind::Prose => font,
+        RunKind::Heading | RunKind::Prose | RunKind::Link => font,
     }
 }
 

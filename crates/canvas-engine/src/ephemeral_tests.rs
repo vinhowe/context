@@ -171,13 +171,12 @@ fn seed_card_ink_connector(
                 z_order: "z0001".to_owned(),
                 kind: NodeKind::Connector {
                     start: ConnectorEndpoint::bound_fixed(card_id.clone(), Vec2::new(1.0, 0.5)),
-                    end: ConnectorEndpoint::Free {
-                        pos: Vec2::new(400.0, 160.0),
-                    },
+                    end: ConnectorEndpoint::free(Vec2::new(400.0, 160.0)),
                     color: Oklch::new(0.5, 0.1, 220.0, 1.0),
                     width: 2.5,
                     start_cap: ConnectorCap::None,
                     end_cap: ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: None,
                 },
                 extra: BTreeMap::new(),
@@ -472,13 +471,12 @@ fn attached_elbow_connector_reroutes_live_during_remote_card_drag() {
                 z_order: "z0001".to_owned(),
                 kind: NodeKind::Connector {
                     start: ConnectorEndpoint::bound_fixed(card_id.clone(), Vec2::new(1.0, 0.5)),
-                    end: ConnectorEndpoint::Free {
-                        pos: Vec2::new(500.0, 150.0),
-                    },
+                    end: ConnectorEndpoint::free(Vec2::new(500.0, 150.0)),
                     color: Oklch::new(0.5, 0.1, 240.0, 1.0),
                     width: 2.5,
                     start_cap: ConnectorCap::None,
                     end_cap: ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: None,
                 },
                 extra: BTreeMap::new(),

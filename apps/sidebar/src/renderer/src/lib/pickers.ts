@@ -49,8 +49,10 @@ export interface Picker {
   /** Keep local (non-addressable) items visible in bare search (used by _, gf, ⌥Tab). */
   keepLocal?: boolean;
   choose: (id: Id) => Promise<void> | void;
-  create: (name: string, parent?: Id) => Promise<void>;
+  create: (names: readonly string[], parent?: Id) => Promise<void>;
 }
+
+type BasePicker = Omit<Picker, "create"> & { create: (name: string) => Promise<void> };
 
 /** Open the finder (⌘T from the entry box returns there when it closes). */
 export function openSwitcher(sw: Switch): void {
@@ -175,10 +177,15 @@ export function pickerFor(sw: Switch, commands?: readonly OutlinerAction[]): Pic
         },
       },
     }),
-    create: async (name, parent) => {
+    create: async (names, parent) => {
       used(`finder.${sw.purpose}.create`);
-      if (parent) await p.choose(await act.newChild(name, parent));
-      else await p.create(name);
+      if (parent || names.length > 1) {
+        const leaf = await act.newPath(names, parent);
+        if (sw.purpose === "child") switchTo(leaf);
+        else await p.choose(leaf);
+      } else if (names[0]) {
+        await p.create(names[0]);
+      }
       closeOverlay();
     },
     noThread: none && {
@@ -211,7 +218,7 @@ export function cyclePicker(): Picker {
 }
 
 const PICKER_BUILDERS: {
-  [K in Switch["purpose"]]: (sw: Extract<Switch, { purpose: K }>, commands?: readonly OutlinerAction[]) => Picker;
+  [K in Switch["purpose"]]: (sw: Extract<Switch, { purpose: K }>, commands?: readonly OutlinerAction[]) => BasePicker;
 } = {
   go: () => goPicker(),
   command: (_sw, commands) => commandPicker(commands ?? []),
@@ -226,15 +233,15 @@ const PICKER_BUILDERS: {
   parent: (sw) => parentPicker(sw.entry, sw.parents),
 };
 
-function basePicker(sw: Switch, commands?: readonly OutlinerAction[]): Picker {
-  const build = PICKER_BUILDERS[sw.purpose] as (arg: Switch, cmds?: readonly OutlinerAction[]) => Picker;
+function basePicker(sw: Switch, commands?: readonly OutlinerAction[]): BasePicker {
+  const build = PICKER_BUILDERS[sw.purpose] as (arg: Switch, cmds?: readonly OutlinerAction[]) => BasePicker;
   return build(sw, commands);
 }
 
 const created = (name: string): void => flash(copyPlain("sidebar.picker.created", { name }));
 const newThreadLabel = (name: string): CopyRef => copyRef("sidebar.picker.new_thread", { name });
 
-function goPicker(): Picker {
+function goPicker(): BasePicker {
   const count = view.unfiledCount;
   return {
     items: view.threads,
@@ -253,7 +260,7 @@ function goPicker(): Picker {
 }
 
 /** ⌘T in the entry box: another thread to file the new entry into. */
-function destPicker(): Picker {
+function destPicker(): BasePicker {
   return {
     items: view.threads.filter((t) => !compose.dests.includes(t.id)),
     prompt: copyRef("sidebar.picker.dest_prompt"),
@@ -274,7 +281,7 @@ function placesFor(entries: readonly Id[]): Entry[] {
   return view.threads.filter((t) => !own.has(t.id) && models.some((e) => !e.filings.has(t.id)));
 }
 
-function filePicker(entries: readonly Id[]): Picker {
+function filePicker(entries: readonly Id[]): BasePicker {
   return {
     items: placesFor(entries),
     prompt: copyRef("sidebar.picker.file_prompt"),
@@ -287,7 +294,7 @@ function filePicker(entries: readonly Id[]): Picker {
   };
 }
 
-function movePicker(entries: readonly { id: Id; from: Id }[]): Picker {
+function movePicker(entries: readonly { id: Id; from: Id }[]): BasePicker {
   return {
     items: placesFor(entries.map((e) => e.id)),
     prompt: copyRef("sidebar.picker.move_prompt"),
@@ -299,7 +306,7 @@ function movePicker(entries: readonly { id: Id; from: Id }[]): Picker {
 }
 
 /** ⌘T / ⌘K unified Command Bar inside the standalone sidebar: contextual Outliner commands + threads. */
-function commandPicker(commands: readonly OutlinerAction[]): Picker {
+function commandPicker(commands: readonly OutlinerAction[]): BasePicker {
   return {
     items: view.threads,
     exactOnly: view.hiddenThreads,
@@ -311,7 +318,7 @@ function commandPicker(commands: readonly OutlinerAction[]): Picker {
   };
 }
 
-function renamePicker(threadId: Id): Picker {
+function renamePicker(threadId: Id): BasePicker {
   const entry = store.model.get(threadId);
   const title = entry ? titleOf(entry) : "";
   return {
@@ -340,7 +347,7 @@ export function openRename(thread: Entry | undefined): void {
   openSwitcher({ purpose: "rename", thread: thread.id });
 }
 
-function mergePicker(source: Id): Picker {
+function mergePicker(source: Id): BasePicker {
   const entry = store.model.get(source);
   const title = entry ? titleOf(entry) : "";
   return {
@@ -364,7 +371,7 @@ export function openMerge(thread: Entry | undefined): void {
 }
 
 /** N: a new thread inside the one on screen (or an existing one put there, and gone to). */
-function childPicker(): Picker {
+function childPicker(): BasePicker {
   const parent = view.current;
   const title = parent ? titleOf(parent) : undefined;
   return {
@@ -390,7 +397,7 @@ function childPicker(): Picker {
 }
 
 /** F: put threads into another (parents.ts; picking one they're all in takes them out). */
-function inPicker(threads: Id[]): Picker {
+function inPicker(threads: Id[]): BasePicker {
   const m = store.model;
   const single = threads.length === 1;
   return {
@@ -408,7 +415,7 @@ function inPicker(threads: Id[]): Picker {
   };
 }
 
-function upPicker(): Picker {
+function upPicker(): BasePicker {
   return {
     items: view.upItems,
     prompt: copyRef("sidebar.picker.up_prompt"),
@@ -423,7 +430,7 @@ function upPicker(): Picker {
 }
 
 /** gf / gr (2+ targets): pick a thread to jump into, landing with `entry` selected. */
-function parentPicker(entry: Id, parents: Id[]): Picker {
+function parentPicker(entry: Id, parents: Id[]): BasePicker {
   const allowed = new Set(parents);
   const fromThreads = view.threads.filter((t) => allowed.has(t.id));
   const listed = new Set(fromThreads.map((t) => t.id));

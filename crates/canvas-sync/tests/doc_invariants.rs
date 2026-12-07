@@ -71,6 +71,7 @@ fn detects_and_repairs_dangling_and_self_bound_connectors() {
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),
@@ -179,13 +180,13 @@ fn detects_invalid_media_and_sanitizes_invalid_media_upserts() {
         bounds: Rect::new(10.0, 20.0, width, 120.0),
         rotation_rad: 0.0,
         z_order: "a0".to_owned(),
-        kind: NodeKind::Media {
-            source: MediaSource::Image {
+        kind: NodeKind::media(
+            MediaSource::Image {
                 blob,
                 mime: mime.to_owned(),
             },
-            is_locked: false,
-        },
+            false,
+        ),
         extra: BTreeMap::new(),
     };
 

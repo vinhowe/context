@@ -32,6 +32,7 @@ function sources(app: string): string {
     "packages/agents",
     "packages/dev-review",
     "packages/issues",
+    "packages/ui",
     "packages/ui-theme",
     "pnpm-lock.yaml",
     "tsconfig.base.json",

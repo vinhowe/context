@@ -118,7 +118,10 @@ impl<'a> EffectiveScene<'a> {
             | NodeKind::Group
             | NodeKind::Section { .. }
             | NodeKind::Connector { .. } => 0.0,
-            NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => self
+            NodeKind::Card { .. }
+            | NodeKind::Media { .. }
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => self
                 .remote_pose(&node.id)
                 .map_or(node.rotation_rad, |pose| pose.rotation_rad),
         }
@@ -227,7 +230,7 @@ impl<'a> EffectiveScene<'a> {
                 if style.sizing == TextSizing::Fixed {
                     return raw;
                 }
-                let body = text.get_text(text_key);
+                let body = text.get_text_arc(text_key);
                 let laid = layout_card_cached(&body, raw.width, style, self.layout);
                 let (w, h) = effective_card_size(raw, *style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
@@ -237,7 +240,8 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Ink(_)
             | NodeKind::Section { .. }
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => raw,
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => raw,
         }
     }
 

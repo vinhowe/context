@@ -14,6 +14,15 @@ enum CanvasToolMode: UInt8, Sendable {
   case section = 6
   case connector = 7
   case card = 8
+  case highlighter = 9
+
+  var isInkLike: Bool {
+    self == .ink || self == .highlighter
+  }
+
+  var dockMode: CanvasToolMode {
+    self == .highlighter ? .ink : self
+  }
 }
 
 enum CanvasEraserMode: UInt8, Sendable {

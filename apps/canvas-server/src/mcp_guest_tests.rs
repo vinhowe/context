@@ -322,13 +322,13 @@ fn sanitize_guest_patch_clears_inverse_turn_and_blocks_unattached_media() {
         bounds: Rect::new(0.0, 0.0, 100.0, 100.0),
         rotation_rad: 0.0,
         z_order: "a1".to_owned(),
-        kind: NodeKind::Media {
-            source: MediaSource::Image {
+        kind: NodeKind::media(
+            MediaSource::Image {
                 blob: BlobHash(foreign_sha.clone()),
                 mime: "image/png".to_owned(),
             },
-            is_locked: false,
-        },
+            false,
+        ),
         extra: BTreeMap::new(),
     };
     let mut probe_patch = AtomicPatch {

@@ -3,7 +3,8 @@
 use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{
-    ClientKind, ConnectorCap, EraserMode, NodeId, TextAlign, TextFont, TextSizing,
+    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, MediaFrame, NodeId,
+    TextAlign, TextFont, TextSizing,
 };
 use serde::Deserialize;
 
@@ -146,6 +147,13 @@ pub(crate) enum ClientCall {
         index: u8,
         width: Option<f32>,
     },
+    SelectHighlighterPreset {
+        index: u8,
+    },
+    SetHighlighterPresetWidth {
+        index: u8,
+        width: Option<f32>,
+    },
     SelectEraserPreset {
         index: u8,
     },
@@ -244,6 +252,9 @@ pub(crate) enum ClientCall {
     SetSelectionAlign {
         align: EnumOrFallback<TextAlign>,
     },
+    SetSelectionVerticalAlign {
+        vertical_align: EnumOrFallback<canvas_schema::TextVerticalAlign>,
+    },
     SetSelectedTextSizing {
         sizing: EnumOrFallback<TextSizing>,
     },
@@ -266,6 +277,29 @@ pub(crate) enum ClientCall {
         node_id: Option<String>,
     },
     SetSelectionSectionFill(OklchArgs),
+    SetSelectionSectionHidden {
+        is_hidden: bool,
+    },
+    SetSectionHidden {
+        node_id: String,
+        is_hidden: bool,
+    },
+    SetSelectionCardFill {
+        l: Option<f32>,
+        c: Option<f32>,
+        h: Option<f32>,
+        a: Option<f32>,
+    },
+    SetSelectionCardShape {
+        shape: EnumOrFallback<CardShape>,
+    },
+    SetSelectionCardStroke {
+        l: Option<f32>,
+        c: Option<f32>,
+        h: Option<f32>,
+        a: Option<f32>,
+        width: Option<f32>,
+    },
     SetSelectionConnectorColor(OklchArgs),
     AdjustSelectionConnectorWidth {
         delta: Option<f32>,
@@ -273,6 +307,22 @@ pub(crate) enum ClientCall {
     SetSelectionConnectorCaps {
         start_cap: EnumOrFallback<ConnectorCap>,
         end_cap: EnumOrFallback<ConnectorCap>,
+    },
+    SetSelectionConnectorRouting {
+        routing: EnumOrFallback<ConnectorRouting>,
+    },
+    SetSelectionMediaFrame {
+        frame: EnumOrFallback<MediaFrame>,
+    },
+    SetSelectionMediaCrop {
+        x: Option<f64>,
+        y: Option<f64>,
+        width: Option<f64>,
+        height: Option<f64>,
+    },
+    ResetSelectionMediaCrop,
+    SetMediaCropping {
+        active: bool,
     },
     VisibleConnectors(ViewportArgs),
     SetConnectorLabel {
@@ -359,5 +409,26 @@ pub(crate) enum ClientCall {
     },
     ApplyInkOcrBatch {
         payload_json: String,
+    },
+    RegisterFavicon {
+        host: String,
+        sha256: String,
+        mime: String,
+    },
+    HitTestLinkAt(ScreenPosArgs),
+    VisibleLinkHosts(ViewportArgs),
+    CreateLinkUnfurl {
+        url: String,
+        #[serde(default)]
+        screen_x: Option<f64>,
+        #[serde(default)]
+        screen_y: Option<f64>,
+        #[serde(flatten)]
+        meta: crate::rpc_helpers::LinkUnfurlMetaArgs,
+    },
+    UpdateLinkUnfurl {
+        node_id: String,
+        #[serde(flatten)]
+        meta: crate::rpc_helpers::LinkUnfurlMetaArgs,
     },
 }

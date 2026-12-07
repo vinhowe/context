@@ -3,6 +3,7 @@
 
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
+  import { copy, plain } from "../lib/copy";
   import { getIssuePromptDraft, setIssuePromptDraft, type IssuePromptDraft } from "../lib/drafts";
   import { countIssuesByApp, issueAppOf, stepIssueApp, type IssueAppId } from "../lib/issueApps";
   import {
@@ -274,7 +275,7 @@
   <div
     class={cn("grid min-h-0 flex-1", compact ? "grid-cols-1" : "grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]")}
     role="group"
-    aria-label="Issues"
+    aria-label={plain(copy("agents.issues.panel_label"))}
     data-issues-layout={compact ? (detailOpen ? "detail" : "list") : "split"}
     data-active={active || undefined}
     onpointerdown={() => nav.focus("issues")}

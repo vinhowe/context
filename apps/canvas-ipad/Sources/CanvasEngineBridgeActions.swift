@@ -195,6 +195,34 @@ extension CanvasEngineBridge {
     }
   }
 
+  func selectHighlighterPreset(_ index: Int) {
+    mutatePrefs { $0.callVoid("select_highlighter_preset", ["index": UInt8(max(0, min(2, index)))]) }
+  }
+
+  func setHighlighterPresetWidth(_ index: Int, width: Float) {
+    mutatePrefs {
+      $0.callVoid("set_highlighter_preset_width", ["index": UInt8(max(0, min(2, index))), "width": max(8.0, min(64.0, width))])
+    }
+  }
+
+  func loadRemotePrefs() async {
+    guard !isDisposed, let client = syncClient, let json = await client.loadToolPrefsJson() else {
+      return
+    }
+    guard !Task.isCancelled, !isDisposed else { return }
+    _ = applyToolPrefsJson(json)
+  }
+
+  func scheduleSavePrefs() {
+    guard let json = readToolPrefsJson() else { return }
+    prefsSaveTask?.cancel()
+    prefsSaveTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(250))
+      guard !Task.isCancelled else { return }
+      await self?.syncClient?.saveToolPrefsJson(json)
+    }
+  }
+
   func selectEraserPreset(_ index: Int) {
     mutatePrefs { $0.callVoid("select_eraser_preset", ["index": UInt8(max(0, min(2, index)))]) }
   }

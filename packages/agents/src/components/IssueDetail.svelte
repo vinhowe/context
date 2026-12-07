@@ -2,7 +2,7 @@
   import type { IssueAttachment } from "@context/issues/core";
 
   import { nav } from "../keys/nav.svelte";
-  import { Badge, Icon, Kbd, cn } from "@context/ui";
+  import { Badge, Icon, Kbd, Tooltip, cn } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel, issueStatusTone, shortTime } from "../lib/issues-helpers";
   import { issuesStore, type CopyDecision, type Issue, type IssueThreadRef } from "../lib/issues.svelte";
@@ -63,7 +63,7 @@
     if (scrollEl) scrollEl.scrollTop = 0;
   });
 
-  const metaBadge = "px-1.5 text-[0.6875rem] leading-none";
+  const metaBadge = "px-1.5 text-2xs leading-none";
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -98,7 +98,7 @@
               </Badge>
               <span class="font-mono leading-5 text-muted-foreground">{issue.id}</span>
               {#if issue.app}
-                <Badge variant="secondary" class={cn(metaBadge, "bg-muted font-normal text-muted-foreground")}>
+                <Badge variant="muted" class={metaBadge}>
                   {issue.app}
                 </Badge>
               {/if}
@@ -117,37 +117,39 @@
           {#if issue.claimedBy}
             <div class="flex flex-wrap items-center gap-1.5 text-muted-foreground">
               <span class="wrap-break-word">
-                Claimed by <span class="font-mono text-foreground">{issue.claimedBy.actor}</span>
+                <Text text={copy("agents.issues.claimed_by")} />
+                <span class="font-mono text-foreground">{issue.claimedBy.actor}</span>
                 {#if issue.claimedBy.branch}
-                  on <code class="font-mono break-all text-foreground">{issue.claimedBy.branch}</code>{/if}
+                  <Text text={copy("agents.issues.claimed_on")} />
+                  <code class="font-mono break-all text-foreground">{issue.claimedBy.branch}</code>
+                {/if}
               </span>
               {#if issue.claimedBy.transcript}
-                <button
-                  type="button"
-                  tabindex={-1}
-                  class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[0.625rem] text-muted-foreground hover:bg-muted hover:text-foreground"
-                  title={`Copy transcript path: ${issue.claimedBy.transcript}`}
-                  onclick={() => {
-                    void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
-                      nav.message = "Copied transcript path";
-                    });
-                  }}
-                >
-                  <Icon name="file-text" class="size-2.5" />
-                  <span>transcript</span>
-                </button>
+                <Tooltip label={`Copy transcript path: ${issue.claimedBy.transcript}`} side="top">
+                  <button
+                    type="button"
+                    tabindex={-1}
+                    class="inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-3xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onclick={() => {
+                      void navigator.clipboard.writeText(issue.claimedBy?.transcript ?? "").then(() => {
+                        nav.message = "Copied transcript path";
+                      });
+                    }}
+                  >
+                    <Icon name="file-text" class="size-2.5" />
+                    <Text text={copy("agents.issues.transcript")} />
+                  </button>
+                </Tooltip>
               {/if}
             </div>
           {/if}
         </div>
 
         {#if problems.length > 0}
-          <div
-            class="flex items-start gap-2 rounded-panel border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300"
-          >
+          <div class="flex items-start gap-2 rounded-panel border border-warning/40 bg-warning/10 p-3 text-warning">
             <Icon name="alert-triangle" class="mt-0.5 size-3.5 shrink-0" />
             <div class="flex min-w-0 flex-col gap-1">
-              <span class="font-medium">Upstream reopened</span>
+              <span class="font-medium"><Text text={copy("agents.issues.upstream_reopened")} /></span>
               {#each problems as p (p.blockerId)}
                 <button
                   type="button"
@@ -163,12 +165,9 @@
         {/if}
 
         {#if issue.reopenNote}
-          <div class="rounded-panel border border-amber-500/30 bg-card px-3 py-2 text-amber-700 dark:text-amber-300">
-            <div class="mb-0.5 text-[0.6875rem] font-medium uppercase">Reopened</div>
-            <Markdown
-              source={issue.reopenNote}
-              class="min-w-0 text-xs wrap-break-word text-amber-700 dark:text-amber-300"
-            />
+          <div class="rounded-panel border border-warning/30 bg-card px-3 py-2 text-warning">
+            <div class="mb-0.5 text-2xs font-medium uppercase"><Text text={copy("agents.issues.reopened")} /></div>
+            <Markdown source={issue.reopenNote} class="min-w-0 text-xs wrap-break-word text-warning" />
           </div>
         {/if}
 
@@ -184,8 +183,8 @@
 
         {#if (issue.threads?.length ?? 0) > 0}
           <section class="flex min-w-0 flex-col gap-1.5">
-            <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
-              Linked Threads (<Kbd>Enter</Kbd>)
+            <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
+              <Text text={copy("agents.issues.linked_threads")} /> (<Kbd>Enter</Kbd>)
             </h3>
             {#each issue.threads ?? [] as ref (`${ref.environmentId}/${ref.threadId}`)}
               <button
@@ -204,7 +203,9 @@
 
         {#if issue.blockedBy.length > 0 || dependents.length > 0}
           <section class="flex min-w-0 flex-col gap-1.5">
-            <h3 class="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">Dependencies</h3>
+            <h3 class="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
+              <Text text={copy("agents.issues.dependencies")} />
+            </h3>
             {#each issue.blockedBy as blockerId (blockerId)}
               {@const blocker = issuesStore.byId.get(blockerId)}
               <button
@@ -213,7 +214,7 @@
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onSelectIssue(blockerId)}
               >
-                <span class="shrink-0 text-muted-foreground">blocked by</span>
+                <span class="shrink-0 text-muted-foreground"><Text text={copy("agents.issues.blocked_by")} /></span>
                 <span class="shrink-0 font-mono text-foreground">{blockerId}</span>
                 {#if blocker}
                   <span class="truncate text-foreground">{blocker.title}</span>
@@ -228,7 +229,7 @@
                 class="flex w-full min-w-0 items-center gap-2 rounded-control border bg-card px-2.5 py-1.5 text-left hover:bg-accent"
                 onclick={() => onSelectIssue(dep.id)}
               >
-                <span class="shrink-0 text-muted-foreground">blocks</span>
+                <span class="shrink-0 text-muted-foreground"><Text text={copy("agents.issues.blocks")} /></span>
                 <span class="shrink-0 font-mono text-foreground">{dep.id}</span>
                 <span class="truncate text-foreground">{dep.title}</span>
                 <span class="ml-auto shrink-0 text-muted-foreground">{issueStatusLabel(dep.status)}</span>
@@ -242,8 +243,9 @@
     {:else}
       <div class="grid h-full place-items-center text-center text-muted-foreground">
         <p class="flex flex-wrap items-center justify-center gap-1.5">
-          <span>Press</span>
-          <Kbd>n</Kbd> <span>to create an issue, or switch tabs with</span>
+          <Text text={copy("agents.issues.empty_press")} />
+          <Kbd>n</Kbd>
+          <Text text={copy("agents.issues.empty_hint")} />
           <Kbd>[</Kbd>
           <Kbd>]</Kbd>
         </p>

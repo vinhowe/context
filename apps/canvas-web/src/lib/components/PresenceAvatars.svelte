@@ -49,7 +49,7 @@
             <span>{peer.display_name}</span>
             {#if shouldShowPeerKindBadge(peer.display_name, kindLabel)}
               <span
-                class="ui-trim inline-flex h-[18px] items-center rounded-sm bg-background/15 px-1.5 text-[10px] leading-none font-medium text-background/85"
+                class="ui-trim inline-flex h-4.5 items-center rounded-sm bg-background/15 px-1.5 text-3xs leading-none font-medium text-background/85"
               >
                 <Copy id={kindCopyId} />
               </span>
@@ -66,7 +66,7 @@
           {#if kind === "agent" || !initial}
             <PeerKindIcon {kind} class="size-3 shrink-0 text-white" />
           {:else}
-            <span class="ui-trim text-[11px] leading-none font-semibold text-white">{initial}</span>
+            <span class="ui-trim text-2xs leading-none font-semibold text-white">{initial}</span>
           {/if}
         </button>
       </CanvasTooltip>
@@ -93,7 +93,7 @@
                 <span>{peer.display_name}</span>
                 {#if shouldShowPeerKindBadge(peer.display_name, kindLabel)}
                   <span
-                    class="ui-trim inline-flex h-[18px] items-center rounded-sm bg-background/15 px-1.5 text-[10px] leading-none font-medium text-background/85"
+                    class="ui-trim inline-flex h-4.5 items-center rounded-sm bg-background/15 px-1.5 text-3xs leading-none font-medium text-background/85"
                   >
                     <Copy id={kindCopyId} />
                   </span>
@@ -106,7 +106,7 @@
           type="button"
           data-presence-overflow
           aria-label={moreLabel}
-          class="ui-trim inline-flex size-6 items-center justify-center rounded-full bg-muted text-[10px] leading-none font-semibold tabular-nums text-foreground ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
+          class="ui-trim inline-flex size-6 items-center justify-center rounded-full bg-muted text-3xs leading-none font-semibold tabular-nums text-foreground ring-2 ring-surface transition-transform hover:z-10 hover:scale-105 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-foreground"
         >
           <span>+{partitioned.overflow.length}</span>
         </button>

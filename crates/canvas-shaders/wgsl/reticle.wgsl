@@ -20,7 +20,8 @@ struct ReticleVsOut {
   @location(2) @interpolate(flat) kind: f32,
   @location(3) @interpolate(flat) color: vec4<f32>,
   @location(4) @interpolate(flat) is_dark: f32,
-  @location(5) @interpolate(flat) is_linear: f32,
+  @location(5) @interpolate(flat) contrast: vec3<f32>,
+  @location(6) @interpolate(flat) halo: vec3<f32>,
 };
 
 @vertex
@@ -36,6 +37,7 @@ fn reticle_vs(@builtin(vertex_index) vid: u32) -> ReticleVsOut {
     (screen.x / cam.viewport.x) * 2.0 - 1.0,
     1.0 - (screen.y / cam.viewport.y) * 2.0,
   );
+  let dark = cam.is_dark > 0.5;
 
   var out: ReticleVsOut;
   out.pos = vec4<f32>(ndc, 0.0, 1.0);
@@ -44,7 +46,8 @@ fn reticle_vs(@builtin(vertex_index) vid: u32) -> ReticleVsOut {
   out.kind = ret.kind;
   out.color = vec4<f32>(encode_surface_rgb(ret.color.rgb, cam.is_linear), ret.color.a);
   out.is_dark = cam.is_dark;
-  out.is_linear = cam.is_linear;
+  out.contrast = encode_srgb_const(select(vec3<f32>(0.14), vec3<f32>(0.94), dark), cam.is_linear);
+  out.halo = encode_srgb_const(select(vec3<f32>(0.98), vec3<f32>(0.08), dark), cam.is_linear);
   return out;
 }
 
@@ -53,8 +56,8 @@ fn reticle_fs(in: ReticleVsOut) -> @location(0) vec4<f32> {
   let dist = length(in.local_px);
   let aa = 0.85;
   let dark = in.is_dark > 0.5;
-  let contrast = encode_srgb_const(select(vec3<f32>(0.14), vec3<f32>(0.94), dark), in.is_linear);
-  let halo = encode_srgb_const(select(vec3<f32>(0.98), vec3<f32>(0.08), dark), in.is_linear);
+  let contrast = in.contrast;
+  let halo = in.halo;
 
   if (in.kind < 1.5) {
     let r = max(in.radius_px, 1.75);

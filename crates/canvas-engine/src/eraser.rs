@@ -1,5 +1,6 @@
 use crate::geometry::{seg_dist_sq as dist_point_to_seg_sq, segments_intersect};
 use crate::ink::stroke_bounds;
+use crate::spatial::SpatialIndex;
 use crate::state::ActiveErase;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{
@@ -32,30 +33,46 @@ pub fn begin_erase(world_pos: Vec2, radius_world: f64, mode: EraserMode) -> Acti
     }
 }
 
-/// Sweep the eraser capsule from `erase.last_world` to `next_world`.
+/// Sweep the eraser capsule from `erase.last_world` to `next_world` using `spatial` for O(local) culling.
 /// - `VectorSplit`: splits intersected strokes live at 120fps.
 /// - `WholeStroke`: marks hit strokes in `pending_removals` so they dim during drag and delete on `PointerUp`.
-pub fn sweep_erase(
+pub(crate) fn sweep_erase(
     erase: &mut ActiveErase,
     doc: &mut BoardDoc,
+    spatial: &mut SpatialIndex,
     next_world: Vec2,
-    mut alloc_id: impl FnMut() -> NodeId,
+    id_gen: (&str, &mut u64),
 ) {
+    let (client_tag, seq) = id_gen;
+    let mut alloc_id = || {
+        let id = *seq;
+        *seq = seq.saturating_add(1);
+        NodeId(format!("ink-{client_tag}-{id}"))
+    };
     let seg_a = erase.last_world;
     let seg_b = next_world;
     erase.last_world = next_world;
 
     let aabb = segment_aabb(seg_a, seg_b, erase.radius_world);
-    let candidate_ids: Vec<NodeId> = doc
-        .nodes
+    let mut ranks = Vec::new();
+    spatial.query_area_ranks(doc, aabb, false, &mut ranks);
+    let mut candidate_ids: Vec<NodeId> = ranks
         .iter()
-        .filter_map(|(id, node)| {
-            matches!(node.kind, NodeKind::Ink(_))
-                .then_some(node.bounds.intersects(aabb))
-                .filter(|hit| *hit)
-                .map(|_| id.clone())
+        .filter_map(|&rank| {
+            let id = spatial.node_id_at(rank)?;
+            let node = doc.nodes.get(id)?;
+            (matches!(node.kind, NodeKind::Ink(_)) && node.bounds.intersects(aabb))
+                .then(|| id.clone())
         })
         .collect();
+    for id in &erase.created {
+        if let Some(node) = doc.nodes.get(id)
+            && node.bounds.intersects(aabb)
+            && !candidate_ids.contains(id)
+        {
+            candidate_ids.push(id.clone());
+        }
+    }
 
     for id in candidate_ids {
         if erase.mode == EraserMode::WholeStroke && erase.pending_removals.contains(&id) {

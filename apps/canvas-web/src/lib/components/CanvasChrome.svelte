@@ -30,6 +30,7 @@
   const { session }: { session: CanvasSessionController } = $props();
   const copyStore = getCopyStore();
   const zoomResetLabel = $derived(copyText(copyStore, "action.zoom_reset").text);
+  const canvasLabel = $derived(copyText(copyStore, "canvas.application_label").text);
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
@@ -62,7 +63,7 @@
   const showToolConfig = $derived(
     !session.bootSession.readOnly &&
       !session.isEditingAny &&
-      (session.toolMode === "ink" || session.toolMode === "eraser"),
+      (session.toolMode === "ink" || session.toolMode === "highlighter" || session.toolMode === "eraser"),
   );
 
   const showSelectionBar = $derived(
@@ -125,6 +126,9 @@
         prefs={session.toolPrefs}
         onSelectPenPreset={session.prefsActions.selectPenPreset}
         onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
+        onSelectHighlighterPreset={session.prefsActions.selectHighlighterPreset}
+        onSetHighlighterPresetWidth={session.prefsActions.setHighlighterPresetWidth}
+        onRunAction={session.runAction}
         onSelectEraserPreset={session.prefsActions.selectEraserPreset}
         onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
         onSetEraserMode={session.prefsActions.setEraserMode}
@@ -149,9 +153,11 @@
         activeAspectLock={selectionOverlay.active_aspect_lock}
         contextActions={selectionOverlay.context_actions}
         textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
+        cardStyle={session.isEditingAny ? null : selectionOverlay.active_card_style}
         inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
         sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
         connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
+        mediaStyle={session.isEditingAny ? null : selectionOverlay.active_media_style}
         colorPresets={session.toolPrefs.color_presets}
         styleActions={session.styleActions}
         onEditConnectorLabel={session.editConnectorLabelAction}
@@ -260,7 +266,7 @@
   </dialog>
 {/if}
 
-<div class="sr-only" role="application" aria-label="Infinite canvas">
+<div class="sr-only" role="application" aria-label={canvasLabel}>
   {#each session.view.semanticNodes as node (node.id)}
     {#if node.role === "section"}
       <section data-semantic-node data-semantic-role="section" aria-label={node.label}>

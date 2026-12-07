@@ -120,6 +120,12 @@ final class ReviewStore {
     self.unsentAssets = Self.readJSON([String].self, from: unsentAssetsURL) ?? []
   }
 
+  private static let bundledCatalog: [String: CopyEntry] = loadBundledCatalog()
+
+  static func entry(id: String) -> CopyEntry? {
+    bundledCatalog[id]
+  }
+
   func entry(id: String) -> CopyEntry? {
     catalog[id]
   }

@@ -1366,6 +1366,7 @@ fn make_bound_conn(
             width: 2.5,
             start_cap: canvas_schema::ConnectorCap::None,
             end_cap: canvas_schema::ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: label.map(str::to_owned),
         },
         extra: BTreeMap::new(),
@@ -1599,15 +1600,15 @@ fn insert_media_node(engine: &mut CanvasEngine, id: &str, bounds: Rect) -> NodeI
         bounds,
         rotation_rad: 0.0,
         z_order: "a00099".to_owned(),
-        kind: NodeKind::Media {
-            source: canvas_schema::MediaSource::Image {
+        kind: NodeKind::media(
+            canvas_schema::MediaSource::Image {
                 blob: canvas_schema::BlobHash(
                     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned(),
                 ),
                 mime: "image/png".to_owned(),
             },
-            is_locked: false,
-        },
+            false,
+        ),
         extra: BTreeMap::new(),
     };
     engine
@@ -2025,15 +2026,15 @@ fn insert_locked_media_node(engine: &mut CanvasEngine, id: &str, bounds: Rect) -
         bounds,
         rotation_rad: 0.0,
         z_order: "a00099".to_owned(),
-        kind: NodeKind::Media {
-            source: canvas_schema::MediaSource::Image {
+        kind: NodeKind::media(
+            canvas_schema::MediaSource::Image {
                 blob: canvas_schema::BlobHash(
                     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".to_owned(),
                 ),
                 mime: "image/png".to_owned(),
             },
-            is_locked: true,
-        },
+            true,
+        ),
         extra: BTreeMap::new(),
     };
     engine
@@ -2165,10 +2166,7 @@ fn pasting_section_while_inside_entered_group_keeps_section_unparented() {
                     bounds: Rect::new(500.0, 40.0, 320.0, 220.0),
                     rotation_rad: 0.0,
                     z_order: "0a".to_owned(),
-                    kind: NodeKind::Section {
-                        title: "Copied Section".to_owned(),
-                        fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                    },
+                    kind: NodeKind::section("Copied Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -2445,16 +2443,16 @@ fn insert_group_with_locked_media(
                     bounds: media_bounds,
                     rotation_rad: 0.0,
                     z_order: "a00002".to_owned(),
-                    kind: NodeKind::Media {
-                        source: canvas_schema::MediaSource::Image {
+                    kind: NodeKind::media(
+                        canvas_schema::MediaSource::Image {
                             blob: canvas_schema::BlobHash(
                                 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                                     .to_owned(),
                             ),
                             mime: "image/png".to_owned(),
                         },
-                        is_locked: true,
-                    },
+                        true,
+                    ),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -2549,10 +2547,7 @@ fn section_delete_preserves_locked_media_and_undoes_cleanly() {
                     bounds: Rect::new(50.0, 50.0, 400.0, 300.0),
                     rotation_rad: 0.0,
                     z_order: "0a".to_owned(),
-                    kind: NodeKind::Section {
-                        title: "Locked Sec".to_owned(),
-                        fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                    },
+                    kind: NodeKind::section("Locked Sec", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -2561,16 +2556,16 @@ fn section_delete_preserves_locked_media_and_undoes_cleanly() {
                     bounds: Rect::new(80.0, 80.0, 120.0, 80.0),
                     rotation_rad: 0.0,
                     z_order: "a00001".to_owned(),
-                    kind: NodeKind::Media {
-                        source: canvas_schema::MediaSource::Image {
+                    kind: NodeKind::media(
+                        canvas_schema::MediaSource::Image {
                             blob: canvas_schema::BlobHash(
                                 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                                     .to_owned(),
                             ),
                             mime: "image/png".to_owned(),
                         },
-                        is_locked: true,
-                    },
+                        true,
+                    ),
                     extra: BTreeMap::new(),
                 },
                 Node {
@@ -2652,16 +2647,16 @@ fn group_align_left_and_enter_selection_ignore_locked_media() {
                     bounds: Rect::new(50.0, 400.0, 120.0, 80.0),
                     rotation_rad: 0.0,
                     z_order: "a00011".to_owned(),
-                    kind: NodeKind::Media {
-                        source: canvas_schema::MediaSource::Image {
+                    kind: NodeKind::media(
+                        canvas_schema::MediaSource::Image {
                             blob: canvas_schema::BlobHash(
                                 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                                     .to_owned(),
                             ),
                             mime: "image/png".to_owned(),
                         },
-                        is_locked: true,
-                    },
+                        true,
+                    ),
                     extra: BTreeMap::new(),
                 },
             ],
@@ -2682,6 +2677,9 @@ fn setup_g5_bound_connector(engine: &mut CanvasEngine, board_id: &str) -> (NodeI
         .create_card(Rect::new(340.0, 40.0, 140.0, 100.0), "Target")
         .unwrap();
     let conn1 = NodeId("conn-g5".to_owned());
+    let start = canvas_schema::ConnectorEndpoint::bound_fixed(card1.clone(), Vec2::new(1.0, 0.5));
+    let end =
+        canvas_schema::ConnectorEndpoint::bound_fixed(card_other.clone(), Vec2::new(0.0, 0.5));
     engine
         .dispatch(&Command::CreateNode {
             node: Node {
@@ -2691,18 +2689,13 @@ fn setup_g5_bound_connector(engine: &mut CanvasEngine, board_id: &str) -> (NodeI
                 rotation_rad: 0.0,
                 z_order: "a00099".to_owned(),
                 kind: NodeKind::Connector {
-                    start: canvas_schema::ConnectorEndpoint::bound_fixed(
-                        card1.clone(),
-                        Vec2::new(1.0, 0.5),
-                    ),
-                    end: canvas_schema::ConnectorEndpoint::bound_fixed(
-                        card_other.clone(),
-                        Vec2::new(0.0, 0.5),
-                    ),
+                    start,
+                    end,
                     color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                     width: 2.5,
                     start_cap: canvas_schema::ConnectorCap::None,
                     end_cap: canvas_schema::ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: None,
                 },
                 extra: BTreeMap::new(),
@@ -3574,13 +3567,13 @@ fn unlock_all_media_and_semantic_labels() {
                 bounds: Rect::new(360.0, 120.0, 180.0, 240.0),
                 rotation_rad: 0.0,
                 z_order: "a00100".to_owned(),
-                kind: NodeKind::Media {
-                    source: canvas_schema::MediaSource::PdfPage {
+                kind: NodeKind::media(
+                    canvas_schema::MediaSource::PdfPage {
                         blob: canvas_schema::BlobHash("c".repeat(64)),
                         page_index: 0,
                     },
-                    is_locked: true,
-                },
+                    true,
+                ),
                 extra: BTreeMap::new(),
             }],
             agent_turn: None,
@@ -3654,10 +3647,7 @@ fn locked_media_over_empty_section_right_click_unlocks() {
         bounds: Rect::new(50.0, 50.0, 400.0, 400.0),
         rotation_rad: 0.0,
         z_order: "00".to_owned(),
-        kind: NodeKind::Section {
-            title: "Empty Section".to_owned(),
-            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-        },
+        kind: NodeKind::section("Empty Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
         extra: BTreeMap::new(),
     };
     engine
@@ -3774,10 +3764,7 @@ fn insert_section_node(engine: &mut CanvasEngine, id: &str, bounds: Rect, z_orde
         bounds,
         rotation_rad: 0.0,
         z_order: z_order.to_owned(),
-        kind: NodeKind::Section {
-            title: "Section".to_owned(),
-            fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-        },
+        kind: NodeKind::section("Section", Oklch::new(0.62, 0.0, 0.0, 0.14)),
         extra: BTreeMap::new(),
     };
     engine
@@ -3804,13 +3791,13 @@ fn insert_media_with(
         bounds,
         rotation_rad: 0.0,
         z_order: z_order.to_owned(),
-        kind: NodeKind::Media {
-            source: canvas_schema::MediaSource::Image {
+        kind: NodeKind::media(
+            canvas_schema::MediaSource::Image {
                 blob: canvas_schema::BlobHash("b".repeat(64)),
                 mime: "image/png".to_owned(),
             },
             is_locked,
-        },
+        ),
         extra: BTreeMap::new(),
     };
     engine
@@ -4088,13 +4075,13 @@ fn context_menu_locked_media_overlapping_and_inside_group() {
 
     // Lock m_in_grp directly via UpdateNodes.
     let mut locked_child = engine.doc().nodes.get(&m_in_grp).unwrap().clone();
-    locked_child.kind = NodeKind::Media {
-        source: canvas_schema::MediaSource::Image {
+    locked_child.kind = NodeKind::media(
+        canvas_schema::MediaSource::Image {
             blob: canvas_schema::BlobHash("b".repeat(64)),
             mime: "image/png".to_owned(),
         },
-        is_locked: true,
-    };
+        true,
+    );
     engine
         .dispatch(&Command::UpdateNodes {
             nodes: vec![locked_child],
@@ -4369,13 +4356,13 @@ fn alloc_foreground_z_order_preserves_media_background_and_beats_brought_forward
                 bounds: Rect::new(40.0, 40.0, 200.0, 200.0),
                 rotation_rad: 0.0,
                 z_order: "a000000z1764490123456000000".to_owned(),
-                kind: NodeKind::Media {
-                    source: canvas_schema::MediaSource::Image {
+                kind: NodeKind::media(
+                    canvas_schema::MediaSource::Image {
                         blob: canvas_schema::BlobHash("a".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,
@@ -4395,13 +4382,13 @@ fn alloc_foreground_z_order_preserves_media_background_and_beats_brought_forward
                 bounds: Rect::new(80.0, 80.0, 200.0, 200.0),
                 rotation_rad: 0.0,
                 z_order: "z1z000001".to_owned(),
-                kind: NodeKind::Media {
-                    source: canvas_schema::MediaSource::Image {
+                kind: NodeKind::media(
+                    canvas_schema::MediaSource::Image {
                         blob: canvas_schema::BlobHash("b".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,
@@ -4428,13 +4415,13 @@ fn drawing_ink_after_bring_forward_emits_ink_after_image_in_draw_ops() {
                 bounds: Rect::new(140.0, 150.0, 240.0, 180.0),
                 rotation_rad: 0.0,
                 z_order: "z1".to_owned(),
-                kind: NodeKind::Media {
-                    source: canvas_schema::MediaSource::Image {
+                kind: NodeKind::media(
+                    canvas_schema::MediaSource::Image {
                         blob: canvas_schema::BlobHash("c".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,

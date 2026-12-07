@@ -70,6 +70,46 @@ fn check_content_length_cap(headers: &HeaderMap) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// Verify magic bytes of an in-memory payload, hash it, and commit it to the blob store.
+///
+/// # Errors
+/// Returns an error message on unsupported media format or local I/O failure.
+pub(crate) async fn store_verified_bytes(
+    state: &AppState,
+    bytes: &[u8],
+) -> Result<(String, &'static str), String> {
+    use sha2::{Digest, Sha256};
+    use tokio::io::AsyncWriteExt;
+
+    if bytes.is_empty() || bytes.len() > MAX_BLOB_BYTES {
+        return Err("invalid blob size".to_owned());
+    }
+    let mime = canvas_schema::detect_media_mime(bytes)
+        .ok_or_else(|| "unsupported media format".to_owned())?;
+    let (temp_path, mut file) = create_temp_blob_file(&state.config.data_dir)
+        .await
+        .map_err(|(_, body)| body.0.error)?;
+    let mut guard = TempFileGuard::new(temp_path.clone());
+    file.write_all(bytes)
+        .await
+        .map_err(|e| format!("write blob: {e}"))?;
+    file.flush().await.map_err(|e| format!("flush blob: {e}"))?;
+    file.sync_all()
+        .await
+        .map_err(|e| format!("sync blob: {e}"))?;
+    drop(file);
+    let sha256 = crate::encode_hex_lower(&Sha256::digest(bytes));
+    let verified = storage::VerifiedBlob {
+        sha256: sha256.clone(),
+        mime,
+        byte_len: bytes.len(),
+    };
+    commit_blob_to_store(state, &temp_path, &mut guard, &verified)
+        .await
+        .map_err(|(_, body)| body.0.error)?;
+    Ok((sha256, mime))
+}
+
 /// Owner-only `POST /api/blobs`: validates magic bytes, enforces 25 MiB cap, deduplicates by `sha256`.
 ///
 /// # Errors

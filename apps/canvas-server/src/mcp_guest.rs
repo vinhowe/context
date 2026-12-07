@@ -80,6 +80,21 @@ pub fn sanitize_guest_node_with_blobs(
             }
             Ok(())
         }
+        NodeKind::LinkUnfurl {
+            favicon_blob,
+            thumbnail_blob,
+            ..
+        } => {
+            for b in [favicon_blob.as_ref(), thumbnail_blob.as_ref()]
+                .into_iter()
+                .flatten()
+            {
+                if !has_blob(&b.0) {
+                    return Err("guests cannot reference unattached unfurl blobs".to_owned());
+                }
+            }
+            Ok(())
+        }
         _ => Ok(()),
     }
 }

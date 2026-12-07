@@ -178,13 +178,13 @@ fn media_blob_hash_and_mime_validation() {
 #[test]
 fn media_geometry_validation() {
     let valid_hash = BlobHash("a".repeat(64));
-    let valid_image = base_node(NodeKind::Media {
-        source: MediaSource::Image {
+    let valid_image = base_node(NodeKind::media(
+        MediaSource::Image {
             blob: valid_hash.clone(),
             mime: "image/webp".to_owned(),
         },
-        is_locked: false,
-    });
+        false,
+    ));
     assert!(valid_image.has_valid_geometry());
 
     let mut zero_w = valid_image.clone();
@@ -195,21 +195,21 @@ fn media_geometry_validation() {
     non_finite_rot.rotation_rad = f64::NAN;
     assert!(!non_finite_rot.has_valid_geometry());
 
-    let valid_pdf = base_node(NodeKind::Media {
-        source: MediaSource::PdfPage {
+    let valid_pdf = base_node(NodeKind::media(
+        MediaSource::PdfPage {
             blob: valid_hash,
             page_index: 0,
         },
-        is_locked: true,
-    });
+        true,
+    ));
     assert!(valid_pdf.has_valid_geometry());
 
-    let bad_pdf = base_node(NodeKind::Media {
-        source: MediaSource::PdfPage {
+    let bad_pdf = base_node(NodeKind::media(
+        MediaSource::PdfPage {
             blob: BlobHash("bad".to_owned()),
             page_index: 2,
         },
-        is_locked: false,
-    });
+        false,
+    ));
     assert!(!bad_pdf.has_valid_geometry());
 }

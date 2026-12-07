@@ -204,6 +204,19 @@ describe("o / O inside collapsed containers", () => {
     expect(state.selectedKey).toBe(row?.key);
   });
 
+  it("o on collapsed yesterday heading + commit text expands yesterday and files there", () => {
+    expect(GLANCE.indexOf("yesterday")).toBe(GLANCE.indexOf("today") - 1);
+    expect(state.folded).toContain("yesterday");
+    state.selectedKey = "section:yesterday";
+    openNew(false);
+    expect(keepNew("Yesterday recap", false)).toBe(true);
+
+    expect(state.folded).not.toContain("yesterday");
+    const row = computeRows().find((l) => isRow(l) && l.entry.text === "Yesterday recap");
+    expect(row?.section).toBe("yesterday");
+    expect(state.selectedKey).toBe(row?.key);
+  });
+
   it("O on collapsed month heading + commit text expands parent and selects new entry", () => {
     state.selectedKey = "section:month";
     openNew(true);

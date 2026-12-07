@@ -73,10 +73,7 @@ fn add_section(engine: &mut CanvasEngine, x: f64, title: &str, fill: Oklch) -> N
             bounds: Rect::new(x, 20.0, 300.0, 220.0),
             rotation_rad: 0.0,
             z_order: format!("a{:06}", engine.doc().nodes.len() + 1),
-            kind: NodeKind::Section {
-                title: title.to_owned(),
-                fill,
-            },
+            kind: NodeKind::section(title, fill),
             extra: BTreeMap::new(),
         },
     );
@@ -110,6 +107,7 @@ fn add_connector(
                 width,
                 start_cap: caps.0,
                 end_cap: caps.1,
+                routing: canvas_schema::ConnectorRouting::Elbow,
                 label: None,
             },
             extra: BTreeMap::new(),

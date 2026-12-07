@@ -117,7 +117,10 @@ fn set_selected_text_size_unifies_mixed_clamps_and_undoes() {
         active_size(&engine),
         PropertyState::Same(TEXT_FONT_SIZE_MIN_PX)
     );
+    // Giant whiteboard headings (e.g. 200px-500px) remain unclamped; only extreme sizes clamp.
     engine.set_selected_text_size(500.0);
+    assert_eq!(active_size(&engine), PropertyState::Same(500.0));
+    engine.set_selected_text_size(TEXT_FONT_SIZE_MAX_PX + 500.0);
     assert_eq!(
         active_size(&engine),
         PropertyState::Same(TEXT_FONT_SIZE_MAX_PX)

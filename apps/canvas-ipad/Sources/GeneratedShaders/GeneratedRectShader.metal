@@ -17,6 +17,8 @@ struct CameraUniforms {
     float dpr;
     float is_dark;
     float is_linear;
+    metal::float2 anchor_offset_rel;
+    metal::float2 _pad;
 };
 struct RectInstance {
     metal::float2 origin_rel;
@@ -119,10 +121,10 @@ static metal::float3 oklch_to_linear(
 ) {
     float h = h_deg * 0.017453292;
     float a_2 = c * metal::cos(h);
-    float b_1 = c * metal::sin(h);
-    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_1);
-    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_1);
-    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_1);
+    float b_4 = c * metal::sin(h);
+    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_4);
+    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_4);
+    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_4);
     float l3_ = (l_3 * l_3) * l_3;
     float m3_ = (m * m) * m;
     float s3_ = (s * s) * s;
@@ -232,11 +234,63 @@ static float sd_round_box(
     }
     float u = q.x / lead;
     float v_4 = q.y / lead;
-    float s_1 = metal::pow(metal::pow(u, exp_p) + metal::pow(v_4, exp_p), 1.0 / exp_p);
-    float du = metal::pow(u / s_1, exp_p - 1.0);
-    float dv = metal::pow(v_4 / s_1, exp_p - 1.0);
-    float grad = metal::max(metal::length(metal::float2(du, dv)), 0.001);
+    float up = metal::pow(u, exp_p);
+    float vp = metal::pow(v_4, exp_p);
+    float sp = up + vp;
+    float s_1 = metal::pow(sp, 1.0 / exp_p);
+    float grad = metal::max((s_1 / metal::max(sp, 0.000000000001)) * metal::length(metal::float2(up / u, vp / v_4)), 0.001);
     return ((s_1 - 1.0) * lead) / grad;
+}
+
+static float sd_ellipse(
+    metal::float2 p_1,
+    metal::float2 b_1
+) {
+    metal::float2 sb = metal::max(b_1, metal::float2(0.001));
+    float k0_ = metal::length(p_1 / sb);
+    if (k0_ < 0.00001) {
+        return -(metal::min(sb.x, sb.y));
+    }
+    float k1_ = metal::length(p_1 / (sb * sb));
+    return (k0_ * (k0_ - 1.0)) / metal::max(k1_, 0.000001);
+}
+
+static float sd_diamond(
+    metal::float2 p_2,
+    metal::float2 b_2,
+    float r_1
+) {
+    metal::float2 sb_1 = metal::max(b_2, metal::float2(0.001));
+    float edge_len = metal::length(sb_1);
+    float area = metal::max(sb_1.x * sb_1.y, 0.0001);
+    float rc_1 = metal::min(metal::max(r_1, 0.0), (0.25 * area) / metal::max(edge_len, 0.0001));
+    float scale = metal::max(0.05, 1.0 - ((rc_1 * edge_len) / area));
+    metal::float2 bs = sb_1 * scale;
+    metal::float2 q_1 = metal::abs(p_2);
+    metal::float2 pa = q_1 - metal::float2(bs.x, 0.0);
+    metal::float2 ba = metal::float2(-(bs.x), bs.y);
+    float h_1 = metal::clamp(metal::dot(pa, ba) / metal::max(metal::dot(ba, ba), 0.000001), 0.0, 1.0);
+    float dist = metal::length(pa - (ba * h_1));
+    bool inside = ((q_1.x * bs.y) + (q_1.y * bs.x)) < (bs.x * bs.y);
+    return (inside ? -(dist) : dist) - rc_1;
+}
+
+static float sd_card_shape(
+    float shape_kind,
+    metal::float2 p_3,
+    metal::float2 b_3,
+    float r_2
+) {
+    if (shape_kind >= 1.5) {
+        float _e6 = sd_diamond(p_3, b_3, r_2);
+        return _e6;
+    }
+    if (shape_kind >= 0.5) {
+        float _e9 = sd_ellipse(p_3, b_3);
+        return _e9;
+    }
+    float _e10 = sd_round_box(p_3, b_3, r_2);
+    return _e10;
 }
 
 struct rect_vsInput {
@@ -270,47 +324,51 @@ vertex rect_vsOutput rect_vs(
     float c_4 = metal::cos(inst.params.y);
     float s_2 = metal::sin(inst.params.y);
     metal::float2 rotated = metal::float2((local_4.x * c_4) - (local_4.y * s_2), (local_4.x * s_2) + (local_4.y * c_4));
-    float _e67 = cam.zoom;
-    metal::float2 center_px = (inst.origin_rel + (inst.size * 0.5)) * _e67;
+    metal::float2 _e63 = cam.anchor_offset_rel;
+    float _e71 = cam.zoom;
+    metal::float2 center_px = ((inst.origin_rel + _e63) + (inst.size * 0.5)) * _e71;
     metal::float2 screen = center_px + rotated;
-    float _e74 = cam.viewport.x;
-    float _e84 = cam.viewport.y;
-    metal::float2 ndc = metal::float2(((screen.x / _e74) * 2.0) - 1.0, 1.0 - ((screen.y / _e84) * 2.0));
-    float _e95 = cam.is_linear;
-    metal::float3 _e96 = encode_surface_rgb(inst.color.xyz, _e95);
-    metal::float3 _e99 = linear_to_srgb(inst.color.xyz);
-    float _e115 = cam.is_dark;
-    metal::float3 border_srgb = (_e115 > 0.5) ? metal::min((_e99 * 1.18) + metal::float3(0.08), metal::float3(1.0)) : metal::max(_e99 * 0.86, metal::float3(0.0));
-    metal::float3 _e119 = srgb_to_linear(border_srgb);
-    float _e122 = cam.is_linear;
-    metal::float3 _e123 = encode_surface_rgb(_e119, _e122);
+    float _e78 = cam.viewport.x;
+    float _e88 = cam.viewport.y;
+    metal::float2 ndc = metal::float2(((screen.x / _e78) * 2.0) - 1.0, 1.0 - ((screen.y / _e88) * 2.0));
+    float _e99 = cam.is_linear;
+    metal::float3 _e100 = encode_surface_rgb(inst.color.xyz, _e99);
+    metal::float3 _e103 = linear_to_srgb(inst.color.xyz);
+    float _e119 = cam.is_dark;
+    metal::float3 border_srgb = (_e119 > 0.5) ? metal::min((_e103 * 1.18) + metal::float3(0.08), metal::float3(1.0)) : metal::max(_e103 * 0.86, metal::float3(0.0));
+    metal::float3 _e123 = srgb_to_linear(border_srgb);
+    float _e126 = cam.is_linear;
+    metal::float3 _e127 = encode_surface_rgb(_e123, _e126);
     out.pos = metal::float4(ndc, 0.0, 1.0);
     out.local_px = local_4;
     out.half_size_px = half_px;
-    out.fill_color = metal::float4(_e96, inst.color.w);
-    out.border_rgb = _e123;
-    float _e141 = cam.zoom;
-    out.radius_px = metal::min(inst.params.x * _e141, metal::min(half_px.x, half_px.y));
+    out.fill_color = metal::float4(_e100, inst.color.w);
+    out.border_rgb = _e127;
+    float _e145 = cam.zoom;
+    out.radius_px = metal::min(inst.params.x * _e145, metal::min(half_px.x, half_px.y));
+    float mode_raw = metal::max(inst.params.w, 0.0);
+    float shape_kind_1 = metal::floor((mode_raw + 0.25) * 0.5);
+    float hollow_flag = mode_raw - (shape_kind_1 * 2.0);
     if (inst.params.z > 0.0) {
-        local = inst.params.w >= 0.5;
+        local = hollow_flag >= 0.5;
     } else {
         local = false;
     }
     bool is_hollow = local;
-    out.stroke_mode = is_hollow ? 1.0 : 0.0;
+    out.stroke_mode = (shape_kind_1 * 2.0) + (is_hollow ? 1.0 : 0.0);
     if (inst.params.z <= 0.0) {
         out.stroke_px = 0.0;
     } else {
         if (is_hollow) {
-            float _e174 = cam.zoom;
-            out.stroke_px = metal::max(0.5, inst.params.z * _e174);
+            float _e191 = cam.zoom;
+            out.stroke_px = metal::max(0.5, inst.params.z * _e191);
         } else {
-            float _e183 = cam.zoom;
-            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e183, 1.5));
+            float _e200 = cam.zoom;
+            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e200, 1.5));
         }
     }
-    RectVsOut _e189 = out;
-    const auto _tmp = _e189;
+    RectVsOut _e206 = out;
+    const auto _tmp = _e206;
     return rect_vsOutput { _tmp.pos, _tmp.local_px, _tmp.half_size_px, _tmp.fill_color, _tmp.border_rgb, _tmp.radius_px, _tmp.stroke_px, _tmp.stroke_mode };
 }
 
@@ -332,8 +390,10 @@ fragment rect_fsOutput rect_fs(
 , metal::float4 pos [[position]]
 ) {
     const RectVsOut in = { pos, varyings_1.local_px, varyings_1.half_size_px, varyings_1.fill_color, varyings_1.border_rgb, varyings_1.radius_px, varyings_1.stroke_px, varyings_1.stroke_mode };
-    float _e4 = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
-    float fill_cov = 1.0 - metal::smoothstep(-(1.0), 1.0, _e4);
+    float shape_kind_2 = metal::floor((in.stroke_mode + 0.25) * 0.5);
+    bool is_hollow_1 = (in.stroke_mode - (shape_kind_2 * 2.0)) >= 0.5;
+    float _e16 = sd_card_shape(shape_kind_2, in.local_px, in.half_size_px, in.radius_px);
+    float fill_cov = 1.0 - metal::smoothstep(-(1.0), 1.0, _e16);
     if (in.stroke_px <= 0.0) {
         float out_a = metal::clamp(in.fill_color.w * fill_cov, 0.0, 1.0);
         if (out_a < 0.002) {
@@ -341,8 +401,8 @@ fragment rect_fsOutput rect_fs(
         }
         return rect_fsOutput { metal::float4(in.fill_color.xyz, out_a) };
     }
-    float border_cov = fill_cov * metal::smoothstep(-(in.stroke_px) - 1.0, -(in.stroke_px) + 1.0, _e4);
-    if (in.stroke_mode >= 0.5) {
+    float border_cov = fill_cov * metal::smoothstep(-(in.stroke_px) - 1.0, -(in.stroke_px) + 1.0, _e16);
+    if (is_hollow_1) {
         float out_a_1 = metal::clamp(in.fill_color.w * border_cov, 0.0, 1.0);
         if (out_a_1 < 0.002) {
             metal::discard_fragment();

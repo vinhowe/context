@@ -55,10 +55,7 @@ fn sample_non_ink_nodes() -> Vec<Node> {
             bounds: Rect::new(0.0, 0.0, 800.0, 600.0),
             rotation_rad: 0.0,
             z_order: "a0".to_owned(),
-            kind: NodeKind::Section {
-                title: "Notes".to_owned(),
-                fill: Oklch::new(0.94, 0.01, 240.0, 0.3),
-            },
+            kind: NodeKind::section("Notes", Oklch::new(0.94, 0.01, 240.0, 0.3)),
             extra: BTreeMap::new(),
         },
         Node {
@@ -80,13 +77,13 @@ fn sample_non_ink_nodes() -> Vec<Node> {
             bounds: Rect::new(400.0, 40.0, 200.0, 150.0),
             rotation_rad: 0.0,
             z_order: "a3".to_owned(),
-            kind: NodeKind::Media {
-                source: MediaSource::PdfPage {
+            kind: NodeKind::media(
+                MediaSource::PdfPage {
                     blob: BlobHash("0123456789abcdef".repeat(4)),
                     page_index: 3,
                 },
-                is_locked: true,
-            },
+                true,
+            ),
             extra: BTreeMap::new(),
         },
         Node {
@@ -125,6 +122,7 @@ fn sample_non_ink_nodes() -> Vec<Node> {
                 width: 2.0,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
+                routing: canvas_schema::ConnectorRouting::Elbow,
                 label: Some("ref".to_owned()),
             },
             extra: BTreeMap::new(),

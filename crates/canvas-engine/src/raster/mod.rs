@@ -3,6 +3,8 @@
 //! Zero GPU driver or Chromium dependency; 100% deterministic panic-free Rust.
 
 mod bezier;
+mod rect;
+mod sdf;
 mod slug;
 #[cfg(test)]
 mod tests;
@@ -31,12 +33,13 @@ struct CanvasBuf {
     w: usize,
     h: usize,
     zoom: f32,
+    anchor_offset_rel: [f32; 2],
     is_dark: bool,
     rgba: Vec<u8>,
 }
 
 impl CanvasBuf {
-    fn new(w: u32, h: u32, zoom: f32, is_dark: bool) -> Self {
+    fn new(w: u32, h: u32, zoom: f32, anchor_offset_rel: [f32; 2], is_dark: bool) -> Self {
         let uw = w as usize;
         let uh = h as usize;
         let bg = oklch_gray_u8(if is_dark { 0.165 } else { 0.985 });
@@ -53,6 +56,7 @@ impl CanvasBuf {
             w: uw,
             h: uh,
             zoom,
+            anchor_offset_rel,
             is_dark,
             rgba,
         }
@@ -86,7 +90,7 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
     let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
     let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
     let zoom = frame.zoom.max(1e-4);
-    let mut buf = CanvasBuf::new(w, h, zoom, opts.is_dark);
+    let mut buf = CanvasBuf::new(w, h, zoom, frame.anchor_offset_rel, opts.is_dark);
 
     if opts.show_grid {
         draw_dot_grid(&mut buf, camera);
@@ -179,80 +183,7 @@ fn draw_rect_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usi
     };
     for raw in slice.chunks_exact(RECT_FLOATS_PER_INSTANCE) {
         if let Some(inst) = raw.first_chunk::<12>() {
-            draw_one_rect(buf, *inst, opacity);
-        }
-    }
-}
-
-#[expect(clippy::cast_precision_loss, reason = "rect pixel loop coords to f32")]
-fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) {
-    let zoom = buf.zoom;
-    let half_w = inst[2] * zoom * 0.5;
-    let half_h = inst[3] * zoom * 0.5;
-    if half_w <= 0.1 || half_h <= 0.1 {
-        return;
-    }
-    let cx = (inst[0] + inst[2] * 0.5) * zoom;
-    let cy = (inst[1] + inst[3] * 0.5) * zoom;
-    let rot = inst[9];
-    let (sin_r, cos_r) = rot.sin_cos();
-    let ext_x = half_w * cos_r.abs() + half_h * sin_r.abs() + 2.0;
-    let ext_y = half_w * sin_r.abs() + half_h * cos_r.abs() + 2.0;
-    let Some((x0, x1, y0, y1)) =
-        clamp_pixel_box(buf, cx - ext_x, cx + ext_x, cy - ext_y, cy + ext_y)
-    else {
-        return;
-    };
-
-    let radius = (inst[8] * zoom).min(half_w.min(half_h)).max(0.0);
-    let stroke_raw = inst[10];
-    let is_hollow = stroke_raw > 0.0 && inst[11] >= 0.5;
-    let stroke_px = if stroke_raw <= 0.0 {
-        0.0
-    } else if is_hollow {
-        (stroke_raw * zoom).max(0.5)
-    } else {
-        (stroke_raw * zoom.min(1.5)).max(1.0)
-    };
-    let fill_srgb = linear_to_srgb([inst[4], inst[5], inst[6]]);
-    let border_srgb = if buf.is_dark {
-        [
-            (fill_srgb[0] * 1.18 + 0.08).min(1.0),
-            (fill_srgb[1] * 1.18 + 0.08).min(1.0),
-            (fill_srgb[2] * 1.18 + 0.08).min(1.0),
-        ]
-    } else {
-        [
-            (fill_srgb[0] * 0.86).max(0.0),
-            (fill_srgb[1] * 0.86).max(0.0),
-            (fill_srgb[2] * 0.86).max(0.0),
-        ]
-    };
-    let base_a = inst[7] * opacity;
-
-    for py in y0..=y1 {
-        let dy = (py as f32 + 0.5) - cy;
-        for px in x0..=x1 {
-            let dx = (px as f32 + 0.5) - cx;
-            let lx = dx * cos_r + dy * sin_r;
-            let ly = -dx * sin_r + dy * cos_r;
-            let d = sd_round_box(lx, ly, half_w, half_h, radius);
-            let fill_cov = 1.0 - smoothstep(-1.0, 1.0, d);
-            if fill_cov <= 0.002 {
-                continue;
-            }
-            if stroke_px <= 0.0 {
-                buf.blend_px(px, py, fill_srgb, base_a * fill_cov);
-            } else {
-                let border_cov = fill_cov * smoothstep(-stroke_px - 1.0, -stroke_px + 1.0, d);
-                if is_hollow {
-                    buf.blend_px(px, py, fill_srgb, base_a * border_cov);
-                } else {
-                    let out_a = (base_a * fill_cov).max(border_cov * 0.85 * opacity);
-                    let rgb = mix_rgb(fill_srgb, border_srgb, border_cov);
-                    buf.blend_px(px, py, rgb, out_a);
-                }
-            }
+            rect::draw_one_rect(buf, *inst, opacity);
         }
     }
 }
@@ -275,8 +206,9 @@ fn draw_ink_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: usiz
 #[expect(clippy::cast_precision_loss, reason = "pixel loop coords to f32")]
 fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     let zoom = buf.zoom;
-    let p0 = (seg[0] * zoom, seg[1] * zoom);
-    let p1 = (seg[2] * zoom, seg[3] * zoom);
+    let [ax, ay] = buf.anchor_offset_rel;
+    let p0 = ((seg[0] + ax) * zoom, (seg[1] + ay) * zoom);
+    let p1 = ((seg[2] + ax) * zoom, (seg[3] + ay) * zoom);
     let ctrl = (
         (p0.0 + p1.0) * 0.5 + seg[10] * zoom,
         (p0.1 + p1.1) * 0.5 + seg[11] * zoom,
@@ -296,13 +228,17 @@ fn draw_one_ink_seg(buf: &mut CanvasBuf, seg: [f32; 12], opacity: f32) {
     };
     let srgb = linear_to_srgb([seg[4], seg[5], seg[6]]);
     let base_a = seg[7] * opacity;
+    let curve = bezier::PreparedQuadBezier::new(p0, ctrl, p1, margin);
 
     for py in y0..=y1 {
         let p_y = py as f32 + 0.5;
         for px in x0..=x1 {
             let pos = (px as f32 + 0.5, p_y);
-            let (dist, param_t) = bezier::sd_quad_bezier(pos, p0, ctrl, p1);
-            if bezier::ink_join_clipped(pos, (p0, ctrl, p1), param_t, clip) {
+            if !curve.obb_contains(pos) {
+                continue;
+            }
+            let (dist, param_t) = curve.sd(pos);
+            if curve.join_clipped(pos, param_t, clip) {
                 continue;
             }
             let radius = r0 + (r1 - r0) * param_t;
@@ -328,7 +264,7 @@ fn draw_image_batch(buf: &mut CanvasBuf, floats: &[f32], start: usize, count: us
             let rect_proxy = [
                 q[0], q[1], q[2], q[3], fill, fill, fill, q[9], q[10], q[8], 1.25, 0.0,
             ];
-            draw_one_rect(buf, rect_proxy, opacity);
+            rect::draw_one_rect(buf, rect_proxy, opacity);
         }
     }
 }
@@ -354,14 +290,6 @@ fn clamp_pixel_box(
     let y0 = non_neg_usize(min_y.floor().min(max_h));
     let y1 = non_neg_usize(max_y.ceil().min(max_h));
     (x0 <= x1 && y0 <= y1).then_some((x0, x1, y0, y1))
-}
-
-fn sd_round_box(px: f32, py: f32, bx: f32, by: f32, r: f32) -> f32 {
-    let qx = px.abs() - bx + r;
-    let qy = py.abs() - by + r;
-    let mx = qx.max(0.0);
-    let my = qy.max(0.0);
-    (mx * mx + my * my).sqrt() + qx.max(qy).min(0.0) - r
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {

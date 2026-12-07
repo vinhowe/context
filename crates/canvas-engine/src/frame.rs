@@ -1,25 +1,24 @@
-use crate::connector::{
-    ConnectorRoute, connector_cap_segments, route_endpoints_in_scene, trim_route_for_caps,
-};
-use crate::ephemeral::ResolvedDraft;
+use crate::card_links::FaviconRegistry;
 use crate::fonts::FontRegistry;
-use crate::geometry::{effective_card_size, layout_card_cached, rotated_rect_aabb};
-use crate::ink::{InkLodTier, InkSlice, emit_cached_ink_segments, pack_ink_segments};
+pub use crate::frame_types::{
+    GlyphInstance, GpuFrame, ImageQuadInstance, SlugBand, SlugCurve, pack_u23_bits,
+};
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
 pub use crate::pack_media::{ImageAssetDescriptor, ImageAssetKind};
-use crate::pack_media::{
-    MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus, finalize_image_assets_epoch,
-    pack_prefetch_media,
+use crate::pack_media::{MediaAssetStatus, finalize_image_assets_epoch, pack_prefetch_media};
+use crate::pack_viewport::retained::{
+    RetainedSceneState, collect_dynamic_excluded_nodes, collect_static_nodes,
 };
-use crate::pack_viewport::{FrameBuffers, PackEnv, VisibleNode};
+use crate::pack_viewport::{
+    FrameBuffers, PackEnv, pack_dynamic_viewport_frame, pack_static_viewport_frame,
+};
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::slug::SlugGlyphCache;
 use crate::spatial::SpatialIndex;
-use crate::state::{CreatingConnectorState, InlineEditState, InputModality, ToolMode, ToolState};
-use crate::widget_header::widget_header_intersects;
+use crate::state::{InlineEditState, InputModality, ToolMode, ToolState};
 use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
-use canvas_schema::{ConnectorCap, DraftRectKind, InkStroke, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::NodeId;
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
@@ -47,252 +46,8 @@ pub const DRAW_OP_GLYPH: f32 = 2.0;
 /// `draw_ops[i * 8]` tag for textured image/PDF/snapshot quads in `image_quad_floats[start..start+count]`.
 pub const DRAW_OP_IMAGE: f32 = 3.0;
 
-const DIMMED_ERASE_OPACITY: f32 = 0.24;
+pub(crate) const DIMMED_ERASE_OPACITY: f32 = 0.24;
 const MAX_ISOLATED_PASSES: usize = 8;
-
-/// Pack a 23-bit unsigned integer into an `f32` keeping exponent bits `0` (never NaN/Inf).
-#[must_use]
-pub const fn pack_u23_bits(value: u32) -> f32 {
-    f32::from_bits(value & 0x007f_ffff)
-}
-
-/// Frozen 64-byte (`16 x f32`) GPU instance for `DRAW_OP_GLYPH` (Slug quadratic Bézier winding shader).
-///
-/// Shader transform convention (WGSL & MSL):
-/// `world_rel = vec2(origin_rel_x, origin_rel_y) + vec2(m00 * em.x + m01 * em.y, m10 * em.x + m11 * em.y)`.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GlyphInstance {
-    pub origin_rel_x: f32,
-    pub origin_rel_y: f32,
-    pub m00: f32,
-    pub m01: f32,
-    pub m10: f32,
-    pub m11: f32,
-    pub color_r: f32,
-    pub color_g: f32,
-    pub color_b: f32,
-    pub color_a: f32,
-    pub em_min_x: f32,
-    pub em_min_y: f32,
-    pub em_max_x: f32,
-    pub em_max_y: f32,
-    pub band_offset_bits: f32,
-    pub band_meta_bits: f32,
-}
-
-impl GlyphInstance {
-    /// Pack `(h_bands, v_bands, flags)` into `band_meta_bits` keeping exponent bits `< 0xFF` (never NaN).
-    #[must_use]
-    pub const fn pack_band_meta(h_bands: u8, v_bands: u8, flags: u8) -> f32 {
-        let bits = (h_bands as u32) | ((v_bands as u32) << 8) | (((flags & 0x7f) as u32) << 16);
-        f32::from_bits(bits)
-    }
-
-    /// Pack a 23-bit band header offset into `band_offset_bits` keeping exponent bits `0` (never NaN).
-    #[must_use]
-    pub const fn pack_band_offset(offset: u32) -> f32 {
-        pack_u23_bits(offset)
-    }
-
-    #[must_use]
-    pub const fn to_array(self) -> [f32; GLYPH_FLOATS_PER_INSTANCE] {
-        [
-            self.origin_rel_x,
-            self.origin_rel_y,
-            self.m00,
-            self.m01,
-            self.m10,
-            self.m11,
-            self.color_r,
-            self.color_g,
-            self.color_b,
-            self.color_a,
-            self.em_min_x,
-            self.em_min_y,
-            self.em_max_x,
-            self.em_max_y,
-            self.band_offset_bits,
-            self.band_meta_bits,
-        ]
-    }
-
-    pub fn push_to(self, out: &mut Vec<f32>) {
-        out.extend_from_slice(&self.to_array());
-    }
-}
-
-/// Frozen 32-byte (`8 x f32`, `2 x vec4<f32>`) quadratic Bézier curve in font em-space (`slug_curves`).
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SlugCurve {
-    pub p0_x: f32,
-    pub p0_y: f32,
-    pub p1_x: f32,
-    pub p1_y: f32,
-    pub p2_x: f32,
-    pub p2_y: f32,
-    pub pad0: f32,
-    pub pad1: f32,
-}
-
-impl SlugCurve {
-    #[must_use]
-    pub const fn new(p0: [f32; 2], p1: [f32; 2], p2: [f32; 2]) -> Self {
-        Self {
-            p0_x: p0[0],
-            p0_y: p0[1],
-            p1_x: p1[0],
-            p1_y: p1[1],
-            p2_x: p2[0],
-            p2_y: p2[1],
-            pad0: 0.0,
-            pad1: 0.0,
-        }
-    }
-
-    #[must_use]
-    pub const fn to_array(self) -> [f32; SLUG_FLOATS_PER_CURVE] {
-        [
-            self.p0_x, self.p0_y, self.p1_x, self.p1_y, self.p2_x, self.p2_y, self.pad0, self.pad1,
-        ]
-    }
-
-    pub fn push_to(self, out: &mut Vec<f32>) {
-        out.extend_from_slice(&self.to_array());
-    }
-}
-
-/// Frozen 8-byte (`2 x u32`) acceleration band header entry in `slug_bands`.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SlugBand {
-    pub list_offset: u32,
-    pub count: u32,
-}
-
-impl SlugBand {
-    pub fn push_to(self, out: &mut Vec<u32>) {
-        out.push(self.list_offset);
-        out.push(self.count);
-    }
-}
-
-/// Frozen 64-byte (`16 x f32`) GPU instance for `DRAW_OP_IMAGE` textured quads.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ImageQuadInstance {
-    pub origin_rel_x: f32,
-    pub origin_rel_y: f32,
-    pub width: f32,
-    pub height: f32,
-    pub uv_min_x: f32,
-    pub uv_min_y: f32,
-    pub uv_max_x: f32,
-    pub uv_max_y: f32,
-    pub rotation_rad: f32,
-    pub corner_radius: f32,
-    pub flags_bits: f32,
-    pub texture_id_bits: f32,
-    pub tint_r: f32,
-    pub tint_g: f32,
-    pub tint_b: f32,
-    pub tint_a: f32,
-}
-
-impl ImageQuadInstance {
-    /// Pack 23-bit quad flags into `flags_bits` keeping exponent bits `0` (never NaN).
-    #[must_use]
-    pub const fn pack_flags(flags: u32) -> f32 {
-        pack_u23_bits(flags)
-    }
-
-    /// Pack a 23-bit texture ID into `texture_id_bits` keeping exponent bits `0` (never NaN).
-    #[must_use]
-    pub const fn pack_texture_id(texture_id: u32) -> f32 {
-        pack_u23_bits(texture_id)
-    }
-
-    #[must_use]
-    pub const fn to_array(self) -> [f32; IMAGE_FLOATS_PER_QUAD] {
-        [
-            self.origin_rel_x,
-            self.origin_rel_y,
-            self.width,
-            self.height,
-            self.uv_min_x,
-            self.uv_min_y,
-            self.uv_max_x,
-            self.uv_max_y,
-            self.rotation_rad,
-            self.corner_radius,
-            self.flags_bits,
-            self.texture_id_bits,
-            self.tint_r,
-            self.tint_g,
-            self.tint_b,
-            self.tint_a,
-        ]
-    }
-
-    pub fn push_to(self, out: &mut Vec<f32>) {
-        out.extend_from_slice(&self.to_array());
-    }
-}
-
-/// Borrowed view over pre-allocated, aligned GPU instance & unified z-ordered draw-op buffers.
-#[derive(Debug)]
-pub struct GpuFrame<'a> {
-    pub zoom: f32,
-    pub rect_floats: &'a [f32],
-    pub ink_floats: &'a [f32],
-    pub draw_ops: &'a [f32],
-    pub overlay_draw_op_start: usize,
-    pub glyph_floats: &'a [f32],
-    pub slug_curves: &'a [f32],
-    pub slug_bands: &'a [u32],
-    pub slug_epoch: u64,
-    pub image_quad_floats: &'a [f32],
-    pub image_assets: &'a [ImageAssetDescriptor],
-    pub image_assets_epoch: u64,
-}
-
-impl GpuFrame<'_> {
-    #[must_use]
-    pub fn rect_count(&self) -> usize {
-        self.rect_floats.len() / RECT_FLOATS_PER_INSTANCE
-    }
-
-    #[must_use]
-    pub fn ink_segment_count(&self) -> usize {
-        self.ink_floats.len() / INK_FLOATS_PER_SEGMENT
-    }
-
-    #[must_use]
-    pub fn draw_op_count(&self) -> usize {
-        self.draw_ops.len() / DRAW_OP_FLOATS
-    }
-
-    #[must_use]
-    pub fn glyph_count(&self) -> usize {
-        self.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE
-    }
-
-    #[must_use]
-    pub fn slug_curve_count(&self) -> usize {
-        self.slug_curves.len() / SLUG_FLOATS_PER_CURVE
-    }
-
-    #[must_use]
-    pub fn slug_band_u32_count(&self) -> usize {
-        self.slug_bands.len()
-    }
-
-    #[must_use]
-    pub fn image_quad_count(&self) -> usize {
-        self.image_quad_floats.len() / IMAGE_FLOATS_PER_QUAD
-    }
-}
 
 /// Persistent Slug quadratic Bézier curve & band buffers owned by [`FrameScratch`].
 /// Target buffer storage receiving packed Slug curves and acceleration bands.
@@ -324,12 +79,12 @@ impl SlugStorage for FrameScratch {
 pub struct FrameScratch {
     pub(crate) bufs: FrameBuffers,
     pub(crate) slug: SlugBuffers,
+    pub(crate) retained: RetainedSceneState,
     last_image_assets_hash: u64,
     image_assets_epoch: u64,
-    text_memo_backing: HashMap<String, String>,
-    spatial_index: SpatialIndex,
+    text_memo_backing: HashMap<String, std::sync::Arc<str>>,
+    pub(crate) spatial_index: SpatialIndex,
     visible_ranks_scratch: Vec<u32>,
-    live_override_scratch: Vec<NodeId>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -376,6 +131,7 @@ pub struct FrameInput<'a, T: TextCrdt> {
     pub fonts: &'a FontRegistry,
     pub slug_cache: &'a mut SlugGlyphCache,
     pub media_statuses: &'a HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) favicons: &'a FaviconRegistry,
     pub paused_widgets: &'a BTreeSet<NodeId>,
     pub selection: &'a BTreeSet<NodeId>,
     pub hovered_node: Option<&'a NodeId>,
@@ -406,29 +162,52 @@ impl FrameScratch {
         self.bufs.needed_fallback_scripts &= !mask;
     }
 
-    fn prepare_spatial_candidates(
+    fn build_static_prefix<T: TextCrdt>(
         &mut self,
-        doc: &BoardDoc,
-        peers: &PeerTracker,
-        view_world: Rect,
+        input: &mut FrameInput<'_, T>,
+        scene: &EffectiveScene<'_>,
+        memo_text: &PerFrameTextMemo<'_, T>,
+        ctx: (
+            crate::pack_viewport::retained::StaticSceneKey,
+            Rect,
+            Vec2,
+            f64,
+        ),
     ) {
-        self.spatial_index.sync(doc);
-        self.bufs.ink_cache.sync_doc(doc);
-        self.bufs.image_dedup.sync_doc(doc);
-        self.live_override_scratch.clear();
-        peers.for_each_active_pose_id(|id| self.live_override_scratch.push(id.clone()));
-        self.spatial_index.query_visible_ranks(
-            view_world,
-            &self.live_override_scratch,
-            &mut self.visible_ranks_scratch,
+        let (next_key, view_world, viewport, zoom) = ctx;
+        self.clear_per_frame_buffers();
+        self.retained
+            .begin_rebuild(next_key, view_world, input.camera.origin);
+        let padded = self.retained.padded_world();
+        self.spatial_index
+            .query_visible_ranks(padded, &[], &mut self.visible_ranks_scratch);
+        let (static_visible, offscreen_media) = collect_static_nodes(
+            &self.spatial_index,
+            &self.visible_ranks_scratch,
+            self.retained.excluded_ids(),
+            scene,
+            (memo_text, input.doc, padded, zoom),
         );
+        let pack_cam = Camera {
+            origin: self.retained.scene_anchor(),
+            zoom,
+        };
+        let env = pack_env_from_input(input, scene, memo_text, (pack_cam, viewport));
+        let static_iso = pack_static_viewport_frame(
+            &static_visible,
+            &env,
+            &mut self.slug,
+            input.slug_cache,
+            &mut self.bufs,
+        );
+        pack_prefetch_media(&offscreen_media, pack_cam, input.dpr, &mut self.bufs);
+        self.retained
+            .finish_rebuild(&mut self.bufs, static_iso, &static_visible);
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU uniforms f32")]
     pub fn build<T: TextCrdt>(&mut self, input: &mut FrameInput<'_, T>) -> GpuFrame<'_> {
-        self.clear_per_frame_buffers();
         let viewport = sanitize_viewport(input.viewport);
-
         let zoom = Camera::clamped_zoom(input.camera.zoom);
         let view_world = Rect::new(
             input.camera.origin.x,
@@ -436,10 +215,13 @@ impl FrameScratch {
             (viewport.x / zoom).max(0.0),
             (viewport.y / zoom).max(0.0),
         );
-        let editing_id = match input.tool {
-            ToolState::EditingText { node_id, .. } => Some(node_id),
-            _ => None,
-        };
+        self.spatial_index.sync(input.doc);
+        self.bufs.ink_cache.sync_doc(input.doc);
+        self.bufs.image_dedup.sync_doc(input.doc);
+        let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);
+        let reuse_static = self
+            .retained
+            .can_reuse(&next_key, view_world, input.camera.origin);
         let memo_text = PerFrameTextMemo::with_backing(
             input.text,
             core::mem::take(&mut self.text_memo_backing),
@@ -450,53 +232,56 @@ impl FrameScratch {
             }
             None => EffectiveScene::live(input.doc, input.tool, input.peers),
         };
-        self.prepare_spatial_candidates(input.doc, input.peers, view_world);
-        let (visible, offscreen_media) = collect_frame_nodes(
-            &self.spatial_index,
-            &self.visible_ranks_scratch,
-            &scene,
-            (&memo_text, input.doc, view_world, zoom),
-        );
 
-        let env = PackEnv {
-            scene: &scene,
-            text: &memo_text,
-            tool: input.tool,
-            peers: input.peers,
-            camera: input.camera,
-            viewport,
-            dpr: input.dpr,
-            active_color: input.active_color,
-            is_dark: input.is_dark,
-            fonts: input.fonts,
-            media_statuses: input.media_statuses,
-            paused_widgets: input.paused_widgets,
-            selection: input.selection,
-            hovered_node: input.hovered_node,
-            hover_screen: input.hover_screen,
-            tool_mode: input.tool_mode,
-            input_modality: input.input_modality,
-            editing_id,
-            inline_edit: input.inline_edit,
-            html_in_canvas_enabled: input.html_in_canvas_enabled,
+        if reuse_static {
+            let prefix = self.retained.prefix();
+            self.bufs.rollback_to_static(&prefix);
+        } else {
+            self.build_static_prefix(
+                input,
+                &scene,
+                &memo_text,
+                (next_key, view_world, viewport, zoom),
+            );
+        }
+
+        let pack_cam = Camera {
+            origin: self.retained.scene_anchor(),
+            zoom,
         };
-        crate::pack_viewport::pack_viewport_frame(
-            &visible,
+        let env = pack_env_from_input(input, &scene, &memo_text, (pack_cam, viewport));
+        let excluded_visible = collect_dynamic_excluded_nodes(
+            self.retained.excluded_ordered(),
+            &scene,
+            &memo_text,
+            (view_world, zoom),
+        );
+        let widget_visible = self.retained.collect_dynamic_widget_nodes(input.doc);
+        let prefix = self.retained.prefix();
+        pack_dynamic_viewport_frame(
+            &excluded_visible,
+            &widget_visible,
             &env,
-            &mut self.slug,
-            input.slug_cache,
-            &mut self.bufs,
+            (&mut self.slug, input.slug_cache, &mut self.bufs),
+            prefix.isolated_passes,
         );
-        pack_prefetch_media(&offscreen_media, input.camera, input.dpr, &mut self.bufs);
         self.text_memo_backing = memo_text.into_backing();
-        finalize_image_assets_epoch(
-            &self.bufs.image_assets,
-            &mut self.last_image_assets_hash,
-            &mut self.image_assets_epoch,
-        );
+        if !reuse_static || self.bufs.image_assets.len() != prefix.image_assets {
+            finalize_image_assets_epoch(
+                &self.bufs.image_assets,
+                &mut self.last_image_assets_hash,
+                &mut self.image_assets_epoch,
+            );
+        }
 
         GpuFrame {
             zoom: zoom as f32,
+            anchor_offset_rel: self.retained.anchor_offset_rel(input.camera.origin),
+            static_epoch: self.retained.static_epoch(),
+            static_rect_floats: prefix.rect_floats,
+            static_ink_floats: prefix.ink_floats,
+            static_glyph_floats: prefix.glyph_floats,
+            static_image_quad_floats: prefix.image_quad_floats,
             rect_floats: &self.bufs.rect_floats,
             ink_floats: &self.bufs.ink_floats,
             draw_ops: &self.bufs.draw_ops,
@@ -512,373 +297,41 @@ impl FrameScratch {
     }
 }
 
-fn collect_frame_nodes<'a, T: TextCrdt>(
-    spatial: &SpatialIndex,
-    candidate_ranks: &[u32],
-    scene: &EffectiveScene<'_>,
-    ctx: (&PerFrameTextMemo<'_, T>, &'a BoardDoc, Rect, f64),
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (memo_text, doc, view_world, zoom) = ctx;
-    let mut visible: Vec<VisibleNode<'a>> = Vec::with_capacity(candidate_ranks.len());
-    for &rank in candidate_ranks {
-        let Some(id) = spatial.node_id_at(rank) else {
-            continue;
-        };
-        let Some(node) = doc.nodes.get(id) else {
-            continue;
-        };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, (view_world, zoom)) {
-            visible.push(vis);
-        }
-    }
-    let media_ranks = spatial.media_ranks();
-    let mut offscreen_media: Vec<&'a Node> =
-        Vec::with_capacity(media_ranks.len().min(MAX_PREFETCH_OFFSCREEN_MEDIA));
-    for &rank in media_ranks {
-        if offscreen_media.len() >= MAX_PREFETCH_OFFSCREEN_MEDIA {
-            break;
-        }
-        let Some(id) = spatial.node_id_at(rank) else {
-            continue;
-        };
-        let Some(node) = doc.nodes.get(id) else {
-            continue;
-        };
-        if let NodeKind::Media { source, .. } = &node.kind
-            && source.is_valid()
-            && node.has_valid_geometry()
-            && !scene
-                .node_visible_bounds(memo_text, node)
-                .intersects(view_world)
-        {
-            offscreen_media.push(node);
-        }
-    }
-    (visible, offscreen_media)
-}
-
-fn evaluate_visible_node<'a, T: TextCrdt>(
-    node: &'a Node,
-    scene: &EffectiveScene<'_>,
-    memo_text: &PerFrameTextMemo<'_, T>,
-    view: (Rect, f64),
-) -> Option<VisibleNode<'a>> {
-    let rot = scene.node_rotation(node);
-    match &node.kind {
-        NodeKind::Section { .. } => (scene.node_bounds_raw(node).intersects(view.0)
-            || scene.section_header_rect(node).intersects(view.0))
-        .then_some(VisibleNode {
-            node,
-            card_layout: None,
-        }),
-        NodeKind::Card {
-            text_key, style, ..
-        } => {
-            let raw = scene.node_bounds_raw(node);
-            if style.sizing == TextSizing::Fixed {
-                if !rotated_rect_aabb(raw, rot).intersects(view.0) {
-                    return None;
-                }
-            } else if rot.abs() < 1e-6
-                && (raw.x > view.0.x + view.0.width || raw.y > view.0.y + view.0.height)
-            {
-                return None;
-            }
-            let body = memo_text.get_text(text_key);
-            let laid = layout_card_cached(&body, raw.width, style, scene.layout);
-            let eff = if style.sizing == TextSizing::Fixed {
-                raw
-            } else {
-                let (w, h) = effective_card_size(raw, *style, &laid);
-                Rect::new(raw.x, raw.y, w, h)
-            };
-            (style.sizing == TextSizing::Fixed || rotated_rect_aabb(eff, rot).intersects(view.0))
-                .then_some(VisibleNode {
-                    node,
-                    card_layout: Some((laid, eff)),
-                })
-        }
-        _ => (scene
-            .node_visible_bounds(memo_text, node)
-            .intersects(view.0)
-            || widget_header_intersects(node, scene, view))
-        .then_some(VisibleNode {
-            node,
-            card_layout: None,
-        }),
-    }
-}
-
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    clippy::too_many_arguments,
-    reason = "ephemeral ink packing into f32 GPU buffers"
-)]
-pub(crate) fn pack_ephemeral_stroke(
-    stroke: &InkStroke,
-    revealed_f: f64,
-    camera: Camera,
-    viewport: Vec2,
-    bufs: &mut FrameBuffers,
-    isolated_passes: &mut usize,
-) {
-    if stroke.points.is_empty() {
-        return;
-    }
-    let full = (revealed_f.floor() as usize).clamp(1, stroke.points.len());
-    let frac = (revealed_f - full as f64).clamp(0.0, 1.0) as f32;
-    let mut pts = core::mem::take(&mut bufs.remote_ink_scratch);
-    pts.clear();
-    let slice = if let (Some(prefix), Some(next)) =
-        (stroke.points.get(..full), stroke.points.get(full))
-        && frac > 1e-4
-    {
-        let prev_p = prefix.last().map_or(next.pressure, |p| p.pressure);
-        pts.extend_from_slice(prefix);
-        pts.push(canvas_schema::InkPointDelta {
-            dx: next.dx * frac,
-            dy: next.dy * frac,
-            pressure: prev_p + (next.pressure - prev_p) * frac,
-            ..*next
-        });
-        pts.as_slice()
-    } else {
-        stroke.points.get(..full).unwrap_or(&[])
-    };
-    pack_wet_slice(
-        stroke.origin,
-        stroke.color,
-        stroke.base_width,
-        slice,
-        (camera, viewport),
-        bufs,
-        isolated_passes,
-    );
-    pts.clear();
-    bufs.remote_ink_scratch = pts;
-}
-
-#[expect(clippy::too_many_arguments, reason = "wet ink GPU packing helper")]
-pub(crate) fn pack_wet_slice(
-    origin: Vec2,
-    oklch: Oklch,
-    base_width: f32,
-    points: &[canvas_schema::InkPointDelta],
+fn pack_env_from_input<'a, T: TextCrdt>(
+    input: &FrameInput<'a, T>,
+    scene: &'a EffectiveScene<'a>,
+    memo_text: &'a PerFrameTextMemo<'a, T>,
     view: (Camera, Vec2),
-    bufs: &mut FrameBuffers,
-    isolated_passes: &mut usize,
-) {
-    let (camera, viewport) = view;
-    let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
-    let opacity = color.a;
-    if opacity < 0.999 {
-        color.a = 1.0;
-    }
-    pack_ink_segments(
-        InkSlice {
-            origin,
-            color,
-            base_width,
-            points,
-            transform: None,
-        },
-        camera,
-        &mut bufs.ink_floats,
-    );
-    let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-    let max_vp = f64::from(f32::MAX);
-    let bounds = ScreenRect {
-        min_x: 0.0,
-        min_y: 0.0,
-        max_x: clamp_axis(viewport.x, max_vp),
-        max_y: clamp_axis(viewport.y, max_vp),
+) -> PackEnv<'a, PerFrameTextMemo<'a, T>> {
+    let (pack_cam, viewport) = view;
+    let editing_id = match input.tool {
+        ToolState::EditingText { node_id, .. } => Some(node_id),
+        _ => None,
     };
-    push_ink_op(
-        &mut bufs.draw_ops,
-        (start_seg, seg_count),
-        opacity,
-        bounds,
-        isolated_passes,
-    );
-}
-
-pub(crate) fn pack_remote_draft<T: TextCrdt>(
-    peer_hue: f32,
-    draft: &ResolvedDraft<'_>,
-    env: &PackEnv<'_, T>,
-    bufs: &mut FrameBuffers,
-    isolated_passes: &mut usize,
-) {
-    match draft {
-        ResolvedDraft::WetInk { stroke, revealed } => {
-            pack_ephemeral_stroke(
-                stroke,
-                *revealed,
-                env.camera,
-                env.viewport,
-                bufs,
-                isolated_passes,
-            );
-        }
-        ResolvedDraft::RectPreview { bounds, rect_kind } => {
-            if bounds.width < 1.0 && bounds.height < 1.0 {
-                return;
-            }
-            let radius = match rect_kind {
-                DraftRectKind::Section => 14.0,
-                DraftRectKind::Card => 12.0,
-                DraftRectKind::Text => 6.0,
-            };
-            let fill = Oklch::new(0.62, 0.16, peer_hue, 0.14);
-            push_rect_op(
-                &mut bufs.draw_ops,
-                &mut bufs.rect_floats,
-                *bounds,
-                0.0,
-                fill,
-                radius,
-                1.5,
-                env.camera,
-            );
-        }
-        ResolvedDraft::ConnectorPreview { start, end } => {
-            let route = route_endpoints_in_scene(
-                env.scene,
-                env.text,
-                (start, end),
-                (Vec2::ZERO, Vec2::ZERO),
-            );
-            let preview_color = Oklch::new(0.62, 0.18, peer_hue, 0.8);
-            pack_connector_route(
-                &route,
-                (preview_color, 2.5, ConnectorCap::None, ConnectorCap::Arrow),
-                (env.camera, env.viewport),
-                bufs,
-                isolated_passes,
-            );
-        }
+    PackEnv {
+        scene,
+        text: memo_text,
+        tool: input.tool,
+        peers: input.peers,
+        camera: pack_cam,
+        view_camera: input.camera,
+        viewport,
+        dpr: input.dpr,
+        active_color: input.active_color,
+        is_dark: input.is_dark,
+        fonts: input.fonts,
+        media_statuses: input.media_statuses,
+        favicons: input.favicons,
+        paused_widgets: input.paused_widgets,
+        selection: input.selection,
+        hovered_node: input.hovered_node,
+        hover_screen: input.hover_screen,
+        tool_mode: input.tool_mode,
+        input_modality: input.input_modality,
+        editing_id,
+        inline_edit: input.inline_edit,
+        html_in_canvas_enabled: input.html_in_canvas_enabled,
     }
-}
-
-pub(crate) fn pack_creating_connector<T: TextCrdt>(
-    cc: &CreatingConnectorState,
-    env: &PackEnv<'_, T>,
-    color: Oklch,
-    bufs: &mut FrameBuffers,
-    isolated_passes: &mut usize,
-) {
-    let free = canvas_schema::ConnectorEndpoint::Free {
-        pos: cc.current_world,
-    };
-    let end_ep = cc.hover_target.as_ref().map_or(&free, |(ep, _)| ep);
-    let fb = (cc.current_world, cc.current_world);
-    let route = route_endpoints_in_scene(env.scene, env.text, (&cc.start, end_ep), fb);
-    let preview_color = Oklch::new(color.l, color.c, color.h, 0.85);
-    pack_connector_route(
-        &route,
-        (preview_color, 2.5, ConnectorCap::None, ConnectorCap::Arrow),
-        (env.camera, env.viewport),
-        bufs,
-        isolated_passes,
-    );
-}
-
-pub(crate) fn pack_connector_route(
-    route: &ConnectorRoute,
-    style: (Oklch, f32, ConnectorCap, ConnectorCap),
-    view: (Camera, Vec2),
-    bufs: &mut FrameBuffers,
-    isolated_passes: &mut usize,
-) {
-    let (camera, viewport) = view;
-    let (oklch, width, start_cap, end_cap) = style;
-    let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
-    let opacity = color.a;
-    if opacity < 0.999 {
-        color.a = 1.0;
-    }
-    let radius = (width * 0.5).max(0.75);
-    let has_caps = start_cap != ConnectorCap::None || end_cap != ConnectorCap::None;
-    let trimmed;
-    let shaft: &[Vec2] = if has_caps {
-        trimmed = trim_route_for_caps(route, start_cap, end_cap, width);
-        &trimmed
-    } else {
-        &route.points
-    };
-    for win in shaft.windows(2) {
-        if let [a, b] = *win {
-            emit_capsule((a, b), color, radius, camera, &mut bufs.ink_floats);
-        }
-    }
-    if has_caps {
-        for seg in connector_cap_segments(route, start_cap, end_cap, width) {
-            emit_capsule(seg, color, radius, camera, &mut bufs.ink_floats);
-        }
-    }
-    let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-    let world_bounds = crate::connector::polyline_bounds(&route.points, f64::from(width) * 3.0);
-    let pad = f64::from(width) * Camera::clamped_zoom(camera.zoom) + 8.0;
-    let bounds = project_screen_bounds(world_bounds, camera, viewport, pad);
-    push_ink_op(
-        &mut bufs.draw_ops,
-        (start_seg, seg_count),
-        opacity,
-        bounds,
-        isolated_passes,
-    );
-}
-
-pub(crate) fn pack_ink_node(
-    node: &Node,
-    stroke: &InkStroke,
-    scene: &EffectiveScene<'_>,
-    view: (Camera, Vec2),
-    bufs: (&mut FrameBuffers, &mut usize),
-) {
-    let (camera, viewport) = view;
-    let (bufs, isolated_passes) = bufs;
-    let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(stroke.color);
-    let opacity = if scene.is_dimmed(&node.id) {
-        color.a * DIMMED_ERASE_OPACITY
-    } else {
-        color.a
-    };
-    if opacity < 0.999 {
-        color.a = 1.0;
-    }
-    if let Some(transform) = scene.ink_transform(&node.id) {
-        pack_ink_segments(
-            InkSlice {
-                origin: stroke.origin,
-                color,
-                base_width: stroke.base_width,
-                points: &stroke.points,
-                transform: Some(transform),
-            },
-            camera,
-            &mut bufs.ink_floats,
-        );
-    } else {
-        let lod = InkLodTier::from_zoom(camera.zoom);
-        let segs = bufs.ink_cache.get_or_tessellate(&node.id, stroke, lod);
-        emit_cached_ink_segments(segs, color, camera, &mut bufs.ink_floats);
-    }
-    let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
-    let pad = f64::from(stroke.base_width) * Camera::clamped_zoom(camera.zoom) + 6.0;
-    let bounds = project_screen_bounds(scene.node_bounds_raw(node), camera, viewport, pad);
-    push_ink_op(
-        &mut bufs.draw_ops,
-        (start_seg, seg_count),
-        opacity,
-        bounds,
-        isolated_passes,
-    );
 }
 
 impl FrameScratch {
@@ -938,6 +391,36 @@ impl FrameScratch {
     pub const fn image_assets_epoch(&self) -> u64 {
         self.image_assets_epoch
     }
+
+    #[must_use]
+    pub fn anchor_offset_rel(&self, camera_origin: Vec2) -> [f32; 2] {
+        self.retained.anchor_offset_rel(camera_origin)
+    }
+
+    #[must_use]
+    pub const fn static_epoch(&self) -> u64 {
+        self.retained.static_epoch()
+    }
+
+    #[must_use]
+    pub const fn static_rect_floats(&self) -> usize {
+        self.retained.prefix().rect_floats
+    }
+
+    #[must_use]
+    pub const fn static_ink_floats(&self) -> usize {
+        self.retained.prefix().ink_floats
+    }
+
+    #[must_use]
+    pub const fn static_glyph_floats(&self) -> usize {
+        self.retained.prefix().glyph_floats
+    }
+
+    #[must_use]
+    pub const fn static_image_quad_floats(&self) -> usize {
+        self.retained.prefix().image_quad_floats
+    }
 }
 
 pub(crate) fn surface_oklch(is_dark: bool) -> Oklch {
@@ -992,28 +475,32 @@ fn sanitize_viewport(viewport: Vec2) -> Vec2 {
     Vec2::new(clamp(viewport.x), clamp(viewport.y))
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "clamped to f32::MAX")]
-fn clamp_axis(value: f64, max_bound: f64) -> f32 {
-    if value.is_nan() || !max_bound.is_finite() {
-        return 0.0;
+#[expect(clippy::cast_possible_truncation, reason = "bounded anchor rel f32")]
+fn finite_f32(value: f64) -> f32 {
+    if value.is_finite() {
+        value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32
+    } else {
+        0.0
     }
-    value.clamp(0.0, max_bound.clamp(0.0, f64::from(f32::MAX))) as f32
 }
 
-pub(crate) fn project_screen_bounds(
-    world: Rect,
-    camera: Camera,
-    viewport: Vec2,
-    pad: f64,
-) -> ScreenRect {
-    let tl = camera.world_to_screen(Vec2::new(world.x, world.y));
-    let br = camera.world_to_screen(Vec2::new(world.x + world.width, world.y + world.height));
-    let safe_vp = sanitize_viewport(viewport);
+/// Pack world bounds padded by `pad_world` into anchor-relative `f32` coordinates so translucent
+/// `draw_ops[4..8]` remain invariant across pans while the static scene is retained.
+pub(crate) fn pack_anchor_bounds(world: Rect, pack_camera: Camera, pad_world: f64) -> ScreenRect {
+    let pad = if pad_world.is_finite() {
+        pad_world.max(0.0)
+    } else {
+        0.0
+    };
+    let min_x = finite_f32(world.x - pad - pack_camera.origin.x);
+    let min_y = finite_f32(world.y - pad - pack_camera.origin.y);
+    let max_x = finite_f32(world.x + world.width.max(0.0) + pad - pack_camera.origin.x).max(min_x);
+    let max_y = finite_f32(world.y + world.height.max(0.0) + pad - pack_camera.origin.y).max(min_y);
     ScreenRect {
-        min_x: clamp_axis(tl.x - pad, safe_vp.x),
-        min_y: clamp_axis(tl.y - pad, safe_vp.y),
-        max_x: clamp_axis(br.x + pad, safe_vp.x),
-        max_y: clamp_axis(br.y + pad, safe_vp.y),
+        min_x,
+        min_y,
+        max_x,
+        max_y,
     }
 }
 
@@ -1199,6 +686,7 @@ mod tests {
         let fonts = FontRegistry::default();
         let mut slug_cache = SlugGlyphCache::new();
         let media_statuses = HashMap::new();
+        let favicons = FaviconRegistry::default();
         let selection = BTreeSet::new();
         let paused_widgets = BTreeSet::new();
         let inline_edit = InlineEditState::default();
@@ -1216,6 +704,7 @@ mod tests {
             fonts: &fonts,
             slug_cache: &mut slug_cache,
             media_statuses: &media_statuses,
+            favicons: &favicons,
             paused_widgets: &paused_widgets,
             selection: &selection,
             hovered_node: None,
@@ -1252,18 +741,19 @@ mod tests {
     }
 
     #[test]
-    fn project_screen_bounds_handles_negative_and_nan_viewport() {
+    fn pack_anchor_bounds_handles_non_finite_and_preserves_order() {
         let world = Rect::new(10.0, 20.0, 100.0, 80.0);
-        let cam = Camera::default();
-        let neg = project_screen_bounds(world, cam, Vec2::new(-10.0, -5.0), 4.0);
+        let cam = Camera {
+            origin: Vec2::new(5.0, 10.0),
+            zoom: 1.0,
+        };
+        let b = pack_anchor_bounds(world, cam, 4.0);
         assert_eq!(
-            (neg.min_x, neg.min_y, neg.max_x, neg.max_y),
-            (0.0, 0.0, 0.0, 0.0)
+            (b.min_x, b.min_y, b.max_x, b.max_y),
+            (1.0, 6.0, 109.0, 94.0)
         );
-        let nan = project_screen_bounds(world, cam, Vec2::new(f64::NAN, 600.0), 4.0);
+        let nan = pack_anchor_bounds(Rect::new(f64::NAN, 20.0, 100.0, 80.0), cam, f64::NAN);
         assert!(nan.min_x.is_finite() && nan.min_y.is_finite());
-        assert!(nan.min_x.abs() < 1e-6);
-        assert!(nan.max_x.abs() < 1e-6);
-        assert!(nan.max_y > 0.0);
+        assert!(nan.max_x >= nan.min_x && nan.max_y >= nan.min_y);
     }
 }

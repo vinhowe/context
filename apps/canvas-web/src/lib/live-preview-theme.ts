@@ -1,6 +1,6 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { getStyleSchema, getVoiceSpec } from "./selection-style.ts";
+import { getStyleSchema, getVoiceSpec, resolveCardPadPx } from "./selection-style.ts";
 import type { CardStyle, TextFont } from "#lib/wasm/bridge";
 
 /** Tailwind font utility class matching each curated `TextFont` voice. */
@@ -43,6 +43,21 @@ function headingStyle(
   return { fontFamily: "inherit", fontSize: `${px}px`, fontWeight, letterSpacing, lineHeight };
 }
 
+function verticalLayoutRules(style: CardStyle, zoom: number) {
+  const rawPad = resolveCardPadPx(style);
+  const vAlign = style.chrome === "loose" ? "top" : (style.vertical_align ?? "top");
+  const padX = rawPad.x * zoom;
+  const padY = (vAlign === "middle" ? 0 : rawPad.y) * zoom;
+  const scrollerFlex =
+    vAlign === "middle"
+      ? { display: "flex", flexDirection: "column" }
+      : vAlign === "bottom"
+        ? { display: "flex", flexDirection: "column", justifyContent: "flex-end" }
+        : {};
+  const contentMargin = vAlign === "middle" ? { marginTop: "auto", marginBottom: "auto" } : {};
+  return { padX, padY, scrollerFlex, contentMargin };
+}
+
 /** Zoom-scaled CodeMirror 6 theme matching GPU canvas card typography & pure achromatic tokens. */
 export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension {
   const schema = getStyleSchema();
@@ -52,8 +67,7 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
   const headingWeight = String(voice?.boldWeight ?? 600);
   const headingTracking = `${voice?.headingTrackingEm ?? 0}em`;
   const base = style.base_font_size || 14;
-  const padY = (style.chrome === "loose" ? 0 : 14) * zoom;
-  const padX = (style.chrome === "loose" ? 2 : 16) * zoom;
+  const { padX, padY, scrollerFlex, contentMargin } = verticalLayoutRules(style, zoom);
   const isFixed = style.sizing === "fixed";
   return EditorView.theme({
     "&": {
@@ -69,12 +83,14 @@ export function buildLivePreviewTheme(zoom: number, style: CardStyle): Extension
     "&.cm-focused": { outline: "none" },
     ".cm-scroller": {
       ...(isFixed ? { overflowX: "hidden", overflowY: "auto" } : { overflow: "visible" }),
+      ...scrollerFlex,
       fontFamily: "inherit",
       lineHeight: "inherit",
     },
     ".cm-lineWrapping": { whiteSpace: "pre-wrap", wordBreak: "normal" },
     ".cm-content": {
-      padding: `${padY}px ${padX}px`,
+      padding: `${padY}px var(--card-pad-x, ${padX}px)`,
+      ...contentMargin,
       caretColor: "var(--color-foreground)",
     },
     ".cm-line": { padding: "0" },

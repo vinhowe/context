@@ -39,6 +39,8 @@ export interface FrameQuery {
 export const DEFAULT_TOOL_PREFS: ToolPrefsSnapshot = {
   pen_presets: [2, 4, 8],
   active_pen_preset: 1,
+  highlighter_presets: [16, 24, 40],
+  active_highlighter_preset: 1,
   eraser_presets: [8, 16, 32],
   active_eraser_preset: 1,
   eraser_mode: "vector_split",
@@ -126,6 +128,31 @@ function sliceFrameBuffers(canvas: WasmCanvas, memory: WebAssembly.Memory, image
   };
 }
 
+const EMPTY_RETAINED_META = {
+  anchorOffsetRelX: 0,
+  anchorOffsetRelY: 0,
+  staticEpoch: 0n,
+  staticRectFloats: 0,
+  staticInkFloats: 0,
+  staticGlyphFloats: 0,
+  staticImageQuadFloats: 0,
+};
+
+function readRetainedFrameMeta(canvas: WasmCanvas, bridgeSeq: bigint) {
+  if (typeof canvas.staticEpoch !== "function") return EMPTY_RETAINED_META;
+  const rawStaticEpoch = canvas.staticEpoch();
+  const staticEpoch = rawStaticEpoch > 0n ? (bridgeSeq << 32n) | (rawStaticEpoch & 0xffff_ffffn) : 0n;
+  return {
+    anchorOffsetRelX: canvas.anchorOffsetRelX(),
+    anchorOffsetRelY: canvas.anchorOffsetRelY(),
+    staticEpoch,
+    staticRectFloats: canvas.staticRectFloatCount(),
+    staticInkFloats: canvas.staticInkFloatCount(),
+    staticGlyphFloats: canvas.staticGlyphFloatCount(),
+    staticImageQuadFloats: canvas.staticImageQuadFloatCount(),
+  };
+}
+
 export function buildFrameView(
   canvas: WasmCanvas,
   memory: WebAssembly.Memory,
@@ -159,6 +186,7 @@ export function buildFrameView(
     viewportH: query.viewportH,
     dpr: query.dpr,
     isDark: query.isDark,
+    ...readRetainedFrameMeta(canvas, assetCache.bridgeSeq),
     ...buffers,
     slugEpoch: (assetCache.bridgeSeq << 32n) | (canvas.slugEpoch() & 0xffff_ffffn),
     imageAssets,

@@ -17,7 +17,7 @@ pub use route::route_between;
 use crate::geometry::seg_dist_sq;
 use crate::scene::EffectiveScene;
 use canvas_math::{Rect, Vec2};
-use canvas_schema::{ConnectorCap, ConnectorEndpoint, Node, NodeKind};
+use canvas_schema::{ConnectorCap, ConnectorEndpoint, ConnectorRouting, Node, NodeKind};
 #[cfg(test)]
 use canvas_sync::BoardDoc;
 use canvas_sync::TextCrdt;
@@ -41,6 +41,25 @@ pub struct ConnectorRoute {
     pub end_dir: Vec2,
 }
 
+/// Pure deterministic direct-segment straight connector router with exact tangent directions.
+#[must_use]
+pub fn route_straight(start: ResolvedEndpoint, end: ResolvedEndpoint) -> ConnectorRoute {
+    let delta = end.pos - start.pos;
+    let dist = delta.length_sq().sqrt();
+    let dir = if dist > 1e-6 {
+        Vec2::new(delta.x / dist, delta.y / dist)
+    } else {
+        Vec2::new(1.0, 0.0)
+    };
+    ConnectorRoute {
+        points: vec![start.pos, end.pos],
+        start_pos: start.pos,
+        end_pos: end.pos,
+        start_dir: dir,
+        end_dir: dir,
+    }
+}
+
 /// Resolve & route an arbitrary pair of `ConnectorEndpoint`s through `EffectiveScene`.
 #[must_use]
 pub fn route_endpoints_in_scene(
@@ -62,15 +81,19 @@ pub fn route_connector_in_scene(
     node: &Node,
 ) -> Option<ConnectorRoute> {
     let (start, end) = scene.connector_endpoints(node)?;
+    let routing = match node.kind {
+        NodeKind::Connector { routing, .. } => routing,
+        _ => ConnectorRouting::Elbow,
+    };
     let raw = scene.node_bounds_raw(node);
     let fb_s = Vec2::new(raw.x, raw.y);
     let fb_e = Vec2::new(raw.x + raw.width, raw.y + raw.height);
-    Some(route_endpoints_in_scene(
-        scene,
-        text,
-        (&start, &end),
-        (fb_s, fb_e),
-    ))
+    let (r_start, r_end) =
+        resolve_endpoint_pair_in_scene(scene, text, (&start, &end), (fb_s, fb_e));
+    Some(match routing {
+        ConnectorRouting::Elbow => route_between(r_start, r_end),
+        ConnectorRouting::Straight => route_straight(r_start, r_end),
+    })
 }
 
 /// Deterministically route a `NodeKind::Connector` into rounded orthogonal `FigJam` elbow segments.

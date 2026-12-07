@@ -98,10 +98,10 @@ impl SimPeer {
             rotation_rad: 0.0,
             z_order: format!("a{:06}", self.local_node_seq),
             kind: if is_section {
-                NodeKind::Section {
-                    title: format!("Section {}", self.local_node_seq),
-                    fill: Oklch::new(0.92, 0.02, 250.0, 0.25),
-                }
+                NodeKind::section(
+                    format!("Section {}", self.local_node_seq),
+                    Oklch::new(0.92, 0.02, 250.0, 0.25),
+                )
             } else {
                 NodeKind::Group
             },
@@ -149,11 +149,8 @@ impl SimPeer {
                 width: 2.5,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
-                label: if rng.range(3) == 0 {
-                    Some("edge".to_owned())
-                } else {
-                    None
-                },
+                routing: canvas_schema::ConnectorRouting::Elbow,
+                label: (rng.range(3) == 0).then(|| "edge".to_owned()),
             },
             extra: BTreeMap::new(),
         }
@@ -258,10 +255,7 @@ impl SimPeer {
             bounds: Rect::new(x, y, 240.0, 180.0),
             rotation_rad: 0.0,
             z_order: format!("a{:06}", self.local_node_seq),
-            kind: NodeKind::Media {
-                source,
-                is_locked: rng.range(2) == 0,
-            },
+            kind: NodeKind::media(source, rng.range(2) == 0),
             extra: BTreeMap::new(),
         }
     }

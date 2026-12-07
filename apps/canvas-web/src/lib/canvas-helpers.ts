@@ -2,6 +2,7 @@ import type { CanvasFrameProfiler } from "#lib/canvas-perf";
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
 import { oklchToLinearRgba } from "#lib/color";
+import { openExternalLink } from "#lib/favicon-loader";
 import { createVirtualStressSync, isVirtualStressBoard } from "#lib/dev-stress-board";
 import type { ImagePassOptions } from "#lib/gpu/image-pass";
 import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
@@ -50,13 +51,19 @@ function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
   b.getSync()?.sendPresence(x, y, true);
 }
 
+function isDrawTool(mode: ToolMode): boolean {
+  return mode === "ink" || mode === "highlighter";
+}
+
 function buildPointerCallbacks(b: InputBindings) {
+  let pendingLinkDown: { x: number; y: number } | null = null;
   return {
     onPointerDown: (ev: PointerDownArgs) => {
       b.onDismissMenu();
       const mode = b.getToolMode();
-      const drawing = !ev.forcePan && !b.getSpacePanning() && mode === "ink";
-      b.setDrawingInk(drawing);
+      const idlePointer = !ev.forcePan && !b.getSpacePanning();
+      pendingLinkDown = mode === "select" && idlePointer && ev.mods === 0 ? { x: ev.x, y: ev.y } : null;
+      b.setDrawingInk(idlePointer && isDrawTool(mode));
       if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
       b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
       b.getSync()?.sendPresence(ev.x, ev.y, true, true);
@@ -67,20 +74,28 @@ function buildPointerCallbacks(b: InputBindings) {
       b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
       updateMoveSideEffects(b, packed);
       const mode = b.getToolMode();
-      if (mode !== "ink" && mode !== "eraser") {
+      if (b.getSpacePanning() || (mode !== "ink" && mode !== "eraser")) {
         if (b.onDragOverlayMoved) b.onDragOverlayMoved();
         else b.onOverlayChanged();
       }
       b.markDirty();
     },
     onPointerUp: (x: number, y: number, ts: number, p: number) => {
+      const down = pendingLinkDown;
+      pendingLinkDown = null;
       b.setDrawingInk(false);
       b.setHoverPos({ x, y });
-      b.getBridge()?.canvas.pointerUpUnified(x, y, ts, p);
+      const bridge = b.getBridge();
+      bridge?.canvas.pointerUpUnified(x, y, ts, p);
+      if (down && Math.hypot(x - down.x, y - down.y) <= 4 && bridge) {
+        const hitUrl = bridge.hitTestLinkAt(x, y);
+        if (hitUrl) openExternalLink(hitUrl);
+      }
       b.getSync()?.sendPresence(x, y, true, true);
       b.onCommitUi();
     },
     onPointerCancel: () => {
+      pendingLinkDown = null;
       b.setDrawingInk(false);
       b.getBridge()?.canvas.pointerCancel();
       b.getSync()?.sendPresence(0, 0, false, true);
@@ -119,7 +134,7 @@ export function buildInputController(el: HTMLCanvasElement, b: InputBindings): C
       if (b.onHoverChanged) b.onHoverChanged();
       else b.onOverlayChanged();
       const mode = b.getToolMode();
-      if (mode === "ink" || mode === "eraser" || bridge?.canvas.needsRedraw()) b.markDirty();
+      if (mode === "ink" || mode === "highlighter" || mode === "eraser" || bridge?.canvas.needsRedraw()) b.markDirty();
     },
     onHoverEnd: (enteredWidgetOverlay) => {
       b.setHoverPos(null);
@@ -144,16 +159,23 @@ interface ReticleContext {
   hidden: boolean;
 }
 
+function activeDrawReticleRadius(ctx: ReticleContext, bridge: CanvasBridge): number {
+  if (!isDrawTool(ctx.toolMode)) return Math.max(bridge.canvas.activeEraserRadius(), 4);
+  const hlWidth =
+    (ctx.toolPrefs.highlighter_presets ?? [16, 24, 40])[ctx.toolPrefs.active_highlighter_preset ?? 1] ?? 24;
+  const width = ctx.toolMode === "highlighter" ? hlWidth : bridge.canvas.activePenWidth();
+  return Math.max(width * 0.45 * bridge.canvas.cameraZoom(), 2);
+}
+
 function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
   if (ctx.hidden || !ctx.hoverPos || !ctx.bridge) return null;
-  if (ctx.toolMode !== "ink" && ctx.toolMode !== "eraser") return null;
+  const isDraw = isDrawTool(ctx.toolMode);
+  if (!isDraw && ctx.toolMode !== "eraser") return null;
   const col = ctx.toolPrefs.color_presets[ctx.toolPrefs.active_color_index] ?? DEFAULT_TOOL_PREFS.color_presets[0];
   const lin = col ? oklchToLinearRgba(col) : { r: 0.25, g: 0.45, b: 0.95, a: 1 };
-  const isPen = ctx.toolMode === "ink";
-  const radius = isPen
-    ? Math.max(ctx.bridge.canvas.activePenWidth() * 0.45 * ctx.bridge.canvas.cameraZoom(), 2)
-    : Math.max(ctx.bridge.canvas.activeEraserRadius(), 4);
-  return { x: ctx.hoverPos.x, y: ctx.hoverPos.y, radius, kind: isPen ? "pen" : "eraser", ...lin };
+  const radius = activeDrawReticleRadius(ctx, ctx.bridge);
+  const a = ctx.toolMode === "highlighter" ? 0.55 : lin.a;
+  return { x: ctx.hoverPos.x, y: ctx.hoverPos.y, radius, kind: isDraw ? "pen" : "eraser", ...lin, a };
 }
 
 const VALID_TOOL_MODES = new Set<ToolMode>([
@@ -162,6 +184,7 @@ const VALID_TOOL_MODES = new Set<ToolMode>([
   "text",
   "card",
   "ink",
+  "highlighter",
   "eraser",
   "lasso",
   "section",
@@ -175,7 +198,7 @@ export function parseToolMode(raw: string): ToolMode | null {
 
 /** Map active tool & Rust-projected selection hover cursor to a CSS cursor value. */
 export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, hoverCursor: string): string {
-  if (!spacePanning && (toolMode === "ink" || toolMode === "eraser")) return "none";
+  if (!spacePanning && (toolMode === "ink" || toolMode === "highlighter" || toolMode === "eraser")) return "none";
   return formatCanvasCursor(hoverCursor);
 }
 

@@ -78,10 +78,12 @@ export function loadDtoManifest(repoRoot: string): DtoManifest {
   return parsed as DtoManifest;
 }
 
-function buildSwiftNameMap(group: DtoGroupSpec): Map<string, string> {
+function buildSwiftNameMap(groups: readonly DtoGroupSpec[]): Map<string, string> {
   const map = new Map<string, string>();
-  for (const e of group.enums) map.set(e.name, e.swiftName ?? e.name);
-  for (const s of group.structs) map.set(s.name, s.swiftName ?? s.name);
+  for (const group of groups) {
+    for (const e of group.enums) map.set(e.name, e.swiftName ?? e.name);
+    for (const s of group.structs) map.set(s.name, s.swiftName ?? s.name);
+  }
   return map;
 }
 
@@ -200,8 +202,8 @@ function emitSwiftStruct(s: DtoStructSpec, names: ReadonlyMap<string, string>): 
   return lines.join("\n");
 }
 
-export function emitSwiftDtos(group: DtoGroupSpec): string {
-  const names = buildSwiftNameMap(group);
+export function emitSwiftDtos(group: DtoGroupSpec, allGroups: readonly DtoGroupSpec[] = [group]): string {
+  const names = buildSwiftNameMap(allGroups);
   const chunks: string[] = [BANNER.trimEnd()];
   if (group.swiftHeader.trim()) chunks.push(group.swiftHeader.trimEnd());
   for (const e of group.enums) {

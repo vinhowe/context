@@ -101,6 +101,8 @@ export class DynamicStorageBuffer {
   private pipeline: GpuPipelineLike;
   private readonly uniformBuf: GpuBufferLike;
   private readonly extraBindings: readonly ExtraUniformBinding[];
+  private uploadedStaticEpoch: bigint | null = null;
+  private uploadedStaticFloats = 0;
 
   constructor(
     device: GpuDeviceLike,
@@ -122,16 +124,37 @@ export class DynamicStorageBuffer {
     this.bindGroup = this.makeBindGroup();
   }
 
-  upload(data: Float32Array): void {
-    if (data.byteLength === 0) return;
-    if (data.byteLength > this.buffer.size) {
-      let next = this.buffer.size;
-      while (next < data.byteLength) next *= 2;
-      this.buffer.destroy();
-      this.buffer = this.alloc(next);
-      this.bindGroup = this.makeBindGroup();
+  private canSkipStaticPrefix(dataLen: number, staticFloats: number, staticEpoch?: bigint): boolean {
+    if (staticEpoch === undefined || staticEpoch <= 0n || this.uploadedStaticEpoch !== staticEpoch) return false;
+    return staticFloats >= 0 && staticFloats <= dataLen && this.uploadedStaticFloats === staticFloats;
+  }
+
+  private ensureCapacity(byteLength: number): boolean {
+    if (byteLength <= this.buffer.size) return false;
+    let next = this.buffer.size;
+    while (next < byteLength) next *= 2;
+    this.buffer.destroy();
+    this.buffer = this.alloc(next);
+    this.bindGroup = this.makeBindGroup();
+    return true;
+  }
+
+  upload(data: Float32Array, staticFloats = 0, staticEpoch?: bigint): void {
+    if (data.byteLength === 0) {
+      this.uploadedStaticEpoch = staticEpoch ?? null;
+      this.uploadedStaticFloats = 0;
+      return;
+    }
+    const reallocated = this.ensureCapacity(data.byteLength);
+    if (!reallocated && this.canSkipStaticPrefix(data.length, staticFloats, staticEpoch)) {
+      if (data.length > staticFloats) {
+        this.device.queue.writeBuffer(this.buffer, staticFloats * 4, data.subarray(staticFloats));
+      }
+      return;
     }
     this.device.queue.writeBuffer(this.buffer, 0, data);
+    this.uploadedStaticEpoch = staticEpoch ?? null;
+    this.uploadedStaticFloats = staticFloats;
   }
 
   destroy(): void {
@@ -188,13 +211,21 @@ function f32At(buf: Float32Array, index: number, fallback = 0): number {
 
 const FALLBACK_COMP_FLOATS = 12;
 
+function clampRange(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
 /** Pack translucent ink bounds from `drawOps` into a flat scratch buffer for offscreen compositing. */
 function packCompositeEntries(
-  ops: Float32Array,
-  viewportW: number,
-  viewportH: number,
+  frame: FrameView,
   scratch: Float32Array<ArrayBuffer>,
 ): { scratch: Float32Array<ArrayBuffer>; count: number } {
+  const ops = frame.drawOps;
+  const viewportW = frame.viewportW;
+  const viewportH = frame.viewportH;
+  const zoom = Math.max(frame.zoom, 1e-4);
+  const ax = frame.anchorOffsetRelX ?? 0;
+  const ay = frame.anchorOffsetRelY ?? 0;
   let buf = scratch;
   let count = 0;
   const invW = 1 / Math.max(1, viewportW);
@@ -210,10 +241,10 @@ function packCompositeEntries(
       next.set(buf);
       buf = next;
     }
-    const minX = f32At(ops, i + 4);
-    const minY = f32At(ops, i + 5);
-    const maxX = f32At(ops, i + 6);
-    const maxY = f32At(ops, i + 7);
+    const minX = clampRange((f32At(ops, i + 4) + ax) * zoom, 0, viewportW);
+    const minY = clampRange((f32At(ops, i + 5) + ay) * zoom, 0, viewportH);
+    const maxX = clampRange((f32At(ops, i + 6) + ax) * zoom, minX, viewportW);
+    const maxY = clampRange((f32At(ops, i + 7) + ay) * zoom, minY, viewportH);
     buf.set(
       [minX, minY, maxX, maxY, minX * invW, minY * invH, maxX * invW, maxY * invH, viewportW, viewportH, opacity, 0],
       off,
@@ -250,6 +281,12 @@ export function writeFrameUniforms(
   bufs.uniformScratch[5] = frame.dpr;
   bufs.uniformScratch[6] = frame.isDark ? 1 : 0;
   bufs.uniformScratch[7] = typeof surfaceMode === "number" ? surfaceMode : surfaceMode ? 1 : 0;
+  if (bufs.uniformScratch.length >= 12) {
+    bufs.uniformScratch[8] = frame.anchorOffsetRelX ?? 0;
+    bufs.uniformScratch[9] = frame.anchorOffsetRelY ?? 0;
+    bufs.uniformScratch[10] = 0;
+    bufs.uniformScratch[11] = 0;
+  }
   device.queue.writeBuffer(bufs.uniformBuf, 0, bufs.uniformScratch);
   if (frame.reticle) {
     bufs.reticleScratch[0] = frame.reticle.x;
@@ -326,12 +363,7 @@ export class InkCompositePass {
 
   prepare(frame: FrameView, pixelW: number, pixelH: number): void {
     const prevLen = this.compositeScratch.length;
-    const { scratch, count } = packCompositeEntries(
-      frame.drawOps,
-      frame.viewportW,
-      frame.viewportH,
-      this.compositeScratch,
-    );
+    const { scratch, count } = packCompositeEntries(frame, this.compositeScratch);
     this.compositeScratch = scratch;
     if (scratch.length > prevLen) {
       this.compositeBuf.destroy();

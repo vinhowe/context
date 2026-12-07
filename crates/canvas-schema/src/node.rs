@@ -45,169 +45,8 @@ pub struct InkPointDelta {
     pub tilt_y: f32,
 }
 
-const MAX_WIDGET_SNAPSHOT_BYTES: usize = 512 * 1024;
-
-fn hex_nibble(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
-    }
-}
-
-fn percent_decode_lossy(input: &str) -> String {
-    let mut out = Vec::with_capacity(input.len());
-    let mut bytes = input.bytes();
-    while let Some(b) = bytes.next() {
-        if b == b'%' {
-            let mut look = bytes.clone();
-            if let (Some(h1), Some(h2)) = (look.next(), look.next())
-                && let (Some(d1), Some(d2)) = (hex_nibble(h1), hex_nibble(h2))
-            {
-                out.push((d1 << 4) | d2);
-                bytes = look;
-                continue;
-            }
-        }
-        out.push(b);
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-#[derive(Clone, Copy)]
-enum EventAttrState {
-    Boundary,
-    Word,
-    SawO,
-    InName(usize),
-    AfterSpace,
-}
-
-fn step_event_attr_state(state: EventAttrState, b: u8) -> Option<EventAttrState> {
-    let is_boundary = !b.is_ascii_alphanumeric() && b != b'_' && b != b'-';
-    match state {
-        EventAttrState::Boundary if b == b'o' => Some(EventAttrState::SawO),
-        EventAttrState::SawO if b == b'n' => Some(EventAttrState::InName(0)),
-        EventAttrState::InName(n) if b.is_ascii_lowercase() => Some(EventAttrState::InName(n + 1)),
-        EventAttrState::InName(n) if n > 0 && b == b'=' => None,
-        EventAttrState::InName(n) if n > 0 && b.is_ascii_whitespace() => {
-            Some(EventAttrState::AfterSpace)
-        }
-        EventAttrState::AfterSpace if b == b'=' => None,
-        EventAttrState::AfterSpace if b.is_ascii_whitespace() => Some(EventAttrState::AfterSpace),
-        _ if is_boundary => Some(EventAttrState::Boundary),
-        _ => Some(EventAttrState::Word),
-    }
-}
-
-fn has_event_handler_attr(lower: &str) -> bool {
-    let mut state = EventAttrState::Boundary;
-    for b in lower.bytes() {
-        let Some(next) = step_event_attr_state(state, b) else {
-            return true;
-        };
-        state = next;
-    }
-    false
-}
-
-fn has_xml_ns_prefix_tag(lower: &str) -> bool {
-    let bytes = lower.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes.get(i).copied() == Some(b'<') {
-            let mut j = i + 1;
-            if bytes.get(j).copied() == Some(b'/') {
-                j += 1;
-            }
-            let start = j;
-            while let Some(b) = bytes.get(j).copied()
-                && (b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-            {
-                j += 1;
-            }
-            if j > start && bytes.get(j).copied() == Some(b':') {
-                return true;
-            }
-        }
-        i += 1;
-    }
-    false
-}
-
-fn is_safe_svg_fragment(lower: &str) -> bool {
-    !lower.contains("<script")
-        && !lower.contains("<foreignobject")
-        && !lower.contains("<iframe")
-        && !lower.contains("<object")
-        && !lower.contains("<embed")
-        && !lower.contains("<use")
-        && !lower.contains("<set")
-        && !lower.contains("<animate")
-        && !lower.contains("xmlns:")
-        && !has_xml_ns_prefix_tag(lower)
-        && !lower.contains("&#")
-        && !lower.contains("javascript:")
-        && !lower.contains("vbscript:")
-        && !lower.contains("data:text/html")
-        && !lower.contains("text/html")
-        && !has_event_handler_attr(lower)
-}
-
-fn is_safe_inline_svg_header(header_lower: &str) -> bool {
-    let mut parts = header_lower
-        .split(';')
-        .map(|part| part.trim_matches(|c: char| c.is_ascii_whitespace()));
-    parts.next() == Some("data:image/svg+xml")
-        && parts.all(|param| !param.contains("base64") && matches!(param, "charset=utf-8" | "utf8"))
-}
-
-/// Validate that a widget snapshot data URL is a safe, bounded PNG/JPEG/WEBP or non-script inline SVG payload.
-#[must_use]
-pub fn is_safe_widget_snapshot_url(url: &str) -> bool {
-    if url.is_empty() || url.len() > MAX_WIDGET_SNAPSHOT_BYTES {
-        return false;
-    }
-    let Some((header, payload)) = url.split_once(',') else {
-        return false;
-    };
-    if payload.is_empty() {
-        return false;
-    }
-    let header_lower = header.to_ascii_lowercase();
-    let is_safe_raster = matches!(
-        header_lower.as_str(),
-        "data:image/png;base64"
-            | "data:image/jpeg;base64"
-            | "data:image/webp;base64"
-            | "data:image/avif;base64"
-    );
-    if is_safe_raster {
-        return payload
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
-    }
-    if !is_safe_inline_svg_header(&header_lower) {
-        return false;
-    }
-    if !is_safe_svg_fragment(&payload.to_ascii_lowercase()) {
-        return false;
-    }
-    let mut cur = payload.to_owned();
-    for _ in 0..3 {
-        let next = percent_decode_lossy(&cur);
-        if next == cur {
-            break;
-        }
-        if !is_safe_svg_fragment(&next.to_ascii_lowercase()) {
-            return false;
-        }
-        cur = next;
-    }
-    true
-}
-
+#[cfg(kani)]
+pub(crate) use crate::snapshot_url::{has_event_handler_attr, has_xml_ns_prefix_tag};
 /// Vector ink stroke stored with origin + timing deltas (plus optional OCR metadata).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InkStroke {
@@ -264,6 +103,28 @@ pub fn is_valid_media_mime(mime: &str) -> bool {
     valid_token(kind) && valid_token(subtype)
 }
 
+/// Decorative frame treatment for `NodeKind::Media` nodes (especially imported photos/screenshots).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaFrame {
+    #[default]
+    None,
+    Subtle,
+    Photo,
+}
+
+/// Validate that a normalized `0..1` UV crop rect is finite, positive, and inside `[0, 1]`.
+#[must_use]
+pub fn is_valid_media_crop(crop: Rect) -> bool {
+    crop.is_valid()
+        && crop.x >= -1e-4
+        && crop.y >= -1e-4
+        && crop.width >= 0.01
+        && crop.height >= 0.01
+        && crop.x + crop.width <= 1.0001
+        && crop.y + crop.height <= 1.0001
+}
+
 /// Extensible media source (images now; PDF pages later with zero schema churn).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -283,7 +144,7 @@ impl MediaSource {
     }
 }
 
-use crate::connector::{ConnectorCap, ConnectorEndpoint};
+use crate::connector::{ConnectorCap, ConnectorEndpoint, ConnectorRouting};
 use crate::text_style::CardStyle;
 
 const fn default_connector_end_cap() -> ConnectorCap {
@@ -307,12 +168,15 @@ pub enum NodeKind {
     },
     /// Invisible structural grouping (`⌘G` / `⇧⌘G`). Bounds project dynamically from descendants.
     Group,
-    /// Visible titled `FigJam` region (`⇧S`) with drag-in/drag-out child reparenting.
+    /// Visible titled `FigJam` region (`⇧S`) with arbitrary nesting, drag-in/drag-out child reparenting,
+    /// and optional masked-cover hiding (`is_hidden`) that conceals contents without shifting layout.
     Section {
         title: String,
         fill: Oklch,
+        #[serde(default)]
+        is_hidden: bool,
     },
-    /// `FigJam` elbow connector (`A`) routed deterministically at render, hit-test, and semantic-tree time.
+    /// `FigJam` connector (`A`) routed deterministically (elbow or straight) at render, hit-test, and semantic-tree time.
     Connector {
         start: ConnectorEndpoint,
         end: ConnectorEndpoint,
@@ -323,12 +187,19 @@ pub enum NodeKind {
         start_cap: ConnectorCap,
         #[serde(default = "default_connector_end_cap")]
         end_cap: ConnectorCap,
+        #[serde(default)]
+        routing: ConnectorRouting,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
     Media {
         source: MediaSource,
         is_locked: bool,
+        /// Optional non-destructive normalized UV crop rect (`x, y, width, height` in `0..1`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crop: Option<Rect>,
+        #[serde(default)]
+        frame: MediaFrame,
     },
     Widget {
         bundle_id: String,
@@ -344,6 +215,47 @@ pub enum NodeKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error_message: Option<String>,
     },
+    /// `FigJam`-style rich web link preview card (title, description, provider, favicon, thumbnail).
+    LinkUnfurl {
+        url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        provider: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        favicon_blob: Option<BlobHash>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        favicon_mime: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thumbnail_blob: Option<BlobHash>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thumbnail_mime: Option<String>,
+    },
+}
+
+impl NodeKind {
+    /// Construct an uncropped, frameless `NodeKind::Media` with defaults.
+    #[must_use]
+    pub const fn media(source: MediaSource, is_locked: bool) -> Self {
+        Self::Media {
+            source,
+            is_locked,
+            crop: None,
+            frame: MediaFrame::None,
+        }
+    }
+
+    /// Construct a visible `NodeKind::Section` with defaults.
+    #[must_use]
+    pub fn section(title: impl Into<String>, fill: Oklch) -> Self {
+        Self::Section {
+            title: title.into(),
+            fill,
+            is_hidden: false,
+        }
+    }
 }
 
 /// A single scene-graph node. Unknown wire properties are preserved in `extra`.
@@ -385,6 +297,7 @@ impl Node {
                 | NodeKind::Card { .. }
                 | NodeKind::Section { .. }
                 | NodeKind::Widget { .. }
+                | NodeKind::LinkUnfurl { .. }
                 | NodeKind::Ink(_)
         )
     }
@@ -453,14 +366,42 @@ impl Node {
         }
         match &self.kind {
             NodeKind::Ink(stroke) => stroke.is_valid(),
-            NodeKind::Card { style, .. } => {
-                style.base_font_size.is_finite() && style.base_font_size > 0.0
+            NodeKind::Card { fill, style, .. } => {
+                fill.l.is_finite()
+                    && fill.c.is_finite()
+                    && fill.h.is_finite()
+                    && fill.a.is_finite()
+                    && style.base_font_size.is_finite()
+                    && style.base_font_size > 0.0
+                    && style
+                        .stroke
+                        .as_ref()
+                        .is_none_or(crate::text_style::CardStroke::is_valid)
             }
             NodeKind::Group | NodeKind::Section { .. } => true,
-            NodeKind::Media { source, .. } => {
-                self.bounds.width > 0.0 && self.bounds.height > 0.0 && source.is_valid()
+            NodeKind::Media { source, crop, .. } => {
+                self.bounds.width > 0.0
+                    && self.bounds.height > 0.0
+                    && source.is_valid()
+                    && crop.is_none_or(is_valid_media_crop)
             }
             NodeKind::Widget { .. } => self.bounds.width > 0.0 && self.bounds.height > 0.0,
+            NodeKind::LinkUnfurl {
+                url,
+                favicon_blob,
+                favicon_mime,
+                thumbnail_blob,
+                thumbnail_mime,
+                ..
+            } => {
+                self.bounds.width > 0.0
+                    && self.bounds.height > 0.0
+                    && crate::snapshot_url::is_valid_http_link_url(url)
+                    && favicon_blob.as_ref().is_none_or(BlobHash::is_valid)
+                    && favicon_mime.as_deref().is_none_or(is_valid_media_mime)
+                    && thumbnail_blob.as_ref().is_none_or(BlobHash::is_valid)
+                    && thumbnail_mime.as_deref().is_none_or(is_valid_media_mime)
+            }
             NodeKind::Connector {
                 start, end, width, ..
             } => start.is_finite() && end.is_finite() && width.is_finite() && *width > 0.0,

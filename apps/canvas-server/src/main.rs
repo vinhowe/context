@@ -5,6 +5,8 @@
 mod api;
 mod blobs;
 mod hub;
+mod links;
+mod links_html;
 mod mcp;
 mod mcp_collab;
 mod mcp_guest;
@@ -29,7 +31,7 @@ use share::{MIN_SECRET_LEN, ShareConfig};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use store::{BoardListFilter, BoardStore};
+use store::BoardStore;
 use tailscale::TailscaleResolver;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -147,11 +149,7 @@ fn load_config() -> Result<ServerConfig, String> {
 }
 
 async fn health(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
-    let boards = state
-        .hub
-        .list_boards(&BoardListFilter::default())
-        .await
-        .len();
+    let boards = state.store.count_active_boards();
     let active_peers = state.hub.active_peer_count().await;
     Json(HealthResponse {
         ok: true,
@@ -254,6 +252,8 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             post(blobs::upload_blob_handler).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/blobs/{hash}", get(blobs::get_owner_blob_handler))
+        .route("/api/favicon", get(links::get_favicon_handler))
+        .route("/api/unfurl", post(links::unfurl_link_handler))
         .route("/api/snapshot/{id}", get(api::get_owner_snapshot_handler))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))

@@ -1,0 +1,277 @@
+//! Nested `FigJam` Section depth ordering and masked-cover hidden section semantics.
+
+use crate::CanvasEngine;
+use crate::geometry::section_header_rect;
+use crate::selection_style::{
+    PropertyFold, PropertyState, fold_selected_nodes, is_selection_style_active,
+    mutate_selected_nodes, oklch_eq, sanitize_oklch,
+};
+use canvas_math::{Oklch, Vec2};
+use canvas_schema::{Command, Node, NodeId, NodeKind};
+use canvas_sync::BoardDoc;
+use serde::Serialize;
+use std::collections::BTreeSet;
+
+/// Aggregated section style projected when the selection includes one or more `Section` nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct SectionStyleView {
+    pub fill: PropertyState<Oklch>,
+    pub is_hidden: PropertyState<bool>,
+}
+
+#[derive(Default)]
+struct SectionStyleFold {
+    fill: PropertyFold<Oklch>,
+    is_hidden: PropertyFold<bool>,
+}
+
+#[must_use]
+pub fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
+    if !is_selection_style_active(engine) {
+        return None;
+    }
+    let fold = fold_selected_nodes(engine, |acc: &mut SectionStyleFold, node| {
+        if let NodeKind::Section {
+            fill, is_hidden, ..
+        } = &node.kind
+        {
+            acc.fill.push(*fill, oklch_eq);
+            acc.is_hidden.push_eq(*is_hidden);
+        }
+    });
+    Some(SectionStyleView {
+        fill: fold.fill.finish()?,
+        is_hidden: fold.is_hidden.finish()?,
+    })
+}
+
+/// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
+pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
+    let Some(clean) = sanitize_oklch(color) else {
+        return;
+    };
+    let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Section { .. }),
+        |_, next| {
+            if let NodeKind::Section { fill: f, .. } = &mut next.kind {
+                *f = fill;
+            }
+            true
+        },
+    );
+}
+
+/// Hit-test visible (non-masked) Section title pills, preferring deepest nested section first.
+#[must_use]
+pub(crate) fn hit_section_header(doc: &BoardDoc, nodes: &[&Node], world: Vec2) -> Option<NodeId> {
+    let mut sections: Vec<(usize, &Node)> = nodes
+        .iter()
+        .copied()
+        .filter(|n| {
+            matches!(n.kind, NodeKind::Section { .. }) && !has_hidden_section_ancestor(doc, n)
+        })
+        .map(|n| (section_depth(doc, &n.id), n))
+        .collect();
+    sections.sort_by(|(da, a), (db, b)| {
+        da.cmp(db)
+            .then_with(|| a.z_order.cmp(&b.z_order))
+            .then_with(|| a.id.0.cmp(&b.id.0))
+    });
+    sections
+        .into_iter()
+        .rev()
+        .find(|(_, n)| section_header_rect(n).contains_point(world))
+        .map(|(_, n)| n.id.clone())
+}
+
+/// Collect visible (non-masked) sections sorted outermost-to-innermost `(depth, z_order, id)`.
+#[must_use]
+pub(crate) fn visible_sections_ordered<'a>(
+    doc: &BoardDoc,
+    nodes: impl Iterator<Item = &'a Node>,
+) -> Vec<&'a Node> {
+    let mut out: Vec<(usize, &'a Node)> = nodes
+        .filter(|n| {
+            matches!(n.kind, NodeKind::Section { .. }) && !has_hidden_section_ancestor(doc, n)
+        })
+        .map(|n| (section_depth(doc, &n.id), n))
+        .collect();
+    out.sort_by(|(da, a), (db, b)| {
+        da.cmp(db)
+            .then_with(|| a.z_order.cmp(&b.z_order))
+            .then_with(|| a.id.0.cmp(&b.id.0))
+    });
+    out.into_iter().map(|(_, n)| n).collect()
+}
+
+const MAX_ANCESTOR_HOPS: usize = 64;
+
+/// Count ancestor `NodeKind::Section` hops above `id` (0 for top-level sections), with cycle guard.
+#[must_use]
+pub(crate) fn section_depth(doc: &BoardDoc, id: &NodeId) -> usize {
+    let mut depth = 0_usize;
+    let mut cur = doc.nodes.get(id).and_then(|n| n.parent.as_ref());
+    for _ in 0..MAX_ANCESTOR_HOPS {
+        let Some(pid) = cur else {
+            break;
+        };
+        let Some(parent) = doc.nodes.get(pid) else {
+            break;
+        };
+        if matches!(parent.kind, NodeKind::Section { .. }) {
+            depth += 1;
+        }
+        cur = parent.parent.as_ref();
+    }
+    depth
+}
+
+/// Returns `true` if any strict ancestor of `node` is a hidden `NodeKind::Section`.
+#[must_use]
+pub(crate) fn has_hidden_section_ancestor(doc: &BoardDoc, node: &Node) -> bool {
+    let mut cur = node.parent.as_ref();
+    for _ in 0..MAX_ANCESTOR_HOPS {
+        let Some(pid) = cur else {
+            return false;
+        };
+        let Some(parent) = doc.nodes.get(pid) else {
+            return false;
+        };
+        if matches!(
+            parent.kind,
+            NodeKind::Section {
+                is_hidden: true,
+                ..
+            }
+        ) {
+            return true;
+        }
+        cur = parent.parent.as_ref();
+    }
+    false
+}
+
+/// Returns `true` if `node` is concealed by a hidden ancestor Section (including Connectors
+/// bound to any concealed endpoint so no dangling arrows pierce a masked section cover).
+#[must_use]
+pub(crate) fn is_node_masked(doc: &BoardDoc, node: &Node) -> bool {
+    if has_hidden_section_ancestor(doc, node) {
+        return true;
+    }
+    if let NodeKind::Connector { start, end, .. } = &node.kind {
+        let endpoint_masked = |ep: &canvas_schema::ConnectorEndpoint| {
+            ep.bound_node_id()
+                .and_then(|id| doc.nodes.get(id))
+                .is_some_and(|target| has_hidden_section_ancestor(doc, target))
+        };
+        return endpoint_masked(start) || endpoint_masked(end);
+    }
+    false
+}
+
+/// Find the deepest visible (non-hidden, non-masked) `NodeKind::Section` containing `world`.
+#[must_use]
+pub(crate) fn find_innermost_section_at(
+    doc: &BoardDoc,
+    world: Vec2,
+    exclude: &BTreeSet<NodeId>,
+) -> Option<NodeId> {
+    let mut sections: Vec<(usize, &Node)> = doc
+        .nodes
+        .values()
+        .filter(|n| {
+            matches!(
+                n.kind,
+                NodeKind::Section {
+                    is_hidden: false,
+                    ..
+                }
+            ) && !exclude.contains(&n.id)
+                && !has_hidden_section_ancestor(doc, n)
+        })
+        .map(|n| (section_depth(doc, &n.id), n))
+        .collect();
+    sections.sort_by(|(da, a), (db, b)| {
+        da.cmp(db)
+            .then_with(|| a.z_order.cmp(&b.z_order))
+            .then_with(|| a.id.0.cmp(&b.id.0))
+    });
+    sections
+        .into_iter()
+        .rev()
+        .find(|(_, s)| s.bounds.contains_point(world))
+        .map(|(_, s)| s.id.clone())
+}
+
+/// Compute `(cover_fill, cover_border, label_color)` for a FigJam-style opaque masked section cover.
+#[must_use]
+pub(crate) fn hidden_section_cover_colors(fill: Oklch, is_dark: bool) -> (Oklch, Oklch, Oklch) {
+    let chroma = if fill.c < 0.015 {
+        0.0
+    } else {
+        fill.c.min(0.05)
+    };
+    if is_dark {
+        (
+            Oklch::new(0.24, chroma, fill.h, 1.0),
+            Oklch::new(0.38, chroma, fill.h, 0.9),
+            Oklch::new(0.76, 0.0, 0.0, 0.9),
+        )
+    } else {
+        (
+            Oklch::new(0.93, chroma, fill.h, 1.0),
+            Oklch::new(0.78, chroma, fill.h, 0.9),
+            Oklch::new(0.44, 0.0, 0.0, 0.9),
+        )
+    }
+}
+
+/// Set `is_hidden` uniformly across targeted `Section` nodes atomically.
+pub fn set_selection_section_hidden(engine: &mut CanvasEngine, is_hidden: bool) {
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::Section { .. }),
+        |_, next| {
+            if let NodeKind::Section { is_hidden: h, .. } = &mut next.kind {
+                *h = is_hidden;
+            }
+            true
+        },
+    );
+}
+
+/// Set `is_hidden` on a specific `Section` node atomically.
+pub fn set_section_hidden(engine: &mut CanvasEngine, node_id: &NodeId, is_hidden: bool) -> bool {
+    let Some(mut updated) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
+        return false;
+    };
+    let NodeKind::Section {
+        is_hidden: ref mut h,
+        ..
+    } = updated.kind
+    else {
+        return false;
+    };
+    if *h == is_hidden {
+        return true;
+    }
+    *h = is_hidden;
+    engine
+        .dispatch(&Command::UpdateNodes {
+            nodes: vec![updated],
+            agent_turn: None,
+        })
+        .is_ok()
+}
+
+impl CanvasEngine {
+    pub fn set_selection_section_hidden(&mut self, is_hidden: bool) {
+        set_selection_section_hidden(self, is_hidden);
+    }
+
+    pub fn set_section_hidden(&mut self, node_id: &NodeId, is_hidden: bool) -> bool {
+        set_section_hidden(self, node_id, is_hidden)
+    }
+}

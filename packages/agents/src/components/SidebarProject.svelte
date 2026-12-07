@@ -1,7 +1,7 @@
 <script lang="ts">
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
-  import { Icon, cn } from "@context/ui";
+  import { Icon, Tooltip, cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
   import ThreadRenameInput from "./ThreadRenameInput.svelte";
@@ -40,12 +40,11 @@
 </script>
 
 <section class="mt-2">
-  <h3
-    class="truncate px-3 pb-1 text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase"
-    title={group.project.workspaceRoot}
-  >
-    {group.project.title}
-  </h3>
+  <Tooltip label={group.project.workspaceRoot} side="bottom" align="start" class="flex w-full min-w-0">
+    <h3 class="w-full truncate px-3 pb-1 text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+      {group.project.title}
+    </h3>
+  </Tooltip>
 
   {#each group.entries as entry (entry.key)}
     {#if entry.key === renamingKey}
@@ -97,7 +96,7 @@
     <button
       type="button"
       class={cn(
-        "mt-0.5 flex h-6 w-full items-center gap-1.5 border-l-2 border-transparent px-2.5 text-left text-[0.6875rem] text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+        "mt-0.5 flex h-6 w-full items-center gap-1.5 border-l-2 border-transparent px-2.5 text-left text-2xs text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
         cursorBorder(group.archiveKey),
       )}
       data-nav-id={group.archiveKey}
@@ -110,7 +109,7 @@
       <Icon name="chevron-right" class={cn("size-3 shrink-0 transition-transform", archiveExpanded && "rotate-90")} />
       <Icon name="archive" class="size-3 shrink-0" />
       <span class="truncate"><Text text={copy("agents.sidebar.archived_section")} /></span>
-      <span class="ml-auto shrink-0 text-[0.625rem] tabular-nums">{group.archivedEntries.length}</span>
+      <span class="ml-auto shrink-0 text-3xs tabular-nums">{group.archivedEntries.length}</span>
     </button>
 
     {#if archiveExpanded}
@@ -149,17 +148,18 @@
                 <StatusDot status={entry.thread.status} />
                 <span class="truncate">{entry.thread.title}</span>
               </button>
-              <button
-                type="button"
-                class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
-                tabindex="-1"
-                title={plain(copy("agents.sidebar.unarchive"))}
-                aria-label={plain(copy("agents.sidebar.unarchive"))}
-                data-action="unarchive-thread"
-                onclick={() => onUnarchive(entry)}
-              >
-                <Icon name="archive-restore" class="size-3" />
-              </button>
+              <Tooltip label={plain(copy("agents.sidebar.unarchive"))} side="top" align="end">
+                <button
+                  type="button"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-control text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground group-hover/archived:opacity-100"
+                  tabindex="-1"
+                  aria-label={plain(copy("agents.sidebar.unarchive"))}
+                  data-action="unarchive-thread"
+                  onclick={() => onUnarchive(entry)}
+                >
+                  <Icon name="archive-restore" class="size-3" />
+                </button>
+              </Tooltip>
             {/if}
           </div>
         {/each}

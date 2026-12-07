@@ -281,10 +281,10 @@ fn section_overlap_fixture() -> (CanvasEngine, NodeId, NodeId, Vec2, Vec2, Vec2)
                 bounds: Rect::new(80.0, 100.0, 420.0, 320.0),
                 rotation_rad: 0.0,
                 z_order: "0a".to_owned(),
-                kind: NodeKind::Section {
-                    title: "3D PBR Materials".to_owned(),
-                    fill: canvas_math::Oklch::new(0.6, 0.0, 0.0, 0.15),
-                },
+                kind: NodeKind::section(
+                    "3D PBR Materials",
+                    canvas_math::Oklch::new(0.6, 0.0, 0.0, 0.15),
+                ),
                 extra: std::collections::BTreeMap::new(),
             },
             agent_turn: None,

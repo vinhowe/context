@@ -23,6 +23,7 @@ pub use commit::{delete_selection, nudge_selection, reorder_selection};
 pub use context_menu::prepare_context_menu_at;
 pub(crate) use drag::{apply_drag_preview, sync_snapshot_links};
 pub use handles::hit_test_selection_handle;
+pub(crate) use marquee::pointer_move_lasso_batch;
 pub use overlay::project_selection_overlay;
 pub(crate) use overlay::{
     FrameSelectionChrome, SelectionChromeInput, project_frame_selection_chrome,
@@ -101,9 +102,11 @@ pub struct SelectionOverlayView {
     pub connector_snap_point: Option<Vec2>,
     pub snap_guides: Vec<ScreenSnapGuide>,
     pub active_text_style: Option<TextStyleView>,
+    pub active_card_style: Option<crate::CardStyleView>,
     pub active_ink_style: Option<InkStyleView>,
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,
+    pub active_media_style: Option<crate::selection_style::MediaStyleView>,
     pub active_media_lock: Option<PropertyState<bool>>,
     pub active_aspect_lock: Option<PropertyState<bool>>,
     pub can_group: bool,

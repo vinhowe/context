@@ -31,10 +31,7 @@ fn make_section(id: &str, title: &str) -> Node {
         bounds: Rect::new(0.0, 0.0, 400.0, 400.0),
         rotation_rad: 0.0,
         z_order: "a0".to_owned(),
-        kind: NodeKind::Section {
-            title: title.to_owned(),
-            fill: Oklch::new(0.9, 0.02, 200.0, 0.5),
-        },
+        kind: NodeKind::section(title, Oklch::new(0.9, 0.02, 200.0, 0.5)),
         extra: std::collections::BTreeMap::new(),
     }
 }
@@ -427,13 +424,13 @@ fn schema_init_backfills_board_blobs_for_existing_media_nodes() {
         bounds: Rect::new(0.0, 0.0, 320.0, 240.0),
         rotation_rad: 0.0,
         z_order: "a0".to_owned(),
-        kind: NodeKind::Media {
-            source: MediaSource::PdfPage {
+        kind: NodeKind::media(
+            MediaSource::PdfPage {
                 blob: canvas_schema::BlobHash(sha.clone()),
                 page_index: 0,
             },
-            is_locked: false,
-        },
+            false,
+        ),
         extra: std::collections::BTreeMap::new(),
     };
     let nodes_json = serde_json::to_string(&vec![media_node]).unwrap();

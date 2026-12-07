@@ -107,12 +107,14 @@ impl PeerTracker {
 
     /// Replace active peers from a server presence broadcast while preserving spring velocity,
     /// live node pose smoothing, and continuous wet-ink playout progress.
+    /// Returns `true` if any remote peers were present before or after the update.
     pub fn apply_peers(
         &mut self,
         incoming: Vec<PeerPresence>,
         local_id: &ClientId,
         doc: Option<&BoardDoc>,
-    ) {
+    ) -> bool {
+        let had_remote = !self.peers.is_empty();
         let mut next = BTreeMap::new();
         for peer in incoming {
             if &peer.client_id == local_id {
@@ -138,6 +140,7 @@ impl PeerTracker {
             next.insert(smoothed.presence.client_id.clone(), smoothed);
         }
         self.peers = next;
+        had_remote || !self.peers.is_empty()
     }
 
     /// Atomically clear & suppress the peer's active gesture when its durable `Committed` patch lands.
@@ -195,6 +198,15 @@ impl PeerTracker {
         self.peers
             .values()
             .any(|entry| entry.scene.is_dimmed(node_id))
+    }
+
+    /// Visit every `NodeId` currently dimmed by a remote peer's whole-stroke eraser.
+    pub fn for_each_dimmed_id(&self, mut f: impl FnMut(&NodeId)) {
+        for entry in self.peers.values() {
+            for id in entry.scene.dimmed_ids() {
+                f(id);
+            }
+        }
     }
 
     /// Iterate active remote ephemeral drafts paired with the acting peer's accent hue.

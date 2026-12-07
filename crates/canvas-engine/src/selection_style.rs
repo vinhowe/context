@@ -3,15 +3,29 @@ use crate::geometry::{descendants_of, effective_card_size};
 use crate::state::ToolState;
 use canvas_math::Oklch;
 use canvas_schema::{
-    CardChrome, CardStyle, Command, ConnectorCap, InkStroke, Node, NodeId, NodeKind, TextAlign,
-    TextFont, TextSizing,
+    CardChrome, CardStyle, Command, InkStroke, Node, NodeId, NodeKind, TextAlign, TextFont,
+    TextSizing,
 };
 use canvas_sync::TextCrdt;
 use serde::{Serialize, Serializer};
 use std::collections::BTreeSet;
 
+#[path = "section_nested.rs"]
+pub mod section_nested;
+#[path = "selection_connector.rs"]
+pub mod selection_connector;
+#[path = "selection_media.rs"]
+pub mod selection_media;
 #[path = "style_schema.rs"]
 pub mod style_schema;
+
+pub use section_nested::{SectionStyleView, selected_section_style, set_selection_section_fill};
+pub(crate) use selection_connector::aggregate_connector_style;
+pub use selection_connector::{
+    ConnectorStyleView, adjust_selection_connector_width, cycle_selection_connector_caps,
+    set_selection_connector_caps, set_selection_connector_color, set_selection_connector_routing,
+};
+pub use selection_media::{MediaStyleView, selected_media_lock, selected_media_style};
 
 use style_schema::{TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX};
 
@@ -55,14 +69,14 @@ impl<T: Serialize> Serialize for PropertyState<T> {
 }
 
 #[derive(Debug, Default, Clone, Copy)]
-enum PropertyFold<T> {
+pub(crate) enum PropertyFold<T> {
     #[default]
     Empty,
     State(PropertyState<T>),
 }
 
 impl<T: Copy> PropertyFold<T> {
-    fn push(&mut self, value: T, eq: impl FnOnce(T, T) -> bool) {
+    pub(crate) fn push(&mut self, value: T, eq: impl FnOnce(T, T) -> bool) {
         match self {
             Self::Empty => *self = Self::State(PropertyState::Same(value)),
             Self::State(PropertyState::Same(existing)) if !eq(*existing, value) => {
@@ -72,14 +86,14 @@ impl<T: Copy> PropertyFold<T> {
         }
     }
 
-    fn push_eq(&mut self, value: T)
+    pub(crate) fn push_eq(&mut self, value: T)
     where
         T: PartialEq,
     {
         self.push(value, |a, b| a == b);
     }
 
-    fn finish(self) -> Option<PropertyState<T>> {
+    pub(crate) fn finish(self) -> Option<PropertyState<T>> {
         match self {
             Self::Empty => None,
             Self::State(state) => Some(state),
@@ -91,11 +105,11 @@ fn approx_eq_f64(a: f64, b: f64) -> bool {
     (a - b).abs() < FLOAT_EPS_F64
 }
 
-fn approx_eq_f32(a: f32, b: f32) -> bool {
+pub(crate) fn approx_eq_f32(a: f32, b: f32) -> bool {
     (a - b).abs() < FLOAT_EPS_F32
 }
 
-fn oklch_eq(a: Oklch, b: Oklch) -> bool {
+pub(crate) fn oklch_eq(a: Oklch, b: Oklch) -> bool {
     if (a.l - b.l).abs() >= FLOAT_EPS_F32
         || (a.c - b.c).abs() >= FLOAT_EPS_F32
         || (a.a - b.a).abs() >= FLOAT_EPS_F32
@@ -125,21 +139,6 @@ pub struct InkStyleView {
     pub base_width: PropertyState<f32>,
 }
 
-/// Aggregated section style projected when the selection includes one or more `Section` nodes.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct SectionStyleView {
-    pub fill: PropertyState<Oklch>,
-}
-
-/// Aggregated connector style projected when the selection includes one or more `Connector` nodes.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct ConnectorStyleView {
-    pub color: PropertyState<Oklch>,
-    pub width: PropertyState<f32>,
-    pub start_cap: PropertyState<ConnectorCap>,
-    pub end_cap: PropertyState<ConnectorCap>,
-}
-
 /// Canonical set of nodes targeted by selection style inspection and mutations.
 /// Expands selected `NodeKind::Group` containers into their descendants, while leaving
 /// `NodeKind::Section` unexpanded so tinting a section never alters cards inside it.
@@ -161,11 +160,11 @@ pub(crate) fn selected_style_target_ids(engine: &CanvasEngine) -> BTreeSet<NodeI
     ids
 }
 
-fn is_selection_style_active(engine: &CanvasEngine) -> bool {
+pub(crate) fn is_selection_style_active(engine: &CanvasEngine) -> bool {
     !engine.selection.is_empty() && !matches!(engine.tool, ToolState::EditingText { .. })
 }
 
-fn fold_selected_nodes<A: Default>(
+pub(crate) fn fold_selected_nodes<A: Default>(
     engine: &CanvasEngine,
     mut step: impl FnMut(&mut A, &Node),
 ) -> A {
@@ -178,7 +177,7 @@ fn fold_selected_nodes<A: Default>(
     acc
 }
 
-fn fold_active_property<T: Copy>(
+pub(crate) fn fold_active_property<T: Copy>(
     engine: &CanvasEngine,
     extract: impl Fn(&Node) -> Option<T>,
     eq: impl Fn(T, T) -> bool,
@@ -272,70 +271,10 @@ pub fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
 }
 
 #[must_use]
-pub fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
-    let fill = fold_active_property(
-        engine,
-        |node| match &node.kind {
-            NodeKind::Section { fill, .. } => Some(*fill),
-            _ => None,
-        },
-        oklch_eq,
-    )?;
-    Some(SectionStyleView { fill })
-}
-
-#[must_use]
-pub(crate) fn aggregate_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
-    let (color, width, start_cap, end_cap) = fold_selected_nodes(
-        engine,
-        |(color, width, start, end): &mut (
-            PropertyFold<_>,
-            PropertyFold<_>,
-            PropertyFold<_>,
-            PropertyFold<_>,
-        ),
-         node| {
-            if let NodeKind::Connector {
-                color: c,
-                width: w,
-                start_cap: sc,
-                end_cap: ec,
-                ..
-            } = &node.kind
-            {
-                color.push(*c, oklch_eq);
-                width.push(*w, approx_eq_f32);
-                start.push_eq(*sc);
-                end.push_eq(*ec);
-            }
-        },
-    );
-    Some(ConnectorStyleView {
-        color: color.finish()?,
-        width: width.finish()?,
-        start_cap: start_cap.finish()?,
-        end_cap: end_cap.finish()?,
-    })
-}
-
-#[must_use]
 pub fn selected_connector_style(engine: &CanvasEngine) -> Option<ConnectorStyleView> {
     is_selection_style_active(engine)
         .then(|| aggregate_connector_style(engine))
         .flatten()
-}
-
-/// Aggregated lock state projected when the selection targets one or more `Media` nodes.
-#[must_use]
-pub fn selected_media_lock(engine: &CanvasEngine) -> Option<PropertyState<bool>> {
-    fold_active_property(
-        engine,
-        |node| match &node.kind {
-            NodeKind::Media { is_locked, .. } => Some(*is_locked),
-            _ => None,
-        },
-        |a, b| a == b,
-    )
 }
 
 /// Aggregated aspect-ratio lock state projected when the selection targets resizable unlocked nodes.
@@ -390,7 +329,7 @@ pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
     mutate_selected_card_style(engine, |style| style.align = align);
 }
 
-fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
+pub(crate) fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
     if !(color.l.is_finite() && color.c.is_finite() && color.h.is_finite() && color.a.is_finite()) {
         return None;
     }
@@ -513,89 +452,4 @@ pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
             stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
         });
     }
-}
-
-/// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
-pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let Some(clean) = sanitize_oklch(color) else {
-        return;
-    };
-    let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(n.kind, NodeKind::Section { .. }),
-        |_, next| {
-            if let NodeKind::Section { fill: f, .. } = &mut next.kind {
-                *f = fill;
-            }
-            true
-        },
-    );
-}
-
-/// Recolor targeted Connectors atomically.
-pub fn set_selection_connector_color(engine: &mut CanvasEngine, color: Oklch) {
-    if let Some(clean) = sanitize_oklch(color) {
-        mutate_selected_connectors(engine, |c, _, _, _| *c = clean);
-    }
-}
-
-/// Adjust stroke width across targeted Connectors (`1..=12`).
-pub fn adjust_selection_connector_width(engine: &mut CanvasEngine, delta: f32) {
-    if delta.is_finite() {
-        mutate_selected_connectors(engine, |_, w, _, _| *w = (*w + delta).clamp(1.0, 12.0));
-    }
-}
-
-/// Set start & end arrowheads uniformly across all targeted Connectors atomically.
-pub fn set_selection_connector_caps(
-    engine: &mut CanvasEngine,
-    start_cap: ConnectorCap,
-    end_cap: ConnectorCap,
-) {
-    mutate_selected_connectors(engine, |_, _, s_cap, e_cap| {
-        *s_cap = start_cap;
-        *e_cap = end_cap;
-    });
-}
-
-/// Cycle arrowheads uniformly across targeted Connectors:
-/// `EndArrow -> BothArrows -> None -> EndArrow` (unifying mixed selections to `EndArrow` first).
-pub fn cycle_selection_connector_caps(engine: &mut CanvasEngine) {
-    let Some(style) = aggregate_connector_style(engine) else {
-        return;
-    };
-    let (ns, ne) = match (style.start_cap, style.end_cap) {
-        (PropertyState::Same(ConnectorCap::None), PropertyState::Same(ConnectorCap::Arrow)) => {
-            (ConnectorCap::Arrow, ConnectorCap::Arrow)
-        }
-        (PropertyState::Same(ConnectorCap::Arrow), PropertyState::Same(ConnectorCap::Arrow)) => {
-            (ConnectorCap::None, ConnectorCap::None)
-        }
-        _ => (ConnectorCap::None, ConnectorCap::Arrow),
-    };
-    set_selection_connector_caps(engine, ns, ne);
-}
-
-fn mutate_selected_connectors(
-    engine: &mut CanvasEngine,
-    mut f: impl FnMut(&mut Oklch, &mut f32, &mut ConnectorCap, &mut ConnectorCap),
-) {
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(n.kind, NodeKind::Connector { .. }),
-        |_, next| {
-            if let NodeKind::Connector {
-                color,
-                width,
-                start_cap,
-                end_cap,
-                ..
-            } = &mut next.kind
-            {
-                f(color, width, start_cap, end_cap);
-            }
-            true
-        },
-    );
 }

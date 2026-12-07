@@ -44,7 +44,7 @@ fn rect_vs(
   let c = cos(inst.params.y);
   let s = sin(inst.params.y);
   let rotated = vec2<f32>(local.x * c - local.y * s, local.x * s + local.y * c);
-  let center_px = (inst.origin_rel + inst.size * 0.5) * cam.zoom;
+  let center_px = (inst.origin_rel + cam.anchor_offset_rel + inst.size * 0.5) * cam.zoom;
   let screen = center_px + rotated;
 
   let ndc = vec2<f32>(
@@ -68,8 +68,11 @@ fn rect_vs(
   out.fill_color = vec4<f32>(fill_rgb, inst.color.a);
   out.border_rgb = border_rgb;
   out.radius_px = min(inst.params.x * cam.zoom, min(half_px.x, half_px.y));
-  let is_hollow = inst.params.z > 0.0 && inst.params.w >= 0.5;
-  out.stroke_mode = select(0.0, 1.0, is_hollow);
+  let mode_raw = max(inst.params.w, 0.0);
+  let shape_kind = floor((mode_raw + 0.25) * 0.5);
+  let hollow_flag = mode_raw - shape_kind * 2.0;
+  let is_hollow = inst.params.z > 0.0 && hollow_flag >= 0.5;
+  out.stroke_mode = shape_kind * 2.0 + select(0.0, 1.0, is_hollow);
   if (inst.params.z <= 0.0) {
     out.stroke_px = 0.0;
   } else if (is_hollow) {
@@ -82,7 +85,9 @@ fn rect_vs(
 
 @fragment
 fn rect_fs(in: RectVsOut) -> @location(0) vec4<f32> {
-  let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
+  let shape_kind = floor((in.stroke_mode + 0.25) * 0.5);
+  let is_hollow = (in.stroke_mode - shape_kind * 2.0) >= 0.5;
+  let d = sd_card_shape(shape_kind, in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
 
@@ -95,7 +100,7 @@ fn rect_fs(in: RectVsOut) -> @location(0) vec4<f32> {
   }
 
   let border_cov = fill_cov * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
-  if (in.stroke_mode >= 0.5) {
+  if (is_hollow) {
     let out_a = clamp(in.fill_color.a * border_cov, 0.0, 1.0);
     if (out_a < 0.002) {
       discard;

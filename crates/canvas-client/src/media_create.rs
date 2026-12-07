@@ -211,10 +211,7 @@ fn build_media_nodes(
             bounds,
             rotation_rad: 0.0,
             z_order,
-            kind: NodeKind::Media {
-                source: item.source,
-                is_locked: item.is_locked,
-            },
+            kind: NodeKind::media(item.source, item.is_locked),
             extra: BTreeMap::new(),
         });
     }

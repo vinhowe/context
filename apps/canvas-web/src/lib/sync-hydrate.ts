@@ -47,6 +47,7 @@ export interface HydrateSnapshotArgs {
   onRemoteUpdate: () => void;
   cache?: SnapshotCacheAdapter | undefined;
   fetchFn?: typeof fetch | undefined;
+  signal?: AbortSignal | undefined;
 }
 
 /** Read current `last_seen_seq` from the WASM canvas if supported. */
@@ -156,6 +157,7 @@ export async function hydrateBoardSnapshot(args: HydrateSnapshotArgs): Promise<H
     const res = await fetchImpl(buildSnapshotUrl(args.boardId, args.isGuest), {
       cache: "no-store",
       headers,
+      ...(args.signal ? { signal: args.signal } : {}),
     });
     if (args.isDisposed()) return "skipped";
     return await applyHttpResponse(res, args, cache);

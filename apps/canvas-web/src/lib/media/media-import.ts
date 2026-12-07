@@ -1,4 +1,5 @@
 import { isTypingTarget } from "../pointer-modifiers.ts";
+import { extractBareHttpUrl, pasteBareUrlToCanvas } from "../link-unfurl.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { canvasCall } from "../wasm/client-delegates.ts";
 import { type BlobCache, MAX_BLOB_BYTES, type MediaMime, validateMediaMagic } from "./blob-cache.ts";
@@ -272,6 +273,35 @@ export async function importMediaFiles(
   }
 }
 
+function tryPasteBareUrl(e: ClipboardEvent, opts: AttachMediaDropPasteOptions, ctx: MediaImportContext): void {
+  const raw = typeof e.clipboardData?.getData === "function" ? e.clipboardData.getData("text/plain") : "";
+  const bareUrl = extractBareHttpUrl(raw);
+  const startBridge = opts.getBridge();
+  if (!bareUrl || !startBridge) return;
+  e.preventDefault();
+  pasteBareUrlToCanvas({
+    url: bareUrl,
+    bridge: startBridge,
+    isGuest: opts.isGuest(),
+    onCommitted: opts.onCommitted,
+    isStillActive: () => isContextActive(ctx, startBridge),
+    fetchImpl: opts.fetchImpl,
+  });
+}
+
+function handleWindowPaste(e: ClipboardEvent, opts: AttachMediaDropPasteOptions, ctx: MediaImportContext): void {
+  if ((opts.isActive && !opts.isActive()) || opts.isReadOnly()) return;
+  const active = typeof document !== "undefined" ? document.activeElement : null;
+  if (isEditableTarget(e.target) || isEditableTarget(active)) return;
+  const files = extractClipboardFiles(e.clipboardData);
+  if (files.length > 0) {
+    e.preventDefault();
+    void importMediaFiles(files, null, ctx);
+    return;
+  }
+  tryPasteBareUrl(e, opts, ctx);
+}
+
 /** Attach canvas `dragover`/`drop` and `window` `paste` media import listeners; returns cleanup callback. */
 export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDropPasteOptions): () => void {
   const abort = new AbortController();
@@ -315,19 +345,6 @@ export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDro
     { signal },
   );
 
-  window.addEventListener(
-    "paste",
-    (e) => {
-      if ((opts.isActive && !opts.isActive()) || opts.isReadOnly()) return;
-      const active = typeof document !== "undefined" ? document.activeElement : null;
-      if (isEditableTarget(e.target) || isEditableTarget(active)) return;
-      const files = extractClipboardFiles(e.clipboardData);
-      if (files.length === 0) return;
-      e.preventDefault();
-      void importMediaFiles(files, null, ctx);
-    },
-    { signal },
-  );
-
+  window.addEventListener("paste", (e) => handleWindowPaste(e, opts, ctx), { signal });
   return () => abort.abort();
 }

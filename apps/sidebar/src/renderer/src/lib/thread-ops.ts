@@ -1,6 +1,6 @@
 // Shared thread mutations used by the Command Palette, Switcher row actions, and :ex commands.
 import { titleOf, type Entry } from "$shared/model";
-import { renaming } from "$shared/titles";
+import { renaming, unnaming } from "$shared/titles";
 import * as act from "./actions";
 import { copyPlain } from "./copy";
 import { store } from "./store.svelte";
@@ -31,6 +31,16 @@ export async function renameThreadEntry(thread: Entry, nextName: string): Promis
   }
   await act.rename(renaming(thread, trimmed));
   flash(copyPlain("sidebar.thread.renamed", { title: trimmed }));
+  return true;
+}
+
+/** Clear an entry's explicit title (demoting it back to a plain bullet, keeping its words). */
+export async function clearThreadTitle(thread: Entry): Promise<boolean> {
+  if (!canModifyThread(thread) || !thread.title) return false;
+  const drafts = unnaming(thread);
+  if (!drafts.length) return false;
+  await act.rename(drafts);
+  flash(copyPlain("sidebar.thread.unnamed"));
   return true;
 }
 

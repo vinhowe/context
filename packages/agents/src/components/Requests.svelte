@@ -22,7 +22,7 @@
     type ThreadId,
   } from "../lib/t3";
 
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import Editor from "./Editor.svelte";
 
   const {
@@ -79,8 +79,8 @@
   const active = $derived(nav.isActive("requests"));
 
   const label =
-    "flex h-7 items-center gap-1.5 border-b border-amber-500/30 px-3 text-[0.625rem] font-medium tracking-wider text-amber-700 uppercase dark:text-amber-400";
-  const detail = "max-h-48 overflow-auto border bg-muted/40 p-2 font-mono text-[0.6875rem]/relaxed whitespace-pre-wrap";
+    "flex h-7 items-center gap-1.5 border-b border-warning/30 px-3 text-3xs font-medium tracking-wider text-warning uppercase";
+  const detail = "max-h-48 overflow-auto border bg-muted/40 p-2 font-mono text-2xs/relaxed whitespace-pre-wrap";
 
   /** The cursor's outline, strong while the keyboard is in the requests. */
   function cursorRing(id: string) {
@@ -156,7 +156,7 @@
     onpointerdown={() => nav.focus("requests")}
   >
     {#each requests.approvals as approval (approval.requestId)}
-      <section class="overflow-hidden rounded-panel border border-amber-500/50 bg-amber-500/5">
+      <section class="overflow-hidden rounded-panel border border-warning/50 bg-warning/5">
         <div class={label}>
           <Icon name="shield-alert" class="size-3.5" /><Text
             text={copy("agents.requests.approval_needed", { kind: approval.requestKind })}
@@ -188,14 +188,14 @@
 
     {#each requests.userInputs as input (input.requestId)}
       {@const ready = buildPendingUserInputAnswers(input.questions, drafts) !== null}
-      <section class="overflow-hidden rounded-panel border border-amber-500/50 bg-amber-500/5">
+      <section class="overflow-hidden rounded-panel border border-warning/50 bg-warning/5">
         <div class={label}>
           <Icon name="message-question" class="size-3.5" /><Text text={copy("agents.requests.question")} />
         </div>
         <div class="flex flex-col gap-3 px-3 py-2">
           {#each input.questions as question (question.id)}
             <div class="flex flex-col gap-1.5">
-              <div class="text-[0.625rem] font-medium tracking-wider text-muted-foreground uppercase">
+              <div class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
                 {question.header}
               </div>
               <p class="text-xs">{question.question}</p>
@@ -204,18 +204,19 @@
                   {@const value = option.value ?? option.label}
                   {@const id = `${input.requestId}|${question.id}|${value}`}
                   {@const chosen = drafts[question.id]?.selectedOptionValues?.includes(value)}
-                  <Button
-                    size="sm"
-                    variant={chosen ? "secondary" : "outline"}
-                    class={cn(chosen && "border-foreground/40", cursorRing(id))}
-                    data-cursor={id === cursor || undefined}
-                    title={option.description}
-                    tabindex={-1}
-                    onpointerdown={() => nav.point("requests", id)}
-                    onclick={() => choose(question.id, value, question.multiSelect)}
-                  >
-                    {#if chosen}<Icon name="check" />{/if}{option.label}
-                  </Button>
+                  <Tooltip label={option.description} disabled={!option.description} side="top">
+                    <Button
+                      size="sm"
+                      variant={chosen ? "secondary" : "outline"}
+                      class={cn(chosen && "border-foreground/40", cursorRing(id))}
+                      data-cursor={id === cursor || undefined}
+                      tabindex={-1}
+                      onpointerdown={() => nav.point("requests", id)}
+                      onclick={() => choose(question.id, value, question.multiSelect)}
+                    >
+                      {#if chosen}<Icon name="check" />{/if}{option.label}
+                    </Button>
+                  </Tooltip>
                 {/each}
               </div>
               {#if question.allowCustomAnswer !== false}

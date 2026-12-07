@@ -24,9 +24,11 @@ struct ToolConfigBar: View {
     }
   }
 
+  private var isHighlighter: Bool { bridge.toolMode == .highlighter }
+
   @ViewBuilder
   private var barContent: some View {
-    if bridge.toolMode == .ink {
+    if bridge.toolMode.isInkLike {
       inkConfigBar
     } else if bridge.toolMode == .eraser {
       eraserConfigBar
@@ -35,6 +37,30 @@ struct ToolConfigBar: View {
 
   private var inkConfigBar: some View {
     HStack(spacing: 8) {
+      FloatingBar {
+        Button {
+          tooltipCoordinator?.dismiss()
+          editingPenSlot = nil
+          bridge.setToolMode(.ink)
+        } label: {
+          ContextIcon(.pen, size: 15)
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: !isHighlighter, horizontalPadding: 0, minWidth: 36))
+        .accessibilityLabel(CanvasCopy.text("tool.pen_mode"))
+        .accessibilityIdentifier("tool-mode-pen")
+
+        Button {
+          tooltipCoordinator?.dismiss()
+          editingPenSlot = nil
+          bridge.setToolMode(.highlighter)
+        } label: {
+          ContextIcon(.highlighter, size: 15)
+        }
+        .buttonStyle(ConcentricBarButtonStyle(active: isHighlighter, horizontalPadding: 0, minWidth: 36))
+        .accessibilityLabel(CanvasCopy.text("tool.highlighter_mode"))
+        .accessibilityIdentifier("tool-mode-highlighter")
+      }
+
       FloatingBar {
         ForEach(0..<3, id: \.self) { idx in
           penPresetButton(idx: idx)
@@ -83,13 +109,15 @@ struct ToolConfigBar: View {
   }
 
   private func penPresetButton(idx: Int) -> some View {
-    let active = bridge.activePenPreset == idx
-    let width = bridge.penPresets[idx]
-    let dotDiameter = CGFloat(max(5, min(20, width * 1.45 + 3)))
+    let active = isHighlighter ? bridge.activeHighlighterPreset == idx : bridge.activePenPreset == idx
+    let width = isHighlighter ? bridge.highlighterPresets[idx] : bridge.penPresets[idx]
+    let dotDiameter = CGFloat(isHighlighter ? max(7, min(20, width * 0.4 + 4)) : max(5, min(20, width * 1.45 + 3)))
     return Button {
       tooltipCoordinator?.dismiss()
       if active {
         editingPenSlot = idx
+      } else if isHighlighter {
+        bridge.selectHighlighterPreset(idx)
       } else {
         bridge.selectPenPreset(idx)
       }
@@ -100,13 +128,14 @@ struct ToolConfigBar: View {
             ? DesignTokens.podActiveFg.color(isDark: isDark)
             : DesignTokens.foreground.color(isDark: isDark)
         )
+        .opacity(isHighlighter ? 0.55 : 1.0)
         .frame(width: dotDiameter, height: dotDiameter)
     }
     .buttonStyle(ConcentricBarButtonStyle(active: active, horizontalPadding: 0, minWidth: 36))
-    .accessibilityLabel(String(format: "Pen %.1f pt", width))
+    .accessibilityLabel(String(format: "%@ %.1f pt", isHighlighter ? "Highlighter" : "Pen", width))
     .canvasHoverTooltip(
       id: "tool_config.pen.\(idx)",
-      label: String(format: "Pen %.1f pt", width),
+      label: String(format: "%@ %.1f pt", isHighlighter ? "Highlighter" : "Pen", width),
       placement: .top,
       enabled: editingPenSlot == nil
     )
@@ -118,19 +147,30 @@ struct ToolConfigBar: View {
     ) {
       VStack(alignment: .leading, spacing: 10) {
         HStack(alignment: .firstTextBaseline) {
-          CopyText(id: "tool.pen_size", fallback: "Pen size", textStyle: .subheadline, bold: true)
+          CopyText(
+            id: isHighlighter ? "tool.highlighter_size" : "tool.pen_size",
+            fallback: isHighlighter ? "Highlighter size" : "Pen size",
+            textStyle: .subheadline,
+            bold: true
+          )
           Spacer()
-          Text(String(format: "%.1f pt", bridge.penPresets[idx]))
+          Text(String(format: "%.1f pt", isHighlighter ? bridge.highlighterPresets[idx] : bridge.penPresets[idx]))
             .font(.subheadline.monospacedDigit())
             .foregroundStyle(.secondary)
         }
         Slider(
           value: Binding(
-            get: { Double(bridge.penPresets[idx]) },
-            set: { bridge.setPenPresetWidth(idx, width: Float($0)) }
+            get: { Double(isHighlighter ? bridge.highlighterPresets[idx] : bridge.penPresets[idx]) },
+            set: {
+              if isHighlighter {
+                bridge.setHighlighterPresetWidth(idx, width: Float($0))
+              } else {
+                bridge.setPenPresetWidth(idx, width: Float($0))
+              }
+            }
           ),
-          in: 1.0...24.0,
-          step: 0.5
+          in: isHighlighter ? 8.0...64.0 : 1.0...24.0,
+          step: isHighlighter ? 2.0 : 0.5
         )
       }
       .padding(16)

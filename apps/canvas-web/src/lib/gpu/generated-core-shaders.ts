@@ -12,6 +12,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUniforms;
@@ -83,6 +85,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct RectInstance {
@@ -125,7 +129,7 @@ fn rect_vs(
   let c = cos(inst.params.y);
   let s = sin(inst.params.y);
   let rotated = vec2<f32>(local.x * c - local.y * s, local.x * s + local.y * c);
-  let center_px = (inst.origin_rel + inst.size * 0.5) * cam.zoom;
+  let center_px = (inst.origin_rel + cam.anchor_offset_rel + inst.size * 0.5) * cam.zoom;
   let screen = center_px + rotated;
 
   let ndc = vec2<f32>(
@@ -149,8 +153,11 @@ fn rect_vs(
   out.fill_color = vec4<f32>(fill_rgb, inst.color.a);
   out.border_rgb = border_rgb;
   out.radius_px = min(inst.params.x * cam.zoom, min(half_px.x, half_px.y));
-  let is_hollow = inst.params.z > 0.0 && inst.params.w >= 0.5;
-  out.stroke_mode = select(0.0, 1.0, is_hollow);
+  let mode_raw = max(inst.params.w, 0.0);
+  let shape_kind = floor((mode_raw + 0.25) * 0.5);
+  let hollow_flag = mode_raw - shape_kind * 2.0;
+  let is_hollow = inst.params.z > 0.0 && hollow_flag >= 0.5;
+  out.stroke_mode = shape_kind * 2.0 + select(0.0, 1.0, is_hollow);
   if (inst.params.z <= 0.0) {
     out.stroke_px = 0.0;
   } else if (is_hollow) {
@@ -163,7 +170,9 @@ fn rect_vs(
 
 @fragment
 fn rect_fs(in: RectVsOut) -> @location(0) vec4<f32> {
-  let d = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
+  let shape_kind = floor((in.stroke_mode + 0.25) * 0.5);
+  let is_hollow = (in.stroke_mode - shape_kind * 2.0) >= 0.5;
+  let d = sd_card_shape(shape_kind, in.local_px, in.half_size_px, in.radius_px);
   let aa = 1.0;
   let fill_cov = 1.0 - smoothstep(-aa, aa, d);
 
@@ -176,7 +185,7 @@ fn rect_fs(in: RectVsOut) -> @location(0) vec4<f32> {
   }
 
   let border_cov = fill_cov * smoothstep(-in.stroke_px - aa, -in.stroke_px + aa, d);
-  if (in.stroke_mode >= 0.5) {
+  if (is_hollow) {
     let out_a = clamp(in.fill_color.a * border_cov, 0.0, 1.0);
     if (out_a < 0.002) {
       discard;
@@ -206,6 +215,8 @@ struct CameraUniforms {
   dpr: f32,
   is_dark: f32,
   is_linear: f32,
+  anchor_offset_rel: vec2<f32>,
+  _pad: vec2<f32>,
 };
 
 struct InkSegment {
@@ -238,8 +249,8 @@ fn ink_vs(
     vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0),
   );
   let seg = segs[iid];
-  let a = seg.p0 * cam.zoom;
-  let b = seg.p1 * cam.zoom;
+  let a = (seg.p0 + cam.anchor_offset_rel) * cam.zoom;
+  let b = (seg.p1 + cam.anchor_offset_rel) * cam.zoom;
   let ctrl = (a + b) * 0.5 + seg.radii.zw * cam.zoom;
   let r0 = max(abs(seg.radii.x) * cam.zoom, 0.6);
   let r1 = max(abs(seg.radii.y) * cam.zoom, 0.6);
@@ -247,9 +258,19 @@ fn ink_vs(
   let aa = 0.65 / max(cam.dpr, 1.0);
   let pad = max(r0, r1) + aa + 2.0;
 
-  let lo = min(min(a, b), ctrl) - vec2<f32>(pad);
-  let hi = max(max(a, b), ctrl) + vec2<f32>(pad);
-  let screen = mix(lo, hi, quad[vid]);
+  let chord = b - a;
+  let chord_len = length(chord);
+  let dir = select(vec2<f32>(1.0, 0.0), chord / max(chord_len, 1e-4), chord_len > 1e-4);
+  let nrm = vec2<f32>(-dir.y, dir.x);
+  let dc = ctrl - a;
+  let c_u = dot(dc, dir);
+  let c_v = dot(dc, nrm);
+  let min_u = min(0.0, min(chord_len, c_u)) - pad;
+  let max_u = max(0.0, max(chord_len, c_u)) + pad;
+  let min_v = min(0.0, c_v) - pad;
+  let max_v = max(0.0, c_v) + pad;
+  let q = quad[vid];
+  let screen = a + dir * mix(min_u, max_u, q.x) + nrm * mix(min_v, max_v, q.y);
 
   let ndc = vec2<f32>(
     (screen.x / cam.viewport.x) * 2.0 - 1.0,
