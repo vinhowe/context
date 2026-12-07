@@ -285,6 +285,8 @@ pub fn section_has_children(doc: &BoardDoc, section_id: &NodeId) -> bool {
 }
 
 /// Fast O(1) axis-aligned rejection for card hit-testing before reading CRDT text or layout cache.
+/// Cards never expand left of `x` or above `y`, while `AutoHeight`/`AutoWidth` may grow rightward
+/// (unbreakable lines/math) or downward.
 #[must_use]
 pub(crate) fn card_may_contain_world(node: &Node, world: Vec2, pad: f64) -> bool {
     let NodeKind::Card { style, .. } = &node.kind else {
@@ -301,8 +303,7 @@ pub(crate) fn card_may_contain_world(node: &Node, world: Vec2, pad: f64) -> bool
         canvas_schema::TextSizing::Fixed => {
             world.x <= b.x + b.width + pad && world.y <= b.y + b.height + pad
         }
-        canvas_schema::TextSizing::AutoHeight => world.x <= b.x + b.width + pad,
-        canvas_schema::TextSizing::AutoWidth => true,
+        canvas_schema::TextSizing::AutoHeight | canvas_schema::TextSizing::AutoWidth => true,
     }
 }
 

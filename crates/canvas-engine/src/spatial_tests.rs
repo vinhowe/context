@@ -276,3 +276,40 @@ fn unparenting_last_child_invalidates_section_hierarchy_cache() {
     assert!(!engine.scratch.spatial_index.hierarchy.has_children(&sec_id));
     assert_eq!(engine.hovered_node, Some(sec_id));
 }
+
+#[test]
+fn auto_height_card_right_overhang_is_neither_culled_nor_missed_on_hover() {
+    let mut engine = CanvasEngine::new(BoardId("b-autoheight-overhang".to_owned()));
+    let cid = engine
+        .create_card(
+            Rect::new(0.0, 100.0, 120.0, 60.0),
+            &format!("`{}`", "W".repeat(48)),
+        )
+        .expect("create overflowing AutoHeight card");
+
+    // Effective width must exceed raw bounds.width (120.0) due to the wide unbreakable inline code token.
+    let node = engine.sync.view_doc.nodes.get(&cid).expect("card exists");
+    let eff = engine
+        .effective_scene()
+        .effective_node_bounds(&engine.sync.text, node);
+    assert!(
+        eff.width > 200.0,
+        "expected AutoHeight overhang width > 200, got {}",
+        eff.width
+    );
+
+    // Viewport starts strictly to the right of raw.x + raw.width (120), covering only the overhang.
+    engine.camera = Camera {
+        origin: Vec2::new(150.0, 0.0),
+        zoom: 1.0,
+    };
+    let frame = engine.prepare_frame(Vec2::new(600.0, 400.0));
+    assert!(
+        frame.rect_count() > 0,
+        "overflowing AutoHeight card must not be pre-culled when its right overhang is visible"
+    );
+
+    // Hovering directly over the right overhang (world x = 180 > raw right edge 120) must hit the card.
+    engine.pointer_hover_unified(Vec2::new(30.0, 120.0));
+    assert_eq!(engine.hovered_node, Some(cid));
+}
