@@ -14,55 +14,41 @@ export interface BrowserPaletteOptions {
 
 const URL_HINT = /^(?:[a-z][a-z0-9+.-]*:\/\/|localhost(?::\d+)?(?:\/|$)|[^\s/]+\.[a-z]{2,}(?::\d+)?(?:\/|$))/i;
 
+function browserCommand(key: string, title: string, keywords: string, run: () => void) {
+  return { kind: "command" as const, key, title, surface: "Browser", keywords, run };
+}
+
 function browserPaletteCommands(opts: BrowserPaletteOptions) {
   return [
-    {
-      kind: "command" as const,
-      key: "browser:new-tab",
-      title: "New browser tab",
-      surface: "Browser",
-      keywords: "web chrome open tab",
-      run: () => opts.onNewTab(),
-    },
+    browserCommand("browser:new-tab", "New browser tab", "web chrome open tab", () => opts.onNewTab()),
     ...(opts.store.snapshot.canReopenClosed
+      ? [browserCommand("browser:reopen-tab", "Reopen closed browser tab", "undo reopen closed tab", opts.onReopenTab)]
+      : []),
+    browserCommand(
+      "browser:extensions",
+      "Extensions & Debug",
+      "chrome extensions unpacked service worker debug",
+      opts.onOpenExtensions,
+    ),
+    browserCommand("browser:load-unpacked", "Load unpacked Chrome extension", "extension manifest unpacked dev", () => {
+      opts.onOpenExtensions();
+      void opts.store.loadUnpacked();
+    }),
+    browserCommand("browser:web-store", "Open Chrome Web Store", "install extension webstore", () =>
+      opts.onNewTab(CHROME_WEB_STORE_URL),
+    ),
+    ...(!opts.store.snapshot.isDefaultBrowser
       ? [
-          {
-            kind: "command" as const,
-            key: "browser:reopen-tab",
-            title: "Reopen closed browser tab",
-            surface: "Browser",
-            keywords: "undo reopen closed tab",
-            run: () => opts.onReopenTab(),
-          },
+          browserCommand(
+            "browser:set-default-browser",
+            "Set Context as default browser",
+            "default browser http https macos links",
+            () => {
+              void opts.store.setDefaultBrowser();
+            },
+          ),
         ]
       : []),
-    {
-      kind: "command" as const,
-      key: "browser:extensions",
-      title: "Extensions & Debug",
-      surface: "Browser",
-      keywords: "chrome extensions unpacked service worker debug",
-      run: () => opts.onOpenExtensions(),
-    },
-    {
-      kind: "command" as const,
-      key: "browser:load-unpacked",
-      title: "Load unpacked Chrome extension",
-      surface: "Browser",
-      keywords: "extension manifest unpacked dev",
-      run: () => {
-        opts.onOpenExtensions();
-        void opts.store.loadUnpacked();
-      },
-    },
-    {
-      kind: "command" as const,
-      key: "browser:web-store",
-      title: "Open Chrome Web Store",
-      surface: "Browser",
-      keywords: "install extension webstore",
-      run: () => opts.onNewTab(CHROME_WEB_STORE_URL),
-    },
   ];
 }
 

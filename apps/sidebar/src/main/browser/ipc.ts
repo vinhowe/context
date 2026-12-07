@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 import type { BrowserCommands, BrowserRequests } from "../../shared/browser-ipc.js";
 import { applyNavAction, savePageWithDialog, savePdfToDownloads } from "./actions.js";
+import { setAsDefaultWebBrowser } from "./default-browser.js";
 import type { BrowserManager } from "./manager.js";
 
 type BrowserHandler<K extends keyof BrowserRequests> = (
@@ -73,6 +74,7 @@ function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHand
     "browser:overlay-state": () => b.overlays.state(),
     "browser:overlay-action": (action) => b.overlays.handleAction(action),
     "browser:ext-clear-logs": (id) => b.extensions.clearLogs(id),
+    "browser:set-default-browser": () => setAsDefaultWebBrowser(),
   };
 }
 

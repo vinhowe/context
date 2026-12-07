@@ -191,6 +191,7 @@ function installBrowserApi(): void {
     extensionLogs: [],
     versions: { electron: "", chrome: "" },
     partition: "persist:browser",
+    isDefaultBrowser: false,
   };
   const overrides: Partial<SidebarApi["browser"]> = {
     getState: () => Promise.resolve(empty),
@@ -203,6 +204,7 @@ function installBrowserApi(): void {
     copyUrl: () => Promise.resolve(true),
     getOverlayState: () => Promise.resolve({ kind: "none" }),
     setLayout: () => undefined,
+    setDefaultBrowser: () => Promise.resolve({ ok: true, isDefault: true }),
   };
   window.__test.browserApi = new Proxy(overrides, {
     get(target, prop): unknown {

@@ -114,6 +114,7 @@ export interface BrowserStateSnapshot {
   readonly extensionLogs: readonly BrowserExtensionLogEntry[];
   readonly versions: { readonly electron: string; readonly chrome: string };
   readonly partition: string;
+  readonly isDefaultBrowser: boolean;
 }
 
 export interface BrowserViewportLayout {
@@ -190,6 +191,7 @@ export interface BrowserRequests {
   "browser:ext-open-popup": { args: [id: string, devtools?: boolean]; result: BrowserActionResult };
   "browser:ext-reveal-path": { args: [id: string]; result: BrowserActionResult };
   "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
+  "browser:set-default-browser": { args: []; result: BrowserActionResult & { readonly isDefault: boolean } };
 }
 
 export interface BrowserCommands {

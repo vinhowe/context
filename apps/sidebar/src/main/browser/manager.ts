@@ -17,6 +17,7 @@ import type {
 import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
 import { applyFindInPage, applySwipeNavigation, executeBrowserInputAction, savePageWithDialog } from "./actions.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
+import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
@@ -215,6 +216,7 @@ export class BrowserManager {
       extensionLogs: this.extensions.listLogs(),
       versions: { electron: process.versions.electron, chrome: process.versions.chrome },
       partition: BROWSER_PARTITION,
+      isDefaultBrowser: isDefaultWebBrowser(),
     };
   }
 

@@ -110,6 +110,7 @@ export function buildBrowserPreloadApi() {
       extOpenPopup: "browser:ext-open-popup",
       extRevealPath: "browser:ext-reveal-path",
       extClearLogs: "browser:ext-clear-logs",
+      setDefaultBrowser: "browser:set-default-browser",
     },
     send: { setLayout: "browser:layout" },
     listen: {

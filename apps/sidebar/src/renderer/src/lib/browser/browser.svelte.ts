@@ -18,6 +18,7 @@ const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   extensionLogs: [],
   versions: { electron: "", chrome: "" },
   partition: "persist:browser",
+  isDefaultBrowser: false,
 };
 
 interface TabFindState {
@@ -200,4 +201,11 @@ export class BrowserStore {
   openOptions = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extOpenOptions(id));
   openPopup = (id: string, devtools = false): Promise<BrowserActionResult> =>
     this.runExtAction(browserApi().extOpenPopup(id, devtools));
+
+  async setDefaultBrowser(): Promise<BrowserActionResult> {
+    const res = await browserApi().setDefaultBrowser();
+    this.snapshot = { ...this.snapshot, isDefaultBrowser: res.isDefault };
+    this.actionError = res.ok ? null : (res.error ?? "Could not set default browser");
+    return res;
+  }
 }
