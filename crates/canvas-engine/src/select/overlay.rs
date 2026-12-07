@@ -3,6 +3,7 @@ use super::create::CARD_DRAG_THRESHOLD_PX;
 use super::handles::{
     compute_rotate_handle, compute_screen_handles, hit_test_connector_handles, resolve_hover_cursor,
 };
+use super::resize::can_resize_selection_in_doc;
 use super::{
     ConnectorHandlesView, ScreenBox, ScreenHandle, ScreenSnapGuide, SelectionOverlayView,
     rect_from_points, world_rect_to_screen,
@@ -173,7 +174,11 @@ pub(crate) fn project_frame_selection_chrome<T: TextCrdt>(
             height: box_world.height * z,
             rotation_rad: rot,
         };
-        let hs = compute_screen_handles(cam, box_world, rot);
+        let hs = if can_resize_selection_in_doc(input.scene.doc, input.selection) {
+            compute_screen_handles(cam, box_world, rot)
+        } else {
+            Vec::new()
+        };
         let rh = (input.input_modality == InputModality::Coarse
             && can_rotate_selection_in_doc(input.scene.doc, input.selection))
         .then(|| compute_rotate_handle(cam, box_world, rot));
@@ -251,6 +256,7 @@ pub fn project_selection_overlay(engine: &CanvasEngine) -> SelectionOverlayView 
         active_section_style: selected_section_style(engine),
         active_connector_style: selected_connector_style(engine),
         active_media_style: crate::selection_style::selected_media_style(engine),
+        active_link_unfurl_style: crate::link_unfurl::selected_link_unfurl_style(engine),
         active_media_lock: selected_media_lock(engine),
         active_aspect_lock: selected_aspect_lock(engine),
         can_group: can_group_selection(engine),

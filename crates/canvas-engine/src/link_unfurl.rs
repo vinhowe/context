@@ -1,15 +1,36 @@
-//! `LinkUnfurl` creation, hydration, and semantic description on `CanvasEngine`.
+//! `LinkUnfurl` creation, hydration, `FigJam` Small/Big sizing, selection styling, and semantic description.
 
 use crate::CanvasEngine;
+use crate::geometry::node_local_to_world;
+use crate::selection_style::{
+    PropertyFold, PropertyState, fold_selected_nodes, is_selection_style_active,
+    mutate_selected_nodes,
+};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{
-    BlobHash, Command, Node, NodeId, NodeKind, is_valid_http_link_url, is_valid_media_mime,
+    BlobHash, Command, LinkUnfurlSize, Node, NodeId, NodeKind, is_valid_http_link_url,
+    is_valid_media_mime,
 };
+use serde::Serialize;
 use std::collections::BTreeMap;
 
-const DEFAULT_UNFURL_WIDTH: f64 = 320.0;
-const DEFAULT_UNFURL_HEIGHT: f64 = 112.0;
-const UNFURL_WITH_THUMB_HEIGHT: f64 = 248.0;
+/// Canonical `FigJam`-aligned dimensions for `LinkUnfurlSize::Small` (compact horizontal card).
+pub const SMALL_UNFURL_WIDTH: f64 = 480.0;
+pub const SMALL_UNFURL_MINIMAL_HEIGHT: f64 = 84.0;
+pub const SMALL_UNFURL_RICH_HEIGHT: f64 = 112.0;
+
+/// Canonical `FigJam`-aligned dimensions for `LinkUnfurlSize::Big` (expanded vertical card).
+pub const BIG_UNFURL_WIDTH: f64 = 304.0;
+pub const BIG_UNFURL_MINIMAL_HEIGHT: f64 = 85.0;
+pub const BIG_UNFURL_TITLE_HEIGHT: f64 = 121.0;
+pub const BIG_UNFURL_DESC_HEIGHT: f64 = 165.0;
+pub const BIG_UNFURL_THUMB_HEIGHT: f64 = 316.0;
+
+/// Aggregated display size state projected when selection includes `NodeKind::LinkUnfurl`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct LinkUnfurlStyleView {
+    pub size: PropertyState<LinkUnfurlSize>,
+}
 
 /// Metadata fields used to create or hydrate a `NodeKind::LinkUnfurl` card.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -21,6 +42,56 @@ pub struct LinkUnfurlMeta {
     pub favicon_mime: Option<String>,
     pub thumbnail_blob: Option<String>,
     pub thumbnail_mime: Option<String>,
+    pub size: Option<LinkUnfurlSize>,
+}
+
+/// Compute canonical `(width, height)` for a `LinkUnfurl` card given its `FigJam` size mode and content.
+#[must_use]
+pub const fn canonical_link_unfurl_dimensions(
+    size: LinkUnfurlSize,
+    has_title: bool,
+    has_desc: bool,
+    has_thumb: bool,
+) -> (f64, f64) {
+    match size {
+        LinkUnfurlSize::Small => {
+            let h = if has_title || has_desc || has_thumb {
+                SMALL_UNFURL_RICH_HEIGHT
+            } else {
+                SMALL_UNFURL_MINIMAL_HEIGHT
+            };
+            (SMALL_UNFURL_WIDTH, h)
+        }
+        LinkUnfurlSize::Big => {
+            let h = if has_thumb {
+                BIG_UNFURL_THUMB_HEIGHT
+            } else if has_desc {
+                BIG_UNFURL_DESC_HEIGHT
+            } else if has_title {
+                BIG_UNFURL_TITLE_HEIGHT
+            } else {
+                BIG_UNFURL_MINIMAL_HEIGHT
+            };
+            (BIG_UNFURL_WIDTH, h)
+        }
+    }
+}
+
+/// Resize `bounds` to `(width, height)` while keeping the node's visual top-left corner fixed in world space.
+#[must_use]
+pub(crate) fn resize_preserving_top_left(bounds: Rect, rot: f64, width: f64, height: f64) -> Rect {
+    let candidate = Rect::new(bounds.x, bounds.y, width, height);
+    if rot.abs() < 1e-9 {
+        return candidate;
+    }
+    let old_tl = node_local_to_world(Vec2::ZERO, bounds, rot);
+    let new_tl = node_local_to_world(Vec2::ZERO, candidate, rot);
+    Rect::new(
+        candidate.x + (old_tl.x - new_tl.x),
+        candidate.y + (old_tl.y - new_tl.y),
+        width,
+        height,
+    )
 }
 
 fn sanitize_blob_pair(
@@ -50,7 +121,66 @@ fn clean_opt_text(raw: Option<String>, max_chars: usize) -> Option<String> {
     Some(t.chars().take(max_chars).collect())
 }
 
+fn has_text(v: Option<&str>) -> bool {
+    v.is_some_and(|s| !s.trim().is_empty())
+}
+
+/// Project aggregated `LinkUnfurlStyleView` when selection targets one or more `LinkUnfurl` nodes.
+#[must_use]
+pub fn selected_link_unfurl_style(engine: &CanvasEngine) -> Option<LinkUnfurlStyleView> {
+    if !is_selection_style_active(engine) {
+        return None;
+    }
+    let fold = fold_selected_nodes(engine, |acc: &mut PropertyFold<LinkUnfurlSize>, node| {
+        if let NodeKind::LinkUnfurl { size, .. } = &node.kind {
+            acc.push_eq(*size);
+        }
+    });
+    Some(LinkUnfurlStyleView {
+        size: fold.finish()?,
+    })
+}
+
+/// Switch `FigJam` link preview size (`Small` | `Big`) atomically across targeted `LinkUnfurl` nodes.
+pub fn set_selection_link_unfurl_size(engine: &mut CanvasEngine, target_size: LinkUnfurlSize) {
+    mutate_selected_nodes(
+        engine,
+        |n| matches!(n.kind, NodeKind::LinkUnfurl { .. }),
+        |_, next| {
+            let NodeKind::LinkUnfurl {
+                title,
+                description,
+                thumbnail_blob,
+                size,
+                ..
+            } = &mut next.kind
+            else {
+                return false;
+            };
+            let (w, h) = canonical_link_unfurl_dimensions(
+                target_size,
+                has_text(title.as_deref()),
+                has_text(description.as_deref()),
+                thumbnail_blob.is_some(),
+            );
+            let same_bounds =
+                (next.bounds.width - w).abs() < 1e-3 && (next.bounds.height - h).abs() < 1e-3;
+            if *size == target_size && same_bounds {
+                return false;
+            }
+            *size = target_size;
+            next.bounds = resize_preserving_top_left(next.bounds, next.rotation_rad, w, h);
+            true
+        },
+    );
+}
+
 impl CanvasEngine {
+    /// Switch `FigJam` link preview size (`Small` | `Big`) across selected `LinkUnfurl` nodes.
+    pub fn set_selection_link_unfurl_size(&mut self, size: LinkUnfurlSize) {
+        set_selection_link_unfurl_size(self, size);
+    }
+
     /// Create a `FigJam`-style `LinkUnfurl` card centered at `screen_pos` (or viewport center) and select it.
     pub fn create_link_unfurl(
         &mut self,
@@ -62,22 +192,27 @@ impl CanvasEngine {
         if !is_valid_http_link_url(trimmed) {
             return None;
         }
+        let title = clean_opt_text(meta.title, 180);
+        let description = clean_opt_text(meta.description, 320);
+        let provider = clean_opt_text(meta.provider, 80);
         let (favicon_blob, favicon_mime) = sanitize_blob_pair(meta.favicon_blob, meta.favicon_mime);
         let (thumbnail_blob, thumbnail_mime) =
             sanitize_blob_pair(meta.thumbnail_blob, meta.thumbnail_mime);
-        let height = if thumbnail_blob.is_some() {
-            UNFURL_WITH_THUMB_HEIGHT
-        } else {
-            DEFAULT_UNFURL_HEIGHT
-        };
+        let size = meta.size.unwrap_or_default();
+        let (width, height) = canonical_link_unfurl_dimensions(
+            size,
+            title.is_some(),
+            description.is_some(),
+            thumbnail_blob.is_some(),
+        );
         let screen = screen_pos
             .filter(|p| p.is_finite())
             .unwrap_or_else(|| Vec2::new(self.viewport.x * 0.5, self.viewport.y * 0.5));
         let center = self.camera.screen_to_world(screen);
         let bounds = Rect::new(
-            center.x - DEFAULT_UNFURL_WIDTH * 0.5,
+            center.x - width * 0.5,
             center.y - height * 0.5,
-            DEFAULT_UNFURL_WIDTH,
+            width,
             height,
         );
         let id = self.alloc_node_id("link");
@@ -90,13 +225,14 @@ impl CanvasEngine {
             z_order,
             kind: NodeKind::LinkUnfurl {
                 url: trimmed.to_owned(),
-                title: clean_opt_text(meta.title, 180),
-                description: clean_opt_text(meta.description, 320),
-                provider: clean_opt_text(meta.provider, 80),
+                title,
+                description,
+                provider,
                 favicon_blob,
                 favicon_mime,
                 thumbnail_blob,
                 thumbnail_mime,
+                size,
             },
             extra: BTreeMap::new(),
         };
@@ -110,7 +246,7 @@ impl CanvasEngine {
         Some(id)
     }
 
-    /// Hydrate metadata/blobs on an existing `LinkUnfurl` node (expands height if a thumbnail arrived).
+    /// Hydrate metadata/blobs on an existing `LinkUnfurl` node and snap bounds to its canonical `Small`/`Big` size.
     pub fn update_link_unfurl(&mut self, node_id: &NodeId, meta: LinkUnfurlMeta) -> bool {
         let Some(mut updated) = self.sync.view_doc.nodes.get(node_id).cloned() else {
             return false;
@@ -124,6 +260,7 @@ impl CanvasEngine {
             favicon_mime,
             thumbnail_blob,
             thumbnail_mime,
+            size,
         } = updated.kind
         else {
             return false;
@@ -131,7 +268,6 @@ impl CanvasEngine {
         let (new_fav_blob, new_fav_mime) = sanitize_blob_pair(meta.favicon_blob, meta.favicon_mime);
         let (new_thumb_blob, new_thumb_mime) =
             sanitize_blob_pair(meta.thumbnail_blob, meta.thumbnail_mime);
-        let had_thumb = thumbnail_blob.is_some();
         let next_thumb_blob = new_thumb_blob.or(thumbnail_blob);
         let next_thumb_mime = next_thumb_blob
             .is_some()
@@ -142,18 +278,27 @@ impl CanvasEngine {
             .is_some()
             .then(|| new_fav_mime.or(favicon_mime))
             .flatten();
-        if !had_thumb && next_thumb_blob.is_some() && updated.bounds.height < 180.0 {
-            updated.bounds.height = UNFURL_WITH_THUMB_HEIGHT;
-        }
+        let next_title = clean_opt_text(meta.title, 180).or(title);
+        let next_desc = clean_opt_text(meta.description, 320).or(description);
+        let next_provider = clean_opt_text(meta.provider, 80).or(provider);
+        let next_size = meta.size.unwrap_or(size);
+        let (w, h) = canonical_link_unfurl_dimensions(
+            next_size,
+            has_text(next_title.as_deref()),
+            has_text(next_desc.as_deref()),
+            next_thumb_blob.is_some(),
+        );
+        updated.bounds = resize_preserving_top_left(updated.bounds, updated.rotation_rad, w, h);
         updated.kind = NodeKind::LinkUnfurl {
             url,
-            title: clean_opt_text(meta.title, 180).or(title),
-            description: clean_opt_text(meta.description, 320).or(description),
-            provider: clean_opt_text(meta.provider, 80).or(provider),
+            title: next_title,
+            description: next_desc,
+            provider: next_provider,
             favicon_blob: next_fav_blob,
             favicon_mime: next_fav_mime,
             thumbnail_blob: next_thumb_blob,
             thumbnail_mime: next_thumb_mime,
+            size: next_size,
         };
         self.dispatch(&Command::ReplaceNodes {
             remove: Vec::new(),

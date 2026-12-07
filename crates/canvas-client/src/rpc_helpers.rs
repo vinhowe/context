@@ -68,6 +68,8 @@ pub(crate) struct LinkUnfurlMetaArgs {
     pub thumbnail_blob: Option<String>,
     #[serde(default)]
     pub thumbnail_mime: Option<String>,
+    #[serde(default)]
+    pub size: Option<canvas_schema::LinkUnfurlSize>,
 }
 
 impl From<LinkUnfurlMetaArgs> for LinkUnfurlMeta {
@@ -80,6 +82,7 @@ impl From<LinkUnfurlMetaArgs> for LinkUnfurlMeta {
             favicon_mime: a.favicon_mime,
             thumbnail_blob: a.thumbnail_blob,
             thumbnail_mime: a.thumbnail_mime,
+            size: a.size,
         }
     }
 }

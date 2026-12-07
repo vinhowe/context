@@ -6,14 +6,42 @@ use super::resize_math::{
 use super::{MIN_NODE_SIZE, MIN_SECTION_SIZE};
 use crate::CanvasEngine;
 use crate::geometry::{
-    LayoutHook, effective_node_bounds_with_layout, effective_node_rotation, layout_card_cached,
-    scale_ink_in_bounds,
+    LayoutHook, descendants_of, effective_node_bounds_with_layout, effective_node_rotation,
+    layout_card_cached, scale_ink_in_bounds,
 };
 use crate::state::{ResizeHandle, ResizingState, ToolState};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{CardChrome, ConnectorEndpoint, Node, NodeId, NodeKind, TextSizing};
 use canvas_sync::{BoardDoc, TextCrdt};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Return `true` when the active selection contains at least one unlocked resizable node.
+#[must_use]
+pub(super) fn can_resize_selection_in_doc(doc: &BoardDoc, selection: &BTreeSet<NodeId>) -> bool {
+    for id in selection {
+        let Some(node) = doc.nodes.get(id) else {
+            continue;
+        };
+        if matches!(node.kind, NodeKind::Group) {
+            for desc_id in descendants_of(doc, id) {
+                if let Some(desc) = doc.nodes.get(&desc_id)
+                    && !matches!(desc.kind, NodeKind::Group)
+                    && desc.is_resizable()
+                {
+                    return true;
+                }
+            }
+        } else if node.is_resizable() {
+            return true;
+        }
+    }
+    false
+}
+
+#[must_use]
+pub(super) fn can_resize_selection(engine: &CanvasEngine) -> bool {
+    can_resize_selection_in_doc(&engine.sync.view_doc, &engine.selection)
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ResizeFlags {
@@ -64,6 +92,9 @@ pub(super) fn begin_resize(
     group_rotation: f64,
     start_world: Vec2,
 ) {
+    if !can_resize_selection(engine) {
+        return;
+    }
     // Resizing a single Section resizes ONLY the Section itself without squishing its children!
     let include_section_children = false;
     let originals = collect_selected_originals(engine, include_section_children);
@@ -168,9 +199,9 @@ fn apply_single_resize(
             *crop = next_crop;
             b
         }
+        NodeKind::LinkUnfurl { .. } => orig.bounds,
         NodeKind::Media { .. }
         | NodeKind::Widget { .. }
-        | NodeKind::LinkUnfurl { .. }
         | NodeKind::Group
         | NodeKind::Connector { .. } => {
             resize_single_rotated(orig.bounds, effective_node_rotation(orig), opts)
@@ -242,11 +273,22 @@ fn apply_multi_resize(
                 scale_free_endpoint(start, res.initial_box, next_group, (sx, sy));
                 scale_free_endpoint(end, res.initial_box, next_group, (sx, sy));
             }
+            NodeKind::LinkUnfurl { .. } => {
+                let cx =
+                    next_group.x + (orig_eff.x + orig_eff.width * 0.5 - res.initial_box.x) * sx;
+                let cy =
+                    next_group.y + (orig_eff.y + orig_eff.height * 0.5 - res.initial_box.y) * sy;
+                b = Rect::new(
+                    cx - orig_eff.width * 0.5,
+                    cy - orig_eff.height * 0.5,
+                    orig_eff.width,
+                    orig_eff.height,
+                );
+            }
             NodeKind::Section { .. }
             | NodeKind::Group
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. }
-            | NodeKind::LinkUnfurl { .. } => {}
+            | NodeKind::Widget { .. } => {}
         }
         next.bounds = b;
         doc.nodes.insert(id.clone(), next);

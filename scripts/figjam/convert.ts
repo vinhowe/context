@@ -229,8 +229,12 @@ function convertMediaNode(n: FigJamNode, parent: string | null, ctx: ConvertCont
   bumpStat(ctx.stats, "media");
 }
 
+function inferLinkUnfurlSize(n: FigJamNode): "small" | "big" {
+  return n.width >= 400 && n.height <= 130 ? "small" : "big";
+}
+
 function buildLinkUnfurlKind(url: string, n: FigJamNode, fav?: UploadedBlob): Record<string, unknown> {
-  const kind: Record<string, unknown> = { type: "link_unfurl", url };
+  const kind: Record<string, unknown> = { type: "link_unfurl", url, size: inferLinkUnfurlSize(n) };
   const meta = n.linkUnfurlData;
   if (meta?.title) kind.title = meta.title;
   if (meta?.description) kind.description = meta.description;

@@ -23,6 +23,7 @@ struct SelectionBarView: View {
   let sectionStyle: CanvasSectionStyle?
   let connectorStyle: CanvasConnectorStyle?
   var mediaStyle: CanvasMediaStyle? = nil
+  var linkUnfurlStyle: CanvasLinkUnfurlStyle? = nil
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
@@ -44,6 +45,7 @@ struct SelectionBarView: View {
   var onSetMediaFrame: (String) -> Void = { _ in }
   var onSetMediaCropping: (Bool) -> Void = { _ in }
   var onResetMediaCrop: () -> Void = {}
+  var onSetLinkUnfurlSize: (String) -> Void = { _ in }
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
@@ -52,7 +54,7 @@ struct SelectionBarView: View {
   }
 
   private var hasStyleSection: Bool {
-    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil
+    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil || linkUnfurlStyle != nil
   }
 
   var body: some View {
@@ -99,6 +101,10 @@ struct SelectionBarView: View {
           onSetMediaCropping: onSetMediaCropping,
           onResetMediaCrop: onResetMediaCrop
         )
+      }
+      if let unfurl = linkUnfurlStyle {
+        if textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil { Divider().frame(height: 18) }
+        SelectionLinkUnfurlControlsView(linkUnfurlStyle: unfurl, onSetSize: onSetLinkUnfurlSize)
       }
       if !isEditing && hasSelection {
         if selectedCount >= 2 {

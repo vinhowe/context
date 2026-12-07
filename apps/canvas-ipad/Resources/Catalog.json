@@ -1407,6 +1407,22 @@
     "status": "draft",
     "template": "Connect an agent to this board"
   },
+  "link_unfurl.size_big": {
+    "status": "draft",
+    "template": "Big"
+  },
+  "link_unfurl.size_big_tooltip": {
+    "status": "draft",
+    "template": "Full preview card"
+  },
+  "link_unfurl.size_small": {
+    "status": "draft",
+    "template": "Small"
+  },
+  "link_unfurl.size_small_tooltip": {
+    "status": "draft",
+    "template": "Compact link card"
+  },
   "live_frame.desktop_only_snapshot": {
     "status": "draft",
     "template": "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."

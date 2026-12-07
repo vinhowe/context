@@ -6,6 +6,7 @@
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
   import SelectionCardControls from "#lib/components/SelectionCardControls.svelte";
+  import SelectionLinkUnfurlControls from "#lib/components/SelectionLinkUnfurlControls.svelte";
   import SelectionMediaControls from "#lib/components/SelectionMediaControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
@@ -15,6 +16,7 @@
     CardStyleView,
     ConnectorStyleView,
     InkStyleView,
+    LinkUnfurlStyleView,
     MediaStyleView,
     SectionStyleView,
     TextStyleView,
@@ -37,6 +39,7 @@
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
     mediaStyle?: MediaStyleView | null;
+    linkUnfurlStyle?: LinkUnfurlStyleView | null;
     colorPresets: OklchColor[];
     styleActions: SelectionStyleActions;
     onEditConnectorLabel: () => void;
@@ -198,6 +201,19 @@
       />
     {/if}
 
+    {#if p.linkUnfurlStyle}
+      <SelectionLinkUnfurlControls
+        linkUnfurlStyle={p.linkUnfurlStyle}
+        hasPreceding={p.textStyle !== null ||
+          Boolean(p.cardStyle) ||
+          p.inkStyle !== null ||
+          p.sectionStyle !== null ||
+          p.connectorStyle !== null ||
+          Boolean(p.mediaStyle)}
+        onSetLinkUnfurlSize={p.styleActions.setLinkUnfurlSize}
+      />
+    {/if}
+
     {#if !p.isEditing && p.hasSelection}
       {#if p.selectedCount >= 2}
         <SelectionAlignControls
@@ -206,7 +222,7 @@
           onRunAction={p.onRunAction}
         />
       {/if}
-      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || Boolean(p.mediaStyle) || p.selectedCount >= 2}
+      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || Boolean(p.mediaStyle) || Boolean(p.linkUnfurlStyle) || p.selectedCount >= 2}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">

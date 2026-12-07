@@ -403,6 +403,7 @@ struct CanvasChromeOverlay: View {
       sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
       connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
       mediaStyle: inlineEditing ? nil : bridge.selectionOverlay.active_media_style,
+      linkUnfurlStyle: inlineEditing ? nil : bridge.selectionOverlay.active_link_unfurl_style,
       colors: bridge.colors,
       onSetFont: { bridge.setSelectionFont($0) },
       onSetAlign: { bridge.setSelectionAlign($0) },
@@ -424,6 +425,7 @@ struct CanvasChromeOverlay: View {
       onSetMediaFrame: { bridge.setSelectionMediaFrame($0) },
       onSetMediaCropping: { bridge.setMediaCropping($0) },
       onResetMediaCrop: { bridge.resetSelectionMediaCrop() },
+      onSetLinkUnfurlSize: { bridge.setSelectionLinkUnfurlSize($0) },
       onEditConnectorLabel: {
         bridge.runAction(
           id: "connector.edit_label",

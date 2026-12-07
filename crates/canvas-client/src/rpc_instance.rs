@@ -328,6 +328,9 @@ impl CanvasClientCore {
             C::SetSelectionMediaFrame { frame } => {
                 void!(e.set_selection_media_frame(frame.into_or_default()))
             }
+            C::SetSelectionLinkUnfurlSize { size } => {
+                void!(e.set_selection_link_unfurl_size(size.into_or_default()))
+            }
             C::SetSelectionMediaCrop {
                 x,
                 y,

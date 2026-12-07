@@ -23,8 +23,9 @@ pub use connector::{
 pub use input::{InputEvent, StylusSample};
 pub use media::detect_media_mime;
 pub use node::{
-    AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, MediaFrame, MediaSource,
-    Node, NodeId, NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_valid_media_crop, is_valid_media_mime,
+    AgentTurnId, BlobHash, BoardId, FolderId, InkPointDelta, InkStroke, LinkUnfurlSize, MediaFrame,
+    MediaSource, Node, NodeId, NodeKind, UNTRUSTED_WIDGET_EXTRA_KEY, is_valid_media_crop,
+    is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
 pub use semantic::{SemanticNode, SemanticRole, SemanticTree};

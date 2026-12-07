@@ -21,6 +21,8 @@ export type ConnectorRouting = "elbow" | "straight";
 
 export type MediaFrame = "none" | "subtle" | "photo";
 
+export type LinkUnfurlSize = "small" | "big";
+
 interface CardStroke {
   color: OklchColor;
   width: number;
@@ -75,4 +77,8 @@ export interface MediaStyleView {
   frame: MediaFrame | null;
   is_cropped: boolean | null;
   is_cropping: boolean;
+}
+
+export interface LinkUnfurlStyleView {
+  size: LinkUnfurlSize | null;
 }

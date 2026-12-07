@@ -88,7 +88,7 @@ pub use inspect::{
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, MOD_STYLUS, SpringHold};
 pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
-pub use link_unfurl::LinkUnfurlMeta;
+pub use link_unfurl::{LinkUnfurlMeta, LinkUnfurlStyleView};
 pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };

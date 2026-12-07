@@ -126,9 +126,18 @@ void describe("convertFigJamDump", () => {
           type: "LINK_UNFURL",
           x: 600,
           y: 600,
-          width: 300,
-          height: 120,
+          width: 304,
+          height: 316,
           linkUnfurlData: { url: "https://arxiv.org/abs/1234.5678", title: "Paper", provider: "arXiv" },
+        },
+        {
+          id: "1:9",
+          type: "LINK_UNFURL",
+          x: 600,
+          y: 950,
+          width: 480,
+          height: 112,
+          linkUnfurlData: { url: "https://arxiv.org/abs/9999.0001", title: "Compact Paper", provider: "arXiv" },
         },
         {
           id: "1:8",
@@ -168,7 +177,12 @@ void describe("convertFigJamDump", () => {
 
     const unfurl = findNode(res.nodes, "fj_1_7");
     assert.equal(unfurl.kind.type, "link_unfurl");
+    assert.equal(unfurl.kind.size, "big");
     assert.equal(unfurl.kind.favicon_blob, "b".repeat(64));
+
+    const smallUnfurl = findNode(res.nodes, "fj_1_9");
+    assert.equal(smallUnfurl.kind.type, "link_unfurl");
+    assert.equal(smallUnfurl.kind.size, "small");
 
     const conn = findNode(res.nodes, "fj_1_8");
     assert.equal(conn.kind.routing, "straight");

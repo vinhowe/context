@@ -3550,6 +3550,22 @@ template = "Subtle border"
 status = "draft"
 template = "Photo frame"
 
+[entries."link_unfurl.size_small"]
+status = "draft"
+template = "Small"
+
+[entries."link_unfurl.size_big"]
+status = "draft"
+template = "Big"
+
+[entries."link_unfurl.size_small_tooltip"]
+status = "draft"
+template = "Compact link card"
+
+[entries."link_unfurl.size_big_tooltip"]
+status = "draft"
+template = "Full preview card"
+
 [entries."section.hide"]
 status = "draft"
 template = "Hide contents"

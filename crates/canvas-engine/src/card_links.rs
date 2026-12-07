@@ -118,7 +118,12 @@ impl CanvasEngine {
                     );
                     return hit_layout_link(&layout.links, Vec2::new(local.x, local.y - dy));
                 }
-                NodeKind::LinkUnfurl { url, .. } => {
+                NodeKind::LinkUnfurl {
+                    url,
+                    thumbnail_blob,
+                    size,
+                    ..
+                } => {
                     let bounds = scene.node_bounds_raw(node);
                     let rot = scene.node_rotation(node);
                     let local = world_to_node_local(world, bounds, rot);
@@ -129,7 +134,17 @@ impl CanvasEngine {
                     {
                         continue;
                     }
-                    let on_footer = bounds.height <= 64.0 || local.y >= bounds.height - 32.0;
+                    let in_small_thumb = *size == canvas_schema::LinkUnfurlSize::Small
+                        && thumbnail_blob.is_some()
+                        && bounds.width >= 180.0
+                        && bounds.height >= 64.0
+                        && {
+                            let pad = 12.0_f64.min(bounds.width * 0.1).min(bounds.height * 0.15);
+                            let thumb_s = (bounds.height - pad * 2.0).clamp(44.0, 88.0);
+                            local.x >= bounds.width - pad - thumb_s
+                        };
+                    let on_footer = !in_small_thumb
+                        && (bounds.height <= 64.0 || local.y >= bounds.height - 32.0);
                     return (on_footer && is_safe_http_url(url)).then(|| url.clone());
                 }
                 _ => {}

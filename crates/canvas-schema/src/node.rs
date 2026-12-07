@@ -113,6 +113,17 @@ pub enum MediaFrame {
     Photo,
 }
 
+/// Display size variant for `FigJam`-style `NodeKind::LinkUnfurl` preview cards.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkUnfurlSize {
+    /// Compact horizontal bookmark card (no tall top preview banner).
+    Small,
+    /// Expanded vertical preview card (top thumbnail banner when available, title, description, footer).
+    #[default]
+    Big,
+}
+
 /// Validate that a normalized `0..1` UV crop rect is finite, positive, and inside `[0, 1]`.
 #[must_use]
 pub fn is_valid_media_crop(crop: Rect) -> bool {
@@ -232,6 +243,8 @@ pub enum NodeKind {
         thumbnail_blob: Option<BlobHash>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         thumbnail_mime: Option<String>,
+        #[serde(default)]
+        size: LinkUnfurlSize,
     },
 }
 
@@ -288,6 +301,12 @@ impl Node {
         )
     }
 
+    /// Return `true` if this node supports arbitrary manual resize handles.
+    #[must_use]
+    pub const fn is_resizable(&self) -> bool {
+        !self.is_locked() && !matches!(self.kind, NodeKind::LinkUnfurl { .. })
+    }
+
     /// Return `true` if this node kind supports aspect-ratio locking during resize.
     #[must_use]
     pub const fn supports_aspect_lock(&self) -> bool {
@@ -297,7 +316,6 @@ impl Node {
                 | NodeKind::Card { .. }
                 | NodeKind::Section { .. }
                 | NodeKind::Widget { .. }
-                | NodeKind::LinkUnfurl { .. }
                 | NodeKind::Ink(_)
         )
     }

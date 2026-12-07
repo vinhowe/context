@@ -11,6 +11,7 @@ import {
   type CardShape,
   type ConnectorCap,
   type ConnectorRouting,
+  type LinkUnfurlSize,
   type MediaFrame,
   type EraserMode,
   type TextAlign,
@@ -205,6 +206,7 @@ export interface SelectionStyleActions {
   setMediaFrame: (frame: MediaFrame) => void;
   setMediaCropping: (active: boolean) => void;
   resetMediaCrop: () => void;
+  setLinkUnfurlSize: (size: LinkUnfurlSize) => void;
   setWidgetTitle: (nodeId: string, title: string) => void;
 }
 
@@ -265,6 +267,7 @@ export function createSelectionStyleActions(
     setMediaFrame: (frame) => mutate((c) => canvasCallVoid(c, "set_selection_media_frame", { frame })),
     setMediaCropping: (active) => mutate((c) => canvasCallVoid(c, "set_media_cropping", { active })),
     resetMediaCrop: () => mutate((c) => canvasCallVoid(c, "reset_selection_media_crop")),
+    setLinkUnfurlSize: (size) => mutate((c) => canvasCallVoid(c, "set_selection_link_unfurl_size", { size })),
     setWidgetTitle: (nodeId, title) => mutate((c) => canvasCallVoid(c, "set_widget_title", { node_id: nodeId, title })),
   };
 }

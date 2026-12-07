@@ -3,8 +3,8 @@
 use canvas_engine::{InkOcrResult, InvocationSource, ToolMode};
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{
-    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, MediaFrame, NodeId,
-    TextAlign, TextFont, TextSizing,
+    CardShape, ClientKind, ConnectorCap, ConnectorRouting, EraserMode, LinkUnfurlSize, MediaFrame,
+    NodeId, TextAlign, TextFont, TextSizing,
 };
 use serde::Deserialize;
 
@@ -313,6 +313,9 @@ pub(crate) enum ClientCall {
     },
     SetSelectionMediaFrame {
         frame: EnumOrFallback<MediaFrame>,
+    },
+    SetSelectionLinkUnfurlSize {
+        size: EnumOrFallback<LinkUnfurlSize>,
     },
     SetSelectionMediaCrop {
         x: Option<f64>,

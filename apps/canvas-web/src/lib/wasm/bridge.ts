@@ -58,6 +58,8 @@ export type {
   EditSessionView,
   EraserMode,
   InkStyleView,
+  LinkUnfurlSize,
+  LinkUnfurlStyleView,
   MathLayout,
   MediaFrame,
   MediaStyleView,

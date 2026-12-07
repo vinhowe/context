@@ -107,6 +107,7 @@ pub struct SelectionOverlayView {
     pub active_section_style: Option<SectionStyleView>,
     pub active_connector_style: Option<ConnectorStyleView>,
     pub active_media_style: Option<crate::selection_style::MediaStyleView>,
+    pub active_link_unfurl_style: Option<crate::LinkUnfurlStyleView>,
     pub active_media_lock: Option<PropertyState<bool>>,
     pub active_aspect_lock: Option<PropertyState<bool>>,
     pub can_group: bool,

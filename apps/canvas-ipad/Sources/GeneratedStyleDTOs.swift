@@ -82,3 +82,7 @@ struct CanvasMediaStyle: Codable, Equatable, Sendable {
   let is_cropped: Bool?
   let is_cropping: Bool
 }
+
+struct CanvasLinkUnfurlStyle: Codable, Equatable, Sendable {
+  let size: String?
+}

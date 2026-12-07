@@ -158,6 +158,7 @@
         sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
         connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
         mediaStyle={session.isEditingAny ? null : selectionOverlay.active_media_style}
+        linkUnfurlStyle={session.isEditingAny ? null : selectionOverlay.active_link_unfurl_style}
         colorPresets={session.toolPrefs.color_presets}
         styleActions={session.styleActions}
         onEditConnectorLabel={session.editConnectorLabelAction}
