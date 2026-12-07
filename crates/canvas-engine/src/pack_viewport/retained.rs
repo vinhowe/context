@@ -29,6 +29,10 @@ pub(crate) const MAX_ANCHOR_DRIFT: f64 = 16_384.0;
 /// Margin fraction added on each side of `view_world` (`0.25` => `1.5×` width × `1.5×` height).
 pub(crate) const STATIC_PAD_FRACTION: f64 = 0.25;
 
+/// Maximum zoom ratio drift (`1.12×`, strictly tighter than photo LOD's `1.15×` hysteresis)
+/// within which smooth pinch/wheel zoom reuses the retained static GPU scene with zero repacking.
+pub(crate) const ZOOM_REUSE_RATIO: f64 = 1.12;
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct StaticSceneKey {
     board_id: String,
@@ -37,7 +41,7 @@ pub(crate) struct StaticSceneKey {
     text_rev: u64,
     font_gen: u64,
     slug_epoch: u64,
-    zoom_bits: u64,
+    ink_lod_tier: u8,
     dpr_bits: u64,
     is_dark: bool,
     html_in_canvas_enabled: bool,
@@ -72,6 +76,7 @@ pub(crate) struct RetainedSceneState {
     valid: bool,
     key: StaticSceneKey,
     scene_anchor: Vec2,
+    static_zoom: f64,
     padded_world: Rect,
     static_epoch: u64,
     last_all_media_hash: u64,
@@ -149,7 +154,7 @@ impl RetainedSceneState {
             text_rev: input.text.text_revision(),
             font_gen,
             slug_epoch,
-            zoom_bits: zoom.to_bits(),
+            ink_lod_tier: crate::ink::InkLodTier::from_zoom(zoom) as u8,
             dpr_bits: dpr.to_bits(),
             is_dark: input.is_dark,
             html_in_canvas_enabled: input.html_in_canvas_enabled,
@@ -187,8 +192,14 @@ impl RetainedSceneState {
         next_key: &StaticSceneKey,
         view_world: Rect,
         camera_origin: Vec2,
+        zoom: f64,
     ) -> bool {
-        if !self.valid || self.key != *next_key {
+        if !self.valid || self.key != *next_key || self.static_zoom <= 0.0 {
+            return false;
+        }
+        let zoom_ok = zoom <= self.static_zoom * ZOOM_REUSE_RATIO
+            && self.static_zoom <= zoom * ZOOM_REUSE_RATIO;
+        if !zoom_ok {
             return false;
         }
         let dx = (camera_origin.x - self.scene_anchor.x).abs();
@@ -198,17 +209,22 @@ impl RetainedSceneState {
             && rect_contains(self.padded_world, view_world)
     }
 
-    /// Begin a static rebuild anchored at `camera_origin`.
-    /// Uses exact `view_world` on cold load and zoom changes (avoiding wasted 2.25× offscreen work
-    /// during pinch-zoom and preserving exact viewport culling), and expands to a 1.5× padded
-    /// window as soon as the user pans at a steady zoom so subsequent pan frames hit zero repacks.
-    pub(crate) fn begin_rebuild(&mut self, key: StaticSceneKey, view_world: Rect, origin: Vec2) {
-        let is_steady_zoom_pan = self.valid
+    /// Begin a static rebuild anchored at `(origin, zoom)`.
+    /// Uses exact `view_world` on cold load and zoom-in (where `view_world` stays inside the
+    /// prior window), and expands to a 1.5× padded window whenever `view_world` exits the prior
+    /// window on the same board (panning or zooming out) so subsequent motion frames hit zero
+    /// repacks.
+    pub(crate) fn begin_rebuild(
+        &mut self,
+        key: StaticSceneKey,
+        view_world: Rect,
+        origin: Vec2,
+        zoom: f64,
+    ) {
+        let exited_window = self.valid
             && self.key.board_id == key.board_id
-            && self.key.zoom_bits == key.zoom_bits
-            && (self.scene_anchor.x.to_bits() != origin.x.to_bits()
-                || self.scene_anchor.y.to_bits() != origin.y.to_bits());
-        let pad_fraction = if is_steady_zoom_pan {
+            && !rect_contains(self.padded_world, view_world);
+        let pad_fraction = if exited_window {
             STATIC_PAD_FRACTION
         } else {
             0.0
@@ -216,6 +232,7 @@ impl RetainedSceneState {
         self.key = key;
         self.last_all_media_hash = self.pending_all_media_hash;
         self.scene_anchor = origin;
+        self.static_zoom = zoom;
         self.padded_world = expand_world_rect(view_world, pad_fraction);
         self.static_widget_ids.clear();
         self.valid = false;

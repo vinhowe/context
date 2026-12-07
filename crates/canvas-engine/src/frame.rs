@@ -177,7 +177,7 @@ impl FrameScratch {
         let (next_key, view_world, viewport, zoom) = ctx;
         self.clear_per_frame_buffers();
         self.retained
-            .begin_rebuild(next_key, view_world, input.camera.origin);
+            .begin_rebuild(next_key, view_world, input.camera.origin, zoom);
         let padded = self.retained.padded_world();
         self.spatial_index
             .query_visible_ranks(padded, &[], &mut self.visible_ranks_scratch);
@@ -219,9 +219,9 @@ impl FrameScratch {
         self.bufs.ink_cache.sync_doc(input.doc);
         self.bufs.image_dedup.sync_doc(input.doc);
         let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);
-        let reuse_static = self
-            .retained
-            .can_reuse(&next_key, view_world, input.camera.origin);
+        let reuse_static =
+            self.retained
+                .can_reuse(&next_key, view_world, input.camera.origin, zoom);
         let memo_text = PerFrameTextMemo::with_backing(
             input.text,
             core::mem::take(&mut self.text_memo_backing),
