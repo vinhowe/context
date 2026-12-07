@@ -75,7 +75,10 @@
   const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
   const busy = $derived(sending.has(draftKey));
   const readiness = $derived(composerSendReadiness(textValue, attachments.items));
-  const displayError = $derived(error ?? attachments.intakeError);
+  const failedAttachmentError = $derived(
+    attachments.items.find((item) => item.status === "failed" && item.error !== null)?.error ?? null,
+  );
+  const displayError = $derived(error ?? attachments.intakeError ?? failedAttachmentError);
 
   const issueRefs = createIssueRefPopup({
     getView: () => editorView,

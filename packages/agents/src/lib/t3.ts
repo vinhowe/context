@@ -247,13 +247,50 @@ export function deleteAttachmentUpload(id: EnvironmentId, attachmentId: string):
   });
 }
 
+/** Subscribes briefly to `preparedConnectionValueAtom` so stream-backed connections emit even with no asset readers. */
+function waitForPreparedConnection(
+  id: EnvironmentId,
+  signal?: AbortSignal,
+): Promise<{ readonly httpBaseUrl: string } | null> {
+  const atom = session.preparedConnectionValueAtom(id);
+  let unsubscribe: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: { readonly httpBaseUrl: string } | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      unsubscribe?.();
+      signal?.removeEventListener("abort", onAbort);
+      resolve(value);
+    };
+    const onAbort = () => finish(null);
+    if (signal?.aborted) {
+      finish(null);
+      return;
+    }
+    unsubscribe = registry.subscribe(atom, (next) => {
+      const conn = Option.getOrUndefined(next);
+      if (conn) finish(conn);
+    });
+    const immediate = Option.getOrUndefined(registry.get(atom));
+    if (immediate) {
+      finish(immediate);
+      return;
+    }
+    timer = setTimeout(() => finish(null), 5_000);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 /** Mints a signed upload slot on `id`'s T3 server and POSTs the raw file bytes. */
 export async function uploadAttachment(id: EnvironmentId, req: AttachmentUploadRequest): Promise<ChatAttachment> {
   const { resolvedKind, mimeType, payload } = buildUploadInput(req);
   const minted = await settle(
     runAtomCommand(registry, attachmentAtoms.createUploadUrl, { environmentId: id, input: payload }),
   );
-  const conn = Option.getOrUndefined(registry.get(session.preparedConnectionValueAtom(id)));
+  const conn = await waitForPreparedConnection(id, req.signal);
   const url = conn ? resolveAssetUrl(conn.httpBaseUrl, minted.relativeUrl) : null;
   if (!url) {
     deleteAttachmentUpload(id, minted.attachmentId);
