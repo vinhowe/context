@@ -34,10 +34,16 @@ describe("editorKeyAction", () => {
     );
   });
 
-  it("submits on Cmd+Enter and Ctrl+Enter in insert or idle normal mode", () => {
+  it("submits on Cmd+Enter and Ctrl+Enter in insert, idle normal, visual, or pending vim modes", () => {
     expect(editorKeyAction(key("Enter", { metaKey: true }), state())).toBe("submit");
     expect(editorKeyAction(key("Enter", { ctrlKey: true }), state())).toBe("submit");
     expect(editorKeyAction(key("Enter", { metaKey: true }), state({ insertMode: false, idleNormal: true }))).toBe(
+      "submit",
+    );
+    expect(editorKeyAction(key("Enter", { metaKey: true }), state({ insertMode: false, idleNormal: false }))).toBe(
+      "submit",
+    );
+    expect(editorKeyAction(key("Enter", { ctrlKey: true }), state({ insertMode: false, idleNormal: false }))).toBe(
       "submit",
     );
     expect(editorKeyAction(key("Enter", { metaKey: true, repeat: true }), state())).toBe("consume");

@@ -162,7 +162,7 @@
 
   // Capture runs before CodeMirror's own handlers on the content element.
   function onKeydown(event: KeyboardEvent) {
-    if (event.target !== view?.contentDOM) return;
+    if (!view || !(event.target instanceof Node) || !view.contentDOM.contains(event.target)) return;
     const action = editorKeyAction(
       {
         key: event.key,
@@ -212,11 +212,12 @@
       void onPasteImage(file);
       return true;
     };
+    const editorDefaultKeymap = defaultKeymap.filter((binding) => binding.key !== "Mod-Enter");
     return [
       createVimExtension(),
       history(),
       drawSelection(),
-      keymap.of([...defaultKeymap, ...historyKeymap]),
+      keymap.of([...editorDefaultKeymap, ...historyKeymap]),
       placeholderText(plain(placeholder)),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ "aria-label": plain(placeholder) }),
