@@ -6,8 +6,13 @@
 import {
   assetUrlStateFromResult,
   createAssetEnvironmentAtoms,
+  resolveAssetUrl,
   type AssetUrlState,
 } from "@t3tools/client-runtime/state/assets";
+import {
+  createAttachmentEnvironmentAtoms,
+  deletePendingAttachmentUpload,
+} from "@t3tools/client-runtime/state/attachments";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from "@t3tools/client-runtime/work-log/item-detail";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -22,10 +27,13 @@ import {
   type EnvironmentThreadState,
 } from "@t3tools/client-runtime/state/threads";
 import {
+  ChatAttachmentId,
   CommandId,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
+  PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
   type AssetResource,
+  type AttachmentCreateUploadUrlInput,
   type ChatAttachment,
   type EnvironmentId,
   type ModelSelection,
@@ -74,6 +82,7 @@ const threads = createEnvironmentThreadStateAtoms(runtime);
 const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
 const session = createEnvironmentSessionAtoms(runtime);
 const assets = createAssetEnvironmentAtoms(runtime);
+const attachmentAtoms = createAttachmentEnvironmentAtoms(runtime);
 const NO_CONFIG = Atom.make<ServerConfig | null>(null);
 const server = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: () => NO_CONFIG });
 const launchThread = createEnvironmentRpcCommand(runtime, {
@@ -196,19 +205,102 @@ function dispatch(id: EnvironmentId, input: Dispatchable) {
 
 export type MessageSendMode = "start" | "steer" | "queue";
 
+export interface AttachmentUploadRequest {
+  readonly file: File;
+  readonly kind: "image" | "file";
+  readonly name: string;
+  readonly mimeType: string;
+  readonly signal?: AbortSignal | undefined;
+}
+
+function buildUploadInput(req: AttachmentUploadRequest): {
+  readonly resolvedKind: "image" | "file";
+  readonly mimeType: string;
+  readonly payload: AttachmentCreateUploadUrlInput;
+} {
+  const supportedImage =
+    req.kind === "image"
+      ? PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES.find((m) => m === req.mimeType.toLowerCase())
+      : undefined;
+  if (supportedImage) {
+    return {
+      resolvedKind: "image",
+      mimeType: supportedImage,
+      payload: { type: "image", name: req.name, mimeType: supportedImage, sizeBytes: req.file.size },
+    };
+  }
+  const mimeType = req.mimeType.trim() || "application/octet-stream";
+  return {
+    resolvedKind: "file",
+    mimeType,
+    payload: { type: "file", name: req.name, mimeType, sizeBytes: req.file.size },
+  };
+}
+
+/** Deletes an unsent uploaded attachment on `id`'s T3 server (best-effort). */
+export function deleteAttachmentUpload(id: EnvironmentId, attachmentId: string): void {
+  deletePendingAttachmentUpload({
+    registry,
+    remove: attachmentAtoms.remove,
+    environmentId: id,
+    attachmentId,
+  });
+}
+
+/** Mints a signed upload slot on `id`'s T3 server and POSTs the raw file bytes. */
+export async function uploadAttachment(id: EnvironmentId, req: AttachmentUploadRequest): Promise<ChatAttachment> {
+  const { resolvedKind, mimeType, payload } = buildUploadInput(req);
+  const minted = await settle(
+    runAtomCommand(registry, attachmentAtoms.createUploadUrl, { environmentId: id, input: payload }),
+  );
+  const conn = Option.getOrUndefined(registry.get(session.preparedConnectionValueAtom(id)));
+  const url = conn ? resolveAssetUrl(conn.httpBaseUrl, minted.relativeUrl) : null;
+  if (!url) {
+    deleteAttachmentUpload(id, minted.attachmentId);
+    throw new Error("Environment is not connected.");
+  }
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": mimeType },
+      body: req.file,
+      ...(req.signal ? { signal: req.signal } : {}),
+    });
+    if (!response.ok) throw new Error(`Upload rejected (${String(response.status)})`);
+  } catch (cause) {
+    deleteAttachmentUpload(id, minted.attachmentId);
+    throw cause;
+  }
+  return {
+    type: resolvedKind,
+    id: ChatAttachmentId.make(minted.attachmentId),
+    name: req.name,
+    mimeType,
+    sizeBytes: req.file.size,
+  };
+}
+
 /** Starts a run when idle, steers the active run, or queues after it. */
-export function sendMessage(id: EnvironmentId, threadId: ThreadId, text: string, mode: MessageSendMode) {
+export function sendMessage(
+  id: EnvironmentId,
+  threadId: ThreadId,
+  payload: {
+    readonly text: string;
+    readonly mode: MessageSendMode;
+    readonly attachments?: readonly ChatAttachment[] | undefined;
+  },
+) {
   return dispatch(id, {
     type: "message.dispatch",
     commandId: newCommandId(),
     threadId,
     messageId: MessageId.make(crypto.randomUUID()),
-    text,
-    attachments: [],
+    text: payload.text,
+    attachments: [...(payload.attachments ?? [])],
     createdBy: "user",
     creationSource: "web",
-    ...(mode === "steer" ? { deliveryIntent: "steer" as const } : {}),
-    dispatchMode: mode === "queue" ? { type: "queue_after_active" } : { type: "start_immediately" },
+    ...(payload.mode === "steer" ? { deliveryIntent: "steer" as const } : {}),
+    dispatchMode: payload.mode === "queue" ? { type: "queue_after_active" } : { type: "start_immediately" },
   });
 }
 
@@ -289,9 +381,13 @@ export async function startThread(
     modelSelection: ModelSelection;
     runtimeMode: RuntimeMode;
     text: string;
+    attachments?: readonly ChatAttachment[] | undefined;
     workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy;
   },
 ): Promise<ThreadId> {
+  const list = [...(input.attachments ?? [])];
+  const firstName = list[0]?.name.slice(0, 60).trim() ?? "";
+  const fallbackTitle = firstName.length > 0 ? firstName : "New thread";
   const result = await settle(
     runAtomCommand(registry, launchThread, {
       environmentId: id,
@@ -299,13 +395,13 @@ export async function startThread(
         commandId: newCommandId(),
         creationSource: "web",
         projectId: input.projectId,
-        title: input.text.slice(0, 60).trim() || "New thread",
+        title: input.text.slice(0, 60).trim() || fallbackTitle,
         generateTitle: true,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
         interactionMode: "default",
         workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
-        initialMessage: { text: input.text, attachments: [] },
+        initialMessage: { text: input.text, attachments: list },
       },
     }),
   );

@@ -506,6 +506,10 @@ template = "remote"
 status = "approved"
 template = "worktree"
 
+[entries."agents.composer.attach_label"]
+status = "draft"
+template = "Attach image or file"
+
 [entries."agents.composer.first"]
 status = "draft"
 template = "What should the agent do?"
@@ -526,6 +530,14 @@ template = "Queue a message for after this run"
 status = "approved"
 template = "Queue"
 
+[entries."agents.composer.remove_attachment"]
+status = "draft"
+template = "Remove attachment"
+
+[entries."agents.composer.retry_upload"]
+status = "draft"
+template = "Retry upload"
+
 [entries."agents.composer.running"]
 status = "draft"
 template = "Queue a message for after this run, or steer now"
@@ -541,6 +553,10 @@ template = "Sending"
 [entries."agents.composer.steer"]
 status = "approved"
 template = "Steer"
+
+[entries."agents.composer.uploading"]
+status = "draft"
+template = "Uploading"
 
 [entries."agents.folders.add"]
 status = "draft"

@@ -7,18 +7,26 @@
 
 <script lang="ts">
   import type { EditorView } from "@codemirror/view";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
 
-  import { Button, Icon, Kbd } from "@context/ui";
-  import { copy, type Text as Shown } from "../lib/copy";
+  import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
+  import { composerSendReadiness } from "../lib/composerAttachments";
+  import { ComposerAttachmentsController } from "../lib/composerAttachments.svelte";
+  import { copy, plain, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
+  import { clipboardFiles, hasDraggedFiles } from "../lib/editorHelpers";
   import { attachPopupKeydown, createIssueRefPopup, dispatchTextEdit } from "../lib/editorPopup.svelte";
+  import type { ChatAttachment, EnvironmentId } from "../lib/t3";
   import type { EditorControls } from "../keys/nav.svelte";
+  import ComposerAttachmentStrip from "./ComposerAttachmentStrip.svelte";
   import Editor from "./Editor.svelte";
   import IssueRefPicker from "./IssueRefPicker.svelte";
   import Text from "./Text.svelte";
 
+  type SendRunner = (text: string, attachments: readonly ChatAttachment[]) => Promise<unknown>;
+
   const {
+    environmentId,
     draftKey,
     placeholder,
     onSend,
@@ -28,16 +36,17 @@
     disabled = false,
     initialText,
   }: {
+    environmentId: EnvironmentId;
     draftKey: string;
     placeholder: Shown;
-    onSend: (text: string) => Promise<unknown>;
+    onSend: SendRunner;
     sendLabel?: Shown | undefined;
     sendKind?: "send" | "queue" | "steer" | undefined;
     alternate?:
       | {
           readonly label: Shown;
           readonly kind?: "queue" | "steer" | undefined;
-          readonly onSend: (text: string) => Promise<unknown>;
+          readonly onSend: SendRunner;
         }
       | undefined;
     disabled?: boolean | undefined;
@@ -54,14 +63,19 @@
     return "";
   });
 
+  const attachments = new ComposerAttachmentsController(untrack(() => environmentId));
   let editor: EditorControls | undefined;
   let editorView: EditorView | undefined;
   let editorWrapEl: HTMLDivElement | undefined = $state();
+  let fileInputEl: HTMLInputElement | undefined = $state();
   let error = $state<string | null>(null);
-  let empty = $state(startText.trim() === "");
+  let textValue = $state(startText);
+  let dragDepth = $state(0);
 
   const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
   const busy = $derived(sending.has(draftKey));
+  const readiness = $derived(composerSendReadiness(textValue, attachments.items));
+  const displayError = $derived(error ?? attachments.intakeError);
 
   const issueRefs = createIssueRefPopup({
     getView: () => editorView,
@@ -74,16 +88,24 @@
 
   $effect(() => attachPopupKeydown(editorWrapEl, [issueRefs.popup]));
   $effect(() => issueRefs.syncLive());
+  watch(
+    () => environmentId,
+    (nextEnvId) => attachments.setEnvironment(nextEnvId),
+  );
+  onDestroy(() => attachments.dispose());
 
-  /** Resolves true once sent, which removes the sent text from the editor. */
-  async function dispatchText(text: string, runner: (message: string) => Promise<unknown>): Promise<boolean> {
+  /** Resolves true once sent, which removes the sent text and clears sent attachments. */
+  async function dispatchText(text: string, runner: SendRunner): Promise<boolean> {
     const message = text.trim();
     const key = draftKey;
-    if (message.length === 0 || sending.has(key) || disabled) return false;
+    const status = composerSendReadiness(message, attachments.items);
+    if (!status.canSend || sending.has(key) || disabled) return false;
+    const readyAttachments = attachments.takeReady();
     sending.add(key);
     error = null;
     try {
-      await runner(message);
+      await runner(message, readyAttachments);
+      attachments.clearAfterSend();
       // Keep anything typed after submitting, even if this composer is gone by now.
       const draft = getComposerDraft(key);
       const rest = draft.startsWith(text) ? draft.slice(text.length) : draft;
@@ -99,14 +121,59 @@
   }
 
   function change(text: string) {
-    empty = text.trim() === "";
+    textValue = text;
     setComposerDraft(draftKey, text);
+  }
+
+  function onFileInputChange(event: Event): void {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement) || !input.files || input.files.length === 0) return;
+    attachments.addFiles([...input.files]);
+    input.value = "";
+  }
+
+  function onDragEnter(event: DragEvent): void {
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepth += 1;
+  }
+
+  function onDragOver(event: DragEvent): void {
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+    event.preventDefault();
+  }
+
+  function onDragLeave(event: DragEvent): void {
+    if (!hasDraggedFiles(event.dataTransfer)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+  }
+
+  function onDrop(event: DragEvent): void {
+    dragDepth = 0;
+    if (event.defaultPrevented) return;
+    const files = clipboardFiles(event.dataTransfer);
+    if (files.length === 0) return;
+    event.preventDefault();
+    attachments.addFiles(files);
   }
 </script>
 
-<div class="shrink-0 border-t" data-composer>
+<div
+  class={cn("shrink-0 border-t transition-colors", dragDepth > 0 && "bg-muted/30 ring-2 ring-ring/40 ring-inset")}
+  role="region"
+  data-composer
+  ondragenter={onDragEnter}
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
+>
   <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3">
-    {#if error}<p class="text-destructive">{error}</p>{/if}
+    {#if displayError}<p class="text-xs text-destructive">{displayError}</p>{/if}
+    <ComposerAttachmentStrip
+      items={attachments.items}
+      onRemove={(id: string) => attachments.remove(id)}
+      onRetry={(id: string) => attachments.retry(id)}
+    />
     <div class="relative" bind:this={editorWrapEl}>
       <Editor
         onready={(controls: EditorControls) => (editor = controls)}
@@ -116,6 +183,7 @@
         initial={startText}
         {placeholder}
         onChange={change}
+        onPasteFiles={(files: readonly File[]) => attachments.addFiles(files)}
         onSubmit={(text: string) => dispatchText(text, onSend)}
         onAlternateSubmit={alternate ? (text: string) => dispatchText(text, alternate.onSend) : undefined}
       />
@@ -123,10 +191,34 @@
         <IssueRefPicker popup={issueRefs.popup} />
       {/if}
     </div>
+    <input
+      bind:this={fileInputEl}
+      type="file"
+      multiple
+      class="hidden"
+      tabindex={-1}
+      aria-hidden="true"
+      onchange={onFileInputChange}
+    />
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="flex items-center gap-1 text-2xs text-muted-foreground">
-        <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
-      </span>
+      <div class="flex items-center gap-2">
+        <Tooltip label={plain(copy("agents.composer.attach_label"))} side="top" align="start">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            tabindex={-1}
+            data-action="attach-file"
+            aria-label={plain(copy("agents.composer.attach_label"))}
+            {disabled}
+            onclick={() => fileInputEl?.click()}
+          >
+            <Icon name="paperclip" />
+          </Button>
+        </Tooltip>
+        <span class="flex items-center gap-1 text-2xs text-muted-foreground">
+          <Kbd>Enter</Kbd><Text text={copy("agents.composer.newline_hint")} />
+        </span>
+      </div>
       <div class="flex flex-wrap items-center gap-1.5">
         {#if alternate}
           <Button
@@ -134,7 +226,7 @@
             size="sm"
             tabindex={-1}
             data-action={alternate.kind ?? "steer"}
-            disabled={busy || disabled || empty}
+            disabled={busy || disabled || !readiness.canSend}
             onclick={() => editor?.submitNow(true)}
           >
             {#if alternate.kind === "queue"}<Icon name="list-plus" />{:else}<Icon name="corner-up-right" />{/if}<Text
@@ -146,7 +238,7 @@
           size="sm"
           tabindex={-1}
           data-action={sendKind}
-          disabled={busy || disabled || empty}
+          disabled={busy || disabled || !readiness.canSend}
           onclick={() => editor?.submitNow(false)}
         >
           {#if busy}<Icon name="loader" class="animate-spin motion-reduce:animate-none" /><Text
