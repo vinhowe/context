@@ -1,21 +1,24 @@
 //! Slice 6A spatial tile index with incremental delta sync for 10k+ stroke boards.
 
-use crate::geometry::{SECTION_HEADER_GAP, SECTION_HEADER_HEIGHT, rotated_rect_aabb};
+#[path = "spatial_grid.rs"]
+mod grid;
+
 use crate::pack_viewport::cache::FastMap;
 use crate::selection_style::section_nested::SectionHierarchyCache;
 use canvas_math::Rect;
-use canvas_schema::{BoardId, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{BoardId, Node, NodeId, NodeKind};
 use canvas_sync::{BoardDelta, BoardDoc};
-
-const CELL_SIZE: f64 = 512.0;
-const MAX_CELLS_PER_NODE: usize = 16;
-const MAX_QUERY_CELLS: usize = 512;
+use grid::{
+    MAX_CELLS_PER_NODE, MAX_QUERY_CELLS, cell_bounds, is_dynamic_bounds_node, mark_rank,
+    static_node_aabb,
+};
 
 const FLAG_ALIVE: u8 = 1 << 0;
 const FLAG_SECTION: u8 = 1 << 1;
 const FLAG_WIDGET: u8 = 1 << 2;
 const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
 const FLAG_HAS_PARENT: u8 = 1 << 4;
+const FLAG_INK: u8 = 1 << 5;
 
 #[derive(Debug, Clone)]
 struct IndexedNode {
@@ -31,7 +34,8 @@ impl IndexedNode {
             | (u8::from(matches!(node.kind, NodeKind::Section { .. })) * FLAG_SECTION)
             | (u8::from(matches!(node.kind, NodeKind::Widget { .. })) * FLAG_WIDGET)
             | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK)
-            | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT);
+            | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT)
+            | (u8::from(matches!(node.kind, NodeKind::Ink(_))) * FLAG_INK);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -61,6 +65,7 @@ pub(crate) struct SpatialIndex {
     synced_board: Option<BoardId>,
     synced_rev: u64,
     synced_len: usize,
+    layout_epoch: u64,
     tombstones: usize,
     widget_count: usize,
     ordered: Vec<IndexedNode>,
@@ -246,11 +251,13 @@ impl SpatialIndex {
             slot.set_flag(FLAG_WIDGET, is_widget);
             slot.set_flag(FLAG_ALWAYS_CHECK, in_always_check);
             slot.set_flag(FLAG_HAS_PARENT, node.parent.is_some());
+            slot.set_flag(FLAG_INK, matches!(node.kind, NodeKind::Ink(_)));
         }
         true
     }
 
     fn rebuild(&mut self, doc: &BoardDoc) {
+        self.layout_epoch = self.layout_epoch.saturating_add(1);
         self.ordered.clear();
         self.rank_by_id.clear();
         self.cells.clear();
@@ -410,6 +417,26 @@ impl SpatialIndex {
     }
 
     #[must_use]
+    pub(crate) const fn layout_epoch(&self) -> u64 {
+        self.layout_epoch
+    }
+
+    #[must_use]
+    pub(crate) fn rank_of(&self, id: &NodeId) -> Option<u32> {
+        self.rank_by_id.get(id).copied()
+    }
+
+    #[must_use]
+    pub(crate) fn static_ink_at(&self, rank: u32) -> Option<(&NodeId, Rect)> {
+        let item = self.ordered.get(rank as usize)?;
+        if (item.flags & (FLAG_ALIVE | FLAG_INK)) == (FLAG_ALIVE | FLAG_INK) {
+            Some((&item.id, item.static_aabb))
+        } else {
+            None
+        }
+    }
+
+    #[must_use]
     pub(crate) fn node_id_at(&self, rank: u32) -> Option<&NodeId> {
         self.ordered
             .get(rank as usize)
@@ -430,78 +457,6 @@ fn sort_key_gt(node: &Node, is_section: bool, prev: &IndexedNode) -> bool {
             prev.z_order.as_str(),
             prev.id.0.as_str(),
         )
-}
-
-fn mark_rank(rank: u32, gen_tag: u32, seen_gen: &mut [u32], out_ranks: &mut Vec<u32>) {
-    if let Some(slot) = seen_gen.get_mut(rank as usize)
-        && *slot != gen_tag
-    {
-        *slot = gen_tag;
-        out_ranks.push(rank);
-    }
-}
-
-fn is_dynamic_bounds_node(node: &Node) -> bool {
-    matches!(node.kind, NodeKind::Connector { .. })
-        || matches!(&node.kind, NodeKind::Card { style, .. } if style.sizing != TextSizing::Fixed)
-}
-
-fn static_node_aabb(node: &Node) -> Rect {
-    let base = rotated_rect_aabb(node.bounds, node.rotation_rad);
-    let extra_top = match &node.kind {
-        NodeKind::Section { .. } => SECTION_HEADER_HEIGHT + SECTION_HEADER_GAP + 4.0,
-        NodeKind::Widget { .. } => crate::widget_header::WIDGET_HEADER_MAX_TOP_WORLD,
-        _ => return base,
-    };
-    Rect::new(
-        base.x,
-        base.y - extra_top,
-        base.width,
-        base.height + extra_top,
-    )
-}
-
-#[derive(Debug, Clone, Copy)]
-struct CellSpan {
-    col_min: i32,
-    col_max: i32,
-    row_min: i32,
-    row_max: i32,
-}
-
-impl CellSpan {
-    fn cell_count(self) -> usize {
-        let cols = (i64::from(self.col_max) - i64::from(self.col_min) + 1).max(0);
-        let rows = (i64::from(self.row_max) - i64::from(self.row_min) + 1).max(0);
-        usize::try_from(cols.saturating_mul(rows)).unwrap_or(usize::MAX)
-    }
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "clamped grid cell i32")]
-fn cell_bounds(rect: Rect) -> Option<CellSpan> {
-    if ![rect.x, rect.y, rect.width, rect.height]
-        .into_iter()
-        .all(f64::is_finite)
-    {
-        return None;
-    }
-    let col_min = (rect.x / CELL_SIZE).floor();
-    let col_max = ((rect.x + rect.width.max(0.0)) / CELL_SIZE).floor();
-    let row_min = (rect.y / CELL_SIZE).floor();
-    let row_max = ((rect.y + rect.height.max(0.0)) / CELL_SIZE).floor();
-    let limit = f64::from(i32::MAX - 2);
-    if [col_min, col_max, row_min, row_max]
-        .into_iter()
-        .any(|v| v.abs() > limit)
-    {
-        return None;
-    }
-    Some(CellSpan {
-        col_min: col_min as i32,
-        col_max: col_max as i32,
-        row_min: row_min as i32,
-        row_max: row_max as i32,
-    })
 }
 
 #[cfg(test)]

@@ -8,16 +8,17 @@
 //! dynamic tail (`static_len..total_len`) is repacked and sub-uploaded.
 
 use super::cache::FastSet;
-use super::cull::{collect_frame_nodes, evaluate_visible_node};
+use super::cull::{collect_static_entries, evaluate_visible_node};
 pub(crate) use super::retained_key::StaticSceneKey;
-use super::{FrameBuffers, VisibleNode};
+use super::{FrameBuffers, StaticEntry, VisibleNode};
 use crate::frame::{DRAW_OP_FLOATS, FrameInput};
+use crate::ink::InkTessCache;
 use crate::pack_media::MediaAssetStatus;
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::spatial::SpatialIndex;
 use crate::state::ToolState;
-use canvas_math::{Rect, Vec2};
+use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::collections::HashMap;
@@ -234,11 +235,13 @@ impl RetainedSceneState {
         &mut self,
         bufs: &mut FrameBuffers,
         isolated_passes: usize,
-        visible: &[VisibleNode<'_>],
+        visible: &[StaticEntry<'_>],
     ) {
         self.static_widget_ids.clear();
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Widget { .. }) {
+        for entry in visible {
+            if let StaticEntry::Node(vn) = entry
+                && matches!(vn.node.kind, NodeKind::Widget { .. })
+            {
                 self.static_widget_ids.push(vn.node.id.clone());
             }
         }
@@ -285,6 +288,7 @@ impl RetainedSceneState {
             if let Some(node) = doc.nodes.get(id) {
                 out.push(VisibleNode {
                     node,
+                    rank: None,
                     card_layout: None,
                 });
             }
@@ -363,31 +367,27 @@ pub(crate) fn collect_dynamic_excluded_nodes<'a, T: TextCrdt>(
         let Some(node) = scene.doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, view) {
+        if let Some(vis) = evaluate_visible_node(node, None, scene, memo_text, view) {
             out.push(vis);
         }
     }
     out
 }
 
-/// Collect static nodes inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
+/// Collect static entries inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
 pub(crate) fn collect_static_nodes<'a, T: TextCrdt>(
     spatial: &SpatialIndex,
     candidate_ranks: &[u32],
-    excluded: &FastSet<NodeId>,
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
     ctx: (
         &crate::layout_cache::PerFrameTextMemo<'_, T>,
         &'a BoardDoc,
         Rect,
-        f64,
+        Camera,
     ),
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (mut visible, offscreen_media) = collect_frame_nodes(spatial, candidate_ranks, scene, ctx);
-    if !excluded.is_empty() {
-        visible.retain(|vn| !excluded.contains(&vn.node.id));
-    }
-    (visible, offscreen_media)
+) -> (Vec<StaticEntry<'a>>, Vec<&'a Node>) {
+    collect_static_entries(spatial, candidate_ranks, filters, scene, ctx)
 }
 
 fn scene_order_key<'a>(id: &'a NodeId, n: Option<&'a Node>) -> (usize, &'a str, &'a str) {

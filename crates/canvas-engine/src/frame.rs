@@ -49,7 +49,6 @@ pub const DRAW_OP_IMAGE: f32 = 3.0;
 pub(crate) const DIMMED_ERASE_OPACITY: f32 = 0.24;
 const MAX_ISOLATED_PASSES: usize = 8;
 
-/// Persistent Slug quadratic Bézier curve & band buffers owned by [`FrameScratch`].
 /// Target buffer storage receiving packed Slug curves and acceleration bands.
 pub trait SlugStorage {
     fn slug_buffers_mut(&mut self) -> (&mut Vec<f32>, &mut Vec<u32>);
@@ -181,17 +180,17 @@ impl FrameScratch {
         let padded = self.retained.padded_world();
         self.spatial_index
             .query_visible_ranks(padded, &[], &mut self.visible_ranks_scratch);
-        let (static_visible, offscreen_media) = collect_static_nodes(
-            &self.spatial_index,
-            &self.visible_ranks_scratch,
-            self.retained.excluded_ids(),
-            scene,
-            (memo_text, input.doc, padded, zoom),
-        );
         let pack_cam = Camera {
             origin: self.retained.scene_anchor(),
             zoom,
         };
+        let (static_visible, offscreen_media) = collect_static_nodes(
+            &self.spatial_index,
+            &self.visible_ranks_scratch,
+            (self.retained.excluded_ids(), &mut self.bufs.ink_cache),
+            scene,
+            (memo_text, input.doc, padded, pack_cam),
+        );
         let env = pack_env_from_input(input, scene, memo_text, (pack_cam, viewport));
         let static_iso = pack_static_viewport_frame(
             &static_visible,
@@ -216,7 +215,7 @@ impl FrameScratch {
             (viewport.y / zoom).max(0.0),
         );
         self.spatial_index.sync(input.doc);
-        self.bufs.ink_cache.sync_doc(input.doc);
+        self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.bufs.image_dedup.sync_doc(input.doc);
         let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);
         let reuse_static =

@@ -428,3 +428,63 @@ fn bench_headless_raster_and_png() {
         png.len() / 1024
     );
 }
+
+#[expect(clippy::disallowed_methods, reason = "benchmark test timing")]
+#[expect(clippy::disallowed_macros, reason = "benchmark test output")]
+#[test]
+fn bench_macro_25k_rebuilds_and_commit() {
+    let mut engine = build_stroke_engine(25_000);
+    let vp = Vec2::new(1440.0, 900.0);
+    engine.camera = Camera {
+        origin: Vec2::new(-1000.0, -1000.0),
+        zoom: 0.08,
+    };
+
+    let t_cold = Instant::now();
+    let cold_frame = engine.prepare_frame(vp);
+    let cold_ms = t_cold.elapsed().as_secs_f64() * 1000.0;
+    let cold_segs = cold_frame.ink_segment_count();
+
+    // Warm pan-boundary rebuilds (jump outside 1.5x window each step so static rebuild triggers).
+    let t_rebuild = Instant::now();
+    let rebuild_iters = 10_u32;
+    let mut last_epoch = 0_u64;
+    for step in 0..rebuild_iters {
+        let sign = if step % 2 == 0 { 1.0 } else { -1.0 };
+        engine.camera.origin = Vec2::new(-1000.0 + sign * 8000.0, -1000.0);
+        let f = engine.prepare_frame(vp);
+        assert_ne!(f.static_epoch, last_epoch);
+        last_epoch = f.static_epoch;
+    }
+    let rebuild_ms = t_rebuild.elapsed().as_secs_f64() * 1000.0 / f64::from(rebuild_iters);
+
+    // Steady pan inside the 1.5x window.
+    engine.camera.origin = Vec2::new(-1000.0, -1000.0);
+    let _ = engine.prepare_frame(vp);
+    engine.camera.origin = Vec2::new(-900.0, -1000.0);
+    let _ = engine.prepare_frame(vp);
+    let t_pan = Instant::now();
+    for step in 0..20_u32 {
+        engine.camera.origin = Vec2::new(-900.0 + f64::from(step) * 20.0, -1000.0);
+        let _ = engine.prepare_frame(vp);
+    }
+    let pan_ms = t_pan.elapsed().as_secs_f64() * 1000.0 / 20.0;
+
+    // Single top-z-order stroke commit + prepare_frame on the 25k macro board.
+    let t_commit = Instant::now();
+    let commit_iters = 10_u32;
+    for step in 0..commit_iters {
+        let stroke = make_stroke(40_000 + step, 2000.0 + f64::from(step) * 20.0, 2000.0, 25);
+        let _ = engine.sync.queue_local_patch(AtomicPatch {
+            ops: vec![NodeOp::Upsert(stroke.clone())],
+            inverse: vec![NodeOp::Remove(stroke.id)],
+            agent_turn: None,
+        });
+        let _ = engine.prepare_frame(vp);
+    }
+    let commit_ms = t_commit.elapsed().as_secs_f64() * 1000.0 / f64::from(commit_iters);
+
+    eprintln!(
+        "[perf-bench] macro_25k (z=0.08, segs={cold_segs}): cold={cold_ms:.2}ms, warm_rebuild={rebuild_ms:.2}ms, steady_pan={pan_ms:.4}ms, commit_stroke={commit_ms:.2}ms"
+    );
+}

@@ -21,8 +21,9 @@ pub fn pack_ink_segments(stroke: InkSlice<'_>, camera: Camera, out: &mut Vec<f32
 }
 
 /// Build world-space cached quadratic Bézier capsule segments for `stroke` at zoom-adaptive `lod`.
+#[cfg(test)]
 #[must_use]
-pub fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<CachedInkSeg> {
+pub(crate) fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<CachedInkSeg> {
     let samples = collect_samples(stroke.origin, &stroke.points, stroke.base_width, None);
     if samples.is_empty() {
         return Vec::new();
@@ -38,17 +39,32 @@ pub fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<Cac
     out
 }
 
-/// Project cached world-space quadratic Bézier segments into `out` with zero heap allocations.
-pub fn emit_cached_ink_segments(
-    segs: &[CachedInkSeg],
+/// Tessellate `stroke` at zoom-adaptive `lod` and pack 12-float GPU capsules directly relative to `anchor`.
+pub(crate) fn tessellate_packed_segments(
+    stroke: &InkStroke,
+    lod: InkLodTier,
     color: LinearRgb,
-    camera: Camera,
+    anchor: Vec2,
     out: &mut Vec<f32>,
 ) {
-    out.reserve(segs.len().saturating_mul(12));
-    for &seg in segs {
-        push_projected_seg(seg, color, camera, out);
+    let samples = collect_samples(stroke.origin, &stroke.points, stroke.base_width, None);
+    if samples.is_empty() {
+        return;
     }
+    let reduced = simplify_samples(&samples, lod.simplify_tol_world());
+    let active = if reduced.is_empty() {
+        &samples
+    } else {
+        &reduced
+    };
+    let anchor_cam = Camera {
+        origin: anchor,
+        zoom: 1.0,
+    };
+    out.reserve(active.len().saturating_mul(12));
+    emit_samples_with(active, lod.use_curves(), |seg| {
+        push_projected_seg(seg, color, anchor_cam, out);
+    });
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU ink buffer f32")]

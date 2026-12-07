@@ -11,7 +11,9 @@ use canvas_schema::{
 use std::collections::BTreeMap;
 
 pub(crate) use cache::InkTessCache;
-pub use tessellate::{emit_cached_ink_segments, pack_ink_segments, tessellate_world_segments};
+pub use tessellate::pack_ink_segments;
+#[cfg(test)]
+pub(crate) use tessellate::tessellate_world_segments;
 pub(crate) use wet_cache::WetInkCache;
 
 /// Borrowed view over either a committed or wet ink stroke for GPU packing.
