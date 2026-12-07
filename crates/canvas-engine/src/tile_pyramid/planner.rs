@@ -3,10 +3,9 @@
 
 use super::pool::TileSlotPool;
 use super::{
-    HOT_COMPACT_SETTLE_SECS, MAX_BAKE_TILES_PER_FRAME, MAX_HOT_UNCOMPACTED_INKS, MAX_TILE_LEVEL,
+    HOT_COMPACT_SETTLE_SECS, MAX_BAKE_TILES_PER_FRAME, MAX_HOT_UNCOMPACTED_INKS,
     TILE_ENTER_PRIMITIVES, TILE_EXIT_PRIMITIVES, TILE_PX, TileBakeSpec, TileCompositeQuad, TileKey,
-    pack_tile_quad_floats, target_tile_level, tile_range_count, tile_world_rect, tile_world_size,
-    visible_tile_range,
+    choose_pool_fitting_level, pack_tile_quad_floats, tile_world_rect, tile_world_size,
 };
 use crate::frame::FrameInput;
 use crate::pack_media::MediaAssetStatus;
@@ -86,6 +85,7 @@ pub(crate) struct TilePyramidPlanner {
     hot_settle_secs: f64,
     pending_hot_compact: bool,
     pending_bakes: Vec<TileBakeSpec>,
+    pending_baked_mask: u8,
     composite_quads: Vec<TileCompositeQuad>,
     composite_floats: Vec<f32>,
     has_more_dirty_visible: bool,
@@ -112,6 +112,7 @@ impl TilePyramidPlanner {
         self.hot_settle_secs = 0.0;
         self.pending_hot_compact = false;
         self.pending_bakes.clear();
+        self.pending_baked_mask = 0;
         self.composite_quads.clear();
         self.composite_floats.clear();
         self.has_more_dirty_visible = false;
@@ -170,6 +171,28 @@ impl TilePyramidPlanner {
         )
     }
 
+    /// Record that the host actually prepared/consumed pending bake `bake_idx`.
+    pub(crate) fn mark_pending_bake_prepared(&mut self, bake_idx: usize) {
+        if let Ok(shift) = u32::try_from(bake_idx)
+            && shift < 8
+        {
+            self.pending_baked_mask |= 1_u8 << shift;
+        }
+    }
+
+    /// Revert any scheduled-but-unprepared tile slots back to `ready = false` so unbaked GPU layers
+    /// can never be composited as blank holes.
+    fn clear_pending_bakes_reverting_unprepared(&mut self) {
+        for (idx, spec) in self.pending_bakes.drain(..).enumerate() {
+            let baked = u32::try_from(idx)
+                .is_ok_and(|s| s < 8 && (self.pending_baked_mask & (1_u8 << s)) != 0);
+            if !baked {
+                self.pool.mark_slot_unready(spec.layer, spec.key);
+            }
+        }
+        self.pending_baked_mask = 0;
+    }
+
     /// Update complexity-driven hysteresis after a direct-vector static build observes `static_prims`.
     pub(crate) fn observe_direct_static_primitives(&mut self, static_prims: usize) {
         if self.pool.capacity() == 0 {
@@ -181,7 +204,7 @@ impl TilePyramidPlanner {
             self.has_more_dirty_visible = true;
         } else if self.active && static_prims < TILE_EXIT_PRIMITIVES {
             self.active = false;
-            self.pending_bakes.clear();
+            self.clear_pending_bakes_reverting_unprepared();
             self.composite_floats.clear();
             self.has_more_dirty_visible = false;
         }
@@ -197,7 +220,7 @@ impl TilePyramidPlanner {
     ) -> TilePlanOutcome {
         let (static_key, media_all_hash, excluded) = keys;
         let (view_world, zoom) = view;
-        self.pending_bakes.clear();
+        self.clear_pending_bakes_reverting_unprepared();
         self.composite_quads.clear();
         self.composite_floats.clear();
         self.has_more_dirty_visible = false;
@@ -463,25 +486,4 @@ impl TilePyramidPlanner {
 
 fn has_live_tile_blockers<T: TextCrdt>(input: &FrameInput<'_, T>, spatial: &SpatialIndex) -> bool {
     input.html_in_canvas_enabled && spatial.has_widgets(input.doc)
-}
-
-fn choose_pool_fitting_level(
-    view_world: Rect,
-    zoom: f64,
-    dpr: f64,
-    capacity: u16,
-) -> Option<(i8, (i32, i32, i32, i32))> {
-    let max_visible = usize::from(capacity).saturating_mul(2) / 3;
-    if max_visible == 0 {
-        return None;
-    }
-    let mut level = target_tile_level(zoom, dpr);
-    while level <= MAX_TILE_LEVEL {
-        let range = visible_tile_range(view_world, level)?;
-        if tile_range_count(range) <= max_visible {
-            return Some((level, range));
-        }
-        level = level.saturating_add(1);
-    }
-    None
 }

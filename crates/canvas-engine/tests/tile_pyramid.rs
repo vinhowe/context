@@ -374,6 +374,30 @@ fn zooming_in_to_sparse_closeup_exits_tiling_cleanly() {
 }
 
 #[test]
+fn cancelled_or_unprepared_pending_bake_never_composites_unbaked_layer() {
+    let mut engine = seed_dense_board(6_000);
+    let vp = Vec2::new(1280.0, 800.0);
+
+    // Frame 1 enters tiling and schedules tile (0,0), but we intentionally DO NOT call prepare_tile_bake_frame.
+    let _ = engine.prepare_frame(vp);
+    assert_eq!(engine.pending_tile_bake_count(), 1);
+
+    // Frame 2 must revert the unprepared slot back to unready and RE-SCHEDULE its bake (not 0 bakes!).
+    let _ = engine.prepare_frame(vp);
+    assert_eq!(
+        engine.pending_tile_bake_count(),
+        1,
+        "unprepared tile slot must revert to unready and re-schedule baking instead of compositing a blank layer"
+    );
+
+    // Once prepared, Frame 3 settles with 0 pending bakes and composites the baked layer.
+    assert!(engine.prepare_tile_bake_frame(0).is_some());
+    let f3 = engine.prepare_frame(vp);
+    assert_eq!(f3.tile_composite_quad_count(), 1);
+    assert_eq!(engine.pending_tile_bake_count(), 0);
+}
+
+#[test]
 #[ignore = "release-mode scalability benchmark"]
 #[expect(
     clippy::disallowed_methods,

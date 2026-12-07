@@ -46,6 +46,7 @@ function clampActiveMs(raw: number, fallback: number): number {
 /** Zero-allocation ring-buffer frame-phase & hitch profiler exposed as `window.__canvasPerf`. */
 export class CanvasFrameProfiler {
   private readonly frameGaps = new Float64Array(RING_CAPACITY);
+  private readonly frameTs = new Float64Array(RING_CAPACITY);
   private readonly frameIsWake = new Uint8Array(RING_CAPACITY);
   private readonly wasmPreps = new Float64Array(RING_CAPACITY);
   private readonly gpuRenders = new Float64Array(RING_CAPACITY);
@@ -138,6 +139,7 @@ export class CanvasFrameProfiler {
   ): void {
     const i = this.cursor;
     this.frameGaps[i] = m.effectiveGap;
+    this.frameTs[i] = sample.nowMs;
     this.frameIsWake[i] = m.isWake ? 1 : 0;
     this.wasmPreps[i] = sample.wasmPrepMs;
     this.gpuRenders[i] = sample.gpuRenderMs;
@@ -333,6 +335,8 @@ export class CanvasFrameProfiler {
     const n = Math.min(this.count, this.framesSinceBeacon);
     if (n < 4) return null;
     const chrono = this.chronologicalGaps(n);
+    const minWindowTs = this.frameTs[(this.cursor - n + RING_CAPACITY) % RING_CAPACITY] ?? 0;
+    const windowHitches = this.beaconWorstHitches.filter((h) => h.tsMs >= minWindowTs);
     return assemblePerfBeacon({
       meta,
       display: this.inferDisplay(n, chrono),
@@ -342,9 +346,7 @@ export class CanvasFrameProfiler {
       gpus: this.recentSorted(this.gpuRenders, n),
       gpuExecs: this.gpuExecCount > 0 ? this.recentSorted(this.gpuExecs, this.gpuExecCount, this.gpuExecCursor) : [],
       newHitches:
-        this.beaconWorstHitches.length > 0
-          ? this.beaconWorstHitches
-          : this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs),
+        windowHitches.length > 0 ? windowHitches : this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs),
     });
   }
 }

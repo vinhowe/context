@@ -52,6 +52,15 @@ impl TileSlotPool {
         }
     }
 
+    /// Revert an allocated slot back to unready when its scheduled bake was cancelled or skipped.
+    pub(crate) fn mark_slot_unready(&mut self, layer: u16, key: TileKey) {
+        if let Some(slot) = self.slots.get_mut(usize::from(layer))
+            && slot.key == Some(key)
+        {
+            slot.ready = false;
+        }
+    }
+
     pub(crate) fn invalidate_world_rect(&mut self, dirty: Rect) {
         let pad = 8.0;
         let expanded = Rect::new(

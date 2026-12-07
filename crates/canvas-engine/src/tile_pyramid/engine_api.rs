@@ -64,6 +64,7 @@ impl FrameScratch {
         input: &mut FrameInput<'_, T>,
     ) -> Option<TileBakeFrame<'_>> {
         let spec = self.tile_planner.pending_bakes().get(bake_idx).copied()?;
+        self.tile_planner.mark_pending_bake_prepared(bake_idx);
         self.spatial_index.sync(input.doc);
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.tile_bake_bufs.clear_per_frame();

@@ -179,6 +179,29 @@ pub fn tile_range_count(range: (i32, i32, i32, i32)) -> usize {
     usize::try_from(cols.saturating_mul(rows)).unwrap_or(usize::MAX)
 }
 
+/// Choose the finest tile level at or coarser than `target_tile_level` whose visible tile range fits within `2/3 * capacity`.
+#[must_use]
+pub(crate) fn choose_pool_fitting_level(
+    view_world: Rect,
+    zoom: f64,
+    dpr: f64,
+    capacity: u16,
+) -> Option<(i8, (i32, i32, i32, i32))> {
+    let max_visible = usize::from(capacity).saturating_mul(2) / 3;
+    if max_visible == 0 {
+        return None;
+    }
+    let mut level = target_tile_level(zoom, dpr);
+    while level <= MAX_TILE_LEVEL {
+        let range = visible_tile_range(view_world, level)?;
+        if tile_range_count(range) <= max_visible {
+            return Some((level, range));
+        }
+        level = level.saturating_add(1);
+    }
+    None
+}
+
 /// Compute the ancestor tile key `steps` levels coarser (`steps >= 1`) and the cropped sub-UV rect.
 #[expect(clippy::cast_precision_loss, reason = "small power-of-2 UV scale")]
 #[must_use]
