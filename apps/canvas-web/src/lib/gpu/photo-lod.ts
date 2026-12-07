@@ -131,10 +131,13 @@ export function collectVisibleAssetKeys(args: {
     kind: string;
     sha256?: string | undefined;
     page_index?: number | undefined;
+    data_url_hash?: number | undefined;
+    data_url?: string | undefined;
   }[];
   visibleTexIds: ReadonlySet<number>;
   quadCount: number;
   latestPdfByPage: ReadonlyMap<string, string>;
+  resolveSnapshotKey?: (desc: { data_url_hash?: number | undefined; data_url?: string | undefined }) => string | null;
   outKeys: Set<string>;
 }): boolean {
   args.outKeys.clear();
@@ -145,14 +148,35 @@ export function collectVisibleAssetKeys(args: {
       continue;
     }
     if (args.quadCount > 0 && !args.visibleTexIds.has(desc.texture_id)) continue;
-    if (!desc.sha256) continue;
-    if (desc.kind === "media_image") args.outKeys.add(`img:${desc.sha256}`);
-    else if (desc.kind === "media_pdf_page" && desc.page_index !== undefined) {
-      const latest = args.latestPdfByPage.get(`pdf:${desc.sha256}:${desc.page_index}`);
-      if (latest) args.outKeys.add(latest);
-    }
+    addVisibleKeyForAsset(desc, args.latestPdfByPage, args.resolveSnapshotKey, args.outKeys);
   }
   return hasWidgetHtml;
+}
+
+function addVisibleKeyForAsset(
+  desc: {
+    kind: string;
+    sha256?: string | undefined;
+    page_index?: number | undefined;
+    data_url_hash?: number | undefined;
+    data_url?: string | undefined;
+  },
+  latestPdfByPage: ReadonlyMap<string, string>,
+  resolveSnapshotKey:
+    ((d: { data_url_hash?: number | undefined; data_url?: string | undefined }) => string | null) | undefined,
+  outKeys: Set<string>,
+): void {
+  if (desc.kind === "media_image" && desc.sha256) {
+    outKeys.add(`img:${desc.sha256}`);
+  } else if (desc.kind === "media_pdf_page" && desc.sha256 && desc.page_index !== undefined) {
+    const pageKey = `pdf:${desc.sha256}:${desc.page_index}`;
+    outKeys.add(pageKey);
+    const latest = latestPdfByPage.get(pageKey);
+    if (latest) outKeys.add(latest);
+  } else if (desc.kind === "widget_snapshot" && resolveSnapshotKey) {
+    const key = resolveSnapshotKey(desc);
+    if (key) outKeys.add(key);
+  }
 }
 
 export interface StaticImagePrepKey {
@@ -172,8 +196,9 @@ export function matchesStaticImagePrep(
     staticImageQuadFloats?: number | undefined;
   },
   cacheVer: number,
+  hasRetryableMissing: boolean,
 ): boolean {
-  if (!prev || !frame.staticEpoch || frame.staticEpoch <= 0n) return false;
+  if (hasRetryableMissing || !prev) return false;
   const staticLen = frame.staticImageQuadFloats ?? frame.imageQuads.length;
   return (
     frame.imageQuads.length === staticLen &&

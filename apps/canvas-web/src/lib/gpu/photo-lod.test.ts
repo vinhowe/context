@@ -3,10 +3,20 @@ import { describe, it } from "node:test";
 import type { BlobBytesResult, BlobCache, ImageBitmapResult } from "../media/blob-cache.ts";
 import type { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
-import { ImageTextureCache } from "./image-assets.ts";
+import { ImageTextureCache, snapshotCacheKey } from "./image-assets.ts";
 import { ImagePass } from "./image-pass.ts";
-import { IMAGE_FLOATS_PER_QUAD, IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import { estimateTextureVramBytes, selectPhotoLodBucket, upgradePhotoLodBucketIfNeeded } from "./photo-lod.ts";
+import {
+  IMAGE_FLOATS_PER_QUAD,
+  IMAGE_STATE_CORRUPT,
+  IMAGE_STATE_MISSING,
+  IMAGE_STATE_TEXTURE,
+} from "./image-shader.ts";
+import {
+  collectVisibleAssetKeys,
+  estimateTextureVramBytes,
+  selectPhotoLodBucket,
+  upgradePhotoLodBucketIfNeeded,
+} from "./photo-lod.ts";
 import type { FrameView } from "./types.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -361,5 +371,103 @@ void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
     pass.prepare(frame); // retained hit -> zero upload
     assert.equal(writeCount, afterReadyWrites);
     pass.dispose();
+  });
+
+  void it("retries visible missing media after cooldown and reflects widget_snapshot errors on retained frames", async () => {
+    const gpu = makeTestGpu();
+    const sha = "d".repeat(64);
+    let now = 1000;
+    let attempts = 0;
+    const pass = new ImagePass(gpu.device, "bgra8unorm", gpu.uniformBuf, {
+      missingRetryCooldownMs: 4000,
+      nowMs: () => now,
+      createImageBitmapImpl: () => Promise.reject(new Error("corrupt snapshot")),
+      blobCache: {
+        getImageBitmap: (): Promise<ImageBitmapResult> => {
+          attempts++;
+          if (attempts === 1) return Promise.resolve({ status: "missing" });
+          return Promise.resolve({ status: "loaded", bitmap: { width: 64, height: 64, close: () => undefined } });
+        },
+        getBlobBytes: (): Promise<BlobBytesResult> => Promise.resolve({ status: "missing" }),
+        dispose: () => undefined,
+      } as unknown as BlobCache,
+      pdfRasterizer: { requestPageBitmap: () => undefined, dispose: () => undefined } as unknown as PdfRasterizer,
+    });
+
+    const quads = new Float32Array(2 * IMAGE_FLOATS_PER_QUAD);
+    quads[11] = packU23(1);
+    quads[IMAGE_FLOATS_PER_QUAD + 11] = packU23(2);
+    const imgDesc: ImageAssetDescriptor = {
+      texture_id: 1,
+      kind: "media_image",
+      sha256: sha,
+      world_width: 100,
+      world_height: 100,
+      target_px_w: 100,
+      target_px_h: 100,
+    };
+    const snapDesc: ImageAssetDescriptor = {
+      texture_id: 2,
+      kind: "widget_snapshot",
+      data_url: "data:image/png;base64,AAAA",
+      world_width: 100,
+      world_height: 100,
+      target_px_w: 100,
+      target_px_h: 100,
+    };
+    const frame = {
+      ...makeFrame(quads, [imgDesc, snapDesc]),
+      staticEpoch: 9n,
+      staticImageQuadFloats: 2 * IMAGE_FLOATS_PER_QUAD,
+    };
+
+    pass.prepare(frame);
+    await flushMicrotasks();
+    // Both async status changes bumped cacheVersion, so next retained frame reflects missing + corrupt.
+    pass.prepare(frame);
+    assert.deepEqual(gpu.getLastFlags(), [IMAGE_STATE_MISSING, IMAGE_STATE_CORRUPT]);
+    assert.equal(attempts, 1);
+
+    // Before cooldown elapses, retained static frame does not retry.
+    now += 2000;
+    pass.prepare(frame);
+    assert.equal(attempts, 1);
+
+    // After 4s cooldown elapses on the same staticEpoch, ImagePass bypasses fast-path and retries.
+    now += 2500;
+    pass.prepare(frame);
+    await flushMicrotasks();
+    pass.prepare(frame);
+    assert.equal(attempts, 2);
+    assert.deepEqual(gpu.getLastFlags(), [IMAGE_STATE_TEXTURE, IMAGE_STATE_CORRUPT]);
+    pass.dispose();
+  });
+
+  void it("prunes expired offscreen missing entries and protects visible widget snapshots", () => {
+    const cache = new ImageTextureCache(4, 4000, 1024 * 1024);
+    const visible = new Set<string>();
+    collectVisibleAssetKeys({
+      assets: [
+        { texture_id: 1, kind: "media_pdf_page", sha256: "p".repeat(64), page_index: 0 },
+        { texture_id: 2, kind: "widget_snapshot", data_url_hash: 42 },
+      ],
+      visibleTexIds: new Set([1, 2]),
+      quadCount: 2,
+      latestPdfByPage: new Map(),
+      resolveSnapshotKey: snapshotCacheKey,
+      outKeys: visible,
+    });
+    assert.equal(visible.has("widget:h:42"), true);
+    cache.setVisibleKeys(visible);
+
+    const pdfKey = `pdf:${"p".repeat(64)}:0:256x256`;
+    cache.setStatus("img:offscreen", "missing", 1000);
+    cache.setStatus(pdfKey, "missing", 1000);
+    assert.equal(cache.hasRetryableMissing(3000), false);
+    assert.equal(cache.hasRetryableMissing(5500), true);
+    // Expired offscreen entry was pruned cleanly; visible PDF entry stays until readStatus retries it.
+    assert.equal(cache.statusByKey.has("img:offscreen"), false);
+    assert.equal(cache.statusByKey.has(pdfKey), true);
+    cache.dispose();
   });
 });

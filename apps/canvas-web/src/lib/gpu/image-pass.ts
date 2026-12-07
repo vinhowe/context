@@ -166,7 +166,8 @@ export class ImagePass {
   }
 
   prepare(frame: FrameView): void {
-    if (this.disposed || matchesStaticImagePrep(this.lastStaticPrep, frame, this.cache.version)) return;
+    const retryMissing = this.cache.hasRetryableMissing(this.cfg.nowMs());
+    if (this.disposed || matchesStaticImagePrep(this.lastStaticPrep, frame, this.cache.version, retryMissing)) return;
     const quadCount = Math.floor(frame.imageQuads.length / IMAGE_FLOATS_PER_QUAD);
     this.uploadedQuadCount = quadCount;
     this.visibleHdrCount = 0;
@@ -306,6 +307,7 @@ export class ImagePass {
       visibleTexIds: this.visibleTexIds,
       quadCount,
       latestPdfByPage: this.cache.latestPdfByPage,
+      resolveSnapshotKey: snapshotCacheKey,
       outKeys: this.visibleKeys,
     });
     this.cache.setVisibleKeys(this.visibleKeys);

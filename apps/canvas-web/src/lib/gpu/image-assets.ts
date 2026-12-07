@@ -290,12 +290,37 @@ export class ImageTextureCache {
   }
 
   setStatus(key: string, status: FailureOrLoadingState, nowMs = Date.now()): void {
+    const prev = this.statusByKey.get(key);
     this.statusByKey.set(key, status);
     if (status === "missing") {
       this.missingAtByKey.set(key, nowMs);
     } else {
       this.missingAtByKey.delete(key);
     }
+    if (prev !== status) this.cacheVersion++;
+  }
+
+  /** True if any visible missing asset has passed its retry cooldown; prunes expired offscreen entries. */
+  hasRetryableMissing(nowMs: number): boolean {
+    if (this.missingAtByKey.size === 0) return false;
+    let retryVisible = false;
+    for (const [key, failedAt] of this.missingAtByKey) {
+      if (nowMs - failedAt < this.missingRetryCooldownMs) continue;
+      if (this.isKeyVisible(key)) {
+        retryVisible = true;
+      } else {
+        this.statusByKey.delete(key);
+        this.missingAtByKey.delete(key);
+      }
+    }
+    return retryVisible;
+  }
+
+  private isKeyVisible(key: string): boolean {
+    if (this.visibleKeys.has(key)) return true;
+    if (!key.startsWith("pdf:")) return false;
+    const lastColon = key.lastIndexOf(":");
+    return lastColon > 4 && this.visibleKeys.has(key.slice(0, lastColon));
   }
 
   touch(key: string): TextureEntry | null {
@@ -389,16 +414,22 @@ export class ImageTextureCache {
   }
 
   clearNonLoadingStatuses(): void {
+    let changed = false;
     for (const [key, status] of this.statusByKey) {
       if (status !== "loading") {
         this.statusByKey.delete(key);
         this.missingAtByKey.delete(key);
+        changed = true;
       }
     }
     for (const assetKey of this.pendingPdfAssetByPage.values()) {
-      if (this.statusByKey.get(assetKey) === "loading") this.statusByKey.delete(assetKey);
+      if (this.statusByKey.get(assetKey) === "loading") {
+        this.statusByKey.delete(assetKey);
+        changed = true;
+      }
     }
     this.pendingPdfAssetByPage.clear();
+    if (changed) this.cacheVersion++;
   }
 
   evictHdrReconstructed(): boolean {
