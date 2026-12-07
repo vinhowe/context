@@ -8,6 +8,7 @@ mod inline_cache;
 mod link_unfurl;
 mod peer_chrome;
 pub(crate) mod retained;
+mod retained_key;
 mod shapes;
 mod text_emit;
 mod widget_header;

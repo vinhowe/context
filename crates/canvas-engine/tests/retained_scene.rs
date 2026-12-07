@@ -396,3 +396,34 @@ fn smooth_zoom_within_lod_band_reuses_static_epoch() -> Result<(), String> {
     assert!(engine.prepare_frame(vp).static_epoch > zoom_ep);
     Ok(())
 }
+
+#[test]
+fn smooth_zoom_snaps_to_exact_zoom_on_settle_and_then_sleeps() -> Result<(), String> {
+    let vp = Vec2::new(1280.0, 800.0);
+    let mut engine = CanvasEngine::new(BoardId("retained-zoom-settle".to_owned()));
+    seed_strokes_and_cards(&mut engine, 200)?;
+    engine.camera = Camera {
+        origin: Vec2::new(100.0, 100.0),
+        zoom: 0.60,
+    };
+    let base_ep = engine.prepare_frame(vp).static_epoch;
+    assert_eq!(engine.step_presence(0.05).to_bits(), 0);
+
+    // Smooth +6% zoom reuses static_epoch; early idle ticks keep RAF alive (bit 4) without redraw.
+    engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.06);
+    assert_eq!(engine.prepare_frame(vp).static_epoch, base_ep);
+    assert_eq!(engine.step_presence(0.05).to_bits(), 4);
+
+    // Another zoom nudge resets the settle timer so it doesn't snap mid-gesture.
+    engine.camera = engine.camera.zoom_around(Vec2::new(640.0, 400.0), 1.02);
+    assert_eq!(engine.step_presence(0.08).to_bits(), 4);
+    assert_eq!(engine.prepare_frame(vp).static_epoch, base_ep);
+
+    // Resting >= 140ms triggers one exact-zoom snap rebuild (bit 2), then sleeps at 0% CPU (0).
+    assert_eq!(engine.step_presence(0.08).to_bits(), 4);
+    assert_eq!(engine.step_presence(0.08).to_bits(), 2);
+    let snapped_ep = engine.prepare_frame(vp).static_epoch;
+    assert!(snapped_ep > base_ep);
+    assert_eq!(engine.step_presence(0.05).to_bits(), 0);
+    Ok(())
+}

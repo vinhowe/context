@@ -863,9 +863,9 @@ impl CanvasEngine {
         editing::apply_text_splice(self, node_id, splice, next_caret)
     }
 
-    /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.
+    /// Advance world-space critically-damped cursor springs, wet-ink playout, and smooth-zoom settle by `dt_secs`.
     pub fn step_presence(&mut self, dt_secs: f64) -> PresenceStep {
-        self.peers.step(dt_secs)
+        pack_viewport::retained::step_presence(self, dt_secs)
     }
 
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.

@@ -442,7 +442,7 @@ final class CanvasEngineBridge {
       refreshRemotePeers()
     }
     let rustNeedsRedraw = ffi.takeNeedsRedraw()
-    if (step & 1) != 0 || (step & 2) != 0 || rustNeedsRedraw {
+    if step != 0 || rustNeedsRedraw {
       onNeedsRedraw?()
     }
     return view

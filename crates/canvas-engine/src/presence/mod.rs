@@ -19,13 +19,16 @@ const MAX_STEP_DT_SECS: f64 = 0.1;
 pub struct PresenceStep {
     pub cursors_moved: bool,
     pub scene_moved: bool,
+    pub zoom_settling: bool,
 }
 
 impl PresenceStep {
-    /// Encode as a compact bitmask for WASM/FFI (`1 = cursors`, `2 = scene`, `3 = both`).
+    /// Encode as a compact bitmask for WASM/FFI (`1 = cursors`, `2 = scene`, `4 = zoom_settling`).
     #[must_use]
     pub const fn to_bits(self) -> u8 {
-        (if self.cursors_moved { 1 } else { 0 }) | (if self.scene_moved { 2 } else { 0 })
+        (if self.cursors_moved { 1 } else { 0 })
+            | (if self.scene_moved { 2 } else { 0 })
+            | (if self.zoom_settling { 4 } else { 0 })
     }
 }
 

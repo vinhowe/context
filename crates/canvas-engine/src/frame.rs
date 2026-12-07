@@ -235,7 +235,7 @@ impl FrameScratch {
 
         if reuse_static {
             self.retained
-                .reuse_static_buffers(&mut self.bufs, input.media_statuses);
+                .reuse_static_buffers(&mut self.bufs, input.media_statuses, zoom);
         } else {
             let ctx = (next_key, view_world, viewport, zoom);
             self.build_static_prefix(input, &scene, &memo_text, ctx);

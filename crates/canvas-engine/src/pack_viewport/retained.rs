@@ -7,20 +7,20 @@
 //! prefix is preserved with zero CPU repacking and zero static GPU buffer uploads; only the tiny
 //! dynamic tail (`static_len..total_len`) is repacked and sub-uploaded.
 
-use super::cache::{FastSet, Fnv1aHasher};
+use super::cache::FastSet;
 use super::cull::{collect_frame_nodes, evaluate_visible_node};
+pub(crate) use super::retained_key::StaticSceneKey;
 use super::{FrameBuffers, VisibleNode};
 use crate::frame::{DRAW_OP_FLOATS, FrameInput};
 use crate::pack_media::MediaAssetStatus;
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::spatial::SpatialIndex;
-use crate::state::{InlineEditState, ToolState};
+use crate::state::ToolState;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
-use core::hash::{Hash, Hasher};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 /// Rebase `scene_anchor` whenever `|camera.origin - scene_anchor|` exceeds this world distance,
 /// preserving sub-millipixel `f32` precision across infinite-canvas `f64` coordinates.
@@ -33,29 +33,9 @@ pub(crate) const STATIC_PAD_FRACTION: f64 = 0.25;
 /// within which smooth pinch/wheel zoom reuses the retained static GPU scene with zero repacking.
 pub(crate) const ZOOM_REUSE_RATIO: f64 = 1.12;
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct StaticSceneKey {
-    board_id: String,
-    doc_rev: u64,
-    doc_len: usize,
-    text_rev: u64,
-    font_gen: u64,
-    slug_epoch: u64,
-    ink_lod_tier: u8,
-    dpr_bits: u64,
-    is_dark: bool,
-    html_in_canvas_enabled: bool,
-    editing_id: Option<NodeId>,
-    interacting_widget: Option<NodeId>,
-    inline_edit: InlineEditState,
-    selection_hash: u64,
-    paused_widgets_hash: u64,
-    media_error_statuses_hash: u64,
-    favicons_epoch: u64,
-    dimmed_hash: u64,
-    excluded_hash: u64,
-    excluded_len: usize,
-}
+/// Idle duration after smooth zoom stops before snapping the retained static scene to exact zoom
+/// (crisp 1px card hairlines, section/connector pills, and exact resting photo/PDF LOD buckets).
+pub(crate) const ZOOM_SETTLE_SECS: f64 = 0.14;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct StaticPrefixLens {
@@ -77,6 +57,8 @@ pub(crate) struct RetainedSceneState {
     key: StaticSceneKey,
     scene_anchor: Vec2,
     static_zoom: f64,
+    last_observed_zoom: f64,
+    zoom_drift_elapsed_secs: f64,
     padded_world: Rect,
     static_epoch: u64,
     last_all_media_hash: u64,
@@ -131,51 +113,22 @@ impl RetainedSceneState {
         zoom: f64,
     ) -> StaticSceneKey {
         self.collect_excluded_ids(input.doc, input.tool, input.peers);
-        let editing_id = match input.tool {
-            ToolState::EditingText { node_id, .. } => Some(node_id.clone()),
-            _ => None,
-        };
-        let interacting_widget = match input.tool {
-            ToolState::InteractingWidget { node_id } => Some(node_id.clone()),
-            _ => None,
-        };
-        let font_gen = input.layout.map_or(0, |(_, g)| g);
-        let dpr = if input.dpr.is_finite() && input.dpr > 0.0 {
-            input.dpr
-        } else {
-            1.0
-        };
-        let (media_error_statuses_hash, all_media_hash) = hash_media_statuses(input.media_statuses);
+        let (key, all_media_hash) =
+            StaticSceneKey::compute(input, slug_epoch, zoom, &self.excluded_ordered);
         self.pending_all_media_hash = all_media_hash;
-        StaticSceneKey {
-            board_id: input.doc.id.0.clone(),
-            doc_rev: input.doc.revision,
-            doc_len: input.doc.nodes.len(),
-            text_rev: input.text.text_revision(),
-            font_gen,
-            slug_epoch,
-            ink_lod_tier: crate::ink::InkLodTier::from_zoom(zoom) as u8,
-            dpr_bits: dpr.to_bits(),
-            is_dark: input.is_dark,
-            html_in_canvas_enabled: input.html_in_canvas_enabled,
-            editing_id,
-            interacting_widget,
-            inline_edit: input.inline_edit.clone(),
-            selection_hash: hash_node_id_set(input.selection),
-            paused_widgets_hash: hash_node_id_set(input.paused_widgets),
-            media_error_statuses_hash,
-            favicons_epoch: input.favicons.epoch(),
-            dimmed_hash: hash_dimmed_ids(input.tool, input.peers),
-            excluded_hash: hash_node_id_slice(&self.excluded_ordered),
-            excluded_len: self.excluded_ordered.len(),
-        }
+        key
     }
 
     pub(crate) fn reuse_static_buffers(
         &mut self,
         bufs: &mut FrameBuffers,
         media_statuses: &HashMap<(String, Option<u32>), MediaAssetStatus>,
+        zoom: f64,
     ) {
+        if zoom.to_bits() != self.last_observed_zoom.to_bits() {
+            self.last_observed_zoom = zoom;
+            self.zoom_drift_elapsed_secs = 0.0;
+        }
         bufs.rollback_to_static(&self.prefix);
         if self.last_all_media_hash != self.pending_all_media_hash {
             crate::pack_media::patch_static_image_quad_statuses(
@@ -185,6 +138,41 @@ impl RetainedSceneState {
             );
             self.last_all_media_hash = self.pending_all_media_hash;
         }
+    }
+
+    /// Step peer presence and smooth-zoom settle timer together (`0` when completely idle).
+    pub(crate) fn step_zoom(
+        &mut self,
+        peers: &mut PeerTracker,
+        raw_zoom: f64,
+        dt_secs: f64,
+    ) -> crate::presence::PresenceStep {
+        let mut step = peers.step(dt_secs);
+        let zoom = canvas_math::Camera::clamped_zoom(raw_zoom);
+        if !self.valid || self.static_zoom <= 0.0 || (zoom - self.static_zoom).abs() <= 1e-9 {
+            self.zoom_drift_elapsed_secs = 0.0;
+            return step;
+        }
+        if zoom.to_bits() != self.last_observed_zoom.to_bits() {
+            self.last_observed_zoom = zoom;
+            self.zoom_drift_elapsed_secs = 0.0;
+            step.zoom_settling = true;
+            return step;
+        }
+        let dt = if dt_secs.is_finite() {
+            dt_secs.clamp(0.0, 0.2)
+        } else {
+            0.0
+        };
+        self.zoom_drift_elapsed_secs += dt;
+        if self.zoom_drift_elapsed_secs >= ZOOM_SETTLE_SECS {
+            self.valid = false;
+            self.zoom_drift_elapsed_secs = 0.0;
+            step.scene_moved = true;
+        } else {
+            step.zoom_settling = true;
+        }
+        step
     }
 
     pub(crate) fn can_reuse(
@@ -233,6 +221,8 @@ impl RetainedSceneState {
         self.last_all_media_hash = self.pending_all_media_hash;
         self.scene_anchor = origin;
         self.static_zoom = zoom;
+        self.last_observed_zoom = zoom;
+        self.zoom_drift_elapsed_secs = 0.0;
         self.padded_world = expand_world_rect(view_world, pad_fraction);
         self.static_widget_ids.clear();
         self.valid = false;
@@ -434,64 +424,12 @@ fn rect_contains(outer: Rect, inner: Rect) -> bool {
         && inner.y + inner.height <= outer.y + outer.height
 }
 
-fn hash_node_id_set(set: &BTreeSet<NodeId>) -> u64 {
-    let mut h = Fnv1aHasher::new();
-    set.len().hash(&mut h);
-    for id in set {
-        id.0.hash(&mut h);
-    }
-    h.finish()
-}
-
-fn hash_node_id_slice(ids: &[NodeId]) -> u64 {
-    let mut h = Fnv1aHasher::new();
-    ids.len().hash(&mut h);
-    for id in ids {
-        id.0.hash(&mut h);
-    }
-    h.finish()
-}
-
-fn hash_dimmed_ids(tool: &ToolState, peers: &PeerTracker) -> u64 {
-    let mut acc = 0_u64;
-    let mut count = 0_u64;
-    if let ToolState::Erasing(e) = tool {
-        for id in &e.pending_removals {
-            let mut h = Fnv1aHasher::new();
-            id.0.hash(&mut h);
-            acc ^= h.finish().rotate_left(11);
-            count = count.saturating_add(1);
-        }
-    }
-    peers.for_each_dimmed_id(|id| {
-        let mut h = Fnv1aHasher::new();
-        id.0.hash(&mut h);
-        acc ^= h.finish().rotate_left(17);
-        count = count.saturating_add(1);
-    });
-    acc ^ count.wrapping_mul(0x9e37_79b9_7f4a_7c15)
-}
-
-/// Returns `(error_only_hash, all_statuses_hash)` in a single pass.
-/// Only `Missing`/`Error` statuses alter static fallback labels; `Loading <-> Loaded` patches quad bits in place.
-fn hash_media_statuses(map: &HashMap<(String, Option<u32>), MediaAssetStatus>) -> (u64, u64) {
-    let mut all_acc = (map.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    let mut err_acc = 0_u64;
-    let mut err_count = 0_u64;
-    for ((sha, page), status) in map {
-        let mut h = Fnv1aHasher::new();
-        sha.hash(&mut h);
-        page.hash(&mut h);
-        status.as_u32().hash(&mut h);
-        let mixed = h.finish().rotate_left(7);
-        all_acc ^= mixed;
-        if matches!(status, MediaAssetStatus::Missing | MediaAssetStatus::Error) {
-            err_acc ^= mixed;
-            err_count = err_count.saturating_add(1);
-        }
-    }
-    (
-        err_acc ^ err_count.wrapping_mul(0x9e37_79b9_7f4a_7c15),
-        all_acc,
-    )
+pub(crate) fn step_presence(
+    engine: &mut crate::CanvasEngine,
+    dt_secs: f64,
+) -> crate::presence::PresenceStep {
+    engine
+        .scratch
+        .retained
+        .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs)
 }
