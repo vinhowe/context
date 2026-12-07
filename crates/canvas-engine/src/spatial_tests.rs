@@ -141,6 +141,7 @@ fn ink_lod_tiers_reduce_segments_on_zoom_out_and_preserve_endpoints() {
     let med = tessellate_world_segments(stroke, InkLodTier::Medium);
     let low = tessellate_world_segments(stroke, InkLodTier::Low);
     let mac = tessellate_world_segments(stroke, InkLodTier::Macro);
+    let ultra = tessellate_world_segments(stroke, InkLodTier::UltraMacro);
 
     assert!(
         high.len() > low.len() * 3,
@@ -149,7 +150,10 @@ fn ink_lod_tiers_reduce_segments_on_zoom_out_and_preserve_endpoints() {
         low.len()
     );
     assert!(low.len() >= mac.len());
+    assert!(mac.len() >= ultra.len());
     assert!(med.len() >= low.len());
+    assert_eq!(InkLodTier::from_zoom(0.04), InkLodTier::UltraMacro);
+    assert_eq!(InkLodTier::from_zoom(0.10), InkLodTier::Macro);
 
     let first_h = high.first().expect("high first");
     let first_m = mac.first().expect("macro first");

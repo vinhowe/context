@@ -18,6 +18,8 @@ use canvas_sync::TextCrdt;
 use ratex_font::FontId;
 use skrifa::{FontRef, MetadataProvider};
 
+const MIN_GLYPH_SCREEN_PX: f64 = 2.0;
+
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     pub(super) fn pack_card_node(
         &mut self,
@@ -186,6 +188,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         style: CardStyle,
         layout: &CardLayout,
     ) {
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
+        if style.base_font_size * 2.5 * zoom < MIN_GLYPH_SCREEN_PX {
+            return;
+        }
         let (eff, rot) = pose;
         let resolved_fill = if style.chrome == CardChrome::Card {
             resolve_card_fill_oklch(fill, self.env.is_dark)
@@ -216,6 +222,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
         let start_idx = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE;
         for sg in &layout.shaped_glyphs {
+            if f64::from(sg.font_size) * zoom < MIN_GLYPH_SCREEN_PX {
+                continue;
+            }
             let Some(cached) = self.resolve_font_glyph(
                 (sg.blob_id, sg.font_index, sg.glyph_id),
                 &sg.normalized_coords,
@@ -277,8 +286,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         fg_lin: LinearRgb,
     ) {
         let (eff, rot, dy) = pose;
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let is_axis_aligned = rot.abs() < 1e-6;
         for mg in &layout.math_glyphs {
+            if f64::from(mg.font_size) * zoom < MIN_GLYPH_SCREEN_PX {
+                continue;
+            }
             let Some(cached) = self.resolve_math_glyph(&mg.font_name, mg.mapped_char) else {
                 continue;
             };
@@ -299,8 +312,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         fg_lin: LinearRgb,
     ) {
         let (eff, rot, dy) = pose;
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let is_axis_aligned = rot.abs() < 1e-6;
         for mp in &layout.math_paths {
+            if f64::from(mp.scale_px) * zoom < MIN_GLYPH_SCREEN_PX {
+                continue;
+            }
             let Some(cached) =
                 self.slug_cache
                     .get_or_insert_path(self.slug, mp.path_hash, &mp.commands)

@@ -299,7 +299,7 @@ pub(crate) fn pack_ink_node(
     let (camera, _viewport) = view;
     let (bufs, isolated_passes) = bufs;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(stroke.color);
+    let mut color = bufs.ink_cache.resolve_color(stroke.color);
     let opacity = if scene.is_dimmed(&node.id) {
         color.a * DIMMED_ERASE_OPACITY
     } else {

@@ -1,7 +1,9 @@
 //! Persistent world-space ink segment cache keyed by `(InkLodTier, NodeId)`.
 
 use super::{CachedInkSeg, InkLodTier, tessellate_world_segments};
+use crate::frame::safe_linear_srgb;
 use crate::pack_viewport::cache::{FastMap, FxHasher};
+use canvas_math::{LinearRgb, Oklch};
 use canvas_schema::{BoardId, InkStroke, NodeId};
 use canvas_sync::BoardDoc;
 use core::hash::Hasher;
@@ -21,10 +23,29 @@ pub(crate) struct InkTessCache {
     synced_board: Option<BoardId>,
     synced_rev: u64,
     total_segments: usize,
-    tiers: [FastMap<NodeId, CachedInkEntry>; 4],
+    tiers: [FastMap<NodeId, CachedInkEntry>; 5],
+    color_cache: FastMap<[u32; 4], LinearRgb>,
 }
 
 impl InkTessCache {
+    /// Cached `Oklch -> LinearRgb` conversion avoiding 25k+ trig/cube calls across palette-shared strokes.
+    pub(crate) fn resolve_color(&mut self, color: Oklch) -> LinearRgb {
+        let key = [
+            color.l.to_bits(),
+            color.c.to_bits(),
+            color.h.to_bits(),
+            color.a.to_bits(),
+        ];
+        if let Some(&hit) = self.color_cache.get(&key) {
+            return hit;
+        }
+        let lin = safe_linear_srgb(color);
+        if self.color_cache.len() >= 256 {
+            self.color_cache.clear();
+        }
+        self.color_cache.insert(key, lin);
+        lin
+    }
     /// Drop entries for deleted strokes or board switches while keeping unchanged strokes hot.
     pub(crate) fn sync_doc(&mut self, doc: &BoardDoc) {
         if self.synced_board.as_ref() != Some(&doc.id) {

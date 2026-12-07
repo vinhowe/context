@@ -58,6 +58,9 @@ pub(super) struct InlineDraw<'a> {
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     pub(super) fn emit_inline_text(&mut self, draw: &InlineDraw<'_>) {
+        if draw.font_world * canvas_math::Camera::clamped_zoom(self.env.camera.zoom) < 2.0 {
+            return;
+        }
         let Some(line) =
             self.bufs
                 .inline_cache
