@@ -234,15 +234,11 @@ impl FrameScratch {
         };
 
         if reuse_static {
-            let prefix = self.retained.prefix();
-            self.bufs.rollback_to_static(&prefix);
+            self.retained
+                .reuse_static_buffers(&mut self.bufs, input.media_statuses);
         } else {
-            self.build_static_prefix(
-                input,
-                &scene,
-                &memo_text,
-                (next_key, view_world, viewport, zoom),
-            );
+            let ctx = (next_key, view_world, viewport, zoom);
+            self.build_static_prefix(input, &scene, &memo_text, ctx);
         }
 
         let pack_cam = Camera {

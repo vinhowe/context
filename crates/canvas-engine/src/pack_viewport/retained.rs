@@ -46,7 +46,7 @@ pub(crate) struct StaticSceneKey {
     inline_edit: InlineEditState,
     selection_hash: u64,
     paused_widgets_hash: u64,
-    media_statuses_hash: u64,
+    media_error_statuses_hash: u64,
     favicons_epoch: u64,
     dimmed_hash: u64,
     excluded_hash: u64,
@@ -74,6 +74,8 @@ pub(crate) struct RetainedSceneState {
     scene_anchor: Vec2,
     padded_world: Rect,
     static_epoch: u64,
+    last_all_media_hash: u64,
+    pending_all_media_hash: u64,
     prefix: StaticPrefixLens,
     excluded_ids: FastSet<NodeId>,
     excluded_ordered: Vec<NodeId>,
@@ -138,6 +140,8 @@ impl RetainedSceneState {
         } else {
             1.0
         };
+        let (media_error_statuses_hash, all_media_hash) = hash_media_statuses(input.media_statuses);
+        self.pending_all_media_hash = all_media_hash;
         StaticSceneKey {
             board_id: input.doc.id.0.clone(),
             doc_rev: input.doc.revision,
@@ -154,11 +158,27 @@ impl RetainedSceneState {
             inline_edit: input.inline_edit.clone(),
             selection_hash: hash_node_id_set(input.selection),
             paused_widgets_hash: hash_node_id_set(input.paused_widgets),
-            media_statuses_hash: hash_media_statuses(input.media_statuses),
+            media_error_statuses_hash,
             favicons_epoch: input.favicons.epoch(),
             dimmed_hash: hash_dimmed_ids(input.tool, input.peers),
             excluded_hash: hash_node_id_slice(&self.excluded_ordered),
             excluded_len: self.excluded_ordered.len(),
+        }
+    }
+
+    pub(crate) fn reuse_static_buffers(
+        &mut self,
+        bufs: &mut FrameBuffers,
+        media_statuses: &HashMap<(String, Option<u32>), MediaAssetStatus>,
+    ) {
+        bufs.rollback_to_static(&self.prefix);
+        if self.last_all_media_hash != self.pending_all_media_hash {
+            crate::pack_media::patch_static_image_quad_statuses(
+                &mut bufs.image_quad_floats,
+                &bufs.image_assets,
+                media_statuses,
+            );
+            self.last_all_media_hash = self.pending_all_media_hash;
         }
     }
 
@@ -194,6 +214,7 @@ impl RetainedSceneState {
             0.0
         };
         self.key = key;
+        self.last_all_media_hash = self.pending_all_media_hash;
         self.scene_anchor = origin;
         self.padded_world = expand_world_rect(view_world, pad_fraction);
         self.static_widget_ids.clear();
@@ -434,15 +455,26 @@ fn hash_dimmed_ids(tool: &ToolState, peers: &PeerTracker) -> u64 {
     acc ^ count.wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
-fn hash_media_statuses(map: &HashMap<(String, Option<u32>), MediaAssetStatus>) -> u64 {
-    // Order-independent combine over HashMap entries.
-    let mut acc = (map.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+/// Returns `(error_only_hash, all_statuses_hash)` in a single pass.
+/// Only `Missing`/`Error` statuses alter static fallback labels; `Loading <-> Loaded` patches quad bits in place.
+fn hash_media_statuses(map: &HashMap<(String, Option<u32>), MediaAssetStatus>) -> (u64, u64) {
+    let mut all_acc = (map.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let mut err_acc = 0_u64;
+    let mut err_count = 0_u64;
     for ((sha, page), status) in map {
         let mut h = Fnv1aHasher::new();
         sha.hash(&mut h);
         page.hash(&mut h);
         status.as_u32().hash(&mut h);
-        acc ^= h.finish().rotate_left(7);
+        let mixed = h.finish().rotate_left(7);
+        all_acc ^= mixed;
+        if matches!(status, MediaAssetStatus::Missing | MediaAssetStatus::Error) {
+            err_acc ^= mixed;
+            err_count = err_count.saturating_add(1);
+        }
     }
-    acc
+    (
+        err_acc ^ err_count.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+        all_acc,
+    )
 }

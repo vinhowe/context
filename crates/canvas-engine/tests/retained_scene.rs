@@ -312,3 +312,61 @@ fn macro_overview_10k_strokes_retains_static_across_pan_and_wet_ink() -> Result<
     }
     Ok(())
 }
+
+#[test]
+fn media_loading_to_loaded_preserves_static_epoch_and_patches_quad_flags() {
+    use canvas_engine::{IMAGE_FLOATS_PER_QUAD, MediaAssetStatus};
+    use canvas_schema::{BlobHash, MediaFrame, MediaSource};
+
+    let vp = Vec2::new(1280.0, 800.0);
+    let mut engine = CanvasEngine::new(BoardId("retained-media-status".to_owned()));
+    let sha = "a".repeat(64);
+    let media_node = Node {
+        id: NodeId("m_1".to_owned()),
+        parent: None,
+        bounds: Rect::new(100.0, 100.0, 300.0, 200.0),
+        rotation_rad: 0.0,
+        z_order: "a00001".to_owned(),
+        kind: NodeKind::Media {
+            source: MediaSource::Image {
+                blob: BlobHash(sha.clone()),
+                mime: "image/png".to_owned(),
+            },
+            is_locked: false,
+            crop: None,
+            frame: MediaFrame::default(),
+        },
+        extra: BTreeMap::new(),
+    };
+    let _ = engine.sync.queue_local_patch(AtomicPatch {
+        ops: vec![NodeOp::Upsert(media_node)],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+
+    let f0 = engine.prepare_frame(vp);
+    let base_epoch = f0.static_epoch;
+    assert_eq!(f0.image_quad_floats.len(), IMAGE_FLOATS_PER_QUAD);
+    assert_eq!(
+        f0.image_quad_floats[10].to_bits() & 0x3,
+        MediaAssetStatus::Loading.as_u32()
+    );
+
+    // Loading -> Loaded must reuse static scene (zero rebuild) and patch quad status bits in place.
+    engine.set_media_asset_status(&sha, None, MediaAssetStatus::Loaded);
+    let f1 = engine.prepare_frame(vp);
+    assert_eq!(f1.static_epoch, base_epoch);
+    assert_eq!(
+        f1.image_quad_floats[10].to_bits() & 0x3,
+        MediaAssetStatus::Loaded.as_u32()
+    );
+
+    // Loaded -> Missing emits fallback label glyphs and must rebuild static scene cleanly.
+    engine.set_media_asset_status(&sha, None, MediaAssetStatus::Missing);
+    let f2 = engine.prepare_frame(vp);
+    assert!(f2.static_epoch > base_epoch);
+    assert_eq!(
+        f2.image_quad_floats[10].to_bits() & 0x3,
+        MediaAssetStatus::Missing.as_u32()
+    );
+}

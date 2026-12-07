@@ -380,3 +380,48 @@ pub(crate) fn finalize_image_assets_epoch(
         *epoch = epoch.saturating_add(1).max(1);
     }
 }
+
+/// Patch only status bits `0..2` on retained static `image_quad_floats` after `Loading <-> Loaded`
+/// transitions, avoiding a full static scene rebuild while keeping CPU/GPU quad flags bit-exact.
+pub(crate) fn patch_static_image_quad_statuses(
+    image_quad_floats: &mut [f32],
+    image_assets: &[ImageAssetDescriptor],
+    media_statuses: &std::collections::HashMap<(String, Option<u32>), super::MediaAssetStatus>,
+) {
+    use crate::frame::{IMAGE_FLOATS_PER_QUAD, ImageQuadInstance};
+    if image_quad_floats.is_empty() || image_assets.is_empty() {
+        return;
+    }
+    let mut status_by_tid: FastMap<u32, u32> = FastMap::default();
+    for desc in image_assets {
+        if !matches!(
+            desc.kind,
+            ImageAssetKind::MediaImage | ImageAssetKind::MediaPdfPage
+        ) {
+            continue;
+        }
+        let Some(sha) = desc.sha256.as_deref() else {
+            continue;
+        };
+        let status = media_statuses
+            .get(&(sha.to_owned(), desc.page_index))
+            .copied()
+            .unwrap_or(super::MediaAssetStatus::Loading);
+        status_by_tid.insert(desc.texture_id, status.as_u32());
+    }
+    if status_by_tid.is_empty() {
+        return;
+    }
+    for quad in image_quad_floats.chunks_exact_mut(IMAGE_FLOATS_PER_QUAD) {
+        let Some(tid_bits) = quad.get(11).map(|v| v.to_bits() & MAX_TEXTURE_ID) else {
+            continue;
+        };
+        let Some(&next_status) = status_by_tid.get(&tid_bits) else {
+            continue;
+        };
+        if let Some(flags_slot) = quad.get_mut(10) {
+            let next_flags = (flags_slot.to_bits() & !0x3) | (next_status & 0x3);
+            *flags_slot = ImageQuadInstance::pack_flags(next_flags);
+        }
+    }
+}

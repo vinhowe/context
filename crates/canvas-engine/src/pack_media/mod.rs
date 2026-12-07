@@ -9,7 +9,7 @@ use frame::{apply_media_frame, media_uv_bounds};
 
 pub(crate) use cache::{
     AssetKeySpec, ImageAssetDedup, WidgetMetaCache, allocate_texture_id,
-    finalize_image_assets_epoch, is_safe_raster_snapshot_url,
+    finalize_image_assets_epoch, is_safe_raster_snapshot_url, patch_static_image_quad_statuses,
 };
 pub use cache::{ImageAssetDescriptor, ImageAssetKind};
 
