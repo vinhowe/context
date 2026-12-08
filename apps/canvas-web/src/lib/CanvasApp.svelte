@@ -28,7 +28,7 @@
   session.bootSession.readOnly
     ? "active"
     : undefined}
-  class="relative h-full w-full touch-manipulation overflow-hidden bg-background text-foreground select-none"
+  class="relative h-full w-full touch-manipulation overflow-clip bg-background text-foreground select-none"
 >
   <canvas
     bind:this={canvasEl}
