@@ -15,6 +15,7 @@ struct CanvasChromeOverlay: View {
   @State private var dragRubberOffset: CGSize = .zero
   @State private var hasSwitchedEdgeInDrag = false
   @State private var measuredHorizontalSize = CGSize(width: 556, height: 58)
+  @State private var measuredConfigCrossAxis: CGFloat = ToolbarDockGeometry.defaultConfigThickness
   @State private var topLeadingWidth: CGFloat = 210
   @State private var topTrailingWidth: CGFloat = 170
   @State private var bottomLeadingWidth: CGFloat = 64
@@ -24,6 +25,18 @@ struct CanvasChromeOverlay: View {
 
   private var activeEdge: ToolbarDockEdge {
     liveDragEdge ?? dockEdge
+  }
+
+  private var showToolConfig: Bool {
+    bridge.editSession == nil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser)
+  }
+
+  private var activeDockThickness: CGFloat {
+    ToolbarDockGeometry.dockThickness(for: activeEdge, in: viewportSize)
+  }
+
+  private var effectiveConfigThickness: CGFloat {
+    max(ToolbarDockGeometry.defaultConfigThickness, measuredConfigCrossAxis)
   }
 
   private var hasValidViewport: Bool {
@@ -49,44 +62,23 @@ struct CanvasChromeOverlay: View {
     )
   }
 
-  private func dockAlignment(for edge: ToolbarDockEdge) -> Alignment {
-    switch edge {
-    case .bottom: .bottom
-    case .top: .top
-    case .left: .leading
-    case .right: .trailing
-    }
-  }
-
-  private func dockPadding(for edge: ToolbarDockEdge) -> EdgeInsets {
-    let edgeMargin: CGFloat = 12
-    switch edge {
-    case .bottom:
-      return EdgeInsets(top: 0, leading: edgeMargin, bottom: edgeMargin, trailing: edgeMargin)
-    case .top:
-      let topMargin = topFitsInline ? edgeMargin : ToolbarDockGeometry.topBarClearance
-      return EdgeInsets(top: topMargin, leading: edgeMargin, bottom: 0, trailing: edgeMargin)
-    case .left:
-      return EdgeInsets(
-        top: ToolbarDockGeometry.topBarClearance,
-        leading: edgeMargin,
-        bottom: ToolbarDockGeometry.bottomUtilityClearance,
-        trailing: 0
-      )
-    case .right:
-      return EdgeInsets(
-        top: ToolbarDockGeometry.topBarClearance,
-        leading: 0,
-        bottom: ToolbarDockGeometry.bottomUtilityClearance,
-        trailing: edgeMargin
-      )
-    }
+  private var contextualInsets: EdgeInsets {
+    ToolbarDockGeometry.contextualBarPadding(
+      for: activeEdge,
+      hasToolConfig: showToolConfig,
+      dockThickness: activeDockThickness,
+      configThickness: effectiveConfigThickness
+    )
   }
 
   var body: some View {
     ZStack {
       if hasValidViewport && !bridge.isUiHidden {
         staticChromeLayer
+
+        if showToolConfig {
+          toolConfigLayer
+        }
 
         dockLayer
 
@@ -105,7 +97,16 @@ struct CanvasChromeOverlay: View {
   }
 
   private var staticChromeLayer: some View {
-    VStack(spacing: isShortViewport ? 6 : 8) {
+    let topExtraPadding = ToolbarDockGeometry.topSecondaryChromePadding(
+      for: activeEdge,
+      topFitsInline: topFitsInline,
+      hasToolConfig: showToolConfig,
+      dockThickness: activeDockThickness,
+      configThickness: effectiveConfigThickness,
+      isShortViewport: isShortViewport
+    )
+    let horizontalEdgePad: CGFloat = viewportSize.width < 440 ? 12 : 16
+    return VStack(spacing: isShortViewport ? 6 : 8) {
       CanvasTopBarView(
         bridge: bridge,
         session: session,
@@ -130,7 +131,7 @@ struct CanvasChromeOverlay: View {
           }
         }
       )
-      .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
+      .padding(.horizontal, horizontalEdgePad)
       .padding(.top, isShortViewport ? 8 : 12)
 
       if viewportSize.width >= 420 {
@@ -138,11 +139,13 @@ struct CanvasChromeOverlay: View {
           Spacer(minLength: 0)
           PerfHudPillView(bridge: bridge, session: session)
         }
-        .padding(.horizontal, viewportSize.width < 440 ? 12 : 16)
-        .padding(.top, activeEdge == .top && !topFitsInline ? max(44, measuredHorizontalSize.height) + 8 : 0)
+        .padding(.leading, horizontalEdgePad)
+        .padding(.trailing, activeEdge == .right ? contextualInsets.trailing : horizontalEdgePad)
+        .padding(.top, topExtraPadding)
       }
 
       BoardStatusBannersView(session: session, mediaImport: mediaImport)
+        .padding(.top, viewportSize.width < 420 ? topExtraPadding : 0)
 
       Spacer(minLength: 0)
 
@@ -153,8 +156,7 @@ struct CanvasChromeOverlay: View {
   }
 
   private var bottomChromeStack: some View {
-    let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
-    let showToolConfig = bridge.editSession == nil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser)
+    let insets = contextualInsets
     let showSelectionBar = !bridge.selectionOverlay.selected_ids.isEmpty || bridge.editSession != nil
     return VStack(spacing: 8) {
       if let agentTurn = bridge.activeAgentTurn {
@@ -204,21 +206,22 @@ struct CanvasChromeOverlay: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .surfacePod(cornerRadius: DesignTokens.radiusPod)
-        .padding(contextualInsets)
+        .padding(insets)
         .accessibilityIdentifier("agent-turn-banner")
       }
 
       CanvasToastOverlay(controller: bridge.toastController)
-        .padding(contextualInsets)
-
-      if showToolConfig {
-        ToolConfigBar(bridge: bridge)
-          .padding(contextualInsets)
-      }
+        .padding(insets)
 
       if showSelectionBar {
         selectionBar
-          .padding(contextualInsets)
+          .padding(insets)
+      }
+
+      if activeEdge == .bottom && showToolConfig {
+        Color.clear
+          .frame(height: effectiveConfigThickness + (isShortViewport ? 4 : 0))
+          .allowsHitTesting(false)
       }
 
       bottomUtilityRow
@@ -270,6 +273,31 @@ struct CanvasChromeOverlay: View {
     }
   }
 
+  private var toolConfigLayer: some View {
+    let configInsets = ToolbarDockGeometry.toolConfigPadding(
+      for: activeEdge,
+      dockThickness: activeDockThickness,
+      topFitsInline: topFitsInline,
+      bottomFitsInline: bottomFitsInline
+    )
+    return ToolConfigBar(bridge: bridge, edge: activeEdge, isDragging: isDragging)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+        let newCross = activeEdge.isVertical ? newSize.width : newSize.height
+        guard hasValidViewport, !isDragging,
+          newCross >= ToolbarDockGeometry.defaultConfigThickness - 1,
+          newCross < 140,
+          abs(measuredConfigCrossAxis - newCross) > 0.5
+        else { return }
+        measuredConfigCrossAxis = newCross
+      }
+      .opacity(isDragging ? 0.82 : 1.0)
+      .allowsHitTesting(!isDragging)
+      .offset(dragRubberOffset)
+      .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: activeEdge.dockAlignment)
+      .padding(configInsets)
+  }
+
   private var dockLayer: some View {
     CanvasToolDockView(
       bridge: bridge, viewportSize: viewportSize, mediaImport: mediaImport,
@@ -296,8 +324,8 @@ struct CanvasChromeOverlay: View {
     )
     .offset(dragRubberOffset)
     .animation(.spring(response: 0.22, dampingFraction: 0.84), value: isDragging)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: dockAlignment(for: activeEdge))
-    .padding(dockPadding(for: activeEdge))
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: activeEdge.dockAlignment)
+    .padding(ToolbarDockGeometry.dockPadding(for: activeEdge, topFitsInline: topFitsInline))
   }
 
   private func handleDockEvent(_ event: DockDragEvent) {
@@ -372,8 +400,8 @@ struct CanvasChromeOverlay: View {
   }
 
   private var selectionBar: some View {
-    let contextualInsets = ToolbarDockGeometry.contextualBarPadding(for: activeEdge)
-    let availableBarWidth = max(120, viewportSize.width - contextualInsets.leading - contextualInsets.trailing)
+    let insets = contextualInsets
+    let availableBarWidth = max(120, viewportSize.width - insets.leading - insets.trailing)
     let inlineEditing = bridge.isInlineTextEditing
     let hasMediaSelection = bridge.selectionOverlay.context_actions.contains {
       $0.id == "arrange.toggle_lock"

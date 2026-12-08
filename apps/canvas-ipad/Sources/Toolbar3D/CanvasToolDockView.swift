@@ -121,8 +121,7 @@ struct CanvasToolDockView: View {
   private var isVertical: Bool { dock.edge.isVertical }
 
   private var tileSize: CGFloat {
-    let span = isVertical ? viewportSize.height : viewportSize.width
-    return span < 600 ? 40 : 48
+    ToolbarDockGeometry.dockTileSize(for: dock.edge, in: viewportSize)
   }
 
   private var podGap: CGFloat {
@@ -266,7 +265,7 @@ struct CanvasToolDockView: View {
                 get: { spec.idx == 9 && isMediaImportChooserPresented },
                 set: { if spec.idx == 9 { isMediaImportChooserPresented = $0 } }
               ),
-              arrowEdge: popoverArrowEdge
+              arrowEdge: dock.edge.popoverArrowEdge
             ) {
               if let mediaImport {
                 mediaImportPopoverContent(mediaImport)
@@ -293,15 +292,6 @@ struct CanvasToolDockView: View {
         hoverIdx = -1
       }
       syncEngine()
-    }
-  }
-
-  private var popoverArrowEdge: Edge {
-    switch dock.edge {
-    case .bottom: .bottom
-    case .top: .top
-    case .left: .leading
-    case .right: .trailing
     }
   }
 

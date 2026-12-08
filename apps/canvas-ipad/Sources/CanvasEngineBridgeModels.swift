@@ -23,6 +23,22 @@ enum CanvasToolMode: UInt8, Sendable {
   var dockMode: CanvasToolMode {
     self == .highlighter ? .ink : self
   }
+
+  init?(cliName: String) {
+    switch cliName.lowercased() {
+    case "select": self = .select
+    case "ink": self = .ink
+    case "highlighter": self = .highlighter
+    case "eraser": self = .eraser
+    case "hand": self = .hand
+    case "text": self = .text
+    case "lasso": self = .lasso
+    case "section": self = .section
+    case "connector": self = .connector
+    case "card": self = .card
+    default: return nil
+    }
+  }
 }
 
 enum CanvasEraserMode: UInt8, Sendable {
