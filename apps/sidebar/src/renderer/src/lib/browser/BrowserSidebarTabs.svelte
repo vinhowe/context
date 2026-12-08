@@ -3,6 +3,7 @@
   import { Button, Icon, cn } from "@context/ui";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
+  import BrowserTabFavicon from "./BrowserTabFavicon.svelte";
 
   const {
     store,
@@ -57,7 +58,7 @@
         {#if tab.loading}
           <Icon name="loader" class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
         {:else if tab.favicon}
-          <img src={tab.favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
+          <BrowserTabFavicon src={tab.favicon} />
         {:else}
           <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
         {/if}
