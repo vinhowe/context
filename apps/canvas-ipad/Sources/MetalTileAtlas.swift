@@ -18,8 +18,9 @@ final class MetalTileAtlas {
   let capacity: Int
   private var pixelFormat: MTLPixelFormat
   private var arrayTexture: MTLTexture?
+  private var downsampleScratch: MTLTexture?
   private var layerViews: [MTLTexture?]
-  private var quadBuffers: [MTLBuffer?] = [nil, nil, nil]
+  private var quadBuffers: [MTLBuffer?] = Array(repeating: nil, count: 9)
   private let bakePassDesc = MTLRenderPassDescriptor()
 
   init(device: MTLDevice, pixelFormat: MTLPixelFormat, capacity: Int = defaultCapacity) {
@@ -39,6 +40,7 @@ final class MetalTileAtlas {
     pixelFormat = format
     let hadTiles = arrayTexture != nil
     arrayTexture = nil
+    downsampleScratch = nil
     layerViews = Array(repeating: nil, count: capacity)
     return hadTiles
   }
@@ -69,6 +71,43 @@ final class MetalTileAtlas {
     return cmdBuf.makeRenderCommandEncoder(descriptor: bakePassDesc)
   }
 
+  /// Bake `bake.layer` via 2×2 GPU downsampling of cached child layers through a `512 × 512` scratch target.
+  func encodeDownsample(
+    cmdBuf: MTLCommandBuffer,
+    uniforms: inout CameraUniforms,
+    bake: CanvasTileBakeView,
+    slotIndex: Int,
+    pipelines: MetalCanvasPipelines
+  ) {
+    guard let arrayTex = ensureArrayTexture(),
+      let scratchTex = ensureDownsampleScratch()
+    else { return }
+    let targetSlice = max(0, min(capacity - 1, Int(bake.layer)))
+    let bakeFrame = Self.frameView(from: bake)
+    guard let enc = makeBakePassEncoder(cmdBuf: cmdBuf, layerTex: scratchTex) else { return }
+    encodeComposite(
+      enc: enc,
+      uniforms: &uniforms,
+      frame: bakeFrame,
+      slotIndex: slotIndex,
+      pipelines: pipelines
+    )
+    enc.endEncoding()
+    guard let blit = cmdBuf.makeBlitCommandEncoder() else { return }
+    blit.copy(
+      from: scratchTex,
+      sourceSlice: 0,
+      sourceLevel: 0,
+      sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+      sourceSize: MTLSize(width: Self.tilePx, height: Self.tilePx, depth: 1),
+      to: arrayTex,
+      destinationSlice: targetSlice,
+      destinationLevel: 0,
+      destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0)
+    )
+    blit.endEncoding()
+  }
+
   /// Composite all visible cached tile quads onto the main pass in one instanced draw call.
   func encodeComposite(
     enc: MTLRenderCommandEncoder,
@@ -82,7 +121,7 @@ final class MetalTileAtlas {
       let quadPtr = frame.tile_composite_ptr,
       let arrayTex = arrayTexture
     else { return }
-    let slot = ((slotIndex % 3) + 3) % 3
+    let slot = ((slotIndex % quadBuffers.count) + quadBuffers.count) % quadBuffers.count
     let bytes = quadCount * Self.floatsPerQuad * MemoryLayout<Float>.stride
     guard let quadBuf = ensureQuadBuffer(slot: slot, bytes: bytes) else { return }
     memcpy(quadBuf.contents(), quadPtr, bytes)
@@ -148,10 +187,27 @@ final class MetalTileAtlas {
       static_ink_float_len: 0,
       static_glyph_float_len: 0,
       static_image_quad_float_len: 0,
-      tile_composite_ptr: nil,
-      tile_composite_float_len: 0,
+      tile_composite_ptr: bake.tile_composite_ptr,
+      tile_composite_float_len: bake.tile_composite_float_len,
       pending_tile_bake_count: 0
     )
+  }
+
+  private func ensureDownsampleScratch() -> MTLTexture? {
+    if let existing = downsampleScratch, existing.pixelFormat == pixelFormat {
+      return existing
+    }
+    let desc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: pixelFormat,
+      width: Self.tilePx,
+      height: Self.tilePx,
+      mipmapped: false
+    )
+    desc.usage = [.renderTarget]
+    desc.storageMode = .private
+    guard let tex = device.makeTexture(descriptor: desc) else { return nil }
+    downsampleScratch = tex
+    return tex
   }
 
   private func ensureArrayTexture() -> MTLTexture? {
@@ -202,7 +258,8 @@ extension CanvasEngineBridge {
         rect_ptr: nil, rect_float_len: 0, ink_ptr: nil, ink_float_len: 0,
         draw_op_ptr: nil, draw_op_float_len: 0, glyph_ptr: nil, glyph_float_len: 0,
         slug_curve_ptr: nil, slug_curve_float_len: 0, slug_band_ptr: nil, slug_band_u32_len: 0,
-        slug_epoch: 0, image_quad_ptr: nil, image_quad_float_len: 0, image_assets_epoch: 0
+        slug_epoch: 0, image_quad_ptr: nil, image_quad_float_len: 0, image_assets_epoch: 0,
+        tile_composite_ptr: nil, tile_composite_float_len: 0
       )
     }
     return ffi.prepareTileBakeFrame(bakeIdx: bakeIdx)

@@ -1,12 +1,14 @@
 use super::inline_cache::{CanonicalGlyph, InlineRole, InlineTextCache};
+use super::text_lod::{greeked_bar_for_span, scale_linear_alpha, text_lod_weights};
 use super::{FrameBuffers, PackEnv, ViewportPacker};
 use crate::frame::{
-    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, GlyphInstance, SlugBuffers, push_draw_op,
+    DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, GlyphInstance, RectOpSpec, SlugBuffers, push_draw_op,
+    push_rect_op_with_mode,
 };
 use crate::geometry::LayoutHook;
 use crate::slug::{CachedSlugGlyph, SlugGlyphCache, SlugGlyphKey, coords_hash};
 use canvas_layout::FontBlobMap;
-use canvas_math::{LinearRgb, Vec2};
+use canvas_math::{LinearRgb, Rect, Vec2};
 use canvas_sync::TextCrdt;
 
 pub(crate) struct InlineLabelSpec<'a> {
@@ -56,9 +58,62 @@ pub(super) struct InlineDraw<'a> {
 }
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
+    fn emit_inline_greek_bar(&mut self, draw: &InlineDraw<'_>, width_world: f64, bar_alpha: f32) {
+        let zoom = canvas_math::Camera::clamped_zoom(self.env.camera.zoom);
+        let vis_w = draw
+            .max_width_world
+            .map_or(width_world, |mw| width_world.min(mw));
+        if vis_w <= 0.0 {
+            return;
+        }
+        let start_x = if draw.center_x { -vis_w * 0.5 } else { 0.0 };
+        let local_span = Rect::new(start_x, -0.82 * draw.font_world, vis_w, draw.font_world);
+        let emphasized = draw.role == InlineRole::SansMedium;
+        let Some(bar) = greeked_bar_for_span(local_span, zoom, emphasized, bar_alpha) else {
+            return;
+        };
+        let local_center = Vec2::new(
+            bar.rect.x + bar.rect.width * 0.5,
+            bar.rect.y + bar.rect.height * 0.5,
+        );
+        let (sin_r, cos_r) = draw.rot.sin_cos();
+        let world_center = Vec2::new(
+            draw.origin.x + local_center.x * cos_r - local_center.y * sin_r,
+            draw.origin.y + local_center.x * sin_r + local_center.y * cos_r,
+        );
+        let bounds = Rect::new(
+            world_center.x - bar.rect.width * 0.5,
+            world_center.y - bar.rect.height * 0.5,
+            bar.rect.width,
+            bar.rect.height,
+        );
+        push_rect_op_with_mode(
+            &mut self.bufs.draw_ops,
+            &mut self.bufs.rect_floats,
+            RectOpSpec {
+                bounds,
+                rotation_rad: draw.rot,
+                color: scale_linear_alpha(draw.color, bar.alpha_scale),
+                corner_radius: bar.corner_radius,
+                stroke_width: 0.0,
+                stroke_mode: 0.0,
+            },
+            self.env.camera,
+        );
+    }
+
     #[expect(clippy::cast_possible_truncation, reason = "GPU glyph f32")]
     pub(super) fn emit_inline_text(&mut self, draw: &InlineDraw<'_>) {
-        if draw.font_world * canvas_math::Camera::clamped_zoom(self.env.camera.zoom) < 2.0 {
+        let zoom = canvas_math::Camera::clamped_zoom(self.env.camera.zoom);
+        let lod = text_lod_weights(draw.font_world * zoom);
+        if lod.glyph_alpha <= 1e-4 {
+            let trimmed = draw.text.trim();
+            if !trimmed.is_empty() {
+                let char_count =
+                    f64::from(u32::try_from(trimmed.chars().count()).unwrap_or(u32::MAX));
+                let est_w = char_count * 0.54 * draw.font_world;
+                self.emit_inline_greek_bar(draw, est_w, lod.bar_alpha);
+            }
             return;
         }
         let Some(line) =
@@ -70,6 +125,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         };
         self.bufs.needed_fallback_scripts |= line.needed_scripts;
         let total_w = line.width_per_px * draw.font_world;
+        if lod.bar_alpha > 1e-4 {
+            self.emit_inline_greek_bar(draw, total_w, lod.bar_alpha);
+        }
+        let glyph_color = scale_linear_alpha(draw.color, lod.glyph_alpha);
         let overflow = draw.max_width_world.is_some_and(|mw| total_w > mw + 1e-4);
         let (s_rot, c_rot) = (draw.rot as f32).sin_cos();
 
@@ -79,7 +138,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 &line.glyphs,
                 Some(&line.blobs),
                 (draw.origin, start_x, draw.rot, draw.font_world),
-                ((c_rot, s_rot), draw.color),
+                ((c_rot, s_rot), glyph_color),
             );
             return;
         }
@@ -114,14 +173,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             prefix,
             Some(&line.blobs),
             (draw.origin, start_x, draw.rot, draw.font_world),
-            ((c_rot, s_rot), draw.color),
+            ((c_rot, s_rot), glyph_color),
         );
         if let Some(ell) = ellipsis {
             self.emit_canonical_slice(
                 &ell.glyphs,
                 Some(&ell.blobs),
                 (draw.origin, start_x + drawn_w, draw.rot, draw.font_world),
-                ((c_rot, s_rot), draw.color),
+                ((c_rot, s_rot), glyph_color),
             );
         }
     }

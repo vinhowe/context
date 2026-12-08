@@ -409,6 +409,14 @@
     {
       "name": "tile_bake_image_assets_epoch",
       "wasm": { "js": "tileBakeImageAssetsEpoch", "mut": false, "args": [], "ret": "u64", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_assets_epoch)" }
+    },
+    {
+      "name": "tile_bake_composite_data_ptr",
+      "wasm": { "js": "tileBakeCompositeDataPtr", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_composite_floats.as_ptr() as usize)" }
+    },
+    {
+      "name": "tile_bake_composite_float_count",
+      "wasm": { "js": "tileBakeCompositeFloatCount", "mut": false, "args": [], "ret": "usize", "body": "c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_composite_floats.len())" }
     }
   ]
 }

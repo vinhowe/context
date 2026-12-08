@@ -13,7 +13,9 @@ pub(crate) mod planner;
 mod pool;
 
 use crate::frame::{GpuFrame, ImageAssetDescriptor};
+use crate::pack_viewport::retained::StaticSceneKey;
 use canvas_math::{Rect, Vec2};
+use canvas_schema::NodeId;
 
 /// Physical width & height in pixels of each layer in the host `texture_2d_array` tile pool.
 pub const TILE_PX: u32 = 512;
@@ -38,12 +40,59 @@ pub(crate) const HOT_COMPACT_SETTLE_SECS: f64 = 0.35;
 pub(crate) const MIN_TILE_LEVEL: i8 = -4;
 pub(crate) const MAX_TILE_LEVEL: i8 = 10;
 
+/// Non-document, zoom-independent signature whose change invalidates all cached tile pixels.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct TileEnvSig {
+    board_id: String,
+    text_rev: u64,
+    font_gen: u64,
+    slug_epoch: u64,
+    dpr_bits: u64,
+    is_dark: bool,
+    html_in_canvas_enabled: bool,
+    editing_id: Option<NodeId>,
+    interacting_widget: Option<NodeId>,
+    selection_hash: u64,
+    paused_widgets_hash: u64,
+    favicons_epoch: u64,
+    dimmed_hash: u64,
+}
+
+impl TileEnvSig {
+    pub(crate) fn from_static_key(k: &StaticSceneKey) -> Self {
+        Self {
+            board_id: k.board_id.clone(),
+            text_rev: k.text_rev,
+            font_gen: k.font_gen,
+            slug_epoch: k.slug_epoch,
+            dpr_bits: k.dpr_bits,
+            is_dark: k.is_dark,
+            html_in_canvas_enabled: k.html_in_canvas_enabled,
+            editing_id: k.editing_id.clone(),
+            interacting_widget: k.interacting_widget.clone(),
+            selection_hash: k.selection_hash,
+            paused_widgets_hash: k.paused_widgets_hash,
+            favicons_epoch: k.favicons_epoch,
+            dimmed_hash: k.dimmed_hash,
+        }
+    }
+}
+
 /// Unique world-space quadtree tile identifier `(level, tx, ty)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TileKey {
     pub level: i8,
     pub tx: i32,
     pub ty: i32,
+}
+
+/// Strategy for producing one `512×512` tile layer in the GPU pool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileBakeSource {
+    /// Pack and rasterize static vector/image geometry intersecting `world_rect`.
+    Vector,
+    /// 2×2 GPU-downsample up to 4 already-cached child layers `(0,0), (1,0), (0,1), (1,1)`.
+    DownsampleChildren { layers: [Option<u16>; 4] },
 }
 
 /// Host bake instruction describing one `512×512` tile layer to render into the tile pool.
@@ -57,6 +106,7 @@ pub struct TileBakeSpec {
     pub tile_zoom: f64,
     pub dpr: f64,
     pub is_dark: bool,
+    pub source: TileBakeSource,
 }
 
 /// One visible composited tile quad emitted for the host's single instanced `TileComposite` draw call.
@@ -90,6 +140,8 @@ pub struct TileBakeFrame<'a> {
     pub image_quad_floats: &'a [f32],
     pub image_assets: &'a [ImageAssetDescriptor],
     pub image_assets_epoch: u64,
+    /// Non-empty when baking via 2×2 GPU downsample of cached child tile layers (`12` floats/quad).
+    pub tile_composite_floats: &'a [f32],
 }
 
 impl<'a> TileBakeFrame<'a> {
@@ -115,9 +167,42 @@ impl<'a> TileBakeFrame<'a> {
             image_quad_floats: self.image_quad_floats,
             image_assets: self.image_assets,
             image_assets_epoch: self.image_assets_epoch,
-            tile_composite_floats: &[],
+            tile_composite_floats: self.tile_composite_floats,
         }
     }
+}
+
+/// Return the 4 direct child tile keys `(0,0), (1,0), (0,1), (1,1)` one level finer than `key`.
+#[must_use]
+pub(crate) fn child_tile_keys(key: TileKey) -> Option<[TileKey; 4]> {
+    if key.level <= MIN_TILE_LEVEL {
+        return None;
+    }
+    let child_level = key.level.checked_sub(1)?;
+    let bx = key.tx.checked_mul(2)?;
+    let by = key.ty.checked_mul(2)?;
+    Some([
+        TileKey {
+            level: child_level,
+            tx: bx,
+            ty: by,
+        },
+        TileKey {
+            level: child_level,
+            tx: bx.checked_add(1)?,
+            ty: by,
+        },
+        TileKey {
+            level: child_level,
+            tx: bx,
+            ty: by.checked_add(1)?,
+        },
+        TileKey {
+            level: child_level,
+            tx: bx.checked_add(1)?,
+            ty: by.checked_add(1)?,
+        },
+    ])
 }
 
 /// World-space width and height covered by one tile at `level` (`512 * 2^level`).

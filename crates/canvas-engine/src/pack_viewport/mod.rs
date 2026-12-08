@@ -12,6 +12,7 @@ pub(crate) mod retained_append;
 mod retained_key;
 mod shapes;
 mod text_emit;
+mod text_lod;
 mod widget_header;
 mod widgets;
 

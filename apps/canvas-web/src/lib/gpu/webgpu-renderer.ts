@@ -280,6 +280,11 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
 
   private bakeTileLayers(bakes: readonly TileBakeFrameView[], t0: number): void {
     for (const bake of bakes) {
+      if (bake.tileCompositeQuads?.length) {
+        const hasHdr = this.tileAtlas.bakeDownsample(bake, this.core.uniforms, this.surfaceConfig.surfaceMode);
+        if (hasHdr && !this.surfaceConfig.isLinear) this.pendingHdrPromote = true;
+        continue;
+      }
       const bakeFrame = tileBakeAsFrameView(bake);
       this.preparePasses(bakeFrame, { pixelW: bake.tilePx, pixelH: bake.tilePx }, t0, true);
       const tileView = this.tileAtlas.layerView(bake.layer);

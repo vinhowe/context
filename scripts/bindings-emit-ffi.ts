@@ -92,6 +92,8 @@ typedef struct CanvasTileBakeView {
   const float *image_quad_ptr;
   size_t image_quad_float_len;
   uint64_t image_assets_epoch;
+  const float *tile_composite_ptr;
+  size_t tile_composite_float_len;
 } CanvasTileBakeView;
 
 CanvasHandle *canvas_create(const char *board_id);

@@ -65,7 +65,6 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
     pub(super) fn pack_link_unfurl_node(&mut self, pose: (Rect, f64), u: &LinkUnfurlPayload<'_>) {
         let (bounds, rot) = pose;
-        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         push_rect_op(
             &mut self.bufs.draw_ops,
             &mut self.bufs.rect_floats,
@@ -76,9 +75,6 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             1.0,
             self.env.camera,
         );
-        if bounds.width * zoom < 32.0 || bounds.height * zoom < 24.0 {
-            return;
-        }
         let host = extract_http_host(u.url);
         let pad = CARD_PAD.min(bounds.width * 0.1).min(bounds.height * 0.15);
         match u.size {
@@ -261,11 +257,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let (bounds, rot) = pose;
         let (pad, inner_w, footer_top) = layout;
         let (host, draw_divider) = opts;
-        if bounds.height < FOOTER_HEIGHT + 8.0 || inner_w < 24.0 {
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
+        if bounds.height < FOOTER_HEIGHT + 8.0 || inner_w < 24.0 || bounds.height * zoom < 16.0 {
             return;
         }
         if draw_divider {
-            let zoom = Camera::clamped_zoom(self.env.camera.zoom);
             let div_col = safe_linear_srgb(border_oklch(self.env.is_dark));
             self.emit_card_sub_rect(
                 pose,

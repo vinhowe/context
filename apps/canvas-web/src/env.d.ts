@@ -126,6 +126,8 @@ declare module "$canvas-wasm" {
     tileBakeImageQuadDataPtr(): number;
     tileBakeImageQuadFloatCount(): number;
     tileBakeImageAssetsEpoch(): bigint;
+    tileBakeCompositeDataPtr(): number;
+    tileBakeCompositeFloatCount(): number;
   }
 
   export default function init(): Promise<InitOutput>;

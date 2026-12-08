@@ -1,12 +1,15 @@
 import { TILE_COMPOSITE_WGSL } from "./generated-overlay-shaders.ts";
 import type { FrameView, TileBakeFrameView } from "./types.ts";
-import { createPipeline } from "./webgpu-helpers.ts";
+import { beginColorPass, createPipeline, type FrameUniformBuffers, writeFrameUniforms } from "./webgpu-helpers.ts";
 import {
   type GpuBufferLike,
+  type GpuCommandEncoderLike,
   type GpuDeviceLike,
   type GpuPassLike,
   type GpuPipelineLike,
   type GpuTextureLike,
+  TEX_USAGE_COPY_DST,
+  TEX_USAGE_COPY_SRC,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
   USAGE_COPY_DST,
@@ -36,6 +39,8 @@ export class TileAtlasPool {
   private quadBuf: GpuBufferLike;
   private arrayTexture: GpuTextureLike | null = null;
   private arrayView: unknown = null;
+  private downsampleScratch: GpuTextureLike | null = null;
+  private downsampleScratchViewCache: unknown = null;
   private layerViews: unknown[] = [];
   private layerHasHdr: boolean[] = [];
   private bindGroup: unknown = null;
@@ -99,6 +104,53 @@ export class TileAtlasPool {
     return view;
   }
 
+  /**
+   * Bake `layer` via a 2×2 GPU downsample of up to 4 cached child layers (`quads`), rendering
+   * through a lazily-allocated `512 × 512` scratch target and copying into `arrayTexture[layer]`.
+   * Returns whether any sampled child layer contains HDR imagery.
+   */
+  bakeDownsample(bake: TileBakeFrameView, uniforms: FrameUniformBuffers, surfaceMode: number): boolean {
+    const quads = bake.tileCompositeQuads;
+    if (!quads?.length) return false;
+    const scratchView = this.downsampleScratchView();
+    writeFrameUniforms(this.device, uniforms, tileBakeAsFrameView(bake), surfaceMode);
+    this.prepare(quads);
+    const hasHdr = this.hasVisibleHdr(quads);
+    this.setLayerHasHdr(bake.layer, hasHdr);
+    const encoder = this.device.createCommandEncoder();
+    const pass = beginColorPass(encoder, scratchView, "clear", true);
+    this.encodeComposite(pass);
+    pass.end();
+    this.copyDownsampleScratchToLayer(encoder, bake.layer);
+    this.device.queue.submit([encoder.finish()]);
+    return hasHdr;
+  }
+
+  /** Lazily allocate a `512 × 512` scratch render target for hazard-free 2×2 child-layer downsampling. */
+  downsampleScratchView(): unknown {
+    this.ensureArrayTexture();
+    if (!this.downsampleScratch) {
+      this.downsampleScratch = this.device.createTexture({
+        size: [TILE_PX, TILE_PX],
+        format: this.format,
+        usage: TEX_USAGE_RENDER_TARGET | TEX_USAGE_COPY_SRC,
+      });
+      this.downsampleScratchViewCache = this.downsampleScratch.createView();
+    }
+    return this.downsampleScratchViewCache;
+  }
+
+  /** Copy the freshly downsampled `512 × 512` scratch texture into `arrayTexture[layer]`. */
+  copyDownsampleScratchToLayer(encoder: GpuCommandEncoderLike, layer: number): void {
+    if (!this.downsampleScratch || !this.arrayTexture) return;
+    const clamped = Math.max(0, Math.min(this.capacity - 1, Math.trunc(layer)));
+    encoder.copyTextureToTexture?.(
+      { texture: this.downsampleScratch },
+      { texture: this.arrayTexture, origin: { x: 0, y: 0, z: clamped } },
+      [TILE_PX, TILE_PX, 1],
+    );
+  }
+
   /** Upload visible tile composite quads for the upcoming main render pass. */
   prepare(quads: Float32Array | undefined): void {
     if (!quads || quads.length < TILE_QUAD_FLOATS || !this.arrayTexture) {
@@ -147,7 +199,7 @@ export class TileAtlasPool {
     this.arrayTexture = this.device.createTexture({
       size: [TILE_PX, TILE_PX, this.capacity],
       format: this.format,
-      usage: TEX_USAGE_RENDER_TARGET | TEX_USAGE_SAMPLED,
+      usage: TEX_USAGE_RENDER_TARGET | TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST,
     });
     this.arrayView = this.arrayTexture.createView({
       dimension: "2d-array",
@@ -160,6 +212,9 @@ export class TileAtlasPool {
   }
 
   private releaseArrayTexture(): void {
+    this.downsampleScratch?.destroy();
+    this.downsampleScratch = null;
+    this.downsampleScratchViewCache = null;
     this.arrayTexture?.destroy();
     this.arrayTexture = null;
     this.arrayView = null;

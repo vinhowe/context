@@ -1,6 +1,6 @@
 //! Fixed-capacity LRU tile layer pool with spatial dirty-rect invalidation and mip lookup.
 
-use super::{MIN_TILE_LEVEL, TileCompositeQuad, TileKey, ancestor_tile_uv, tile_world_rect};
+use super::{TileCompositeQuad, TileKey, ancestor_tile_uv, child_tile_keys, tile_world_rect};
 use crate::pack_media::MediaAssetStatus;
 use crate::pack_viewport::cache::{FastMap, FastSet};
 use crate::spatial::SpatialIndex;
@@ -218,35 +218,32 @@ impl TileSlotPool {
         None
     }
 
-    fn find_ready_children(&self, key: TileKey) -> Option<[TileCompositeQuad; 4]> {
-        if key.level <= MIN_TILE_LEVEL {
-            return None;
+    /// Return the ready child layer indices for every non-empty quadrant of `key` when 100% of
+    /// non-empty children are already cached in the pool (enabling zero-CPU 2×2 GPU downsampling).
+    pub(crate) fn ready_children_for_downsample<F>(
+        &self,
+        key: TileKey,
+        mut is_non_empty: F,
+    ) -> Option<[Option<u16>; 4]>
+    where
+        F: FnMut(Rect) -> bool,
+    {
+        let keys = child_tile_keys(key)?;
+        let mut layers = [None; 4];
+        let mut any_ready = false;
+        for (ck, out) in keys.into_iter().zip(layers.iter_mut()) {
+            if !is_non_empty(tile_world_rect(ck)) {
+                continue;
+            }
+            let layer = self.ready_slot_for(ck)?;
+            *out = Some(layer);
+            any_ready = true;
         }
-        let child_level = key.level.checked_sub(1)?;
-        let bx = key.tx.checked_mul(2)?;
-        let by = key.ty.checked_mul(2)?;
-        let keys = [
-            TileKey {
-                level: child_level,
-                tx: bx,
-                ty: by,
-            },
-            TileKey {
-                level: child_level,
-                tx: bx.checked_add(1)?,
-                ty: by,
-            },
-            TileKey {
-                level: child_level,
-                tx: bx,
-                ty: by.checked_add(1)?,
-            },
-            TileKey {
-                level: child_level,
-                tx: bx.checked_add(1)?,
-                ty: by.checked_add(1)?,
-            },
-        ];
+        any_ready.then_some(layers)
+    }
+
+    fn find_ready_children(&self, key: TileKey) -> Option<[TileCompositeQuad; 4]> {
+        let keys = child_tile_keys(key)?;
         let mut layers = [0_u16; 4];
         for (k, out_layer) in keys.iter().zip(layers.iter_mut()) {
             *out_layer = self.ready_slot_for(*k)?;

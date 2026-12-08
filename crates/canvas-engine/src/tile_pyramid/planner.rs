@@ -4,8 +4,9 @@
 use super::pool::TileSlotPool;
 use super::{
     HOT_COMPACT_SETTLE_SECS, MAX_BAKE_TILES_PER_FRAME, MAX_HOT_UNCOMPACTED_INKS,
-    TILE_ENTER_PRIMITIVES, TILE_EXIT_PRIMITIVES, TILE_PX, TileBakeSpec, TileCompositeQuad, TileKey,
-    choose_pool_fitting_level, pack_tile_quad_floats, tile_world_rect, tile_world_size,
+    TILE_ENTER_PRIMITIVES, TILE_EXIT_PRIMITIVES, TILE_PX, TileBakeSource, TileBakeSpec,
+    TileCompositeQuad, TileEnvSig, TileKey, choose_pool_fitting_level, pack_tile_quad_floats,
+    tile_world_rect, tile_world_size,
 };
 use crate::frame::FrameInput;
 use crate::pack_media::MediaAssetStatus;
@@ -29,44 +30,6 @@ pub(crate) enum TilePlanOutcome {
     DirectVector,
     /// Composite cached GPU tile quads covering 100% of `view_world`, drawing only the LSM hot layer on top.
     CompositeTiles,
-}
-
-/// Non-document, zoom-independent signature whose change invalidates all cached tile pixels.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-struct TileEnvSig {
-    board_id: String,
-    text_rev: u64,
-    font_gen: u64,
-    slug_epoch: u64,
-    dpr_bits: u64,
-    is_dark: bool,
-    html_in_canvas_enabled: bool,
-    editing_id: Option<NodeId>,
-    interacting_widget: Option<NodeId>,
-    selection_hash: u64,
-    paused_widgets_hash: u64,
-    favicons_epoch: u64,
-    dimmed_hash: u64,
-}
-
-impl TileEnvSig {
-    fn from_static_key(k: &StaticSceneKey) -> Self {
-        Self {
-            board_id: k.board_id.clone(),
-            text_rev: k.text_rev,
-            font_gen: k.font_gen,
-            slug_epoch: k.slug_epoch,
-            dpr_bits: k.dpr_bits,
-            is_dark: k.is_dark,
-            html_in_canvas_enabled: k.html_in_canvas_enabled,
-            editing_id: k.editing_id.clone(),
-            interacting_widget: k.interacting_widget.clone(),
-            selection_hash: k.selection_hash,
-            paused_widgets_hash: k.paused_widgets_hash,
-            favicons_epoch: k.favicons_epoch,
-            dimmed_hash: k.dimmed_hash,
-        }
-    }
 }
 
 /// Pure Sans-IO planner for the fixed-capacity Sparse Quadtree Tile Pyramid.
@@ -417,6 +380,26 @@ impl TilePyramidPlanner {
         true
     }
 
+    fn resolve_bake_source(
+        &self,
+        key: TileKey,
+        spatial: &SpatialIndex,
+        pinned: &mut FastSet<u16>,
+    ) -> TileBakeSource {
+        match self
+            .pool
+            .ready_children_for_downsample(key, |rect| spatial.has_any_in_rect(rect))
+        {
+            Some(layers) => {
+                for cl in layers.into_iter().flatten() {
+                    pinned.insert(cl);
+                }
+                TileBakeSource::DownsampleChildren { layers }
+            }
+            None => TileBakeSource::Vector,
+        }
+    }
+
     fn schedule_center_first_bakes(
         &mut self,
         spatial: &SpatialIndex,
@@ -433,10 +416,7 @@ impl TilePyramidPlanner {
             for tx in range.0..=range.1 {
                 let key = TileKey { level, tx, ty };
                 let r = tile_world_rect(key);
-                if !spatial.has_any_in_rect(r) {
-                    continue;
-                }
-                if self.pool.ready_slot_for(key).is_none() {
+                if spatial.has_any_in_rect(r) && self.pool.ready_slot_for(key).is_none() {
                     let dx = (r.x + r.width * 0.5) - cx;
                     let dy = (r.y + r.height * 0.5) - cy;
                     missing.push((dx * dx + dy * dy, key, r));
@@ -453,9 +433,10 @@ impl TilePyramidPlanner {
         let total_missing = missing.len();
         let mut scheduled = 0_usize;
         for (_, key, world_rect) in missing.into_iter().take(MAX_BAKE_TILES_PER_FRAME) {
-            if scheduled > 0
-                && spatial.estimate_count_in_rect(world_rect) >= HEAVY_TILE_NODE_THRESHOLD
-            {
+            let source = self.resolve_bake_source(key, spatial, &mut newly_pinned);
+            let is_heavy_vector = matches!(source, TileBakeSource::Vector)
+                && spatial.estimate_count_in_rect(world_rect) >= HEAVY_TILE_NODE_THRESHOLD;
+            if scheduled > 0 && is_heavy_vector {
                 break;
             }
             let Some(layer) = self.pool.alloc_slot_for(key, &newly_pinned) else {
@@ -472,9 +453,10 @@ impl TilePyramidPlanner {
                 tile_zoom,
                 dpr,
                 is_dark,
+                source,
             });
             scheduled += 1;
-            if spatial.estimate_count_in_rect(world_rect) >= HEAVY_TILE_NODE_THRESHOLD {
+            if is_heavy_vector {
                 break;
             }
         }

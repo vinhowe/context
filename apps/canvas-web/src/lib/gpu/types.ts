@@ -43,6 +43,7 @@ export interface TileBakeFrameView {
   readonly imageQuads: Float32Array;
   readonly imageAssets: readonly ImageAssetDescriptor[];
   readonly imageAssetsEpoch: bigint;
+  readonly tileCompositeQuads?: Float32Array | undefined;
 }
 
 export interface FrameView {

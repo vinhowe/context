@@ -281,10 +281,21 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   ) {
     for b in 0..<min(count, MetalTileAtlas.maxBakePerFrame) {
       let bake = bridge.prepareTileBakeFrame(b)
-      guard bake.valid, let layerTex = tileAtlas.layerView(for: Int(bake.layer)) else { continue }
-      let bakeFrame = MetalTileAtlas.frameView(from: bake)
+      guard bake.valid else { continue }
       var bakeUniforms = MetalTileAtlas.bakeUniforms(for: bake, isLinearTarget: isLinearTarget)
       let bakeSlot = frameSlot * 3 + b
+      if Int(bake.tile_composite_float_len) >= MetalTileAtlas.floatsPerQuad {
+        tileAtlas.encodeDownsample(
+          cmdBuf: cmdBuf,
+          uniforms: &bakeUniforms,
+          bake: bake,
+          slotIndex: bakeSlot,
+          pipelines: pipelines
+        )
+        continue
+      }
+      guard let layerTex = tileAtlas.layerView(for: Int(bake.layer)) else { continue }
+      let bakeFrame = MetalTileAtlas.frameView(from: bake)
       let bakeInk = uploadInkBuffer(frame: bakeFrame, slot: bakeSlot, includePredicted: false)
       if let inkBuf = bakeInk?.buf {
         strokeAtlas.prepare(frame: bakeFrame, uniforms: bakeUniforms, slotIndex: bakeSlot)

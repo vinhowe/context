@@ -173,10 +173,14 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
     fn emit_section_header_glyphs(&mut self, hdr: Rect, title: &str) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let max_w = (hdr.width - 16.0 / zoom).max(0.0);
-        if hdr.height * zoom < 8.0 || max_w <= 1.0 / zoom {
+        if hdr.height * zoom < 2.0 || max_w <= 1.0 / zoom || title.trim().is_empty() {
             return;
         }
-        let font_world = (12.0 * zoom).max(10.0) / zoom;
+        let font_world = if hdr.height * zoom < 8.0 {
+            (hdr.height * 0.55).max(1.0 / zoom)
+        } else {
+            (12.0 * zoom).max(10.0) / zoom
+        };
         let baseline_y = hdr.y
             + (hdr.height - font_world) * 0.5
             + baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, font_world);

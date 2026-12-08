@@ -98,6 +98,7 @@ pub struct FrameScratch {
     visible_ranks_scratch: Vec<u32>,
     pub(crate) tile_planner: TilePyramidPlanner,
     pub(crate) tile_bake_bufs: FrameBuffers,
+    pub(crate) tile_bake_composite_floats: Vec<f32>,
     pub(crate) tile_bake_ranks_scratch: Vec<u32>,
     pub(crate) tile_bake_assets_hash: u64,
     pub(crate) tile_bake_assets_epoch: u64,

@@ -1,6 +1,10 @@
 use super::ViewportPacker;
 use super::cache::fnv1a_bytes;
 use super::shapes::{destructive_oklch, muted_oklch, srgb_to_linear_rgba};
+use super::text_lod::{
+    GREEK_FADE_END_PX, GREEK_FADE_START_PX, GreekTone, collect_card_greek_lines,
+    greeked_bar_for_span, scale_linear_alpha, text_lod_weights,
+};
 use crate::card_links::try_pack_inline_favicon;
 use crate::frame::{
     DRAW_OP_GLYPH, GLYPH_FLOATS_PER_INSTANCE, INK_FLOATS_PER_SEGMENT, RectOpSpec, emit_capsule,
@@ -17,8 +21,6 @@ use canvas_schema::{CardChrome, CardShape, CardStyle};
 use canvas_sync::TextCrdt;
 use ratex_font::FontId;
 use skrifa::{FontRef, MetadataProvider};
-
-const MIN_GLYPH_SCREEN_PX: f64 = 2.0;
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
     pub(super) fn pack_card_node(
@@ -88,6 +90,67 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
         let dy = canvas_layout::card_vertical_offset(&style, eff.height, layout.content_height);
         self.pack_card_decorations((eff, rot, dy), layout, text_oklch);
+        self.pack_card_greek_bars((eff, rot, dy), layout, style, text_oklch);
+    }
+
+    fn resolve_card_palette(
+        &self,
+        text_oklch: Oklch,
+        has_links: bool,
+    ) -> (LinearRgb, LinearRgb, LinearRgb) {
+        let text_lin = safe_linear_srgb(text_oklch);
+        let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
+        let link_lin = if has_links {
+            let link_oklch = if text_oklch.l > 0.55 {
+                Oklch::new(0.75, 0.14, 248.0, 1.0)
+            } else {
+                Oklch::new(0.46, 0.16, 252.0, 1.0)
+            };
+            safe_linear_srgb(link_oklch)
+        } else {
+            text_lin
+        };
+        (text_lin, link_lin, dest_lin)
+    }
+
+    fn pack_card_greek_bars(
+        &mut self,
+        pose: (Rect, f64, f64),
+        layout: &CardLayout,
+        style: CardStyle,
+        text_oklch: Oklch,
+    ) {
+        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
+        if layout.runs.is_empty() || style.base_font_size * zoom >= GREEK_FADE_START_PX * 1.35 {
+            return;
+        }
+        let lines = collect_card_greek_lines(&layout.runs, zoom);
+        if lines.is_empty() {
+            return;
+        }
+        let (eff, rot, dy) = pose;
+        let (text_lin, link_lin, dest_lin) =
+            self.resolve_card_palette(text_oklch, !layout.links.is_empty());
+        for line in lines {
+            let lod = text_lod_weights(line.font_size * zoom);
+            let shifted = Rect::new(
+                line.span.x,
+                line.span.y + dy,
+                line.span.width,
+                line.span.height,
+            );
+            let Some(bar) = greeked_bar_for_span(shifted, zoom, line.emphasized, lod.bar_alpha)
+            else {
+                continue;
+            };
+            let base = match line.tone {
+                GreekTone::Body => text_lin,
+                GreekTone::Link => link_lin,
+                GreekTone::Error => dest_lin,
+            };
+            let col = scale_linear_alpha(base, bar.alpha_scale);
+            self.emit_card_sub_rect((eff, rot), bar.rect, (col, bar.corner_radius, 0.0, 0.0));
+        }
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU deco f32")]
@@ -189,7 +252,7 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         layout: &CardLayout,
     ) {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        if style.base_font_size * 2.5 * zoom < MIN_GLYPH_SCREEN_PX {
+        if style.base_font_size * 2.5 * zoom <= GREEK_FADE_END_PX {
             return;
         }
         let (eff, rot) = pose;
@@ -200,19 +263,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         };
         let text_oklch = resolve_card_text_oklch(resolved_fill, style.text_color, self.env.is_dark);
         let dy = canvas_layout::card_vertical_offset(&style, eff.height, layout.content_height);
-        let text_lin = safe_linear_srgb(text_oklch);
+        let (text_lin, link_lin, dest_lin) =
+            self.resolve_card_palette(text_oklch, !layout.links.is_empty());
         let fg_lin = text_lin;
-        let dest_lin = safe_linear_srgb(destructive_oklch(self.env.is_dark));
-        let link_lin = if layout.links.is_empty() {
-            text_lin
-        } else {
-            let link_oklch = if text_oklch.l > 0.55 {
-                Oklch::new(0.75, 0.14, 248.0, 1.0)
-            } else {
-                Oklch::new(0.46, 0.16, 252.0, 1.0)
-            };
-            safe_linear_srgb(link_oklch)
-        };
         let is_axis_aligned = rot.abs() < 1e-6;
         let (s_rot, c_rot) = if is_axis_aligned {
             (0.0_f32, 1.0_f32)
@@ -222,7 +275,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
 
         let start_idx = self.bufs.glyph_floats.len() / GLYPH_FLOATS_PER_INSTANCE;
         for sg in &layout.shaped_glyphs {
-            if f64::from(sg.font_size) * zoom < MIN_GLYPH_SCREEN_PX {
+            let lod = text_lod_weights(f64::from(sg.font_size) * zoom);
+            if lod.glyph_alpha <= 1e-4 {
                 continue;
             }
             let Some(cached) = self.resolve_font_glyph(
@@ -235,11 +289,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if cached.is_empty() {
                 continue;
             }
-            let color = match sg.kind {
+            let base = match sg.kind {
                 RunKind::MathFallback => dest_lin,
                 RunKind::Link => link_lin,
                 _ => text_lin,
             };
+            let color = scale_linear_alpha(base, lod.glyph_alpha);
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (sg.x, sg.y + dy));
             self.push_slug_glyph_instance((p_world, sg.font_size, (c_rot, s_rot)), color, cached);
         }
@@ -289,7 +344,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let is_axis_aligned = rot.abs() < 1e-6;
         for mg in &layout.math_glyphs {
-            if f64::from(mg.font_size) * zoom < MIN_GLYPH_SCREEN_PX {
+            let lod = text_lod_weights(f64::from(mg.font_size) * zoom);
+            if lod.glyph_alpha <= 1e-4 {
                 continue;
             }
             let Some(cached) = self.resolve_math_glyph(&mg.font_name, mg.mapped_char) else {
@@ -298,7 +354,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if cached.is_empty() {
                 continue;
             }
-            let color = mg.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
+            let color = scale_linear_alpha(
+                mg.color_rgba.map_or(fg_lin, srgb_to_linear_rgba),
+                lod.glyph_alpha,
+            );
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mg.x, mg.y + dy));
             self.push_slug_glyph_instance((p_world, mg.font_size, trig), color, cached);
         }
@@ -315,7 +374,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let zoom = Camera::clamped_zoom(self.env.camera.zoom);
         let is_axis_aligned = rot.abs() < 1e-6;
         for mp in &layout.math_paths {
-            if f64::from(mp.scale_px) * zoom < MIN_GLYPH_SCREEN_PX {
+            let lod = text_lod_weights(f64::from(mp.scale_px) * zoom);
+            if lod.glyph_alpha <= 1e-4 {
                 continue;
             }
             let Some(cached) =
@@ -327,7 +387,10 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             if cached.is_empty() {
                 continue;
             }
-            let color = mp.color_rgba.map_or(fg_lin, srgb_to_linear_rgba);
+            let color = scale_linear_alpha(
+                mp.color_rgba.map_or(fg_lin, srgb_to_linear_rgba),
+                lod.glyph_alpha,
+            );
             let p_world = fast_local_to_world(eff, rot, is_axis_aligned, (mp.x, mp.y + dy));
             self.push_slug_glyph_instance((p_world, mp.scale_px, trig), color, cached);
         }

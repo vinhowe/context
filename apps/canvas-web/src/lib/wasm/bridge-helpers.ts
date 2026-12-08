@@ -129,6 +129,7 @@ interface StagedTileBake {
   readonly imageQuads: Float32Array;
   readonly imageAssets: readonly ImageAssetDescriptor[];
   readonly imageAssetsEpoch: bigint;
+  readonly tileCompositeQuads?: Float32Array | undefined;
 }
 
 function collectPendingTileBakes(canvas: WasmCanvas, memory: WebAssembly.Memory): StagedTileBake[] {
@@ -142,6 +143,9 @@ function collectPendingTileBakes(canvas: WasmCanvas, memory: WebAssembly.Memory)
     const imageAssets =
       imageQuadCount > 0 ? parseJson<ImageAssetDescriptor[]>(canvas.tileBakeImageAssetsJson(), []) : [];
     const buf = memory.buffer;
+    const compCount =
+      typeof canvas.tileBakeCompositeFloatCount === "function" ? canvas.tileBakeCompositeFloatCount() : 0;
+    const tileCompositeQuads = compCount > 0 ? copyF32(buf, canvas.tileBakeCompositeDataPtr(), compCount) : undefined;
     bakes.push({
       layer: canvas.tileBakeLayer(),
       tilePx: canvas.tileBakeTilePx(),
@@ -159,6 +163,7 @@ function collectPendingTileBakes(canvas: WasmCanvas, memory: WebAssembly.Memory)
       imageQuads: copyF32(buf, canvas.tileBakeImageQuadDataPtr(), imageQuadCount),
       imageAssets,
       imageAssetsEpoch: canvas.tileBakeImageAssetsEpoch(),
+      ...(tileCompositeQuads ? { tileCompositeQuads } : {}),
     });
   }
   return bakes;

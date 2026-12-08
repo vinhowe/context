@@ -34,6 +34,8 @@ pub struct CanvasTileBakeView {
     pub image_quad_ptr: *const f32,
     pub image_quad_float_len: usize,
     pub image_assets_epoch: u64,
+    pub tile_composite_ptr: *const f32,
+    pub tile_composite_float_len: usize,
 }
 
 impl CanvasTileBakeView {
@@ -66,6 +68,8 @@ impl CanvasTileBakeView {
             image_quad_ptr: ptr::null(),
             image_quad_float_len: 0,
             image_assets_epoch: 0,
+            tile_composite_ptr: ptr::null(),
+            tile_composite_float_len: 0,
         }
     }
 }
@@ -94,6 +98,8 @@ pub unsafe extern "C" fn canvas_prepare_tile_bake_frame(
         let (slug_curve_ptr, slug_curve_float_len) = slice_ptr_len(frame.slug_curves);
         let (slug_band_ptr, slug_band_u32_len) = slice_ptr_len(frame.slug_bands);
         let (image_quad_ptr, image_quad_float_len) = slice_ptr_len(frame.image_quad_floats);
+        let (tile_composite_ptr, tile_composite_float_len) =
+            slice_ptr_len(frame.tile_composite_floats);
         CanvasTileBakeView {
             valid: true,
             layer: u32::from(frame.layer),
@@ -121,6 +127,8 @@ pub unsafe extern "C" fn canvas_prepare_tile_bake_frame(
             image_quad_ptr,
             image_quad_float_len,
             image_assets_epoch: frame.image_assets_epoch,
+            tile_composite_ptr,
+            tile_composite_float_len,
         }
     }))
     .unwrap_or_else(|_| CanvasTileBakeView::empty())

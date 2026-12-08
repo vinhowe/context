@@ -1,6 +1,9 @@
 //! `FrameScratch` tile-bake execution and `CanvasEngine` public Sparse Quadtree Tile Pyramid API.
 
-use super::{TileBakeFrame, TileBakeSpec};
+use super::{
+    TileBakeFrame, TileBakeSource, TileBakeSpec, TileCompositeQuad, child_tile_keys,
+    pack_tile_quad_floats, tile_world_rect,
+};
 use crate::CanvasEngine;
 use crate::frame::{FrameInput, FrameScratch, pack_env_from_input};
 use crate::layout_cache::PerFrameTextMemo;
@@ -65,9 +68,33 @@ impl FrameScratch {
     ) -> Option<TileBakeFrame<'_>> {
         let spec = self.tile_planner.pending_bakes().get(bake_idx).copied()?;
         self.tile_planner.mark_pending_bake_prepared(bake_idx);
+        self.tile_bake_bufs.clear_per_frame();
+        self.tile_bake_composite_floats.clear();
+        if let TileBakeSource::DownsampleChildren { layers } = spec.source {
+            if let Some(child_keys) = child_tile_keys(spec.key) {
+                let mut quads: Vec<TileCompositeQuad> = Vec::with_capacity(4);
+                for (ck, layer_opt) in child_keys.into_iter().zip(layers) {
+                    if let Some(layer) = layer_opt {
+                        quads.push(TileCompositeQuad {
+                            world_rect: tile_world_rect(ck),
+                            uv: [0.0, 0.0, 1.0, 1.0],
+                            layer,
+                            opacity: 1.0,
+                        });
+                    }
+                }
+                pack_tile_quad_floats(
+                    &quads,
+                    Vec2::new(spec.world_rect.x, spec.world_rect.y),
+                    &mut self.tile_bake_composite_floats,
+                );
+            }
+            self.last_tile_bake_spec = Some(spec);
+            return Some(self.borrow_tile_bake_frame(spec));
+        }
+
         self.spatial_index.sync(input.doc);
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
-        self.tile_bake_bufs.clear_per_frame();
         self.tile_bake_bufs.image_dedup.sync_doc(input.doc);
 
         self.spatial_index.query_visible_ranks(
@@ -152,6 +179,7 @@ impl FrameScratch {
             image_quad_floats: &self.tile_bake_bufs.image_quad_floats,
             image_assets: &self.tile_bake_bufs.image_assets,
             image_assets_epoch: self.tile_bake_assets_epoch,
+            tile_composite_floats: &self.tile_bake_composite_floats,
         }
     }
 

@@ -11,12 +11,20 @@ interface FakeDeviceState {
   textures: { size: number[]; format: string; destroyed: boolean; viewDescs: unknown[] }[];
   buffers: { size: number; destroyed: boolean }[];
   writes: { byteLength: number }[];
+  copies: { dstZ: number | undefined; size: [number, number, number] }[];
   pipelinesCreated: number;
   draws: [number, number | undefined][];
 }
 
 function makeFakeDevice(): { device: GpuDeviceLike; uniformBuf: GpuBufferLike; state: FakeDeviceState } {
-  const state: FakeDeviceState = { textures: [], buffers: [], writes: [], pipelinesCreated: 0, draws: [] };
+  const state: FakeDeviceState = {
+    textures: [],
+    buffers: [],
+    writes: [],
+    copies: [],
+    pipelinesCreated: 0,
+    draws: [],
+  };
   const makeBuf = (size: number): GpuBufferLike => {
     const rec = { size, destroyed: false };
     state.buffers.push(rec);
@@ -60,7 +68,10 @@ function makeFakeDevice(): { device: GpuDeviceLike; uniformBuf: GpuBufferLike; s
     createSampler: () => ({}),
     createBindGroup: () => ({}),
     createCommandEncoder: () => ({
-      beginRenderPass: () => ({ setPipeline: () => {}, setBindGroup: () => {}, draw: () => {}, end: () => {} }),
+      beginRenderPass: () => makeFakePass(state.draws),
+      copyTextureToTexture: (_src, dst, size) => {
+        state.copies.push({ dstZ: dst.origin?.z, size });
+      },
       finish: () => ({}),
     }),
     destroy: () => {},
@@ -129,7 +140,7 @@ void describe("TileAtlasPool", () => {
   });
 
   void it("tracks per-layer HDR presence and prevents SDR demotion ping-pong while tiled", () => {
-    const { device, uniformBuf } = makeFakeDevice();
+    const { device, uniformBuf, state } = makeFakeDevice();
     const pool = new TileAtlasPool(device, "rgba16float", uniformBuf);
     pool.layerView(2);
     pool.setLayerHasHdr(2, true);
@@ -140,6 +151,46 @@ void describe("TileAtlasPool", () => {
     assert.equal(pool.hasVisibleHdr(quads), true);
     quads[8] = 3;
     assert.equal(pool.hasVisibleHdr(quads), false);
+
+    // 2x2 downsample renders child quads into lazy 512x512 scratch, copies to target layer, and propagates HDR.
+    const childQuads = new Float32Array(TILE_QUAD_FLOATS * 4);
+    childQuads[8] = 2; // child 0 has HDR
+    childQuads[TILE_QUAD_FLOATS + 8] = 3;
+    const downsampleBake = {
+      layer: 5,
+      tilePx: TILE_PX,
+      originX: 0,
+      originY: 0,
+      viewportW: 512,
+      viewportH: 512,
+      zoom: 0.5,
+      dpr: 1,
+      isDark: false,
+      rects: new Float32Array(0),
+      inkSegments: new Float32Array(0),
+      drawOps: new Float32Array(0),
+      glyphs: new Float32Array(0),
+      slugCurves: new Float32Array(0),
+      slugBands: new Uint32Array(0),
+      slugEpoch: 0n,
+      imageQuads: new Float32Array(0),
+      imageAssets: [],
+      imageAssetsEpoch: 0n,
+      tileCompositeQuads: childQuads,
+    };
+    const uniforms = {
+      uniformBuf,
+      reticleBuf: uniformBuf,
+      uniformScratch: new Float32Array(12),
+      reticleScratch: new Float32Array(12),
+    };
+    const parentHasHdr = pool.bakeDownsample(downsampleBake, uniforms, 3);
+    assert.equal(parentHasHdr, true);
+    assert.deepEqual(state.draws, [[6, 4]]);
+    assert.deepEqual(state.copies, [{ dstZ: 5, size: [TILE_PX, TILE_PX, 1] }]);
+    const parentQuad = new Float32Array(TILE_QUAD_FLOATS);
+    parentQuad[8] = 5;
+    assert.equal(pool.hasVisibleHdr(parentQuad), true);
 
     // While HDR tiles exist or tiled compositing is active, never demote HDR -> SDR even after hysteresis expires.
     const stayHdr = resolveNextHdrMode({

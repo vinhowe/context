@@ -128,6 +128,11 @@ export interface GpuCommandEncoderLike {
     dest: { buffer: GpuBufferLike; bytesPerRow: number; rowsPerImage?: number },
     copySize: [number, number],
   ) => void;
+  copyTextureToTexture?: (
+    source: { texture: GpuTextureLike; origin?: { x?: number; y?: number; z?: number } },
+    dest: { texture: GpuTextureLike; origin?: { x?: number; y?: number; z?: number } },
+    copySize: [number, number, number],
+  ) => void;
   finish: () => unknown;
 }
 

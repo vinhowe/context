@@ -97,6 +97,8 @@ mod inner {
       ref #[wasm_bindgen(js_name = tileBakeImageQuadDataPtr)] tile_bake_image_quad_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.as_ptr() as usize) };
       ref #[wasm_bindgen(js_name = tileBakeImageQuadFloatCount)] tile_bake_image_quad_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_quad_floats.len()) };
       ref #[wasm_bindgen(js_name = tileBakeImageAssetsEpoch)] tile_bake_image_assets_epoch() -> u64 |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.image_assets_epoch) };
+      ref #[wasm_bindgen(js_name = tileBakeCompositeDataPtr)] tile_bake_composite_data_ptr() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_composite_floats.as_ptr() as usize) };
+      ref #[wasm_bindgen(js_name = tileBakeCompositeFloatCount)] tile_bake_composite_float_count() -> usize |c| { c.engine().scratch().last_tile_bake_frame().map_or(0, |f| f.tile_composite_floats.len()) };
     }
 }
 pub use inner::*;
