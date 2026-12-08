@@ -2,10 +2,17 @@
  * What the new-thread form's pickers offer: machines, projects (ordered as the full app orders
  * them), providers, models and access levels. Pure: the form passes in what the server has.
  */
+import type { ProviderInteractionMode, ProviderOptionDescriptor } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import type { PickerItem } from "../keys/picker";
 import { copy, type CopyRef } from "./copy";
+import {
+  buildModelOptionPickerItems,
+  currentModelOptionPickerValue,
+  INTERACTION_MODES,
+  runtimeModeItems,
+} from "./modelOptions";
 import type { Project, ServerProvider, ShellView, VcsRef } from "./t3";
 import type { Machine } from "./machines";
 import { branchItems, workspaceModeItems, type WorkspaceMode } from "./worktreeForm";
@@ -40,7 +47,9 @@ export interface NewThreadRowsInput {
   readonly instanceId: string;
   readonly models: ServerProvider["models"];
   readonly model: string;
+  readonly optionDescriptors: readonly ProviderOptionDescriptor[];
   readonly runtimeMode: string;
+  readonly interactionMode: ProviderInteractionMode;
   readonly setters: {
     readonly machine: (value: string) => void;
     readonly project: (value: string) => void;
@@ -48,7 +57,9 @@ export interface NewThreadRowsInput {
     readonly branch: (value: string) => void;
     readonly provider: (value: string) => void;
     readonly model: (value: string) => void;
+    readonly traits: (value: string) => void;
     readonly access: (value: string) => void;
+    readonly mode: (value: string) => void;
   };
 }
 
@@ -76,22 +87,38 @@ function workspaceRows(input: NewThreadRowsInput): FormRowSpec[] {
   ];
 }
 
+function machineRows(input: NewThreadRowsInput): FormRowSpec[] {
+  if (!input.showMachines) return [];
+  return [
+    formRow({
+      id: "machine",
+      key: "e",
+      items: machineItems(input.machines, input.canConnectSsh),
+      value: input.environmentId,
+      set: input.setters.machine,
+    }),
+  ];
+}
+
+function traitsRows(input: NewThreadRowsInput): FormRowSpec[] {
+  if (input.optionDescriptors.length === 0) return [];
+  return [
+    formRow({
+      id: "traits",
+      key: "t",
+      items: buildModelOptionPickerItems(input.optionDescriptors),
+      value: currentModelOptionPickerValue(input.optionDescriptors),
+      set: input.setters.traits,
+    }),
+  ];
+}
+
 /** Builds the new-thread form's rows in screen order. */
 export function buildNewThreadRows(input: NewThreadRowsInput): FormRowSpec[] {
   const { setters } = input;
-  const machineRow = input.showMachines
-    ? [
-        formRow({
-          id: "machine",
-          key: "e",
-          items: machineItems(input.machines, input.canConnectSsh),
-          value: input.environmentId,
-          set: setters.machine,
-        }),
-      ]
-    : [];
+  const activeProvider = input.providers.find((entry) => entry.instanceId === input.instanceId);
   return [
-    ...machineRow,
+    ...machineRows(input),
     formRow({
       id: "project",
       key: "p",
@@ -108,7 +135,21 @@ export function buildNewThreadRows(input: NewThreadRowsInput): FormRowSpec[] {
       set: setters.provider,
     }),
     formRow({ id: "model", key: "m", items: modelItems(input.models), value: input.model, set: setters.model }),
-    formRow({ id: "access", key: "a", items: ACCESS, value: input.runtimeMode, set: setters.access }),
+    ...traitsRows(input),
+    formRow({
+      id: "access",
+      key: "a",
+      items: runtimeModeItems(activeProvider),
+      value: input.runtimeMode,
+      set: setters.access,
+    }),
+    formRow({
+      id: "mode",
+      key: "P",
+      items: INTERACTION_MODES,
+      value: input.interactionMode,
+      set: setters.mode,
+    }),
   ];
 }
 
@@ -116,12 +157,6 @@ export function buildNewThreadRows(input: NewThreadRowsInput): FormRowSpec[] {
 export const SCRATCH = "scratch";
 export const ADD = "add";
 export const CONNECT = "connect";
-
-export const ACCESS: readonly PickerItem[] = [
-  { value: "full-access", label: copy("agents.access.full") },
-  { value: "auto-accept-edits", label: copy("agents.access.ask_commands") },
-  { value: "approval-required", label: copy("agents.access.ask_everything") },
-];
 
 /** Where a remote machine is: its address, or its kind. Local machines need no note. */
 export const machineNote = (machine: Machine): string | undefined =>

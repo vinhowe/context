@@ -466,6 +466,10 @@ template = "Ask before commands"
 status = "approved"
 template = "Ask before everything"
 
+[entries."agents.access.auto"]
+status = "draft"
+template = "Auto"
+
 [entries."agents.access.full"]
 status = "approved"
 template = "Full access"
@@ -690,6 +694,14 @@ template = "Model"
 status = "approved"
 template = "{count} models"
 
+[entries."agents.form.mode"]
+status = "draft"
+template = "Mode"
+
+[entries."agents.form.traits"]
+status = "draft"
+template = "Options"
+
 [entries."agents.form.no_options"]
 status = "draft"
 [entries."agents.form.no_options".variants]
@@ -699,7 +711,9 @@ workspace = "No workspace options yet"
 branch = "No branches found yet"
 provider = "No provider options yet"
 model = "No model options yet"
+traits = "No options for this model"
 access = "No access options yet"
+mode = "No mode options yet"
 
 [entries."agents.form.no_project"]
 status = "approved"
@@ -930,6 +944,14 @@ template = "Open the thread and go to its transcript"
 [entries."agents.keys.pickAccess"]
 status = "draft"
 template = "Pick the access level"
+
+[entries."agents.keys.pickMode"]
+status = "draft"
+template = "Switch between Default and Plan mode"
+
+[entries."agents.keys.pickTraits"]
+status = "draft"
+template = "Pick reasoning effort and model options"
 
 [entries."agents.keys.pickMachine"]
 status = "draft"
@@ -1436,6 +1458,58 @@ template = "Could not cancel queued message: {error}"
 [entries."agents.thread.unarchive"]
 status = "approved"
 template = "Unarchive"
+
+[entries."agents.mode.default"]
+status = "draft"
+template = "Default"
+
+[entries."agents.mode.default_detail"]
+status = "draft"
+template = "Act and edit directly"
+
+[entries."agents.mode.plan"]
+status = "draft"
+template = "Plan"
+
+[entries."agents.mode.plan_detail"]
+status = "draft"
+template = "Plan before making changes"
+
+[entries."agents.thread.config_failed"]
+status = "draft"
+template = "Could not update thread setting: {error}"
+
+[entries."agents.thread.controls_label"]
+status = "draft"
+template = "Thread controls"
+
+[entries."agents.thread.option_current"]
+status = "draft"
+template = "current"
+
+[entries."agents.thread.option_off"]
+status = "draft"
+template = "Off"
+
+[entries."agents.thread.option_on"]
+status = "draft"
+template = "On"
+
+[entries."agents.thread.pick_access"]
+status = "draft"
+template = "Switch access mode"
+
+[entries."agents.thread.pick_mode"]
+status = "draft"
+template = "Switch Default or Plan mode"
+
+[entries."agents.thread.pick_model"]
+status = "draft"
+template = "Switch model"
+
+[entries."agents.thread.pick_traits"]
+status = "draft"
+template = "Reasoning effort and model options"
 
 [entries."agents.thread.copied"]
 status = "approved"

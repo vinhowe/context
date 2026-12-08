@@ -20,7 +20,6 @@
   import { expandable, itemText } from "../lib/transcript";
   import {
     activeRunId,
-    archiveThread,
     cancelQueuedRun,
     interrupt,
     pendingRequests,
@@ -30,25 +29,30 @@
     sendMessage,
     shellView,
     threadState,
-    unarchiveThread,
     type ChatAttachment,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
-  import type { RunId } from "@t3tools/contracts";
+  import type { ProviderInteractionMode, RunId, RuntimeMode } from "@t3tools/contracts";
   import { machines } from "../lib/machines";
-  import { copy, isCopy, plain } from "../lib/copy";
-  import { route } from "../lib/route.svelte";
+  import { copy, isCopy } from "../lib/copy";
+  import {
+    openThreadAccessPicker,
+    openThreadModePicker,
+    openThreadModelPicker,
+    openThreadTraitsPicker,
+    type ThreadControlTarget,
+  } from "../lib/threadControls";
 
-  import { Badge, Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
+  import { cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
-  import MainTopbar from "./MainTopbar.svelte";
   import QueuedMessages from "./QueuedMessages.svelte";
-  import Text from "./Text.svelte";
   import Requests from "./Requests.svelte";
-  import StatusDot from "./StatusDot.svelte";
+  import Text from "./Text.svelte";
+  import ThreadControlBar from "./ThreadControlBar.svelte";
   import ThreadHistoryBar from "./ThreadHistoryBar.svelte";
+  import ThreadTopbar from "./ThreadTopbar.svelte";
 
   const { environmentId, threadId }: { environmentId: EnvironmentId; threadId: ThreadId } = $props();
 
@@ -65,11 +69,30 @@
   const workspaceRoot = $derived(
     shellThread?.worktreePath ?? projection?.thread.worktreePath ?? project?.workspaceRoot ?? null,
   );
-  const activeInstanceId = $derived(
-    shellThread?.modelSelection.instanceId ?? projection?.thread.modelSelection.instanceId ?? null,
+  const allProviders = $derived(providers(environmentId));
+  const threadModelSelection = $derived(shellThread?.modelSelection ?? projection?.thread.modelSelection ?? null);
+  const threadRuntimeMode = $derived<RuntimeMode>(
+    shellThread?.runtimeMode ?? projection?.thread.runtimeMode ?? "full-access",
+  );
+  const threadInteractionMode = $derived<ProviderInteractionMode>(
+    shellThread?.interactionMode ?? projection?.thread.interactionMode ?? "default",
   );
   const activeProvider = $derived(
-    activeInstanceId === null ? undefined : providers(environmentId).find((p) => p.instanceId === activeInstanceId),
+    threadModelSelection === null
+      ? undefined
+      : allProviders.find((p) => p.instanceId === threadModelSelection.instanceId),
+  );
+  const controlTarget = $derived<ThreadControlTarget | null>(
+    threadModelSelection === null
+      ? null
+      : {
+          environmentId,
+          threadId,
+          modelSelection: threadModelSelection,
+          runtimeMode: threadRuntimeMode,
+          interactionMode: threadInteractionMode,
+          providers: allProviders,
+        },
   );
   const title = $derived(shellThread?.title ?? projection?.thread.title);
   const items = $derived(projection?.visibleTurnItems ?? []);
@@ -86,12 +109,8 @@
   const rewindCtrl = new CheckpointRewindController();
   const planCtrl = new ProposedPlanController();
   const worktreePath = $derived(shellThread?.worktreePath ?? projection?.thread.worktreePath ?? null);
-  const interactionMode = $derived(shellThread?.interactionMode ?? projection?.thread.interactionMode ?? "default");
   const supportsConversationRollback = $derived(
-    providerSupportsRollback(
-      providers(environmentId),
-      shellThread?.providerInstanceId ?? projection?.thread.providerInstanceId,
-    ),
+    providerSupportsRollback(allProviders, shellThread?.providerInstanceId ?? projection?.thread.providerInstanceId),
   );
   const rewindEnv = $derived({
     environmentId,
@@ -102,7 +121,9 @@
     supportsConversationRollback,
   });
   const rewindContext = $derived(rewindCtrl.context(rewindEnv));
-  const planActionContext = $derived(planCtrl.context({ environmentId, threadId, projection, runId, interactionMode }));
+  const planActionContext = $derived(
+    planCtrl.context({ environmentId, threadId, projection, runId, interactionMode: threadInteractionMode }),
+  );
 
   watch(
     () => [environmentId, threadId, runId] as const,
@@ -240,6 +261,18 @@
         halfPageUp: (_id, count) => scrollBy((-(scroller?.clientHeight ?? 0) / 2) * count),
         lineDown: (_id, count) => scrollBy(40 * count),
         lineUp: (_id, count) => scrollBy(-40 * count),
+        pickModel: () => {
+          if (controlTarget && !archived) openThreadModelPicker(controlTarget);
+        },
+        pickTraits: () => {
+          if (controlTarget && !archived) openThreadTraitsPicker(controlTarget);
+        },
+        pickAccess: () => {
+          if (controlTarget && !archived) openThreadAccessPicker(controlTarget);
+        },
+        pickMode: () => {
+          if (controlTarget && !archived) openThreadModePicker(controlTarget);
+        },
       },
     }),
   );
@@ -263,11 +296,6 @@
     },
   );
 
-  async function archive() {
-    await archiveThread(environmentId, threadId);
-    route.openNew();
-  }
-
   function steerQueued(queuedRunId: RunId) {
     if (runId === null) return;
     promoteQueuedToSteer(environmentId, threadId, queuedRunId, runId).catch((cause: unknown) => {
@@ -282,98 +310,19 @@
       nav.message = copy("agents.thread.cancel_queued_failed", { error: message });
     });
   }
-
-  async function unarchive() {
-    await unarchiveThread(environmentId, threadId);
-    if (title) nav.message = copy("agents.sidebar.unarchived", { title });
-  }
 </script>
 
-<MainTopbar class="gap-2">
-  <div class="flex min-w-0 flex-1 items-center gap-2">
-    <StatusDot status={shellThread?.status ?? "idle"} />
-    <h1 class="min-w-0 truncate text-xs font-semibold">
-      {#if title !== undefined}{title}{:else}<Text text={copy("agents.thread.untitled")} />{/if}
-    </h1>
-    {#if shellThread?.modelSelection.model}
-      <Badge variant="outline" class="hidden max-w-36 truncate @[34rem]:inline-flex">
-        {shellThread.modelSelection.model}
-      </Badge>
-    {/if}
-    {#if shellThread?.branch}
-      <Tooltip
-        label={shellThread.worktreePath ?? undefined}
-        disabled={!shellThread.worktreePath}
-        side="bottom"
-        class="hidden max-w-36 @[38rem]:inline-flex"
-      >
-        <Badge
-          variant="outline"
-          class="max-w-full truncate"
-          data-worktree-badge={shellThread.worktreePath ? "" : undefined}
-        >
-          <Icon name="git-branch" class="size-3 shrink-0" />
-          <span class="truncate">{shellThread.branch}</span>
-        </Badge>
-      </Tooltip>
-    {/if}
-    {#if remote}
-      <Tooltip
-        label={remote.address ?? undefined}
-        disabled={!remote.address}
-        side="bottom"
-        class="hidden max-w-32 @[34rem]:inline-flex"
-      >
-        <Badge variant="secondary" class="max-w-full truncate" data-machine-badge>
-          <Text text={copy("agents.thread.on_machine", { machine: remote.label })} />
-        </Badge>
-      </Tooltip>
-    {/if}
-  </div>
-  <div data-no-drag class="flex shrink-0 items-center gap-1">
-    {#if runId !== null}
-      <Button
-        variant="destructive"
-        size="sm"
-        tabindex={-1}
-        data-action="stop"
-        onclick={() => interrupt(environmentId, threadId, runId)}
-      >
-        <Icon name="square" /><Text text={copy("agents.thread.stop")} />
-        <Kbd class="hidden @[34rem]:inline-flex">Ctrl+C</Kbd>
-      </Button>
-    {/if}
-    {#if archived}
-      <Tooltip label={plain(copy("agents.thread.unarchive"))} side="bottom" align="end">
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          aria-label={plain(copy("agents.thread.unarchive"))}
-          onclick={unarchive}
-        >
-          <Icon name="archive-restore" /><span class="hidden @[28rem]:inline">
-            <Text text={copy("agents.thread.unarchive")} />
-          </span>
-        </Button>
-      </Tooltip>
-    {:else}
-      <Tooltip label={plain(copy("agents.thread.archive"))} side="bottom" align="end">
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          aria-label={plain(copy("agents.thread.archive"))}
-          onclick={archive}
-        >
-          <Icon name="archive" /><span class="hidden @[28rem]:inline">
-            <Text text={copy("agents.thread.archive")} />
-          </span>
-        </Button>
-      </Tooltip>
-    {/if}
-  </div>
-</MainTopbar>
+<ThreadTopbar
+  {environmentId}
+  {threadId}
+  {title}
+  status={shellThread?.status ?? "idle"}
+  branch={shellThread?.branch}
+  worktreePath={shellThread?.worktreePath}
+  {remote}
+  {runId}
+  {archived}
+/>
 
 <div
   class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
@@ -428,6 +377,9 @@
 
 <Requests {environmentId} {threadId} {requests} {cardRequests} />
 <QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
+{#if controlTarget}
+  <ThreadControlBar target={controlTarget} disabled={archived} />
+{/if}
 <Composer
   {environmentId}
   {workspaceRoot}

@@ -44,6 +44,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ProjectId,
   type ProviderApprovalDecision,
+  type ProviderInteractionMode,
   type RuntimeRequestId,
   type RunId,
   type RuntimeMode,
@@ -196,11 +197,11 @@ export function serverConfig(id: EnvironmentId): ServerConfig | null {
   return read(server.configValueAtom(id));
 }
 
-const newCommandId = () => CommandId.make(crypto.randomUUID());
+export const newCommandId = () => CommandId.make(crypto.randomUUID());
 
 type Dispatchable = Parameters<typeof orchestration.v2.dispatchCommand.run>[1]["input"];
 
-function dispatch(id: EnvironmentId, input: Dispatchable) {
+export function dispatch(id: EnvironmentId, input: Dispatchable) {
   return settle(runAtomCommand(registry, orchestration.v2.dispatchCommand, { environmentId: id, input }));
 }
 
@@ -403,6 +404,7 @@ export async function startThread(
     projectId: ProjectId;
     modelSelection: ModelSelection;
     runtimeMode: RuntimeMode;
+    interactionMode?: ProviderInteractionMode | undefined;
     text: string;
     attachments?: readonly ChatAttachment[] | undefined;
     workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy;
@@ -422,7 +424,7 @@ export async function startThread(
         generateTitle: true,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
-        interactionMode: "default",
+        interactionMode: input.interactionMode ?? "default",
         workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
         initialMessage: { text: input.text, attachments: list },
       },

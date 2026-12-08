@@ -33,7 +33,19 @@ export type GlobalAction =
 interface RegionActions {
   readonly sidebar: "open" | "preview" | "rename" | "archive" | "unarchive";
   readonly transcript:
-    "toggle" | "expandAll" | "collapseAll" | "yank" | "rewind" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
+    | "toggle"
+    | "expandAll"
+    | "collapseAll"
+    | "yank"
+    | "rewind"
+    | "halfPageDown"
+    | "halfPageUp"
+    | "lineDown"
+    | "lineUp"
+    | "pickModel"
+    | "pickTraits"
+    | "pickAccess"
+    | "pickMode";
   readonly requests: "activate";
   readonly form:
     | "choose"
@@ -42,7 +54,9 @@ interface RegionActions {
     | "pickBranch"
     | "pickProvider"
     | "pickModel"
+    | "pickTraits"
     | "pickAccess"
+    | "pickMode"
     | "addProject"
     | "pickMachine";
   readonly issues:
@@ -143,8 +157,10 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("w", "pickWorkspace", ["form"]),
   ...bind("b", "pickBranch", ["form"]),
   ...bind("v", "pickProvider", ["form"]),
-  ...bind("m", "pickModel", ["form"]),
-  ...bind("a", "pickAccess", ["form"]),
+  ...bind("m", "pickModel", ["form", "transcript"]),
+  ...bind("t", "pickTraits", ["form", "transcript"]),
+  ...bind("a", "pickAccess", ["form", "transcript"]),
+  ...bind("P", "pickMode", ["form", "transcript"]),
   ...bind("A", "addProject", ["form"]),
   ...bind("e", "pickMachine", ["form"]),
 
