@@ -183,10 +183,11 @@ fn image_fs(in: ImageVsOut) -> @location(0) vec4<f32> {
         let straight = tex.rgb / tex.a;
         surf_tex = vec4<f32>(tonemap_edr(straight, edr.source_headroom, edr.display_headroom) * tex.a, tex.a);
       }
-    } else if (cam.is_linear <= 0.5 && edr.tex_is_linear > 0.5) {
+    } else if (cam.is_linear <= 2.5 && edr.tex_is_linear > 0.5) {
       if (tex.a > 0.0005) {
         let straight = tonemap_edr(tex.rgb / tex.a, edr.source_headroom, 1.0);
-        surf_tex = vec4<f32>(linear_to_srgb(straight) * tex.a, tex.a);
+        let mapped = select(linear_to_srgb(straight), linear_to_srgb(linear_srgb_to_linear_p3(straight)), cam.is_linear > 1.5);
+        surf_tex = vec4<f32>(mapped * tex.a, tex.a);
       }
     } else {
       surf_tex = encode_srgb_tex_to_surface(tex, cam.is_linear);

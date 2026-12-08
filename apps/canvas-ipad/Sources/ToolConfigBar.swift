@@ -184,7 +184,7 @@ struct ToolConfigBar: View {
       tooltipCoordinator?.dismiss()
       bridge.selectColor(idx)
     } label: {
-      CeramicColorSwatch(color: oklch, selected: active, size: 19)
+      CeramicColorSwatch(color: oklch.adapted(isDark: isDark), selected: active, size: 19)
         .frame(width: 36, height: 36)
         .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
     }

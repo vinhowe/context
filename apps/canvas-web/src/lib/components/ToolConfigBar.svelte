@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { hexToOklch } from "#lib/color";
+  import { adaptOklchForTheme, hexToOklch } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import { Button, FloatingBar, Icon } from "@context/ui";
@@ -10,6 +10,7 @@
   interface Props {
     toolMode: ToolMode;
     prefs: ToolPrefsSnapshot;
+    isDark?: boolean;
     onSelectPenPreset: (index: number) => void;
     onSetPenPresetWidth: (index: number, width: number) => void;
     onSelectHighlighterPreset: (index: number) => void;
@@ -25,6 +26,7 @@
   const {
     toolMode,
     prefs,
+    isDark = false,
     onSelectPenPreset,
     onSetPenPresetWidth,
     onSelectHighlighterPreset,
@@ -165,7 +167,7 @@
       <FloatingBar class="no-scrollbar max-w-full gap-0.5 touch-pan-x max-md:overflow-x-auto">
         {#each prefs.color_presets as color, idx (idx)}
           <ColorSwatch
-            {color}
+            color={adaptOklchForTheme(color, isDark)}
             active={prefs.active_color_index === idx}
             label="Ink color {idx + 1}"
             onclick={() => onSelectColor(idx)}

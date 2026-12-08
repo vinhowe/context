@@ -1,6 +1,6 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
-  import type { OklchColor } from "#lib/color";
+  import { adaptOklchForTheme, type OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import { Button, Icon, Separator } from "@context/ui";
@@ -8,6 +8,7 @@
   import type { ConnectorCap, ConnectorRouting, ConnectorStyleView, SectionStyleView } from "#lib/wasm/bridge";
 
   interface Props {
+    isDark?: boolean;
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
     colorPresets: OklchColor[];
@@ -75,7 +76,7 @@
   <div class="flex shrink-0 items-center gap-0.5" data-connector-inspector>
     {#each p.colorPresets as swatch, idx (idx)}
       <ColorSwatch
-        color={swatch}
+        color={adaptOklchForTheme(swatch, p.isDark ?? false)}
         active={sameOklchSwatch(swatch, p.connectorStyle.color, SWATCH_TOL)}
         label="Recolor connector"
         size="sm"

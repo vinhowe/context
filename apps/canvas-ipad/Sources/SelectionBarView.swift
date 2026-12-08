@@ -3,8 +3,11 @@ import SwiftUI
 /// Unified floating selection bar driven by Rust's `SelectionOverlayView`.
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  private var isDark: Bool { colorScheme == .dark }
 
   let hasSelection: Bool
   let selectedCount: Int
@@ -193,6 +196,7 @@ struct SelectionBarView: View {
   private func inkSection(ink: CanvasInkStyle) -> some View {
     swatchRow(
       current: ink.color,
+      adaptForTheme: true,
       accessibilityLabel: "Recolor ink",
       idPrefix: "selection-ink-color",
       onSelect: onSetInkColor
@@ -213,6 +217,7 @@ struct SelectionBarView: View {
       tolL: 0.04,
       tolC: 0.04,
       tolH: 8,
+      adaptForTheme: true,
       accessibilityLabel: "Recolor connector",
       idPrefix: "selection-connector-color",
       onSelect: onSetConnectorColor
@@ -314,6 +319,7 @@ struct SelectionBarView: View {
     tolL: Float = 0.03,
     tolC: Float = 0.03,
     tolH: Float = 5,
+    adaptForTheme: Bool = false,
     accessibilityLabel: String,
     idPrefix: String,
     onSelect: @escaping (OklchColor) -> Void
@@ -322,11 +328,12 @@ struct SelectionBarView: View {
       ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
         let isMatch = sameColor(swatch, current, tolL: tolL, tolC: tolC, tolH: tolH)
         let id = "\(idPrefix)-\(idx)"
+        let displayColor = adaptForTheme ? swatch.adapted(isDark: isDark) : swatch
         Button {
           tooltipCoordinator?.dismiss()
           onSelect(swatch)
         } label: {
-          CeramicColorSwatch(color: swatch, selected: isMatch, size: 19)
+          CeramicColorSwatch(color: displayColor, selected: isMatch, size: 19)
             .frame(width: 32, height: 32)
             .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
         }

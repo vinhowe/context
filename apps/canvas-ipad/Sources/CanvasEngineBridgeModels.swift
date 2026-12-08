@@ -60,32 +60,38 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
     a = try container.decodeIfPresent(Float.self, forKey: .a) ?? 1.0
   }
 
+  private static let darkAdaptFixedL: Float = 0.62
+  private static let darkAdaptK: Float = (1.0 - 2.0 * darkAdaptFixedL) / (darkAdaptFixedL * darkAdaptFixedL)
+
+  /// Perceptual light/dark polarity involution matching `canvas_math::Oklch::adapt_for_theme`.
+  /// Exact self-inverse with fixed point `L = 0.62`: black (`0`) <-> white (`1`), near-black (`0.145`) <-> off-white (`0.940`).
+  func adapted(isDark: Bool) -> OklchColor {
+    let clampedL = l.isFinite ? max(0, min(1, l)) : 0
+    let clampedC = c.isFinite ? max(0, min(0.5, c)) : 0
+    let normH = h.isFinite ? ((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360) : 0
+    let clampedA = a.isFinite ? max(0, min(1, a)) : 1
+    guard isDark else {
+      return OklchColor(l: clampedL, c: clampedC, h: normH, a: clampedA)
+    }
+    let denom = 1.0 + Self.darkAdaptK * clampedL
+    let invertedL = abs(denom) > 1e-6 ? max(0, min(1, (1.0 - clampedL) / denom)) : max(0, min(1, 1.0 - clampedL))
+    return OklchColor(l: invertedL, c: clampedC, h: normH, a: clampedA)
+  }
+
   var swiftUIColor: Color {
     let alpha = Double(max(0, min(1, self.a)))
-    if c == 0 {
-      let s = Double(Self.linearToSrgb(l * l * l))
+    let clampedL = l.isFinite ? max(0, min(1, l)) : 0
+    let clampedC = c.isFinite ? max(0, min(0.5, c)) : 0
+    if clampedC <= 1e-6 || clampedL <= 1e-6 || clampedL >= 1.0 - 1e-6 {
+      let s = Double(Self.linearToSrgb(clampedL * clampedL * clampedL))
       return Color(.displayP3, red: s, green: s, blue: s, opacity: alpha)
     }
-    let rad = h * 0.01745329252
-    let aOk = c * cos(rad)
-    let bOk = c * sin(rad)
-    let l_ = l + 0.39633778 * aOk + 0.21580376 * bOk
-    let m_ = l - 0.10556135 * aOk - 0.06385417 * bOk
-    let s_ = l - 0.08948418 * aOk - 1.2914855 * bOk
-    let l3 = l_ * l_ * l_
-    let m3 = m_ * m_ * m_
-    let s3 = s_ * s_ * s_
-    let rSrgb = 4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3
-    let gSrgb = -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3
-    let bSrgb = -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3
-    let rP3 = 0.82246197 * rSrgb + 0.17753803 * gSrgb
-    let gP3 = 0.03319420 * rSrgb + 0.96680580 * gSrgb
-    let bP3 = 0.01708263 * rSrgb + 0.07239744 * gSrgb + 0.91051993 * bSrgb
+    let p3 = Self.oklchToLinearP3Clamped(l: clampedL, c: clampedC, h: h)
     return Color(
       .displayP3,
-      red: Double(Self.linearToSrgb(rP3)),
-      green: Double(Self.linearToSrgb(gP3)),
-      blue: Double(Self.linearToSrgb(bP3)),
+      red: Double(Self.linearToSrgb(p3.0)),
+      green: Double(Self.linearToSrgb(p3.1)),
+      blue: Double(Self.linearToSrgb(p3.2)),
       opacity: alpha
     )
   }
@@ -96,9 +102,16 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
     var b: CGFloat = 0
     var a: CGFloat = 1
     uiColor.getRed(&r, green: &g, blue: &b, alpha: &a)
-    let rLin = srgbToLinear(Float(r))
-    let gLin = srgbToLinear(Float(g))
-    let bLin = srgbToLinear(Float(b))
+    let rExt = extendedSrgbToLinear(Float(r))
+    let gExt = extendedSrgbToLinear(Float(g))
+    let bExt = extendedSrgbToLinear(Float(b))
+    // Clamp strictly inside Display P3 [0, 1] so picked P3 colors retain wide-gamut saturation without HDR overshoot.
+    let p3 = linearSrgbToP3(rExt, gExt, bExt)
+    let (rLin, gLin, bLin) = linearP3ToSrgb(
+      max(0, min(1, p3.0)),
+      max(0, min(1, p3.1)),
+      max(0, min(1, p3.2))
+    )
     let l = cbrtf(max(0, 0.41222147 * rLin + 0.53633254 * gLin + 0.051445993 * bLin))
     let m = cbrtf(max(0, 0.2119035 * rLin + 0.68069955 * gLin + 0.10739696 * bLin))
     let s = cbrtf(max(0, 0.08830246 * rLin + 0.28171884 * gLin + 0.6299787 * bLin))
@@ -108,7 +121,60 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
     let chroma = hypot(okA, okB)
     var hue = atan2(okB, okA) * 57.2957795
     if hue < 0 { hue += 360 }
-    return OklchColor(l: max(0, min(1, okL)), c: max(0, min(0.4, chroma)), h: hue)
+    return OklchColor(l: max(0, min(1, okL)), c: max(0, min(0.5, chroma)), h: hue)
+  }
+
+  private static func oklchToExtendedLinearSrgb(l: Float, c: Float, h: Float) -> (Float, Float, Float) {
+    let rad = h * 0.01745329252
+    let aOk = c * cos(rad)
+    let bOk = c * sin(rad)
+    let l_ = l + 0.39633778 * aOk + 0.21580376 * bOk
+    let m_ = l - 0.10556135 * aOk - 0.06385417 * bOk
+    let s_ = l - 0.08948418 * aOk - 1.2914855 * bOk
+    let l3 = l_ * l_ * l_
+    let m3 = m_ * m_ * m_
+    let s3 = s_ * s_ * s_
+    return (
+      4.0767417 * l3 - 3.3077116 * m3 + 0.23096994 * s3,
+      -1.268438 * l3 + 2.6097574 * m3 - 0.34131938 * s3,
+      -0.0041960863 * l3 - 0.7034186 * m3 + 1.7076147 * s3
+    )
+  }
+
+  private static func linearSrgbToP3(_ r: Float, _ g: Float, _ b: Float) -> (Float, Float, Float) {
+    (
+      0.82246197 * r + 0.17753803 * g,
+      0.03319420 * r + 0.96680580 * g,
+      0.01708263 * r + 0.07239744 * g + 0.91051993 * b
+    )
+  }
+
+  private static func linearP3ToSrgb(_ r: Float, _ g: Float, _ b: Float) -> (Float, Float, Float) {
+    (
+      1.2249402 * r - 0.22494018 * g,
+      -0.04205696 * r + 1.0420570 * g,
+      -0.01963755 * r - 0.07863605 * g + 1.0982736 * b
+    )
+  }
+
+  private static func inUnitCube(_ rgb: (Float, Float, Float)) -> Bool {
+    rgb.0 >= 0 && rgb.0 <= 1 && rgb.1 >= 0 && rgb.1 <= 1 && rgb.2 >= 0 && rgb.2 <= 1
+  }
+
+  private static func oklchToLinearP3Clamped(l: Float, c: Float, h: Float) -> (Float, Float, Float) {
+    let ext = oklchToExtendedLinearSrgb(l: l, c: c, h: h)
+    let p3 = linearSrgbToP3(ext.0, ext.1, ext.2)
+    if inUnitCube(p3) { return p3 }
+    var lo: Float = 0
+    var hi: Float = c
+    for _ in 0..<12 {
+      let mid = 0.5 * (lo + hi)
+      let e = oklchToExtendedLinearSrgb(l: l, c: mid, h: h)
+      if inUnitCube(linearSrgbToP3(e.0, e.1, e.2)) { lo = mid } else { hi = mid }
+    }
+    let mapped = oklchToExtendedLinearSrgb(l: l, c: lo, h: h)
+    let mappedP3 = linearSrgbToP3(mapped.0, mapped.1, mapped.2)
+    return (max(0, min(1, mappedP3.0)), max(0, min(1, mappedP3.1)), max(0, min(1, mappedP3.2)))
   }
 
   private static func linearToSrgb(_ v: Float) -> Float {
@@ -116,9 +182,10 @@ struct OklchColor: Codable, Equatable, Hashable, Sendable {
     return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * pow(clamped, 1.0 / 2.4) - 0.055
   }
 
-  private static func srgbToLinear(_ v: Float) -> Float {
-    let clamped = max(0, min(1, v))
-    return clamped <= 0.04045 ? clamped / 12.92 : pow((clamped + 0.055) / 1.055, 2.4)
+  private static func extendedSrgbToLinear(_ v: Float) -> Float {
+    let a = abs(v)
+    let lin: Float = a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4)
+    return v < 0 ? -lin : lin
   }
 }
 

@@ -3,8 +3,8 @@ import MetalKit
 import QuartzCore
 
 /// Dynamic Metal canvas swapchain color mode mirroring WebGPU `webgpu-surface.ts`:
-/// - `.sdr8`: fast 32-bit `.bgra8Unorm` (`sRGB`, EDR off) halving framebuffer/blur bandwidth and
-///   enabling native perceptual sRGB text blending for boards without visible HDR media.
+/// - `.sdr8`: fast 32-bit `.bgra8Unorm` (`displayP3`, EDR off) halving framebuffer/blur bandwidth while
+///   preserving wide-gamut Display P3 vector inks and native perceptual text blending without HDR media.
 /// - `.hdr16`: 64-bit `.rgba16Float` (`extendedLinearSRGB`, EDR on) promoted automatically whenever
 ///   wide-gamut or HDR media is visible on screen, with 1.5s demote hysteresis.
 enum CanvasSurfaceMode: Equatable, Sendable {
@@ -33,7 +33,7 @@ enum CanvasSurfaceMode: Equatable, Sendable {
     }
     guard let metalLayer = view.layer as? CAMetalLayer else { return }
     let targetSpaceName: CFString =
-      isLinear ? CGColorSpace.extendedLinearSRGB : CGColorSpace.sRGB
+      isLinear ? CGColorSpace.extendedLinearSRGB : CGColorSpace.displayP3
     if metalLayer.colorspace?.name != targetSpaceName {
       metalLayer.colorspace = CGColorSpace(name: targetSpaceName)
     }

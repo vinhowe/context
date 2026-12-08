@@ -532,7 +532,7 @@ fragment image_fsOutput image_fs(
             }
         } else {
             float _e89 = cam.is_linear;
-            if (_e89 <= 0.5) {
+            if (_e89 <= 2.5) {
                 float _e96 = edr.tex_is_linear;
                 local_1 = _e96 > 0.5;
             } else {
@@ -544,38 +544,42 @@ fragment image_fsOutput image_fs(
                     float _e110 = edr.source_headroom;
                     metal::float3 _e112 = tonemap_edr(tex.xyz / metal::float3(tex.w), _e110, 1.0);
                     metal::float3 _e113 = linear_to_srgb(_e112);
-                    surf_tex = metal::float4(_e113 * tex.w, tex.w);
+                    metal::float3 _e114 = linear_srgb_to_linear_p3_(_e112);
+                    metal::float3 _e115 = linear_to_srgb(_e114);
+                    float _e118 = cam.is_linear;
+                    metal::float3 mapped_1 = (_e118 > 1.5) ? _e115 : _e113;
+                    surf_tex = metal::float4(mapped_1 * tex.w, tex.w);
                 }
             } else {
-                float _e120 = cam.is_linear;
-                metal::float4 _e121 = encode_srgb_tex_to_surface(tex, _e120);
-                surf_tex = _e121;
+                float _e128 = cam.is_linear;
+                metal::float4 _e129 = encode_srgb_tex_to_surface(tex, _e128);
+                surf_tex = _e129;
             }
         }
         float mask = alpha_mul * fill_cov_1;
-        metal::float4 _e123 = surf_tex;
-        float _e130 = surf_tex.w;
-        out_1 = metal::float4((_e123.xyz * in.tint.xyz) * mask, _e130 * mask);
+        metal::float4 _e131 = surf_tex;
+        float _e138 = surf_tex.w;
+        out_1 = metal::float4((_e131.xyz * in.tint.xyz) * mask, _e138 * mask);
         if (has_border) {
-            metal::float4 _e133 = out_1;
-            metal::float4 _e138 = over_premult(_e133, in.border_rgb, (border_cov_1 * 0.65) * alpha_mul);
-            out_1 = _e138;
+            metal::float4 _e141 = out_1;
+            metal::float4 _e146 = over_premult(_e141, in.border_rgb, (border_cov_1 * 0.65) * alpha_mul);
+            out_1 = _e146;
         }
     } else {
-        float _e143 = cam.is_linear;
-        metal::float4 _e144 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e143);
-        out_1 = _e144;
+        float _e151 = cam.is_linear;
+        metal::float4 _e152 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e151);
+        out_1 = _e152;
     }
     if (has_locked) {
-        metal::float4 _e145 = out_1;
-        float _e150 = cam.is_linear;
-        metal::float4 _e151 = apply_locked_badge(_e145, in.local_px, in.half_size_px, dark_2, alpha_mul, _e150);
-        out_1 = _e151;
+        metal::float4 _e153 = out_1;
+        float _e158 = cam.is_linear;
+        metal::float4 _e159 = apply_locked_badge(_e153, in.local_px, in.half_size_px, dark_2, alpha_mul, _e158);
+        out_1 = _e159;
     }
-    float _e153 = out_1.w;
-    if (_e153 < 0.002) {
+    float _e161 = out_1.w;
+    if (_e161 < 0.002) {
         metal::discard_fragment();
     }
-    metal::float4 _e156 = out_1;
-    return image_fsOutput { _e156 };
+    metal::float4 _e164 = out_1;
+    return image_fsOutput { _e164 };
 }

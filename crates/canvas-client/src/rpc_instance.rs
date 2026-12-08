@@ -93,9 +93,9 @@ impl CanvasClientCore {
             }
             C::SelectColor { index } => void!(e.prefs.select_color(index)),
             C::AddColorOklch(oklch) => {
-                let idx = oklch
-                    .sanitize(1.0)
-                    .map_or(e.prefs.active_color_index, |c| e.prefs.add_color(c));
+                let idx = oklch.sanitize(1.0).map_or(e.prefs.active_color_index, |c| {
+                    e.prefs.add_color(c.adapt_for_theme(e.is_dark))
+                });
                 to_json(&idx)
             }
             C::ApplyToolPrefs { prefs_json } => {

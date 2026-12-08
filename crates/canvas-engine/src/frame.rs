@@ -28,7 +28,8 @@ use canvas_schema::NodeId;
 use canvas_sync::{BoardDoc, TextCrdt};
 pub(crate) use emit::{
     RectOpSpec, emit_capsule, pack_anchor_bounds, push_draw_op, push_draw_op_span, push_ink_op,
-    push_rect_op, push_rect_op_with_mode, safe_linear_srgb, sanitize_viewport, surface_oklch,
+    push_rect_op, push_rect_op_with_mode, safe_linear_srgb, safe_themed_linear_srgb,
+    sanitize_viewport, surface_oklch,
 };
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
@@ -219,6 +220,7 @@ impl FrameScratch {
             input.text.text_revision(),
             input.layout.map_or(0, |(_, g)| g),
         );
+        self.bufs.ink_cache.sync_theme(input.is_dark);
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.bufs.image_dedup.sync_doc(input.doc);
         let next_key = self.retained.prepare_key(input, self.slug.epoch, zoom);

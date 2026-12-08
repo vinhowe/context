@@ -284,7 +284,11 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         let static_image_quad_float_len = frame.static_image_quad_floats;
         let eng = h.core.engine();
         let pending_tile_bake_count = eng.pending_tile_bake_count();
-        let active_col = eng.prefs.active_color().to_extended_linear_srgb();
+        let active_col = eng
+            .prefs
+            .active_color()
+            .adapt_for_theme(eng.is_dark)
+            .to_linear_srgb_in_display_p3();
         CanvasFrameView {
             origin_x: eng.camera.origin.x,
             origin_y: eng.camera.origin.y,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
-  import type { OklchColor } from "#lib/color";
+  import { adaptOklchForTheme, type OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
@@ -25,6 +25,7 @@
 
   interface Props {
     isApple?: boolean;
+    isDark?: boolean;
     hasSelection: boolean;
     selectedCount: number;
     isEditing: boolean;
@@ -145,7 +146,7 @@
       <div class="flex shrink-0 items-center gap-0.5" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
           <ColorSwatch
-            color={swatch}
+            color={adaptOklchForTheme(swatch, p.isDark ?? false)}
             active={sameOklchSwatch(swatch, p.inkStyle.color)}
             label="Recolor selected ink"
             size="sm"
@@ -173,6 +174,7 @@
     {/if}
 
     <SelectionStyleSwatches
+      isDark={p.isDark ?? false}
       sectionStyle={p.sectionStyle}
       connectorStyle={p.connectorStyle}
       colorPresets={p.colorPresets}

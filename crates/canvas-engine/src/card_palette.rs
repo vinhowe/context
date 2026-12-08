@@ -162,7 +162,10 @@ pub fn resolve_card_text_oklch(
     is_dark: bool,
 ) -> Oklch {
     if let Some(tc) = explicit_text {
-        return tc;
+        let on_dark = resolved_fill
+            .filter(|f| f.a >= 0.4)
+            .map_or(is_dark, |f| f.l < 0.58);
+        return tc.adapt_for_theme(on_dark);
     }
     match resolved_fill {
         Some(f) if f.a >= 0.4 => {

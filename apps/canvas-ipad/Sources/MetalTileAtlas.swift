@@ -142,7 +142,7 @@ final class MetalTileAtlas {
       zoom: bake.zoom,
       dpr: bake.dpr,
       isDark: bake.is_dark ? 1.0 : 0.0,
-      isLinear: isLinearTarget ? 3.0 : 0.0,
+      isLinear: isLinearTarget ? 3.0 : 2.0,
       anchorOffsetRel: .zero
     )
   }

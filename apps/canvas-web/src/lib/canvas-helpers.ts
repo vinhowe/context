@@ -1,7 +1,7 @@
 import type { CanvasFrameProfiler } from "#lib/canvas-perf";
 import type { BoardSessionDeps } from "#lib/board-session";
 import { createBoard, listBoards, listFolders } from "#lib/boards-api";
-import { oklchToLinearRgba } from "#lib/color";
+import { adaptOklchForTheme, oklchToLinearRgba } from "#lib/color";
 import { openExternalLink } from "#lib/favicon-loader";
 import { createVirtualStressSync, isVirtualStressBoard } from "#lib/dev-stress-board";
 import type { ImagePassOptions } from "#lib/gpu/image-pass";
@@ -156,6 +156,7 @@ interface ReticleContext {
   hoverPos: { x: number; y: number } | null;
   toolMode: ToolMode;
   toolPrefs: ToolPrefsSnapshot;
+  isDark: boolean;
   hidden: boolean;
 }
 
@@ -172,7 +173,7 @@ function computeHoverReticle(ctx: ReticleContext): HoverReticle | null {
   const isDraw = isDrawTool(ctx.toolMode);
   if (!isDraw && ctx.toolMode !== "eraser") return null;
   const col = ctx.toolPrefs.color_presets[ctx.toolPrefs.active_color_index] ?? DEFAULT_TOOL_PREFS.color_presets[0];
-  const lin = col ? oklchToLinearRgba(col) : { r: 0.25, g: 0.45, b: 0.95, a: 1 };
+  const lin = col ? oklchToLinearRgba(adaptOklchForTheme(col, ctx.isDark)) : { r: 0.25, g: 0.45, b: 0.95, a: 1 };
   const radius = activeDrawReticleRadius(ctx, ctx.bridge);
   const a = ctx.toolMode === "highlighter" ? 0.55 : lin.a;
   return { x: ctx.hoverPos.x, y: ctx.hoverPos.y, radius, kind: isDraw ? "pen" : "eraser", ...lin, a };
@@ -223,6 +224,7 @@ function renderCanvasFrame(args: RenderFrameArgs): void {
     hoverPos: args.hoverPos,
     toolMode: args.toolMode,
     toolPrefs: args.toolPrefs,
+    isDark: args.isDark,
     hidden: args.hideReticle,
   });
   const viewportW = args.viewportSize && args.viewportSize.width > 0 ? args.viewportSize.width : args.el.clientWidth;

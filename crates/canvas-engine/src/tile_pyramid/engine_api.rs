@@ -94,6 +94,7 @@ impl FrameScratch {
         }
 
         self.spatial_index.sync(input.doc);
+        self.bufs.ink_cache.sync_theme(spec.is_dark);
         self.bufs.ink_cache.sync_doc(input.doc, &self.spatial_index);
         self.tile_bake_bufs.image_dedup.sync_doc(input.doc);
 

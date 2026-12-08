@@ -7,7 +7,7 @@ use crate::connector::{
 use crate::ephemeral::ResolvedDraft;
 use crate::frame::{
     DIMMED_ERASE_OPACITY, INK_FLOATS_PER_SEGMENT, emit_capsule, pack_anchor_bounds, push_ink_op,
-    push_rect_op, safe_linear_srgb,
+    push_rect_op,
 };
 use crate::ink::{InkLodTier, InkSlice, pack_ink_segments};
 use crate::scene::EffectiveScene;
@@ -74,7 +74,7 @@ pub(crate) fn pack_wet_local(
     isolated_passes: &mut usize,
 ) {
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(wet.color);
+    let mut color = bufs.ink_cache.resolve_color(wet.color);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;
@@ -106,7 +106,7 @@ pub(crate) fn pack_wet_slice(
 ) {
     let (camera, _viewport) = view;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
+    let mut color = bufs.ink_cache.resolve_color(oklch);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;
@@ -252,7 +252,7 @@ pub(crate) fn pack_connector_route(
     let (camera, _viewport) = view;
     let (oklch, width, start_cap, end_cap) = style;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
+    let mut color = bufs.ink_cache.resolve_color(oklch);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;

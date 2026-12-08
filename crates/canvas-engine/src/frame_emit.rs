@@ -38,26 +38,11 @@ pub(crate) fn surface_oklch(is_dark: bool) -> Oklch {
 }
 
 pub(crate) fn safe_linear_srgb(color: Oklch) -> LinearRgb {
-    if !(color.l.is_finite() && color.c.is_finite() && color.h.is_finite() && color.a.is_finite()) {
-        return LinearRgb {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
-            a: 1.0,
-        };
-    }
-    let l = color.l.clamp(0.0, 1.0);
-    let a = color.a.clamp(0.0, 1.0);
-    if color.c <= 0.0 {
-        let v = l * l * l;
-        return LinearRgb {
-            r: v,
-            g: v,
-            b: v,
-            a,
-        };
-    }
-    Oklch::new(l, color.c.clamp(0.0, 0.5), color.h.rem_euclid(360.0), a).to_extended_linear_srgb()
+    color.to_linear_srgb_in_display_p3()
+}
+
+pub(crate) fn safe_themed_linear_srgb(color: Oklch, is_dark: bool) -> LinearRgb {
+    safe_linear_srgb(color.adapt_for_theme(is_dark))
 }
 
 pub(crate) fn emit_capsule(

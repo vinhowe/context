@@ -198,7 +198,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0,
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 2.0,
       anchorOffsetRel: SIMD2<Float>(frame.anchor_offset_rel_x, frame.anchor_offset_rel_y)
     )
     if frame.pending_tile_bake_count > 0 {

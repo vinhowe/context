@@ -7,7 +7,7 @@
 
 use super::InkLodTier;
 use super::tessellate::tessellate_packed_segments;
-use crate::frame::{DIMMED_ERASE_OPACITY, INK_FLOATS_PER_SEGMENT, safe_linear_srgb};
+use crate::frame::{DIMMED_ERASE_OPACITY, INK_FLOATS_PER_SEGMENT, safe_themed_linear_srgb};
 use crate::pack_viewport::cache::FastMap;
 use crate::spatial::SpatialIndex;
 use canvas_math::{Camera, LinearRgb, Oklch, Vec2};
@@ -45,6 +45,7 @@ pub(crate) struct InkTessCache {
     synced_layout_epoch: u64,
     synced_rev: u64,
     synced_len: usize,
+    synced_is_dark: bool,
     has_anchor: bool,
     packed_anchor: Vec2,
     arena: Vec<f32>,
@@ -53,7 +54,16 @@ pub(crate) struct InkTessCache {
 }
 
 impl InkTessCache {
-    /// Cached `Oklch -> LinearRgb` conversion avoiding repeated trig/cube calls on palette colors.
+    /// Synchronize active canvas polarity, invalidating cached vertex colors when theme flips.
+    pub(crate) fn sync_theme(&mut self, is_dark: bool) {
+        if self.synced_is_dark != is_dark {
+            self.synced_is_dark = is_dark;
+            self.clear_all();
+            self.color_cache.clear();
+        }
+    }
+
+    /// Cached theme-adapted `Oklch -> Display P3 LinearRgb` conversion for ink & connector colors.
     pub(crate) fn resolve_color(&mut self, color: Oklch) -> LinearRgb {
         let key = [
             color.l.to_bits(),
@@ -64,7 +74,7 @@ impl InkTessCache {
         if let Some(&hit) = self.color_cache.get(&key) {
             return hit;
         }
-        let lin = safe_linear_srgb(color);
+        let lin = safe_themed_linear_srgb(color, self.synced_is_dark);
         if self.color_cache.len() >= 256 {
             self.color_cache.clear();
         }

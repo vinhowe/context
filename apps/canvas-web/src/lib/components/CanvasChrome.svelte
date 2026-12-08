@@ -36,12 +36,22 @@
   let bottomChromeHeight = $state(0);
   let alertDialogEl: HTMLDialogElement | undefined = $state();
   let agentConnectOpen = $state(false);
+  let isDark = $state(false);
   const fatalError = $derived(session.bootSession.guestError ?? session.meta.gpuError);
 
   function handleAlertCancel(e: Event): void {
     e.preventDefault();
   }
 
+  // invariant-ignore: no-unreasoned-effect -- subscribes to external window.matchMedia prefers-color-scheme listener
+  $effect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    isDark = mq.matches;
+    const onChange = (e: MediaQueryListEvent) => (isDark = e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  });
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
   $effect(() => {
     const el = alertDialogEl;
@@ -124,6 +134,7 @@
       <ToolConfigBar
         toolMode={session.toolMode}
         prefs={session.toolPrefs}
+        {isDark}
         onSelectPenPreset={session.prefsActions.selectPenPreset}
         onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
         onSelectHighlighterPreset={session.prefsActions.selectHighlighterPreset}
@@ -144,6 +155,7 @@
     {#if showSelectionBar}
       <SelectionBar
         isApple={session.isApple}
+        {isDark}
         hasSelection={selectionOverlay.selected_ids.length > 0}
         selectedCount={selectionOverlay.selected_ids.length}
         isEditing={session.isEditingAny}

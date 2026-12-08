@@ -165,7 +165,7 @@ pub struct CanvasEngine {
     next_gesture_id: u64,
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
-    is_dark: bool,
+    pub is_dark: bool,
     viewport: Vec2,
     dpr: f64,
     pub(crate) inline_edit: state::InlineEditState,
