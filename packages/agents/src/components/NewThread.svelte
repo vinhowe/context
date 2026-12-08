@@ -89,6 +89,9 @@
     return saved !== undefined && projectValid(saved) ? saved : (projects[0]?.id ?? (scratchRoot ? SCRATCH : ""));
   });
   const selectedProject = $derived(projects.find((project) => project.id === projectId));
+  const composerWorkspaceRoot = $derived(
+    projectId === SCRATCH ? scratchRoot : (selectedProject?.workspaceRoot ?? null),
+  );
   const git = $derived(selectedProject ? repoRefs(environmentId, selectedProject.workspaceRoot) : null);
   const isGitProject = $derived(selectedProject !== undefined && git?.isRepo === true);
   const refs = $derived(git?.refs ?? []);
@@ -108,7 +111,8 @@
     const saved = available.find((entry) => entry.instanceId === remembered.instanceId);
     return (saved ?? available[0])?.instanceId ?? "";
   });
-  const models = $derived(available.find((entry) => entry.instanceId === instanceId)?.models ?? []);
+  const selectedProvider = $derived(available.find((entry) => entry.instanceId === instanceId));
+  const models = $derived(selectedProvider?.models ?? []);
   const model = $derived.by(() => {
     if (pickedModel !== null && models.some((entry) => entry.slug === pickedModel)) return pickedModel;
     const saved = instanceId === remembered.instanceId && models.find((entry) => entry.slug === remembered.model);
@@ -319,6 +323,8 @@
 {#key initialDraft?.text ?? ""}
   <Composer
     {environmentId}
+    workspaceRoot={composerWorkspaceRoot}
+    provider={selectedProvider}
     draftKey={initialDraft ? `seed:${initialDraft.entryTitle ?? "draft"}` : "new"}
     initialText={initialDraft?.text}
     placeholder={copy("agents.composer.first")}

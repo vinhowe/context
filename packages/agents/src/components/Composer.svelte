@@ -12,13 +12,15 @@
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import { composerSendReadiness } from "../lib/composerAttachments";
   import { ComposerAttachmentsController } from "../lib/composerAttachments.svelte";
+  import { createComposerMentionPopups } from "../lib/composerPopups.svelte";
   import { copy, plain, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
   import { clipboardFiles, hasDraggedFiles } from "../lib/editorHelpers";
   import { attachPopupKeydown, createIssueRefPopup, dispatchTextEdit } from "../lib/editorPopup.svelte";
-  import type { ChatAttachment, EnvironmentId } from "../lib/t3";
+  import type { ChatAttachment, EnvironmentId, ServerProvider } from "../lib/t3";
   import type { EditorControls } from "../keys/nav.svelte";
   import ComposerAttachmentStrip from "./ComposerAttachmentStrip.svelte";
+  import ComposerMentionPickers from "./ComposerMentionPickers.svelte";
   import Editor from "./Editor.svelte";
   import IssueRefPicker from "./IssueRefPicker.svelte";
   import Text from "./Text.svelte";
@@ -27,6 +29,8 @@
 
   const {
     environmentId,
+    workspaceRoot = null,
+    provider,
     draftKey,
     placeholder,
     onSend,
@@ -37,6 +41,8 @@
     initialText,
   }: {
     environmentId: EnvironmentId;
+    workspaceRoot?: string | null | undefined;
+    provider?: ServerProvider | undefined;
     draftKey: string;
     placeholder: Shown;
     onSend: SendRunner;
@@ -80,22 +86,42 @@
   );
   const displayError = $derived(error ?? attachments.intakeError ?? failedAttachmentError);
 
+  const applyEdit = (edit: Parameters<typeof dispatchTextEdit>[1]) => {
+    if (editorView) dispatchTextEdit(editorView, edit, change);
+  };
+
   const issueRefs = createIssueRefPopup({
     getView: () => editorView,
     getWrap: () => editorWrapEl,
-    applyEdit: (edit) => {
-      if (editorView) dispatchTextEdit(editorView, edit, change);
-    },
+    applyEdit,
     aboveDefault: true,
   });
 
-  $effect(() => attachPopupKeydown(editorWrapEl, [issueRefs.popup]));
+  const mentions = createComposerMentionPopups({
+    getEnvironmentId: () => environmentId,
+    getWorkspaceRoot: () => workspaceRoot,
+    getProvider: () => provider,
+    getView: () => editorView,
+    getWrap: () => editorWrapEl,
+    applyEdit,
+  });
+
+  const editorExtensions = [...issueRefs.extensions, ...mentions.extensions];
+
+  $effect(() => attachPopupKeydown(editorWrapEl, [issueRefs.popup, mentions.files, mentions.slash, mentions.skills]));
   $effect(() => issueRefs.syncLive());
+  watch(
+    () => mentions.files.active?.query ?? "",
+    (query) => mentions.syncFileQuery(query),
+  );
   watch(
     () => environmentId,
     (nextEnvId) => attachments.setEnvironment(nextEnvId),
   );
-  onDestroy(() => attachments.dispose());
+  onDestroy(() => {
+    attachments.dispose();
+    mentions.dispose();
+  });
 
   /** Resolves true once sent, which removes the sent text and clears sent attachments. */
   async function dispatchText(text: string, runner: SendRunner): Promise<boolean> {
@@ -181,7 +207,7 @@
       <Editor
         onready={(controls: EditorControls) => (editor = controls)}
         onViewReady={(v: EditorView) => (editorView = v)}
-        extraExtensions={issueRefs.extensions}
+        extraExtensions={editorExtensions}
         composer
         initial={startText}
         {placeholder}
@@ -192,6 +218,8 @@
       />
       {#if issueRefs.popup.isOpen}
         <IssueRefPicker popup={issueRefs.popup} />
+      {:else}
+        <ComposerMentionPickers popups={mentions} />
       {/if}
     </div>
     <input

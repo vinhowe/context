@@ -65,6 +65,12 @@
   const workspaceRoot = $derived(
     shellThread?.worktreePath ?? projection?.thread.worktreePath ?? project?.workspaceRoot ?? null,
   );
+  const activeInstanceId = $derived(
+    shellThread?.modelSelection.instanceId ?? projection?.thread.modelSelection.instanceId ?? null,
+  );
+  const activeProvider = $derived(
+    activeInstanceId === null ? undefined : providers(environmentId).find((p) => p.instanceId === activeInstanceId),
+  );
   const title = $derived(shellThread?.title ?? projection?.thread.title);
   const items = $derived(projection?.visibleTurnItems ?? []);
   const ids = $derived(items.map((entry) => entry.sourceItemId as string));
@@ -424,6 +430,8 @@
 <QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
 <Composer
   {environmentId}
+  {workspaceRoot}
+  provider={activeProvider}
   draftKey={threadId}
   placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.running")}
   sendLabel={runId === null ? undefined : copy("agents.composer.queue_action")}

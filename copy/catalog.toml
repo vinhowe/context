@@ -558,6 +558,42 @@ template = "Steer"
 status = "draft"
 template = "Uploading"
 
+[entries."agents.composer.file_mentions_label"]
+status = "draft"
+template = "Workspace files and folders"
+
+[entries."agents.composer.slash_commands_label"]
+status = "draft"
+template = "Slash commands and skills"
+
+[entries."agents.composer.searching_files"]
+status = "draft"
+template = "Searching workspace files…"
+
+[entries."agents.composer.no_files"]
+status = "draft"
+template = "No matching files or folders"
+
+[entries."agents.composer.scanning_skills"]
+status = "draft"
+template = "Loading commands and skills…"
+
+[entries."agents.composer.no_commands"]
+status = "draft"
+template = "No matching command"
+
+[entries."agents.composer.run_command"]
+status = "draft"
+template = "Run provider command"
+
+[entries."agents.composer.run_skill"]
+status = "draft"
+template = "Run provider skill"
+
+[entries."agents.composer.skill_scope"]
+status = "draft"
+template = "{scope} skill"
+
 [entries."agents.folders.add"]
 status = "draft"
 template = "Add {path}"
