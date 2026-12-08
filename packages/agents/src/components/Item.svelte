@@ -2,6 +2,7 @@
   import { Badge, Icon, Tooltip, cn } from "@context/ui";
   import type { CheckpointRewindContext } from "../lib/checkpointRewind";
   import { copy, plain, variant } from "../lib/copy";
+  import { resolveMessageText } from "../lib/itemDetail";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import CheckpointItem from "./CheckpointItem.svelte";
   import Markdown from "./Markdown.svelte";
@@ -28,8 +29,11 @@
     rewind?: CheckpointRewindContext | undefined;
   } = $props();
 
-  /** Once opened, the full item: the snapshot leaves long command output out. */
-  const full = $derived(expanded ? turnItemDetail(environmentId, threadId, item) : item);
+  /** Fetch omitted bodies immediately for visible messages, and on expand for collapsible blocks. */
+  const fetchDetailNow = $derived(
+    expanded || ((item.type === "user_message" || item.type === "assistant_message") && item.textOmitted === true),
+  );
+  const full = $derived(fetchDetailNow ? turnItemDetail(environmentId, item.threadId, item) : item);
 
   const omitted = $derived(plain(copy("agents.item.omitted")));
   const block = "group/work overflow-hidden rounded-panel border bg-card text-card-foreground";
@@ -51,22 +55,28 @@
   checkpoints, notices, types added upstream later) falls through to a one-line summary.
 -->
 {#if item.type === "user_message"}
+  {@const resolved = resolveMessageText(item, full)}
   <div class="max-w-[85%] self-end rounded-panel bg-muted px-3 py-2 text-body/relaxed">
-    {#if (item.textOmitted ?? false) || item.text.length > 0}
-      <div class="whitespace-pre-wrap">{item.textOmitted ? omitted : item.text}</div>
+    {#if resolved.status === "loading"}
+      <div class={note}><Text text={copy("agents.item.loading_message")} /></div>
+    {:else if resolved.status === "omitted"}
+      <div class={note}>{omitted}</div>
+    {:else if resolved.text.length > 0}
+      <div class="whitespace-pre-wrap">{resolved.text}</div>
     {/if}
     {#if item.attachments.length > 0}
       <MessageAttachments attachments={item.attachments} {environmentId} />
     {/if}
   </div>
 {:else if item.type === "assistant_message"}
-  <Markdown
-    source={item.textOmitted ? omitted : item.text}
-    {environmentId}
-    {threadId}
-    {workspaceRoot}
-    streaming={item.streaming}
-  />
+  {@const resolved = resolveMessageText(item, full)}
+  {#if resolved.status === "loading"}
+    <div class={note}><Text text={copy("agents.item.loading_message")} /></div>
+  {:else if resolved.status === "omitted"}
+    <div class={note}>{omitted}</div>
+  {:else}
+    <Markdown source={resolved.text} {environmentId} {threadId} {workspaceRoot} streaming={item.streaming} />
+  {/if}
   {#if item.attachments && item.attachments.length > 0}
     <MessageAttachments attachments={item.attachments} {environmentId} />
   {/if}

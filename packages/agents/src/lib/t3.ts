@@ -14,7 +14,8 @@ import {
   deletePendingAttachmentUpload,
 } from "@t3tools/client-runtime/state/attachments";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
-import { turnItemDetailRevision, turnItemNeedsDetailFetch } from "@t3tools/client-runtime/work-log/item-detail";
+import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
+import { itemNeedsDetailFetch } from "./itemDetail";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
@@ -106,7 +107,7 @@ export function turnItemDetail(
   threadId: ThreadId,
   item: OrchestrationV2ProjectedTurnItem["item"],
 ): OrchestrationV2ProjectedTurnItem["item"] | undefined {
-  if (!turnItemNeedsDetailFetch(item)) return item;
+  if (!itemNeedsDetailFetch(item)) return item;
   const result = read(
     orchestration.turnItem({
       environmentId: id,

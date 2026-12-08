@@ -7,6 +7,14 @@
   import { entryAtMiddle, isVisible, reveal } from "../keys/reveal";
   import { providerSupportsRollback } from "../lib/checkpointRewind";
   import { CheckpointRewindController } from "../lib/checkpointRewind.svelte";
+  import { loadEarlierHistory } from "../lib/t3ThreadActions";
+  import {
+    captureScrollAnchor,
+    restoreScrollAnchor,
+    shouldAutoLoadEarlier,
+    shouldShowHistoryControl,
+    type ScrollAnchorSnapshot,
+  } from "../lib/threadHistory";
   import { expandable, itemText } from "../lib/transcript";
   import {
     activeRunId,
@@ -38,6 +46,7 @@
   import Text from "./Text.svelte";
   import Requests from "./Requests.svelte";
   import StatusDot from "./StatusDot.svelte";
+  import ThreadHistoryBar from "./ThreadHistoryBar.svelte";
 
   const { environmentId, threadId }: { environmentId: EnvironmentId; threadId: ThreadId } = $props();
 
@@ -90,15 +99,70 @@
 
   let scroller: HTMLElement | undefined = $state();
   let pinned = true;
+  let pendingScrollAnchor: ScrollAnchorSnapshot | null = null;
+  let loadingEarlierRequest = $state(false);
+
+  const history = $derived(detail.history);
+  const showHistoryBar = $derived(shouldShowHistoryControl(history));
+  const historyLoading = $derived(history.loading || loadingEarlierRequest);
+
+  function triggerLoadEarlier(): void {
+    if (historyLoading || (!history.hasMoreHistory && history.error === null)) return;
+    pinned = false;
+    pendingScrollAnchor = scroller ? captureScrollAnchor(scroller, items[0]?.sourceItemId ?? null) : null;
+    loadingEarlierRequest = true;
+    void loadEarlierHistory(environmentId, threadId)
+      .then((result) => {
+        if (result._tag !== "loaded") pendingScrollAnchor = null;
+        else void tick().then(() => (pendingScrollAnchor = null));
+      })
+      .catch(() => {
+        pendingScrollAnchor = null;
+      })
+      .finally(() => {
+        loadingEarlierRequest = false;
+      });
+  }
 
   function onScroll() {
     if (!scroller) return;
     pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+    if (
+      !pinned &&
+      shouldAutoLoadEarlier({
+        scrollTop: scroller.scrollTop,
+        scrollHeight: scroller.scrollHeight,
+        clientHeight: scroller.clientHeight,
+        hasMoreHistory: history.hasMoreHistory,
+        loading: historyLoading,
+        hasError: history.error !== null,
+        itemCount: items.length,
+      })
+    ) {
+      triggerLoadEarlier();
+    }
   }
 
-  // Follow new output while the reader is at the bottom; leave them alone once they scroll up.
+  watch(
+    () => [environmentId, threadId] as const,
+    () => {
+      pendingScrollAnchor = null;
+      loadingEarlierRequest = false;
+      pinned = true;
+    },
+  );
+
+  // Preserve reading position when older turns prepend, or follow new output when pinned to bottom.
   $effect.pre(() => {
-    // Reading the items is what makes new output run this.
+    const firstId = items[0]?.sourceItemId ?? null;
+    if (pendingScrollAnchor !== null && firstId !== null && firstId !== pendingScrollAnchor.anchorId) {
+      const snapshot = pendingScrollAnchor;
+      pendingScrollAnchor = null;
+      void tick().then(() => {
+        if (scroller) restoreScrollAnchor(scroller, snapshot);
+      });
+      return;
+    }
     if (items.length === 0 || !pinned) return;
     void tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight }));
   });
@@ -312,6 +376,14 @@
       <p class="text-muted-foreground"><Text text={copy("agents.thread.deleted")} /></p>
     {/if}
     {#if error}<p class="text-destructive">{error}</p>{/if}
+    {#if showHistoryBar}
+      <ThreadHistoryBar
+        hasMoreHistory={history.hasMoreHistory}
+        loading={historyLoading}
+        error={history.error}
+        onLoadEarlier={triggerLoadEarlier}
+      />
+    {/if}
     {#each items as entry (entry.sourceItemId)}
       <div
         class={cn(

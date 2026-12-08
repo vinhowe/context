@@ -4934,3 +4934,19 @@ template = "Checkpoint is stale and cannot be rewound"
 [entries."agents.checkpoint.blocked_inherited"]
 status = "draft"
 template = "Checkpoints from a parent thread cannot be rewound here"
+
+[entries."agents.item.loading_message"]
+status = "draft"
+template = "Loading message…"
+
+[entries."agents.thread.load_earlier"]
+status = "draft"
+template = "Load earlier turns"
+
+[entries."agents.thread.loading_earlier"]
+status = "draft"
+template = "Loading earlier turns…"
+
+[entries."agents.thread.retry_earlier"]
+status = "draft"
+template = "Retry"
