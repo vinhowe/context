@@ -85,6 +85,7 @@
     draftDirty = false;
     p.onSetTextSize(sizePx);
     open = false;
+    restoreEditorFocusIfActive();
   }
 
   function handleCustomSubmit(e: SubmitEvent): void {

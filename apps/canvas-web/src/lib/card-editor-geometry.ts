@@ -3,14 +3,19 @@ import { resolveCardPadPx } from "./selection-style.ts";
 import type { EditSessionView } from "./wasm/types.ts";
 
 /**
- * Identity & typographic mount key for `CardEditorOverlay`.
- * Deliberately excludes spatial pose (`screen_x`, `screen_y`, `screen_width`, `screen_height`,
- * `rotation_rad`, `use_upright_lens`) so remote peer drags/rotations move the DOM overlay smoothly
- * without recreating the CodeMirror instance or dropping caret/IME state.
+ * Mount-identity key for `CardEditorOverlay`.
+ * Strictly tracks `node_id` so style, font-size, alignment, sizing-mode, and zoom changes
+ * reconfigure the live CodeMirror compartments in-place without tearing down DOM focus,
+ * firing a spurious `focusout` (which would auto-delete unwritten text), or dropping IME/history.
  */
 export function editorMountKey(session: EditSessionView): string {
+  return session.node_id;
+}
+
+/** Presentation key governing live CodeMirror compartment reconfiguration without view teardown. */
+export function editorPresentationKey(session: EditSessionView): string {
   const s = session.style;
-  return `${session.node_id}:${Math.round(session.zoom * 100)}:${s.chrome}:${s.sizing}:${s.font}:${s.align}:${s.vertical_align ?? "top"}:${s.shape ?? "rect"}:${Math.round(s.base_font_size)}`;
+  return `${Math.round(session.zoom * 100)}:${s.chrome}:${s.sizing}:${s.font}:${s.align}:${s.vertical_align ?? "top"}:${s.shape ?? "rect"}:${Math.round(s.base_font_size)}`;
 }
 
 function editorDimDecls(isAutoWidth: boolean, isFixed: boolean, width: number, height: number): string {

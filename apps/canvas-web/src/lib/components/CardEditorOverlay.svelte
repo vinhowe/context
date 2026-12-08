@@ -4,10 +4,11 @@
   import { onDestroy } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
   import { isActiveFocusInEditorCompanion, isFocusWithinEditorScope } from "#lib/canvas-viewport-bounds";
-  import { editorBoxStyle, editorMountKey } from "#lib/card-editor-geometry";
+  import { editorBoxStyle, editorMountKey, editorPresentationKey } from "#lib/card-editor-geometry";
   import {
     createLivePreviewExtensions,
     readVimSubMode,
+    reconfigureLivePreviewPresentation,
     reconfigureVimMode,
     subscribeVimSubMode,
     type VimSubMode,
@@ -30,9 +31,11 @@
   let view: EditorView | null = null;
   let unsubscribeVim: (() => void) | null = null;
   let mountedKey = "";
+  let lastPresentationKey = "";
   let lastSyncedText = "";
   let lastVimMode = false;
   let applyingRemote = false;
+  let remounting = false;
 
   function syncVimListener(editor: EditorView, enabled: boolean): void {
     unsubscribeVim?.();
@@ -75,56 +78,70 @@
   }
 
   function mountEditor(host: HTMLDivElement, current: EditSessionView): void {
-    unsubscribeVim?.();
-    unsubscribeVim = null;
-    view?.destroy();
+    remounting = true;
+    try {
+      unsubscribeVim?.();
+      unsubscribeVim = null;
+      view?.destroy();
+      lastSyncedText = current.text;
+      lastVimMode = vimMode;
+      const caret = Math.min(current.caret_utf16, current.text.length);
+      const nodeId = current.node_id;
+      const state = EditorState.create({
+        doc: current.text,
+        selection: { anchor: caret },
+        extensions: [
+          ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, style: current.style, vimMode, onClose }),
+          EditorView.updateListener.of((update) => {
+            forwardChangesToLoro(update, nodeId);
+            if (vimMode) onVimSubModeChange?.(readVimSubMode(update.view));
+          }),
+        ],
+      });
+      view = new EditorView({ state, parent: host });
+      syncVimListener(view, vimMode);
+      if (!isActiveFocusInEditorCompanion()) view.focus();
+    } finally {
+      remounting = false;
+    }
+  }
+
+  function syncRemoteText(editor: EditorView, current: EditSessionView): void {
+    if (editor.composing || current.text === lastSyncedText) return;
+    const diff = diffRange(lastSyncedText, current.text);
+    if (!diff) return;
+    applyingRemote = true;
     lastSyncedText = current.text;
-    lastVimMode = vimMode;
     const caret = Math.min(current.caret_utf16, current.text.length);
-    const nodeId = current.node_id;
-    const state = EditorState.create({
-      doc: current.text,
+    editor.dispatch({
+      changes: { from: diff.from, to: diff.to, insert: diff.insert },
       selection: { anchor: caret },
-      extensions: [
-        ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, style: current.style, vimMode, onClose }),
-        EditorView.updateListener.of((update) => {
-          forwardChangesToLoro(update, nodeId);
-          if (vimMode) onVimSubModeChange?.(readVimSubMode(update.view));
-        }),
-      ],
     });
-    view = new EditorView({ state, parent: host });
-    syncVimListener(view, vimMode);
-    if (!isActiveFocusInEditorCompanion()) view.focus();
+    applyingRemote = false;
   }
 
   $effect(() => {
     const host = hostEl;
     if (!host) return;
     const key = editorMountKey(session);
+    const presKey = editorPresentationKey(session);
     if (key !== mountedKey) {
       mountedKey = key;
+      lastPresentationKey = presKey;
       mountEditor(host, session);
       return;
     }
-    if (view && vimMode !== lastVimMode) {
+    if (!view) return;
+    if (presKey !== lastPresentationKey) {
+      lastPresentationKey = presKey;
+      reconfigureLivePreviewPresentation(view, { layoutMath, zoom: session.zoom, style: session.style });
+    }
+    if (vimMode !== lastVimMode) {
       lastVimMode = vimMode;
       reconfigureVimMode(view, vimMode);
       syncVimListener(view, vimMode);
     }
-    if (view && !view.composing && session.text !== lastSyncedText) {
-      const diff = diffRange(lastSyncedText, session.text);
-      if (diff) {
-        applyingRemote = true;
-        lastSyncedText = session.text;
-        const caret = Math.min(session.caret_utf16, session.text.length);
-        view.dispatch({
-          changes: { from: diff.from, to: diff.to, insert: diff.insert },
-          selection: { anchor: caret },
-        });
-        applyingRemote = false;
-      }
-    }
+    syncRemoteText(view, session);
   });
 
   onDestroy(() => {
@@ -136,7 +153,7 @@
   });
 
   function handleFocusOut(e: FocusEvent): void {
-    if (isFocusWithinEditorScope(hostEl, e.relatedTarget)) return;
+    if (remounting || isFocusWithinEditorScope(hostEl, e.relatedTarget)) return;
     onClose();
   }
 

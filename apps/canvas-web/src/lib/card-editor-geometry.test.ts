@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { compile } from "svelte/compiler";
-import { editorBoxStyle, editorMountKey } from "./card-editor-geometry.ts";
+import { editorBoxStyle, editorMountKey, editorPresentationKey } from "./card-editor-geometry.ts";
 import type { EditSessionView } from "./wasm/types.ts";
 
 function makeSession(overrides: Partial<EditSessionView> = {}): EditSessionView {
@@ -30,23 +30,34 @@ function makeSession(overrides: Partial<EditSessionView> = {}): EditSessionView 
 }
 
 void describe("CardEditorOverlay live pose tracking", () => {
-  void it("keeps editorMountKey invariant across peer drag, resize, and rotation so CodeMirror never remounts", () => {
+  void it("keeps editorMountKey invariant across pose, style, font-size, and zoom so CodeMirror never remounts", () => {
     const base = makeSession();
     const dragged = makeSession({ screen_x: 420.5, screen_y: 310.25 });
     const resized = makeSession({ screen_width: 380, screen_height: 220 });
     const rotated = makeSession({ rotation_rad: 0.45, use_upright_lens: true });
     const caretMoved = makeSession({ caret_utf16: 11, text: "Hello world!" });
+    const fontSized = makeSession({ style: { ...base.style, base_font_size: 32 } });
+    const fontChanged = makeSession({ style: { ...base.style, font: "serif" } });
+    const zoomed = makeSession({ zoom: 1.5 });
 
     const baseKey = editorMountKey(base);
     assert.equal(editorMountKey(dragged), baseKey);
     assert.equal(editorMountKey(resized), baseKey);
     assert.equal(editorMountKey(rotated), baseKey);
     assert.equal(editorMountKey(caretMoved), baseKey);
+    assert.equal(editorMountKey(fontSized), baseKey);
+    assert.equal(editorMountKey(fontChanged), baseKey);
+    assert.equal(editorMountKey(zoomed), baseKey);
 
-    // Changing node identity, zoom, or typographic style DOES remount/reconfigure as expected.
+    // Only switching to a different node identity remounts the editor.
     assert.notEqual(editorMountKey(makeSession({ node_id: "card-2" })), baseKey);
-    assert.notEqual(editorMountKey(makeSession({ zoom: 1.5 })), baseKey);
-    assert.notEqual(editorMountKey(makeSession({ style: { ...base.style, font: "serif" } })), baseKey);
+
+    // Typography and zoom changes instead bump editorPresentationKey for in-place compartment reconfiguration.
+    const basePres = editorPresentationKey(base);
+    assert.equal(editorPresentationKey(dragged), basePres);
+    assert.notEqual(editorPresentationKey(fontSized), basePres);
+    assert.notEqual(editorPresentationKey(fontChanged), basePres);
+    assert.notEqual(editorPresentationKey(zoomed), basePres);
   });
 
   void it("projects GPU-composited translate3d transforms for normal and upright-lens poses", () => {
@@ -97,9 +108,13 @@ void describe("CardEditorOverlay live pose tracking", () => {
     const compiled = compile(source, { filename, generate: "client", dev: false }).js.code;
 
     assert.ok(source.includes("editorMountKey(session)"));
+    assert.ok(source.includes("editorPresentationKey(session)"));
+    assert.ok(source.includes("reconfigureLivePreviewPresentation("));
+    assert.ok(source.includes("if (remounting || isFocusWithinEditorScope(hostEl, e.relatedTarget)) return;"));
     assert.ok(source.includes("editorBoxStyle(session)"));
     assert.ok(source.includes("absolute top-0 left-0"));
     assert.ok(compiled.includes("editorMountKey("));
+    assert.ok(compiled.includes("editorPresentationKey("));
     assert.ok(compiled.includes("editorBoxStyle("));
 
     // Verify scene-motion presence ticks refresh overlay projection including editSession.
