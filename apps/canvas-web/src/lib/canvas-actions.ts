@@ -294,3 +294,11 @@ export function applyCardTextSplice(
   });
   onCommitted();
 }
+
+/** Pan the canvas camera by `(dx, dy)` screen CSS pixels and refresh overlays + frame when non-trivial. */
+export function panCanvasViewport(bridge: CanvasBridge | null, dx: number, dy: number, onPanned: () => void): void {
+  if (!bridge || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+  bridge.canvas.pan(dx, dy);
+  onPanned();
+}

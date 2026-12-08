@@ -15,6 +15,7 @@ import {
   DEFAULT_HUD_STATE,
   executeCanvasAction,
   filterPaletteActions,
+  panCanvasViewport,
   type PrefsActions,
   type SelectionStyleActions,
 } from "#lib/canvas-actions";
@@ -191,10 +192,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
           this.widgetCtrl.noteActivity();
         } else this.widgetCtrl.noteIdle();
       },
-      onOverlayChanged: () => {
-        this.refreshOverlayProjection();
-        this.markDirty();
-      },
+      onOverlayChanged: this.refreshAndDirty,
       onCommitUi: this.commitAndDirty,
     });
   }
@@ -287,6 +285,11 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   readonly commitAndDirty = (): void => {
     this.syncUiSlice();
+    this.markDirty();
+  };
+
+  readonly refreshAndDirty = (): void => {
+    this.refreshOverlayProjection();
     this.markDirty();
   };
 
@@ -448,16 +451,16 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.markDirty();
   };
 
-  readonly applyTextSplice = (splice: TextSpliceInput): void => {
+  readonly applyTextSplice = (splice: TextSpliceInput): void =>
     applyCardTextSplice(this.bridge, this.bootSession.readOnly, splice, this.commitAndDirty);
-  };
+
+  readonly panViewportBy = (dx: number, dy: number): void =>
+    panCanvasViewport(this.bridge, dx, dy, this.refreshAndDirty);
 
   readonly layoutMath = (latex: string, display: boolean): MathLayout | null =>
     this.bridge?.layoutMath(latex, display) ?? null;
 
-  readonly setVimSubMode = (mode: VimSubMode | null): void => {
-    this.vimSubMode = mode;
-  };
+  readonly setVimSubMode = (mode: VimSubMode | null): void => void (this.vimSubMode = mode);
 
   setResources(res: {
     bridge: CanvasBridge | null;

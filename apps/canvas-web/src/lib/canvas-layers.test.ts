@@ -133,10 +133,22 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
     assert.match(chrome, /class="sr-only"\s+role="application"/);
   });
 
-  void it("uses non-scrolling overflow-clip on [data-canvas-root] and all viewport overlay wrappers", () => {
+  void it("uses non-scrolling overflow-clip on [data-canvas-root], page shell, and all viewport overlay wrappers", () => {
     const appSource = readFileSync(join(COMPONENTS_DIR, "..", "CanvasApp.svelte"), "utf8");
     assert.match(appSource, /overflow-clip/);
     assert.doesNotMatch(appSource, /overflow-hidden/);
+
+    const pageSource = readFileSync(join(COMPONENTS_DIR, "..", "..", "routes", "+page.svelte"), "utf8");
+    assert.match(pageSource, /overflow-clip/);
+    assert.doesNotMatch(pageSource, /overflow-hidden/);
+
+    const cssSource = readFileSync(join(COMPONENTS_DIR, "..", "..", "app.css"), "utf8");
+    assert.match(cssSource, /overflow:\s*clip;/);
+    assert.doesNotMatch(cssSource, /overflow:\s*hidden;/);
+
+    const editorSource = readFileSync(join(COMPONENTS_DIR, "CardEditorOverlay.svelte"), "utf8");
+    assert.match(editorSource, /computeKeepRectInViewportPan/);
+    assert.match(editorSource, /EditorView\.scrollHandler/);
 
     for (const file of [
       "SectionLayer.svelte",

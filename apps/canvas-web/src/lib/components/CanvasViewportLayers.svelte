@@ -81,6 +81,7 @@
     vimMode={session.toolPrefs.vim_mode}
     onVimSubModeChange={session.setVimSubMode}
     onSplice={session.applyTextSplice}
+    onPan={session.panViewportBy}
     onClose={session.closeEditor}
   />
 {/if}

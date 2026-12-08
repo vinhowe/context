@@ -260,7 +260,7 @@
 </script>
 
 <div
-  class="relative h-screen w-screen overflow-hidden {browserHole ? 'bg-transparent' : 'bg-background'} text-foreground"
+  class="relative h-screen w-screen overflow-clip {browserHole ? 'bg-transparent' : 'bg-background'} text-foreground"
 >
   <AgentsView
     embedded={true}

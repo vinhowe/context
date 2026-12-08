@@ -1,9 +1,15 @@
 <script lang="ts">
   import { EditorState } from "@codemirror/state";
   import { EditorView, type ViewUpdate } from "@codemirror/view";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { CANVAS_Z } from "#lib/canvas-layers";
-  import { isActiveFocusInEditorCompanion, isFocusWithinEditorScope } from "#lib/canvas-viewport-bounds";
+  import {
+    computeKeepRectInViewportPan,
+    getCanvasContainerBounds,
+    isActiveFocusInEditorCompanion,
+    isFocusWithinEditorScope,
+    shouldFollowEditorCaret,
+  } from "#lib/canvas-viewport-bounds";
   import { editorBoxStyle, editorMountKey, editorPresentationKey } from "#lib/card-editor-geometry";
   import {
     createLivePreviewExtensions,
@@ -22,10 +28,11 @@
     vimMode: boolean;
     onVimSubModeChange?: ((mode: VimSubMode | null) => void) | undefined;
     onSplice: (splice: TextSpliceInput) => void;
+    onPan?: ((dx: number, dy: number) => void) | undefined;
     onClose: () => void;
   }
 
-  const { session, layoutMath, vimMode, onVimSubModeChange, onSplice, onClose }: Props = $props();
+  const { session, layoutMath, vimMode, onVimSubModeChange, onSplice, onPan, onClose }: Props = $props();
 
   let hostEl: HTMLDivElement | undefined = $state();
   let view: EditorView | null = null;
@@ -34,8 +41,30 @@
   let lastPresentationKey = "";
   let lastSyncedText = "";
   let lastVimMode = false;
+  let currentSizing = "auto_width";
   let applyingRemote = false;
   let remounting = false;
+  let caretFollowPending = false;
+
+  function ensureCaretVisible(editor: EditorView): void {
+    if (!hostEl || !onPan || editor !== view) return;
+    const main = editor.state.selection.main;
+    const assoc: -1 | 1 = main.assoc < 0 ? -1 : 1;
+    const altAssoc: -1 | 1 = assoc === 1 ? -1 : 1;
+    const caret = editor.coordsAtPos(main.head, assoc) ?? editor.coordsAtPos(main.head, altAssoc);
+    if (!caret) return;
+    const { dx, dy } = computeKeepRectInViewportPan(caret, getCanvasContainerBounds(hostEl));
+    if (dx !== 0 || dy !== 0) onPan(dx, dy);
+  }
+
+  function scheduleEnsureCaretVisible(editor: EditorView): void {
+    if (caretFollowPending || !onPan) return;
+    caretFollowPending = true;
+    void tick().then(() => {
+      caretFollowPending = false;
+      ensureCaretVisible(editor);
+    });
+  }
 
   function syncVimListener(editor: EditorView, enabled: boolean): void {
     unsubscribeVim?.();
@@ -79,12 +108,14 @@
 
   function mountEditor(host: HTMLDivElement, current: EditSessionView): void {
     remounting = true;
+    caretFollowPending = false;
     try {
       unsubscribeVim?.();
       unsubscribeVim = null;
       view?.destroy();
       lastSyncedText = current.text;
       lastVimMode = vimMode;
+      currentSizing = current.style.sizing;
       const caret = Math.min(current.caret_utf16, current.text.length);
       const nodeId = current.node_id;
       const state = EditorState.create({
@@ -92,9 +123,13 @@
         selection: { anchor: caret },
         extensions: [
           ...createLivePreviewExtensions({ layoutMath, zoom: current.zoom, style: current.style, vimMode, onClose }),
+          EditorView.scrollHandler.of(() => currentSizing !== "fixed"),
           EditorView.updateListener.of((update) => {
             forwardChangesToLoro(update, nodeId);
             if (vimMode) onVimSubModeChange?.(readVimSubMode(update.view));
+            if (!applyingRemote && shouldFollowEditorCaret(update)) {
+              scheduleEnsureCaretVisible(update.view);
+            }
           }),
         ],
       });
@@ -134,6 +169,7 @@
     if (!view) return;
     if (presKey !== lastPresentationKey) {
       lastPresentationKey = presKey;
+      currentSizing = session.style.sizing;
       reconfigureLivePreviewPresentation(view, { layoutMath, zoom: session.zoom, style: session.style });
     }
     if (vimMode !== lastVimMode) {

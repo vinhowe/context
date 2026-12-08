@@ -2,6 +2,6 @@
   import CanvasApp from "#lib/CanvasApp.svelte";
 </script>
 
-<main class="h-dvh w-dvw overflow-hidden">
+<main class="h-dvh w-dvw overflow-clip">
   <CanvasApp />
 </main>

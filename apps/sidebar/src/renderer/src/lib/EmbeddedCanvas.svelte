@@ -83,7 +83,7 @@
   role="region"
   aria-label={copyPlain("sidebar.embedded.canvas_label")}
   tabindex="-1"
-  class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
+  class="relative flex min-h-0 flex-1 flex-col overflow-clip bg-background text-foreground outline-none"
   onpointerdown={handlePointerDown}
   onfocusout={handleFocusOut}
 >

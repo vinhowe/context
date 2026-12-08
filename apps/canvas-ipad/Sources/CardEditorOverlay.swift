@@ -1,6 +1,69 @@
 import SwiftUI
 import UIKit
 
+/// Pure viewport-follow pan calculation keeping an active caret rect inside safe screen margins.
+enum CanvasViewportFollow: Sendable {
+  struct Margins: Sendable, Equatable {
+    let left: Double
+    let right: Double
+    let top: Double
+    let bottom: Double
+
+    static let `default` = Margins(left: 48, right: 48, top: 64, bottom: 96)
+  }
+
+  private static func panAxisDelta(
+    minTarget: Double,
+    maxTarget: Double,
+    safeMin: Double,
+    safeMax: Double
+  ) -> Double {
+    let below = minTarget < safeMin
+    let above = maxTarget > safeMax
+    let delta: Double
+    if below && above {
+      delta = (safeMin + safeMax) * 0.5 - (minTarget + maxTarget) * 0.5
+    } else if above {
+      delta = safeMax - maxTarget
+    } else if below {
+      delta = safeMin - minTarget
+    } else {
+      delta = 0
+    }
+    return abs(delta) < 0.5 ? 0 : delta
+  }
+
+  /// Compute screen-point `(dx, dy)` camera pan keeping `target` inside `viewport` with `margins`.
+  static func panDelta(
+    target: CGRect,
+    viewport: CGRect,
+    margins: Margins = .default
+  ) -> CGVector {
+    guard target.origin.x.isFinite, target.origin.y.isFinite,
+      target.size.width.isFinite, target.size.height.isFinite,
+      viewport.origin.x.isFinite, viewport.origin.y.isFinite,
+      viewport.size.width > 0, viewport.size.height > 0
+    else { return .zero }
+    let padL = min(max(0, margins.left), Double(viewport.width) * 0.25)
+    let padR = min(max(0, margins.right), Double(viewport.width) * 0.25)
+    let padT = min(max(0, margins.top), Double(viewport.height) * 0.25)
+    let padB = min(max(0, margins.bottom), Double(viewport.height) * 0.25)
+    let dx = panAxisDelta(
+      minTarget: Double(target.minX),
+      maxTarget: Double(target.maxX),
+      safeMin: Double(viewport.minX) + padL,
+      safeMax: Double(viewport.maxX) - padR
+    )
+    let dy = panAxisDelta(
+      minTarget: Double(target.minY),
+      maxTarget: Double(target.maxY),
+      safeMin: Double(viewport.minY) + padT,
+      safeMax: Double(viewport.maxY) - padB
+    )
+    return CGVector(dx: dx, dy: dy)
+  }
+}
+
 /// Native `UITextView` subclass adding Figma-style hardware keyboard exit (`Escape`, `⌘Return`, `Ctrl+Return`)
 /// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
 final class CanvasCardTextView: UITextView {
@@ -99,7 +162,9 @@ final class CanvasCardTextView: UITextView {
 /// system spellcheck/dictation, Figma keyboard exits (`Esc` / `⌘↩`), and `Loro` UTF-16 splice syncing.
 struct NativeCardTextView: UIViewRepresentable {
   let session: CanvasEditSession
+  let viewportSize: CGSize
   let onSplice: (String, Int, Int, String, Int) -> Void
+  let onPan: (Double, Double) -> Void
   let onClose: () -> Void
 
   func makeCoordinator() -> Coordinator {
@@ -268,9 +333,30 @@ struct NativeCardTextView: UIViewRepresentable {
     var lastStyle: CanvasCardStyle?
     var lastZoom: Double = 0
     var isClosing = false
+    var caretFollowPending = false
 
     init(parent: NativeCardTextView) {
       self.parent = parent
+    }
+
+    func scheduleEnsureCaretVisible(_ textView: UITextView) {
+      guard !caretFollowPending else { return }
+      caretFollowPending = true
+      DispatchQueue.main.async { [weak self, weak textView] in
+        guard let self else { return }
+        self.caretFollowPending = false
+        guard let textView, !self.isClosing, textView.window != nil,
+          let range = textView.selectedTextRange
+        else { return }
+        let localCaret = textView.caretRect(for: range.end)
+        guard !localCaret.isNull, !localCaret.isInfinite else { return }
+        let screenCaret = textView.convert(localCaret, to: nil)
+        let viewport = CGRect(origin: .zero, size: self.parent.viewportSize)
+        let delta = CanvasViewportFollow.panDelta(target: screenCaret, viewport: viewport)
+        if delta.dx != 0 || delta.dy != 0 {
+          self.parent.onPan(Double(delta.dx), Double(delta.dy))
+        }
+      }
     }
 
     func syncTextIfNeeded(_ textView: UITextView, force: Bool) {
@@ -312,6 +398,7 @@ struct NativeCardTextView: UIViewRepresentable {
         parent.reapplyTypingAttributes(to: textView)
       }
       syncTextIfNeeded(textView, force: false)
+      scheduleEnsureCaretVisible(textView)
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {
