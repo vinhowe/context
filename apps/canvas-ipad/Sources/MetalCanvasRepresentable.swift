@@ -21,6 +21,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   var onDropProviders: (([NSItemProvider], CGPoint) -> Void)?
 
   private var activePointerTouch: UITouch?
+  private var touchArbiter = CanvasTouchArbiter<ObjectIdentifier>()
   private var trackedTouches: Set<UITouch> = []
   private var pointerGeneration: UInt64 = 0
   private var pointerDownLocation: CGPoint = .zero
@@ -32,7 +33,6 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var pendingEditMenuActions: [CanvasContextAction] = []
   private var pendingEditMenuPoint: CGPoint = .zero
   private let contextMenuAnchor = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-  private var seenApplePencil = false
   private var lastHoverPoint: CGPoint?
   private var sampleScratch: [Double] = []
   private var lastPanPoint: CGPoint = .zero
@@ -45,6 +45,8 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private var pinchStartedWithTrackpad = false
   private var panRecognizer: UIPanGestureRecognizer?
   private var trackpadScrollRecognizer: UIPanGestureRecognizer?
+  private var pinchRecognizer: UIPinchGestureRecognizer?
+  private var doubleTapRecognizer: UITapGestureRecognizer?
   private var cachedA11yElements: [UIAccessibilityElement] = []
   private var lastA11yStructureKey: String = ""
   private var lastA11yGeometryKey: String = ""
@@ -88,14 +90,21 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
     pinch.delegate = self
     pinch.cancelsTouchesInView = false
+    pinch.allowedTouchTypes = [
+      NSNumber(value: UITouch.TouchType.direct.rawValue),
+      NSNumber(value: UITouch.TouchType.indirectPointer.rawValue),
+    ]
+    pinchRecognizer = pinch
     addGestureRecognizer(pinch)
 
     let hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
     addGestureRecognizer(hover)
 
     let dblTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+    dblTap.delegate = self
     dblTap.numberOfTapsRequired = 2
     dblTap.cancelsTouchesInView = false
+    doubleTapRecognizer = dblTap
     addGestureRecognizer(dblTap)
 
     let pencilInteraction = UIPencilInteraction()
@@ -639,6 +648,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private func cancelActivePointer() {
     cancelPendingLongPress()
     pointerGeneration &+= 1
+    touchArbiter.resetActive()
     guard activePointerTouch != nil else {
       syncInteractionState()
       return
@@ -649,6 +659,33 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     renderer?.hoverPoint = nil
     bridge.pointerCancel()
     syncInteractionState()
+  }
+
+  private func finishActivePointer(_ active: UITouch, decision: CanvasTouchEndDecision) {
+    guard decision != .ignore else { return }
+    cancelPendingLongPress()
+    pointerGeneration &+= 1
+    activePointerTouch = nil
+    pointerMovedBeyondSlop = false
+    renderer?.predictedInkFloats.removeAll(keepingCapacity: true)
+    if bridge.toolMode == .eraser { renderer?.hoverPoint = nil }
+    if decision == .cancel {
+      bridge.pointerCancel()
+    } else {
+      let pt = active.location(in: self)
+      bridge.pointerUpUnified(x: pt.x, y: pt.y, tsMs: active.timestamp * 1000.0, pressure: pressure(of: active))
+    }
+    syncInteractionState()
+  }
+
+  private static func touchSnapshot(_ touch: UITouch) -> CanvasTouchSnapshot<ObjectIdentifier> {
+    let kind: CanvasTouchKind = switch touch.type {
+    case .pencil: .pencil
+    case .indirectPointer: .indirectPointer
+    default: .direct
+    }
+    let phase: CanvasTouchPhase = (touch.phase == .ended || touch.phase == .cancelled) ? .ended : .active
+    return CanvasTouchSnapshot(id: ObjectIdentifier(touch), kind: kind, phase: phase)
   }
 
   private func pressure(of touch: UITouch) -> Float {
@@ -676,99 +713,64 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
     trackedTouches.formUnion(touches)
     dismissTouchEditMenu()
-
-    if let active = activePointerTouch,
-      active.phase == .ended || active.phase == .cancelled
-        || !(event?.allTouches?.contains(active) ?? false)
-    {
-      cancelActivePointer()
-    }
     if deactivateWidgetIfBlocking() { return }
-    let allCount = event?.allTouches?.count ?? touches.count
-    if allCount > 1 {
-      cancelPendingLongPress()
-      if activePointerTouch?.type != .pencil {
-        cancelActivePointer()
-      }
-      super.touchesBegan(touches, with: event)
-      return
-    }
 
-    guard activePointerTouch == nil, let touch = touches.first else {
-      super.touchesBegan(touches, with: event)
-      return
-    }
-
-    // Clicking/tapping anywhere outside an active editor commits text cleanly (Figma semantics).
-    if bridge.isInlineTextEditing {
-      let hadSection = bridge.editingSectionId != nil
-      let hadConnector = bridge.editingConnectorId != nil
-      let hadWidgetTitle = bridge.editingWidgetTitleId != nil
-      window?.endEditing(true)
-      if bridge.editSession != nil {
-        bridge.endEditing()
-      }
-      if hadSection || hadConnector || hadWidgetTitle {
-        DispatchQueue.main.async { [weak self] in
-          guard let self else { return }
-          if hadSection && self.bridge.editingSectionId != nil { self.bridge.setEditingSection(nil) }
-          if hadConnector && self.bridge.editingConnectorId != nil { self.bridge.setEditingConnector(nil) }
-          if hadWidgetTitle && self.bridge.editingWidgetTitleId != nil { self.bridge.setEditingWidgetTitle(nil) }
-        }
-      }
-      if bridge.toolMode == .text || bridge.toolMode == .card {
-        bridge.setToolMode(.select)
-      }
-    }
-    becomeFirstResponderIfEligible()
-
-    let mods = Self.pointerMods(from: event?.modifierFlags, isStylus: touch.type == .pencil)
-
-    if touch.type == .pencil {
-      seenApplePencil = true
-      if bridge.toolMode == .hand {
-        bridge.setToolMode(.ink)
-      }
-    } else if seenApplePencil && (bridge.toolMode.isInkLike || bridge.toolMode == .eraser) {
-      // Palm/finger rejection while Apple Pencil is active in drawing modes: route finger as hand pan!
-      let pt = touch.location(in: self)
-      beginActivePointer(touch: touch, at: pt, allowTouchLongPress: false)
-      bridge.pointerDownUnified(
-        x: pt.x,
-        y: pt.y,
-        tsMs: touch.timestamp * 1000.0,
-        pressure: pressure(of: touch),
-        mods: mods,
-        forcePan: true
-      )
-      return
-    }
-
-    let pt = touch.location(in: self)
-
-    let hitTransformHandle =
-      bridge.toolMode == .select
-      && (mods & 1) == 0
-      && bridge.hitTestSelectionHandle(atX: pt.x, y: pt.y)
-    let allowTouchLongPress =
-      touch.type == .direct
-      && bridge.toolMode == .select
-      && bridge.editSession == nil
-      && !panActive
-      && !trackpadScrollActive
-      && !pinchActive
-      && !hitTransformHandle
-
-    beginActivePointer(touch: touch, at: pt, allowTouchLongPress: allowTouchLongPress)
-    renderer?.hoverPoint = bridge.toolMode == .eraser ? pt : nil
-    bridge.pointerDownUnified(
-      x: pt.x,
-      y: pt.y,
-      tsMs: touch.timestamp * 1000.0,
-      pressure: pressure(of: touch),
-      mods: mods,
-      forcePan: false
+    let beganSnaps = touches.map(Self.touchSnapshot)
+    let allSnaps = (event?.allTouches ?? touches).map(Self.touchSnapshot)
+    let activePhase = activePointerTouch.map { ($0.phase == .ended || $0.phase == .cancelled) ? CanvasTouchPhase.ended : .active }
+    let decision = touchArbiter.onTouchesBegan(
+      began: beganSnaps, allTouches: allSnaps, activePhase: activePhase, toolMode: bridge.toolMode
     )
+    switch decision {
+    case .ignore:
+      super.touchesBegan(touches, with: event)
+      return
+    case .deferToMultiTouch(let cancelExisting):
+      cancelPendingLongPress()
+      if cancelExisting { cancelActivePointer() }
+      super.touchesBegan(touches, with: event)
+      return
+    case .begin(let id, _, let forcePan, let cancelExisting):
+      if cancelExisting {
+        cancelPendingLongPress(); pointerGeneration &+= 1; activePointerTouch = nil; pointerMovedBeyondSlop = false
+        renderer?.predictedInkFloats.removeAll(keepingCapacity: true); renderer?.hoverPoint = nil
+        bridge.pointerCancel()
+      }
+      guard let touch = touches.first(where: { ObjectIdentifier($0) == id }) else {
+        touchArbiter.resetActive(); syncInteractionState(); return
+      }
+      commitInlineEditingIfActive()
+      becomeFirstResponderIfEligible()
+      let mods = Self.pointerMods(from: event?.modifierFlags, isStylus: touch.type == .pencil)
+      if touch.type == .pencil && bridge.toolMode == .hand { bridge.setToolMode(.ink) }
+      let pt = touch.location(in: self)
+      let hitTransformHandle = bridge.toolMode == .select && (mods & 1) == 0 && bridge.hitTestSelectionHandle(atX: pt.x, y: pt.y)
+      let allowLongPress = !forcePan && touch.type == .direct && bridge.toolMode == .select && bridge.editSession == nil
+        && !panActive && !trackpadScrollActive && !pinchActive && !hitTransformHandle
+      beginActivePointer(touch: touch, at: pt, allowTouchLongPress: allowLongPress)
+      renderer?.hoverPoint = (!forcePan && bridge.toolMode == .eraser) ? pt : nil
+      bridge.pointerDownUnified(
+        x: pt.x, y: pt.y, tsMs: touch.timestamp * 1000.0, pressure: pressure(of: touch), mods: mods, forcePan: forcePan
+      )
+    }
+  }
+
+  private func commitInlineEditingIfActive() {
+    guard bridge.isInlineTextEditing else { return }
+    let hadSection = bridge.editingSectionId != nil
+    let hadConnector = bridge.editingConnectorId != nil
+    let hadWidgetTitle = bridge.editingWidgetTitleId != nil
+    window?.endEditing(true)
+    if bridge.editSession != nil { bridge.endEditing() }
+    if hadSection || hadConnector || hadWidgetTitle {
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        if hadSection && self.bridge.editingSectionId != nil { self.bridge.setEditingSection(nil) }
+        if hadConnector && self.bridge.editingConnectorId != nil { self.bridge.setEditingConnector(nil) }
+        if hadWidgetTitle && self.bridge.editingWidgetTitleId != nil { self.bridge.setEditingWidgetTitle(nil) }
+      }
+    }
+    if bridge.toolMode == .text || bridge.toolMode == .card { bridge.setToolMode(.select) }
   }
 
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -810,42 +812,23 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
 
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
     trackedTouches.subtract(touches)
-    guard let active = activePointerTouch, touches.contains(active) else {
+    let cancelForMenu = touchEditMenuPresented && !pointerMovedBeyondSlop && bridge.selectionOverlay.marquee == nil
+    let decision = touchArbiter.onTouchesEnded(endedIds: Set(touches.map(ObjectIdentifier.init)), cancelSubSlopMenuDrag: cancelForMenu)
+    guard let active = activePointerTouch, decision != .ignore else {
       super.touchesEnded(touches, with: event)
       return
     }
-    let shouldCancelSubSlopDragForMenu = touchEditMenuPresented && !pointerMovedBeyondSlop
-    cancelPendingLongPress()
-    pointerGeneration &+= 1
-    activePointerTouch = nil
-    pointerMovedBeyondSlop = false
-    renderer?.predictedInkFloats.removeAll(keepingCapacity: true)
-    if bridge.toolMode == .eraser {
-      renderer?.hoverPoint = nil
-    }
-    if shouldCancelSubSlopDragForMenu && bridge.selectionOverlay.marquee == nil {
-      // Stationary long-press on an object opened the edit menu: restore any sub-slop fingertip
-      // jitter while keeping the selection and edit menu intact.
-      bridge.pointerCancel()
-    } else {
-      let pt = active.location(in: self)
-      bridge.pointerUpUnified(
-        x: pt.x,
-        y: pt.y,
-        tsMs: active.timestamp * 1000.0,
-        pressure: pressure(of: active)
-      )
-    }
-    syncInteractionState()
+    finishActivePointer(active, decision: decision)
   }
 
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
     trackedTouches.subtract(touches)
-    guard let active = activePointerTouch, touches.contains(active) else {
+    let decision = touchArbiter.onTouchesCancelled(cancelledIds: Set(touches.map(ObjectIdentifier.init)))
+    guard let active = activePointerTouch, decision != .ignore else {
       super.touchesCancelled(touches, with: event)
       return
     }
-    cancelActivePointer()
+    finishActivePointer(active, decision: decision)
   }
 
   static func appendPredictedInkSegment(
@@ -860,7 +843,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
   private func updatePredictedTip(from active: UITouch, event: UIEvent?) {
     guard let renderer else { return }
     renderer.predictedInkFloats.removeAll(keepingCapacity: true)
-    guard bridge.toolMode.isInkLike, active.type == .pencil || !seenApplePencil else { return }
+    guard bridge.toolMode.isInkLike, active.type == .pencil || !touchArbiter.seenApplePencil else { return }
     guard let predicted = event?.predictedTouches(for: active), !predicted.isEmpty else { return }
     renderer.predictedInkFloats.reserveCapacity(predicted.count * 12)
     var prev = active.location(in: self)
@@ -1013,6 +996,16 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
       pinchStartedWithTrackpad = false
       syncInteractionState()
     }
+  }
+
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    if gestureRecognizer === panRecognizer || gestureRecognizer === pinchRecognizer {
+      return touchArbiter.shouldNavigationRecognizerReceive(touchKind: Self.touchSnapshot(touch).kind)
+    }
+    if gestureRecognizer === doubleTapRecognizer {
+      return touchArbiter.shouldDoubleTapReceive(toolMode: bridge.toolMode)
+    }
+    return true
   }
 
   func gestureRecognizer(
