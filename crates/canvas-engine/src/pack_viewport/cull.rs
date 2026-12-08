@@ -150,8 +150,9 @@ fn evaluate_visible_node_recording<'a, T: TextCrdt>(
         NodeKind::Card {
             text_key, style, ..
         } => {
+            let effective_style = scene.card_style(node, *style);
             let raw = scene.node_bounds_raw(node);
-            if style.sizing == TextSizing::Fixed {
+            if effective_style.sizing == TextSizing::Fixed {
                 if !rotated_rect_aabb(raw, rot).intersects(view.0) {
                     return None;
                 }
@@ -161,24 +162,26 @@ fn evaluate_visible_node_recording<'a, T: TextCrdt>(
                 return None;
             }
             let body = memo_text.get_text_arc(text_key);
-            let laid = layout_card_cached(&body, raw.width, style, scene.layout);
-            let eff = if style.sizing == TextSizing::Fixed {
+            let laid = layout_card_cached(&body, raw.width, &effective_style, scene.layout);
+            let eff = if effective_style.sizing == TextSizing::Fixed {
                 raw
             } else {
-                let (w, h) = effective_card_size(raw, *style, &laid);
+                let (w, h) = effective_card_size(raw, effective_style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
             };
             let aabb = rotated_rect_aabb(eff, rot);
-            if style.sizing != TextSizing::Fixed
+            if effective_style.sizing != TextSizing::Fixed
                 && let (Some(r), Some(out)) = (rank, measured_cards)
             {
                 out.push((r, aabb));
             }
-            (style.sizing == TextSizing::Fixed || aabb.intersects(view.0)).then_some(VisibleNode {
-                node,
-                rank,
-                card_layout: Some((laid, eff)),
-            })
+            (effective_style.sizing == TextSizing::Fixed || aabb.intersects(view.0)).then_some(
+                VisibleNode {
+                    node,
+                    rank,
+                    card_layout: Some((laid, eff)),
+                },
+            )
         }
         _ => (scene
             .node_visible_bounds(memo_text, node)

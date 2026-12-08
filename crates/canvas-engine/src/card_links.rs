@@ -100,11 +100,13 @@ impl CanvasEngine {
                     if !card_may_contain_world(node, world, LINK_HIT_PAD_WORLD) {
                         continue;
                     }
+                    let effective_style = scene.card_style(node, *style);
                     let raw = scene.node_bounds_raw(node);
                     let rot = scene.node_rotation(node);
                     let body = self.sync.text.get_text(text_key);
-                    let layout = layout_card_cached(&body, raw.width, style, scene.layout);
-                    let (w, h) = effective_card_size(raw, *style, &layout);
+                    let layout =
+                        layout_card_cached(&body, raw.width, &effective_style, scene.layout);
+                    let (w, h) = effective_card_size(raw, effective_style, &layout);
                     let eff = Rect::new(raw.x, raw.y, w, h);
                     let local = world_to_node_local(world, eff, rot);
                     if local.x < 0.0 || local.y < 0.0 || local.x > eff.width || local.y > eff.height
@@ -112,7 +114,7 @@ impl CanvasEngine {
                         continue;
                     }
                     let dy = canvas_layout::card_vertical_offset(
-                        style,
+                        &effective_style,
                         eff.height,
                         layout.content_height,
                     );
@@ -206,7 +208,8 @@ fn collect_card_hosts<T: TextCrdt>(
     hosts: &mut BTreeSet<String>,
 ) {
     let (scene, text) = ctx;
-    let (text_key, style) = card;
+    let (text_key, base_style) = card;
+    let style = scene.card_style(node, base_style);
     let raw = scene.node_bounds_raw(node);
     let rot = scene.node_rotation(node);
     if style.sizing == TextSizing::Fixed {

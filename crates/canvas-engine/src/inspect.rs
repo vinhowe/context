@@ -5,7 +5,6 @@
 
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds_in_scene, connector_midpoint, route_connector_in_scene};
-use crate::editing::card_text_and_style;
 use crate::geometry::{effective_card_size, node_local_to_world, rotated_rect_aabb};
 use crate::pack_media::MediaAssetStatus;
 use crate::scene::EffectiveScene;
@@ -304,7 +303,7 @@ fn project_cards(
     nodes
         .iter()
         .filter_map(|node| {
-            let (text_key, style) = card_text_and_style(node)?;
+            let (text_key, style) = scene.card_text_and_style(node)?;
             let raw_bounds = scene.node_bounds_raw(node);
             let rot = scene.node_rotation(node);
             let text = engine.sync.text.get_text(text_key);

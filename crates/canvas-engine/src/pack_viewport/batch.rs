@@ -253,7 +253,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             NodeKind::Section { .. } | NodeKind::Group => {}
             NodeKind::Card { fill, style, .. } => {
                 self.flush_connector_run(conn_run);
-                self.push_or_flush_card(card_run, vn, *fill, *style);
+                let effective_style = self.env.scene.card_style(vn.node, *style);
+                self.push_or_flush_card(card_run, vn, *fill, effective_style);
             }
             NodeKind::Connector {
                 color,

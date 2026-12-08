@@ -20,6 +20,18 @@ fn sample(x: f64, y: f64, ts: i64) -> StylusSample {
     }
 }
 
+fn test_pose(node_id: NodeId, bounds: Rect, rotation_rad: f64) -> LiveNodePose {
+    LiveNodePose {
+        node_id,
+        bounds,
+        rotation_rad,
+        ink_transform: None,
+        connector_endpoints: None,
+        text_sizing: None,
+        media_crop: None,
+    }
+}
+
 fn setup_pair(board_name: &str) -> (SyncServerState, CanvasEngine, CanvasEngine) {
     let board = BoardId(board_name.to_owned());
     let server = SyncServerState::new(board.clone());
@@ -344,13 +356,7 @@ fn pose_spring_converges_monotonically_without_overshoot_and_is_framerate_indepe
         drag.cursor = Some(Vec2::new(350.0, 150.0));
         drag.ephemeral = Some(EphemeralScene {
             gesture_id: 1,
-            poses: vec![LiveNodePose {
-                node_id: id,
-                bounds: Rect::new(300.0, 100.0, 200.0, 120.0),
-                rotation_rad: 0.0,
-                ink_transform: None,
-                connector_endpoints: None,
-            }],
+            poses: vec![test_pose(id, Rect::new(300.0, 100.0, 200.0, 120.0), 0.0)],
             draft: None,
             dimmed: Vec::new(),
         });
@@ -416,20 +422,8 @@ fn local_authority_wins_over_remote_ephemeral_pose_on_same_node() {
         ephemeral: Some(EphemeralScene {
             gesture_id: 1,
             poses: vec![
-                LiveNodePose {
-                    node_id: card_a.clone(),
-                    bounds: Rect::new(500.0, 50.0, 160.0, 100.0),
-                    rotation_rad: 0.0,
-                    ink_transform: None,
-                    connector_endpoints: None,
-                },
-                LiveNodePose {
-                    node_id: card_b.clone(),
-                    bounds: Rect::new(520.0, 220.0, 160.0, 100.0),
-                    rotation_rad: 0.0,
-                    ink_transform: None,
-                    connector_endpoints: None,
-                },
+                test_pose(card_a.clone(), Rect::new(500.0, 50.0, 160.0, 100.0), 0.0),
+                test_pose(card_b.clone(), Rect::new(520.0, 220.0, 160.0, 100.0), 0.0),
             ],
             draft: None,
             dimmed: Vec::new(),
@@ -732,13 +726,11 @@ fn active_edit_session_tracks_concurrent_typing_and_remote_rotation() {
     rot_presence.cursor = Some(Vec2::new(500.0, 240.0));
     rot_presence.ephemeral = Some(EphemeralScene {
         gesture_id: 99,
-        poses: vec![LiveNodePose {
-            node_id: card_id,
-            bounds: Rect::new(320.0, 240.0, 200.0, 120.0),
-            rotation_rad: 0.4,
-            ink_transform: None,
-            connector_endpoints: None,
-        }],
+        poses: vec![test_pose(
+            card_id,
+            Rect::new(320.0, 240.0, 200.0, 120.0),
+            0.4,
+        )],
         draft: None,
         dimmed: Vec::new(),
     });

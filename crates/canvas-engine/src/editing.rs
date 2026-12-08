@@ -189,6 +189,7 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         .flatten();
     let text = engine.sync.text.get_text(text_key);
     let scene = engine.effective_scene();
+    let style = scene.card_style(node, style);
     let eff = scene.effective_node_bounds(&engine.sync.text, node);
     let rot = scene.node_rotation(node);
     let z = Camera::clamped_zoom(engine.camera.zoom);

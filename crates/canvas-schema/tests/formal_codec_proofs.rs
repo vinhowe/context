@@ -140,6 +140,8 @@ fn exhaustive_sync_wire_and_semantic_tree_json_roundtrip() {
             ConnectorEndpoint::Free { pos: Vec2::ZERO },
             ConnectorEndpoint::bound_auto(first.id.clone()),
         )),
+        text_sizing: Some(canvas_schema::TextSizing::AutoHeight),
+        media_crop: Some(Rect::new(0.1, 0.1, 0.8, 0.8)),
     };
     let eph = EphemeralScene {
         gesture_id: 42,

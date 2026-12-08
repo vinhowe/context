@@ -6,7 +6,7 @@ use crate::state::{
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{
     ConnectorEndpoint, DraftRectKind, EphemeralDraft, EphemeralScene, InkLiveTransform, InkStroke,
-    LiveNodePose, Node, NodeKind,
+    LiveNodePose, Node, NodeKind, TextSizing,
 };
 use canvas_sync::BoardDoc;
 
@@ -17,6 +17,8 @@ pub struct ResolvedPose {
     pub rotation_rad: f64,
     pub ink_transform: Option<InkLiveTransform>,
     pub connector_endpoints: Option<(ConnectorEndpoint, ConnectorEndpoint)>,
+    pub text_sizing: Option<TextSizing>,
+    pub media_crop: Option<Rect>,
 }
 
 /// Resolved smoothed in-flight creation draft ready for GPU packing.
@@ -283,9 +285,11 @@ fn extract_erase(erase: &ActiveErase, gesture_id: u64) -> EphemeralScene {
 }
 
 fn build_pose(cur: &Node, ink_transform: Option<InkLiveTransform>) -> LiveNodePose {
-    let connector_endpoints = match &cur.kind {
-        NodeKind::Connector { start, end, .. } => Some((start.clone(), end.clone())),
-        _ => None,
+    let (connector_endpoints, text_sizing, media_crop) = match &cur.kind {
+        NodeKind::Connector { start, end, .. } => (Some((start.clone(), end.clone())), None, None),
+        NodeKind::Card { style, .. } => (None, Some(style.sizing), None),
+        NodeKind::Media { crop, .. } => (None, None, *crop),
+        _ => (None, None, None),
     };
     LiveNodePose {
         node_id: cur.id.clone(),
@@ -293,5 +297,7 @@ fn build_pose(cur: &Node, ink_transform: Option<InkLiveTransform>) -> LiveNodePo
         rotation_rad: cur.rotation_rad,
         ink_transform,
         connector_endpoints,
+        text_sizing,
+        media_crop,
     }
 }

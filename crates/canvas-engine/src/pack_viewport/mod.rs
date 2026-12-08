@@ -242,7 +242,8 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 if self.env.editing_id != Some(&node.id)
                     && let Some((layout, eff)) = &vn.card_layout
                 {
-                    self.pack_card_node((*eff, rot), layout, *fill, *style);
+                    let effective_style = self.env.scene.card_style(node, *style);
+                    self.pack_card_node((*eff, rot), layout, *fill, effective_style);
                 }
             }
             NodeKind::Ink(stroke) => pack_ink_node(
@@ -271,10 +272,11 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                 crop,
                 frame,
             } => {
+                let effective_crop = self.env.scene.media_crop(node, *crop);
                 pack_media_node(
                     node,
                     (raw_bounds, rot),
-                    (source, *is_locked, *crop, *frame),
+                    (source, *is_locked, effective_crop, *frame),
                     self.env,
                     (self.slug, self.slug_cache, self.bufs),
                 );
