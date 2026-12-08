@@ -203,9 +203,8 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
         .nodes
         .values()
         .map(|n| n.z_order.as_str())
-        .min()
-        .unwrap_or("a");
-    let z_order = format!("0{min_z}");
+        .min();
+    let z_order = crate::z_order::z_before(min_z);
     let parent_section =
         section_at_point(&engine.sync.view_doc, rect_center(bounds), &BTreeSet::new());
     let fill = Oklch::new(0.62, 0.0, 0.0, 0.14);

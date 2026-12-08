@@ -161,11 +161,7 @@ pub(crate) struct ClonedSubtree {
 fn alloc_z_order_after(engine: &mut CanvasEngine, max_z: Option<&str>) -> String {
     let seq = engine.next_id_seq;
     engine.next_id_seq = engine.next_id_seq.saturating_add(1);
-    let cand = format!("a{seq:06}");
-    match max_z {
-        Some(m) if m >= cand.as_str() => format!("{m}z{seq:06}"),
-        _ => cand,
-    }
+    crate::z_order::z_after(max_z, seq)
 }
 
 pub(crate) fn clone_node_subtree<'a>(
@@ -187,7 +183,7 @@ pub(crate) fn clone_node_subtree<'a>(
 
     let mut nodes = Vec::with_capacity(id_remap.len());
     let mut text_copies = Vec::new();
-    let max_z = engine
+    let mut cur_max_z = engine
         .sync
         .view_doc
         .nodes
@@ -201,7 +197,9 @@ pub(crate) fn clone_node_subtree<'a>(
         };
         let mut copy = orig.clone();
         copy.id = new_id.clone();
-        copy.z_order = alloc_z_order_after(engine, max_z.as_deref());
+        let next_z = alloc_z_order_after(engine, cur_max_z.as_deref());
+        cur_max_z = Some(next_z.clone());
+        copy.z_order = next_z;
         copy.parent = match &opts.parent {
             CloneParent::PreserveExternal => orig
                 .parent

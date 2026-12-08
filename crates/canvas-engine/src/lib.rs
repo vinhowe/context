@@ -52,6 +52,7 @@ mod spatial;
 mod state;
 mod widget;
 mod widget_header;
+pub mod z_order;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
 #[cfg(test)]
@@ -1163,7 +1164,6 @@ impl CanvasEngine {
     pub(crate) fn alloc_foreground_z_order(&mut self) -> String {
         let seq = self.next_id_seq;
         self.next_id_seq = self.next_id_seq.saturating_add(1);
-        let cand = format!("a{seq:06}");
         let max_z = self
             .sync
             .view_doc
@@ -1171,10 +1171,7 @@ impl CanvasEngine {
             .values()
             .map(|n| n.z_order.as_str())
             .max();
-        match max_z {
-            Some(m) if m >= cand.as_str() => format!("{m}z{seq:06}"),
-            _ => cand,
-        }
+        z_order::z_after(max_z, seq)
     }
 
     fn cancel_active_tool(&mut self) {

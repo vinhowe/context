@@ -4434,7 +4434,7 @@ fn drawing_ink_after_bring_forward_emits_ink_after_image_in_draw_ops() {
         ActionEffect::Handled
     );
     let brought_z = engine.doc().nodes.get(&img_id).unwrap().z_order.clone();
-    assert!(brought_z.starts_with("z1z"));
+    assert!(brought_z.as_str() > "z1", "expected {brought_z} > z1");
 
     engine.selection.clear();
     engine.set_tool_mode(ToolMode::Ink);
