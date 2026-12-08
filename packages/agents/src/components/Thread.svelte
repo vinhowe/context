@@ -5,6 +5,8 @@
 
   import { nav } from "../keys/nav.svelte";
   import { entryAtMiddle, isVisible, reveal } from "../keys/reveal";
+  import { providerSupportsRollback } from "../lib/checkpointRewind";
+  import { CheckpointRewindController } from "../lib/checkpointRewind.svelte";
   import { expandable, itemText } from "../lib/transcript";
   import {
     activeRunId,
@@ -13,6 +15,7 @@
     interrupt,
     pendingRequests,
     promoteQueuedToSteer,
+    providers,
     queuedMessages,
     sendMessage,
     shellView,
@@ -62,6 +65,28 @@
   const active = $derived(nav.isActive("transcript"));
   /** Collapsible items the reader has opened, by item id. */
   const expanded = new SvelteSet<string>();
+  const rewindCtrl = new CheckpointRewindController();
+  const worktreePath = $derived(shellThread?.worktreePath ?? projection?.thread.worktreePath ?? null);
+  const supportsConversationRollback = $derived(
+    providerSupportsRollback(
+      providers(environmentId),
+      shellThread?.providerInstanceId ?? projection?.thread.providerInstanceId,
+    ),
+  );
+  const rewindEnv = $derived({
+    environmentId,
+    threadId,
+    projection,
+    worktreePath,
+    runId,
+    supportsConversationRollback,
+  });
+  const rewindContext = $derived(rewindCtrl.context(rewindEnv));
+
+  watch(
+    () => [environmentId, threadId, runId] as const,
+    () => rewindCtrl.reset(),
+  );
 
   let scroller: HTMLElement | undefined = $state();
   let pinned = true;
@@ -127,6 +152,11 @@
         },
         collapseAll: () => expanded.clear(),
         yank,
+        rewind: (id) =>
+          rewindCtrl.triggerFromKeyboard(
+            items.find((entry) => entry.sourceItemId === id),
+            rewindEnv,
+          ),
         halfPageDown: (_id, count) => scrollBy(((scroller?.clientHeight ?? 0) / 2) * count),
         halfPageUp: (_id, count) => scrollBy((-(scroller?.clientHeight ?? 0) / 2) * count),
         lineDown: (_id, count) => scrollBy(40 * count),
@@ -295,11 +325,13 @@
       >
         <Item
           item={entry.item}
+          visibility={entry.visibility}
           {environmentId}
           {threadId}
           {workspaceRoot}
           expanded={expanded.has(entry.sourceItemId)}
           onToggle={(open: boolean) => toggle(entry.sourceItemId, open)}
+          rewind={entry.item.type === "checkpoint" ? rewindContext : undefined}
         />
       </div>
     {/each}

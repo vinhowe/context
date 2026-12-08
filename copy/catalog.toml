@@ -4854,3 +4854,83 @@ template = "Align bottom"
 [entries."card_style.valign_group"]
 status = "draft"
 template = "Vertical alignment"
+
+[entries."agents.keys.rewind"]
+status = "draft"
+template = "Rewind to checkpoint"
+
+[entries."agents.checkpoint.title"]
+status = "draft"
+template = "Checkpoint"
+
+[entries."agents.checkpoint.file_one"]
+status = "draft"
+template = "1 file"
+
+[entries."agents.checkpoint.files"]
+status = "draft"
+template = "{count} files"
+
+[entries."agents.checkpoint.rewind"]
+status = "draft"
+template = "Rewind"
+
+[entries."agents.checkpoint.rewinding"]
+status = "draft"
+template = "Rewinding…"
+
+[entries."agents.checkpoint.stale"]
+status = "draft"
+template = "Stale"
+
+[entries."agents.checkpoint.snapshot_error"]
+status = "draft"
+template = "Snapshot error"
+
+[entries."agents.checkpoint.confirm_with_files"]
+status = "draft"
+template = "Rewind thread to this checkpoint? Revert files too also undoes your own uncommitted edits in this worktree."
+
+[entries."agents.checkpoint.confirm_chat_only"]
+status = "draft"
+template = "Rewind conversation to this checkpoint? Files on disk stay as they are."
+
+[entries."agents.checkpoint.revert_chat_only"]
+status = "draft"
+template = "Revert and keep changes"
+
+[entries."agents.checkpoint.revert_files"]
+status = "draft"
+template = "Revert files too"
+
+[entries."agents.checkpoint.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.checkpoint.rewound"]
+status = "draft"
+template = "Rewound conversation to checkpoint"
+
+[entries."agents.checkpoint.rewound_files"]
+status = "draft"
+template = "Rewound conversation and files to checkpoint"
+
+[entries."agents.checkpoint.rewind_failed"]
+status = "draft"
+template = "Rewind failed: {error}"
+
+[entries."agents.checkpoint.blocked_running"]
+status = "draft"
+template = "Stop the current turn before rewinding"
+
+[entries."agents.checkpoint.blocked_unsupported"]
+status = "draft"
+template = "This provider does not support rewinding history"
+
+[entries."agents.checkpoint.blocked_stale"]
+status = "draft"
+template = "Checkpoint is stale and cannot be rewound"
+
+[entries."agents.checkpoint.blocked_inherited"]
+status = "draft"
+template = "Checkpoints from a parent thread cannot be rewound here"

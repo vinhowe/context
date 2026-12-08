@@ -33,7 +33,7 @@ export type GlobalAction =
 interface RegionActions {
   readonly sidebar: "open" | "preview" | "rename" | "archive" | "unarchive";
   readonly transcript:
-    "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
+    "toggle" | "expandAll" | "collapseAll" | "yank" | "rewind" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
   readonly requests: "activate";
   readonly form:
     | "choose"
@@ -130,6 +130,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("zR", "expandAll", ["transcript"]),
   ...bind("zM", "collapseAll", ["transcript"]),
   ...bind("yy", "yank", ["transcript"]),
+  ...bind("u", "rewind", ["transcript"]),
   ...bind("<C-d>", "halfPageDown", ["transcript"], { repeat: true }),
   ...bind("<C-u>", "halfPageUp", ["transcript"], { repeat: true }),
   ...bind("<C-e>", "lineDown", ["transcript"], { repeat: true }),

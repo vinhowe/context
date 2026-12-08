@@ -1,25 +1,31 @@
 <script lang="ts">
   import { Badge, Icon, Tooltip, cn } from "@context/ui";
+  import type { CheckpointRewindContext } from "../lib/checkpointRewind";
   import { copy, plain, variant } from "../lib/copy";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
+  import CheckpointItem from "./CheckpointItem.svelte";
   import Markdown from "./Markdown.svelte";
   import MessageAttachments from "./MessageAttachments.svelte";
   import Text from "./Text.svelte";
 
   const {
     item,
+    visibility = "local",
     environmentId,
     threadId,
     workspaceRoot = null,
     expanded,
     onToggle,
+    rewind,
   }: {
     item: TranscriptItem["item"];
+    visibility?: TranscriptItem["visibility"] | undefined;
     environmentId: EnvironmentId;
     threadId: ThreadId;
     workspaceRoot?: string | null | undefined;
     expanded: boolean;
     onToggle: (open: boolean) => void;
+    rewind?: CheckpointRewindContext | undefined;
   } = $props();
 
   /** Once opened, the full item: the snapshot leaves long command output out. */
@@ -186,6 +192,8 @@
     {#each item.questions as question, index (index)}<span>{question.question}</span>{/each}
     <Badge variant="outline">{item.status}</Badge>
   </div>
+{:else if item.type === "checkpoint"}
+  <CheckpointItem {item} {visibility} {expanded} {onToggle} {rewind} />
 {:else if item.type === "error"}
   <div
     class="flex items-start gap-2 rounded-panel border border-destructive/40 bg-destructive/5 px-3 py-2 text-destructive"
