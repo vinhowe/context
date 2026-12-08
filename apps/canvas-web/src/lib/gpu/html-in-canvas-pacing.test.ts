@@ -119,7 +119,7 @@ void describe("HtmlInCanvasPool upload pacing", () => {
     const paintsAfterBoot = getPaintRequests();
 
     // Post-zoom full dirty paint: uploads 1 booted background widget + the active widget, scheduling next paint.
-    dispatchPaint();
+    dispatchPaint([el1, el2, el3, elActive]);
     assert.deepEqual(drawnSources, [el1, elActive]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 1);
 
@@ -128,13 +128,25 @@ void describe("HtmlInCanvasPool upload pacing", () => {
     assert.deepEqual(drawnSources, [el1, elActive]);
 
     // Subsequent paints drain w2 then w3 sequentially without re-uploading w1 or wa.
-    dispatchPaint();
+    dispatchPaint([]);
     assert.deepEqual(drawnSources, [el1, elActive, el2]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 2);
 
-    dispatchPaint();
+    dispatchPaint([]);
     assert.deepEqual(drawnSources, [el1, elActive, el2, el3]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 2);
+
+    // Unsolicited empty/unspecified paint events at rest must never re-upload or wake the loop.
+    let dirtyAfterIdle = 0;
+    pool.setOnDirty(() => {
+      dirtyAfterIdle += 1;
+    });
+    const drawsAtRest = drawnSources.length;
+    dispatchPaint([]);
+    dispatchPaint();
+    dispatchPaint([]);
+    assert.equal(drawnSources.length, drawsAtRest);
+    assert.equal(dirtyAfterIdle, 0);
 
     pool.dispose();
   });
