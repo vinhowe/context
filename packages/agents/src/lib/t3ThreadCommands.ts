@@ -7,6 +7,7 @@ import type {
   ModelSelection,
   ProviderInstanceId,
   ProviderInteractionMode,
+  RunId,
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
@@ -37,4 +38,14 @@ export function setThreadInteractionMode(
   interactionMode: ProviderInteractionMode,
 ) {
   return dispatch(id, { type: "thread.interaction-mode.set", commandId: newCommandId(), threadId, interactionMode });
+}
+
+/** Update the text of a queued run in place (omitting `attachments` preserves any existing attachments). */
+export function editQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: RunId, text: string) {
+  return dispatch(id, { type: "queued-run.edit", commandId: newCommandId(), threadId, runId, text });
+}
+
+/** Move a queued run ahead of `beforeRunId`, or to the end of the queue when `beforeRunId` is `null`. */
+export function reorderQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: RunId, beforeRunId: RunId | null) {
+  return dispatch(id, { type: "queued-run.reorder", commandId: newCommandId(), threadId, runId, beforeRunId });
 }

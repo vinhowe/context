@@ -1455,6 +1455,34 @@ template = "Cancel"
 status = "draft"
 template = "Could not cancel queued message: {error}"
 
+[entries."agents.thread.edit_queued_failed"]
+status = "draft"
+template = "Could not update queued message: {error}"
+
+[entries."agents.thread.edit_queued_label"]
+status = "draft"
+template = "Edit queued message"
+
+[entries."agents.thread.edit_queued_placeholder"]
+status = "draft"
+template = "Edit queued message"
+
+[entries."agents.thread.move_queued_down"]
+status = "draft"
+template = "Move later in queue"
+
+[entries."agents.thread.move_queued_up"]
+status = "draft"
+template = "Move earlier in queue"
+
+[entries."agents.thread.reorder_queued_failed"]
+status = "draft"
+template = "Could not reorder queued message: {error}"
+
+[entries."agents.thread.save_queued"]
+status = "draft"
+template = "Save"
+
 [entries."agents.thread.unarchive"]
 status = "approved"
 template = "Unarchive"

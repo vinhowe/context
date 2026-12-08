@@ -43,6 +43,7 @@
     openThreadTraitsPicker,
     type ThreadControlTarget,
   } from "../lib/threadControls";
+  import { editQueuedRun, reorderQueuedRun } from "../lib/t3ThreadCommands";
 
   import { cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";
@@ -310,6 +311,26 @@
       nav.message = copy("agents.thread.cancel_queued_failed", { error: message });
     });
   }
+
+  async function editQueued(queuedRunId: RunId, text: string): Promise<boolean> {
+    try {
+      await editQueuedRun(environmentId, threadId, queuedRunId, text);
+      return true;
+    } catch (cause: unknown) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      nav.message = copy("agents.thread.edit_queued_failed", { error: message });
+      return false;
+    }
+  }
+
+  async function reorderQueued(queuedRunId: RunId, beforeRunId: RunId | null): Promise<void> {
+    try {
+      await reorderQueuedRun(environmentId, threadId, queuedRunId, beforeRunId);
+    } catch (cause: unknown) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      nav.message = copy("agents.thread.reorder_queued_failed", { error: message });
+    }
+  }
 </script>
 
 <ThreadTopbar
@@ -376,7 +397,14 @@
 </div>
 
 <Requests {environmentId} {threadId} {requests} {cardRequests} />
-<QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
+<QueuedMessages
+  {queued}
+  {runId}
+  onSteer={steerQueued}
+  onEdit={editQueued}
+  onReorder={reorderQueued}
+  onCancel={cancelQueued}
+/>
 {#if controlTarget}
   <ThreadControlBar target={controlTarget} disabled={archived} />
 {/if}

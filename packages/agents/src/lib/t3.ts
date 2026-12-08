@@ -171,6 +171,7 @@ export function pendingRequests(state: EnvironmentThreadState) {
 export interface QueuedMessage {
   readonly runId: RunId;
   readonly text: string;
+  readonly editable?: boolean;
 }
 
 export function activeRunId(state: EnvironmentThreadState): RunId | null {
@@ -184,6 +185,7 @@ export function queuedMessages(state: EnvironmentThreadState): readonly QueuedMe
   return deriveThreadQueueWorkflowState(projection).queuedRuns.map((entry) => ({
     runId: entry.run.id,
     text: entry.text,
+    editable: entry.context?.guest === undefined,
   }));
 }
 
