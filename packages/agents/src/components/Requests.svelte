@@ -9,72 +9,72 @@
 </script>
 
 <script lang="ts">
-  import { nav, type EditorControls } from "../keys/nav.svelte";
-  import { copy, plain, type Text as Shown } from "../lib/copy";
-  import Text from "./Text.svelte";
-  import {
-    answerApproval,
-    answerQuestions,
-    buildPendingUserInputAnswers,
-    type EnvironmentId,
-    type PendingUserInputDraftAnswer,
-    type pendingRequests,
-    type ThreadId,
-  } from "../lib/t3";
+  import { Button, Icon, cn } from "@context/ui";
+  import { SvelteMap } from "svelte/reactivity";
 
-  import { Button, Icon, Tooltip, cn } from "@context/ui";
-  import Editor from "./Editor.svelte";
+  import { nav } from "../keys/nav.svelte";
+  import { copy, plain, type Text as Shown } from "../lib/copy";
+  import { EMPTY_CARD_REQUESTS, type PendingCardRequests, type RequestNavEntry } from "../lib/requestCards";
+  import { answerApproval, type EnvironmentId, type pendingRequests, type ThreadId } from "../lib/t3";
+  import FeedbackRequestCard from "./FeedbackRequestCard.svelte";
+  import HandoffRequestCard from "./HandoffRequestCard.svelte";
+  import LinkRequestCard from "./LinkRequestCard.svelte";
+  import SecretRequestCard from "./SecretRequestCard.svelte";
+  import Text from "./Text.svelte";
+  import UserInputRequestCard from "./UserInputRequestCard.svelte";
 
   const {
     environmentId,
     threadId,
     requests,
+    cardRequests = EMPTY_CARD_REQUESTS,
   }: {
     environmentId: EnvironmentId;
     threadId: ThreadId;
     requests: ReturnType<typeof pendingRequests>;
+    cardRequests?: PendingCardRequests | undefined;
   } = $props();
 
   type Approval = (typeof requests.approvals)[number];
   type Decision = NonNullable<Approval["options"]>[number]["decision"];
-
-  /** Draft answers per question id, kept while the card is up. */
-  const drafts = $state<Record<string, PendingUserInputDraftAnswer>>({});
-  /** The custom-answer editors, by entry id. */
-  const editors: Record<string, EditorControls | undefined> = {};
 
   const DEFAULT_OPTIONS: readonly { readonly decision: Decision; readonly label: Shown }[] = [
     { decision: "accept", label: copy("agents.requests.approve") },
     { decision: "decline", label: copy("agents.requests.decline") },
   ];
 
+  const cardEntries = new SvelteMap<string, readonly RequestNavEntry[]>();
+
+  function registerCard(key: string, items: readonly RequestNavEntry[]): () => void {
+    cardEntries.set(key, items);
+    return () => {
+      if (cardEntries.get(key) === items) cardEntries.delete(key);
+    };
+  }
+
   /** Every control in screen order: what the cursor walks and Enter activates. */
-  const entries = $derived([
+  const entries = $derived<readonly RequestNavEntry[]>([
     ...requests.approvals.flatMap((approval) =>
       (approval.options ?? DEFAULT_OPTIONS).map((option) => ({
         id: `${approval.requestId}|${option.decision}`,
         activate: () => answer(approval.requestId, option.decision),
       })),
     ),
-    ...requests.userInputs.flatMap((input) => [
-      ...input.questions.flatMap((question) => [
-        ...question.options.map((option) => ({
-          id: `${input.requestId}|${question.id}|${option.value ?? option.label}`,
-          activate: () => choose(question.id, option.value ?? option.label, question.multiSelect),
-        })),
-        ...(question.allowCustomAnswer === false
-          ? []
-          : [
-              {
-                id: customId(input.requestId, question.id),
-                activate: () => editors[customId(input.requestId, question.id)]?.enter(),
-              },
-            ]),
-      ]),
-      { id: sendId(input.requestId), activate: () => send(input) },
-    ]),
+    ...requests.userInputs.flatMap((input) => cardEntries.get(`userInput:${input.requestId}`) ?? []),
+    ...cardRequests.secrets.flatMap((item) => cardEntries.get(`secret:${item.id}`) ?? []),
+    ...cardRequests.links.flatMap((item) => cardEntries.get(`link:${item.id}`) ?? []),
+    ...cardRequests.handoffs.flatMap((item) => cardEntries.get(`handoff:${item.id}`) ?? []),
+    ...cardRequests.feedbacks.flatMap((item) => cardEntries.get(`feedback:${item.id}`) ?? []),
   ]);
-  const present = $derived(entries.length > 0);
+
+  const hasCards = $derived(
+    requests.approvals.length > 0 ||
+      requests.userInputs.length > 0 ||
+      cardRequests.secrets.length > 0 ||
+      cardRequests.links.length > 0 ||
+      cardRequests.handoffs.length > 0 ||
+      cardRequests.feedbacks.length > 0,
+  );
   const cursor = $derived(nav.cursor("requests"));
   const active = $derived(nav.isActive("requests"));
 
@@ -82,18 +82,9 @@
     "flex h-7 items-center gap-1.5 border-b border-warning/30 px-3 text-3xs font-medium tracking-wider text-warning uppercase";
   const detail = "max-h-48 overflow-auto border bg-muted/40 p-2 font-mono text-2xs/relaxed whitespace-pre-wrap";
 
-  /** The cursor's outline, strong while the keyboard is in the requests. */
   function cursorRing(id: string) {
     if (id !== cursor) return "";
     return cn("outline-2 outline-offset-2", active ? "outline-ring" : "outline-border");
-  }
-
-  function customId(requestId: string, questionId: string) {
-    return `${requestId}|${questionId}|custom`;
-  }
-
-  function sendId(requestId: string) {
-    return `${requestId}|send`;
   }
 
   function fail(cause: unknown) {
@@ -111,32 +102,8 @@
     });
   }
 
-  function choose(questionId: string, value: string, multi: boolean) {
-    const current = drafts[questionId]?.selectedOptionValues ?? [];
-    const selected = multi
-      ? current.includes(value)
-        ? current.filter((entry) => entry !== value)
-        : [...current, value]
-      : [value];
-    drafts[questionId] = { ...drafts[questionId], selectedOptionValues: selected };
-  }
-
-  function send(input: (typeof requests.userInputs)[number]) {
-    const answers = buildPendingUserInputAnswers(input.questions, drafts);
-    if (answers === null) {
-      nav.message = copy("agents.requests.answer_all");
-      return;
-    }
-    if (answering.has(input.requestId)) return;
-    answering.add(input.requestId);
-    answerQuestions(environmentId, threadId, input.requestId, answers).catch((cause: unknown) => {
-      answering.delete(input.requestId);
-      fail(cause);
-    });
-  }
-
   $effect(() => {
-    if (!present) return;
+    if (!hasCards) return;
     return nav.register("requests", {
       transient: true,
       ids: () => entries.map((entry) => entry.id),
@@ -147,7 +114,7 @@
   });
 </script>
 
-{#if present}
+{#if hasCards}
   <div
     class="mx-auto flex w-full max-w-3xl flex-col gap-2 px-6 pb-2"
     role="region"
@@ -187,77 +154,32 @@
     {/each}
 
     {#each requests.userInputs as input (input.requestId)}
-      {@const ready = buildPendingUserInputAnswers(input.questions, drafts) !== null}
-      <section class="overflow-hidden rounded-panel border border-warning/50 bg-warning/5">
-        <div class={label}>
-          <Icon name="message-question" class="size-3.5" /><Text text={copy("agents.requests.question")} />
-        </div>
-        <div class="flex flex-col gap-3 px-3 py-2">
-          {#each input.questions as question (question.id)}
-            <div class="flex flex-col gap-1.5">
-              <div class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
-                {question.header}
-              </div>
-              <p class="text-xs">{question.question}</p>
-              <div class="flex flex-wrap gap-1.5">
-                {#each question.options as option (option.label)}
-                  {@const value = option.value ?? option.label}
-                  {@const id = `${input.requestId}|${question.id}|${value}`}
-                  {@const chosen = drafts[question.id]?.selectedOptionValues?.includes(value)}
-                  <Tooltip label={option.description} disabled={!option.description} side="top">
-                    <Button
-                      size="sm"
-                      variant={chosen ? "secondary" : "outline"}
-                      class={cn(chosen && "border-foreground/40", cursorRing(id))}
-                      data-cursor={id === cursor || undefined}
-                      tabindex={-1}
-                      onpointerdown={() => nav.point("requests", id)}
-                      onclick={() => choose(question.id, value, question.multiSelect)}
-                    >
-                      {#if chosen}<Icon name="check" />{/if}{option.label}
-                    </Button>
-                  </Tooltip>
-                {/each}
-              </div>
-              {#if question.allowCustomAnswer !== false}
-                {@const id = customId(input.requestId, question.id)}
-                <div
-                  class={cursorRing(id)}
-                  data-cursor={id === cursor || undefined}
-                  role="group"
-                  onpointerdown={() => nav.point("requests", id)}
-                >
-                  <Editor
-                    onready={(controls: EditorControls) => (editors[id] = controls)}
-                    singleLine
-                    initial={drafts[question.id]?.customAnswer ?? ""}
-                    placeholder={copy("agents.requests.write_answer")}
-                    onChange={(text: string) => (drafts[question.id] = { ...drafts[question.id], customAnswer: text })}
-                    onSubmit={() => {
-                      nav.leaveEditor();
-                      nav.point("requests", sendId(input.requestId));
-                      return false;
-                    }}
-                  />
-                </div>
-              {/if}
-            </div>
-          {/each}
-          <div>
-            <Button
-              size="sm"
-              class={cursorRing(sendId(input.requestId))}
-              data-cursor={sendId(input.requestId) === cursor || undefined}
-              tabindex={-1}
-              disabled={!ready || answering.has(input.requestId)}
-              onpointerdown={() => nav.point("requests", sendId(input.requestId))}
-              onclick={() => send(input)}
-            >
-              <Icon name="send" /><Text text={copy("agents.requests.send")} />
-            </Button>
-          </div>
-        </div>
-      </section>
+      <UserInputRequestCard
+        {environmentId}
+        {threadId}
+        {input}
+        {cursor}
+        {active}
+        {answering}
+        onRegister={registerCard}
+        onFail={fail}
+      />
+    {/each}
+
+    {#each cardRequests.secrets as item (item.id)}
+      <SecretRequestCard {environmentId} {item} {cursor} {active} onRegister={registerCard} />
+    {/each}
+
+    {#each cardRequests.links as item (item.id)}
+      <LinkRequestCard {environmentId} {item} {cursor} {active} onRegister={registerCard} />
+    {/each}
+
+    {#each cardRequests.handoffs as item (item.id)}
+      <HandoffRequestCard {environmentId} {item} {cursor} {active} onRegister={registerCard} />
+    {/each}
+
+    {#each cardRequests.feedbacks as item (item.id)}
+      <FeedbackRequestCard {environmentId} {item} {cursor} {active} onRegister={registerCard} />
     {/each}
   </div>
 {/if}

@@ -7,6 +7,8 @@
   import { entryAtMiddle, isVisible, reveal } from "../keys/reveal";
   import { providerSupportsRollback } from "../lib/checkpointRewind";
   import { CheckpointRewindController } from "../lib/checkpointRewind.svelte";
+  import { ProposedPlanController } from "../lib/proposedPlan.svelte";
+  import { derivePendingCardRequests } from "../lib/requestCards";
   import { loadEarlierHistory } from "../lib/t3ThreadActions";
   import {
     captureScrollAnchor,
@@ -69,13 +71,16 @@
   const runId = $derived(activeRunId(detail));
   const queued = $derived(queuedMessages(detail));
   const requests = $derived(pendingRequests(detail));
+  const cardRequests = $derived(derivePendingCardRequests(items));
   const error = $derived(Option.getOrUndefined(detail.error));
   const cursor = $derived(nav.cursor("transcript"));
   const active = $derived(nav.isActive("transcript"));
   /** Collapsible items the reader has opened, by item id. */
   const expanded = new SvelteSet<string>();
   const rewindCtrl = new CheckpointRewindController();
+  const planCtrl = new ProposedPlanController();
   const worktreePath = $derived(shellThread?.worktreePath ?? projection?.thread.worktreePath ?? null);
+  const interactionMode = $derived(shellThread?.interactionMode ?? projection?.thread.interactionMode ?? "default");
   const supportsConversationRollback = $derived(
     providerSupportsRollback(
       providers(environmentId),
@@ -91,10 +96,14 @@
     supportsConversationRollback,
   });
   const rewindContext = $derived(rewindCtrl.context(rewindEnv));
+  const planActionContext = $derived(planCtrl.context({ environmentId, threadId, projection, runId, interactionMode }));
 
   watch(
     () => [environmentId, threadId, runId] as const,
-    () => rewindCtrl.reset(),
+    () => {
+      rewindCtrl.reset();
+      planCtrl.reset();
+    },
   );
 
   let scroller: HTMLElement | undefined = $state();
@@ -404,13 +413,14 @@
           expanded={expanded.has(entry.sourceItemId)}
           onToggle={(open: boolean) => toggle(entry.sourceItemId, open)}
           rewind={entry.item.type === "checkpoint" ? rewindContext : undefined}
+          planAction={entry.item.type === "proposed_plan" ? planActionContext : undefined}
         />
       </div>
     {/each}
   </div>
 </div>
 
-<Requests {environmentId} {threadId} {requests} />
+<Requests {environmentId} {threadId} {requests} {cardRequests} />
 <QueuedMessages {queued} {runId} onSteer={steerQueued} onCancel={cancelQueued} />
 <Composer
   {environmentId}

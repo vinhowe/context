@@ -375,21 +375,6 @@ export function answerApproval(
   });
 }
 
-export function answerQuestions(
-  id: EnvironmentId,
-  threadId: ThreadId,
-  requestId: RuntimeRequestId,
-  answers: Record<string, unknown>,
-) {
-  return dispatch(id, {
-    type: "runtime-request.respond",
-    commandId: newCommandId(),
-    threadId,
-    requestId,
-    answers,
-  });
-}
-
 export async function archiveThread(id: EnvironmentId, threadId: ThreadId) {
   await dispatch(id, { type: "thread.archive", commandId: newCommandId(), threadId });
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));

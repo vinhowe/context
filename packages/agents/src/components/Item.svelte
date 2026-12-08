@@ -3,10 +3,13 @@
   import type { CheckpointRewindContext } from "../lib/checkpointRewind";
   import { copy, plain, variant } from "../lib/copy";
   import { resolveMessageText } from "../lib/itemDetail";
+  import type { ProposedPlanActionContext } from "../lib/proposedPlan";
+  import { resolvedQuestionAttachments } from "../lib/requestCards";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import CheckpointItem from "./CheckpointItem.svelte";
   import Markdown from "./Markdown.svelte";
   import MessageAttachments from "./MessageAttachments.svelte";
+  import ProposedPlanItem from "./ProposedPlanItem.svelte";
   import Text from "./Text.svelte";
 
   const {
@@ -18,6 +21,7 @@
     expanded,
     onToggle,
     rewind,
+    planAction,
   }: {
     item: TranscriptItem["item"];
     visibility?: TranscriptItem["visibility"] | undefined;
@@ -27,6 +31,7 @@
     expanded: boolean;
     onToggle: (open: boolean) => void;
     rewind?: CheckpointRewindContext | undefined;
+    planAction?: ProposedPlanActionContext | undefined;
   } = $props();
 
   /** Fetch omitted bodies immediately for visible messages, and on expand for collapsible blocks. */
@@ -160,14 +165,7 @@
     {/if}
   </details>
 {:else if item.type === "proposed_plan"}
-  <div class="overflow-hidden rounded-panel border bg-card">
-    <div
-      class="flex h-7 items-center gap-2 border-b px-2 text-3xs font-medium tracking-wider text-muted-foreground uppercase"
-    >
-      <Icon name="list-checks" class="size-3.5" /><Text text={copy("agents.item.plan")} />
-    </div>
-    <Markdown source={item.markdown} {environmentId} {threadId} {workspaceRoot} class="px-3 py-2" />
-  </div>
+  <ProposedPlanItem {item} {visibility} {environmentId} {threadId} {workspaceRoot} {planAction} />
 {:else if item.type === "todo_list"}
   <ul class="flex flex-col gap-1 rounded-panel border bg-card px-3 py-2 text-xs">
     {#each item.steps as step (step.id)}
@@ -197,10 +195,41 @@
     <Badge variant="outline">{item.status}</Badge>
   </div>
 {:else if item.type === "user_input_request"}
+  {@const answerAttachments = resolvedQuestionAttachments(item.questionAnswer)}
+  <div class="flex flex-col gap-1.5">
+    <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+      <Text text={copy("agents.item.asked")} />
+      {#each item.questions as question, index (index)}<span>{question.question}</span>{/each}
+      <Badge variant="outline">{item.status}</Badge>
+    </div>
+    {#if answerAttachments.length > 0}
+      <MessageAttachments attachments={answerAttachments} {environmentId} />
+    {/if}
+  </div>
+{:else if item.type === "secret_request"}
   <div class={cn(note, "flex flex-wrap items-center gap-2")}>
-    <Text text={copy("agents.item.asked")} />
-    {#each item.questions as question, index (index)}<span>{question.question}</span>{/each}
-    <Badge variant="outline">{item.status}</Badge>
+    <Icon name="lock" class="size-3.5 shrink-0" />
+    <span>{item.label}</span>
+    <Badge variant="outline">{item.secretStatus}</Badge>
+  </div>
+{:else if item.type === "link_request"}
+  <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+    <Icon name="link" class="size-3.5 shrink-0" />
+    <span>{item.linkedLabel ?? item.url ?? item.reason}</span>
+    <Badge variant="outline">{item.linkStatus}</Badge>
+  </div>
+{:else if item.type === "handoff_request"}
+  <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+    <Icon name="monitor" class="size-3.5 shrink-0" />
+    <Text text={copy("agents.requests.handoff")} />
+    {#if item.acceptedLabel ?? item.label}<span>{item.acceptedLabel ?? item.label}</span>{/if}
+    <Badge variant="outline">{item.handoffStatus}</Badge>
+  </div>
+{:else if item.type === "feedback_request"}
+  <div class={cn(note, "flex flex-wrap items-center gap-2")}>
+    <Icon name="message-square" class="size-3.5 shrink-0" />
+    <span>{item.preview.subject}</span>
+    <Badge variant="outline">{item.feedbackStatus}</Badge>
   </div>
 {:else if item.type === "checkpoint"}
   <CheckpointItem {item} {visibility} {expanded} {onToggle} {rewind} />

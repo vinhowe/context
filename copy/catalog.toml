@@ -4950,3 +4950,195 @@ template = "Loading earlier turns…"
 [entries."agents.thread.retry_earlier"]
 status = "draft"
 template = "Retry"
+
+[entries."agents.plan.status_completed"]
+status = "draft"
+template = "Completed"
+
+[entries."agents.plan.status_superseded"]
+status = "draft"
+template = "Superseded"
+
+[entries."agents.plan.status_drafting"]
+status = "draft"
+template = "Drafting…"
+
+[entries."agents.plan.copy"]
+status = "draft"
+template = "Copy"
+
+[entries."agents.plan.copied"]
+status = "draft"
+template = "Copied plan to clipboard"
+
+[entries."agents.plan.copied_short"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.plan.expand"]
+status = "draft"
+template = "Expand"
+
+[entries."agents.plan.collapse"]
+status = "draft"
+template = "Collapse"
+
+[entries."agents.plan.proceed"]
+status = "draft"
+template = "Proceed"
+
+[entries."agents.plan.implement"]
+status = "draft"
+template = "Implement plan"
+
+[entries."agents.plan.implementing"]
+status = "draft"
+template = "Starting…"
+
+[entries."agents.plan.started_implement"]
+status = "draft"
+template = "Started implementing plan"
+
+[entries."agents.plan.started_proceed"]
+status = "draft"
+template = "Proceeding with plan"
+
+[entries."agents.plan.action_failed"]
+status = "draft"
+template = "Could not start plan: {error}"
+
+[entries."agents.requests.attach"]
+status = "draft"
+template = "Attach file"
+
+[entries."agents.requests.secret"]
+status = "draft"
+template = "Secret requested"
+
+[entries."agents.requests.open_link"]
+status = "draft"
+template = "Open {host}"
+
+[entries."agents.requests.show_secret"]
+status = "draft"
+template = "Show value"
+
+[entries."agents.requests.hide_secret"]
+status = "draft"
+template = "Hide value"
+
+[entries."agents.requests.save_secret"]
+status = "draft"
+template = "Save securely"
+
+[entries."agents.requests.link"]
+status = "draft"
+template = "Environment link"
+
+[entries."agents.requests.link_heading"]
+status = "draft"
+template = "Link {target} to this environment"
+
+[entries."agents.requests.existing_links"]
+status = "draft"
+template = "Linked machines"
+
+[entries."agents.requests.link_address_placeholder"]
+status = "draft"
+template = "Server URL (e.g. https://host:port)"
+
+[entries."agents.requests.link_access"]
+status = "draft"
+template = "Access"
+
+[entries."agents.requests.link_code_placeholder"]
+status = "draft"
+template = "Pairing code"
+
+[entries."agents.requests.use_existing_link"]
+status = "draft"
+template = "Use existing link"
+
+[entries."agents.requests.link_action"]
+status = "draft"
+template = "Link"
+
+[entries."agents.requests.access_read_only"]
+status = "draft"
+template = "Read only"
+
+[entries."agents.requests.access_approval"]
+status = "draft"
+template = "Approval required"
+
+[entries."agents.requests.access_edits"]
+status = "draft"
+template = "Auto edits"
+
+[entries."agents.requests.access_auto"]
+status = "draft"
+template = "Auto"
+
+[entries."agents.requests.access_full"]
+status = "draft"
+template = "Full access"
+
+[entries."agents.requests.handoff"]
+status = "draft"
+template = "Move thread"
+
+[entries."agents.requests.handoff_heading"]
+status = "draft"
+template = "Move this thread to another machine?"
+
+[entries."agents.requests.handoff_body"]
+status = "draft"
+template = "Moves the conversation and uncommitted changes. This copy becomes read-only."
+
+[entries."agents.requests.handoff_loading"]
+status = "draft"
+template = "Checking linked machines…"
+
+[entries."agents.requests.handoff_none"]
+status = "draft"
+template = "No linked machines available"
+
+[entries."agents.requests.handoff_project"]
+status = "draft"
+template = "Target project"
+
+[entries."agents.requests.handoff_decline"]
+status = "draft"
+template = "Not now"
+
+[entries."agents.requests.handoff_move"]
+status = "draft"
+template = "Move"
+
+[entries."agents.requests.feedback"]
+status = "draft"
+template = "Feedback report"
+
+[entries."agents.requests.feedback_heading"]
+status = "draft"
+template = "Send this report to the T3 team?"
+
+[entries."agents.requests.feedback_body"]
+status = "draft"
+template = "Nothing leaves your machine unless you press Send."
+
+[entries."agents.requests.feedback_include_conv"]
+status = "draft"
+template = "Include the conversation"
+
+[entries."agents.requests.included"]
+status = "draft"
+template = "Included"
+
+[entries."agents.requests.include"]
+status = "draft"
+template = "Include"
+
+[entries."agents.requests.feedback_decline"]
+status = "draft"
+template = "Don't send"
