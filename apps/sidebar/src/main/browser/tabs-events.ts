@@ -197,7 +197,10 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 
-const tabSurfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
+/** Standard web canvas color (matches Chrome/Safari) so pages without an explicit CSS background remain legible. */
+export const BROWSER_PAGE_BACKGROUND = "#ffffff";
+
+const devtoolsSurfaceColor = (): string => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
 
 export function createTabView(browserSession: Session): { view: WebContentsView; wc: WebContents } {
   const view = new WebContentsView({
@@ -208,7 +211,7 @@ export function createTabView(browserSession: Session): { view: WebContentsView;
       nodeIntegration: false,
     },
   });
-  view.setBackgroundColor(tabSurfaceColor());
+  view.setBackgroundColor(BROWSER_PAGE_BACKGROUND);
   return { view, wc: view.webContents };
 }
 
@@ -221,7 +224,14 @@ export function createDockedDevToolsView(onInputAction: (action: BrowserInputAct
       nodeIntegration: false,
     },
   });
-  view.setBackgroundColor(tabSurfaceColor());
+  const syncTheme = (): void => {
+    if (!view.webContents.isDestroyed()) view.setBackgroundColor(devtoolsSurfaceColor());
+  };
+  syncTheme();
+  nativeTheme.on("updated", syncTheme);
+  view.webContents.once("destroyed", () => {
+    nativeTheme.removeListener("updated", syncTheme);
+  });
   view.webContents.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
     if (!action || !shouldForwardDevToolsAction(action)) return;

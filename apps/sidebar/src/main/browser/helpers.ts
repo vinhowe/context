@@ -89,12 +89,21 @@ export function buildLoadErrorUrl(failedUrl: string, errorCode: number, errorDes
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Could not load page</title><style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{min-height:100vh;display:grid;place-items:center;background:#141414;color:#e5e5e5;font:13px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px}
-    main{max-width:460px;width:100%;border:1px solid #2a2a2a;border-radius:10px;padding:20px;background:#1a1a1a}
+    :root{color-scheme:light dark}
+    html,body{background:#fafafa;color:#171717}
+    body{min-height:100vh;display:grid;place-items:center;font:13px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px}
+    main{max-width:460px;width:100%;border:1px solid #e5e5e5;border-radius:10px;padding:20px;background:#ffffff}
     h1{font-size:15px;font-weight:600;margin-bottom:8px}
-    p{color:#a3a3a3;line-height:1.45;margin-bottom:12px;word-break:break-word}
-    code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;color:#8a8a8a;display:block;margin-bottom:16px}
-    a{display:inline-block;padding:6px 14px;border-radius:6px;background:#e5e5e5;color:#141414;text-decoration:none;font-weight:500;font-size:12px}
+    p{color:#525252;line-height:1.45;margin-bottom:12px;word-break:break-word}
+    code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;color:#737373;display:block;margin-bottom:16px}
+    a{display:inline-block;padding:6px 14px;border-radius:6px;background:#171717;color:#fafafa;text-decoration:none;font-weight:500;font-size:12px}
+    @media(prefers-color-scheme:dark){
+      html,body{background:#141414;color:#e5e5e5}
+      main{border-color:#2a2a2a;background:#1a1a1a}
+      p{color:#a3a3a3}
+      code{color:#8a8a8a}
+      a{background:#e5e5e5;color:#141414}
+    }
   </style></head><body><main>
     <h1>This site can’t be reached</h1>
     <p>${esc(failedUrl)}</p>

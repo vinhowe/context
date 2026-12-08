@@ -1,0 +1,95 @@
+import { EventEmitter } from "node:events";
+import type { Session } from "electron";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+interface FakeWebContents extends EventEmitter {
+  destroyed: boolean;
+  isDestroyed: () => boolean;
+}
+
+class FakeWebContentsView {
+  static instances: FakeWebContentsView[] = [];
+  readonly options: Record<string, unknown>;
+  readonly webContents: FakeWebContents;
+  readonly backgroundHistory: string[] = [];
+
+  constructor(options: Record<string, unknown>) {
+    this.options = options;
+    this.webContents = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      isDestroyed() {
+        return this.destroyed;
+      },
+    });
+    FakeWebContentsView.instances.push(this);
+  }
+
+  setBackgroundColor(color: string): void {
+    this.backgroundHistory.push(color);
+  }
+}
+
+const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+
+vi.mock("electron", () => ({
+  nativeTheme: themeBus,
+  WebContentsView: FakeWebContentsView,
+}));
+
+const { BROWSER_PAGE_BACKGROUND, createDockedDevToolsView, createTabView } = await import("./tabs-events.js");
+
+const FAKE_SESSION = {} as unknown as Session;
+
+describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
+  beforeEach(() => {
+    FakeWebContentsView.instances = [];
+    themeBus.shouldUseDarkColors = true;
+    themeBus.removeAllListeners();
+  });
+
+  afterEach(() => {
+    themeBus.removeAllListeners();
+  });
+
+  it("sets a white #ffffff backing color for web page tabs in both dark and light modes", () => {
+    themeBus.shouldUseDarkColors = true;
+    createTabView(FAKE_SESSION);
+    const darkTab = FakeWebContentsView.instances[0];
+    expect(darkTab?.backgroundHistory).toEqual([BROWSER_PAGE_BACKGROUND]);
+    expect(BROWSER_PAGE_BACKGROUND).toBe("#ffffff");
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    createTabView(FAKE_SESSION);
+    const lightTab = FakeWebContentsView.instances[1];
+    expect(lightTab?.backgroundHistory).toEqual(["#ffffff"]);
+    expect(darkTab?.backgroundHistory).toEqual(["#ffffff"]);
+    expect(themeBus.listenerCount("updated")).toBe(0);
+  });
+
+  it("keeps docked DevTools theme-matched and cleans up its nativeTheme listener on destroy", () => {
+    themeBus.shouldUseDarkColors = true;
+    createDockedDevToolsView(() => undefined);
+    const dt = FakeWebContentsView.instances[0];
+    expect(dt?.backgroundHistory).toEqual(["#171717"]);
+    expect(themeBus.listenerCount("updated")).toBe(1);
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa"]);
+
+    themeBus.shouldUseDarkColors = true;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa", "#171717"]);
+
+    if (dt) {
+      dt.webContents.destroyed = true;
+      dt.webContents.emit("destroyed");
+    }
+    expect(themeBus.listenerCount("updated")).toBe(0);
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa", "#171717"]);
+  });
+});
