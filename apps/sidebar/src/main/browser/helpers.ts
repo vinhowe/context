@@ -36,7 +36,8 @@ const FALLBACK_CHROME_MAJOR = "156";
 const FIREFOX_UA_VERSION = "146.0";
 const ELECTRON_OR_CONTEXT_TOKEN_RE = /\b(?:Electron|Context)\/[^\s]+/i;
 const ELECTRON_OR_CONTEXT_BRAND_RE = /"(?:Electron|Context)"/i;
-const GOOGLE_AUTH_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
+const GOOGLE_CHROME_ONLY_HOSTS = new Set(["chromewebstore.google.com"]);
+const GOOGLE_EXTRA_AUTH_HOSTS = new Set(["accounts.youtube.com"]);
 
 /** Chrome User-Agent Reduction format (`<major>.0.0.0`) matching modern Chromium's reduced UA string. */
 export function reducedChromeVersion(fullVersion = process.versions.chrome): string {
@@ -58,11 +59,19 @@ export function firefoxUserAgent(platform = process.platform): string {
     : `Mozilla/5.0 (X11; Linux x86_64; rv:${FIREFOX_UA_VERSION}) Gecko/20100101 Firefox/${FIREFOX_UA_VERSION}`;
 }
 
-/** True for Google sign-in hosts that reject unbranded Chromium Client Hints on Electron. */
+/**
+ * True for Google properties that share `accounts.google.com` SetOSID/CheckCookie session handshakes
+ * (excluding `chromewebstore.google.com`, which requires a Chrome UA for extension installs).
+ * Keeping a single consistent UA across `*.google.com` prevents mid-redirect UA mismatch loops in Gmail/Workspace.
+ */
 export function isGoogleAuthUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
-    return parsed.protocol === "https:" && GOOGLE_AUTH_HOSTS.has(parsed.hostname.toLowerCase());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (GOOGLE_EXTRA_AUTH_HOSTS.has(host)) return true;
+    if (GOOGLE_CHROME_ONLY_HOSTS.has(host)) return false;
+    return host === "google.com" || host.endsWith(".google.com");
   } catch {
     return false;
   }

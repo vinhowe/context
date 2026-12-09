@@ -98,7 +98,7 @@ describe("browser URL, popup, external scheme, and zoom helpers", () => {
           "Sec-CH-UA-Full-Version-List": '"Context";v="0.0.0", "Chromium";v="156.0.7890.42"',
         },
         fallback,
-        "https://mail.google.com/mail/u/0/",
+        "https://github.com/login",
       ),
     ).toEqual({
       "User-Agent": fallback,
@@ -107,10 +107,13 @@ describe("browser URL, popup, external scheme, and zoom helpers", () => {
     });
   });
 
-  it("switches to Firefox UA and strips Sec-CH-UA* headers exclusively on Google sign-in hosts", () => {
+  it("keeps consistent Firefox UA without Sec-CH-UA* across Google properties except Chrome Web Store", () => {
     expect(isGoogleAuthUrl("https://accounts.google.com/v3/signin/identifier")).toBe(true);
+    expect(isGoogleAuthUrl("https://mail.google.com/mail/u/0/")).toBe(true);
+    expect(isGoogleAuthUrl("https://drive.google.com/drive/my-drive")).toBe(true);
     expect(isGoogleAuthUrl("https://accounts.youtube.com/accounts/CheckConnection")).toBe(true);
-    expect(isGoogleAuthUrl("https://mail.google.com/mail/u/0/")).toBe(false);
+    expect(isGoogleAuthUrl("https://chromewebstore.google.com/detail/bitwarden/abc")).toBe(false);
+    expect(isGoogleAuthUrl("https://github.com/")).toBe(false);
     expect(isGoogleAuthUrl("http://accounts.google.com/")).toBe(false);
 
     const chromeUa = chromeUserAgent("156.0.7890.42", "darwin");
