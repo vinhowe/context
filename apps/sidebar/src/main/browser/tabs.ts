@@ -12,6 +12,7 @@ import {
   createTabView,
   disposeDevToolsView,
   exportTabsSession,
+  loadUrlWithAuthUa,
   summarizeTab,
   wireTabWebContents,
   type ManagedTab,
@@ -123,7 +124,7 @@ export class BrowserTabPool {
       this.activeId = tab.id;
       this.deps.getExtensions()?.selectTab(wc);
     }
-    void wc.loadURL(normalized).catch(() => undefined);
+    void loadUrlWithAuthUa(wc, normalized).catch(() => undefined);
     this.syncMountedView();
     this.deps.onTabsChanged();
     return { id: tab.id, wc };
@@ -192,7 +193,7 @@ export class BrowserTabPool {
     const target = normalizeBrowserUrl(tab.pinnedUrl);
     tab.url = target;
     if (tab.wc && !tab.wc.isDestroyed()) {
-      void tab.wc.loadURL(target).catch(() => undefined);
+      void loadUrlWithAuthUa(tab.wc, target).catch(() => undefined);
     }
     this.deps.onTabsChanged();
   }
@@ -387,7 +388,7 @@ export class BrowserTabPool {
     for (const [k, v] of ordered) this.tabs.set(k === oldId ? wc.id : k, v);
     this.wireTab(tab, wc);
     this.deps.getExtensions()?.addTab(wc, host);
-    void wc.loadURL(normalizeBrowserUrl(tab.url)).catch(() => undefined);
+    void loadUrlWithAuthUa(wc, normalizeBrowserUrl(tab.url)).catch(() => undefined);
     return tab;
   }
 

@@ -128,8 +128,8 @@ function handleTabWindowOpen(cb: TabEventCallbacks, details: HandlerDetails): El
 
 const firefoxUaWebContents = new WeakSet<WebContents>();
 
-function syncGoogleAuthUserAgent(wc: WebContents, url: string): void {
-  if (wc.isDestroyed()) return;
+export function syncGoogleAuthUserAgent(wc: WebContents, url: string): void {
+  if (wc.isDestroyed() || !url || url === "about:blank") return;
   if (isGoogleAuthUrl(url)) {
     if (!firefoxUaWebContents.has(wc)) {
       firefoxUaWebContents.add(wc);
@@ -143,6 +143,12 @@ function syncGoogleAuthUserAgent(wc: WebContents, url: string): void {
   }
 }
 
+/** Load a URL with the Google-auth Firefox UA applied before the first navigation request starts. */
+export function loadUrlWithAuthUa(wc: WebContents, url: string): Promise<void> {
+  syncGoogleAuthUserAgent(wc, url);
+  return wc.loadURL(url, isGoogleAuthUrl(url) ? { userAgent: firefoxUserAgent() } : undefined);
+}
+
 function wireGoogleAuthUserAgent(wc: WebContents): void {
   wc.on("will-navigate", (_e, url) => syncGoogleAuthUserAgent(wc, url));
   wc.on("will-redirect", (_e, url, _isInPlace, isMainFrame) => {
@@ -153,9 +159,9 @@ function wireGoogleAuthUserAgent(wc: WebContents): void {
   });
 }
 
-function wirePopupOriginTitle(childWin: BrowserWindow): void {
+function wirePopupOriginTitle(childWin: BrowserWindow, initialUrl = ""): void {
   wireGoogleAuthUserAgent(childWin.webContents);
-  syncGoogleAuthUserAgent(childWin.webContents, childWin.webContents.getURL());
+  syncGoogleAuthUserAgent(childWin.webContents, initialUrl || childWin.webContents.getURL());
   const updateTitle = () => {
     if (!childWin.isDestroyed() && !childWin.webContents.isDestroyed()) {
       childWin.setTitle(formatPopupTitle(childWin.webContents.getURL(), childWin.webContents.getTitle()));
@@ -213,7 +219,7 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
     void confirmExternalOpen(cb.getHost(), url);
   });
   wc.setWindowOpenHandler((details) => handleTabWindowOpen(cb, details));
-  wc.on("did-create-window", wirePopupOriginTitle);
+  wc.on("did-create-window", (childWin, details) => wirePopupOriginTitle(childWin, details.url));
   wc.on("audio-state-changed", () => cb.onTabsChanged());
   wc.on("render-process-gone", (_e, details) => {
     if (details.reason === "clean-exit") return;

@@ -28,6 +28,7 @@ import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
 import { isCloseTabInput } from "./shortcuts.js";
 import { BrowserTabPool } from "./tabs.js";
+import { loadUrlWithAuthUa } from "./tabs-events.js";
 
 export interface BrowserManagerOptions {
   readonly getHostWindow: () => BaseWindow | null;
@@ -242,7 +243,7 @@ export class BrowserManager {
       void this.createTab(input, true).catch(() => undefined);
       return;
     }
-    void wc.loadURL(normalizeBrowserUrl(input)).catch(() => undefined);
+    void loadUrlWithAuthUa(wc, normalizeBrowserUrl(input)).catch(() => undefined);
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {

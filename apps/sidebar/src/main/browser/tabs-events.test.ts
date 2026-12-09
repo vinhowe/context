@@ -36,8 +36,16 @@ vi.mock("electron", () => ({
   WebContentsView: FakeWebContentsView,
 }));
 
-const { BROWSER_PAGE_BACKGROUND, createDockedDevToolsView, createTabView, exportTabsSession, summarizeTab } =
-  await import("./tabs-events.js");
+const {
+  BROWSER_PAGE_BACKGROUND,
+  createDockedDevToolsView,
+  createTabView,
+  exportTabsSession,
+  loadUrlWithAuthUa,
+  summarizeTab,
+  syncGoogleAuthUserAgent,
+} = await import("./tabs-events.js");
+const { firefoxUserAgent } = await import("./helpers.js");
 
 const FAKE_SESSION = {} as unknown as Session;
 
@@ -129,5 +137,32 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
       ],
       activeIndex: 0,
     });
+  });
+
+  it("applies Firefox UA before loadURL starts on Google auth URLs and restores Chrome UA when leaving", async () => {
+    const calls: string[] = [];
+    const sessionUa = "Mozilla/5.0 Chrome/156.0.0.0 Safari/537.36";
+    const fakeWc = {
+      isDestroyed: () => false,
+      session: { getUserAgent: () => sessionUa },
+      setUserAgent: (ua: string) => calls.push(`set:${ua}`),
+      loadURL: (url: string, opts?: { userAgent?: string }) => {
+        calls.push(`load:${url}:${opts?.userAgent ?? ""}`);
+        return Promise.resolve();
+      },
+    };
+    const fx = firefoxUserAgent();
+
+    await loadUrlWithAuthUa(fakeWc as never, "https://accounts.google.com/AddSession");
+    expect(calls).toEqual([`set:${fx}`, `load:https://accounts.google.com/AddSession:${fx}`]);
+
+    // Blank/about:blank intermediate navigations must not clobber the Firefox UA mid-flow.
+    calls.length = 0;
+    syncGoogleAuthUserAgent(fakeWc as never, "about:blank");
+    expect(calls).toEqual([]);
+
+    // Leaving Google restores the session Chrome UA once.
+    await loadUrlWithAuthUa(fakeWc as never, "https://github.com/");
+    expect(calls).toEqual([`set:${sessionUa}`, "load:https://github.com/:"]);
   });
 });
