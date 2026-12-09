@@ -22,7 +22,7 @@ import {
   isPopupWindow,
 } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
-import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
+import { isCloseTabInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
 const ERR_ABORTED = -3;
 
@@ -227,9 +227,12 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.on("devtools-closed", () => cb.onDevToolsClosed(tab));
   wc.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
-    if (!action) return;
-    event.preventDefault();
-    cb.onInputAction(action);
+    if (action) {
+      event.preventDefault();
+      cb.onInputAction(action);
+      return;
+    }
+    if (isCloseTabInput(input)) event.preventDefault();
   });
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
@@ -271,9 +274,12 @@ export function createDockedDevToolsView(onInputAction: (action: BrowserInputAct
   });
   view.webContents.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
-    if (!action || !shouldForwardDevToolsAction(action)) return;
-    event.preventDefault();
-    onInputAction(action);
+    if (action && shouldForwardDevToolsAction(action)) {
+      event.preventDefault();
+      onInputAction(action);
+      return;
+    }
+    if (isCloseTabInput(input)) event.preventDefault();
   });
   return view;
 }

@@ -26,6 +26,7 @@ import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
+import { isCloseTabInput } from "./shortcuts.js";
 import { BrowserTabPool } from "./tabs.js";
 
 export interface BrowserManagerOptions {
@@ -357,5 +358,13 @@ export class BrowserManager {
 
   togglePin(): void {
     this.opts.onTogglePin?.();
+  }
+
+  /** Intercept Cmd+W in the Context shell before macOS File -> Close hides the whole window. */
+  handleShellBeforeInput(event: Electron.Event, input: Electron.Input): boolean {
+    if (!this.pool.visible || this.pool.activeTabId === null || !isCloseTabInput(input)) return false;
+    event.preventDefault();
+    if (!input.isAutoRepeat) this.pool.close(this.pool.activeTabId);
+    return true;
   }
 }

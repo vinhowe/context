@@ -195,6 +195,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
       sidebar.watchWindow(win);
       native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
     },
+    onBeforeInput: (e, input) => browserManager?.handleShellBeforeInput(e, input) ?? false,
   });
   contextWin = context;
   agentsBackend = new AgentsBackend({

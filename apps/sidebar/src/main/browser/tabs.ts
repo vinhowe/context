@@ -365,6 +365,7 @@ export class BrowserTabPool {
       if (fallback !== undefined) this.select(fallback);
     }
     this.syncMountedView();
+    if (this.layout.visible && !this.layout.shellOnTop) this.activeWebContents()?.focus();
     this.deps.onTabsChanged();
   }
 

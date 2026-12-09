@@ -348,6 +348,26 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     ]);
   });
 
+  it("delegates shell before-input-event to onBeforeInput so Cmd+W closes browser tabs instead of the window", () => {
+    const onBeforeInput = vi.fn().mockReturnValue(true);
+    const context = new ContextWindow({
+      preload: "/preload.mjs",
+      page: "app://sidebar/index.html",
+      dir,
+      onVisibilityChange: vi.fn(),
+      onBeforeInput,
+    });
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const preventDefault = vi.fn();
+    win.webContents.emit(
+      "before-input-event",
+      { preventDefault },
+      { type: "keyDown", key: "w", meta: true, shift: false, alt: false, control: false, isAutoRepeat: false },
+    );
+    expect(onBeforeInput).toHaveBeenCalledTimes(1);
+  });
+
   it("removes its nativeTheme listener when the window closes so recreating never leaks listeners", () => {
     const { context } = makeContextWindow();
     context.warm();

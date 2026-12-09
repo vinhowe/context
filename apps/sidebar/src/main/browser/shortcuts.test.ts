@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
+import { isCloseTabInput, matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
 
 function key(overrides: Partial<BrowserInputKey> & { key: string }): BrowserInputKey {
   return {
@@ -139,5 +139,14 @@ describe("matchBrowserInput", () => {
       kind: "zoom",
       delta: "in",
     });
+  });
+
+  it("matches Cmd+W / Ctrl+W including auto-repeat so OS File->Close never closes the window", () => {
+    expect(isCloseTabInput(key({ key: "w", meta: true }), "darwin")).toBe(true);
+    expect(isCloseTabInput(key({ key: "W", meta: true, isAutoRepeat: true }), "darwin")).toBe(true);
+    expect(isCloseTabInput(key({ key: "w", meta: true, shift: true }), "darwin")).toBe(false);
+    expect(isCloseTabInput(key({ key: "w", control: true }), "darwin")).toBe(false);
+    expect(isCloseTabInput(key({ key: "w", control: true, isAutoRepeat: true }), "linux")).toBe(true);
+    expect(isCloseTabInput(key({ type: "keyUp", key: "w", meta: true }), "darwin")).toBe(false);
   });
 });

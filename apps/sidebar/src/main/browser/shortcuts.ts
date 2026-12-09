@@ -21,3 +21,11 @@ export function matchBrowserInput(
   if (input.type !== "keyDown") return null;
   return matchBrowserShortcut({ ...input, repeat: input.isAutoRepeat }, platform === "darwin");
 }
+
+/** Matches Cmd+W (macOS) / Ctrl+W (other) including key-repeat so it never leaks to OS File -> Close. */
+export function isCloseTabInput(input: BrowserInputKey, platform: NodeJS.Platform = process.platform): boolean {
+  if (input.type !== "keyDown") return false;
+  const isMac = platform === "darwin";
+  const primary = isMac ? input.meta && !input.control : input.control && !input.meta;
+  return primary && !input.alt && !input.shift && input.key.toLowerCase() === "w";
+}
