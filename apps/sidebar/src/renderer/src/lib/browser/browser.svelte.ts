@@ -118,6 +118,8 @@ export class BrowserStore {
   selectTab = (id: number): void => void browserApi().selectTab(id);
   closeTab = (id: number): void => void browserApi().closeTab(id);
   toggleMute = (id: number): void => void browserApi().toggleMute(id);
+  togglePinTab = (id: number): void => void browserApi().togglePinTab(id);
+  resetPinnedTab = (id: number): void => void browserApi().resetPinnedTab(id);
   openTabMenu = (id: number): void => void browserApi().openTabMenu(id);
   openHistoryMenu = (direction: "back" | "forward"): void => void browserApi().openHistoryMenu(direction);
   stepTab = (delta: -1 | 1): void => void browserApi().stepTab(delta);

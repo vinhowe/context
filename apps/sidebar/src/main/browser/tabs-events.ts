@@ -34,6 +34,7 @@ export interface ManagedTab {
   url: string;
   title: string;
   favicon: string;
+  pinnedUrl?: string;
   crashed?: boolean;
 }
 
@@ -54,10 +55,15 @@ export interface TabEventCallbacks {
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
+function pinSummaryFields(tab: ManagedTab): { readonly pinned: boolean; readonly pinnedUrl?: string } {
+  return tab.pinnedUrl ? { pinned: true, pinnedUrl: tab.pinnedUrl } : { pinned: false };
+}
+
 export function summarizeTab(
   tab: ManagedTab,
   securityFor: (url: string) => BrowserSiteInfo["security"],
 ): BrowserTabSummary {
+  const pinFields = pinSummaryFields(tab);
   const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
   if (!wc) {
     return {
@@ -75,6 +81,7 @@ export function summarizeTab(
       zoom: 100,
       favicon: tab.favicon,
       security: securityFor(tab.url),
+      ...pinFields,
     };
   }
   const url = wc.getURL() || tab.url;
@@ -93,6 +100,7 @@ export function summarizeTab(
     zoom: Math.round(wc.getZoomFactor() * 100),
     favicon: tab.favicon,
     security: securityFor(url),
+    ...pinFields,
   };
 }
 
@@ -298,6 +306,7 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
     url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
     title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
     favicon: t.favicon,
+    ...(t.pinnedUrl ? { pinnedUrl: t.pinnedUrl } : {}),
   }));
   return { tabs: records, activeIndex };
 }

@@ -21,11 +21,15 @@ export interface TabContextTarget {
   readonly url: string;
   readonly unloaded: boolean;
   readonly muted: boolean;
+  readonly pinned: boolean;
+  readonly pinnedUrl?: string;
 }
 
 export interface TabContextActions {
   readonly reload: () => void;
   readonly duplicate: () => void;
+  readonly togglePin: () => void;
+  readonly resetPinnedUrl: () => void;
   readonly toggleMute: () => void;
   readonly discard: () => void;
   readonly close: () => void;
@@ -181,7 +185,11 @@ export function buildPageContextMenu(
 }
 
 export function buildTabContextMenu(tab: TabContextTarget, tabCount: number, actions: TabContextActions): Menu {
+  const canResetPin = tab.pinned && Boolean(tab.pinnedUrl) && tab.url !== tab.pinnedUrl;
   return Menu.buildFromTemplate([
+    { label: tab.pinned ? "Unpin Tab" : "Pin URL", enabled: Boolean(tab.url), click: actions.togglePin },
+    ...(canResetPin ? [{ label: "Reset to Pinned URL", click: actions.resetPinnedUrl }] : []),
+    { type: "separator" },
     { label: "Reload Tab", enabled: !tab.unloaded, click: actions.reload },
     { label: "Duplicate Tab", click: actions.duplicate },
     { label: tab.muted ? "Unmute Tab" : "Mute Tab", enabled: !tab.unloaded, click: actions.toggleMute },
@@ -189,8 +197,8 @@ export function buildTabContextMenu(tab: TabContextTarget, tabCount: number, act
     { type: "separator" },
     { label: "Sleep Tab", enabled: !tab.unloaded, click: actions.discard },
     { type: "separator" },
-    { label: "Close Tab", click: actions.close },
-    { label: "Close Other Tabs", enabled: tabCount > 1, click: actions.closeOthers },
+    { label: tab.pinned ? "Sleep & Reset Pinned Tab" : "Close Tab", click: actions.close },
+    { label: "Close Other Unpinned Tabs", enabled: tabCount > 1, click: actions.closeOthers },
   ]);
 }
 

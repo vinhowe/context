@@ -19,8 +19,19 @@ function browserCommand(key: string, title: string, keywords: string, run: () =>
 }
 
 function browserPaletteCommands(opts: BrowserPaletteOptions) {
+  const active = opts.store.activeTab;
   return [
     browserCommand("browser:new-tab", "New browser tab", "web chrome open tab", () => opts.onNewTab()),
+    ...(active
+      ? [
+          browserCommand(
+            "browser:toggle-pin-tab",
+            active.pinned ? "Unpin current URL" : "Pin current URL",
+            "pin unpin favorite bookmark tab url",
+            () => opts.store.togglePinTab(active.id),
+          ),
+        ]
+      : []),
     ...(opts.store.snapshot.canReopenClosed
       ? [browserCommand("browser:reopen-tab", "Reopen closed browser tab", "undo reopen closed tab", opts.onReopenTab)]
       : []),

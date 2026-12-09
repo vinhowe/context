@@ -15,6 +15,7 @@ export interface BrowserShortcutInput {
 export type BrowserInputAction =
   | { readonly kind: "host"; readonly command: BrowserHostCommand; readonly focusHost: boolean }
   | { readonly kind: "close-tab" }
+  | { readonly kind: "toggle-pin-tab" }
   | { readonly kind: "reopen-tab" }
   | { readonly kind: "save-page" }
   | { readonly kind: "copy-url" }
@@ -48,6 +49,7 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   t: { kind: "host", command: "open-command-bar", focusHost: true },
   s: { kind: "host", command: "toggle-sidebar", focusHost: false },
   l: { kind: "host", command: "focus-address", focusHost: true },
+  d: { kind: "toggle-pin-tab" },
   w: { kind: "close-tab" },
   r: { kind: "reload", ignoreCache: false },
   "[": { kind: "nav", action: "back" },

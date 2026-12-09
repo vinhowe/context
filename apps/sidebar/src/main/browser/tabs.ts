@@ -95,9 +95,18 @@ export class BrowserTabPool {
       const rec = saved.tabs[i];
       if (!rec) continue;
       const id = --this.virtualSeq;
-      this.tabs.set(id, { id, view: null, wc: null, url: rec.url, title: rec.title, favicon: rec.favicon });
+      this.tabs.set(id, {
+        id,
+        view: null,
+        wc: null,
+        url: rec.url,
+        title: rec.title,
+        favicon: rec.favicon,
+        ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
+      });
       if (i === saved.activeIndex) chosenId = id;
     }
+    this.reorderPinnedFirst();
     this.activeId = chosenId ?? [...this.tabs.keys()][0] ?? null;
     this.deps.onTabsChanged();
   }
@@ -152,11 +161,40 @@ export class BrowserTabPool {
   close(id: number): void {
     const tab = this.tabs.get(id);
     if (!tab) return;
+    if (tab.pinnedUrl) {
+      this.closePinnedTab(tab);
+      return;
+    }
     if (!tab.wc || tab.wc.isDestroyed()) {
       this.finalizeRemoval(tab);
       return;
     }
     tab.wc.close();
+  }
+
+  togglePin(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    if (tab.pinnedUrl) {
+      tab.pinnedUrl = undefined;
+    } else {
+      const currentUrl = tab.wc && !tab.wc.isDestroyed() ? tab.wc.getURL() || tab.url : tab.url;
+      if (!currentUrl || currentUrl === "about:blank") return;
+      tab.pinnedUrl = currentUrl;
+    }
+    this.reorderPinnedFirst();
+    this.deps.onTabsChanged();
+  }
+
+  resetPinnedUrl(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab?.pinnedUrl) return;
+    const target = normalizeBrowserUrl(tab.pinnedUrl);
+    tab.url = target;
+    if (tab.wc && !tab.wc.isDestroyed()) {
+      void tab.wc.loadURL(target).catch(() => undefined);
+    }
+    this.deps.onTabsChanged();
   }
 
   discard(id: number): void {
@@ -203,8 +241,8 @@ export class BrowserTabPool {
   }
 
   closeOthers(keepId: number): void {
-    for (const id of [...this.tabs.keys()]) {
-      if (id !== keepId) this.close(id);
+    for (const [id, tab] of [...this.tabs.entries()]) {
+      if (id !== keepId && !tab.pinnedUrl) this.close(id);
     }
   }
 
@@ -217,6 +255,8 @@ export class BrowserTabPool {
       url: wc ? wc.getURL() || tab.url : tab.url,
       unloaded: !wc,
       muted: wc ? wc.isAudioMuted() : false,
+      pinned: Boolean(tab.pinnedUrl),
+      ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
     };
   }
 
@@ -367,6 +407,31 @@ export class BrowserTabPool {
     this.syncMountedView();
     if (this.layout.visible && !this.layout.shellOnTop) this.activeWebContents()?.focus();
     this.deps.onTabsChanged();
+  }
+
+  private closePinnedTab(tab: ManagedTab): void {
+    const pinnedUrl = tab.pinnedUrl;
+    if (!pinnedUrl) return;
+    const wasActive = this.activeId === tab.id;
+    if (tab.wc && !tab.wc.isDestroyed()) {
+      this.discard(tab.id);
+    }
+    tab.url = pinnedUrl;
+    if (wasActive) {
+      const other =
+        [...this.tabs.values()].find((t) => t !== tab && !t.pinnedUrl) ??
+        [...this.tabs.values()].find((t) => t !== tab);
+      if (other) this.select(other.id);
+    }
+    this.deps.onTabsChanged();
+  }
+
+  private reorderPinnedFirst(): void {
+    const entries = [...this.tabs.entries()];
+    const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
+    const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
+    this.tabs.clear();
+    for (const [k, v] of [...pinned, ...unpinned]) this.tabs.set(k, v);
   }
 
   private activeMountableTab(): MountableTabViews | null {

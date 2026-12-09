@@ -108,6 +108,9 @@ const ACTION_DISPATCH: ActionDispatch = {
   "close-tab": (_a, h) => {
     if (h.pool.activeTabId !== null) h.pool.close(h.pool.activeTabId);
   },
+  "toggle-pin-tab": (_a, h) => {
+    if (h.pool.activeTabId !== null) h.pool.togglePin(h.pool.activeTabId);
+  },
   "reopen-tab": (_a, h) => void h.reopenClosedTab(),
   "save-page": (_a, h) => void savePageWithDialog(h.ensureHost(), h.pool.activeWebContents()),
   "copy-url": (_a, h) => void h.copyActiveUrl(),

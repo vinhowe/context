@@ -26,6 +26,11 @@ const ACTION_HANDLERS: {
   ) => boolean;
 } = {
   "close-tab": (_a, h) => (h.onCloseActiveTab(), true),
+  "toggle-pin-tab": (_a, h) => {
+    const id = h.store.snapshot.activeTabId;
+    if (id !== null) h.store.togglePinTab(id);
+    return true;
+  },
   "reopen-tab": (_a, h) => (h.onReopenTab(), true),
   "save-page": (_a, h) => (void h.store.savePage(), true),
   "copy-url": (_a, h) => (h.store.copyUrl(), true),

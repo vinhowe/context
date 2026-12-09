@@ -16,10 +16,16 @@ function makeDir(): string {
 }
 
 describe("BrowserSessionStore", () => {
-  it("persists and restores open tabs and active index", () => {
+  it("persists and restores open tabs, pinned URLs, and active index", () => {
     const dir = makeDir();
     saveBrowserSession(dir, {
       tabs: [
+        {
+          url: "https://mail.google.com/mail/u/0/#inbox",
+          title: "Gmail",
+          favicon: "",
+          pinnedUrl: "https://mail.google.com/mail/u/0/",
+        },
         { url: "https://github.com", title: "GitHub", favicon: "" },
         { url: "https://linear.app", title: "Linear", favicon: "" },
       ],
@@ -27,6 +33,12 @@ describe("BrowserSessionStore", () => {
     });
     expect(loadSavedSession(dir)).toEqual({
       tabs: [
+        {
+          url: "https://mail.google.com/mail/u/0/#inbox",
+          title: "Gmail",
+          favicon: "",
+          pinnedUrl: "https://mail.google.com/mail/u/0/",
+        },
         { url: "https://github.com", title: "GitHub", favicon: "" },
         { url: "https://linear.app", title: "Linear", favicon: "" },
       ],

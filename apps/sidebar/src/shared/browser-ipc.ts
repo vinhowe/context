@@ -37,6 +37,8 @@ export interface BrowserTabSummary {
   readonly zoom: number;
   readonly favicon: string;
   readonly security: BrowserSiteInfo["security"];
+  readonly pinned: boolean;
+  readonly pinnedUrl?: string;
 }
 
 export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
@@ -157,6 +159,8 @@ export interface BrowserRequests {
   "browser:reopen-tab": { args: []; result: number | null };
   "browser:discard-tab": { args: [id: number]; result: undefined };
   "browser:toggle-mute": { args: [id: number]; result: undefined };
+  "browser:toggle-pin-tab": { args: [id: number]; result: undefined };
+  "browser:reset-pinned-tab": { args: [id: number]; result: undefined };
   "browser:duplicate-tab": { args: [id: number]; result: number | null };
   "browser:tab-menu": { args: [id: number]; result: undefined };
   "browser:history-menu": { args: [direction: "back" | "forward"]; result: undefined };

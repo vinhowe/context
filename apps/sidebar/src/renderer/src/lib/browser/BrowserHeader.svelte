@@ -160,6 +160,19 @@
         <Copy id="browser.header.copied" />
       </Badge>
     {/if}
+    {#if active}
+      <Button
+        variant={active.pinned ? "secondary" : "ghost"}
+        size="icon-xs"
+        tabindex={-1}
+        aria-pressed={active.pinned}
+        aria-label={copyPlain(active.pinned ? "browser.header.unpin_url" : "browser.header.pin_url")}
+        class={cn("shrink-0", !active.pinned && "text-muted-foreground")}
+        onclick={() => store.togglePinTab(active.id)}
+      >
+        <Icon name="pin" class="size-3" />
+      </Button>
+    {/if}
   </form>
 
   {#if active && active.zoom !== 100}

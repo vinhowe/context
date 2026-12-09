@@ -36,7 +36,8 @@ vi.mock("electron", () => ({
   WebContentsView: FakeWebContentsView,
 }));
 
-const { BROWSER_PAGE_BACKGROUND, createDockedDevToolsView, createTabView } = await import("./tabs-events.js");
+const { BROWSER_PAGE_BACKGROUND, createDockedDevToolsView, createTabView, exportTabsSession, summarizeTab } =
+  await import("./tabs-events.js");
 
 const FAKE_SESSION = {} as unknown as Session;
 
@@ -91,5 +92,42 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
     themeBus.shouldUseDarkColors = false;
     themeBus.emit("updated");
     expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa", "#171717"]);
+  });
+
+  it("summarizes and exports pinnedUrl for pinned tabs", () => {
+    const pinnedTab = {
+      id: -1,
+      view: null,
+      wc: null,
+      url: "https://mail.google.com/mail/u/0/#inbox",
+      title: "Gmail",
+      favicon: "",
+      pinnedUrl: "https://mail.google.com/mail/u/0/",
+    };
+    const regularTab = {
+      id: -2,
+      view: null,
+      wc: null,
+      url: "https://github.com/",
+      title: "GitHub",
+      favicon: "",
+    };
+    expect(summarizeTab(pinnedTab, () => "secure")).toMatchObject({
+      pinned: true,
+      pinnedUrl: "https://mail.google.com/mail/u/0/",
+    });
+    expect(summarizeTab(regularTab, () => "secure").pinned).toBe(false);
+    expect(exportTabsSession([pinnedTab, regularTab], -1)).toEqual({
+      tabs: [
+        {
+          url: "https://mail.google.com/mail/u/0/#inbox",
+          title: "Gmail",
+          favicon: "",
+          pinnedUrl: "https://mail.google.com/mail/u/0/",
+        },
+        { url: "https://github.com/", title: "GitHub", favicon: "" },
+      ],
+      activeIndex: 0,
+    });
   });
 });

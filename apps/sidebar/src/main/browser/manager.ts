@@ -276,6 +276,8 @@ export class BrowserManager {
     buildTabContextMenu(target, this.pool.count, {
       reload: () => this.pool.reloadTab(id),
       duplicate: () => void this.duplicateTab(id),
+      togglePin: () => this.pool.togglePin(id),
+      resetPinnedUrl: () => this.pool.resetPinnedUrl(id),
       toggleMute: () => this.pool.toggleMute(id),
       discard: () => this.pool.discard(id),
       close: () => this.pool.close(id),

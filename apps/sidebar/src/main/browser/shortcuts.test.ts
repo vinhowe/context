@@ -87,6 +87,7 @@ describe("matchBrowserInput", () => {
 
   it("routes Arc tab, navigation, zoom, save, copy-url, print, and DevTools chords", () => {
     expect(matchBrowserInput(key({ key: "w", meta: true }), "darwin")).toEqual({ kind: "close-tab" });
+    expect(matchBrowserInput(key({ key: "d", meta: true }), "darwin")).toEqual({ kind: "toggle-pin-tab" });
     expect(matchBrowserInput(key({ key: "T", code: "KeyT", meta: true, shift: true }), "darwin")).toEqual({
       kind: "reopen-tab",
     });

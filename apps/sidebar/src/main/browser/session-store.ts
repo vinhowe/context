@@ -9,6 +9,7 @@ export interface SavedTabRecord {
   readonly url: string;
   readonly title: string;
   readonly favicon: string;
+  readonly pinnedUrl?: string;
 }
 
 export interface SavedBrowserSession {
@@ -19,7 +20,14 @@ export interface SavedBrowserSession {
 function isSavedTab(value: unknown): value is SavedTabRecord {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
-  return typeof r.url === "string" && r.url.length > 0 && typeof r.title === "string" && typeof r.favicon === "string";
+  const validPin = r.pinnedUrl === undefined || (typeof r.pinnedUrl === "string" && r.pinnedUrl.length > 0);
+  return (
+    typeof r.url === "string" &&
+    r.url.length > 0 &&
+    typeof r.title === "string" &&
+    typeof r.favicon === "string" &&
+    validPin
+  );
 }
 
 export function loadSavedSession(userDataDir: string): SavedBrowserSession {

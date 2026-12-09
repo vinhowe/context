@@ -42,6 +42,12 @@ function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHand
     "browser:toggle-mute": (id) => {
       if (typeof id === "number") b.pool.toggleMute(id);
     },
+    "browser:toggle-pin-tab": (id) => {
+      if (typeof id === "number") b.pool.togglePin(id);
+    },
+    "browser:reset-pinned-tab": (id) => {
+      if (typeof id === "number") b.pool.resetPinnedUrl(id);
+    },
     "browser:duplicate-tab": (id) => (typeof id === "number" ? b.duplicateTab(id) : null),
     "browser:tab-menu": (id) => {
       if (typeof id === "number") b.showTabMenu(id);

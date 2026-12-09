@@ -4160,6 +4160,14 @@ template = "LoAF: {script}"
 status = "draft"
 template = "Copied"
 
+[entries."browser.header.pin_url"]
+status = "draft"
+template = "Pin URL"
+
+[entries."browser.header.unpin_url"]
+status = "draft"
+template = "Unpin URL"
+
 [entries."browser.header.back"]
 status = "draft"
 template = "Back"
@@ -4231,6 +4239,18 @@ template = "Unmute tab"
 [entries."browser.sidebar.close_tab"]
 status = "draft"
 template = "Close tab"
+
+[entries."browser.sidebar.pin_tab"]
+status = "draft"
+template = "Pin URL"
+
+[entries."browser.sidebar.unpin_tab"]
+status = "draft"
+template = "Unpin URL"
+
+[entries."browser.sidebar.reset_pinned_tab"]
+status = "draft"
+template = "Reset to pinned URL"
 
 [entries."browser.sidebar.extensions"]
 status = "draft"
