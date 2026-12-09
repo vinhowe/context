@@ -63,7 +63,7 @@ export class BrowserManager {
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
     this.browserSession.setUserAgent(userAgent);
     this.browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
-      const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent);
+      const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent, details.url);
       callback(updated ? { requestHeaders: updated } : {});
     });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);

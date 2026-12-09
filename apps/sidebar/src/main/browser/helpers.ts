@@ -33,8 +33,10 @@ export function normalizeBrowserUrl(raw: string): string {
 }
 
 const FALLBACK_CHROME_MAJOR = "156";
+const FIREFOX_UA_VERSION = "146.0";
 const ELECTRON_OR_CONTEXT_TOKEN_RE = /\b(?:Electron|Context)\/[^\s]+/i;
 const ELECTRON_OR_CONTEXT_BRAND_RE = /"(?:Electron|Context)"/i;
+const GOOGLE_AUTH_HOSTS = new Set(["accounts.google.com", "accounts.youtube.com"]);
 
 /** Chrome User-Agent Reduction format (`<major>.0.0.0`) matching modern Chromium's reduced UA string. */
 export function reducedChromeVersion(fullVersion = process.versions.chrome): string {
@@ -49,6 +51,23 @@ export function chromeUserAgent(chromeVersion = process.versions.chrome, platfor
     : `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${reduced} Safari/537.36`;
 }
 
+/** Standard desktop Firefox UA used exclusively on Google sign-in endpoints where unbranded Electron Chromium is rejected. */
+export function firefoxUserAgent(platform = process.platform): string {
+  return platform === "darwin"
+    ? `Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:${FIREFOX_UA_VERSION}) Gecko/20100101 Firefox/${FIREFOX_UA_VERSION}`
+    : `Mozilla/5.0 (X11; Linux x86_64; rv:${FIREFOX_UA_VERSION}) Gecko/20100101 Firefox/${FIREFOX_UA_VERSION}`;
+}
+
+/** True for Google sign-in hosts that reject unbranded Chromium Client Hints on Electron. */
+export function isGoogleAuthUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" && GOOGLE_AUTH_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function stripAppBrandsFromClientHint(value: string): string {
   return value
     .split(",")
@@ -57,30 +76,59 @@ function stripAppBrandsFromClientHint(value: string): string {
     .join(", ");
 }
 
+function rewriteGoogleAuthHeaders(
+  headers: Readonly<Record<string, string>>,
+  authUserAgent: string,
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  let uaKey = "User-Agent";
+  for (const [key, value] of Object.entries(headers)) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith("sec-ch-ua")) continue;
+    if (lower === "user-agent") {
+      uaKey = key;
+      continue;
+    }
+    next[key] = value;
+  }
+  next[uaKey] = authUserAgent;
+  return next;
+}
+
+function scrubbedHeaderValue(lowerKey: string, value: string, fallbackUserAgent: string): string | null {
+  if (lowerKey === "user-agent" && ELECTRON_OR_CONTEXT_TOKEN_RE.test(value)) return fallbackUserAgent;
+  if (
+    (lowerKey === "sec-ch-ua" || lowerKey === "sec-ch-ua-full-version-list") &&
+    ELECTRON_OR_CONTEXT_BRAND_RE.test(value)
+  ) {
+    return stripAppBrandsFromClientHint(value) || null;
+  }
+  return null;
+}
+
 /**
- * Scrub Electron/Context tokens if any internal request slips past `setUserAgent` or adds app brands to
- * `Sec-CH-UA*` headers, while leaving Chromium's native `Sec-CH-UA` consistent with `navigator.userAgentData`.
+ * Adjust outgoing browser headers:
+ * - On Google sign-in hosts (`accounts.google.com`, `accounts.youtube.com`), switch to a desktop Firefox UA
+ *   and strip Chromium `Sec-CH-UA*` Client Hints so Google uses its non-Chrome auth flow.
+ * - Elsewhere, scrub leaked Electron/Context tokens from `User-Agent` and `Sec-CH-UA*` while keeping
+ *   Chromium's native Client Hints aligned with `navigator.userAgentData`.
  * Returns a cloned header map only when a header changed, or `null` on the clean fast path.
  */
 export function sanitizeBrowserRequestHeaders(
   headers: Readonly<Record<string, string>>,
   fallbackUserAgent: string,
+  requestUrl?: string,
+  authUserAgent = firefoxUserAgent(),
 ): Record<string, string> | null {
+  if (requestUrl && isGoogleAuthUrl(requestUrl)) {
+    return rewriteGoogleAuthHeaders(headers, authUserAgent);
+  }
   let next: Record<string, string> | null = null;
   for (const [key, value] of Object.entries(headers)) {
-    const lower = key.toLowerCase();
-    if (lower === "user-agent" && ELECTRON_OR_CONTEXT_TOKEN_RE.test(value)) {
+    const replacement = scrubbedHeaderValue(key.toLowerCase(), value, fallbackUserAgent);
+    if (replacement !== null) {
       next ??= { ...headers };
-      next[key] = fallbackUserAgent;
-    } else if (
-      (lower === "sec-ch-ua" || lower === "sec-ch-ua-full-version-list") &&
-      ELECTRON_OR_CONTEXT_BRAND_RE.test(value)
-    ) {
-      const cleaned = stripAppBrandsFromClientHint(value);
-      if (cleaned) {
-        next ??= { ...headers };
-        next[key] = cleaned;
-      }
+      next[key] = replacement;
     }
   }
   return next;

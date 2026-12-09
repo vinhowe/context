@@ -13,7 +13,14 @@ import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import { buildPageContextMenu } from "./context-menu.js";
 import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
-import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow } from "./helpers.js";
+import {
+  buildLoadErrorUrl,
+  firefoxUserAgent,
+  formatPopupTitle,
+  isExternalUrl,
+  isGoogleAuthUrl,
+  isPopupWindow,
+} from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
@@ -111,7 +118,36 @@ function handleTabWindowOpen(cb: TabEventCallbacks, details: HandlerDetails): El
   return { action: "deny" };
 }
 
+const firefoxUaWebContents = new WeakSet<WebContents>();
+
+function syncGoogleAuthUserAgent(wc: WebContents, url: string): void {
+  if (wc.isDestroyed()) return;
+  if (isGoogleAuthUrl(url)) {
+    if (!firefoxUaWebContents.has(wc)) {
+      firefoxUaWebContents.add(wc);
+      wc.setUserAgent(firefoxUserAgent());
+    }
+    return;
+  }
+  if (firefoxUaWebContents.has(wc)) {
+    firefoxUaWebContents.delete(wc);
+    wc.setUserAgent(wc.session.getUserAgent());
+  }
+}
+
+function wireGoogleAuthUserAgent(wc: WebContents): void {
+  wc.on("will-navigate", (_e, url) => syncGoogleAuthUserAgent(wc, url));
+  wc.on("will-redirect", (_e, url, _isInPlace, isMainFrame) => {
+    if (isMainFrame) syncGoogleAuthUserAgent(wc, url);
+  });
+  wc.on("did-start-navigation", (_e, url, isInPlace, isMainFrame) => {
+    if (isMainFrame && !isInPlace) syncGoogleAuthUserAgent(wc, url);
+  });
+}
+
 function wirePopupOriginTitle(childWin: BrowserWindow): void {
+  wireGoogleAuthUserAgent(childWin.webContents);
+  syncGoogleAuthUserAgent(childWin.webContents, childWin.webContents.getURL());
   const updateTitle = () => {
     if (!childWin.isDestroyed() && !childWin.webContents.isDestroyed()) {
       childWin.setTitle(formatPopupTitle(childWin.webContents.getURL(), childWin.webContents.getTitle()));
@@ -127,6 +163,7 @@ function wirePopupOriginTitle(childWin: BrowserWindow): void {
 }
 
 function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCallbacks): void {
+  wireGoogleAuthUserAgent(wc);
   const syncMeta = () => {
     if (!wc.isDestroyed()) {
       tab.url = wc.getURL() || tab.url;

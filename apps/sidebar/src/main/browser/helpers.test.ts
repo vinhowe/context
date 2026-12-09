@@ -3,8 +3,10 @@ import {
   buildLoadErrorUrl,
   chromeUserAgent,
   DEFAULT_BROWSER_URL,
+  firefoxUserAgent,
   formatPopupTitle,
   isExternalUrl,
+  isGoogleAuthUrl,
   nextZoom,
   normalizeBrowserUrl,
   reducedChromeVersion,
@@ -96,11 +98,40 @@ describe("browser URL, popup, external scheme, and zoom helpers", () => {
           "Sec-CH-UA-Full-Version-List": '"Context";v="0.0.0", "Chromium";v="156.0.7890.42"',
         },
         fallback,
+        "https://mail.google.com/mail/u/0/",
       ),
     ).toEqual({
       "User-Agent": fallback,
       "Sec-CH-UA": '"Chromium";v="156", "Not;A=Brand";v="24"',
       "Sec-CH-UA-Full-Version-List": '"Chromium";v="156.0.7890.42"',
+    });
+  });
+
+  it("switches to Firefox UA and strips Sec-CH-UA* headers exclusively on Google sign-in hosts", () => {
+    expect(isGoogleAuthUrl("https://accounts.google.com/v3/signin/identifier")).toBe(true);
+    expect(isGoogleAuthUrl("https://accounts.youtube.com/accounts/CheckConnection")).toBe(true);
+    expect(isGoogleAuthUrl("https://mail.google.com/mail/u/0/")).toBe(false);
+    expect(isGoogleAuthUrl("http://accounts.google.com/")).toBe(false);
+
+    const chromeUa = chromeUserAgent("156.0.7890.42", "darwin");
+    const fxUa = firefoxUserAgent("darwin");
+    expect(fxUa).toContain("Firefox/");
+    expect(
+      sanitizeBrowserRequestHeaders(
+        {
+          "User-Agent": chromeUa,
+          "Sec-CH-UA": '"Chromium";v="156", "Not:A-Brand";v="8"',
+          "Sec-CH-UA-Platform": '"macOS"',
+          "Sec-CH-UA-Mobile": "?0",
+          Accept: "text/html",
+        },
+        chromeUa,
+        "https://accounts.google.com/v3/signin/identifier",
+        fxUa,
+      ),
+    ).toEqual({
+      "User-Agent": fxUa,
+      Accept: "text/html",
     });
   });
 });
