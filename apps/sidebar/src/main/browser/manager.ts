@@ -89,7 +89,7 @@ export class BrowserManager {
       callback(updated ? { requestHeaders: updated } : {});
     });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
-    registerExtensionApiShims(this.browserSession);
+    registerExtensionApiShims(this.browserSession, userDataDir);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.history = new BrowserHistoryStore(userDataDir);
     this.zoom = new BrowserZoomStore(userDataDir);

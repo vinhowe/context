@@ -34,6 +34,43 @@ export interface PersistedExtensionConfig {
   readonly disabled: readonly DisabledExtensionRecord[];
 }
 
+// Pure CommonJS preload script required by Electron's sandboxed service-worker preload loader.
+export const EXTENSION_SW_SHIM_CJS = `"use strict";
+(() => {
+  function installShims() {
+    const chromeObj = globalThis.chrome;
+    if (!chromeObj || typeof chromeObj !== "object" || Object.isFrozen(chromeObj)) return;
+    const makeEvent = () => {
+      const listeners = new Set();
+      return {
+        addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
+        removeListener(fn) { listeners.delete(fn); },
+        hasListener(fn) { return listeners.has(fn); },
+        hasListeners() { return listeners.size > 0; },
+      };
+    };
+    if (!("commands" in chromeObj) || !chromeObj.commands) {
+      Object.defineProperty(chromeObj, "commands", {
+        value: {
+          onCommand: makeEvent(),
+          getAll(cb) {
+            const empty = [];
+            if (typeof cb === "function") { cb(empty); return; }
+            return Promise.resolve(empty);
+          },
+        },
+        enumerable: true,
+        configurable: true,
+      });
+    }
+  }
+  const href = typeof location !== "undefined" && typeof location.href === "string" ? location.href : "";
+  if (!href.startsWith("chrome-extension://")) return;
+  if (!process.contextIsolated) { installShims(); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: installShims }); } catch {}
+})();
+`;
+
 export function parseExtensionIdInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

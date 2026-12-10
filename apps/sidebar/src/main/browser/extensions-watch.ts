@@ -1,10 +1,15 @@
-import { existsSync, watch, type FSWatcher } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync, type FSWatcher } from "node:fs";
 import { join, resolve } from "node:path";
 import { BrowserWindow, dialog, type BaseWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
 import { describeExtension, firstUrl, popupBounds, readManifestPath } from "./extensions-diag.js";
-import { loadExtensionConfig, type DisabledExtensionRecord, type ExtensionLogStore } from "./extensions-store.js";
+import {
+  EXTENSION_SW_SHIM_CJS,
+  loadExtensionConfig,
+  type DisabledExtensionRecord,
+  type ExtensionLogStore,
+} from "./extensions-store.js";
 
 /** Manages debounced fs.watch auto-reloads for unpacked Chrome extensions. */
 export class ExtensionWatchManager {
@@ -136,12 +141,13 @@ export function launchExtensionPopupWindow(
   return { ok: true, id: ext.id };
 }
 
-/** Register MV3 service-worker & frame API shims (chrome.commands) before electron-chrome-extensions freezes chrome. */
-export function registerExtensionApiShims(browserSession: Session): void {
-  const base = join(import.meta.dirname, "../preload");
-  const mjs = join(base, "extension-sw.mjs");
-  const filePath = existsSync(mjs) ? mjs : join(base, "extension-sw.js");
-  if (!existsSync(filePath)) return;
+/** Register MV3 service-worker & frame CJS shims (chrome.commands) before electron-chrome-extensions freezes chrome. */
+export function registerExtensionApiShims(browserSession: Session, userDataDir: string): void {
+  mkdirSync(userDataDir, { recursive: true });
+  const filePath = join(userDataDir, "browser-ext-sw-shim.cjs");
+  if (!existsSync(filePath) || readFileSync(filePath, "utf8") !== EXTENSION_SW_SHIM_CJS) {
+    writeFileSync(filePath, EXTENSION_SW_SHIM_CJS, "utf8");
+  }
   const includeGlobs = ["chrome-extension://*"];
   browserSession.registerPreloadScript({ id: "context-ext-sw-shim", type: "service-worker", filePath, includeGlobs });
   browserSession.registerPreloadScript({ id: "context-ext-frame-shim", type: "frame", filePath, includeGlobs });

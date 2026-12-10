@@ -61,7 +61,6 @@ export default defineConfig({
       rolldownOptions: {
         input: {
           index: resolve(__dirname, "src/preload/index.ts"),
-          "extension-sw": resolve(__dirname, "src/preload/extension-sw.ts"),
         },
       },
     },
