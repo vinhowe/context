@@ -7,20 +7,21 @@
 //! prefix is preserved with zero CPU repacking and zero static GPU buffer uploads; only the tiny
 //! dynamic tail (`static_len..total_len`) is repacked and sub-uploaded.
 
-use super::cache::{FastSet, Fnv1aHasher};
-use super::cull::{collect_frame_nodes, evaluate_visible_node};
-use super::{FrameBuffers, VisibleNode};
+use super::cache::FastSet;
+use super::cull::{collect_static_entries, evaluate_visible_node};
+pub(crate) use super::retained_key::StaticSceneKey;
+use super::{FrameBuffers, StaticEntry, VisibleNode};
 use crate::frame::{DRAW_OP_FLOATS, FrameInput};
+use crate::ink::InkTessCache;
 use crate::pack_media::MediaAssetStatus;
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::spatial::SpatialIndex;
-use crate::state::{InlineEditState, ToolState};
-use canvas_math::{Rect, Vec2};
+use crate::state::ToolState;
+use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::{BoardDoc, TextCrdt};
-use core::hash::{Hash, Hasher};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 /// Rebase `scene_anchor` whenever `|camera.origin - scene_anchor|` exceeds this world distance,
 /// preserving sub-millipixel `f32` precision across infinite-canvas `f64` coordinates.
@@ -29,28 +30,14 @@ pub(crate) const MAX_ANCHOR_DRIFT: f64 = 16_384.0;
 /// Margin fraction added on each side of `view_world` (`0.25` => `1.5×` width × `1.5×` height).
 pub(crate) const STATIC_PAD_FRACTION: f64 = 0.25;
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub(crate) struct StaticSceneKey {
-    board_id: String,
-    doc_rev: u64,
-    doc_len: usize,
-    text_rev: u64,
-    font_gen: u64,
-    slug_epoch: u64,
-    zoom_bits: u64,
-    dpr_bits: u64,
-    is_dark: bool,
-    html_in_canvas_enabled: bool,
-    editing_id: Option<NodeId>,
-    interacting_widget: Option<NodeId>,
-    inline_edit: InlineEditState,
-    selection_hash: u64,
-    paused_widgets_hash: u64,
-    media_statuses_hash: u64,
-    dimmed_hash: u64,
-    excluded_hash: u64,
-    excluded_len: usize,
-}
+/// Maximum mid-gesture zoom ratio drift (`1.45×`) within which smooth pinch/wheel zoom reuses
+/// the retained static GPU scene with zero repacking (bounded further by `InkLodTier` transitions,
+/// `padded_world` containment, and `ZOOM_SETTLE_SECS` snap-on-settle for exact chrome/LOD at rest).
+pub(crate) const ZOOM_REUSE_RATIO: f64 = 1.45;
+
+/// Idle duration after smooth zoom stops before snapping the retained static scene to exact zoom
+/// (crisp 1px card hairlines, section/connector pills, and exact resting photo/PDF LOD buckets).
+pub(crate) const ZOOM_SETTLE_SECS: f64 = 0.14;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct StaticPrefixLens {
@@ -71,8 +58,15 @@ pub(crate) struct RetainedSceneState {
     valid: bool,
     key: StaticSceneKey,
     scene_anchor: Vec2,
+    static_zoom: f64,
+    last_observed_zoom: f64,
+    zoom_drift_elapsed_secs: f64,
     padded_world: Rect,
     static_epoch: u64,
+    static_layout_epoch: u64,
+    static_rank_watermark: usize,
+    last_all_media_hash: u64,
+    pending_all_media_hash: u64,
     prefix: StaticPrefixLens,
     excluded_ids: FastSet<NodeId>,
     excluded_ordered: Vec<NodeId>,
@@ -91,6 +85,27 @@ impl RetainedSceneState {
 
     pub(crate) const fn scene_anchor(&self) -> Vec2 {
         self.scene_anchor
+    }
+
+    pub(crate) const fn key_doc_rev(&self) -> u64 {
+        self.key.doc_rev
+    }
+
+    pub(crate) const fn static_rank_watermark(&self) -> usize {
+        self.static_rank_watermark
+    }
+
+    pub(crate) const fn pending_all_media_hash(&self) -> u64 {
+        self.pending_all_media_hash
+    }
+
+    /// Clear retained static validity when switching to tile-pyramid compositing so a later
+    /// fallback to direct vector rendering always performs a fresh static build.
+    pub(crate) fn enter_tiled_composite(&mut self, origin: Vec2) {
+        self.valid = false;
+        self.scene_anchor = origin;
+        self.prefix = StaticPrefixLens::default();
+        self.static_widget_ids.clear();
     }
 
     pub(crate) fn excluded_ids(&self) -> &FastSet<NodeId> {
@@ -123,41 +138,66 @@ impl RetainedSceneState {
         zoom: f64,
     ) -> StaticSceneKey {
         self.collect_excluded_ids(input.doc, input.tool, input.peers);
-        let editing_id = match input.tool {
-            ToolState::EditingText { node_id, .. } => Some(node_id.clone()),
-            _ => None,
-        };
-        let interacting_widget = match input.tool {
-            ToolState::InteractingWidget { node_id } => Some(node_id.clone()),
-            _ => None,
-        };
-        let font_gen = input.layout.map_or(0, |(_, g)| g);
-        let dpr = if input.dpr.is_finite() && input.dpr > 0.0 {
-            input.dpr
-        } else {
-            1.0
-        };
-        StaticSceneKey {
-            board_id: input.doc.id.0.clone(),
-            doc_rev: input.doc.revision,
-            doc_len: input.doc.nodes.len(),
-            text_rev: input.text.text_revision(),
-            font_gen,
-            slug_epoch,
-            zoom_bits: zoom.to_bits(),
-            dpr_bits: dpr.to_bits(),
-            is_dark: input.is_dark,
-            html_in_canvas_enabled: input.html_in_canvas_enabled,
-            editing_id,
-            interacting_widget,
-            inline_edit: input.inline_edit.clone(),
-            selection_hash: hash_node_id_set(input.selection),
-            paused_widgets_hash: hash_node_id_set(input.paused_widgets),
-            media_statuses_hash: hash_media_statuses(input.media_statuses),
-            dimmed_hash: hash_dimmed_ids(input.tool, input.peers),
-            excluded_hash: hash_node_id_slice(&self.excluded_ordered),
-            excluded_len: self.excluded_ordered.len(),
+        let (key, all_media_hash) =
+            StaticSceneKey::compute(input, slug_epoch, zoom, &self.excluded_ordered);
+        self.pending_all_media_hash = all_media_hash;
+        key
+    }
+
+    pub(crate) fn reuse_static_buffers(
+        &mut self,
+        bufs: &mut FrameBuffers,
+        media_statuses: &HashMap<(String, Option<u32>), MediaAssetStatus>,
+        zoom: f64,
+    ) {
+        if zoom.to_bits() != self.last_observed_zoom.to_bits() {
+            self.last_observed_zoom = zoom;
+            self.zoom_drift_elapsed_secs = 0.0;
         }
+        bufs.rollback_to_static(&self.prefix);
+        if self.last_all_media_hash != self.pending_all_media_hash {
+            crate::pack_media::patch_static_image_quad_statuses(
+                &mut bufs.image_quad_floats,
+                &bufs.image_assets,
+                media_statuses,
+            );
+            self.last_all_media_hash = self.pending_all_media_hash;
+        }
+    }
+
+    /// Step peer presence and smooth-zoom settle timer together (`0` when completely idle).
+    pub(crate) fn step_zoom(
+        &mut self,
+        peers: &mut PeerTracker,
+        raw_zoom: f64,
+        dt_secs: f64,
+    ) -> crate::presence::PresenceStep {
+        let mut step = peers.step(dt_secs);
+        let zoom = canvas_math::Camera::clamped_zoom(raw_zoom);
+        if !self.valid || self.static_zoom <= 0.0 || (zoom - self.static_zoom).abs() <= 1e-9 {
+            self.zoom_drift_elapsed_secs = 0.0;
+            return step;
+        }
+        if zoom.to_bits() != self.last_observed_zoom.to_bits() {
+            self.last_observed_zoom = zoom;
+            self.zoom_drift_elapsed_secs = 0.0;
+            step.zoom_settling = true;
+            return step;
+        }
+        let dt = if dt_secs.is_finite() {
+            dt_secs.clamp(0.0, 0.2)
+        } else {
+            0.0
+        };
+        self.zoom_drift_elapsed_secs += dt;
+        if self.zoom_drift_elapsed_secs >= ZOOM_SETTLE_SECS {
+            self.valid = false;
+            self.zoom_drift_elapsed_secs = 0.0;
+            step.scene_moved = true;
+        } else {
+            step.zoom_settling = true;
+        }
+        step
     }
 
     pub(crate) fn can_reuse(
@@ -165,8 +205,34 @@ impl RetainedSceneState {
         next_key: &StaticSceneKey,
         view_world: Rect,
         camera_origin: Vec2,
+        zoom: f64,
     ) -> bool {
-        if !self.valid || self.key != *next_key {
+        self.valid
+            && self.key == *next_key
+            && self.geometry_reusable(view_world, camera_origin, zoom)
+    }
+
+    pub(crate) fn can_append_delta_ink(
+        &self,
+        next_key: &StaticSceneKey,
+        spatial: &SpatialIndex,
+        view: (Rect, Vec2, f64),
+    ) -> bool {
+        let (view_world, camera_origin, zoom) = view;
+        self.valid
+            && next_key.doc_rev > self.key.doc_rev
+            && self.static_layout_epoch == spatial.layout_epoch()
+            && self.key.matches_ignoring_doc(next_key)
+            && self.geometry_reusable(view_world, camera_origin, zoom)
+    }
+
+    fn geometry_reusable(&self, view_world: Rect, camera_origin: Vec2, zoom: f64) -> bool {
+        if self.static_zoom <= 0.0 {
+            return false;
+        }
+        let zoom_ok = zoom <= self.static_zoom * ZOOM_REUSE_RATIO
+            && self.static_zoom <= zoom * ZOOM_REUSE_RATIO;
+        if !zoom_ok {
             return false;
         }
         let dx = (camera_origin.x - self.scene_anchor.x).abs();
@@ -176,23 +242,34 @@ impl RetainedSceneState {
             && rect_contains(self.padded_world, view_world)
     }
 
-    /// Begin a static rebuild anchored at `camera_origin`.
-    /// Uses exact `view_world` on cold load and zoom changes (avoiding wasted 2.25× offscreen work
-    /// during pinch-zoom and preserving exact viewport culling), and expands to a 1.5× padded
-    /// window as soon as the user pans at a steady zoom so subsequent pan frames hit zero repacks.
-    pub(crate) fn begin_rebuild(&mut self, key: StaticSceneKey, view_world: Rect, origin: Vec2) {
-        let is_steady_zoom_pan = self.valid
-            && self.key.board_id == key.board_id
-            && self.key.zoom_bits == key.zoom_bits
-            && (self.scene_anchor.x.to_bits() != origin.x.to_bits()
-                || self.scene_anchor.y.to_bits() != origin.y.to_bits());
-        let pad_fraction = if is_steady_zoom_pan {
+    /// Begin a static rebuild anchored at `(origin, zoom)`, keeping `scene_anchor` sticky within
+    /// `MAX_ANCHOR_DRIFT` on the same board so pre-packed `InkTessCache` segments stream via raw `memcpy`.
+    pub(crate) fn begin_rebuild(
+        &mut self,
+        key: StaticSceneKey,
+        view_world: Rect,
+        origin: Vec2,
+        zoom: f64,
+    ) {
+        let same_board = self.static_epoch > 0 && self.key.board_id == key.board_id;
+        let exited_window =
+            self.valid && same_board && !rect_contains(self.padded_world, view_world);
+        let pad_fraction = if exited_window {
             STATIC_PAD_FRACTION
         } else {
             0.0
         };
+        let keep_anchor = same_board
+            && (origin.x - self.scene_anchor.x).abs() <= MAX_ANCHOR_DRIFT
+            && (origin.y - self.scene_anchor.y).abs() <= MAX_ANCHOR_DRIFT;
         self.key = key;
-        self.scene_anchor = origin;
+        self.last_all_media_hash = self.pending_all_media_hash;
+        if !keep_anchor {
+            self.scene_anchor = origin;
+        }
+        self.static_zoom = zoom;
+        self.last_observed_zoom = zoom;
+        self.zoom_drift_elapsed_secs = 0.0;
         self.padded_world = expand_world_rect(view_world, pad_fraction);
         self.static_widget_ids.clear();
         self.valid = false;
@@ -203,15 +280,20 @@ impl RetainedSceneState {
         &mut self,
         bufs: &mut FrameBuffers,
         isolated_passes: usize,
-        visible: &[VisibleNode<'_>],
+        visible: &[StaticEntry<'_>],
+        spatial_watermark: (u64, usize),
     ) {
         self.static_widget_ids.clear();
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Widget { .. }) {
+        for entry in visible {
+            if let StaticEntry::Node(vn) = entry
+                && matches!(vn.node.kind, NodeKind::Widget { .. })
+            {
                 self.static_widget_ids.push(vn.node.id.clone());
             }
         }
         bufs.image_dedup.checkpoint_static();
+        self.static_layout_epoch = spatial_watermark.0;
+        self.static_rank_watermark = spatial_watermark.1;
         self.prefix = StaticPrefixLens {
             rect_floats: bufs.rect_floats.len(),
             ink_floats: bufs.ink_floats.len(),
@@ -226,6 +308,22 @@ impl RetainedSceneState {
         };
         self.static_epoch = self.static_epoch.saturating_add(1).max(1);
         self.valid = true;
+    }
+
+    pub(crate) fn commit_appended_static(
+        &mut self,
+        key: StaticSceneKey,
+        rank_watermark: usize,
+        state: (&FrameBuffers, usize, Option<[f32; DRAW_OP_FLOATS]>),
+    ) {
+        let (bufs, isolated_passes, last_static_draw_op) = state;
+        self.key = key;
+        self.static_rank_watermark = rank_watermark;
+        self.prefix.ink_floats = bufs.ink_floats.len();
+        self.prefix.draw_ops = bufs.draw_ops.len();
+        self.prefix.isolated_passes = isolated_passes;
+        self.prefix.last_static_draw_op = last_static_draw_op;
+        self.static_epoch = self.static_epoch.saturating_add(1).max(1);
     }
 
     pub(crate) fn padded_world(&self) -> Rect {
@@ -254,6 +352,7 @@ impl RetainedSceneState {
             if let Some(node) = doc.nodes.get(id) {
                 out.push(VisibleNode {
                     node,
+                    rank: None,
                     card_layout: None,
                 });
             }
@@ -332,31 +431,27 @@ pub(crate) fn collect_dynamic_excluded_nodes<'a, T: TextCrdt>(
         let Some(node) = scene.doc.nodes.get(id) else {
             continue;
         };
-        if let Some(vis) = evaluate_visible_node(node, scene, memo_text, view) {
+        if let Some(vis) = evaluate_visible_node(node, None, scene, memo_text, view) {
             out.push(vis);
         }
     }
     out
 }
 
-/// Collect static nodes inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
+/// Collect static entries inside `padded_world` excluding `excluded_ids`, plus offscreen media prefetch.
 pub(crate) fn collect_static_nodes<'a, T: TextCrdt>(
-    spatial: &SpatialIndex,
+    spatial: &mut SpatialIndex,
     candidate_ranks: &[u32],
-    excluded: &FastSet<NodeId>,
+    filters: (&FastSet<NodeId>, &mut InkTessCache),
     scene: &EffectiveScene<'_>,
     ctx: (
         &crate::layout_cache::PerFrameTextMemo<'_, T>,
         &'a BoardDoc,
         Rect,
-        f64,
+        Camera,
     ),
-) -> (Vec<VisibleNode<'a>>, Vec<&'a Node>) {
-    let (mut visible, offscreen_media) = collect_frame_nodes(spatial, candidate_ranks, scene, ctx);
-    if !excluded.is_empty() {
-        visible.retain(|vn| !excluded.contains(&vn.node.id));
-    }
-    (visible, offscreen_media)
+) -> (Vec<StaticEntry<'a>>, Vec<&'a Node>) {
+    collect_static_entries(spatial, candidate_ranks, filters, scene, ctx)
 }
 
 fn scene_order_key<'a>(id: &'a NodeId, n: Option<&'a Node>) -> (usize, &'a str, &'a str) {
@@ -394,53 +489,21 @@ fn rect_contains(outer: Rect, inner: Rect) -> bool {
         && inner.y + inner.height <= outer.y + outer.height
 }
 
-fn hash_node_id_set(set: &BTreeSet<NodeId>) -> u64 {
-    let mut h = Fnv1aHasher::new();
-    set.len().hash(&mut h);
-    for id in set {
-        id.0.hash(&mut h);
+pub(crate) fn step_presence(
+    engine: &mut crate::CanvasEngine,
+    dt_secs: f64,
+) -> crate::presence::PresenceStep {
+    let mut step =
+        engine
+            .scratch
+            .retained
+            .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs);
+    let (tiles_dirty, tiles_settling) = engine.scratch.tile_planner.step(dt_secs);
+    if tiles_dirty {
+        step.scene_moved = true;
     }
-    h.finish()
-}
-
-fn hash_node_id_slice(ids: &[NodeId]) -> u64 {
-    let mut h = Fnv1aHasher::new();
-    ids.len().hash(&mut h);
-    for id in ids {
-        id.0.hash(&mut h);
+    if tiles_settling {
+        step.zoom_settling = true;
     }
-    h.finish()
-}
-
-fn hash_dimmed_ids(tool: &ToolState, peers: &PeerTracker) -> u64 {
-    let mut acc = 0_u64;
-    let mut count = 0_u64;
-    if let ToolState::Erasing(e) = tool {
-        for id in &e.pending_removals {
-            let mut h = Fnv1aHasher::new();
-            id.0.hash(&mut h);
-            acc ^= h.finish().rotate_left(11);
-            count = count.saturating_add(1);
-        }
-    }
-    peers.for_each_dimmed_id(|id| {
-        let mut h = Fnv1aHasher::new();
-        id.0.hash(&mut h);
-        acc ^= h.finish().rotate_left(17);
-        count = count.saturating_add(1);
-    });
-    acc ^ count.wrapping_mul(0x9e37_79b9_7f4a_7c15)
-}
-
-fn hash_media_statuses(map: &HashMap<(String, Option<u32>), MediaAssetStatus>) -> u64 {
-    // Order-independent combine over HashMap entries.
-    let mut acc = (map.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    for ((sha, page), status) in map {
-        let mut h = Fnv1aHasher::new();
-        sha.hash(&mut h);
-        page.hash(&mut h);
-        status.as_u32().hash(&mut h);
-        acc ^= h.finish().rotate_left(7);
-    }
-    acc
+    step
 }

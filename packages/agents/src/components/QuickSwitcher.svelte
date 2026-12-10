@@ -73,6 +73,12 @@
     makeAction("newThread", "agents.switcher.action_new_thread", "gn", "new start thread agent compose"),
     makeAction("goIssues", "agents.switcher.action_issues", "gi", "issues backlog ready list"),
     makeAction("goVerify", "agents.switcher.action_verify", "gv", "verify review queue approve"),
+    makeAction(
+      "goProviders",
+      "agents.switcher.action_settings",
+      navigator.userAgent.includes("Mac") ? "⌘," : "Ctrl+,",
+      "settings machines providers setup ssh antigravity claude codex install auth login remote",
+    ),
     ...(hasOutliner
       ? [
           makeAction(

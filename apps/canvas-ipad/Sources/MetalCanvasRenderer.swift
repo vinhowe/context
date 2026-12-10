@@ -25,6 +25,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private let slugPass: MetalSlugPass
   private let imagePass: MetalImagePass
   private let strokeAtlas: MetalTranslucentStrokeAtlas
+  private let tileAtlas: MetalTileAtlas
   private var hdrPromotion = CanvasHdrPromotionTracker()
 
   private static let maxInFlightFrames = 3
@@ -87,7 +88,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.slugPass = sPass
     self.imagePass = pass
     self.strokeAtlas = MetalTranslucentStrokeAtlas(device: device, pixelFormat: pixelFormat)
+    self.tileAtlas = MetalTileAtlas(device: device, pixelFormat: pixelFormat)
     super.init()
+    bridge.setTilePoolCapacity(UInt32(tileAtlas.capacity))
     redrawRelay.fire = { [weak self] in self?.markActive() }
     redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
       bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
@@ -155,6 +158,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     pipelinesByFormat[format] = target; pipelineFormat = format; pipelines = target
     slugPass.setTargetPixelFormat(format); imagePass.setTargetPixelFormat(format)
     strokeAtlas.setTargetPixelFormat(format)
+    if tileAtlas.setTargetPixelFormat(format) { bridge.invalidateTilePool() }
   }
 
   private func renderFrame(in view: MTKView, preacquiredDrawable: (any CAMetalDrawable)?) {
@@ -194,13 +198,17 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
       origin: SIMD2<Float>(Float(frame.origin_x), Float(frame.origin_y)),
       viewport: SIMD2<Float>(Float(bounds.width), Float(bounds.height)),
       zoom: Float(frame.zoom), dpr: Float(view.contentScaleFactor),
-      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 0.0,
+      isDark: isDark ? 1.0 : 0.0, isLinear: isLinearTarget ? 3.0 : 2.0,
       anchorOffsetRel: SIMD2<Float>(frame.anchor_offset_rel_x, frame.anchor_offset_rel_y)
     )
-    let uploadedInk = uploadInkBuffer(frame: frame, slot: slot)
+    if frame.pending_tile_bake_count > 0 {
+      encodePendingTileBakes(cmdBuf: cmdBuf, count: Int(frame.pending_tile_bake_count), isLinearTarget: isLinearTarget, edrHeadroom: edrHeadroom, frameSlot: slot)
+    }
+    let mainSlot = slot * 3 + 2
+    let uploadedInk = uploadInkBuffer(frame: frame, slot: mainSlot, includePredicted: true)
     if let inkBuf = uploadedInk?.buf {
-      strokeAtlas.prepare(frame: frame, uniforms: uniforms, slotIndex: slot)
-      strokeAtlas.encodePrePass(cmdBuf: cmdBuf, uniforms: &uniforms, inkBuf: inkBuf, slotIndex: slot, pipelines: pipelines)
+      strokeAtlas.prepare(frame: frame, uniforms: uniforms, slotIndex: mainSlot)
+      strokeAtlas.encodePrePass(cmdBuf: cmdBuf, uniforms: &uniforms, inkBuf: inkBuf, slotIndex: mainSlot, pipelines: pipelines)
     } else {
       strokeAtlas.resetFrame()
     }
@@ -221,10 +229,11 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    tileAtlas.encodeComposite(enc: enc, uniforms: &uniforms, frame: frame, slotIndex: slot, pipelines: pipelines)
 
     let imgMs = encodeDrawOps(
       cmdBuf: cmdBuf, drawableTex: drawable.texture, enc: &enc,
-      uniforms: &uniforms, frame: frame, uploadedInk: uploadedInk, edrHeadroom: edrHeadroom, slotIndex: slot
+      uniforms: &uniforms, frame: frame, uploadedInk: uploadedInk, edrHeadroom: edrHeadroom, slotIndex: mainSlot, isTileBake: false
     )
     encodeReticleIfVisible(enc: enc, uniforms: &uniforms, frame: frame)
     enc.endEncoding()
@@ -267,6 +276,42 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     }
   }
 
+  private func encodePendingTileBakes(
+    cmdBuf: MTLCommandBuffer, count: Int, isLinearTarget: Bool, edrHeadroom: Float, frameSlot: Int
+  ) {
+    for b in 0..<min(count, MetalTileAtlas.maxBakePerFrame) {
+      let bake = bridge.prepareTileBakeFrame(b)
+      guard bake.valid else { continue }
+      var bakeUniforms = MetalTileAtlas.bakeUniforms(for: bake, isLinearTarget: isLinearTarget)
+      let bakeSlot = frameSlot * 3 + b
+      if Int(bake.tile_composite_float_len) >= MetalTileAtlas.floatsPerQuad {
+        tileAtlas.encodeDownsample(
+          cmdBuf: cmdBuf,
+          uniforms: &bakeUniforms,
+          bake: bake,
+          slotIndex: bakeSlot,
+          pipelines: pipelines
+        )
+        continue
+      }
+      guard let layerTex = tileAtlas.layerView(for: Int(bake.layer)) else { continue }
+      let bakeFrame = MetalTileAtlas.frameView(from: bake)
+      let bakeInk = uploadInkBuffer(frame: bakeFrame, slot: bakeSlot, includePredicted: false)
+      if let inkBuf = bakeInk?.buf {
+        strokeAtlas.prepare(frame: bakeFrame, uniforms: bakeUniforms, slotIndex: bakeSlot)
+        strokeAtlas.encodePrePass(cmdBuf: cmdBuf, uniforms: &bakeUniforms, inkBuf: inkBuf, slotIndex: bakeSlot, pipelines: pipelines)
+      } else {
+        strokeAtlas.resetFrame()
+      }
+      guard var tileEnc = tileAtlas.makeBakePassEncoder(cmdBuf: cmdBuf, layerTex: layerTex) else { continue }
+      encodeDrawOps(
+        cmdBuf: cmdBuf, drawableTex: layerTex, enc: &tileEnc,
+        uniforms: &bakeUniforms, frame: bakeFrame, uploadedInk: bakeInk, edrHeadroom: edrHeadroom, slotIndex: bakeSlot, isTileBake: true
+      )
+      tileEnc.endEncoding()
+    }
+  }
+
   private func uploadRectBuffer(frame: CanvasFrameView, slot: Int) -> MTLBuffer? {
     guard Int(frame.rect_float_len) / floatsPerInstance > 0 else { return nil }
     return rectRing.upload(
@@ -276,31 +321,31 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     )
   }
 
-  private func uploadInkBuffer(frame: CanvasFrameView, slot: Int) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
+  private func uploadInkBuffer(frame: CanvasFrameView, slot: Int, includePredicted: Bool) -> (buf: MTLBuffer, baseSegs: Int, predSegs: Int)? {
     let baseInkFloats = Int(frame.ink_float_len)
-    let predFloats = predictedInkFloats.count
-    guard (baseInkFloats + predFloats) / floatsPerInstance > 0,
+    let pred = includePredicted ? predictedInkFloats : []
+    guard (baseInkFloats + pred.count) / floatsPerInstance > 0,
       let buf = inkRing.upload(
         device: device, slot: slot, ptr: frame.ink_ptr,
         baseFloats: baseInkFloats, staticFloats: Int(frame.static_ink_float_len),
-        staticEpoch: frame.static_epoch, extraTail: predictedInkFloats
+        staticEpoch: frame.static_epoch, extraTail: pred
       )
     else { return nil }
-    return (buf, baseInkFloats / floatsPerInstance, predFloats / floatsPerInstance)
+    return (buf, baseInkFloats / floatsPerInstance, pred.count / floatsPerInstance)
   }
 
   @discardableResult
   private func encodeDrawOps(
     cmdBuf: MTLCommandBuffer, drawableTex: MTLTexture, enc: inout MTLRenderCommandEncoder,
     uniforms: inout CameraUniforms, frame: CanvasFrameView,
-    uploadedInk: (buf: MTLBuffer, baseSegs: Int, predSegs: Int)?, edrHeadroom: Float, slotIndex: Int
+    uploadedInk: (buf: MTLBuffer, baseSegs: Int, predSegs: Int)?, edrHeadroom: Float, slotIndex: Int, isTileBake: Bool
   ) -> Double {
     let uploadedRectBuf = uploadRectBuffer(frame: frame, slot: slotIndex)
     slugPass.prepareFrame(frame: frame, slotIndex: slotIndex)
     let tImg0 = CACurrentMediaTime()
-    let imageAssets =
+    let imageAssets: [CanvasImageAssetDescriptor] =
       (frame.image_assets_epoch > 0 || frame.image_quad_float_len > 0)
-      ? bridge.imageAssets(forEpoch: frame.image_assets_epoch)
+      ? (isTileBake ? bridge.tileBakeImageAssets() : bridge.imageAssets(forEpoch: frame.image_assets_epoch))
       : []
     imagePass.prepareFrame(frame: frame, assets: imageAssets, slotIndex: slotIndex)
     let imgMs = (CACurrentMediaTime() - tImg0) * 1000.0
@@ -388,9 +433,9 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private func encodeReticleIfVisible(enc: MTLRenderCommandEncoder, uniforms: inout CameraUniforms, frame: CanvasFrameView) {
     guard let pt = hoverPoint else { return }
     let mode = CanvasToolMode(rawValue: frame.tool_mode) ?? .select
-    guard mode == .ink || mode == .eraser else { return }
-    let kind: Float = mode == .ink ? 1.0 : 2.0
-    let radiusPt: Float = mode == .ink ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0) : max(frame.active_eraser_radius, 4.0)
+    guard mode.isInkLike || mode == .eraser else { return }
+    let kind: Float = mode.isInkLike ? 1.0 : 2.0
+    let radiusPt: Float = mode.isInkLike ? max(frame.active_pen_width * 0.45 * Float(frame.zoom), 2.0) : max(frame.active_eraser_radius, 4.0)
     var reticle = ReticleUniforms(
       posPt: SIMD2<Float>(Float(pt.x), Float(pt.y)), radiusPt: radiusPt, kind: kind,
       color: SIMD4<Float>(frame.active_color_r, frame.active_color_g, frame.active_color_b, frame.active_color_a)

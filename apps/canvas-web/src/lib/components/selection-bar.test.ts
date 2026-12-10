@@ -37,6 +37,16 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
     assert.match(server.js, /'aria-pressed'/);
   });
 
+  void it("SelectionLinkUnfurlControls compiles cleanly with Small and Big size options", () => {
+    const { source, js } = compileSvelte("SelectionLinkUnfurlControls.svelte", "client");
+    const server = compileSvelte("SelectionLinkUnfurlControls.svelte", "server");
+    assert.match(source, /data-link-unfurl-inspector/);
+    assert.match(source, /link_unfurl\.size_small/);
+    assert.match(source, /link_unfurl\.size_big/);
+    assert.match(js, /onSetLinkUnfurlSize/);
+    assert.match(server.js, /data-link-unfurl-size/);
+  });
+
   void it("SelectionAlignControls accepts optional disabled prop and gates align + distribute buttons", () => {
     const { source, js } = compileSvelte("SelectionAlignControls.svelte", "server");
     assert.match(source, /disabled\?: boolean;/);

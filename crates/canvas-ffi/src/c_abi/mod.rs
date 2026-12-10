@@ -2,9 +2,11 @@ mod generated;
 mod macros;
 #[cfg(test)]
 mod tests;
+mod tile_bake;
 
 pub use crate::ffi_bindings;
 pub use generated::*;
+pub use tile_bake::{CanvasTileBakeView, canvas_prepare_tile_bake_frame};
 
 use canvas_client::CanvasClientCore;
 use core::ffi::{CStr, c_char};
@@ -67,6 +69,9 @@ pub struct CanvasFrameView {
     pub static_ink_float_len: usize,
     pub static_glyph_float_len: usize,
     pub static_image_quad_float_len: usize,
+    pub tile_composite_ptr: *const f32,
+    pub tile_composite_float_len: usize,
+    pub pending_tile_bake_count: usize,
 }
 
 impl CanvasFrameView {
@@ -109,11 +114,14 @@ impl CanvasFrameView {
             static_ink_float_len: 0,
             static_glyph_float_len: 0,
             static_image_quad_float_len: 0,
+            tile_composite_ptr: ptr::null(),
+            tile_composite_float_len: 0,
+            pending_tile_bake_count: 0,
         }
     }
 }
 
-const fn slice_ptr_len<T>(slice: &[T]) -> (*const T, usize) {
+pub(super) const fn slice_ptr_len<T>(slice: &[T]) -> (*const T, usize) {
     if slice.is_empty() {
         (ptr::null(), 0)
     } else {
@@ -264,6 +272,8 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         let (slug_curve_ptr, slug_curve_float_len) = slice_ptr_len(frame.slug_curves);
         let (slug_band_ptr, slug_band_u32_len) = slice_ptr_len(frame.slug_bands);
         let (image_quad_ptr, image_quad_float_len) = slice_ptr_len(frame.image_quad_floats);
+        let (tile_composite_ptr, tile_composite_float_len) =
+            slice_ptr_len(frame.tile_composite_floats);
         let slug_epoch = frame.slug_epoch;
         let image_assets_epoch = frame.image_assets_epoch;
         let anchor_offset_rel = frame.anchor_offset_rel;
@@ -273,7 +283,12 @@ pub unsafe extern "C" fn canvas_prepare_frame(
         let static_glyph_float_len = frame.static_glyph_floats;
         let static_image_quad_float_len = frame.static_image_quad_floats;
         let eng = h.core.engine();
-        let active_col = eng.prefs.active_color().to_extended_linear_srgb();
+        let pending_tile_bake_count = eng.pending_tile_bake_count();
+        let active_col = eng
+            .prefs
+            .active_color()
+            .adapt_for_theme(eng.is_dark)
+            .to_linear_srgb_in_display_p3();
         CanvasFrameView {
             origin_x: eng.camera.origin.x,
             origin_y: eng.camera.origin.y,
@@ -312,6 +327,9 @@ pub unsafe extern "C" fn canvas_prepare_frame(
             static_ink_float_len,
             static_glyph_float_len,
             static_image_quad_float_len,
+            tile_composite_ptr,
+            tile_composite_float_len,
+            pending_tile_bake_count,
         }
     }))
     .unwrap_or_else(|_| CanvasFrameView::empty())

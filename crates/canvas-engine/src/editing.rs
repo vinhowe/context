@@ -23,6 +23,7 @@ pub struct EditSessionView {
     pub text: String,
     pub caret_utf16: usize,
     pub style: CardStyle,
+    pub fill: Option<Oklch>,
 }
 
 /// Visible `FigJam` Section header pill projected to screen coords for thin Web/iPad label overlays.
@@ -41,6 +42,7 @@ pub struct VisibleSection {
     pub screen_height: f64,
     pub zoom: f64,
     pub is_selected: bool,
+    pub is_hidden: bool,
 }
 
 /// Visible `FigJam` Connector mid-line label anchor projected to screen coords for thin Web/iPad overlays.
@@ -111,7 +113,8 @@ pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<E
     };
     let layout = engine.layout_card(&text, eff_bounds.width, &style);
     let local = world_to_node_local(world, eff_bounds, rot);
-    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y);
+    let dy = canvas_layout::card_vertical_offset(&style, eff_bounds.height, layout.content_height);
+    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y - dy);
     engine.selection.clear();
     engine.selection.insert(target.id.clone());
     engine.tool = ToolState::EditingText {
@@ -177,8 +180,16 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
     };
     let node = engine.sync.view_doc.nodes.get(node_id)?;
     let (text_key, style) = card_text_and_style(node)?;
+    let raw_fill = match &node.kind {
+        NodeKind::Card { fill, .. } => *fill,
+        _ => Oklch::new(0.0, 0.0, 0.0, 0.0),
+    };
+    let fill = (style.chrome == CardChrome::Card)
+        .then(|| crate::resolve_card_fill_oklch(raw_fill, engine.is_dark))
+        .flatten();
     let text = engine.sync.text.get_text(text_key);
     let scene = engine.effective_scene();
+    let style = scene.card_style(node, style);
     let eff = scene.effective_node_bounds(&engine.sync.text, node);
     let rot = scene.node_rotation(node);
     let z = Camera::clamped_zoom(engine.camera.zoom);
@@ -195,6 +206,7 @@ pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
         text,
         caret_utf16: *caret_utf16,
         style,
+        fill,
     })
 }
 
@@ -255,19 +267,20 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
     let z = Camera::clamped_zoom(engine.camera.zoom);
     let view_world = sanitize_view_world(engine.camera, viewport, z);
     let scene = engine.effective_scene();
-    let mut sections: Vec<&Node> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Section { .. }))
-        .collect();
-    sections.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+    let sections = crate::selection_style::section_nested::visible_sections_ordered(
+        &engine.sync.view_doc,
+        engine.sync.view_doc.nodes.values(),
+    );
 
     sections
         .into_iter()
         .filter_map(|node| {
-            let NodeKind::Section { title, fill } = &node.kind else {
+            let NodeKind::Section {
+                title,
+                fill,
+                is_hidden,
+            } = &node.kind
+            else {
                 return None;
             };
             let bounds = scene.node_bounds_raw(node);
@@ -291,6 +304,7 @@ pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSec
                 screen_height: bounds.height * z,
                 zoom: z,
                 is_selected: engine.selection.contains(&node.id),
+                is_hidden: *is_hidden,
             })
         })
         .collect()

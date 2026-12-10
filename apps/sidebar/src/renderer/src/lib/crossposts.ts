@@ -7,14 +7,11 @@ import { nameOf, type Span } from "$shared/buffers";
 import type { Entry, Id, Model } from "$shared/model";
 import { isGlance } from "./glance";
 import { isGroup, isRow, type CrossPost, type GroupLine, type Line } from "./lines";
-import type { Row, Section } from "./outline";
+import { isDirectorySection, type Row } from "./outline";
 import { qualifiedTitle } from "./outlinepath";
 import { dayTitle } from "./plantext";
 
 export type { CrossPost };
-
-/** Sections that are thread directories (already showing AreaNames / Mirror) rather than outlines. */
-const SUPPRESSED_SECTIONS = new Set<Section | null>(["recent", "areas"]);
 
 /** Other live, non-buffer threads `entry` is filed into besides `context`. */
 export function otherParentsOf(model: Model, entry: Entry, context: Id | null): Entry[] {
@@ -56,7 +53,7 @@ function bufferOriginOf(model: Model, entry: Entry, today?: string): CrossPost[]
  *  `links` (Linked from), entries filed only in day/week/month buffers surface their buffer so
  *  backlinks from Today or past days show a clean day origin header. */
 export function crossPostsOf(model: Model, row: Row, today?: string): CrossPost[] {
-  if (SUPPRESSED_SECTIONS.has(row.section)) return [];
+  if (isDirectorySection(row.section)) return [];
   const parents = otherParentsOf(model, row.entry, row.context).map((t) => ({
     id: t.id,
     title: qualifiedTitle(model, t, row.context),

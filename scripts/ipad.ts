@@ -9,9 +9,10 @@ import * as r from "./lib/ipad-remote.ts";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const VALID_SCENES =
   "default empty peers selection palette review editing slug-math media-lock media-pdf stress widget-zoom".split(" ");
+const VALID_TOOLS = "select ink highlighter eraser hand text lasso section connector card".split(" ");
 const USAGE = {
   build: `Syncs the minimal Rust + iPad workspace to photon (Mac) and builds CanvasIPad.\n\nUsage:\n  scripts/build-ipad.sh [sim|device]\n\nModes:\n  sim     Build single-slice aarch64-apple-ios-sim staticlib + Simulator app (default)\n  device  Build aarch64-apple-ios staticlib, sign via context-signing keychain, install onto muon`,
-  shot: `Deterministic headless iPad Simulator screenshot capture on photon (Mac).\nSTRICTLY HEADLESS: uses \`xcrun simctl\` only -- NEVER opens Simulator.app GUI,\nand always shuts the simulator down cleanly via an EXIT/INT/TERM trap.\n\nUsage:\n  scripts/shot-ipad.sh [options] <out.png>\n  scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]\n\nOptions:\n  --scene <name>        ${VALID_SCENES.join(" | ")} (default: default)\n  --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)\n  --query <text>        prefill Command Palette search query (used with --scene palette)\n  --appearance <mode>   light | dark (default: light)\n  --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)\n  --wait <secs>         post-launch settle sleep in seconds (default: $SHOT_SETTLE_SECS or 4.0)\n  --skip-build          reuse existing Debug-Dev Simulator build on photon\n  --device <udid>       explicit iPad simulator UDID on photon\n  -h, --help            show this help message`,
+  shot: `Deterministic headless iPad Simulator screenshot capture on photon (Mac).\nSTRICTLY HEADLESS: uses \`xcrun simctl\` only -- NEVER opens Simulator.app GUI,\nand always shuts the simulator down cleanly via an EXIT/INT/TERM trap.\n\nUsage:\n  scripts/shot-ipad.sh [options] <out.png>\n  scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]\n\nOptions:\n  --scene <name>        ${VALID_SCENES.join(" | ")} (default: default)\n  --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)\n  --query <text>        prefill Command Palette search query (used with --scene palette)\n  --appearance <mode>   light | dark (default: light)\n  --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)\n  --tool <mode>         ${VALID_TOOLS.join(" | ")} (overrides active tool mode)\n  --wait <secs>         post-launch settle sleep in seconds (default: $SHOT_SETTLE_SECS or 4.0)\n  --skip-build          reuse existing Debug-Dev Simulator build on photon\n  --device <udid>       explicit iPad simulator UDID on photon\n  -h, --help            show this help message`,
   test: `Runs CanvasIPadTests (unit/FFI/Metal) and CanvasIPadUITests (XCUITest) on photon (Mac).\nSTRICTLY HEADLESS: uses \`xcrun simctl\` only -- NEVER opens Simulator.app GUI, boots with\naudio/telephony/media LaunchDaemons disabled, passes -shot-offline via the Canvas-Dev scheme,\nand shuts the simulator down cleanly via EXIT/INT/TERM/HUP trap (unless --keep-sim succeeds).\n\nUsage:\n  scripts/test-ipad.sh [options]\n\nOptions:\n  --unit-only        run only CanvasIPadTests\n  --ui-only          run only CanvasIPadUITests\n  --only <spec>      run only matching test target/class/method (repeatable; e.g. CanvasIPadTests/TrackATests/testFoo)\n  --skip-build       reuse existing simulator build on photon (test-without-building)\n  --force-build      bypass incremental Rust/xcodegen fingerprint skip\n  --keep-sim         reuse a warm audio-disabled simulator across runs (still shuts down on failure)\n  --fresh-sim        force CoreSimulatorService reset + cold boot (overrides warm reuse)\n  --device <udid>    explicit iPad simulator UDID on photon\n  -h, --help         show this help message`,
 };
 
@@ -69,6 +70,9 @@ function validateShotOpts(
   const dock = str("dock");
   if (dock && !["bottom", "top", "left", "right"].includes(dock))
     fail(2, `[shot-ipad] Invalid --dock '${dock}' (expected: bottom|top|left|right)`);
+  const tool = str("tool");
+  if (tool && !VALID_TOOLS.includes(tool))
+    fail(2, `[shot-ipad] Invalid --tool '${tool}' (expected: ${VALID_TOOLS.join("|")})`);
   const settleSecs = str("wait", process.env.SHOT_SETTLE_SECS ?? "4.0");
   if (!/^(\d+(\.\d+)?|\.\d+)$/.test(settleSecs) || Number(settleSecs) <= 0) {
     fail(2, `[shot-ipad] Invalid --wait / SHOT_SETTLE_SECS '${settleSecs}' (expected positive number)`);
@@ -78,6 +82,7 @@ function validateShotOpts(
     query: str("query"),
     appearance,
     dock,
+    tool,
     settleSecs,
     skipBuild: v["skip-build"] === true,
     deviceUdid: str("device"),
@@ -95,7 +100,7 @@ function optSpec(bools: string, strs: string, mults = ""): ParseArgsConfig["opti
 function parseShotArgs(argv: readonly string[]) {
   const res = parseCli(argv, "shot-ipad", USAGE.shot, {
     allowPositionals: true,
-    options: optSpec("skip-build", "scene query appearance dock wait device", "batch"),
+    options: optSpec("skip-build", "scene query appearance dock tool wait device", "batch"),
   });
   if (!res) return null;
   if (res.positionals.length > 1)
@@ -169,7 +174,7 @@ xcrun devicectl device install app --device ${r.shQuote(ctx.deviceUdid)} "$APP_P
 }
 
 function buildShotScript(ctx: r.IpadContext, opts: ShotOpts, sim: r.SimInfo, remoteTmp: string): string {
-  const extra = `${opts.query ? ` -shot-query ${r.shQuote(opts.query)}` : ""}${opts.dock ? ` -shot-dock ${r.shQuote(opts.dock)}` : ""}`;
+  const extra = `${opts.query ? ` -shot-query ${r.shQuote(opts.query)}` : ""}${opts.dock ? ` -shot-dock ${r.shQuote(opts.dock)}` : ""}${opts.tool ? ` -shot-tool ${r.shQuote(opts.tool)}` : ""}`;
   return `${r.SIM_BOOT_SNIPPET}
 set -euo pipefail
 APP_PATH="$HOME/${ctx.remoteDir}/apps/canvas-ipad/Build/DerivedData/Build/Products/Debug-Dev-iphonesimulator/Context.app"
@@ -190,6 +195,14 @@ done
 echo "[shot-ipad] Shutting down simulator..."\n`;
 }
 
+function formatShotExtras(opts: ShotOpts): string {
+  const parts: string[] = [];
+  if (opts.dock) parts.push(`dock=${opts.dock}`);
+  if (opts.tool) parts.push(`tool=${opts.tool}`);
+  if (opts.query) parts.push(`query=${opts.query}`);
+  return parts.length ? `, ${parts.join(", ")}` : "";
+}
+
 async function cmdShot(
   ctx: r.IpadContext,
   opts: ShotOpts,
@@ -205,7 +218,7 @@ async function cmdShot(
     await executeBuild(ctx, "sim");
   }
   for (const s of opts.shots) mkdirSync(dirname(s.outPath), { recursive: true });
-  const extras = `${opts.dock ? `, dock=${opts.dock}` : ""}${opts.query ? `, query=${opts.query}` : ""}`;
+  const extras = formatShotExtras(opts);
   console.log(
     `[shot-ipad] Capturing ${scenes.length} headless iPad screenshot(s) (scenes=${scenes.join(",")}, appearance=${opts.appearance}${extras}, wait=${opts.settleSecs}s)...`,
   );

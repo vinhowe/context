@@ -10,6 +10,7 @@ import {
   syntaxTreeChanged,
 } from "@context/editor";
 import { getCM } from "@replit/codemirror-vim";
+import { handleEditorUrlPaste } from "./link-unfurl.ts";
 import { type LayoutMathFn, LiveMathWidget } from "./live-preview-math.ts";
 import { buildLivePreviewTheme } from "./live-preview-theme.ts";
 import type { CardStyle } from "#lib/wasm/bridge";
@@ -17,12 +18,18 @@ import type { CardStyle } from "#lib/wasm/bridge";
 /** Extension compartment for live-toggling `@replit/codemirror-vim` without remounting the editor. */
 const vimCompartment = new Compartment();
 
+/** Extension compartment for live-reconfiguring theme, wrapping, and math zoom without destroying `EditorView`. */
+const presentationCompartment = new Compartment();
+
 export type VimSubMode = "normal" | "insert" | "replace" | "visual" | "visual-line" | "visual-block";
 
-export interface LivePreviewConfig {
+export interface LivePreviewPresentation {
   layoutMath: LayoutMathFn;
   zoom: number;
   style: CardStyle;
+}
+
+export interface LivePreviewConfig extends LivePreviewPresentation {
   vimMode: boolean;
   onClose: () => void;
 }
@@ -66,7 +73,7 @@ function overlapsAnyMath(mathSpans: readonly MathSpan[], from: number, to: numbe
 function addMathDecos(
   state: EditorState,
   spans: readonly MathSpan[],
-  config: LivePreviewConfig,
+  config: Pick<LivePreviewPresentation, "layoutMath" | "zoom">,
   out: Range<Decoration>[],
 ): void {
   for (const span of spans) {
@@ -100,7 +107,10 @@ function addMathDecos(
 }
 
 /** Build CodeMirror live-preview decorations using `@context/editor`'s CommonMark AST and math scanners. */
-export function buildLiveDecorations(state: EditorState, config: LivePreviewConfig): DecorationSet {
+export function buildLiveDecorations(
+  state: EditorState,
+  config: Pick<LivePreviewPresentation, "layoutMath" | "zoom">,
+): DecorationSet {
   const mathSpans = findMathSpans(state.doc.toString());
   const tokens = scanMarkdownTokens(state);
   const decos: Range<Decoration>[] = [];
@@ -189,15 +199,34 @@ export function isInVimSubMode(view: EditorView): boolean {
   );
 }
 
-/** Create the CodeMirror 6 extension bundle for Obsidian-style Live Preview editing. */
-export function createLivePreviewExtensions(config: LivePreviewConfig): Extension[] {
+function buildPresentationExtension(pres: LivePreviewPresentation): Extension {
   const liveField = StateField.define<DecorationSet>({
-    create: (state) => buildLiveDecorations(state, config),
+    create: (state) => buildLiveDecorations(state, pres),
     update: (prev, tr) =>
-      tr.docChanged || tr.selection || syntaxTreeChanged(tr) ? buildLiveDecorations(tr.state, config) : prev,
+      tr.docChanged || tr.selection || syntaxTreeChanged(tr) ? buildLiveDecorations(tr.state, pres) : prev,
     provide: (f) => EditorView.decorations.from(f),
   });
+  return [
+    ...(pres.style.sizing === "auto_width" ? [] : [EditorView.lineWrapping]),
+    liveField,
+    buildLivePreviewTheme(pres.zoom, pres.style),
+  ];
+}
 
+/** Build the transaction effect that reconfigures live-preview presentation on an existing `EditorState`. */
+export function livePreviewPresentationEffect(pres: LivePreviewPresentation) {
+  return presentationCompartment.reconfigure(buildPresentationExtension(pres));
+}
+
+/** Reconfigure typography, wrapping, and math zoom in-place without destroying the focused `EditorView`. */
+export function reconfigureLivePreviewPresentation(view: EditorView, pres: LivePreviewPresentation): void {
+  view.dispatch({
+    effects: livePreviewPresentationEffect(pres),
+  });
+}
+
+/** Create the CodeMirror 6 extension bundle for Obsidian-style Live Preview editing. */
+export function createLivePreviewExtensions(config: LivePreviewConfig): Extension[] {
   // In Vim mode: Escape drops Insert/Visual/pending-operator -> Normal; Escape in clean Normal exits card.
   const closeKeys = Prec.high(
     keymap.of([
@@ -219,14 +248,22 @@ export function createLivePreviewExtensions(config: LivePreviewConfig): Extensio
     ]),
   );
 
+  const pasteUrl = EditorView.domEventHandlers({
+    paste: (event, view) => {
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!handleEditorUrlPaste(view, text)) return false;
+      event.preventDefault();
+      return true;
+    },
+  });
+
   return [
     createMarkdownParser(),
     closeKeys,
+    pasteUrl,
     vimCompartment.of(config.vimMode ? createVimExtension({ status: false }) : []),
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-    ...(config.style.sizing === "auto_width" ? [] : [EditorView.lineWrapping]),
-    liveField,
-    buildLivePreviewTheme(config.zoom, config.style),
+    presentationCompartment.of(buildPresentationExtension(config)),
   ];
 }

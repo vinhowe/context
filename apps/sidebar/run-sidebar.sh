@@ -25,9 +25,10 @@ if [ -d "$HOME/Library/Application Support/context-sidebar" ]; then
   /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$HOME/Library/Application Support/context-sidebar/context.app" 2>/dev/null || true
   rm -rf "$HOME/Library/Application Support/context-sidebar"
 fi
-export SIDEBAR_DEBUG=1 SIDEBAR_DEBUG_PORT=9334
-# Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log while testing).
+# Local overrides (e.g. SIDEBAR_DATA=/tmp/sidebar-test for a throwaway log, or SIDEBAR_DEBUG=0 to disable CDP).
 [ -f "$HOME/.context.env" ] && set -a && . "$HOME/.context.env" && set +a
+export SIDEBAR_DEBUG="${SIDEBAR_DEBUG:-1}"
+export SIDEBAR_DEBUG_PORT="${SIDEBAR_DEBUG_PORT:-9334}"
 # As Context (context-app.sh), or as Electron while there's no Context.app.
 APP="$HOME/Applications/Context.app/Contents/MacOS/Electron"
 [ -x "$APP" ] || APP="node_modules/electron/dist/$(cat node_modules/electron/path.txt)"

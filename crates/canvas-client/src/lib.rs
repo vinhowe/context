@@ -14,6 +14,7 @@ pub mod media_create;
 pub mod media_import;
 pub mod perf_metrics;
 pub mod png_hdr;
+mod rpc_helpers;
 mod rpc_instance;
 mod rpc_schema;
 mod rpc_static;
@@ -134,6 +135,17 @@ impl CanvasClientCore {
             self.last_viewport = vp;
         }
         self.engine.prepare_frame(vp)
+    }
+
+    /// Serialize image assets referenced by the most recently prepared tile-bake frame as JSON.
+    #[must_use]
+    pub fn tile_bake_image_assets_json(&self) -> String {
+        let assets = self
+            .engine
+            .scratch()
+            .last_tile_bake_frame()
+            .map_or(&[][..], |f| f.image_assets);
+        serde_json::to_string(assets).unwrap_or_else(|_| "[]".to_owned())
     }
 
     pub fn pan(&mut self, dx: f64, dy: f64) {

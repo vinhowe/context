@@ -184,6 +184,10 @@ extension CanvasEngineBridge {
     mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_align", ["align": align]) }
   }
 
+  func setSelectionVerticalAlign(_ align: String) {
+    mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_vertical_align", ["vertical_align": align]) }
+  }
+
   func setSelectedTextSizing(_ sizing: String) {
     mutateSelection(refreshEdit: true) { $0.callVoid("set_selected_text_sizing", ["sizing": sizing]) }
   }
@@ -213,6 +217,33 @@ extension CanvasEngineBridge {
     mutateSelection { $0.callVoid("set_selection_section_fill", ["l": color.l, "c": color.c, "h": color.h]) }
   }
 
+  func setSelectionSectionHidden(_ isHidden: Bool) {
+    mutateSelection { $0.callVoid("set_selection_section_hidden", ["is_hidden": isHidden]) }
+  }
+
+  func setSelectionCardFill(_ color: OklchColor) {
+    mutateSelection(refreshEdit: true) {
+      $0.callVoid("set_selection_card_fill", ["l": color.l, "c": color.c, "h": color.h, "a": color.a])
+    }
+  }
+
+  func setSelectionCardShape(_ shape: String) {
+    mutateSelection(refreshEdit: true) { $0.callVoid("set_selection_card_shape", ["shape": shape]) }
+  }
+
+  func setSelectionCardStroke(_ color: OklchColor?, width: Float) {
+    mutateSelection(refreshEdit: true) {
+      if let color, width > 0 {
+        $0.callVoid(
+          "set_selection_card_stroke",
+          ["l": color.l, "c": color.c, "h": color.h, "a": color.a, "width": width]
+        )
+      } else {
+        $0.callVoid("set_selection_card_stroke", ["l": 0, "c": 0, "h": 0, "a": 0, "width": 0])
+      }
+    }
+  }
+
   func setSelectionConnectorColor(_ color: OklchColor) {
     mutateSelection { $0.callVoid("set_selection_connector_color", ["l": color.l, "c": color.c, "h": color.h]) }
   }
@@ -223,6 +254,26 @@ extension CanvasEngineBridge {
 
   func setSelectionConnectorCaps(startCap: String, endCap: String) {
     mutateSelection { $0.callVoid("set_selection_connector_caps", ["start_cap": startCap, "end_cap": endCap]) }
+  }
+
+  func setSelectionConnectorRouting(_ routing: String) {
+    mutateSelection { $0.callVoid("set_selection_connector_routing", ["routing": routing]) }
+  }
+
+  func setSelectionMediaFrame(_ frame: String) {
+    mutateSelection { $0.callVoid("set_selection_media_frame", ["frame": frame]) }
+  }
+
+  func setMediaCropping(_ active: Bool) {
+    mutateSelection { $0.callVoid("set_media_cropping", ["active": active]) }
+  }
+
+  func resetSelectionMediaCrop() {
+    mutateSelection { $0.callVoid("reset_selection_media_crop", [:]) }
+  }
+
+  func setSelectionLinkUnfurlSize(_ size: String) {
+    mutateSelection { $0.callVoid("set_selection_link_unfurl_size", ["size": size]) }
   }
 
   func setConnectorLabel(nodeId: String, label: String) {
@@ -259,6 +310,7 @@ extension CanvasEngineBridge {
     forcePan: Bool = false
   ) {
     guard let ffi else { return }
+    recordPointerDownForLinkTap(x: x, y: y, mods: mods, forcePan: forcePan)
     ffi.pointerDownUnified(x: x, y: y, tsMs: tsMs, pressure: pressure, mods: mods, forcePan: forcePan)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
@@ -278,10 +330,12 @@ extension CanvasEngineBridge {
   func pointerUpUnified(x: Double, y: Double, tsMs: Double, pressure: Float) {
     guard let ffi else { return }
     ffi.pointerUpUnified(x: x, y: y, tsMs: tsMs, pressure: pressure)
+    openExternalLinkIfCleanTap(x: x, y: y)
     emitPresence(x: x, y: y, visible: true, force: true)
     refreshSelectionOverlay()
     refreshEditSession()
     refreshSemanticTree()
+    hydrateVisibleLinkFavicons()
     scheduleOcrIfNeeded()
     flushSyncOutbox()
     onNeedsRedraw?()

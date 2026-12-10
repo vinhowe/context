@@ -39,6 +39,7 @@ const REGION_OWNERS: Record<Region, string> = {
   requests: resolve(COMPONENTS_DIR, "Requests.svelte"),
   form: resolve(COMPONENTS_DIR, "NewThread.svelte"),
   issues: resolve(COMPONENTS_DIR, "IssuesView.svelte"),
+  providers: resolve(COMPONENTS_DIR, "ProvidersView.svelte"),
 };
 
 /** Components inside form/editor subtrees where native focus/tab order is intentionally scoped. */

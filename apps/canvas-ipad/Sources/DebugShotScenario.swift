@@ -52,18 +52,13 @@
     private static var hasApplied = false
 
     nonisolated static var requestedScene: Scene? {
-      guard let raw = argumentValue(for: "-shot-scene") else { return nil }
-      return Scene(rawValue: raw.lowercased())
+      argumentValue(for: "-shot-scene").flatMap { Scene(rawValue: $0.lowercased()) }
     }
 
-    nonisolated static var paletteQuery: String? {
-      argumentValue(for: "-shot-query")
-    }
+    nonisolated static var paletteQuery: String? { argumentValue(for: "-shot-query") }
 
     nonisolated static var requestedDockEdge: String? {
-      guard let raw = argumentValue(for: "-shot-dock")?.lowercased() else { return nil }
-      let valid: Set<String> = ["bottom", "top", "left", "right"]
-      return valid.contains(raw) ? raw : nil
+      argumentValue(for: "-shot-dock").flatMap { ToolbarDockEdge(rawValue: $0.lowercased())?.rawValue }
     }
 
     nonisolated static var isOfflineRequested: Bool {
@@ -127,6 +122,10 @@
       case .mediaPdf: await populateMediaPdfBoard(bridge: bridge, viewport: viewport)
       case .stress: await populateStressBoard(bridge: bridge, viewport: viewport)
       case .widgetZoom: await populateWidgetZoomBoard(bridge: bridge, viewport: viewport)
+      }
+
+      if let raw = argumentValue(for: "-shot-tool"), let tool = CanvasToolMode(cliName: raw) {
+        bridge.setToolMode(tool)
       }
 
       _ = bridge.prepareFrame(viewportW: Double(viewport.width), viewportH: Double(viewport.height))

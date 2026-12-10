@@ -245,23 +245,9 @@ pub fn nudge_selection(engine: &mut CanvasEngine, dx: f64, dy: f64) {
     }
 }
 
-fn background_z_prefix(min_z: &str) -> String {
-    let zeros = min_z.bytes().take_while(|&b| b == b'0').count();
-    if min_z.as_bytes().get(zeros).is_some_and(|&b| b > b'0') {
-        return "0".repeat(zeros + 1);
-    }
-    let min_byte = min_z.bytes().next().unwrap_or(b'a');
-    let lo = min_byte.saturating_sub(1).max(b'!');
-    if lo < min_byte {
-        String::from(char::from(lo))
-    } else {
-        format!("!{min_z}")
-    }
-}
-
 /// Move selected nodes to the front (`forward = true`) or back (`forward = false`) of `z_order`.
 pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
-    let (min_z, max_z) = engine.sync.view_doc.nodes.values().fold(
+    let (mut min_z, mut max_z) = engine.sync.view_doc.nodes.values().fold(
         (None::<String>, None::<String>),
         |(lo, hi), n| {
             let next_lo = match lo {
@@ -286,16 +272,20 @@ pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
         return;
     }
     selected.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-    let back_prefix = (!forward).then(|| background_z_prefix(min_z.as_deref().unwrap_or("a")));
-    let hi_base = max_z.as_deref().unwrap_or("a");
-    for next in &mut selected {
-        let seq = engine.next_id_seq;
-        engine.next_id_seq = engine.next_id_seq.saturating_add(1);
-        next.z_order = if let Some(prefix) = back_prefix.as_deref() {
-            format!("{prefix}{seq:06}a")
-        } else {
-            format!("{hi_base}z{seq:06}")
-        };
+    if forward {
+        for next in &mut selected {
+            let seq = engine.next_id_seq;
+            engine.next_id_seq = engine.next_id_seq.saturating_add(1);
+            let next_z = crate::z_order::z_after(max_z.as_deref(), seq);
+            max_z = Some(next_z.clone());
+            next.z_order = next_z;
+        }
+    } else {
+        for next in selected.iter_mut().rev() {
+            let prev_z = crate::z_order::z_before(min_z.as_deref());
+            min_z = Some(prev_z.clone());
+            next.z_order = prev_z;
+        }
     }
     let _ = engine.dispatch(&Command::UpdateNodes {
         nodes: selected,

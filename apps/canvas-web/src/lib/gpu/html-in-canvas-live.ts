@@ -65,6 +65,11 @@ export function createLiveDrawableHost(nodeId: string, title: string): LiveDrawa
 }
 
 const geoTransformsBoxByDoc = new WeakMap<Document, boolean>();
+const lastCanvasTransformByEl = new WeakMap<HTMLElement, string>();
+
+function formatCanvasTransformKey(widget: LiveWidgetPose, slice: LiveDrawableSlice, z: number): string {
+  return `${widget.screen_x},${widget.screen_y},${widget.screen_width},${widget.screen_height},${widget.rotation_rad},${slice.cropX},${slice.cropY},${slice.rasterScale},${z}`;
+}
 
 function probeUpdateElementGeometryTransformsBox(doc: Document): boolean {
   if (typeof DOMMatrix === "undefined") return false;
@@ -163,6 +168,23 @@ function setHostPointerEvents(host: LiveDrawableHost, interactive: boolean): voi
   if (host.iframe.style.pointerEvents !== pe) host.iframe.style.pointerEvents = pe;
 }
 
+function applyCanvasElementGeometry(
+  drawable: DrawableCanvasGeometryLike,
+  hostEl: HTMLElement,
+  pose: { widget: LiveWidgetPose; slice: LiveDrawableSlice; z: number },
+  force: boolean,
+): void {
+  if (typeof drawable.updateElementGeometry !== "function") return;
+  const key = formatCanvasTransformKey(pose.widget, pose.slice, pose.z);
+  if (!force && lastCanvasTransformByEl.get(hostEl) === key) return;
+  try {
+    drawable.updateElementGeometry(hostEl, { canvasTransform: buildCanvasTransform(pose.widget, pose.slice, pose.z) });
+    lastCanvasTransformByEl.set(hostEl, key);
+  } catch {
+    // Ignore detached/not-yet-laid-out frames until next layout pass.
+  }
+}
+
 /**
  * Align a live `<div drawable><iframe>` child of `<canvas content="drawable">` with its rendered WebGPU quad
  * for native browser hit-testing, focus, text selection, pointer-event gating, and viewport-clipped crisp zoom.
@@ -187,13 +209,8 @@ export function syncLiveDrawableGeometry(
     : buildCssTransform(widget, opts.slice, z);
   if (host.hostEl.style.transform !== nextTransform) host.hostEl.style.transform = nextTransform;
 
-  const drawable = canvas as DrawableCanvasGeometryLike;
-  if (typeof drawable.updateElementGeometry === "function" && typeof DOMMatrix !== "undefined") {
-    try {
-      drawable.updateElementGeometry(host.hostEl, { canvasTransform: buildCanvasTransform(widget, opts.slice, z) });
-    } catch {
-      // Ignore detached/not-yet-laid-out frames until next layout pass.
-    }
+  if (typeof DOMMatrix !== "undefined") {
+    applyCanvasElementGeometry(canvas, host.hostEl, { widget, slice: opts.slice, z }, rasterChanged);
   }
   return rasterChanged;
 }
@@ -371,6 +388,7 @@ export class LiveDrawableStore {
   }
 
   unregister(nodeId: string, element: HTMLElement, canvas: DrawableCanvasGeometryLike): void {
+    lastCanvasTransformByEl.delete(element);
     const cur = this.byId.get(nodeId);
     if (!cur || cur.element !== element) return;
     this.destroyEntry(cur);
@@ -397,17 +415,6 @@ export class LiveDrawableStore {
     if (!entry) return false;
     entry.needsUpload = true;
     return true;
-  }
-
-  markAllDirty(filter?: (nodeId: string) => boolean): boolean {
-    let hit = false;
-    for (const entry of this.byId.values()) {
-      if (filter && !filter(entry.nodeId)) continue;
-      entry.needsUpload = true;
-      entry.awaitingPaintForSlice = false;
-      hit = true;
-    }
-    return hit;
   }
 
   markChangedElements(changed: Element[], filter?: (nodeId: string) => boolean): boolean {

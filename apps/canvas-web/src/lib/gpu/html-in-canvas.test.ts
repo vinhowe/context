@@ -440,14 +440,20 @@ void describe("HtmlInCanvasPool feature detection & WebGPU texture lifecycle", (
 
       // Chrome 158+ mode: updateElementGeometry shifts hostEl box -> style.transform stays empty; offset = crop * z.
       let last158: FakeMatrix | null = null;
+      let calls158 = 0;
       const canvas158 = {
         ownerDocument: makeDoc(true),
         updateElementGeometry: (_el: Element, opts: { canvasTransform: FakeMatrix }) => {
           last158 = opts.canvasTransform;
+          calls158 += 1;
         },
       } as unknown as HTMLCanvasElement;
       const host158 = makeHost("translate3d(1px, 2px, 0)");
       const changed158 = syncLiveDrawableGeometry(canvas158, host158, widget, { interactive: true, slice });
+      assert.equal(calls158, 1);
+      // Repeating sync with identical geometry must not re-call updateElementGeometry (prevents Blink paint ping-pong).
+      assert.equal(syncLiveDrawableGeometry(canvas158, host158, widget, { interactive: true, slice }), false);
+      assert.equal(calls158, 1);
       assert.equal(changed158, true);
       assert.equal(host158.iframe.style.width, "425px");
       assert.equal(host158.iframe.style.height, "240px");

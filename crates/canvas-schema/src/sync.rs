@@ -1,5 +1,6 @@
 use crate::{
     AgentTurnId, AtomicPatch, BoardId, ConnectorEndpoint, InkStroke, Node, NodeId, NodeOp,
+    TextSizing,
 };
 use canvas_math::{Rect, Vec2};
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,10 @@ pub struct LiveNodePose {
     pub ink_transform: Option<InkLiveTransform>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector_endpoints: Option<(ConnectorEndpoint, ConnectorEndpoint)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_sizing: Option<TextSizing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_crop: Option<Rect>,
 }
 
 /// Kind of rectangular rubber-band creation preview being dragged by a remote peer.

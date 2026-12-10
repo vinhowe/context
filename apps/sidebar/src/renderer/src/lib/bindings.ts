@@ -40,7 +40,16 @@ import { compose } from "./compose.svelte";
 import { startLead } from "./duekeys";
 import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
-import { alternate, back, leave, shiftDay, toggleLog, togglePins, toggleThreads } from "./view.svelte";
+import {
+  alternate,
+  back,
+  leave,
+  shiftDay,
+  toggleLog,
+  togglePins,
+  toggleThreads,
+  toggleThreadSort,
+} from "./view.svelte";
 
 const on = (f: Feature, run: () => void): Binding => ({ f, run });
 
@@ -218,6 +227,7 @@ const NORMAL_BINDINGS: Bindings = {
   P: on("pin.pin", startPin),
   "g'": on("pins.view", togglePins),
   gt: on("threads.view", toggleThreads),
+  gs: on("threads.sort", () => toggleThreadSort()),
   gL: on("log.view", toggleLog),
   gl: on("glance", () => glance()),
   ...paneKeys(),

@@ -214,9 +214,10 @@ pub const fn effective_node_rotation(node: &Node) -> f64 {
         | NodeKind::Group
         | NodeKind::Section { .. }
         | NodeKind::Connector { .. } => 0.0,
-        NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => {
-            node.rotation_rad
-        }
+        NodeKind::Card { .. }
+        | NodeKind::Media { .. }
+        | NodeKind::Widget { .. }
+        | NodeKind::LinkUnfurl { .. } => node.rotation_rad,
     }
 }
 
@@ -281,6 +282,29 @@ pub fn section_has_children(doc: &BoardDoc, section_id: &NodeId) -> bool {
     doc.nodes
         .values()
         .any(|n| n.parent.as_ref() == Some(section_id))
+}
+
+/// Fast O(1) axis-aligned rejection for card hit-testing before reading CRDT text or layout cache.
+/// Cards never expand left of `x` or above `y`, while `AutoHeight`/`AutoWidth` may grow rightward
+/// (unbreakable lines/math) or downward.
+#[must_use]
+pub(crate) fn card_may_contain_world(node: &Node, world: Vec2, pad: f64) -> bool {
+    let NodeKind::Card { style, .. } = &node.kind else {
+        return true;
+    };
+    if effective_node_rotation(node).abs() >= 1e-6 {
+        return true;
+    }
+    let b = node.bounds;
+    if world.x < b.x - pad || world.y < b.y - pad {
+        return false;
+    }
+    match style.sizing {
+        canvas_schema::TextSizing::Fixed => {
+            world.x <= b.x + b.width + pad && world.y <= b.y + b.height + pad
+        }
+        canvas_schema::TextSizing::AutoHeight | canvas_schema::TextSizing::AutoWidth => true,
+    }
 }
 
 /// True if `world` lies within `band` of the 4 border edges of `bounds`.
@@ -387,7 +411,8 @@ pub(crate) fn rotate_node_with_eff(node: &mut Node, orig: &Node, eff: Rect, rot:
         | NodeKind::Section { .. }
         | NodeKind::Card { .. }
         | NodeKind::Media { .. }
-        | NodeKind::Widget { .. } => {
+        | NodeKind::Widget { .. }
+        | NodeKind::LinkUnfurl { .. } => {
             let center = rect_center(eff);
             let next_center = pivot + rotate_vec(center - pivot, delta_rad);
             node.bounds = Rect::new(

@@ -266,6 +266,7 @@ fn create_node_helper(engine: &mut CanvasEngine, seq: &mut u64, op: &EngineOp) {
             let kind = NodeKind::Section {
                 title: "Sec".to_owned(),
                 fill: Oklch::new(0.65, 0.08, 220.0, 0.16),
+                is_hidden: false,
             };
             dispatch_node(engine, seq, "sec", Rect::new(*x, *y, *w, *h), kind);
         }
@@ -276,6 +277,8 @@ fn create_node_helper(engine: &mut CanvasEngine, seq: &mut u64, op: &EngineOp) {
                     mime: "image/png".to_owned(),
                 },
                 is_locked: *locked,
+                crop: None,
+                frame: canvas_schema::MediaFrame::None,
             };
             dispatch_node(engine, seq, "media", Rect::new(*x, *y, *w, *h), kind);
         }
@@ -347,6 +350,7 @@ fn create_connector(
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
             label: None,
+            routing: canvas_schema::ConnectorRouting::default(),
         },
     );
 }

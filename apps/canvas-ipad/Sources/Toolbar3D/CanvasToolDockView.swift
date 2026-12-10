@@ -121,8 +121,7 @@ struct CanvasToolDockView: View {
   private var isVertical: Bool { dock.edge.isVertical }
 
   private var tileSize: CGFloat {
-    let span = isVertical ? viewportSize.height : viewportSize.width
-    return span < 600 ? 40 : 48
+    ToolbarDockGeometry.dockTileSize(for: dock.edge, in: viewportSize)
   }
 
   private var podGap: CGFloat {
@@ -131,7 +130,7 @@ struct CanvasToolDockView: View {
   }
 
   private var activeIdx: Int {
-    Self.toolSpecs.firstIndex(where: { $0.mode == bridge.toolMode }) ?? 0
+    Self.toolSpecs.firstIndex(where: { $0.mode == bridge.toolMode.dockMode }) ?? 0
   }
 
   private var maxToolsSpan: CGFloat {
@@ -231,7 +230,7 @@ struct CanvasToolDockView: View {
               spec: spec,
               tileSize: tileSize,
               tooltipPlacement: tooltipSide,
-              active: spec.mode == bridge.toolMode,
+              active: spec.mode == bridge.toolMode.dockMode,
               hovered: hoverIdx == spec.idx,
               engine: engine,
               tooltipEnabled: !dock.isDragging,
@@ -266,7 +265,7 @@ struct CanvasToolDockView: View {
                 get: { spec.idx == 9 && isMediaImportChooserPresented },
                 set: { if spec.idx == 9 { isMediaImportChooserPresented = $0 } }
               ),
-              arrowEdge: popoverArrowEdge
+              arrowEdge: dock.edge.popoverArrowEdge
             ) {
               if let mediaImport {
                 mediaImportPopoverContent(mediaImport)
@@ -293,15 +292,6 @@ struct CanvasToolDockView: View {
         hoverIdx = -1
       }
       syncEngine()
-    }
-  }
-
-  private var popoverArrowEdge: Edge {
-    switch dock.edge {
-    case .bottom: .bottom
-    case .top: .top
-    case .left: .leading
-    case .right: .trailing
     }
   }
 

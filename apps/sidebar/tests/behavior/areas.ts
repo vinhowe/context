@@ -281,3 +281,8 @@ S(
   t("A longer thought"),
   k("Meta+Shift+Enter"),
 );
+
+// ---- Threads sort toggle (gs): switch gt between Active (Recent / By area) and Largest (ranked by entries).
+S("Esc, gs: opens Threads sorted by Largest, landing on the top thread", k("Escape", "g", "s"));
+S("gs again: toggles back to Active (Recent / By area)", k("g", "s"));
+S("q: back out of Threads", k("q"));

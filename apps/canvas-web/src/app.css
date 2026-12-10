@@ -9,14 +9,22 @@ body {
   padding: 0;
   height: 100%;
   height: 100dvh;
-  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: none;
-  touch-action: manipulation;
+  touch-action: none;
   -webkit-text-size-adjust: 100%;
   font-family: var(--font-sans);
   font-size-adjust: 0.52;
   background-color: var(--color-background);
   color: var(--color-foreground);
+}
+
+/* Re-enable 2D touch scrolling on scrollable overlays & editors without re-enabling browser pinch-zoom. */
+.overflow-y-auto,
+.overflow-auto,
+textarea,
+.cm-scroller {
+  touch-action: pan-x pan-y;
 }
 
 /* Prevent iOS Safari viewport auto-zoom when focusing compact inputs (< 16px) on touch devices. */

@@ -1,40 +1,40 @@
 /**
- * Spawns and supervises a local T3 Code server (`t3@0.1.13`) in desktop mode (`--bootstrap-fd 3`),
- * mirroring T3 Code Desktop's own lifecycle: downloads/reuses the native `0.1.13` runtime binary,
- * writes the `DesktopBackendBootstrap` JSON envelope on fd 3, waits for readiness, and exchanges
- * the bootstrap token for a local bearer session.
+ * Attaches to or spawns a persistent local T3 Code server (`t3@0.1.13`) on loopback:
+ * reuses any live `t3` daemon owning `t3Home` (read from `userdata/server-runtime.json`),
+ * otherwise spawns a detached `t3 serve` process that outlives Electron restarts and quits,
+ * and authenticates via `t3 auth pairing create` + bearer-session exchange.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Writable } from "node:stream";
 
 import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
-import {
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type DesktopBackendBootstrap,
-  type DesktopEnvironmentBootstrap,
-} from "@t3tools/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopEnvironmentBootstrap } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 
 export const T3_SERVER_VERSION = "0.1.13";
+const DEFAULT_LOCAL_PORT = 3773;
 const READY_PATH = "/.well-known/t3/environment";
 const READY_TIMEOUT_MS = 45_000;
 const READY_INTERVAL_MS = 150;
-const STOP_GRACE_MS = 4_000;
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 export interface LocalT3ServerOptions {
   /** Absolute path to `t3/bin/t3.mjs` launcher (used once to download the native binary if absent). */
   readonly t3LauncherPath: string;
-  /** Isolated T3 state directory (`t3Home`, e.g. `~/.t3/context`). */
+  /** T3 state directory (`t3Home`, e.g. `~/.t3`). */
   readonly t3Home: string;
   /** Shared runtime cache root where `runtime/versions/<ver>/t3` lives (defaults to `~/.t3`). */
   readonly runtimeHome?: string | undefined;
   readonly log?: ((line: string) => void) | undefined;
+}
+
+interface LiveRuntimeRecord {
+  readonly pid: number;
+  readonly origin: string;
 }
 
 /** Ensure common macOS/Linux user tool paths exist even when Electron launches under launchd. */
@@ -56,22 +56,73 @@ function buildChildEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv
   return { ...base, PATH: merged.join(sep) };
 }
 
-function reserveLoopbackPort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err instanceof Error && "code" in err && err.code === "EPERM";
+  }
+}
+
+function parseRuntimeRecord(raw: string): LiveRuntimeRecord | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const rec = parsed as Record<string, unknown>;
+    if (typeof rec.pid !== "number" || !Number.isInteger(rec.pid) || rec.pid <= 0) return null;
+    if (typeof rec.origin !== "string") return null;
+    const url = new URL(rec.origin);
+    if (url.protocol !== "http:" || !LOOPBACK_HOSTS.has(url.hostname)) return null;
+    return { pid: rec.pid, origin: url.origin };
+  } catch {
+    return null;
+  }
+}
+
+async function probeReady(httpBaseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${httpBaseUrl}${READY_PATH}`, { signal: AbortSignal.timeout(1_000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function findLiveServer(t3Home: string): Promise<string | null> {
+  const runtimePath = join(t3Home, "userdata", "server-runtime.json");
+  if (!existsSync(runtimePath)) return null;
+  let raw: string;
+  try {
+    raw = readFileSync(runtimePath, "utf8");
+  } catch {
+    return null;
+  }
+  const record = parseRuntimeRecord(raw);
+  if (!record || !isProcessAlive(record.pid)) return null;
+  return (await probeReady(record.origin)) ? record.origin : null;
+}
+
+function tryBindPort(port: number): Promise<number | null> {
+  return new Promise((resolve) => {
     const server = createServer();
     server.unref();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.once("error", () => resolve(null));
+    server.listen(port, "127.0.0.1", () => {
       const addr = server.address();
-      if (!addr || typeof addr === "string") {
-        server.close();
-        reject(new Error("Could not reserve a loopback port for local T3 server."));
-        return;
-      }
-      const { port } = addr;
-      server.close(() => resolve(port));
+      const bound = addr && typeof addr !== "string" ? addr.port : null;
+      server.close(() => resolve(bound));
     });
   });
+}
+
+async function pickLoopbackPort(): Promise<number> {
+  const preferred = await tryBindPort(DEFAULT_LOCAL_PORT);
+  if (preferred !== null) return preferred;
+  const ephemeral = await tryBindPort(0);
+  if (ephemeral !== null) return ephemeral;
+  throw new Error("Could not reserve a loopback port for local T3 server.");
 }
 
 function binaryPathIn(runtimeHome: string): string {
@@ -113,22 +164,83 @@ async function ensureT3Binary(launcherPath: string, runtimeHome: string, env: No
   return bin;
 }
 
-async function waitForReady(httpBaseUrl: string, child: ChildProcess): Promise<void> {
+function spawnDetachedServer(binary: string, t3Home: string, port: number, env: NodeJS.ProcessEnv): ChildProcess {
+  const logsDir = join(t3Home, "userdata", "logs");
+  mkdirSync(logsDir, { recursive: true });
+  const logFd = openSync(join(logsDir, "context-local-server.log"), "a");
+  try {
+    const child = spawn(binary, ["serve", "--host", "127.0.0.1", "--port", String(port), "--base-dir", t3Home], {
+      detached: true,
+      stdio: ["ignore", logFd, logFd],
+      env: { ...env, T3CODE_HOME: t3Home },
+    });
+    child.unref();
+    return child;
+  } finally {
+    closeSync(logFd);
+  }
+}
+
+async function waitForLocalServer(httpBaseUrl: string, t3Home: string, child: ChildProcess): Promise<string> {
   const deadline = Date.now() + READY_TIMEOUT_MS;
-  const url = `${httpBaseUrl}${READY_PATH}`;
   while (Date.now() < deadline) {
+    if (await probeReady(httpBaseUrl)) return httpBaseUrl;
     if (child.exitCode !== null) {
+      // Another T3 instance (e.g. T3 Desktop or boot service) may have won the home lock concurrently.
+      const existing = await findLiveServer(t3Home);
+      if (existing) return existing;
       throw new Error(`Local T3 server exited early with code ${String(child.exitCode)}.`);
-    }
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(1_000) });
-      if (response.ok) return;
-    } catch {
-      // Server still starting.
     }
     await new Promise((resolve) => setTimeout(resolve, READY_INTERVAL_MS));
   }
-  throw new Error(`Timed out waiting for local T3 server at ${url}.`);
+  throw new Error(`Timed out waiting for local T3 server at ${httpBaseUrl}${READY_PATH}.`);
+}
+
+function extractPairingCredential(stdout: string): string {
+  const trimmed = stdout.trim();
+  const candidates = [trimmed, trimmed.slice(trimmed.indexOf("{"))];
+  for (const text of candidates) {
+    if (!text.startsWith("{")) continue;
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (typeof parsed === "object" && parsed !== null && "credential" in parsed) {
+        const cred = parsed.credential;
+        if (typeof cred === "string" && cred.trim().length > 0) return cred.trim();
+      }
+    } catch {
+      // Try next slice.
+    }
+  }
+  throw new Error(`t3 auth pairing create returned unexpected output: ${trimmed.slice(0, 200)}`);
+}
+
+function createPairingCredential(binary: string, t3Home: string, env: NodeJS.ProcessEnv): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(binary, ["auth", "pairing", "create", "--base-dir", t3Home, "--label", "Context", "--json"], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...env, T3CODE_HOME: t3Home },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code !== 0) {
+        reject(new Error(`t3 auth pairing create failed (${String(code)}): ${stderr.trim()}`));
+        return;
+      }
+      try {
+        resolve(extractPairingCredential(stdout));
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  });
 }
 
 function exchangeBearerToken(httpBaseUrl: string, credential: string): Promise<string> {
@@ -146,12 +258,10 @@ function exchangeBearerToken(httpBaseUrl: string, credential: string): Promise<s
 
 export class LocalT3Server {
   private readonly options: LocalT3ServerOptions;
-  private child: ChildProcess | null = null;
+  private binaryPath: string | null = null;
   private bootstrap: DesktopEnvironmentBootstrap | null = null;
-  private bootstrapToken: string | null = null;
   private bearerToken: string | null = null;
   private starting: Promise<void> | null = null;
-  private stopping = false;
 
   constructor(options: LocalT3ServerOptions) {
     this.options = options;
@@ -161,113 +271,62 @@ export class LocalT3Server {
     return this.bootstrap ? [this.bootstrap] : [];
   }
 
-  start(): Promise<void> {
-    if (this.bootstrap && this.child?.exitCode === null) return Promise.resolve();
-    return (this.starting ??= this.launch().finally(() => {
+  async start(): Promise<void> {
+    if (this.bootstrap?.httpBaseUrl && (await probeReady(this.bootstrap.httpBaseUrl))) return;
+    await (this.starting ??= this.attachOrLaunch().finally(() => {
       this.starting = null;
     }));
   }
 
   async getBearerToken(): Promise<string> {
-    if (this.bearerToken) return this.bearerToken;
+    if (this.bearerToken && this.bootstrap?.httpBaseUrl && (await probeReady(this.bootstrap.httpBaseUrl))) {
+      return this.bearerToken;
+    }
+    this.bearerToken = null;
     await this.start();
-    if (!this.bootstrap?.httpBaseUrl || !this.bootstrapToken) {
+    if (!this.bootstrap?.httpBaseUrl || !this.binaryPath) {
       throw new Error("Local T3 server is not running.");
     }
-    const token = await exchangeBearerToken(this.bootstrap.httpBaseUrl, this.bootstrapToken);
+    const credential = await createPairingCredential(this.binaryPath, this.options.t3Home, buildChildEnv());
+    const token = await exchangeBearerToken(this.bootstrap.httpBaseUrl, credential);
     this.bearerToken = token;
     return token;
   }
 
-  async stop(): Promise<void> {
-    this.stopping = true;
-    const child = this.child;
-    this.child = null;
+  /** Detaches without stopping the persistent local T3 daemon so in-flight sessions survive frontend restarts. */
+  stop(): Promise<void> {
     this.bootstrap = null;
-    this.bootstrapToken = null;
     this.bearerToken = null;
-    if (child?.exitCode !== null) return;
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          // Already exited.
-        }
-        resolve();
-      }, STOP_GRACE_MS);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
+    return Promise.resolve();
   }
 
-  private async launch(): Promise<void> {
-    this.stopping = false;
-    const env = buildChildEnv();
-    const runtimeHome = this.options.runtimeHome ?? join(homedir(), ".t3");
-    const binary = await ensureT3Binary(this.options.t3LauncherPath, runtimeHome, env);
-    mkdirSync(this.options.t3Home, { recursive: true });
-    const port = await reserveLoopbackPort();
-    const token = randomBytes(32).toString("hex");
-    const envelope: DesktopBackendBootstrap = {
-      mode: "desktop",
-      noBrowser: true,
-      port,
-      t3Home: this.options.t3Home,
-      host: "127.0.0.1",
-      desktopBootstrapToken: token,
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
-    };
-    const child = spawn(binary, ["--bootstrap-fd", "3"], {
-      stdio: ["ignore", "pipe", "pipe", "pipe"],
-      env: { ...env, T3CODE_HOME: this.options.t3Home },
-    });
-    const fd3 = child.stdio[3] as Writable | null;
-    if (!fd3) {
-      child.kill("SIGKILL");
-      throw new Error("Failed to open bootstrap fd 3 for local T3 server.");
-    }
-    fd3.end(`${JSON.stringify(envelope)}\n`);
-    this.attachLogs(child);
-    this.child = child;
-
-    const httpBaseUrl = `http://127.0.0.1:${String(port)}`;
-    await waitForReady(httpBaseUrl, child);
-    this.bootstrapToken = token;
+  private recordBootstrap(httpBaseUrl: string, mode: "attached" | "started"): void {
     this.bearerToken = null;
     this.bootstrap = {
       id: PRIMARY_LOCAL_ENVIRONMENT_ID,
       label: "Local",
       httpBaseUrl,
-      wsBaseUrl: `ws://127.0.0.1:${String(port)}`,
+      wsBaseUrl: httpBaseUrl.replace(/^http/i, "ws"),
     };
-    this.options.log?.(`[agents] local T3 server ready on ${httpBaseUrl}`);
+    this.options.log?.(`[agents] local T3 server ${mode} on ${httpBaseUrl}`);
   }
 
-  private attachLogs(child: ChildProcess): void {
-    const log = this.options.log;
-    child.stderr?.on("data", (chunk: Buffer) => {
-      const text = chunk.toString("utf8").trim();
-      if (text) log?.(`[agents:t3] ${text}`);
-    });
-    child.once("exit", (code, signal) => {
-      if (this.child === child) {
-        this.child = null;
-        this.bootstrap = null;
-        this.bearerToken = null;
-      }
-      if (!this.stopping) {
-        log?.(`[agents] local T3 server exited (code=${String(code)}, signal=${String(signal)})`);
-      }
-    });
+  private async attachOrLaunch(): Promise<void> {
+    const env = buildChildEnv();
+    const runtimeHome = this.options.runtimeHome ?? join(homedir(), ".t3");
+    const binary = await ensureT3Binary(this.options.t3LauncherPath, runtimeHome, env);
+    this.binaryPath = binary;
+    mkdirSync(this.options.t3Home, { recursive: true });
+
+    const existing = await findLiveServer(this.options.t3Home);
+    if (existing) {
+      this.recordBootstrap(existing, "attached");
+      return;
+    }
+
+    const port = await pickLoopbackPort();
+    const child = spawnDetachedServer(binary, this.options.t3Home, port, env);
+    const httpBaseUrl = await waitForLocalServer(`http://127.0.0.1:${String(port)}`, this.options.t3Home, child);
+    this.recordBootstrap(httpBaseUrl, "started");
   }
 }

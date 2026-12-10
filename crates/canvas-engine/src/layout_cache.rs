@@ -9,7 +9,7 @@ use canvas_layout::{
     CardLayout, MathLayout, MathLayouter, ParleyShaper, RatexMathLayouter,
     layout_card_styled_with_context,
 };
-use canvas_schema::CardStyle;
+use canvas_schema::{BoardId, CardStyle};
 use canvas_sync::{TextCrdt, Utf16Splice};
 use core::hash::{Hash, Hasher};
 use std::cell::RefCell;
@@ -246,27 +246,50 @@ impl LayoutRuntime {
 
 /// Per-frame memoizing wrapper around any [`TextCrdt`] so `get_text` is traversed at most once
 /// per `text_key` during `prepare_frame` (reusing the backing `HashMap` capacity across frames).
+const MAX_TEXT_MEMO_ENTRIES: usize = 4_096;
+
+/// Revision-keyed backing store for [`PerFrameTextMemo`] that retains `Arc<str>` snapshots across
+/// frames and tile bakes while `(board_id, text_revision)` is unchanged.
+#[derive(Debug, Default)]
+pub struct TextMemoBacking {
+    board_id: Option<BoardId>,
+    synced_rev: u64,
+    map: HashMap<String, Arc<str>>,
+}
+
 #[derive(Debug)]
 pub struct PerFrameTextMemo<'a, T: TextCrdt> {
     inner: &'a T,
+    board_id: Option<BoardId>,
+    synced_rev: u64,
     memo: RefCell<HashMap<String, Arc<str>>>,
 }
 
 impl<'a, T: TextCrdt> PerFrameTextMemo<'a, T> {
     #[must_use]
-    pub fn with_backing(inner: &'a T, mut backing: HashMap<String, Arc<str>>) -> Self {
-        backing.clear();
+    pub fn with_backing(inner: &'a T, board_id: &BoardId, mut backing: TextMemoBacking) -> Self {
+        let rev = inner.text_revision();
+        let same_board = backing.board_id.as_ref() == Some(board_id);
+        if !same_board || backing.synced_rev != rev || backing.map.len() > MAX_TEXT_MEMO_ENTRIES {
+            backing.map.clear();
+            backing.board_id = Some(board_id.clone());
+            backing.synced_rev = rev;
+        }
         Self {
             inner,
-            memo: RefCell::new(backing),
+            board_id: backing.board_id,
+            synced_rev: backing.synced_rev,
+            memo: RefCell::new(backing.map),
         }
     }
 
     #[must_use]
-    pub fn into_backing(self) -> HashMap<String, Arc<str>> {
-        let mut map = self.memo.into_inner();
-        map.clear();
-        map
+    pub fn into_backing(self) -> TextMemoBacking {
+        TextMemoBacking {
+            board_id: self.board_id,
+            synced_rev: self.synced_rev,
+            map: self.memo.into_inner(),
+        }
     }
 }
 
@@ -324,7 +347,9 @@ fn hash_card_style(style: &CardStyle) -> u64 {
         style.chrome,
         style.sizing,
         style.align,
+        style.vertical_align,
         style.font,
+        style.shape,
         style.base_font_size.to_bits(),
         style
             .text_color

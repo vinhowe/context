@@ -12,7 +12,10 @@ void describe("canvas shell key coordination", () => {
       /\[data-key-scope="overlay"\]/,
       "CanvasInputController must block keys while Help/Picker is open",
     );
-    assert.match(inputSource, /this\.isKeyBlocked\(\)\s*\|\|\s*e\.defaultPrevented/);
+    assert.match(
+      inputSource,
+      /this\.isKeyBlocked\(\)\s*\|\|\s*\(e\.defaultPrevented\s*&&\s*!isBrowserZoomShortcut\(e\)\)/,
+    );
   });
 
   void it("gates PerfHud Alt+Shift+P shortcut on active canvas visibility", () => {

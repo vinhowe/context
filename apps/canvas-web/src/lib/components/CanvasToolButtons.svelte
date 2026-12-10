@@ -147,10 +147,11 @@
   let renderer: Toolbar3DRenderer | null = null;
   let webgpuReady = $state(false);
 
+  const dockMode = $derived<ToolMode>(toolMode === "highlighter" ? "ink" : toolMode);
   const activeIdx = $derived(
     Math.max(
       0,
-      ITEMS.findIndex((item) => item.mode === toolMode),
+      ITEMS.findIndex((item) => item.mode === dockMode),
     ),
   );
 

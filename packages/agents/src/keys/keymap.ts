@@ -6,7 +6,7 @@ import { copy, type CopyRef } from "../lib/copy";
 import { parseKeys } from "@context/ui/keys";
 
 /** A part of the screen with a cursor. The composer is an editor, reached with `i`, not a region. */
-export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues";
+export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues" | "providers";
 
 export const regionLabel = (region: Region): CopyRef => copy(`agents.region.${region}`);
 
@@ -33,7 +33,19 @@ export type GlobalAction =
 interface RegionActions {
   readonly sidebar: "open" | "preview" | "rename" | "archive" | "unarchive";
   readonly transcript:
-    "toggle" | "expandAll" | "collapseAll" | "yank" | "halfPageDown" | "halfPageUp" | "lineDown" | "lineUp";
+    | "toggle"
+    | "expandAll"
+    | "collapseAll"
+    | "yank"
+    | "rewind"
+    | "halfPageDown"
+    | "halfPageUp"
+    | "lineDown"
+    | "lineUp"
+    | "pickModel"
+    | "pickTraits"
+    | "pickAccess"
+    | "pickMode";
   readonly requests: "activate";
   readonly form:
     | "choose"
@@ -42,9 +54,13 @@ interface RegionActions {
     | "pickBranch"
     | "pickProvider"
     | "pickModel"
+    | "pickTraits"
     | "pickAccess"
+    | "pickMode"
     | "addProject"
-    | "pickMachine";
+    | "pickMachine"
+    | "setupProviders";
+  readonly providers: "activate" | "pickMachine" | "refresh" | "toggleEnable" | "toggleConfig";
   readonly issues:
     | "openIssue"
     | "toggleSection"
@@ -84,8 +100,8 @@ export interface Binding {
   readonly repeat?: boolean;
 }
 
-const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form", "issues"];
-const LISTS: readonly Region[] = ["sidebar", "transcript", "requests", "issues"];
+const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form", "issues", "providers"];
+const LISTS: readonly Region[] = ["sidebar", "transcript", "requests", "issues", "providers"];
 
 function bind(
   sequences: string,
@@ -130,6 +146,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("zR", "expandAll", ["transcript"]),
   ...bind("zM", "collapseAll", ["transcript"]),
   ...bind("yy", "yank", ["transcript"]),
+  ...bind("u", "rewind", ["transcript"]),
   ...bind("<C-d>", "halfPageDown", ["transcript"], { repeat: true }),
   ...bind("<C-u>", "halfPageUp", ["transcript"], { repeat: true }),
   ...bind("<C-e>", "lineDown", ["transcript"], { repeat: true }),
@@ -142,10 +159,18 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("w", "pickWorkspace", ["form"]),
   ...bind("b", "pickBranch", ["form"]),
   ...bind("v", "pickProvider", ["form"]),
-  ...bind("m", "pickModel", ["form"]),
-  ...bind("a", "pickAccess", ["form"]),
+  ...bind("m", "pickModel", ["form", "transcript"]),
+  ...bind("t", "pickTraits", ["form", "transcript"]),
+  ...bind("a", "pickAccess", ["form", "transcript"]),
+  ...bind("P", "pickMode", ["form", "transcript"]),
   ...bind("A", "addProject", ["form"]),
-  ...bind("e", "pickMachine", ["form"]),
+  ...bind("e", "pickMachine", ["form", "providers"]),
+  ...bind("S", "setupProviders", ["form"]),
+
+  ...bind("<CR> l", "activate", ["providers"]),
+  ...bind("r", "refresh", ["providers"]),
+  ...bind("t", "toggleEnable", ["providers"]),
+  ...bind("c", "toggleConfig", ["providers"]),
 
   ...bind("<CR> l", "openIssue", ["issues"]),
   ...bind("o <Space> za", "toggleSection", ["issues"]),

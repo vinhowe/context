@@ -18,6 +18,7 @@ import {
  */
 export type Route =
   | { readonly view: "new" }
+  | { readonly view: "providers"; readonly environmentId?: EnvironmentId | undefined }
   | { readonly view: "outliner" }
   | { readonly view: "canvas" }
   | { readonly view: "browser" }
@@ -49,17 +50,23 @@ const SIMPLE_SAVED_ROUTES: Readonly<Record<string, Route>> = {
   extensions: { view: "extensions" },
 };
 
+function parseIssuesHash(first: string | undefined, second: string | undefined): Route {
+  if (isIssueTab(first)) {
+    return { view: "issues", tab: first, ...(second ? { issueId: decodeURIComponent(second) } : {}) };
+  }
+  return { view: "issues", tab: "ready", ...(first ? { issueId: decodeURIComponent(first) } : {}) };
+}
+
 function parseRoute(hash: string): Route {
   const direct = HASH_ROUTES[hash];
   if (direct) return direct;
-  const issuesMatch = /^#issues(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(hash);
-  if (issuesMatch) {
-    const [, first, second] = issuesMatch;
-    if (isIssueTab(first)) {
-      return { view: "issues", tab: first, ...(second ? { issueId: decodeURIComponent(second) } : {}) };
-    }
-    return { view: "issues", tab: "ready", ...(first ? { issueId: decodeURIComponent(first) } : {}) };
+  const providersMatch = /^#providers(?:\/([^/]+))?$/.exec(hash);
+  if (providersMatch) {
+    const env = providersMatch[1];
+    return { view: "providers", ...(env ? { environmentId: decodeURIComponent(env) as EnvironmentId } : {}) };
   }
+  const issuesMatch = /^#issues(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(hash);
+  if (issuesMatch) return parseIssuesHash(issuesMatch[1], issuesMatch[2]);
   const [, environment, thread] = /^#t\/(?:([^/]+)\/)?([^/]+)$/.exec(hash) ?? [];
   if (thread === undefined) return { view: "new" };
   return {
@@ -75,27 +82,32 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
+function parseSavedThread(parsed: Record<string, unknown>): Route | null {
+  const threadId = nonEmptyString(parsed.threadId);
+  if (!threadId) return null;
+  const env = nonEmptyString(parsed.environmentId);
+  return {
+    view: "thread",
+    environmentId: (env as EnvironmentId | undefined) ?? null,
+    threadId: threadId as ThreadId,
+  };
+}
+
 function parseSavedRoute(parsed: Record<string, unknown>): Route | null {
   const view = typeof parsed.view === "string" ? parsed.view : "";
   const simple = SIMPLE_SAVED_ROUTES[view];
   if (simple) return simple;
+  if (view === "providers") {
+    const env = nonEmptyString(parsed.environmentId);
+    return { view: "providers", ...(env ? { environmentId: env as EnvironmentId } : {}) };
+  }
   if (view === "issues") {
     const rawTab = nonEmptyString(parsed.tab);
     const tab: IssueTab = isIssueTab(rawTab) ? rawTab : "ready";
     const issueId = nonEmptyString(parsed.issueId);
     return { view: "issues", tab, ...(issueId ? { issueId } : {}) };
   }
-  if (view === "thread") {
-    const threadId = nonEmptyString(parsed.threadId);
-    if (!threadId) return null;
-    const env = nonEmptyString(parsed.environmentId);
-    return {
-      view: "thread",
-      environmentId: (env as EnvironmentId | undefined) ?? null,
-      threadId: threadId as ThreadId,
-    };
-  }
-  return null;
+  return view === "thread" ? parseSavedThread(parsed) : null;
 }
 
 function loadSavedRoute(): Route | null {
@@ -107,22 +119,22 @@ const saveRoute = (next: Route): void => {
   writeStorageJson(STORAGE_KEY, next);
 };
 
+function hashForThread(next: Extract<Route, { view: "thread" }>): string {
+  return next.environmentId
+    ? `t/${encodeURIComponent(next.environmentId)}/${encodeURIComponent(next.threadId)}`
+    : `t/${encodeURIComponent(next.threadId)}`;
+}
+
 function hashForRoute(next: Route): string {
-  switch (next.view) {
-    case "new":
-      return "";
-    case "outliner":
-    case "canvas":
-    case "browser":
-    case "extensions":
-      return next.view;
-    case "issues":
-      return next.issueId ? `issues/${next.tab}/${encodeURIComponent(next.issueId)}` : `issues/${next.tab}`;
-    case "thread":
-      return next.environmentId
-        ? `t/${encodeURIComponent(next.environmentId)}/${encodeURIComponent(next.threadId)}`
-        : `t/${encodeURIComponent(next.threadId)}`;
+  if (next.view === "new") return "";
+  if (next.view === "providers") {
+    return next.environmentId ? `providers/${encodeURIComponent(next.environmentId)}` : "providers";
   }
+  if (next.view === "issues") {
+    return next.issueId ? `issues/${next.tab}/${encodeURIComponent(next.issueId)}` : `issues/${next.tab}`;
+  }
+  if (next.view === "thread") return hashForThread(next);
+  return next.view;
 }
 
 let hashRouting = true;
@@ -221,5 +233,8 @@ export const route = {
   },
   openNew() {
     applyRoute({ view: "new" }, "push");
+  },
+  openProviders(environmentId?: EnvironmentId) {
+    applyRoute({ view: "providers", ...(environmentId ? { environmentId } : {}) }, "push");
   },
 };

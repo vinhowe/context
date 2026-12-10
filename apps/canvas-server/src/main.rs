@@ -5,6 +5,8 @@
 mod api;
 mod blobs;
 mod hub;
+mod links;
+mod links_html;
 mod mcp;
 mod mcp_collab;
 mod mcp_guest;
@@ -250,6 +252,8 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             post(blobs::upload_blob_handler).layer(DefaultBodyLimit::disable()),
         )
         .route("/api/blobs/{hash}", get(blobs::get_owner_blob_handler))
+        .route("/api/favicon", get(links::get_favicon_handler))
+        .route("/api/unfurl", post(links::unfurl_link_handler))
         .route("/api/snapshot/{id}", get(api::get_owner_snapshot_handler))
         .route("/ws/board/{id}", get(ws::board_ws_handler))
         .route("/mcp", post(mcp::mcp_handler))

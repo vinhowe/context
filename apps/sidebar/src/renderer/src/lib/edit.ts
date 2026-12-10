@@ -9,7 +9,7 @@ import * as act from "./actions";
 import { keepEdit } from "./drafts";
 import { enterSection } from "./glancekeys";
 import { enterGroup } from "./goto";
-import { isDaySection, isGroup, isRow, type Row } from "./outline";
+import { isDaySection, isDirectorySection, isGroup, isRow, type Row } from "./outline";
 import { enterPin } from "./pinkeys";
 import { outline, selectEntry } from "./selection.svelte";
 import { toggleFold } from "./folding";
@@ -29,7 +29,7 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
   } else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 
-const isDirectoryRow = (r: Row | undefined): boolean => !!r && (r.section === "recent" || r.section === "areas");
+const isDirectoryRow = (r: Row | undefined): boolean => !!r && isDirectorySection(r.section);
 
 /** ↵: on containers/index rows (glance headings, cross-post groups, pins, Recent/By area),
  *  enter or toggle; on any outline bullet (leaf, parent, or named), edit in place. Use gd / ⌘. to

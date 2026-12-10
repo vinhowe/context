@@ -141,15 +141,7 @@ fn add_section(engine: &mut CanvasEngine, id: &str, bounds: Rect, title: &str, z
             bounds,
             rotation_rad: 0.0,
             z_order: z.to_owned(),
-            kind: NodeKind::Section {
-                title: title.to_owned(),
-                fill: Oklch {
-                    l: 0.85,
-                    c: 0.08,
-                    h: 220.0,
-                    a: 0.14,
-                },
-            },
+            kind: NodeKind::section(title, Oklch::new(0.85, 0.08, 220.0, 0.14)),
             extra: BTreeMap::new(),
         },
         agent_turn: None,
@@ -177,15 +169,11 @@ fn add_bound_connector(
             kind: NodeKind::Connector {
                 start: ConnectorEndpoint::bound_fixed(from.clone(), Vec2::new(1.0, 0.5)),
                 end: ConnectorEndpoint::bound_fixed(to.clone(), Vec2::new(0.0, 0.5)),
-                color: Oklch {
-                    l: 0.55,
-                    c: 0.14,
-                    h: 250.0,
-                    a: 1.0,
-                },
+                color: Oklch::new(0.55, 0.14, 250.0, 1.0),
                 width: 2.0,
                 start_cap: ConnectorCap::None,
                 end_cap: ConnectorCap::Arrow,
+                routing: canvas_schema::ConnectorRouting::Elbow,
                 label: Some(label.to_owned()),
             },
             extra: BTreeMap::new(),
@@ -242,13 +230,13 @@ fn seed_mixed_scene(engine: &mut CanvasEngine) -> Result<(NodeId, NodeId, NodeId
                 bounds: Rect::new(480.0, 220.0, 200.0, 140.0),
                 rotation_rad: 0.0,
                 z_order: "a000011".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::Image {
+                kind: NodeKind::media(
+                    MediaSource::Image {
                         blob: BlobHash("a".repeat(64)),
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             agent_turn: None,
@@ -620,15 +608,11 @@ fn inspect_viewport_aligns_with_section_header_culling_and_connector_label_pills
                         end: ConnectorEndpoint::Free {
                             pos: Vec2::new(400.0, 200.0),
                         },
-                        color: Oklch {
-                            l: 0.5,
-                            c: 0.1,
-                            h: 240.0,
-                            a: 1.0,
-                        },
+                        color: Oklch::new(0.5, 0.1, 240.0, 1.0),
                         width: 2.0,
                         start_cap: ConnectorCap::None,
                         end_cap: ConnectorCap::Arrow,
+                        routing: canvas_schema::ConnectorRouting::Elbow,
                         label: Some("depends on".to_owned()),
                     },
                     extra: BTreeMap::new(),

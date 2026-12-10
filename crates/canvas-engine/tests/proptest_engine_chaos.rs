@@ -245,6 +245,7 @@ proptest! {
             kind: NodeKind::Section {
                 title: "S".to_owned(),
                 fill: Oklch::new(0.6, 0.08, 200.0, 0.16),
+                is_hidden: false,
             },
             extra: BTreeMap::new(),
         };

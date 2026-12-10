@@ -35,6 +35,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case chevronLeft = "chevron-left"
   case chevronRight = "chevron-right"
   case chevronUp = "chevron-up"
+  case circle
   case circleAlert = "circle-alert"
   case circleDashed = "circle-dashed"
   case circleDot = "circle-dot"
@@ -52,7 +53,9 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case cornerDownLeft = "corner-down-left"
   case cornerUpRight = "corner-up-right"
   case cpu
+  case crop
   case cursor
+  case diamond
   case distributeH = "distribute-h"
   case distributeV = "distribute-v"
   case download
@@ -76,6 +79,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case hand
   case hardDrive = "hard-drive"
   case hash
+  case highlighter
   case image
   case images
   case inbox
@@ -85,6 +89,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case lasso
   case layers
   case layoutGrid = "layout-grid"
+  case lineStraight = "line-straight"
   case link
   case listChecks = "list-checks"
   case listFilter = "list-filter"
@@ -110,6 +115,7 @@ enum ContextIconName: String, CaseIterable, Hashable, Sendable {
   case pen
   case penLine = "pen-line"
   case pencil
+  case photoFrame = "photo-frame"
   case pin
   case play
   case plus

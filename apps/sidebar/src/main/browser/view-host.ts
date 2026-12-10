@@ -18,6 +18,17 @@ function computeTabBounds(
   };
 }
 
+export const EMPTY_VIEWPORT_LAYOUT: BrowserViewportLayout = {
+  x: 0,
+  y: 0,
+  rightInset: 0,
+  bottomInset: 0,
+  width: 0,
+  height: 0,
+  visible: false,
+  shellOnTop: false,
+};
+
 export interface MountableTabViews {
   readonly view: WebContentsView;
   readonly devtoolsView: WebContentsView | null;

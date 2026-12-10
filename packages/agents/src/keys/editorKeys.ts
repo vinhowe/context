@@ -37,7 +37,6 @@ function isPlainEscape(input: EditorKeyInput): boolean {
 }
 
 function submitAction(input: EditorKeyInput, state: EditorKeyState): EditorKeyAction {
-  if (!state.insertMode && !state.idleNormal) return "pass";
   if (input.repeat) return "consume";
   return input.shiftKey && state.hasAlternate ? "submitAlternate" : "submit";
 }

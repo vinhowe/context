@@ -155,6 +155,10 @@
     "status": "approved",
     "template": "Hand / Pan Tool"
   },
+  "action.tool_highlighter": {
+    "status": "draft",
+    "template": "Highlighter Tool"
+  },
   "action.tool_ink": {
     "status": "approved",
     "template": "Ink Pen Tool"
@@ -426,6 +430,200 @@
   "browser.auth.username": {
     "status": "draft",
     "template": "Username"
+  },
+  "browser.chrome_import.bookmark_mode_pin": {
+    "status": "draft",
+    "template": "Pin in sidebar"
+  },
+  "browser.chrome_import.bookmark_mode_tabs": {
+    "status": "draft",
+    "template": "Open as tabs"
+  },
+  "browser.chrome_import.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "browser.chrome_import.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.chrome_import.confirm": {
+    "status": "draft",
+    "template": "Import selected"
+  },
+  "browser.chrome_import.cookie_conflict_overwrite": {
+    "status": "draft",
+    "template": "Overwrite existing"
+  },
+  "browser.chrome_import.cookie_conflict_skip": {
+    "status": "draft",
+    "template": "Keep existing cookies"
+  },
+  "browser.chrome_import.cookie_count": {
+    "status": "draft",
+    "template": "{count} cookies"
+  },
+  "browser.chrome_import.cookie_keychain_note": {
+    "status": "draft",
+    "template": "macOS will prompt once to unlock Chrome Safe Storage when importing cookies."
+  },
+  "browser.chrome_import.copy_extension_storage": {
+    "status": "draft",
+    "template": "Copy extension data and settings"
+  },
+  "browser.chrome_import.done": {
+    "status": "draft",
+    "template": "Done"
+  },
+  "browser.chrome_import.empty_bookmarks": {
+    "status": "draft",
+    "template": "No bookmarks found in this profile."
+  },
+  "browser.chrome_import.empty_cookies": {
+    "status": "draft",
+    "template": "No cookies found in this profile."
+  },
+  "browser.chrome_import.empty_extensions": {
+    "status": "draft",
+    "template": "No Chrome extensions found in this profile."
+  },
+  "browser.chrome_import.empty_filter": {
+    "status": "draft",
+    "template": "No matching items."
+  },
+  "browser.chrome_import.empty_permissions": {
+    "status": "draft",
+    "template": "No site permissions found in this profile."
+  },
+  "browser.chrome_import.history_enable": {
+    "status": "draft",
+    "template": "Import browsing history for Command-K search"
+  },
+  "browser.chrome_import.history_urls": {
+    "status": "draft",
+    "template": "{count} URLs"
+  },
+  "browser.chrome_import.history_window": {
+    "status": "draft",
+    "variants": {
+      "d7": "Last 7 days",
+      "d30": "Last 30 days",
+      "d90": "Last 90 days",
+      "all": "All history"
+    }
+  },
+  "browser.chrome_import.import_more": {
+    "status": "draft",
+    "template": "Back to selection"
+  },
+  "browser.chrome_import.importing": {
+    "status": "draft",
+    "template": "Importing..."
+  },
+  "browser.chrome_import.installed_badge": {
+    "status": "draft",
+    "template": "Installed"
+  },
+  "browser.chrome_import.loading": {
+    "status": "draft",
+    "template": "Scanning Chrome profile..."
+  },
+  "browser.chrome_import.manifest_version": {
+    "status": "draft",
+    "template": "MV{version}"
+  },
+  "browser.chrome_import.no_profiles": {
+    "status": "draft",
+    "template": "No Google Chrome profiles found on this Mac."
+  },
+  "browser.chrome_import.open": {
+    "status": "draft",
+    "template": "Import from Chrome"
+  },
+  "browser.chrome_import.permission_decision": {
+    "status": "draft",
+    "variants": {
+      "allow": "Allow",
+      "block": "Block"
+    }
+  },
+  "browser.chrome_import.permissions_overwrite": {
+    "status": "draft",
+    "template": "Overwrite existing site decisions"
+  },
+  "browser.chrome_import.profile_label": {
+    "status": "draft",
+    "template": "Profile"
+  },
+  "browser.chrome_import.refresh": {
+    "status": "draft",
+    "template": "Rescan profile"
+  },
+  "browser.chrome_import.report_cookies_row": {
+    "status": "draft",
+    "template": "{imported} imported, {skipped} skipped, {failed} failed"
+  },
+  "browser.chrome_import.report_history_row": {
+    "status": "draft",
+    "template": "{imported} URLs merged"
+  },
+  "browser.chrome_import.report_row": {
+    "status": "draft",
+    "template": "{imported} imported, {skipped} skipped"
+  },
+  "browser.chrome_import.report_storage_note": {
+    "status": "draft",
+    "template": "{count} extension data folders copied"
+  },
+  "browser.chrome_import.report_title_ok": {
+    "status": "draft",
+    "template": "Chrome import complete"
+  },
+  "browser.chrome_import.report_title_partial": {
+    "status": "draft",
+    "template": "Chrome import finished with warnings"
+  },
+  "browser.chrome_import.search_cookies": {
+    "status": "draft",
+    "template": "Filter cookie domains..."
+  },
+  "browser.chrome_import.search_extensions": {
+    "status": "draft",
+    "template": "Filter extensions..."
+  },
+  "browser.chrome_import.select_all": {
+    "status": "draft",
+    "template": "All"
+  },
+  "browser.chrome_import.select_new": {
+    "status": "draft",
+    "template": "New only"
+  },
+  "browser.chrome_import.select_none": {
+    "status": "draft",
+    "template": "None"
+  },
+  "browser.chrome_import.storage_badge": {
+    "status": "draft",
+    "template": "Has data"
+  },
+  "browser.chrome_import.summary_empty": {
+    "status": "draft",
+    "template": "Select at least one item to import."
+  },
+  "browser.chrome_import.tab": {
+    "status": "draft",
+    "variants": {
+      "extensions": "Extensions",
+      "cookies": "Cookies",
+      "bookmarks": "Bookmarks",
+      "history": "History",
+      "permissions": "Permissions"
+    }
+  },
+  "browser.chrome_import.title": {
+    "status": "draft",
+    "template": "Import from Google Chrome"
   },
   "browser.devtools.resize": {
     "status": "draft",
@@ -715,6 +913,10 @@
     "status": "draft",
     "template": "Forward"
   },
+  "browser.header.pin_url": {
+    "status": "draft",
+    "template": "Pin URL"
+  },
   "browser.header.reload": {
     "status": "draft",
     "template": "Reload"
@@ -730,6 +932,79 @@
   "browser.header.stop": {
     "status": "draft",
     "template": "Stop loading"
+  },
+  "browser.header.unpin_url": {
+    "status": "draft",
+    "template": "Unpin URL"
+  },
+  "browser.history.clear_all": {
+    "status": "draft",
+    "template": "Clear all"
+  },
+  "browser.history.clear_day": {
+    "status": "draft",
+    "template": "Clear last 24h"
+  },
+  "browser.history.clear_hour": {
+    "status": "draft",
+    "template": "Clear last hour"
+  },
+  "browser.history.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.history.delete": {
+    "status": "draft",
+    "template": "Remove from history"
+  },
+  "browser.history.empty": {
+    "status": "draft",
+    "template": "No browsing history recorded yet."
+  },
+  "browser.history.empty_search": {
+    "status": "draft",
+    "template": "No matching history entries."
+  },
+  "browser.history.group": {
+    "status": "draft",
+    "variants": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Earlier this week",
+      "older": "Older"
+    }
+  },
+  "browser.history.search_placeholder": {
+    "status": "draft",
+    "template": "Search history by title or URL..."
+  },
+  "browser.history.title": {
+    "status": "draft",
+    "template": "Browser History"
+  },
+  "browser.history.visits": {
+    "status": "draft",
+    "template": "{count} visits"
+  },
+  "browser.omnibox.go_to": {
+    "status": "draft",
+    "template": "Go to {url}"
+  },
+  "browser.omnibox.new_tab_hint": {
+    "status": "draft",
+    "template": "Option-Enter for new tab"
+  },
+  "browser.omnibox.pinned": {
+    "status": "draft",
+    "template": "Pinned"
+  },
+  "browser.omnibox.search_google": {
+    "status": "draft",
+    "template": "Search Google"
+  },
+  "browser.omnibox.switch_tab": {
+    "status": "draft",
+    "template": "Switch to tab"
   },
   "browser.permission.allow": {
     "status": "draft",
@@ -799,9 +1074,21 @@
     "status": "draft",
     "template": "New browser tab"
   },
+  "browser.sidebar.pin_tab": {
+    "status": "draft",
+    "template": "Pin URL"
+  },
+  "browser.sidebar.reset_pinned_tab": {
+    "status": "draft",
+    "template": "Reset to pinned URL"
+  },
   "browser.sidebar.unmute_tab": {
     "status": "draft",
     "template": "Unmute tab"
+  },
+  "browser.sidebar.unpin_tab": {
+    "status": "draft",
+    "template": "Unpin URL"
   },
   "browser.sidebar.untitled_tab": {
     "status": "draft",
@@ -1091,6 +1378,50 @@
     "status": "draft",
     "template": "Infinite canvas"
   },
+  "card_style.add_outline": {
+    "status": "draft",
+    "template": "Add outline"
+  },
+  "card_style.no_fill": {
+    "status": "draft",
+    "template": "No fill"
+  },
+  "card_style.outline_color": {
+    "status": "draft",
+    "template": "Outline color"
+  },
+  "card_style.remove_outline": {
+    "status": "draft",
+    "template": "Remove outline"
+  },
+  "card_style.shape_diamond": {
+    "status": "draft",
+    "template": "Diamond"
+  },
+  "card_style.shape_ellipse": {
+    "status": "draft",
+    "template": "Ellipse"
+  },
+  "card_style.shape_rect": {
+    "status": "draft",
+    "template": "Rectangle"
+  },
+  "card_style.valign_bottom": {
+    "status": "draft",
+    "template": "Align bottom"
+  },
+  "card_style.valign_group": {
+    "status": "draft",
+    "template": "Vertical alignment"
+  },
+  "card_style.valign_middle": {
+    "status": "draft",
+    "template": "Align middle"
+  },
+  "card_style.valign_top": {
+    "status": "draft",
+    "template": "Align top"
+  },
   "clipboard.copy": {
     "status": "draft",
     "template": "Copy"
@@ -1122,6 +1453,14 @@
   "connector.label_placeholder": {
     "status": "draft",
     "template": "Label"
+  },
+  "connector.routing_elbow": {
+    "status": "draft",
+    "template": "Elbow line"
+  },
+  "connector.routing_straight": {
+    "status": "draft",
+    "template": "Straight line"
   },
   "dev.build.branch": {
     "status": "draft",
@@ -1555,6 +1894,22 @@
     "status": "draft",
     "template": "Connect an agent to this board"
   },
+  "link_unfurl.size_big": {
+    "status": "draft",
+    "template": "Big"
+  },
+  "link_unfurl.size_big_tooltip": {
+    "status": "draft",
+    "template": "Full preview card"
+  },
+  "link_unfurl.size_small": {
+    "status": "draft",
+    "template": "Small"
+  },
+  "link_unfurl.size_small_tooltip": {
+    "status": "draft",
+    "template": "Compact link card"
+  },
   "live_frame.desktop_only_snapshot": {
     "status": "draft",
     "template": "Showing synced Retina snapshot. Open in Context Desktop (Electron) for live dev-server streaming & design linting."
@@ -1658,6 +2013,30 @@
   "media.pdf_range_title": {
     "status": "draft",
     "template": "Select PDF pages"
+  },
+  "media_style.crop": {
+    "status": "draft",
+    "template": "Crop image"
+  },
+  "media_style.done_cropping": {
+    "status": "draft",
+    "template": "Finish cropping"
+  },
+  "media_style.frame_none": {
+    "status": "draft",
+    "template": "No frame"
+  },
+  "media_style.frame_photo": {
+    "status": "draft",
+    "template": "Photo frame"
+  },
+  "media_style.frame_subtle": {
+    "status": "draft",
+    "template": "Subtle border"
+  },
+  "media_style.reset_crop": {
+    "status": "draft",
+    "template": "Reset crop"
   },
   "ocr.handwriting_prefix": {
     "status": "draft",
@@ -1774,6 +2153,14 @@
   "search.section_content": {
     "status": "draft",
     "template": "Board content"
+  },
+  "section.hide": {
+    "status": "draft",
+    "template": "Hide contents"
+  },
+  "section.reveal": {
+    "status": "draft",
+    "template": "Show contents"
   },
   "selection.caps_both": {
     "status": "draft",
@@ -2037,6 +2424,18 @@
   "tool.eraser_radius": {
     "status": "approved",
     "template": "Eraser size"
+  },
+  "tool.highlighter_mode": {
+    "status": "draft",
+    "template": "Highlighter"
+  },
+  "tool.highlighter_size": {
+    "status": "draft",
+    "template": "Highlighter size"
+  },
+  "tool.pen_mode": {
+    "status": "draft",
+    "template": "Pen"
   },
   "tool.pen_size": {
     "status": "approved",

@@ -36,12 +36,22 @@
   let bottomChromeHeight = $state(0);
   let alertDialogEl: HTMLDialogElement | undefined = $state();
   let agentConnectOpen = $state(false);
+  let isDark = $state(false);
   const fatalError = $derived(session.bootSession.guestError ?? session.meta.gpuError);
 
   function handleAlertCancel(e: Event): void {
     e.preventDefault();
   }
 
+  // invariant-ignore: no-unreasoned-effect -- subscribes to external window.matchMedia prefers-color-scheme listener
+  $effect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    isDark = mq.matches;
+    const onChange = (e: MediaQueryListEvent) => (isDark = e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  });
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
   $effect(() => {
     const el = alertDialogEl;
@@ -63,7 +73,7 @@
   const showToolConfig = $derived(
     !session.bootSession.readOnly &&
       !session.isEditingAny &&
-      (session.toolMode === "ink" || session.toolMode === "eraser"),
+      (session.toolMode === "ink" || session.toolMode === "highlighter" || session.toolMode === "eraser"),
   );
 
   const showSelectionBar = $derived(
@@ -124,8 +134,12 @@
       <ToolConfigBar
         toolMode={session.toolMode}
         prefs={session.toolPrefs}
+        {isDark}
         onSelectPenPreset={session.prefsActions.selectPenPreset}
         onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
+        onSelectHighlighterPreset={session.prefsActions.selectHighlighterPreset}
+        onSetHighlighterPresetWidth={session.prefsActions.setHighlighterPresetWidth}
+        onRunAction={session.runAction}
         onSelectEraserPreset={session.prefsActions.selectEraserPreset}
         onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
         onSetEraserMode={session.prefsActions.setEraserMode}
@@ -141,6 +155,7 @@
     {#if showSelectionBar}
       <SelectionBar
         isApple={session.isApple}
+        {isDark}
         hasSelection={selectionOverlay.selected_ids.length > 0}
         selectedCount={selectionOverlay.selected_ids.length}
         isEditing={session.isEditingAny}
@@ -150,9 +165,12 @@
         activeAspectLock={selectionOverlay.active_aspect_lock}
         contextActions={selectionOverlay.context_actions}
         textStyle={editingTextStyle ?? selectionOverlay.active_text_style}
+        cardStyle={session.isEditingAny ? null : selectionOverlay.active_card_style}
         inkStyle={session.isEditingAny ? null : selectionOverlay.active_ink_style}
         sectionStyle={session.isEditingAny ? null : selectionOverlay.active_section_style}
         connectorStyle={session.isEditingAny ? null : selectionOverlay.active_connector_style}
+        mediaStyle={session.isEditingAny ? null : selectionOverlay.active_media_style}
+        linkUnfurlStyle={session.isEditingAny ? null : selectionOverlay.active_link_unfurl_style}
         colorPresets={session.toolPrefs.color_presets}
         styleActions={session.styleActions}
         onEditConnectorLabel={session.editConnectorLabelAction}

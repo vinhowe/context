@@ -16,7 +16,7 @@ import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
 import { dateOf, type Chip } from "./plantext";
 import { store } from "./store.svelte";
-import { kindOf, logOf, threadsTop, type DayAt } from "./today";
+import { kindOf, logOf, threadsTop, type DayAt, type ThreadSort } from "./today";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -45,10 +45,12 @@ class View {
   set pins(on: boolean) {
     this.over = on ? "pins" : null;
   }
-  /** The threads view is on screen: Recent, By area, and what's in no thread. */
+  /** The threads view is on screen: Recent/By area (`active`) or Largest (`largest`), and No thread. */
   get threadsView(): boolean {
     return this.over === "threads";
   }
+  /** How the threads view (`gt`) is ordered: by activity/structure or by direct live entry count. */
+  threadSort = $state<ThreadSort>("active");
   /** At the top, collapsed glance (glance.ts); false: one day's, week's or month's thread, as
    *  `span` and `date` say (↵ on glance's heading, and gl's panes). */
   glance = $state(true);
@@ -154,7 +156,8 @@ class View {
    *  they're waiting for a later day; over a day, its log. */
   top = $derived.by(() => {
     track(store.rev);
-    if (this.threadsView) return threadsTop(store.model, this.at, this.areas);
+    if (this.threadsView)
+      return threadsTop(store.model, this.at, this.areas, { sort: this.threadSort, hidden: this.hidden });
     if (this.atGlance) return { sections: glanceTop(store.model, this.date), waiting: {} };
     const log = this.over === "log" ? [{ section: "log" as const, entries: logOf(store.model, this.date) }] : [];
     return { sections: log, waiting: {} };
@@ -248,6 +251,17 @@ export function togglePins(): void {
 /** gt: the threads (Recent, By area, No thread); gt again (or q, -) goes back to where you were. */
 export function toggleThreads(): void {
   view.over = view.threadsView ? null : "threads";
+}
+
+/** gs: in the threads view, switch between Active (Recent / By area) and Largest (most entries);
+ *  outside it, open the threads view sorted by Largest. */
+export function toggleThreadSort(target: View = view): void {
+  if (!target.threadsView) {
+    target.threadSort = "largest";
+    target.over = "threads";
+    return;
+  }
+  target.threadSort = target.threadSort === "largest" ? "active" : "largest";
 }
 
 /** gL: the day's log, everything written that day from every thread (in a thread, today's); gL

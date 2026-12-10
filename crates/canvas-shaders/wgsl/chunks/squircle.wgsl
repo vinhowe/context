@@ -22,3 +22,41 @@ fn sd_round_box(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
   let grad = max((s / max(sp, 1e-12)) * length(vec2<f32>(up / u, vp / v)), 0.001);
   return (s - 1.0) * lead / grad;
 }
+
+// Gradient-normalized ellipse SDF (exact pixel distance along arbitrary aspect-ratio ellipses).
+fn sd_ellipse(p: vec2<f32>, b: vec2<f32>) -> f32 {
+  let sb = max(b, vec2<f32>(0.001));
+  let k0 = length(p / sb);
+  if (k0 < 1e-5) {
+    return -min(sb.x, sb.y);
+  }
+  let k1 = length(p / (sb * sb));
+  return k0 * (k0 - 1.0) / max(k1, 1e-6);
+}
+
+// Soft-corner rhombus/diamond SDF bounded by half-axes `b` with corner radius `r`.
+fn sd_diamond(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
+  let sb = max(b, vec2<f32>(0.001));
+  let edge_len = length(sb);
+  let area = max(sb.x * sb.y, 1e-4);
+  let rc = min(max(r, 0.0), 0.25 * area / max(edge_len, 1e-4));
+  let scale = max(0.05, 1.0 - (rc * edge_len) / area);
+  let bs = sb * scale;
+  let q = abs(p);
+  let pa = q - vec2<f32>(bs.x, 0.0);
+  let ba = vec2<f32>(-bs.x, bs.y);
+  let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  let dist = length(pa - ba * h);
+  let inside = (q.x * bs.y + q.y * bs.x) < (bs.x * bs.y);
+  return select(dist, -dist, inside) - rc;
+}
+
+fn sd_card_shape(shape_kind: f32, p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
+  if (shape_kind >= 1.5) {
+    return sd_diamond(p, b, r);
+  }
+  if (shape_kind >= 0.5) {
+    return sd_ellipse(p, b);
+  }
+  return sd_round_box(p, b, r);
+}

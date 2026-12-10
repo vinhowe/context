@@ -77,7 +77,13 @@ CREATE INDEX IF NOT EXISTS idx_board_blobs_sha256
     ON board_blobs(sha256);
 CREATE INDEX IF NOT EXISTS idx_blobs_unreferenced
     ON blobs(unreferenced_since_ms)
-    WHERE unreferenced_since_ms IS NOT NULL;";
+    WHERE unreferenced_since_ms IS NOT NULL;
+CREATE TABLE IF NOT EXISTS host_favicons (
+    host TEXT PRIMARY KEY,
+    sha256 TEXT,
+    mime TEXT,
+    updated_at_ms INTEGER NOT NULL
+);";
 
 fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>, rusqlite::Error> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;

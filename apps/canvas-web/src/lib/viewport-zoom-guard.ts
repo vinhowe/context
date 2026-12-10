@@ -28,7 +28,7 @@ function attachWindowZoomGuards(win: EventTarget, active: () => boolean, signal:
       const wheel = ev as WheelEvent;
       if (active() && (wheel.ctrlKey || wheel.metaKey)) wheel.preventDefault();
     },
-    { passive: false, signal },
+    { passive: false, capture: true, signal },
   );
   win.addEventListener(
     "keydown",
@@ -36,32 +36,30 @@ function attachWindowZoomGuards(win: EventTarget, active: () => boolean, signal:
       const key = ev as KeyboardEvent;
       if (active() && !key.defaultPrevented && isBrowserZoomShortcut(key)) key.preventDefault();
     },
-    { signal },
+    { capture: true, signal },
   );
 }
 
 function attachDocumentZoomGuards(doc: EventTarget, active: () => boolean, signal: AbortSignal): void {
-  const nonPassive = { passive: false, signal };
   const preventGesture = (ev: Event): void => {
     if (active()) ev.preventDefault();
   };
-  doc.addEventListener("gesturestart", preventGesture, nonPassive);
-  doc.addEventListener("gesturechange", preventGesture, nonPassive);
-  doc.addEventListener("gestureend", preventGesture, nonPassive);
-  doc.addEventListener(
-    "touchmove",
-    (ev) => {
-      const touch = ev as TouchEvent;
-      if (active() && touch.touches.length > 1) touch.preventDefault();
-    },
-    nonPassive,
-  );
+  const preventMultiTouch = (ev: Event): void => {
+    const touch = ev as TouchEvent;
+    if (active() && touch.touches.length > 1) touch.preventDefault();
+  };
+  doc.addEventListener("gesturestart", preventGesture, { passive: false, capture: true, signal });
+  doc.addEventListener("gesturechange", preventGesture, { passive: false, capture: true, signal });
+  doc.addEventListener("gestureend", preventGesture, { passive: false, capture: true, signal });
+  doc.addEventListener("touchstart", preventMultiTouch, { passive: false, capture: true, signal });
+  doc.addEventListener("touchmove", preventMultiTouch, { passive: false, capture: true, signal });
 }
 
 /**
- * Prevent accidental browser-UI page zoom across Chrome, Firefox, Edge, macOS Safari, and iOS Safari
- * (which ignores `user-scalable=no`). Attach *after* `CanvasInputController.attach()` so canvas-bound
- * zoom chords run first and this acts as a bubble-phase safety net over floating chrome and overlays.
+ * Document-level invariant preventing browser visual-viewport & page zoom across Chrome, Firefox,
+ * Edge, macOS Safari, and iOS Safari. Runs in capture phase at the root shell so modals, overlays,
+ * loading states, and child `stopPropagation()` calls can never leak a pinch or zoom chord to the
+ * browser, while `<canvas>` still receives the event to zoom the scene.
  */
 export function attachViewportZoomGuard(opts: ViewportZoomGuardOptions = {}): () => void {
   const win = opts.win ?? (typeof window !== "undefined" ? window : null);

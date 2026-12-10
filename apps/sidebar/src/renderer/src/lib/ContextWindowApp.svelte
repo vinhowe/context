@@ -375,7 +375,7 @@
 {/snippet}
 
 <div
-  class="relative flex h-screen w-screen overflow-hidden {browserHole
+  class="relative flex h-screen w-screen overflow-clip {browserHole
     ? 'bg-transparent'
     : 'bg-background'} text-foreground"
 >

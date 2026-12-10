@@ -34,6 +34,95 @@ export interface PersistedExtensionConfig {
   readonly disabled: readonly DisabledExtensionRecord[];
 }
 
+// Pure CommonJS preload scripts required by Electron's sandboxed service-worker preload loader.
+// Pre-shim runs BEFORE electron-chrome-extensions freezes `chrome`; post-sync mirrors
+// electron-chrome-extensions' patched `chrome.*` APIs onto Chromium 144+'s separate `globalThis.browser`.
+export const EXTENSION_SW_SHIM_CJS = `"use strict";
+(() => {
+  function installShims() {
+    const targets = [globalThis.chrome, globalThis.browser].filter(
+      (obj, i, arr) => obj && typeof obj === "object" && arr.indexOf(obj) === i && !Object.isFrozen(obj),
+    );
+    if (!targets.some((obj) => obj.runtime && typeof obj.runtime.id === "string")) return;
+    const makeEvent = () => {
+      const listeners = new Set();
+      return {
+        addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
+        removeListener(fn) { listeners.delete(fn); },
+        hasListener(fn) { return listeners.has(fn); },
+        hasListeners() { return listeners.size > 0; },
+      };
+    };
+    const commandsApi = {
+      onCommand: makeEvent(),
+      getAll(cb) {
+        const empty = [];
+        if (typeof cb === "function") { cb(empty); return; }
+        return Promise.resolve(empty);
+      },
+    };
+    for (const target of targets) {
+      if (!("commands" in target) || !target.commands) {
+        Object.defineProperty(target, "commands", { value: commandsApi, enumerable: true, configurable: true });
+      }
+    }
+  }
+  const isExt =
+    process.type === "service-worker" ||
+    (typeof location !== "undefined" && typeof location.href === "string" && location.href.startsWith("chrome-extension://"));
+  if (!isExt) return;
+  if (!process.contextIsolated) { installShims(); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: installShims }); } catch {}
+})();
+`;
+
+export const EXTENSION_BROWSER_SYNC_CJS = `"use strict";
+(() => {
+  function syncBrowserFromChrome() {
+    const c = globalThis.chrome;
+    const b = globalThis.browser;
+    if (!c || !b || c === b || typeof c !== "object" || typeof b !== "object" || Object.isFrozen(b)) return;
+    if (!c.runtime || typeof c.runtime.id !== "string") return;
+    for (const api of ["tabs", "windows", "action", "browserAction", "contextMenus", "webNavigation", "commands"]) {
+      if (c[api]) {
+        try { Object.defineProperty(b, api, { value: c[api], enumerable: true, configurable: true }); } catch {}
+      }
+    }
+  }
+  const isExt =
+    process.type === "service-worker" ||
+    (typeof location !== "undefined" && typeof location.href === "string" && location.href.startsWith("chrome-extension://"));
+  if (!isExt) return;
+  if (!process.contextIsolated) { syncBrowserFromChrome(); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: syncBrowserFromChrome }); } catch {}
+})();
+`;
+
+/**
+ * Pure CommonJS frame preload scoped to Google auth origins.
+ * Keeps `navigator.userAgent` / `vendor` / `userAgentData` aligned with our Firefox HTTP headers
+ * across 302 redirects and OAuth callbacks without calling `webContents.setUserAgent()` mid-navigation
+ * (which aborts in-flight redirects in Electron/Chromium and reloads the prior page).
+ */
+export function buildGoogleAuthUaPreloadCjs(firefoxUa: string): string {
+  return `"use strict";
+(() => {
+  const UA = ${JSON.stringify(firefoxUa)};
+  const apply = (ua) => {
+    try {
+      const proto = typeof Navigator !== "undefined" ? Navigator.prototype : null;
+      if (!proto) return;
+      Object.defineProperty(proto, "userAgent", { get: () => ua, configurable: true });
+      Object.defineProperty(proto, "vendor", { get: () => "", configurable: true });
+      Object.defineProperty(proto, "userAgentData", { get: () => undefined, configurable: true });
+    } catch {}
+  };
+  if (!process.contextIsolated) { apply(UA); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: apply, args: [UA] }); } catch {}
+})();
+`;
+}
+
 export function parseExtensionIdInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

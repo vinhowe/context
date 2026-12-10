@@ -3,21 +3,26 @@ import type { BaseWindow, Session, WebContents, WebContentsView } from "electron
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
+import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
 import type { TabContextTarget } from "./context-menu.js";
 import { nextZoom, normalizeBrowserUrl } from "./helpers.js";
 import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import type { BrowserInputAction } from "./shortcuts.js";
 import {
+  appendBookmarkTabs,
+  buildTabContextTarget,
   createDockedDevToolsView,
   createTabView,
   disposeDevToolsView,
   exportTabsSession,
+  restoreLazyTabs,
   summarizeTab,
   wireTabWebContents,
   type ManagedTab,
 } from "./tabs-events.js";
-import { BrowserViewHost, type MountableTabViews } from "./view-host.js";
+import { BrowserViewHost, EMPTY_VIEWPORT_LAYOUT, type MountableTabViews } from "./view-host.js";
+import type { BrowserZoomStore } from "./zoom-store.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
@@ -32,6 +37,9 @@ export interface TabPoolDeps {
   readonly onSavePage: () => void;
   readonly onPrintPage: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
+  readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
+  readonly onTargetUrl?: (url: string) => void;
+  readonly zoom?: BrowserZoomStore;
 }
 
 export class BrowserTabPool {
@@ -39,16 +47,7 @@ export class BrowserTabPool {
   private readonly viewHost: BrowserViewHost;
   private activeId: number | null = null;
   private virtualSeq = 0;
-  private layout: BrowserViewportLayout = {
-    x: 0,
-    y: 0,
-    rightInset: 0,
-    bottomInset: 0,
-    width: 0,
-    height: 0,
-    visible: false,
-    shellOnTop: false,
-  };
+  private layout: BrowserViewportLayout = EMPTY_VIEWPORT_LAYOUT;
   private htmlFullscreen = false;
 
   constructor(private readonly deps: TabPoolDeps) {
@@ -91,15 +90,8 @@ export class BrowserTabPool {
 
   restoreLazy(saved: SavedBrowserSession): void {
     if (this.tabs.size > 0 || saved.tabs.length === 0) return;
-    let chosenId: number | null = null;
-    for (let i = 0; i < saved.tabs.length; i++) {
-      const rec = saved.tabs[i];
-      if (!rec) continue;
-      const id = --this.virtualSeq;
-      const uid = rec.uid && rec.uid.length > 0 ? rec.uid : randomUUID();
-      this.tabs.set(id, { id, uid, view: null, wc: null, url: rec.url, title: rec.title, favicon: rec.favicon });
-      if (i === saved.activeIndex) chosenId = id;
-    }
+    const chosenId = restoreLazyTabs(this.tabs, saved, () => --this.virtualSeq);
+    this.reorderPinnedFirst();
     this.activeId = chosenId ?? [...this.tabs.keys()][0] ?? null;
     this.deps.onTabsChanged();
   }
@@ -127,6 +119,7 @@ export class BrowserTabPool {
     if (!tab) return;
     const materialized = this.materializeIfNeeded(tab);
     this.activeId = materialized.id;
+    this.deps.onTargetUrl?.("");
     if (materialized.wc && !materialized.wc.isDestroyed()) {
       this.deps.getExtensions()?.selectTab(materialized.wc);
     }
@@ -154,11 +147,40 @@ export class BrowserTabPool {
   close(id: number): void {
     const tab = this.tabs.get(id);
     if (!tab) return;
+    if (tab.pinnedUrl) {
+      this.closePinnedTab(tab);
+      return;
+    }
     if (!tab.wc || tab.wc.isDestroyed()) {
       this.finalizeRemoval(tab);
       return;
     }
     tab.wc.close();
+  }
+
+  togglePin(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+    if (tab.pinnedUrl) {
+      tab.pinnedUrl = undefined;
+    } else {
+      const currentUrl = tab.wc && !tab.wc.isDestroyed() ? tab.wc.getURL() || tab.url : tab.url;
+      if (!currentUrl || currentUrl === "about:blank") return;
+      tab.pinnedUrl = currentUrl;
+    }
+    this.reorderPinnedFirst();
+    this.deps.onTabsChanged();
+  }
+
+  resetPinnedUrl(id: number): void {
+    const tab = this.tabs.get(id);
+    if (!tab?.pinnedUrl) return;
+    const target = normalizeBrowserUrl(tab.pinnedUrl);
+    tab.url = target;
+    if (tab.wc && !tab.wc.isDestroyed()) {
+      void tab.wc.loadURL(target).catch(() => undefined);
+    }
+    this.deps.onTabsChanged();
   }
 
   discard(id: number): void {
@@ -205,21 +227,24 @@ export class BrowserTabPool {
   }
 
   closeOthers(keepId: number): void {
-    for (const id of [...this.tabs.keys()]) {
-      if (id !== keepId) this.close(id);
+    for (const [id, tab] of [...this.tabs.entries()]) {
+      if (id !== keepId && !tab.pinnedUrl) this.close(id);
     }
   }
 
   tabContextTarget(id: number): TabContextTarget | null {
     const tab = this.tabs.get(id);
-    if (!tab) return null;
-    const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
-    return {
-      id: tab.id,
-      url: wc ? wc.getURL() || tab.url : tab.url,
-      unloaded: !wc,
-      muted: wc ? wc.isAudioMuted() : false,
-    };
+    return tab ? buildTabContextTarget(tab) : null;
+  }
+
+  importBookmarks(items: readonly ChromeImportBookmark[], mode: "pin" | "tabs"): { imported: number; skipped: number } {
+    const result = appendBookmarkTabs(this.tabs, items, mode, () => --this.virtualSeq);
+    if (result.imported > 0) {
+      this.reorderPinnedFirst();
+      this.activeId ??= [...this.tabs.keys()][0] ?? null;
+      this.deps.onTabsChanged();
+    }
+    return result;
   }
 
   get count(): number {
@@ -244,7 +269,10 @@ export class BrowserTabPool {
   setZoom(delta: "in" | "out" | "reset"): void {
     const wc = this.activeWebContents();
     if (!wc) return;
-    wc.setZoomFactor(nextZoom(wc.getZoomFactor(), delta));
+    const factor = nextZoom(wc.getZoomFactor(), delta);
+    wc.setZoomFactor(factor);
+    const host = this.deps.zoom?.setForUrl(wc.getURL(), factor);
+    if (host) this.deps.zoom?.syncHostTabs(this.tabs.values(), host, factor);
     this.deps.onTabsChanged();
   }
 
@@ -327,6 +355,13 @@ export class BrowserTabPool {
       onInspectElement: (target, x, y) => this.inspectElement(target, x, y),
       onDevToolsClosed: (target) => this.closeTabDevTools(target),
       onInputAction: this.deps.onInputAction,
+      onVisit: this.deps.onVisit,
+      onApplyZoom: (targetWc, url) => {
+        if (this.deps.zoom?.applyToWebContents(targetWc, url)) this.deps.onTabsChanged();
+      },
+      onTargetUrl: (target, url) => {
+        if (target.id === this.activeId) this.deps.onTargetUrl?.(url);
+      },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
         if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);
@@ -367,7 +402,33 @@ export class BrowserTabPool {
       if (fallback !== undefined) this.select(fallback);
     }
     this.syncMountedView();
+    if (this.layout.visible && !this.layout.shellOnTop) this.activeWebContents()?.focus();
     this.deps.onTabsChanged();
+  }
+
+  private closePinnedTab(tab: ManagedTab): void {
+    const pinnedUrl = tab.pinnedUrl;
+    if (!pinnedUrl) return;
+    const wasActive = this.activeId === tab.id;
+    if (tab.wc && !tab.wc.isDestroyed()) {
+      this.discard(tab.id);
+    }
+    tab.url = pinnedUrl;
+    if (wasActive) {
+      const other =
+        [...this.tabs.values()].find((t) => t !== tab && !t.pinnedUrl) ??
+        [...this.tabs.values()].find((t) => t !== tab);
+      if (other) this.select(other.id);
+    }
+    this.deps.onTabsChanged();
+  }
+
+  private reorderPinnedFirst(): void {
+    const entries = [...this.tabs.entries()];
+    const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
+    const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
+    this.tabs.clear();
+    for (const [k, v] of [...pinned, ...unpinned]) this.tabs.set(k, v);
   }
 
   private activeMountableTab(): MountableTabViews | null {

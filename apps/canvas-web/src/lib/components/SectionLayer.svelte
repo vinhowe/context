@@ -34,7 +34,7 @@
 </script>
 
 {#if editingSection}
-  <div class="pointer-events-none absolute inset-0 overflow-hidden" style:z-index={CANVAS_Z.sections}>
+  <div class="pointer-events-none absolute inset-0 overflow-clip" style:z-index={CANVAS_Z.sections}>
     {#key editingSection.node_id}
       {@const z = editingSection.zoom}
       <div

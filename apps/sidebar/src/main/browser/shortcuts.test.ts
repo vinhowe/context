@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
+import { isCloseTabInput, matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
 
 function key(overrides: Partial<BrowserInputKey> & { key: string }): BrowserInputKey {
   return {
@@ -87,6 +87,7 @@ describe("matchBrowserInput", () => {
 
   it("routes Arc tab, navigation, zoom, save, copy-url, print, and DevTools chords", () => {
     expect(matchBrowserInput(key({ key: "w", meta: true }), "darwin")).toEqual({ kind: "close-tab" });
+    expect(matchBrowserInput(key({ key: "d", meta: true }), "darwin")).toEqual({ kind: "toggle-pin-tab" });
     expect(matchBrowserInput(key({ key: "T", code: "KeyT", meta: true, shift: true }), "darwin")).toEqual({
       kind: "reopen-tab",
     });
@@ -124,6 +125,34 @@ describe("matchBrowserInput", () => {
     expect(matchBrowserInput(key({ key: "-", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "out" });
     expect(matchBrowserInput(key({ key: "0", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "reset" });
     expect(matchBrowserInput(key({ key: "p", meta: true }), "darwin")).toEqual({ kind: "print" });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", meta: true }), "darwin")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "back",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowRight", meta: true }), "darwin")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "forward",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", alt: true }), "linux")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "back",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "step-tab",
+      delta: -1,
+    });
+    expect(matchBrowserInput(key({ key: "}", code: "BracketRight", meta: true, shift: true }), "darwin")).toEqual({
+      kind: "step-tab",
+      delta: 1,
+    });
+    expect(matchBrowserInput(key({ key: "y", meta: true }), "darwin")).toEqual({ kind: "open-history" });
+    expect(matchBrowserInput(key({ key: "u", code: "KeyU", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "view-source",
+    });
+    expect(matchBrowserInput(key({ key: "j", code: "KeyJ", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "devtools",
+    });
+    expect(matchBrowserInput(key({ key: "Escape" }), "darwin")).toEqual({ kind: "stop-load" });
   });
 
   it("ignores keyUp events, respects platform primary modifier, and throttles auto-repeat except zoom", () => {
@@ -139,5 +168,14 @@ describe("matchBrowserInput", () => {
       kind: "zoom",
       delta: "in",
     });
+  });
+
+  it("matches Cmd+W / Ctrl+W including auto-repeat so OS File->Close never closes the window", () => {
+    expect(isCloseTabInput(key({ key: "w", meta: true }), "darwin")).toBe(true);
+    expect(isCloseTabInput(key({ key: "W", meta: true, isAutoRepeat: true }), "darwin")).toBe(true);
+    expect(isCloseTabInput(key({ key: "w", meta: true, shift: true }), "darwin")).toBe(false);
+    expect(isCloseTabInput(key({ key: "w", control: true }), "darwin")).toBe(false);
+    expect(isCloseTabInput(key({ key: "w", control: true, isAutoRepeat: true }), "linux")).toBe(true);
+    expect(isCloseTabInput(key({ type: "keyUp", key: "w", meta: true }), "darwin")).toBe(false);
   });
 });

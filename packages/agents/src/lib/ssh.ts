@@ -185,3 +185,9 @@ export function formatSshTarget(target: DesktopSshEnvironmentTarget): string {
   const host = target.hostname.includes(":") ? `[${target.hostname}]` : target.hostname;
   return `${target.username ? `${target.username}@` : ""}${host}${target.port ? `:${target.port}` : ""}`;
 }
+
+/** The `~/.ssh/config` alias when it names the host, else null (for raw host/IP targets). */
+export function sshTargetAlias(target: DesktopSshEnvironmentTarget): string | null {
+  const alias = target.alias.trim();
+  return alias !== "" && alias !== target.hostname.trim() ? alias : null;
+}

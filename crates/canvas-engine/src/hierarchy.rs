@@ -203,31 +203,31 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
         .nodes
         .values()
         .map(|n| n.z_order.as_str())
-        .min()
-        .unwrap_or("a");
-    let z_order = format!("0{min_z}");
+        .min();
+    let z_order = crate::z_order::z_before(min_z);
+    let parent_section =
+        section_at_point(&engine.sync.view_doc, rect_center(bounds), &BTreeSet::new());
     let fill = Oklch::new(0.62, 0.0, 0.0, 0.14);
     let section = Node {
         id: id.clone(),
-        parent: None,
+        parent: parent_section.clone(),
         bounds,
         rotation_rad: 0.0,
         z_order,
-        kind: NodeKind::Section {
-            title: format!("Section {}", section_count + 1),
-            fill,
-        },
+        kind: NodeKind::section(format!("Section {}", section_count + 1), fill),
         extra: BTreeMap::new(),
     };
 
     let mut insert = vec![section];
     for existing in engine.sync.view_doc.nodes.values() {
+        let same_scope = existing.parent == parent_section;
+        let adoptable_section = matches!(existing.kind, NodeKind::Section { .. })
+            && existing.bounds.width < bounds.width
+            && existing.bounds.height < bounds.height;
         if existing.is_locked()
-            || existing.parent.is_some()
-            || matches!(
-                existing.kind,
-                NodeKind::Section { .. } | NodeKind::Connector { .. }
-            )
+            || !same_scope
+            || matches!(existing.kind, NodeKind::Connector { .. })
+            || (matches!(existing.kind, NodeKind::Section { .. }) && !adoptable_section)
         {
             continue;
         }
@@ -396,18 +396,10 @@ pub fn escape_context(engine: &mut CanvasEngine) -> ActionEffect {
 
 /// `Tab` / `Shift+Tab` sibling cycling sorted deterministically by `(z_order, id.0)`.
 pub fn cycle_sibling(engine: &mut CanvasEngine, reverse: bool) -> ActionEffect {
-    let parent_scope = if engine.entered_group.is_some() {
-        engine.entered_group.clone()
-    } else if let Some(first) = engine.selection.iter().next() {
-        engine
-            .sync
-            .view_doc
-            .nodes
-            .get(first)
-            .and_then(|n| n.parent.clone())
-    } else {
-        None
-    };
+    let parent_scope = engine.entered_group.clone().or_else(|| {
+        let first = engine.selection.iter().next()?;
+        engine.sync.view_doc.nodes.get(first)?.parent.clone()
+    });
     let mut siblings: Vec<&Node> = engine
         .sync
         .view_doc

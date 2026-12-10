@@ -1,11 +1,76 @@
 import SwiftUI
 import UIKit
 
+/// Pure viewport-follow pan calculation keeping an active caret rect inside safe screen margins.
+enum CanvasViewportFollow: Sendable {
+  struct Margins: Sendable, Equatable {
+    let left: Double
+    let right: Double
+    let top: Double
+    let bottom: Double
+
+    static let `default` = Margins(left: 48, right: 48, top: 64, bottom: 96)
+  }
+
+  private static func panAxisDelta(
+    minTarget: Double,
+    maxTarget: Double,
+    safeMin: Double,
+    safeMax: Double
+  ) -> Double {
+    let below = minTarget < safeMin
+    let above = maxTarget > safeMax
+    let delta: Double
+    if below && above {
+      delta = (safeMin + safeMax) * 0.5 - (minTarget + maxTarget) * 0.5
+    } else if above {
+      delta = safeMax - maxTarget
+    } else if below {
+      delta = safeMin - minTarget
+    } else {
+      delta = 0
+    }
+    return abs(delta) < 0.5 ? 0 : delta
+  }
+
+  /// Compute screen-point `(dx, dy)` camera pan keeping `target` inside `viewport` with `margins`.
+  static func panDelta(
+    target: CGRect,
+    viewport: CGRect,
+    margins: Margins = .default
+  ) -> CGVector {
+    guard target.origin.x.isFinite, target.origin.y.isFinite,
+      target.size.width.isFinite, target.size.height.isFinite,
+      viewport.origin.x.isFinite, viewport.origin.y.isFinite,
+      viewport.size.width > 0, viewport.size.height > 0
+    else { return .zero }
+    let padL = min(max(0, margins.left), Double(viewport.width) * 0.25)
+    let padR = min(max(0, margins.right), Double(viewport.width) * 0.25)
+    let padT = min(max(0, margins.top), Double(viewport.height) * 0.25)
+    let padB = min(max(0, margins.bottom), Double(viewport.height) * 0.25)
+    let dx = panAxisDelta(
+      minTarget: Double(target.minX),
+      maxTarget: Double(target.maxX),
+      safeMin: Double(viewport.minX) + padL,
+      safeMax: Double(viewport.maxX) - padR
+    )
+    let dy = panAxisDelta(
+      minTarget: Double(target.minY),
+      maxTarget: Double(target.maxY),
+      safeMin: Double(viewport.minY) + padT,
+      safeMax: Double(viewport.maxY) - padB
+    )
+    return CGVector(dx: dx, dy: dy)
+  }
+}
+
 /// Native `UITextView` subclass adding Figma-style hardware keyboard exit (`Escape`, `⌘Return`, `Ctrl+Return`)
 /// while preserving Apple Pencil Scribble, iPadOS loupe, IME composition, and system spellcheck.
 final class CanvasCardTextView: UITextView {
   var onFinishEditing: (() -> Void)?
   var shouldAutoFocus = false
+  var verticalAlign: String = "top"
+  var baseInsets: UIEdgeInsets = .zero
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -20,8 +85,25 @@ final class CanvasCardTextView: UITextView {
     }
   }
 
+  func applyVerticalAlignmentInsets() {
+    guard verticalAlign == "middle" || verticalAlign == "bottom", bounds.height > 1 else {
+      if textContainerInset != baseInsets { textContainerInset = baseInsets }
+      return
+    }
+    let availW = max(16, bounds.width - baseInsets.left - baseInsets.right)
+    let measured = sizeThatFits(CGSize(width: availW, height: .greatestFiniteMagnitude))
+    let textH = max(0, measured.height - textContainerInset.top - textContainerInset.bottom)
+    let top: CGFloat =
+      verticalAlign == "middle"
+      ? max(0, (bounds.height - textH) * 0.5)
+      : max(0, bounds.height - textH - baseInsets.bottom)
+    let next = UIEdgeInsets(top: top, left: baseInsets.left, bottom: 0, right: baseInsets.right)
+    if textContainerInset != next { textContainerInset = next }
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
+    applyVerticalAlignmentInsets()
     if !isScrollEnabled && contentOffset != .zero {
       contentOffset = .zero
     }
@@ -80,7 +162,9 @@ final class CanvasCardTextView: UITextView {
 /// system spellcheck/dictation, Figma keyboard exits (`Esc` / `⌘↩`), and `Loro` UTF-16 splice syncing.
 struct NativeCardTextView: UIViewRepresentable {
   let session: CanvasEditSession
+  let viewportSize: CGSize
   let onSplice: (String, Int, Int, String, Int) -> Void
+  let onPan: (Double, Double) -> Void
   let onClose: () -> Void
 
   func makeCoordinator() -> Coordinator {
@@ -104,7 +188,9 @@ struct NativeCardTextView: UIViewRepresentable {
       tv.contentOffset = .zero
     }
     tv.clipsToBounds = isFixed
-    tv.textContainerInset = insets
+    tv.verticalAlign = style.chrome == "loose" ? "top" : style.vertical_align
+    tv.baseInsets = insets
+    tv.applyVerticalAlignmentInsets()
   }
 
   private func setContent(
@@ -151,8 +237,12 @@ struct NativeCardTextView: UIViewRepresentable {
     tv.typingAttributes = attrs
   }
 
+  private var sessionWorldWidth: Double {
+    session.screen_width / max(session.zoom, 0.01)
+  }
+
   func reapplyTypingAttributes(to tv: UITextView) {
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     tv.font = layout.font
     tv.textColor = .label
     tv.textAlignment = layout.alignment
@@ -171,7 +261,7 @@ struct NativeCardTextView: UIViewRepresentable {
     tv.bounces = false
     tv.textContainer.lineFragmentPadding = 0
 
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     configureGeometry(for: tv, style: session.style, insets: layout.insets)
     setContent(on: tv, text: session.text, caretUtf16: session.caret_utf16, layout: layout)
 
@@ -208,7 +298,7 @@ struct NativeCardTextView: UIViewRepresentable {
 
     guard styleChanged || nodeChanged || remoteTextChanged else { return }
 
-    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom)
+    let layout = CanvasCardMetrics.editorLayout(style: session.style, zoom: session.zoom, worldWidth: sessionWorldWidth)
     configureGeometry(for: tv, style: session.style, insets: layout.insets)
     context.coordinator.lastStyle = session.style
     context.coordinator.lastZoom = session.zoom
@@ -243,9 +333,30 @@ struct NativeCardTextView: UIViewRepresentable {
     var lastStyle: CanvasCardStyle?
     var lastZoom: Double = 0
     var isClosing = false
+    var caretFollowPending = false
 
     init(parent: NativeCardTextView) {
       self.parent = parent
+    }
+
+    func scheduleEnsureCaretVisible(_ textView: UITextView) {
+      guard !caretFollowPending else { return }
+      caretFollowPending = true
+      DispatchQueue.main.async { [weak self, weak textView] in
+        guard let self else { return }
+        self.caretFollowPending = false
+        guard let textView, !self.isClosing, textView.window != nil,
+          let range = textView.selectedTextRange
+        else { return }
+        let localCaret = textView.caretRect(for: range.end)
+        guard !localCaret.isNull, !localCaret.isInfinite else { return }
+        let screenCaret = textView.convert(localCaret, to: nil)
+        let viewport = CGRect(origin: .zero, size: self.parent.viewportSize)
+        let delta = CanvasViewportFollow.panDelta(target: screenCaret, viewport: viewport)
+        if delta.dx != 0 || delta.dy != 0 {
+          self.parent.onPan(Double(delta.dx), Double(delta.dy))
+        }
+      }
     }
 
     func syncTextIfNeeded(_ textView: UITextView, force: Bool) {
@@ -287,6 +398,7 @@ struct NativeCardTextView: UIViewRepresentable {
         parent.reapplyTypingAttributes(to: textView)
       }
       syncTextIfNeeded(textView, force: false)
+      scheduleEnsureCaretVisible(textView)
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {

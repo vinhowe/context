@@ -134,10 +134,10 @@ static metal::float3 oklch_to_linear(
 ) {
     float h = h_deg * 0.017453292;
     float a_2 = c * metal::cos(h);
-    float b_1 = c * metal::sin(h);
-    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_1);
-    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_1);
-    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_1);
+    float b_4 = c * metal::sin(h);
+    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_4);
+    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_4);
+    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_4);
     float l3_ = (l_3 * l_3) * l_3;
     float m3_ = (m * m) * m;
     float s3_ = (s * s) * s;
@@ -255,6 +255,57 @@ static float sd_round_box(
     return ((s_1 - 1.0) * lead) / grad;
 }
 
+static float sd_ellipse(
+    metal::float2 p_1,
+    metal::float2 b_1
+) {
+    metal::float2 sb = metal::max(b_1, metal::float2(0.001));
+    float k0_ = metal::length(p_1 / sb);
+    if (k0_ < 0.00001) {
+        return -(metal::min(sb.x, sb.y));
+    }
+    float k1_ = metal::length(p_1 / (sb * sb));
+    return (k0_ * (k0_ - 1.0)) / metal::max(k1_, 0.000001);
+}
+
+static float sd_diamond(
+    metal::float2 p_2,
+    metal::float2 b_2,
+    float r_1
+) {
+    metal::float2 sb_1 = metal::max(b_2, metal::float2(0.001));
+    float edge_len = metal::length(sb_1);
+    float area = metal::max(sb_1.x * sb_1.y, 0.0001);
+    float rc_1 = metal::min(metal::max(r_1, 0.0), (0.25 * area) / metal::max(edge_len, 0.0001));
+    float scale = metal::max(0.05, 1.0 - ((rc_1 * edge_len) / area));
+    metal::float2 bs = sb_1 * scale;
+    metal::float2 q_1 = metal::abs(p_2);
+    metal::float2 pa = q_1 - metal::float2(bs.x, 0.0);
+    metal::float2 ba = metal::float2(-(bs.x), bs.y);
+    float h_1 = metal::clamp(metal::dot(pa, ba) / metal::max(metal::dot(ba, ba), 0.000001), 0.0, 1.0);
+    float dist = metal::length(pa - (ba * h_1));
+    bool inside = ((q_1.x * bs.y) + (q_1.y * bs.x)) < (bs.x * bs.y);
+    return (inside ? -(dist) : dist) - rc_1;
+}
+
+static float sd_card_shape(
+    float shape_kind,
+    metal::float2 p_3,
+    metal::float2 b_3,
+    float r_2
+) {
+    if (shape_kind >= 1.5) {
+        float _e6 = sd_diamond(p_3, b_3, r_2);
+        return _e6;
+    }
+    if (shape_kind >= 0.5) {
+        float _e9 = sd_ellipse(p_3, b_3);
+        return _e9;
+    }
+    float _e10 = sd_round_box(p_3, b_3, r_2);
+    return _e10;
+}
+
 static metal::float4 over_premult(
     metal::float4 dst,
     metal::float3 src_col,
@@ -281,9 +332,9 @@ static metal::float3 tonemap_edr(
         return rgb_5;
     }
     float a_3 = metal::max(dst_h - knee, 0.001);
-    float b_2 = metal::max(src_h - knee, a_3 + 0.001);
-    float u_1 = metal::min(peak - knee, b_2);
-    float mapped = knee + ((a_3 * u_1) / (a_3 + (u_1 * (1.0 - (a_3 / b_2)))));
+    float b_5 = metal::max(src_h - knee, a_3 + 0.001);
+    float u_1 = metal::min(peak - knee, b_5);
+    float mapped = knee + ((a_3 * u_1) / (a_3 + (u_1 * (1.0 - (a_3 / b_5)))));
     return rgb_5 * (mapped / peak);
 }
 
@@ -356,8 +407,8 @@ static metal::float4 apply_locked_badge(
         return dst_1;
     }
     metal::float2 badge_center = metal::float2(half_px_1.x - 10.0, -(half_px_1.y) + 10.0);
-    float dist = metal::length(local_px_1 - badge_center);
-    float badge_cov = 1.0 - metal::smoothstep(3.2, 4.4, dist);
+    float dist_1 = metal::length(local_px_1 - badge_center);
+    float badge_cov = 1.0 - metal::smoothstep(3.2, 4.4, dist_1);
     metal::float3 _e31 = oklch_to_surface(dark_1 ? 0.72 : 0.55, 0.14, 240.0, is_linear_1);
     metal::float4 _e35 = over_premult(dst_1, _e31, (badge_cov * 0.85) * alpha_1);
     return _e35;
@@ -481,7 +532,7 @@ fragment image_fsOutput image_fs(
             }
         } else {
             float _e89 = cam.is_linear;
-            if (_e89 <= 0.5) {
+            if (_e89 <= 2.5) {
                 float _e96 = edr.tex_is_linear;
                 local_1 = _e96 > 0.5;
             } else {
@@ -493,38 +544,42 @@ fragment image_fsOutput image_fs(
                     float _e110 = edr.source_headroom;
                     metal::float3 _e112 = tonemap_edr(tex.xyz / metal::float3(tex.w), _e110, 1.0);
                     metal::float3 _e113 = linear_to_srgb(_e112);
-                    surf_tex = metal::float4(_e113 * tex.w, tex.w);
+                    metal::float3 _e114 = linear_srgb_to_linear_p3_(_e112);
+                    metal::float3 _e115 = linear_to_srgb(_e114);
+                    float _e118 = cam.is_linear;
+                    metal::float3 mapped_1 = (_e118 > 1.5) ? _e115 : _e113;
+                    surf_tex = metal::float4(mapped_1 * tex.w, tex.w);
                 }
             } else {
-                float _e120 = cam.is_linear;
-                metal::float4 _e121 = encode_srgb_tex_to_surface(tex, _e120);
-                surf_tex = _e121;
+                float _e128 = cam.is_linear;
+                metal::float4 _e129 = encode_srgb_tex_to_surface(tex, _e128);
+                surf_tex = _e129;
             }
         }
         float mask = alpha_mul * fill_cov_1;
-        metal::float4 _e123 = surf_tex;
-        float _e130 = surf_tex.w;
-        out_1 = metal::float4((_e123.xyz * in.tint.xyz) * mask, _e130 * mask);
+        metal::float4 _e131 = surf_tex;
+        float _e138 = surf_tex.w;
+        out_1 = metal::float4((_e131.xyz * in.tint.xyz) * mask, _e138 * mask);
         if (has_border) {
-            metal::float4 _e133 = out_1;
-            metal::float4 _e138 = over_premult(_e133, in.border_rgb, (border_cov_1 * 0.65) * alpha_mul);
-            out_1 = _e138;
+            metal::float4 _e141 = out_1;
+            metal::float4 _e146 = over_premult(_e141, in.border_rgb, (border_cov_1 * 0.65) * alpha_mul);
+            out_1 = _e146;
         }
     } else {
-        float _e143 = cam.is_linear;
-        metal::float4 _e144 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e143);
-        out_1 = _e144;
+        float _e151 = cam.is_linear;
+        metal::float4 _e152 = eval_fallback_card(state_1, in.local_px, in.half_size_px, fill_cov_1, border_cov_1, dark_2, alpha_mul, _e151);
+        out_1 = _e152;
     }
     if (has_locked) {
-        metal::float4 _e145 = out_1;
-        float _e150 = cam.is_linear;
-        metal::float4 _e151 = apply_locked_badge(_e145, in.local_px, in.half_size_px, dark_2, alpha_mul, _e150);
-        out_1 = _e151;
+        metal::float4 _e153 = out_1;
+        float _e158 = cam.is_linear;
+        metal::float4 _e159 = apply_locked_badge(_e153, in.local_px, in.half_size_px, dark_2, alpha_mul, _e158);
+        out_1 = _e159;
     }
-    float _e153 = out_1.w;
-    if (_e153 < 0.002) {
+    float _e161 = out_1.w;
+    if (_e161 < 0.002) {
         metal::discard_fragment();
     }
-    metal::float4 _e156 = out_1;
-    return image_fsOutput { _e156 };
+    metal::float4 _e164 = out_1;
+    return image_fsOutput { _e164 };
 }

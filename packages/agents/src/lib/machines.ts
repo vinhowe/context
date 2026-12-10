@@ -13,7 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 import { read, registry } from "./atoms.svelte";
 import { settle } from "./commands";
 import { runtime } from "./runtime";
-import { formatSshTarget } from "./ssh";
+import { formatSshTarget, sshTargetAlias } from "./ssh";
 
 const catalog = createEnvironmentCatalogAtoms(runtime);
 
@@ -36,15 +36,22 @@ export interface Machine {
   readonly address: string | null;
 }
 
+function sshMachineOf(
+  id: EnvironmentId,
+  fallbackLabel: string,
+  profile: ConnectionCatalogEntry["profile"] extends Option.Option<infer P> ? P | undefined : never,
+): Machine {
+  const sshTarget = profile?._tag === "SshConnectionProfile" ? profile.target : null;
+  const label = (sshTarget ? sshTargetAlias(sshTarget) : null) ?? fallbackLabel;
+  return { id, label, kind: "ssh", address: sshTarget ? formatSshTarget(sshTarget) : null };
+}
+
 /** A catalog entry as a machine; a T3 Connect (relay) entry isn't one Lite can reach. */
 function machineOf(id: EnvironmentId, entry: ConnectionCatalogEntry): Machine | null {
   const { target } = entry;
   const profile = Option.getOrUndefined(entry.profile);
   if (target._tag === "PrimaryConnectionTarget") return { id, label: target.label, kind: "local", address: null };
-  if (target._tag === "SshConnectionTarget") {
-    const address = profile?._tag === "SshConnectionProfile" ? formatSshTarget(profile.target) : null;
-    return { id, label: target.label, kind: "ssh", address };
-  }
+  if (target._tag === "SshConnectionTarget") return sshMachineOf(id, target.label, profile);
   if (target._tag === "BearerConnectionTarget") {
     const address = profile?._tag === "BearerConnectionProfile" ? new URL(profile.httpBaseUrl).host : null;
     return { id, label: target.label, kind: "remote", address };
@@ -72,7 +79,7 @@ export function environmentId(): EnvironmentId | null {
  * there and tunnels to it. Resolves with the machine once it is registered.
  */
 export function connectSsh(target: DesktopSshEnvironmentTarget): Promise<EnvironmentId> {
-  return settle(runAtomCommand(registry, connectSshCommand, { target, label: "" }));
+  return settle(runAtomCommand(registry, connectSshCommand, { target, label: sshTargetAlias(target) ?? "" }));
 }
 
 export function connectionPhase(id: EnvironmentId): string {

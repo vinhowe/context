@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 import { EditorState } from "@codemirror/state";
 import type { DecorationSet } from "@codemirror/view";
 import { createMarkdownParser } from "@context/editor";
-import { buildLiveDecorations, type LivePreviewConfig } from "./live-preview.ts";
+import {
+  buildLiveDecorations,
+  createLivePreviewExtensions,
+  type LivePreviewConfig,
+  livePreviewPresentationEffect,
+} from "./live-preview.ts";
 import { LiveMathWidget } from "./live-preview-math.ts";
 import { buildLivePreviewTheme } from "./live-preview-theme.ts";
 
@@ -118,5 +123,30 @@ void describe("live-preview AST & math decorations", () => {
     assert.match(serialized, /line-height:\s*inherit/);
     assert.match(serialized, /white-space:\s*pre-wrap/);
     assert.match(serialized, /word-break:\s*normal/);
+  });
+
+  void it("reconfigures font size, wrapping, and zoom in-place via presentationCompartment without losing doc or caret", () => {
+    let closed = false;
+    const state0 = EditorState.create({
+      doc: "",
+      selection: { anchor: 0 },
+      extensions: createLivePreviewExtensions({
+        ...TEST_CONFIG,
+        style: { ...TEST_CONFIG.style, chrome: "loose", sizing: "auto_width", base_font_size: 16 },
+        onClose: () => {
+          closed = true;
+        },
+      }),
+    });
+    const tr = state0.update({
+      effects: livePreviewPresentationEffect({
+        layoutMath: TEST_CONFIG.layoutMath,
+        zoom: 1.5,
+        style: { ...TEST_CONFIG.style, chrome: "loose", sizing: "auto_height", base_font_size: 32, font: "serif" },
+      }),
+    });
+    assert.equal(closed, false);
+    assert.equal(tr.state.doc.toString(), "");
+    assert.equal(tr.state.selection.main.head, 0);
   });
 });

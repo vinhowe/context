@@ -108,8 +108,32 @@ pub(super) fn extract_searchable_content_from_doc(doc: &BoardDoc, text: &impl Te
                     parts.push(lbl.to_owned());
                 }
             }
-            NodeKind::Media { source, is_locked } => {
+            NodeKind::Media {
+                source, is_locked, ..
+            } => {
                 parts.push(describe_media_fts(source, *is_locked));
+            }
+            NodeKind::LinkUnfurl {
+                url,
+                title,
+                description,
+                provider,
+                ..
+            } => {
+                for field in [
+                    title.as_deref(),
+                    description.as_deref(),
+                    provider.as_deref(),
+                    Some(url.as_str()),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    let trimmed = field.trim();
+                    if !trimmed.is_empty() {
+                        parts.push(trimmed.to_owned());
+                    }
+                }
             }
             NodeKind::Widget {
                 bundle_id,

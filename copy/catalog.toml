@@ -466,6 +466,10 @@ template = "Ask before commands"
 status = "approved"
 template = "Ask before everything"
 
+[entries."agents.access.auto"]
+status = "draft"
+template = "Auto"
+
 [entries."agents.access.full"]
 status = "approved"
 template = "Full access"
@@ -506,6 +510,10 @@ template = "remote"
 status = "approved"
 template = "worktree"
 
+[entries."agents.composer.attach_label"]
+status = "draft"
+template = "Attach image or file"
+
 [entries."agents.composer.first"]
 status = "draft"
 template = "What should the agent do?"
@@ -526,6 +534,14 @@ template = "Queue a message for after this run"
 status = "approved"
 template = "Queue"
 
+[entries."agents.composer.remove_attachment"]
+status = "draft"
+template = "Remove attachment"
+
+[entries."agents.composer.retry_upload"]
+status = "draft"
+template = "Retry upload"
+
 [entries."agents.composer.running"]
 status = "draft"
 template = "Queue a message for after this run, or steer now"
@@ -541,6 +557,46 @@ template = "Sending"
 [entries."agents.composer.steer"]
 status = "approved"
 template = "Steer"
+
+[entries."agents.composer.uploading"]
+status = "draft"
+template = "Uploading"
+
+[entries."agents.composer.file_mentions_label"]
+status = "draft"
+template = "Workspace files and folders"
+
+[entries."agents.composer.slash_commands_label"]
+status = "draft"
+template = "Slash commands and skills"
+
+[entries."agents.composer.searching_files"]
+status = "draft"
+template = "Searching workspace files…"
+
+[entries."agents.composer.no_files"]
+status = "draft"
+template = "No matching files or folders"
+
+[entries."agents.composer.scanning_skills"]
+status = "draft"
+template = "Loading commands and skills…"
+
+[entries."agents.composer.no_commands"]
+status = "draft"
+template = "No matching command"
+
+[entries."agents.composer.run_command"]
+status = "draft"
+template = "Run provider command"
+
+[entries."agents.composer.run_skill"]
+status = "draft"
+template = "Run provider skill"
+
+[entries."agents.composer.skill_scope"]
+status = "draft"
+template = "{scope} skill"
 
 [entries."agents.folders.add"]
 status = "draft"
@@ -638,6 +694,14 @@ template = "Model"
 status = "approved"
 template = "{count} models"
 
+[entries."agents.form.mode"]
+status = "draft"
+template = "Mode"
+
+[entries."agents.form.traits"]
+status = "draft"
+template = "Options"
+
 [entries."agents.form.no_options"]
 status = "draft"
 [entries."agents.form.no_options".variants]
@@ -647,7 +711,9 @@ workspace = "No workspace options yet"
 branch = "No branches found yet"
 provider = "No provider options yet"
 model = "No model options yet"
+traits = "No options for this model"
 access = "No access options yet"
+mode = "No mode options yet"
 
 [entries."agents.form.no_project"]
 status = "approved"
@@ -878,6 +944,14 @@ template = "Open the thread and go to its transcript"
 [entries."agents.keys.pickAccess"]
 status = "draft"
 template = "Pick the access level"
+
+[entries."agents.keys.pickMode"]
+status = "draft"
+template = "Switch between Default and Plan mode"
+
+[entries."agents.keys.pickTraits"]
+status = "draft"
+template = "Pick reasoning effort and model options"
 
 [entries."agents.keys.pickMachine"]
 status = "draft"
@@ -1381,9 +1455,89 @@ template = "Cancel"
 status = "draft"
 template = "Could not cancel queued message: {error}"
 
+[entries."agents.thread.edit_queued_failed"]
+status = "draft"
+template = "Could not update queued message: {error}"
+
+[entries."agents.thread.edit_queued_label"]
+status = "draft"
+template = "Edit queued message"
+
+[entries."agents.thread.edit_queued_placeholder"]
+status = "draft"
+template = "Edit queued message"
+
+[entries."agents.thread.move_queued_down"]
+status = "draft"
+template = "Move later in queue"
+
+[entries."agents.thread.move_queued_up"]
+status = "draft"
+template = "Move earlier in queue"
+
+[entries."agents.thread.reorder_queued_failed"]
+status = "draft"
+template = "Could not reorder queued message: {error}"
+
+[entries."agents.thread.save_queued"]
+status = "draft"
+template = "Save"
+
 [entries."agents.thread.unarchive"]
 status = "approved"
 template = "Unarchive"
+
+[entries."agents.mode.default"]
+status = "draft"
+template = "Default"
+
+[entries."agents.mode.default_detail"]
+status = "draft"
+template = "Act and edit directly"
+
+[entries."agents.mode.plan"]
+status = "draft"
+template = "Plan"
+
+[entries."agents.mode.plan_detail"]
+status = "draft"
+template = "Plan before making changes"
+
+[entries."agents.thread.config_failed"]
+status = "draft"
+template = "Could not update thread setting: {error}"
+
+[entries."agents.thread.controls_label"]
+status = "draft"
+template = "Thread controls"
+
+[entries."agents.thread.option_current"]
+status = "draft"
+template = "current"
+
+[entries."agents.thread.option_off"]
+status = "draft"
+template = "Off"
+
+[entries."agents.thread.option_on"]
+status = "draft"
+template = "On"
+
+[entries."agents.thread.pick_access"]
+status = "draft"
+template = "Switch access mode"
+
+[entries."agents.thread.pick_mode"]
+status = "draft"
+template = "Switch Default or Plan mode"
+
+[entries."agents.thread.pick_model"]
+status = "draft"
+template = "Switch model"
+
+[entries."agents.thread.pick_traits"]
+status = "draft"
+template = "Reasoning effort and model options"
 
 [entries."agents.thread.copied"]
 status = "approved"
@@ -1988,6 +2142,10 @@ template = "pin in the thread it's shown under (at Today: overall), or renew (2w
 status = "draft"
 template = "the threads: Recent, By area, and what's in no thread"
 
+[entries."sidebar.help.item.pins_threads_sort"]
+status = "draft"
+template = "threads by most entries (in gt: toggle Active and Largest)"
+
 [entries."sidebar.help.item.pins_unpin"]
 status = "draft"
 template = "unpin"
@@ -2401,6 +2559,10 @@ template = "Due"
 status = "approved"
 template = "Finished threads"
 
+[entries."sidebar.section.largest"]
+status = "draft"
+template = "Largest"
+
 [entries."sidebar.section.links"]
 status = "approved"
 template = "Linked from"
@@ -2611,6 +2773,18 @@ none = "nothing waiting"
 [entries."sidebar.thread_notes.popout_title"]
 status = "draft"
 template = "The notes in a window of their own (:notes)"
+
+[entries."sidebar.threads.sort"]
+status = "draft"
+[entries."sidebar.threads.sort".variants]
+active = "Active"
+largest = "Largest"
+
+[entries."sidebar.threads.sort_title"]
+status = "draft"
+[entries."sidebar.threads.sort_title".variants]
+active = "Sort by most entries"
+largest = "Sort by activity"
 
 [entries."sidebar.view.glance"]
 status = "approved"
@@ -3482,6 +3656,78 @@ template = "Label"
 status = "draft"
 template = "Add label"
 
+[entries."connector.routing_elbow"]
+status = "draft"
+template = "Elbow line"
+
+[entries."connector.routing_straight"]
+status = "draft"
+template = "Straight line"
+
+[entries."media_style.crop"]
+status = "draft"
+template = "Crop image"
+
+[entries."media_style.done_cropping"]
+status = "draft"
+template = "Finish cropping"
+
+[entries."media_style.reset_crop"]
+status = "draft"
+template = "Reset crop"
+
+[entries."media_style.frame_none"]
+status = "draft"
+template = "No frame"
+
+[entries."media_style.frame_subtle"]
+status = "draft"
+template = "Subtle border"
+
+[entries."media_style.frame_photo"]
+status = "draft"
+template = "Photo frame"
+
+[entries."link_unfurl.size_small"]
+status = "draft"
+template = "Small"
+
+[entries."link_unfurl.size_big"]
+status = "draft"
+template = "Big"
+
+[entries."link_unfurl.size_small_tooltip"]
+status = "draft"
+template = "Compact link card"
+
+[entries."link_unfurl.size_big_tooltip"]
+status = "draft"
+template = "Full preview card"
+
+[entries."section.hide"]
+status = "draft"
+template = "Hide contents"
+
+[entries."section.reveal"]
+status = "draft"
+template = "Show contents"
+
+[entries."action.tool_highlighter"]
+status = "draft"
+template = "Highlighter Tool"
+
+[entries."tool.pen_mode"]
+status = "draft"
+template = "Pen"
+
+[entries."tool.highlighter_mode"]
+status = "draft"
+template = "Highlighter"
+
+[entries."tool.highlighter_size"]
+status = "draft"
+template = "Highlighter size"
+
 # === Track 3: Slice 4 ===
 
 [entries."widget.preview_badge"]
@@ -3914,6 +4160,14 @@ template = "LoAF: {script}"
 status = "draft"
 template = "Copied"
 
+[entries."browser.header.pin_url"]
+status = "draft"
+template = "Pin URL"
+
+[entries."browser.header.unpin_url"]
+status = "draft"
+template = "Unpin URL"
+
 [entries."browser.header.back"]
 status = "draft"
 template = "Back"
@@ -3985,6 +4239,18 @@ template = "Unmute tab"
 [entries."browser.sidebar.close_tab"]
 status = "draft"
 template = "Close tab"
+
+[entries."browser.sidebar.pin_tab"]
+status = "draft"
+template = "Pin URL"
+
+[entries."browser.sidebar.unpin_tab"]
+status = "draft"
+template = "Unpin URL"
+
+[entries."browser.sidebar.reset_pinned_tab"]
+status = "draft"
+template = "Reset to pinned URL"
 
 [entries."browser.sidebar.extensions"]
 status = "draft"
@@ -4579,6 +4845,265 @@ template = "Unlink from task"
 status = "draft"
 template = "Unlink tab from task"
 
+[entries."browser.chrome_import.open"]
+status = "draft"
+template = "Import from Chrome"
+
+[entries."browser.chrome_import.title"]
+status = "draft"
+template = "Import from Google Chrome"
+
+[entries."browser.chrome_import.close"]
+status = "draft"
+template = "Close"
+
+[entries."browser.chrome_import.refresh"]
+status = "draft"
+template = "Rescan profile"
+
+[entries."browser.chrome_import.profile_label"]
+status = "draft"
+template = "Profile"
+
+[entries."browser.chrome_import.loading"]
+status = "draft"
+template = "Scanning Chrome profile..."
+
+[entries."browser.chrome_import.no_profiles"]
+status = "draft"
+template = "No Google Chrome profiles found on this Mac."
+
+[entries."browser.chrome_import.tab"]
+status = "draft"
+[entries."browser.chrome_import.tab".variants]
+extensions = "Extensions"
+cookies = "Cookies"
+bookmarks = "Bookmarks"
+history = "History"
+permissions = "Permissions"
+
+[entries."browser.chrome_import.select_all"]
+status = "draft"
+template = "All"
+
+[entries."browser.chrome_import.select_new"]
+status = "draft"
+template = "New only"
+
+[entries."browser.chrome_import.select_none"]
+status = "draft"
+template = "None"
+
+[entries."browser.chrome_import.search_extensions"]
+status = "draft"
+template = "Filter extensions..."
+
+[entries."browser.chrome_import.search_cookies"]
+status = "draft"
+template = "Filter cookie domains..."
+
+[entries."browser.chrome_import.copy_extension_storage"]
+status = "draft"
+template = "Copy extension data and settings"
+
+[entries."browser.chrome_import.installed_badge"]
+status = "draft"
+template = "Installed"
+
+[entries."browser.chrome_import.manifest_version"]
+status = "draft"
+template = "MV{version}"
+
+[entries."browser.chrome_import.storage_badge"]
+status = "draft"
+template = "Has data"
+
+[entries."browser.chrome_import.empty_extensions"]
+status = "draft"
+template = "No Chrome extensions found in this profile."
+
+[entries."browser.chrome_import.empty_cookies"]
+status = "draft"
+template = "No cookies found in this profile."
+
+[entries."browser.chrome_import.empty_bookmarks"]
+status = "draft"
+template = "No bookmarks found in this profile."
+
+[entries."browser.chrome_import.empty_permissions"]
+status = "draft"
+template = "No site permissions found in this profile."
+
+[entries."browser.chrome_import.empty_filter"]
+status = "draft"
+template = "No matching items."
+
+[entries."browser.chrome_import.cookie_conflict_skip"]
+status = "draft"
+template = "Keep existing cookies"
+
+[entries."browser.chrome_import.cookie_conflict_overwrite"]
+status = "draft"
+template = "Overwrite existing"
+
+[entries."browser.chrome_import.cookie_keychain_note"]
+status = "draft"
+template = "macOS will prompt once to unlock Chrome Safe Storage when importing cookies."
+
+[entries."browser.chrome_import.cookie_count"]
+status = "draft"
+template = "{count} cookies"
+
+[entries."browser.chrome_import.bookmark_mode_pin"]
+status = "draft"
+template = "Pin in sidebar"
+
+[entries."browser.chrome_import.bookmark_mode_tabs"]
+status = "draft"
+template = "Open as tabs"
+
+[entries."browser.chrome_import.history_enable"]
+status = "draft"
+template = "Import browsing history for Command-K search"
+
+[entries."browser.chrome_import.history_window"]
+status = "draft"
+[entries."browser.chrome_import.history_window".variants]
+d7 = "Last 7 days"
+d30 = "Last 30 days"
+d90 = "Last 90 days"
+all = "All history"
+
+[entries."browser.chrome_import.history_urls"]
+status = "draft"
+template = "{count} URLs"
+
+[entries."browser.chrome_import.permissions_overwrite"]
+status = "draft"
+template = "Overwrite existing site decisions"
+
+[entries."browser.chrome_import.permission_decision"]
+status = "draft"
+[entries."browser.chrome_import.permission_decision".variants]
+allow = "Allow"
+block = "Block"
+
+[entries."browser.chrome_import.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."browser.chrome_import.confirm"]
+status = "draft"
+template = "Import selected"
+
+[entries."browser.chrome_import.importing"]
+status = "draft"
+template = "Importing..."
+
+[entries."browser.chrome_import.summary_empty"]
+status = "draft"
+template = "Select at least one item to import."
+
+[entries."browser.chrome_import.done"]
+status = "draft"
+template = "Done"
+
+[entries."browser.chrome_import.import_more"]
+status = "draft"
+template = "Back to selection"
+
+[entries."browser.chrome_import.report_title_ok"]
+status = "draft"
+template = "Chrome import complete"
+
+[entries."browser.chrome_import.report_title_partial"]
+status = "draft"
+template = "Chrome import finished with warnings"
+
+[entries."browser.chrome_import.report_row"]
+status = "draft"
+template = "{imported} imported, {skipped} skipped"
+
+[entries."browser.chrome_import.report_cookies_row"]
+status = "draft"
+template = "{imported} imported, {skipped} skipped, {failed} failed"
+
+[entries."browser.chrome_import.report_history_row"]
+status = "draft"
+template = "{imported} URLs merged"
+
+[entries."browser.chrome_import.report_storage_note"]
+status = "draft"
+template = "{count} extension data folders copied"
+
+[entries."browser.omnibox.switch_tab"]
+status = "draft"
+template = "Switch to tab"
+
+[entries."browser.omnibox.pinned"]
+status = "draft"
+template = "Pinned"
+
+[entries."browser.omnibox.go_to"]
+status = "draft"
+template = "Go to {url}"
+
+[entries."browser.omnibox.search_google"]
+status = "draft"
+template = "Search Google"
+
+[entries."browser.omnibox.new_tab_hint"]
+status = "draft"
+template = "Option-Enter for new tab"
+
+[entries."browser.history.title"]
+status = "draft"
+template = "Browser History"
+
+[entries."browser.history.close"]
+status = "draft"
+template = "Close"
+
+[entries."browser.history.search_placeholder"]
+status = "draft"
+template = "Search history by title or URL..."
+
+[entries."browser.history.empty"]
+status = "draft"
+template = "No browsing history recorded yet."
+
+[entries."browser.history.empty_search"]
+status = "draft"
+template = "No matching history entries."
+
+[entries."browser.history.delete"]
+status = "draft"
+template = "Remove from history"
+
+[entries."browser.history.clear_hour"]
+status = "draft"
+template = "Clear last hour"
+
+[entries."browser.history.clear_day"]
+status = "draft"
+template = "Clear last 24h"
+
+[entries."browser.history.clear_all"]
+status = "draft"
+template = "Clear all"
+
+[entries."browser.history.group"]
+status = "draft"
+[entries."browser.history.group".variants]
+today = "Today"
+yesterday = "Yesterday"
+week = "Earlier this week"
+older = "Older"
+
+[entries."browser.history.visits"]
+status = "draft"
+template = "{count} visits"
+
 [entries."dev.build.title"]
 status = "draft"
 template = "Build"
@@ -4906,3 +5431,731 @@ template = "Last synced"
 [entries."dev.review.sync_now"]
 status = "draft"
 template = "Sync Now"
+
+[entries."card_style.no_fill"]
+status = "draft"
+template = "No fill"
+
+[entries."card_style.shape_rect"]
+status = "draft"
+template = "Rectangle"
+
+[entries."card_style.shape_ellipse"]
+status = "draft"
+template = "Ellipse"
+
+[entries."card_style.shape_diamond"]
+status = "draft"
+template = "Diamond"
+
+[entries."card_style.add_outline"]
+status = "draft"
+template = "Add outline"
+
+[entries."card_style.remove_outline"]
+status = "draft"
+template = "Remove outline"
+
+[entries."card_style.outline_color"]
+status = "draft"
+template = "Outline color"
+
+[entries."card_style.valign_top"]
+status = "draft"
+template = "Align top"
+
+[entries."card_style.valign_middle"]
+status = "draft"
+template = "Align middle"
+
+[entries."card_style.valign_bottom"]
+status = "draft"
+template = "Align bottom"
+
+[entries."card_style.valign_group"]
+status = "draft"
+template = "Vertical alignment"
+
+[entries."agents.keys.rewind"]
+status = "draft"
+template = "Rewind to checkpoint"
+
+[entries."agents.checkpoint.title"]
+status = "draft"
+template = "Checkpoint"
+
+[entries."agents.checkpoint.file_one"]
+status = "draft"
+template = "1 file"
+
+[entries."agents.checkpoint.files"]
+status = "draft"
+template = "{count} files"
+
+[entries."agents.checkpoint.rewind"]
+status = "draft"
+template = "Rewind"
+
+[entries."agents.checkpoint.rewinding"]
+status = "draft"
+template = "Rewinding…"
+
+[entries."agents.checkpoint.stale"]
+status = "draft"
+template = "Stale"
+
+[entries."agents.checkpoint.snapshot_error"]
+status = "draft"
+template = "Snapshot error"
+
+[entries."agents.checkpoint.confirm_with_files"]
+status = "draft"
+template = "Rewind thread to this checkpoint? Revert files too also undoes your own uncommitted edits in this worktree."
+
+[entries."agents.checkpoint.confirm_chat_only"]
+status = "draft"
+template = "Rewind conversation to this checkpoint? Files on disk stay as they are."
+
+[entries."agents.checkpoint.revert_chat_only"]
+status = "draft"
+template = "Revert and keep changes"
+
+[entries."agents.checkpoint.revert_files"]
+status = "draft"
+template = "Revert files too"
+
+[entries."agents.checkpoint.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.checkpoint.rewound"]
+status = "draft"
+template = "Rewound conversation to checkpoint"
+
+[entries."agents.checkpoint.rewound_files"]
+status = "draft"
+template = "Rewound conversation and files to checkpoint"
+
+[entries."agents.checkpoint.rewind_failed"]
+status = "draft"
+template = "Rewind failed: {error}"
+
+[entries."agents.checkpoint.blocked_running"]
+status = "draft"
+template = "Stop the current turn before rewinding"
+
+[entries."agents.checkpoint.blocked_unsupported"]
+status = "draft"
+template = "This provider does not support rewinding history"
+
+[entries."agents.checkpoint.blocked_stale"]
+status = "draft"
+template = "Checkpoint is stale and cannot be rewound"
+
+[entries."agents.checkpoint.blocked_inherited"]
+status = "draft"
+template = "Checkpoints from a parent thread cannot be rewound here"
+
+[entries."agents.item.loading_message"]
+status = "draft"
+template = "Loading message…"
+
+[entries."agents.thread.load_earlier"]
+status = "draft"
+template = "Load earlier turns"
+
+[entries."agents.thread.loading_earlier"]
+status = "draft"
+template = "Loading earlier turns…"
+
+[entries."agents.thread.retry_earlier"]
+status = "draft"
+template = "Retry"
+
+[entries."agents.plan.status_completed"]
+status = "draft"
+template = "Completed"
+
+[entries."agents.plan.status_superseded"]
+status = "draft"
+template = "Superseded"
+
+[entries."agents.plan.status_drafting"]
+status = "draft"
+template = "Drafting…"
+
+[entries."agents.plan.copy"]
+status = "draft"
+template = "Copy"
+
+[entries."agents.plan.copied"]
+status = "draft"
+template = "Copied plan to clipboard"
+
+[entries."agents.plan.copied_short"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.plan.expand"]
+status = "draft"
+template = "Expand"
+
+[entries."agents.plan.collapse"]
+status = "draft"
+template = "Collapse"
+
+[entries."agents.plan.proceed"]
+status = "draft"
+template = "Proceed"
+
+[entries."agents.plan.implement"]
+status = "draft"
+template = "Implement plan"
+
+[entries."agents.plan.implementing"]
+status = "draft"
+template = "Starting…"
+
+[entries."agents.plan.started_implement"]
+status = "draft"
+template = "Started implementing plan"
+
+[entries."agents.plan.started_proceed"]
+status = "draft"
+template = "Proceeding with plan"
+
+[entries."agents.plan.action_failed"]
+status = "draft"
+template = "Could not start plan: {error}"
+
+[entries."agents.requests.attach"]
+status = "draft"
+template = "Attach file"
+
+[entries."agents.requests.secret"]
+status = "draft"
+template = "Secret requested"
+
+[entries."agents.requests.open_link"]
+status = "draft"
+template = "Open {host}"
+
+[entries."agents.requests.show_secret"]
+status = "draft"
+template = "Show value"
+
+[entries."agents.requests.hide_secret"]
+status = "draft"
+template = "Hide value"
+
+[entries."agents.requests.save_secret"]
+status = "draft"
+template = "Save securely"
+
+[entries."agents.requests.link"]
+status = "draft"
+template = "Environment link"
+
+[entries."agents.requests.link_heading"]
+status = "draft"
+template = "Link {target} to this environment"
+
+[entries."agents.requests.existing_links"]
+status = "draft"
+template = "Linked machines"
+
+[entries."agents.requests.link_address_placeholder"]
+status = "draft"
+template = "Server URL (e.g. https://host:port)"
+
+[entries."agents.requests.link_access"]
+status = "draft"
+template = "Access"
+
+[entries."agents.requests.link_code_placeholder"]
+status = "draft"
+template = "Pairing code"
+
+[entries."agents.requests.use_existing_link"]
+status = "draft"
+template = "Use existing link"
+
+[entries."agents.requests.link_action"]
+status = "draft"
+template = "Link"
+
+[entries."agents.requests.access_read_only"]
+status = "draft"
+template = "Read only"
+
+[entries."agents.requests.access_approval"]
+status = "draft"
+template = "Approval required"
+
+[entries."agents.requests.access_edits"]
+status = "draft"
+template = "Auto edits"
+
+[entries."agents.requests.access_auto"]
+status = "draft"
+template = "Auto"
+
+[entries."agents.requests.access_full"]
+status = "draft"
+template = "Full access"
+
+[entries."agents.requests.handoff"]
+status = "draft"
+template = "Move thread"
+
+[entries."agents.requests.handoff_heading"]
+status = "draft"
+template = "Move this thread to another machine?"
+
+[entries."agents.requests.handoff_body"]
+status = "draft"
+template = "Moves the conversation and uncommitted changes. This copy becomes read-only."
+
+[entries."agents.requests.handoff_loading"]
+status = "draft"
+template = "Checking linked machines…"
+
+[entries."agents.requests.handoff_none"]
+status = "draft"
+template = "No linked machines available"
+
+[entries."agents.requests.handoff_project"]
+status = "draft"
+template = "Target project"
+
+[entries."agents.requests.handoff_decline"]
+status = "draft"
+template = "Not now"
+
+[entries."agents.requests.handoff_move"]
+status = "draft"
+template = "Move"
+
+[entries."agents.requests.feedback"]
+status = "draft"
+template = "Feedback report"
+
+[entries."agents.requests.feedback_heading"]
+status = "draft"
+template = "Send this report to the T3 team?"
+
+[entries."agents.requests.feedback_body"]
+status = "draft"
+template = "Nothing leaves your machine unless you press Send."
+
+[entries."agents.requests.feedback_include_conv"]
+status = "draft"
+template = "Include the conversation"
+
+[entries."agents.requests.included"]
+status = "draft"
+template = "Included"
+
+[entries."agents.requests.include"]
+status = "draft"
+template = "Include"
+
+[entries."agents.requests.feedback_decline"]
+status = "draft"
+template = "Don't send"
+
+[entries."agents.region.providers"]
+status = "draft"
+template = "Settings"
+
+[entries."agents.settings.title"]
+status = "draft"
+template = "Settings"
+
+[entries."agents.settings.subtitle"]
+status = "draft"
+template = "Machines and providers"
+
+[entries."agents.settings.machines"]
+status = "draft"
+template = "Machines"
+
+[entries."agents.settings.providers_on"]
+status = "draft"
+template = "Providers on {machine}"
+
+[entries."agents.settings.machine_configure"]
+status = "draft"
+template = "Configure {machine}"
+
+[entries."agents.switcher.action_settings"]
+status = "draft"
+template = "Settings"
+
+[entries."agents.keys.setupProviders"]
+status = "draft"
+template = "Set up providers"
+
+[entries."agents.keys.refresh"]
+status = "draft"
+template = "Refresh providers"
+
+[entries."agents.keys.toggleEnable"]
+status = "draft"
+template = "Enable or disable provider"
+
+[entries."agents.keys.toggleConfig"]
+status = "draft"
+template = "Toggle provider settings"
+
+[entries."agents.form.setup_providers"]
+status = "draft"
+template = "Set up providers..."
+
+[entries."agents.form.hint_providers"]
+status = "draft"
+template = "set up providers"
+
+[entries."agents.providers.refresh"]
+status = "draft"
+template = "Refresh"
+
+[entries."agents.providers.refreshed"]
+status = "draft"
+template = "Providers refreshed."
+
+[entries."agents.providers.single_machine"]
+status = "draft"
+template = "Only this machine is connected."
+
+[entries."agents.providers.machine_connecting"]
+status = "draft"
+template = "Connecting to {machine} ({phase})..."
+
+[entries."agents.providers.empty"]
+status = "draft"
+template = "No providers reported by this machine yet."
+
+[entries."agents.providers.hint_machine"]
+status = "draft"
+template = "switch machine"
+
+[entries."agents.providers.hint_toggle"]
+status = "draft"
+template = "enable or disable"
+
+[entries."agents.providers.hint_config"]
+status = "draft"
+template = "configure"
+
+[entries."agents.providers.hint_refresh"]
+status = "draft"
+template = "refresh"
+
+[entries."agents.providers.configure"]
+status = "draft"
+template = "Configure"
+
+[entries."agents.providers.enable"]
+status = "draft"
+template = "Enable"
+
+[entries."agents.providers.disable"]
+status = "draft"
+template = "Disable"
+
+[entries."agents.providers.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.providers.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.providers.status_ready"]
+status = "draft"
+template = "Ready"
+
+[entries."agents.providers.status_disabled"]
+status = "draft"
+template = "Disabled"
+
+[entries."agents.providers.status_installing"]
+status = "draft"
+template = "Installing"
+
+[entries."agents.providers.status_signing_in"]
+status = "draft"
+template = "Signing in"
+
+[entries."agents.providers.status_not_installed"]
+status = "draft"
+template = "Not installed"
+
+[entries."agents.providers.status_sign_in_needed"]
+status = "draft"
+template = "Sign in needed"
+
+[entries."agents.providers.status_needs_setup"]
+status = "draft"
+template = "Needs setup"
+
+[entries."agents.providers.status_error"]
+status = "draft"
+template = "Error"
+
+[entries."agents.providers.runtime"]
+status = "draft"
+template = "Runtime"
+
+[entries."agents.providers.install_checking"]
+status = "draft"
+template = "Checking runtime..."
+
+[entries."agents.providers.install_downloading"]
+status = "draft"
+template = "Downloading {downloaded} MB of {total} MB."
+
+[entries."agents.providers.install_downloading_unknown"]
+status = "draft"
+template = "Downloading {downloaded} MB."
+
+[entries."agents.providers.install_extracting"]
+status = "draft"
+template = "Extracting runtime..."
+
+[entries."agents.providers.install_verifying"]
+status = "draft"
+template = "Checking downloaded runtime..."
+
+[entries."agents.providers.install_installed"]
+status = "draft"
+template = "Installed."
+
+[entries."agents.providers.install_installed_version"]
+status = "draft"
+template = "Installed ({version})."
+
+[entries."agents.providers.install_custom_missing"]
+status = "draft"
+template = "Configured binary path is unavailable."
+
+[entries."agents.providers.install_custom_unchecked"]
+status = "draft"
+template = "Configured binary path has not been checked."
+
+[entries."agents.providers.install_download_size"]
+status = "draft"
+template = "{size} MB download."
+
+[entries."agents.providers.install_not_installed"]
+status = "draft"
+template = "Not installed."
+
+[entries."agents.providers.install_start"]
+status = "draft"
+template = "Install"
+
+[entries."agents.providers.install_update"]
+status = "draft"
+template = "Update"
+
+[entries."agents.providers.install_reinstall"]
+status = "draft"
+template = "Reinstall"
+
+[entries."agents.providers.install_retry"]
+status = "draft"
+template = "Retry install"
+
+[entries."agents.providers.install_managed"]
+status = "draft"
+template = "Install managed"
+
+[entries."agents.providers.install_cancel"]
+status = "draft"
+template = "Cancel install"
+
+[entries."agents.providers.install_remove"]
+status = "draft"
+template = "Remove downloaded runtime"
+
+[entries."agents.providers.confirm_remove_runtime"]
+status = "draft"
+template = "Remove downloaded {provider} runtime from {machine}? Sign-in and history stay. (y/N)"
+
+[entries."agents.providers.account"]
+status = "draft"
+template = "Account"
+
+[entries."agents.providers.auth_method"]
+status = "draft"
+template = "Sign-in method"
+
+[entries."agents.providers.auth_method_default"]
+status = "draft"
+template = "Default method"
+
+[entries."agents.providers.auth_signed_in"]
+status = "draft"
+template = "Signed in."
+
+[entries."agents.providers.auth_signed_in_as"]
+status = "draft"
+template = "Signed in as {email}."
+
+[entries."agents.providers.auth_sign_in_prompt"]
+status = "draft"
+template = "Sign in to load models and start threads."
+
+[entries."agents.providers.auth_connect_prompt"]
+status = "draft"
+template = "Connect with configured credentials to load models."
+
+[entries."agents.providers.auth_starting"]
+status = "draft"
+template = "Starting sign-in..."
+
+[entries."agents.providers.auth_connecting"]
+status = "draft"
+template = "Connecting..."
+
+[entries."agents.providers.auth_verifying"]
+status = "draft"
+template = "Checking your account and models..."
+
+[entries."agents.providers.auth_verifying_creds"]
+status = "draft"
+template = "Checking credentials and loading models..."
+
+[entries."agents.providers.auth_wait_browser"]
+status = "draft"
+template = "Finish signing in in your browser."
+
+[entries."agents.providers.auth_wait_code"]
+status = "draft"
+template = "Open the sign-in link in your browser, then paste the code below."
+
+[entries."agents.providers.auth_wait_terminal"]
+status = "draft"
+template = "Complete sign-in in the terminal below."
+
+[entries."agents.providers.auth_external_only"]
+status = "draft"
+template = "No in-app sign-in available. Follow the provider documentation."
+
+[entries."agents.providers.auth_open_browser"]
+status = "draft"
+template = "Open browser"
+
+[entries."agents.providers.auth_copy_link"]
+status = "draft"
+template = "Copy link"
+
+[entries."agents.providers.auth_open_docs"]
+status = "draft"
+template = "Open docs"
+
+[entries."agents.providers.auth_sign_in"]
+status = "draft"
+template = "Sign in"
+
+[entries."agents.providers.auth_connect"]
+status = "draft"
+template = "Connect"
+
+[entries."agents.providers.auth_change"]
+status = "draft"
+template = "Change account"
+
+[entries."agents.providers.auth_retry"]
+status = "draft"
+template = "Retry sign-in"
+
+[entries."agents.providers.auth_retry_connect"]
+status = "draft"
+template = "Retry connection"
+
+[entries."agents.providers.auth_sign_out"]
+status = "draft"
+template = "Sign out"
+
+[entries."agents.providers.confirm_sign_out"]
+status = "draft"
+template = "Sign out of {provider} on {machine}? Running threads using it will stop. (y/N)"
+
+[entries."agents.providers.auth_device_code"]
+status = "draft"
+template = "Enter code"
+
+[entries."agents.providers.auth_submit"]
+status = "draft"
+template = "Connect"
+
+[entries."agents.providers.auth_callback_label"]
+status = "draft"
+template = "If the localhost callback page does not load, paste its full URL here"
+
+[entries."agents.providers.auth_continue"]
+status = "draft"
+template = "Continue"
+
+[entries."agents.providers.auth_terminal_placeholder"]
+status = "draft"
+template = "Send input..."
+
+[entries."agents.providers.auth_send"]
+status = "draft"
+template = "Send"
+
+[entries."agents.providers.auth_invalid_url"]
+status = "draft"
+template = "Sign-in link is not a valid web address."
+
+[entries."agents.providers.auth_copy_failed"]
+status = "draft"
+template = "Could not copy the sign-in link."
+
+[entries."agents.providers.config_auth_method"]
+status = "draft"
+template = "Sign-in method"
+
+[entries."agents.providers.config_api_key"]
+status = "draft"
+template = "API key"
+
+[entries."agents.providers.config_optional"]
+status = "draft"
+template = "Optional"
+
+[entries."agents.providers.config_gcp_project"]
+status = "draft"
+template = "GCP project"
+
+[entries."agents.providers.config_gcp_location"]
+status = "draft"
+template = "GCP location"
+
+[entries."agents.providers.config_binary_path"]
+status = "draft"
+template = "Binary path"
+
+[entries."agents.providers.config_binary_placeholder"]
+status = "draft"
+template = "Automatic"
+
+[entries."agents.providers.config_save"]
+status = "draft"
+template = "Save"
+
+[entries."agents.providers.config_saved"]
+status = "draft"
+template = "Saved."
+
+[entries."agents.providers.config_gcp_project_placeholder"]
+status = "draft"
+template = "my-project-id"
+
+[entries."agents.providers.config_gcp_location_placeholder"]
+status = "draft"
+template = "us-central1"

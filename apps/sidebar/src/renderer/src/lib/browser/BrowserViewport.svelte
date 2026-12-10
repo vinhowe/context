@@ -149,7 +149,9 @@
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
-    if (!active || overlayBlocking) store.closeOverlay();
+    if ((!active || overlayBlocking) && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
+      store.closeOverlay();
+    }
     syncBounds();
     const raf = requestAnimationFrame(syncBounds);
     return () => cancelAnimationFrame(raf);
@@ -284,10 +286,16 @@
           <p class="text-xs text-muted-foreground">
             <Copy id="browser.viewport.empty_title" />
           </p>
-          <Button variant="outline" size="default" onclick={onNewTab}>
-            <Icon name="plus" />
-            <Copy id="browser.viewport.open_tab" />
-          </Button>
+          <div class="flex items-center gap-2">
+            <Button variant="outline" size="default" onclick={onNewTab}>
+              <Icon name="plus" />
+              <Copy id="browser.viewport.open_tab" />
+            </Button>
+            <Button variant="ghost" size="default" onclick={() => store.openChromeImport()}>
+              <Icon name="download" />
+              <Copy id="browser.chrome_import.open" />
+            </Button>
+          </div>
         </div>
       </div>
     {/if}

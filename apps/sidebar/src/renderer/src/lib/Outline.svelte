@@ -8,8 +8,10 @@
   import { editableText } from "$shared/titles";
   import { cancelEdit, handoff, hasNeighbor, keepEditing, saveEdit } from "./edit";
   import type { VimMode } from "./editor";
-  import { arrivalKey, isGroup, isPinSection, isRow, type Line, type Row } from "./outline";
+  import { arrivalKey, isDirectorySection, isGroup, isPinSection, isRow, type Line, type Row } from "./outline";
+  import { ancestorTrail } from "./outlinepath";
   import { termOf } from "./pinview";
+  import { liveEntryCount } from "./today";
   import { keepShown } from "./selection.svelte";
   import { setOpen } from "./folding";
   import { hasKeys, thisPane } from "./panes.svelte";
@@ -67,15 +69,21 @@
   /** The view the pins view is open over, and the row selected there. */
   let under: { at: string | undefined; key: string | null } | null = null;
 
+  const isThreadsAt = (v: string | undefined): boolean => v?.startsWith("threads:") ?? false;
+
   /** Arriving at `at` from another view: where the selection lands. */
   function arriveAt(at: string, arrive: string | null): string | null {
     const back = under?.at === at && outline.rows.some((r) => r.key === under?.key) ? under.key : null;
-    under = at === "pins" || at === "threads" ? { at: lastView, key: outline.selectedKey } : null;
+    if (isThreadsAt(at) && isThreadsAt(lastView)) return arrive;
+    under = at === "pins" || isThreadsAt(at) ? { at: lastView, key: outline.selectedKey } : null;
     return back ?? arrive;
   }
 
   $effect(() => {
-    const at = view.over ?? view.id ?? `${view.glance ? "glance" : view.span}:${view.looking ?? "today"}`;
+    const at =
+      view.over === "threads"
+        ? `threads:${view.threadSort}`
+        : (view.over ?? view.id ?? `${view.glance ? "glance" : view.span}:${view.looking ?? "today"}`);
     const last = outline.rows.at(-1)?.key ?? null;
     untrack(() => {
       // (At glance, the day's heading.)
@@ -246,12 +254,16 @@
       context={row.context}
       depth={row.visualDepth}
       threadRow={row.thread}
-      directory={row.depth === 0 && (row.section === "recent" || row.section === "areas")}
+      directory={row.depth === 0 && isDirectorySection(row.section)}
       expanded={row.expanded}
       term={termOfRow(row)}
       named={!!outline.found && row.depth === 0 && row.context !== (view.current?.id ?? undefined)}
       inAreas={row.inAreas}
       mirror={row.mirror}
+      trail={row.depth === 0 && row.section === "largest" ? ancestorTrail(store.model, row.entry) : undefined}
+      count={row.depth === 0 && row.section === "largest"
+        ? liveEntryCount(store.model, row.entry.id, view.hidden)
+        : undefined}
       today={view.today}
       selected={lineSelected(row.key, outline.range)}
       visual={outline.range.has(row.key)}

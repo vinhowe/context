@@ -6,13 +6,16 @@ import {
   archiveSectionKey,
   buildProjectGroups,
   buildSidebarNav,
+  compareActiveThreads,
   isArchiveSectionKey,
+  threadActivityMs,
   threadNavKey,
   type SidebarMachineSection,
 } from "./sidebarSections";
 
 const ENV = "env-1" as EnvironmentId;
 const ts = (ms: number) => DateTime.makeUnsafe(ms);
+const optTs = (ms?: number | null) => (ms ? ts(ms) : null);
 
 const makeProject = (id: string, archivedAt: DateTime.Utc | null = null): Project =>
   ({
@@ -22,19 +25,34 @@ const makeProject = (id: string, archivedAt: DateTime.Utc | null = null): Projec
     archivedAt,
   }) as unknown as Project;
 
-const makeThread = (
-  id: string,
-  projectId: string,
-  opts: { activeMs?: number; archivedMs?: number | null; updatedMs?: number } = {},
-): ThreadShell =>
+interface ThreadOpts {
+  activeMs?: number;
+  startedMs?: number;
+  userAuthoredMs?: number;
+  userMs?: number;
+  visibleMsgMs?: number;
+  createdMs?: number;
+  pinnedMs?: number;
+  pinOrderKey?: string;
+  archivedMs?: number | null;
+  updatedMs?: number;
+}
+
+const makeThread = (id: string, projectId: string, opts: ThreadOpts = {}): ThreadShell =>
   ({
     id: id as ThreadId,
     projectId: projectId as Project["id"],
     title: `Thread ${id}`,
     status: "idle",
-    latestRunRequestedAt: opts.activeMs ? ts(opts.activeMs) : null,
-    latestRunStartedAt: null,
-    archivedAt: opts.archivedMs ? ts(opts.archivedMs) : null,
+    latestUserAuthoredMessageAt: optTs(opts.userAuthoredMs),
+    latestUserMessageAt: optTs(opts.userMs),
+    latestRunRequestedAt: optTs(opts.activeMs),
+    latestRunStartedAt: optTs(opts.startedMs),
+    latestVisibleMessage: opts.visibleMsgMs ? { updatedAt: ts(opts.visibleMsgMs) } : null,
+    createdAt: opts.createdMs ? ts(opts.createdMs) : undefined,
+    pinnedAt: optTs(opts.pinnedMs),
+    pinOrderKey: opts.pinOrderKey ?? null,
+    archivedAt: optTs(opts.archivedMs),
     updatedAt: ts(opts.updatedMs ?? 1000),
   }) as unknown as ThreadShell;
 
@@ -87,5 +105,40 @@ describe("sidebarSections", () => {
       threadNavKey(ENV, "a1" as ThreadId),
     ]);
     expect(expanded.visibleThreads.map((e) => e.thread.id)).toEqual(["t1", "a1"]);
+  });
+
+  it("resolves threadActivityMs through the user-message fallback chain", () => {
+    // User-authored message beats a later run request (e.g. background wake).
+    expect(threadActivityMs(makeThread("t1", "p1", { userAuthoredMs: 400, activeMs: 900 }))).toBe(400);
+    // Falls back to latestUserMessageAt, then run requested/started, visible message, and createdAt.
+    expect(threadActivityMs(makeThread("t2", "p1", { userMs: 350, activeMs: 800 }))).toBe(350);
+    expect(threadActivityMs(makeThread("t3", "p1", { activeMs: 300, startedMs: 250 }))).toBe(300);
+    expect(threadActivityMs(makeThread("t4", "p1", { startedMs: 250, visibleMsgMs: 200 }))).toBe(250);
+    expect(threadActivityMs(makeThread("t5", "p1", { visibleMsgMs: 200, createdMs: 100 }))).toBe(200);
+    expect(threadActivityMs(makeThread("t6", "p1", { createdMs: 100 }))).toBe(100);
+    expect(threadActivityMs(makeThread("t7", "p1"))).toBe(0);
+  });
+
+  it("sorts pinned threads first (respecting pinOrderKey), then by last user message with fallbacks", () => {
+    const threads = [
+      makeThread("unpinned-new", "p1", { userAuthoredMs: 900 }),
+      makeThread("imported-mid", "p1", { userAuthoredMs: 500, updatedMs: 9999 }),
+      makeThread("blank-new", "p1", { createdMs: 700 }),
+      makeThread("pinned-unkeyed", "p1", { pinnedMs: 100, userAuthoredMs: 200 }),
+      makeThread("pinned-b", "p1", { pinnedMs: 100, pinOrderKey: "b", userAuthoredMs: 800 }),
+      makeThread("pinned-a", "p1", { pinnedMs: 100, pinOrderKey: "a", userAuthoredMs: 100 }),
+      makeThread("old-wake", "p1", { userAuthoredMs: 300, activeMs: 950 }),
+    ];
+
+    const sorted = threads.toSorted(compareActiveThreads);
+    expect(sorted.map((t) => t.id)).toEqual([
+      "pinned-a",
+      "pinned-b",
+      "pinned-unkeyed",
+      "unpinned-new",
+      "blank-new",
+      "imported-mid",
+      "old-wake",
+    ]);
   });
 });

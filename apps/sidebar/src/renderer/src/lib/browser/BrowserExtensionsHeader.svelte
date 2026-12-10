@@ -30,7 +30,7 @@
   }
 </script>
 
-<div class="flex min-w-0 flex-1 items-center gap-2" data-key-scope="shell">
+<div class="flex min-w-0 flex-1 items-center gap-2 select-none" data-key-scope="shell">
   <span class="shrink-0 text-xs font-semibold tracking-tight text-foreground">
     <Copy id="browser.extensions.title" />
   </span>
@@ -56,6 +56,18 @@
     >
       <Icon name="store" />
       <Copy id="browser.extensions.web_store" />
+    </Button>
+
+    <Button
+      variant="outline"
+      size="default"
+      tabindex={-1}
+      class="text-muted-foreground"
+      data-action="import-from-chrome"
+      onclick={() => store.openChromeImport()}
+    >
+      <Icon name="download" />
+      <Copy id="browser.chrome_import.open" />
     </Button>
   </div>
 

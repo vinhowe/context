@@ -17,6 +17,7 @@
   import { store } from "./store.svelte";
   import { renderMarkdown } from "./md";
   import { hasRefs, withRefs } from "./refchips";
+  import { segmentLabel } from "./outlinepath";
   import { onResize } from "./resize";
   import type { Detail } from "./plantext";
   import { answerDay, doneOn } from "$shared/daythreads";
@@ -56,6 +57,8 @@
     named = false,
     inAreas = [],
     mirror = [],
+    trail = [],
+    count,
     today,
     selected,
     focused,
@@ -83,6 +86,10 @@
     /** At Today, the areas it's in (Recent), and where else it's filed (By area). */
     inAreas?: readonly Id[];
     mirror?: readonly Id[];
+    /** Ancestor trail (`Parent / sub`) shown muted ahead of the name in flat thread rankings. */
+    trail?: readonly Entry[];
+    /** Direct live entry count pill shown on the right in flat thread rankings (`Largest`). */
+    count?: number;
     /** The day it is (a pin is due from the end of its term). */
     today: string;
     selected: boolean;
@@ -164,7 +171,8 @@
       hasAgent ||
       ui.writing.includes(entry.id) ||
       mirror.length > 0 ||
-      inAreas.length > 0,
+      inAreas.length > 0 ||
+      (!nameLed && trail.length > 0),
   );
   const rowClass = $derived(
     `group relative flex items-baseline gap-1.5 ${radius} px-1.5 py-0.5 ${tint} ${original ? pinBorder(stance) : ""}`,
@@ -241,11 +249,15 @@
 {/snippet}
 
 {#snippet namedTitle()}
-  <span data-name class="font-sans font-medium tracking-tight break-words {titleTone}">{entry.title}</span>
+  <span data-name class="font-sans font-medium tracking-tight break-words {titleTone}">
+    {#if trail.length}<span class="font-normal text-muted-foreground/75">
+        {`${trail.map(segmentLabel).join(" / ")} / `}
+      </span>{/if}{entry.title}
+  </span>
 {/snippet}
 
 {#snippet foldedCount()}
-  {#if threadRow && !expanded && entry.members.size > 0}
+  {#if count === undefined && threadRow && !expanded && entry.members.size > 0}
     <span class="font-sans text-3xs font-normal tabular-nums text-muted-foreground/70">{entry.members.size}</span>
   {/if}
 {/snippet}
@@ -261,6 +273,11 @@
     <div class="mt-0.5 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground/70">
       {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
       {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
+      {#if !nameLed && trail.length}
+        <span class="max-w-[55%] truncate text-3xs text-muted-foreground/70">
+          {trail.map(segmentLabel).join(" / ")}
+        </span>
+      {/if}
       {#if pinThread && "none" in pinThread}
         <Tooltip label={pinThread.title} side="top">
           <span class="rounded-sm bg-muted px-1">
@@ -318,7 +335,13 @@
     {/if}
     {@render rowExtras()}
   </GutterRow>
-  {#if side.length}
+  {#if count !== undefined}
+    <Tooltip label={copyPlain("sidebar.switcher.entries_title")} side="top">
+      <span class="shrink-0 rounded-sm bg-muted px-1 font-sans text-3xs tabular-nums text-muted-foreground">
+        {count}
+      </span>
+    </Tooltip>
+  {:else if side.length}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">
       <Details list={side} strong={false} />
     </span>

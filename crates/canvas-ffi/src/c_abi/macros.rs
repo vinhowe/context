@@ -154,6 +154,14 @@ macro_rules! ffi_emit_fn {
             with_handle(handle, |$c| { $($body)* });
         }
     };
+    (kind: method, name: $name:ident, ret: json($fb:literal), core: [$c:ident], body: { $($body:tt)* }, params: [$($p:tt)*], convs: [$($conv:tt)*]) => {
+        #[unsafe(no_mangle)]
+        pub extern "C" fn $name(handle: *mut CanvasHandle, $($p)*) -> *mut c_char {
+            $($conv)*
+            let s = with_handle(handle, |$c| { $($body)* });
+            if s.is_empty() { to_c_string($fb) } else { to_c_string(&s) }
+        }
+    };
     (kind: method, name: $name:ident, ret: $ret:ident, core: [$c:ident], body: { $($body:tt)* }, params: [$($p:tt)*], convs: [$($conv:tt)*]) => {
         #[unsafe(no_mangle)]
         pub extern "C" fn $name(handle: *mut CanvasHandle, $($p)*) -> $ret {

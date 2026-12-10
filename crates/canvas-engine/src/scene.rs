@@ -11,7 +11,9 @@ use crate::layout_cache::LayoutRuntime;
 use crate::presence::PeerTracker;
 use crate::state::ToolState;
 use canvas_math::Rect;
-use canvas_schema::{ConnectorEndpoint, InkLiveTransform, Node, NodeId, NodeKind, TextSizing};
+use canvas_schema::{
+    CardStyle, ConnectorEndpoint, InkLiveTransform, Node, NodeId, NodeKind, TextSizing,
+};
 use canvas_sync::{BoardDoc, TextCrdt};
 use std::sync::Mutex;
 
@@ -118,7 +120,10 @@ impl<'a> EffectiveScene<'a> {
             | NodeKind::Group
             | NodeKind::Section { .. }
             | NodeKind::Connector { .. } => 0.0,
-            NodeKind::Card { .. } | NodeKind::Media { .. } | NodeKind::Widget { .. } => self
+            NodeKind::Card { .. }
+            | NodeKind::Media { .. }
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => self
                 .remote_pose(&node.id)
                 .map_or(node.rotation_rad, |pose| pose.rotation_rad),
         }
@@ -127,6 +132,32 @@ impl<'a> EffectiveScene<'a> {
     #[must_use]
     pub fn ink_transform(&self, id: &NodeId) -> Option<InkLiveTransform> {
         self.remote_pose(id).and_then(|pose| pose.ink_transform)
+    }
+
+    #[must_use]
+    pub fn card_style(&self, node: &Node, base: CardStyle) -> CardStyle {
+        let Some(sizing) = self.remote_pose(&node.id).and_then(|pose| pose.text_sizing) else {
+            return base;
+        };
+        CardStyle { sizing, ..base }
+    }
+
+    #[must_use]
+    pub fn card_text_and_style<'b>(&self, node: &'b Node) -> Option<(&'b str, CardStyle)> {
+        let NodeKind::Card {
+            text_key, style, ..
+        } = &node.kind
+        else {
+            return None;
+        };
+        Some((text_key.as_str(), self.card_style(node, *style)))
+    }
+
+    #[must_use]
+    pub fn media_crop(&self, node: &Node, base: Option<Rect>) -> Option<Rect> {
+        self.remote_pose(&node.id)
+            .and_then(|pose| pose.media_crop)
+            .or(base)
     }
 
     #[must_use]
@@ -143,6 +174,18 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Connector { start, end, .. } => Some((start.clone(), end.clone())),
             _ => None,
         }
+    }
+
+    #[must_use]
+    pub fn has_active_ink_overrides(&self) -> bool {
+        let local_erasing = matches!(
+            self.tool,
+            Some(ToolState::Erasing(e)) if !e.pending_removals.is_empty()
+        );
+        local_erasing
+            || self
+                .peers
+                .is_some_and(PeerTracker::has_active_poses_or_dimmed)
     }
 
     #[must_use]
@@ -224,12 +267,13 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Card {
                 text_key, style, ..
             } => {
-                if style.sizing == TextSizing::Fixed {
+                let effective_style = self.card_style(node, *style);
+                if effective_style.sizing == TextSizing::Fixed {
                     return raw;
                 }
                 let body = text.get_text_arc(text_key);
-                let laid = layout_card_cached(&body, raw.width, style, self.layout);
-                let (w, h) = effective_card_size(raw, *style, &laid);
+                let laid = layout_card_cached(&body, raw.width, &effective_style, self.layout);
+                let (w, h) = effective_card_size(raw, effective_style, &laid);
                 Rect::new(raw.x, raw.y, w, h)
             }
             NodeKind::Group => self.group_bounds(text, node, raw, depth),
@@ -237,7 +281,8 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Ink(_)
             | NodeKind::Section { .. }
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => raw,
+            | NodeKind::Widget { .. }
+            | NodeKind::LinkUnfurl { .. } => raw,
         }
     }
 

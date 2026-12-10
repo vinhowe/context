@@ -5,13 +5,22 @@ use serde::{Deserialize, Serialize};
 /// Normalized center anchor used by dynamic auto-side binding and legacy persisted auto endpoints.
 pub const AUTO_ANCHOR: Vec2 = Vec2::new(0.5, 0.5);
 
-/// Endpoint cap style for `FigJam` elbow connectors.
+/// Endpoint cap style for `FigJam` connectors.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectorCap {
     #[default]
     None,
     Arrow,
+}
+
+/// Path geometry routing style for `FigJam` connectors.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectorRouting {
+    #[default]
+    Elbow,
+    Straight,
 }
 
 /// How a bound connector endpoint resolves its attachment point on the target node.
@@ -48,6 +57,12 @@ pub fn is_legacy_auto_anchor(anchor: Vec2) -> bool {
 }
 
 impl ConnectorEndpoint {
+    /// Construct a free-floating world-space endpoint.
+    #[must_use]
+    pub const fn free(pos: Vec2) -> Self {
+        Self::Free { pos }
+    }
+
     /// Construct a dynamically auto-routed bound endpoint (`AnchorMode::Auto`).
     #[must_use]
     pub const fn bound_auto(node_id: NodeId) -> Self {

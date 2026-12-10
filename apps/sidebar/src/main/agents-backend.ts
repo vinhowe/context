@@ -1,9 +1,10 @@
-// Main-process T3 agents backend (consumed by the primary Context window): spawns a local t3@0.1.13 server on loopback (just
-// like T3 Code Desktop), runs T3's SSH tunnel gateway for remote peers (e.g. neutron), persists
-// the connection catalog in userData (safeStorage-encrypted when available), and serves preload's
+// Main-process T3 agents backend (consumed by the primary Context window): attaches to (or spawns
+// detached) a persistent local t3@0.1.13 server sharing `~/.t3` so sessions survive frontend
+// restarts, runs T3's SSH tunnel gateway for remote peers (e.g. neutron), persists the connection
+// catalog in userData (safeStorage-encrypted when available), and serves preload's
 // `window.desktopBridge` over IPC.
 import { createRequire } from "node:module";
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { ipcMain, safeStorage } from "electron";
@@ -31,15 +32,30 @@ class CatalogStore {
     this.plainFile = join(userData, "agents-catalog.json");
   }
 
-  async read(): Promise<string | null> {
+  private quarantineEnc(): void {
     try {
-      if ((await safeStorage.isAsyncEncryptionAvailable()) && existsSync(this.encFile)) {
+      if (existsSync(this.encFile)) {
+        renameSync(this.encFile, `${this.encFile}.unreadable`);
+      }
+    } catch {
+      // Best effort: next write will still replace encFile.
+    }
+  }
+
+  async read(): Promise<string | null> {
+    if ((await safeStorage.isAsyncEncryptionAvailable()) && existsSync(this.encFile)) {
+      try {
         const { result } = await safeStorage.decryptStringAsync(readFileSync(this.encFile));
         return result;
+      } catch (e) {
+        console.warn("[agents] unreadable connection catalog (re-signed app?); quarantining:", e);
+        this.quarantineEnc();
       }
+    }
+    try {
       if (existsSync(this.plainFile)) return readFileSync(this.plainFile, "utf8");
     } catch (e) {
-      console.warn("[agents] failed to read connection catalog:", e);
+      console.warn("[agents] failed to read plaintext connection catalog:", e);
     }
     return null;
   }
@@ -74,7 +90,7 @@ export class AgentsBackend {
     this.backend = options.enabled
       ? createAgentsDesktopBackend({
           t3LauncherPath: resolveT3LauncherPath(),
-          t3Home: join(homedir(), ".t3", "context"),
+          t3Home: join(homedir(), ".t3"),
           runtimeHome: join(homedir(), ".t3"),
           launcherIdPath: join(options.userData, "agents-launcher-id"),
           log: (line) => console.log(line),

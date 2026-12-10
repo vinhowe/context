@@ -36,7 +36,13 @@ export interface GpuBufferLike {
 export interface GpuTextureLike {
   readonly width: number;
   readonly height: number;
-  createView: (desc?: { baseMipLevel?: number; mipLevelCount?: number }) => unknown;
+  createView: (desc?: {
+    dimension?: "2d" | "2d-array";
+    baseMipLevel?: number;
+    mipLevelCount?: number;
+    baseArrayLayer?: number;
+    arrayLayerCount?: number;
+  }) => unknown;
   destroy: () => void;
 }
 
@@ -72,7 +78,7 @@ export interface GpuDeviceLike {
   createComputePipeline?: (desc: unknown) => GpuPipelineLike;
   createBuffer: (desc: { size: number; usage: number }) => GpuBufferLike;
   createTexture: (desc: {
-    size: [number, number];
+    size: [number, number] | [number, number, number];
     format: string;
     usage: number;
     mipLevelCount?: number | undefined;
@@ -121,6 +127,11 @@ export interface GpuCommandEncoderLike {
     source: { texture: GpuTextureLike },
     dest: { buffer: GpuBufferLike; bytesPerRow: number; rowsPerImage?: number },
     copySize: [number, number],
+  ) => void;
+  copyTextureToTexture?: (
+    source: { texture: GpuTextureLike; origin?: { x?: number; y?: number; z?: number } },
+    dest: { texture: GpuTextureLike; origin?: { x?: number; y?: number; z?: number } },
+    copySize: [number, number, number],
   ) => void;
   finish: () => unknown;
 }

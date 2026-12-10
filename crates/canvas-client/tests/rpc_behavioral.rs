@@ -317,3 +317,24 @@ fn m4b_editing_redraw_and_media_asset_status_guards() {
     assert_eq!(insp["media"][0]["status"], "loaded");
     assert_eq!(insp["media"][0]["pageIndex"], 1);
 }
+
+#[test]
+fn add_color_oklch_in_dark_mode_stores_canonical_light_equivalent() {
+    let mut c = CanvasClientCore::new("client-dark-color".to_owned());
+    c.engine.is_dark = true;
+    let _ = c.prepare_frame(800.0, 600.0);
+    // Picking white on a dark canvas stores canonical black so it renders white on dark and inverts to black on light.
+    call(
+        &mut c,
+        &json!({"op":"add_color_oklch","l":1.0,"c":0.0,"h":0.0}),
+    );
+    let stored = c.engine.prefs.active_color();
+    assert!(
+        stored.l < 0.01,
+        "expected canonical black stored, got {stored:?}"
+    );
+    let rendered_dark = stored.adapt_for_theme(true);
+    assert!(rendered_dark.l > 0.99);
+    let rendered_light = stored.adapt_for_theme(false);
+    assert!(rendered_light.l < 0.01);
+}

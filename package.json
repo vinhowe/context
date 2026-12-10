@@ -32,7 +32,8 @@
     "gateway": "pnpm --loglevel=silent --filter @context/sidebar gateway",
     "issue": "pnpm --loglevel=silent --filter @context/issues cli",
     "perf": "node scripts/perf-report.ts",
-    "shot": "node scripts/shot.ts"
+    "shot": "node scripts/shot.ts",
+    "import:figjam": "node scripts/import-figjam.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

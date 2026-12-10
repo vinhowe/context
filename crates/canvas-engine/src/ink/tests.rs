@@ -247,3 +247,203 @@ fn three_point_stroke_emits_single_exact_quadratic_bezier_with_round_caps() {
     assert!((segs[0].x1 - 60.0).abs() < 1e-6 && (segs[0].y1 - 0.0).abs() < 1e-6);
     assert!((segs[0].cx - 0.0).abs() < 1e-6 && (segs[0].cy - (-20.0)).abs() < 1e-6);
 }
+
+#[test]
+fn sharp_corners_split_spline_at_exact_vertices_while_gentle_curves_stay_c1() {
+    // 90-degree right angle (T / L corner) splits cleanly at (20, 0) with zero inward drift.
+    let corner_stroke = InkStroke {
+        origin: Vec2::new(0.0, 0.0),
+        created_at_ms: 0,
+        color: Oklch::new(0.6, 0.15, 250.0, 1.0),
+        base_width: 4.0,
+        points: vec![delta_pt(0.0, 0.0), delta_pt(20.0, 0.0), delta_pt(0.0, 30.0)],
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
+    };
+    let corner_segs = tessellate_world_segments(&corner_stroke, InkLodTier::High);
+    assert_eq!(corner_segs.len(), 2);
+    assert!((corner_segs[0].x1 - 20.0).abs() < 1e-6 && (corner_segs[0].y1 - 0.0).abs() < 1e-6);
+    assert!((corner_segs[1].x0 - 20.0).abs() < 1e-6 && (corner_segs[1].y0 - 0.0).abs() < 1e-6);
+    assert!((corner_segs[1].x1 - 20.0).abs() < 1e-6 && (corner_segs[1].y1 - 30.0).abs() < 1e-6);
+
+    // Sharp 5-point W hits every peak/valley exactly.
+    let w_stroke = InkStroke {
+        origin: Vec2::new(0.0, 0.0),
+        created_at_ms: 0,
+        color: Oklch::new(0.6, 0.15, 250.0, 1.0),
+        base_width: 3.0,
+        points: vec![
+            delta_pt(0.0, 0.0),
+            delta_pt(10.0, 35.0),
+            delta_pt(10.0, -30.0),
+            delta_pt(10.0, 30.0),
+            delta_pt(10.0, -35.0),
+        ],
+        ocr_text: None,
+        ocr_confidence: None,
+        ocr_lang: None,
+        ocr_updated_at_ms: None,
+    };
+    let w_segs = tessellate_world_segments(&w_stroke, InkLodTier::High);
+    assert_eq!(w_segs.len(), 4);
+    assert!((w_segs[0].x1 - 10.0).abs() < 1e-6 && (w_segs[0].y1 - 35.0).abs() < 1e-6);
+    assert!((w_segs[1].x1 - 20.0).abs() < 1e-6 && (w_segs[1].y1 - 5.0).abs() < 1e-6);
+    assert!((w_segs[2].x1 - 30.0).abs() < 1e-6 && (w_segs[2].y1 - 35.0).abs() < 1e-6);
+}
+
+fn make_cached_ink_node(id: &str, x: f64, hue: f32, alpha: f32) -> canvas_schema::Node {
+    canvas_schema::Node {
+        id: canvas_schema::NodeId(id.to_owned()),
+        parent: None,
+        bounds: canvas_math::Rect::new(x - 4.0, -10.0, 48.0, 24.0),
+        rotation_rad: 0.0,
+        z_order: format!("z_{id}"),
+        kind: canvas_schema::NodeKind::Ink(InkStroke {
+            origin: Vec2::new(x, 0.0),
+            created_at_ms: 0,
+            color: Oklch::new(0.55, 0.14, hue, alpha),
+            base_width: 3.5,
+            points: vec![
+                delta_pt(0.0, 0.0),
+                delta_pt(18.0, 6.0),
+                delta_pt(18.0, -4.0),
+            ],
+            ocr_text: None,
+            ocr_confidence: None,
+            ocr_lang: None,
+            ocr_updated_at_ms: None,
+        }),
+        extra: std::collections::BTreeMap::new(),
+    }
+}
+
+fn ink_stroke_ref<'a>(doc: &'a canvas_sync::BoardDoc, id: &str) -> Option<&'a InkStroke> {
+    let key = canvas_schema::NodeId(id.to_owned());
+    match doc.nodes.get(&key) {
+        Some(canvas_schema::Node {
+            kind: canvas_schema::NodeKind::Ink(s),
+            ..
+        }) => Some(s),
+        _ => None,
+    }
+}
+
+#[test]
+fn dense_ink_cache_anchor_shift_matches_cold_packing() -> Result<(), String> {
+    use crate::spatial::SpatialIndex;
+    use canvas_schema::{AtomicPatch, BoardId, NodeId, NodeOp};
+    use canvas_sync::BoardDoc;
+
+    let mut doc = BoardDoc::new(BoardId("dense-shift".to_owned()));
+    doc.apply_patch(&AtomicPatch {
+        ops: vec![NodeOp::Upsert(make_cached_ink_node("a", 100.0, 30.0, 1.0))],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+    let mut spatial = SpatialIndex::default();
+    spatial.sync(&doc);
+    let mut cache = super::InkTessCache::default();
+    cache.sync_doc(&doc, &spatial);
+
+    let rank_a = spatial.rank_of(&NodeId("a".to_owned())).unwrap_or(u32::MAX);
+    let stroke_a = ink_stroke_ref(&doc, "a").ok_or("missing stroke a")?;
+    let cam0 = Camera {
+        origin: Vec2::new(50.0, -20.0),
+        zoom: 1.0,
+    };
+    let mut out0 = Vec::new();
+    let op = cache.populate_and_emit(
+        rank_a,
+        stroke_a,
+        (InkLodTier::Medium, cam0, false),
+        &mut out0,
+    );
+    assert!((op - 1.0).abs() < 1e-6);
+
+    let cam_shifted = Camera {
+        origin: Vec2::new(1_250.0, 880.0),
+        zoom: 1.0,
+    };
+    let mut shifted_out = Vec::new();
+    assert!(
+        cache
+            .emit_cached_hit(rank_a, InkLodTier::Medium, cam_shifted, &mut shifted_out)
+            .is_some()
+    );
+    let mut cold_out = Vec::new();
+    let mut cold_cache = super::InkTessCache::default();
+    let _ = cold_cache.populate_and_emit(
+        rank_a,
+        stroke_a,
+        (InkLodTier::Medium, cam_shifted, false),
+        &mut cold_out,
+    );
+    assert_eq!(shifted_out.len(), cold_out.len());
+    for (a, b) in shifted_out.iter().zip(cold_out.iter()) {
+        assert!((a - b).abs() < 1e-4, "mismatch {a} vs {b}");
+    }
+    Ok(())
+}
+
+#[test]
+fn dense_ink_cache_delta_invalidation_and_teleport_rebase() -> Result<(), String> {
+    use crate::spatial::SpatialIndex;
+    use canvas_schema::{AtomicPatch, BoardId, NodeId, NodeOp};
+    use canvas_sync::BoardDoc;
+
+    let mut doc = BoardDoc::new(BoardId("dense-delta".to_owned()));
+    doc.apply_patch(&AtomicPatch {
+        ops: vec![
+            NodeOp::Upsert(make_cached_ink_node("a", 100.0, 30.0, 1.0)),
+            NodeOp::Upsert(make_cached_ink_node("b", 400.0, 220.0, 0.45)),
+        ],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+    let mut spatial = SpatialIndex::default();
+    spatial.sync(&doc);
+    let mut cache = super::InkTessCache::default();
+    cache.sync_doc(&doc, &spatial);
+
+    let rank_a = spatial.rank_of(&NodeId("a".to_owned())).unwrap_or(u32::MAX);
+    let rank_b = spatial.rank_of(&NodeId("b".to_owned())).unwrap_or(u32::MAX);
+    let cam0 = Camera {
+        origin: Vec2::new(50.0, -20.0),
+        zoom: 1.0,
+    };
+    let mut out = Vec::new();
+    let stroke_a = ink_stroke_ref(&doc, "a").ok_or("missing stroke a")?;
+    let stroke_b = ink_stroke_ref(&doc, "b").ok_or("missing stroke b")?;
+    let _ = cache.populate_and_emit(
+        rank_a,
+        stroke_a,
+        (InkLodTier::Medium, cam0, false),
+        &mut out,
+    );
+    let op_b = cache.populate_and_emit(
+        rank_b,
+        stroke_b,
+        (InkLodTier::Medium, cam0, false),
+        &mut out,
+    );
+    assert!((op_b - 0.45).abs() < 1e-4);
+
+    doc.apply_patch(&AtomicPatch {
+        ops: vec![NodeOp::Upsert(make_cached_ink_node("a", 120.0, 140.0, 1.0))],
+        inverse: Vec::new(),
+        agent_turn: None,
+    });
+    spatial.sync(&doc);
+    cache.sync_doc(&doc, &spatial);
+    assert!(!cache.has_cached(rank_a, InkLodTier::Medium));
+    assert!(cache.has_cached(rank_b, InkLodTier::Medium));
+
+    cache.ensure_anchor(Camera {
+        origin: Vec2::new(500_000.0, -400_000.0),
+        zoom: 1.0,
+    });
+    assert!(!cache.has_cached(rank_b, InkLodTier::Medium));
+    Ok(())
+}

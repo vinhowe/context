@@ -5,9 +5,59 @@ use crate::ephemeral_spring::{
     SpringScalar, TELEPORT_SNAP_DIST, rect_is_finite, shortest_angle_target,
 };
 use canvas_math::Rect;
-use canvas_schema::{EphemeralScene, LiveNodePose, Node, NodeId, NodeKind};
+use canvas_schema::{
+    EphemeralScene, LiveNodePose, Node, NodeId, NodeKind, TextSizing, is_valid_media_crop,
+};
 use canvas_sync::BoardDoc;
 use std::collections::{BTreeMap, BTreeSet};
+
+const CROP_EPS: f64 = 1e-4;
+const CROP_VEL_EPS: f64 = 1e-3;
+
+#[derive(Debug, Clone)]
+struct SmoothedCrop {
+    x: SpringScalar,
+    y: SpringScalar,
+    w: SpringScalar,
+    h: SpringScalar,
+}
+
+impl SmoothedCrop {
+    fn from_incoming(target: Rect, init: Option<Rect>, snap: bool) -> Self {
+        let base = if snap { target } else { init.unwrap_or(target) };
+        Self {
+            x: SpringScalar::towards(base.x, target.x),
+            y: SpringScalar::towards(base.y, target.y),
+            w: SpringScalar::towards(base.width, target.width),
+            h: SpringScalar::towards(base.height, target.height),
+        }
+    }
+
+    fn update(&mut self, target: Rect) {
+        self.x.set_target(target.x, 1.0);
+        self.y.set_target(target.y, 1.0);
+        self.w.set_target(target.width, 1.0);
+        self.h.set_target(target.height, 1.0);
+    }
+
+    fn step(&mut self, dt: f64, exp: f64) -> bool {
+        let mut moved = false;
+        moved |= self.x.step(dt, exp, (CROP_EPS, CROP_VEL_EPS));
+        moved |= self.y.step(dt, exp, (CROP_EPS, CROP_VEL_EPS));
+        moved |= self.w.step(dt, exp, (CROP_EPS, CROP_VEL_EPS));
+        moved |= self.h.step(dt, exp, (CROP_EPS, CROP_VEL_EPS));
+        moved
+    }
+
+    fn current(&self) -> Rect {
+        Rect::new(
+            self.x.cur.clamp(0.0, 1.0),
+            self.y.cur.clamp(0.0, 1.0),
+            self.w.cur.clamp(1e-4, 1.0),
+            self.h.cur.clamp(1e-4, 1.0),
+        )
+    }
+}
 
 #[derive(Debug, Clone)]
 struct SmoothedPose {
@@ -18,19 +68,27 @@ struct SmoothedPose {
     rot: SpringScalar,
     ink: Option<SmoothedInkTransform>,
     connector_endpoints: Option<(SmoothedEndpoint, SmoothedEndpoint)>,
+    text_sizing: Option<TextSizing>,
+    media_crop: Option<SmoothedCrop>,
 }
 
 impl SmoothedPose {
     fn from_incoming(pose: &LiveNodePose, base: Option<&Node>, snap: bool) -> Self {
-        let (init_b, init_rot, init_eps) = match base {
+        let (init_b, init_rot, init_eps, init_crop) = match base {
             Some(node) if !snap => {
                 let eps = match &node.kind {
                     NodeKind::Connector { start, end, .. } => Some((start, end)),
                     _ => None,
                 };
-                (node.bounds, node.rotation_rad, eps)
+                let crop = match &node.kind {
+                    NodeKind::Media { crop, .. } => {
+                        Some(crop.unwrap_or(Rect::new(0.0, 0.0, 1.0, 1.0)))
+                    }
+                    _ => None,
+                };
+                (node.bounds, node.rotation_rad, eps, crop)
             }
-            _ => (pose.bounds, pose.rotation_rad, None),
+            _ => (pose.bounds, pose.rotation_rad, None, None),
         };
         let target_rot = if snap {
             pose.rotation_rad
@@ -48,6 +106,10 @@ impl SmoothedPose {
                 SmoothedEndpoint::from_incoming(e, ie),
             )
         });
+        let media_crop = pose
+            .media_crop
+            .filter(|r| is_valid_media_crop(*r))
+            .map(|r| SmoothedCrop::from_incoming(r, init_crop, snap));
         Self {
             x: SpringScalar::towards(init_b.x, pose.bounds.x),
             y: SpringScalar::towards(init_b.y, pose.bounds.y),
@@ -56,6 +118,8 @@ impl SmoothedPose {
             rot: SpringScalar::towards(init_rot, target_rot),
             ink,
             connector_endpoints,
+            text_sizing: pose.text_sizing,
+            media_crop,
         }
     }
 
@@ -65,6 +129,14 @@ impl SmoothedPose {
         self.w.set_target(pose.bounds.width, TELEPORT_SNAP_DIST);
         self.h.set_target(pose.bounds.height, TELEPORT_SNAP_DIST);
         self.rot.set_angle_target(pose.rotation_rad);
+        self.text_sizing = pose.text_sizing;
+        match (
+            &mut self.media_crop,
+            pose.media_crop.filter(|r| is_valid_media_crop(*r)),
+        ) {
+            (Some(cur), Some(inc)) => cur.update(inc),
+            (slot, inc) => *slot = inc.map(|r| SmoothedCrop::from_incoming(r, None, false)),
+        }
         match (
             &mut self.ink,
             pose.ink_transform.filter(|xf| xf.is_finite()),
@@ -102,6 +174,9 @@ impl SmoothedPose {
             moved |= s.step(dt, exp);
             moved |= e.step(dt, exp);
         }
+        if let Some(crop) = &mut self.media_crop {
+            moved |= crop.step(dt, exp);
+        }
         moved
     }
 
@@ -119,6 +194,8 @@ impl SmoothedPose {
                 .connector_endpoints
                 .as_ref()
                 .map(|(s, e)| (s.current(), e.current())),
+            text_sizing: self.text_sizing,
+            media_crop: self.media_crop.as_ref().map(SmoothedCrop::current),
         }
     }
 }

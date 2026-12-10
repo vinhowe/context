@@ -1,5 +1,12 @@
 // Shared browser & extension-debug IPC types crossed between main, preload, and the Context window.
 import type { BrowserOverlayAction, BrowserOverlaySpec, BrowserSiteInfo, OverlayRect } from "./browser-overlay";
+import type {
+  BrowserHistoryEntry,
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "./chrome-import";
 
 export const BROWSER_PARTITION = "persist:browser";
 export const DEVTOOLS_DIVIDER_PX = 5;
@@ -38,6 +45,8 @@ export interface BrowserTabSummary {
   readonly zoom: number;
   readonly favicon: string;
   readonly security: BrowserSiteInfo["security"];
+  readonly pinned: boolean;
+  readonly pinnedUrl?: string;
 }
 
 export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
@@ -115,6 +124,7 @@ export interface BrowserStateSnapshot {
   readonly extensionLogs: readonly BrowserExtensionLogEntry[];
   readonly versions: { readonly electron: string; readonly chrome: string };
   readonly partition: string;
+  readonly isDefaultBrowser: boolean;
 }
 
 export interface BrowserViewportLayout {
@@ -157,6 +167,8 @@ export interface BrowserRequests {
   "browser:reopen-tab": { args: []; result: number | null };
   "browser:discard-tab": { args: [id: number]; result: undefined };
   "browser:toggle-mute": { args: [id: number]; result: undefined };
+  "browser:toggle-pin-tab": { args: [id: number]; result: undefined };
+  "browser:reset-pinned-tab": { args: [id: number]; result: undefined };
   "browser:duplicate-tab": { args: [id: number]; result: number | null };
   "browser:tab-menu": { args: [id: number]; result: undefined };
   "browser:history-menu": { args: [direction: "back" | "forward"]; result: undefined };
@@ -191,6 +203,19 @@ export interface BrowserRequests {
   "browser:ext-open-popup": { args: [id: string, devtools?: boolean]; result: BrowserActionResult };
   "browser:ext-reveal-path": { args: [id: string]; result: BrowserActionResult };
   "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
+  "browser:set-default-browser": { args: []; result: BrowserActionResult & { readonly isDefault: boolean } };
+  "browser:history-search": { args: [query: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
+  "browser:history-list": { args: [query?: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
+  "browser:history-delete": { args: [url: string]; result: undefined };
+  "browser:history-clear": { args: [sinceMs: number]; result: undefined };
+  "browser:open-history": { args: []; result: undefined };
+  "browser:open-nav-offset": { args: [offset: -1 | 0 | 1]; result: number | null };
+  "browser:view-source": { args: []; result: undefined };
+  "browser:suggest": { args: [query: string]; result: readonly string[] };
+  "browser:chrome-profiles": { args: []; result: readonly ChromeProfileSummary[] };
+  "browser:chrome-preview": { args: [profileId: string]; result: ChromeProfilePreview | null };
+  "browser:chrome-import": { args: [request: ChromeImportRequest]; result: ChromeImportReport };
+  "browser:open-chrome-import": { args: []; result: undefined };
 }
 
 export interface BrowserCommands {

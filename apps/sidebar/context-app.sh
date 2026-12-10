@@ -81,8 +81,126 @@ SWIFT
   iconutil --convert icns "$T/AppIcon.iconset" -o "$R/AppIcon.icns"
 fi
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$PL" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${APP_BUNDLE_ID:-vin.howe.context}" -c "Set :CFBundleName Context" \
-  -c "Set :CFBundleDisplayName Context" -c "Set :CFBundleIconFile AppIcon" -c "Add :CFBundleIconName string AppIcon" "$PL"
+/usr/libexec/PlistBuddy \
+  -c "Set :CFBundleIdentifier ${APP_BUNDLE_ID:-vin.howe.context}" \
+  -c "Set :CFBundleName Context" \
+  -c "Set :CFBundleDisplayName Context" \
+  -c "Set :CFBundleIconFile AppIcon" \
+  -c "Add :CFBundleIconName string AppIcon" \
+  "$PL"
+plutil -replace CFBundleURLTypes -xml '
+<array>
+  <dict>
+    <key>CFBundleURLName</key>
+    <string>Web site URL</string>
+    <key>CFBundleTypeRole</key>
+    <string>Viewer</string>
+    <key>CFBundleURLSchemes</key>
+    <array>
+      <string>http</string>
+      <string>https</string>
+    </array>
+  </dict>
+</array>' "$PL"
+plutil -replace CFBundleDocumentTypes -xml '
+<array>
+  <dict>
+    <key>CFBundleTypeName</key>
+    <string>HTML document</string>
+    <key>CFBundleTypeRole</key>
+    <string>Viewer</string>
+    <key>LSHandlerRank</key>
+    <string>Alternate</string>
+    <key>CFBundleTypeExtensions</key>
+    <array>
+      <string>html</string>
+      <string>htm</string>
+      <string>xhtml</string>
+      <string>shtml</string>
+      <string>xht</string>
+    </array>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.html</string>
+      <string>public.xhtml</string>
+    </array>
+  </dict>
+</array>' "$PL"
+
+# Minimal self-contained entrypoint so macOS cold-launches (clicking a URL as default browser or
+# opening Context.app from Spotlight/Finder) load the live sidebar build instead of Electron's demo
+# screen, while keeping codesign --deep --strict happy (no external symlinks inside the bundle).
+SIDEBAR_DIR="$(pwd)"
+mkdir -p "$R/app"
+cat >"$R/app/package.json" <<'JSON'
+{
+  "name": "context-bootstrap",
+  "private": true,
+  "type": "module",
+  "main": "bootstrap.mjs"
+}
+JSON
+printf '%s\n' "$SIDEBAR_DIR" >"$R/app/sidebar-dir.txt"
+cat >"$R/app/bootstrap.mjs" <<'EOF'
+import { app } from "electron";
+import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const SIDEBAR_DIR = readFileSync(join(here, "sidebar-dir.txt"), "utf8").trim();
+const earlyUrls = [];
+const earlyFiles = [];
+const onOpenUrl = (event, url) => {
+  event.preventDefault();
+  earlyUrls.push(url);
+};
+const onOpenFile = (event, filePath) => {
+  event.preventDefault();
+  earlyFiles.push(filePath);
+};
+app.on("open-url", onOpenUrl);
+app.on("open-file", onOpenFile);
+globalThis.__contextEarlyLinks = {
+  drain() {
+    app.removeListener("open-url", onOpenUrl);
+    app.removeListener("open-file", onOpenFile);
+    return { urls: earlyUrls.splice(0), files: earlyFiles.splice(0) };
+  },
+};
+
+if (!process.env.SIDEBAR_LAUNCHED_AT) process.env.SIDEBAR_LAUNCHED_AT = String(Date.now());
+try {
+  const envFile = join(homedir(), ".context.env");
+  if (existsSync(envFile)) {
+    for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
+      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line);
+      if (!m || process.env[m[1]] !== undefined) continue;
+      const raw = m[2].trim();
+      process.env[m[1]] =
+        (raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))
+          ? raw.slice(1, -1)
+          : raw;
+    }
+  }
+} catch {}
+
+try {
+  const nextMarker = join(SIDEBAR_DIR, "out.next", "update.json");
+  if (existsSync(nextMarker)) {
+    const outDir = join(SIDEBAR_DIR, "out");
+    const prevDir = join(SIDEBAR_DIR, "out.prev");
+    rmSync(prevDir, { recursive: true, force: true });
+    if (existsSync(outDir)) renameSync(outDir, prevDir);
+    renameSync(join(SIDEBAR_DIR, "out.next"), outDir);
+    rmSync(prevDir, { recursive: true, force: true });
+  }
+} catch {}
+
+process.chdir(SIDEBAR_DIR);
+await import(pathToFileURL(join(SIDEBAR_DIR, "out/main/index.js")).href);
+EOF
 
 # ssh can use the key only while its keychain is the default (and first): put both back after.
 KC=$HOME/Library/Keychains/context-signing.keychain-db

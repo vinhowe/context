@@ -21,8 +21,9 @@ pub fn pack_ink_segments(stroke: InkSlice<'_>, camera: Camera, out: &mut Vec<f32
 }
 
 /// Build world-space cached quadratic Bézier capsule segments for `stroke` at zoom-adaptive `lod`.
+#[cfg(test)]
 #[must_use]
-pub fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<CachedInkSeg> {
+pub(crate) fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<CachedInkSeg> {
     let samples = collect_samples(stroke.origin, &stroke.points, stroke.base_width, None);
     if samples.is_empty() {
         return Vec::new();
@@ -38,17 +39,32 @@ pub fn tessellate_world_segments(stroke: &InkStroke, lod: InkLodTier) -> Vec<Cac
     out
 }
 
-/// Project cached world-space quadratic Bézier segments into `out` with zero heap allocations.
-pub fn emit_cached_ink_segments(
-    segs: &[CachedInkSeg],
+/// Tessellate `stroke` at zoom-adaptive `lod` and pack 12-float GPU capsules directly relative to `anchor`.
+pub(crate) fn tessellate_packed_segments(
+    stroke: &InkStroke,
+    lod: InkLodTier,
     color: LinearRgb,
-    camera: Camera,
+    anchor: Vec2,
     out: &mut Vec<f32>,
 ) {
-    out.reserve(segs.len().saturating_mul(12));
-    for &seg in segs {
-        push_projected_seg(seg, color, camera, out);
+    let samples = collect_samples(stroke.origin, &stroke.points, stroke.base_width, None);
+    if samples.is_empty() {
+        return;
     }
+    let reduced = simplify_samples(&samples, lod.simplify_tol_world());
+    let active = if reduced.is_empty() {
+        &samples
+    } else {
+        &reduced
+    };
+    let anchor_cam = Camera {
+        origin: anchor,
+        zoom: 1.0,
+    };
+    out.reserve(active.len().saturating_mul(12));
+    emit_samples_with(active, lod.use_curves(), |seg| {
+        push_projected_seg(seg, color, anchor_cam, out);
+    });
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "GPU ink buffer f32")]
@@ -110,11 +126,23 @@ fn collect_samples(
     samples
 }
 
-fn emit_samples_with(
-    samples: &[WorldSample],
-    use_curves: bool,
-    mut emit: impl FnMut(CachedInkSeg),
-) {
+/// Cosine of the turning angle threshold (~75.5°) above which a vertex splits the midpoint B-spline
+/// into a crisp corner join rather than pulling the curve inward across sharp turns (`T`, `W`, `Z`).
+const SHARP_CORNER_COS_MAX: f64 = 0.25;
+
+fn is_sharp_corner(prev: Vec2, cur: Vec2, next: Vec2) -> bool {
+    let incoming = cur - prev;
+    let outgoing = next - cur;
+    let in_len_sq = incoming.x * incoming.x + incoming.y * incoming.y;
+    let out_len_sq = outgoing.x * outgoing.x + outgoing.y * outgoing.y;
+    if in_len_sq <= 1e-8 || out_len_sq <= 1e-8 {
+        return false;
+    }
+    let dot = incoming.x * outgoing.x + incoming.y * outgoing.y;
+    dot <= SHARP_CORNER_COS_MAX * (in_len_sq * out_len_sq).sqrt()
+}
+
+fn emit_smooth_chain(samples: &[WorldSample], emit: &mut impl FnMut(CachedInkSeg)) {
     let Some(&first) = samples.first() else {
         return;
     };
@@ -125,14 +153,6 @@ fn emit_samples_with(
     if samples.len() == 2 {
         if let [a, b] = samples {
             emit(world_linear_seg(*a, *b));
-        }
-        return;
-    }
-    if !use_curves {
-        for win in samples.windows(2) {
-            if let [a, b] = *win {
-                emit(world_linear_seg(a, b));
-            }
         }
         return;
     }
@@ -154,6 +174,46 @@ fn emit_samples_with(
         let clip_end = i < last_ctrl_idx;
         emit(world_quad_seg((prev, ctrl, end), (clip_start, clip_end)));
         prev = end;
+    }
+}
+
+fn emit_samples_with(
+    samples: &[WorldSample],
+    use_curves: bool,
+    mut emit: impl FnMut(CachedInkSeg),
+) {
+    if samples.is_empty() {
+        return;
+    }
+    if !use_curves || samples.len() <= 2 {
+        if samples.len() <= 2 {
+            emit_smooth_chain(samples, &mut emit);
+            return;
+        }
+        for win in samples.windows(2) {
+            if let [a, b] = *win {
+                emit(world_linear_seg(a, b));
+            }
+        }
+        return;
+    }
+    let mut start = 0;
+    let last_interior = samples.len().saturating_sub(1);
+    for i in 1..last_interior {
+        if let (Some(&prev), Some(&cur), Some(&next)) = (
+            samples.get(i.saturating_sub(1)),
+            samples.get(i),
+            samples.get(i.saturating_add(1)),
+        ) && is_sharp_corner(prev.pos, cur.pos, next.pos)
+        {
+            if let Some(sub) = samples.get(start..=i) {
+                emit_smooth_chain(sub, &mut emit);
+            }
+            start = i;
+        }
+    }
+    if let Some(tail) = samples.get(start..) {
+        emit_smooth_chain(tail, &mut emit);
     }
 }
 

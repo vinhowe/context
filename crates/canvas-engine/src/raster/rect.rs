@@ -1,8 +1,7 @@
 //! Fast CPU rectangle rasterizer with axis-aligned interior scanline fill/blend fast paths.
 
 use super::{
-    CanvasBuf, clamp_pixel_box, clamped_u8, linear_to_srgb, mix_rgb, non_neg_usize, sd_round_box,
-    smoothstep,
+    CanvasBuf, clamp_pixel_box, clamped_u8, linear_to_srgb, mix_rgb, non_neg_usize, sdf, smoothstep,
 };
 
 struct RectStyle {
@@ -12,6 +11,7 @@ struct RectStyle {
     half_h: f32,
     radius: f32,
     stroke_px: f32,
+    shape_kind: f32,
     is_hollow: bool,
     fill_srgb: [f32; 3],
     border_srgb: [f32; 3],
@@ -41,7 +41,8 @@ pub(super) fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) 
 
     let radius = (inst[8] * zoom).min(half_w.min(half_h)).max(0.0);
     let stroke_raw = inst[10];
-    let is_hollow = stroke_raw > 0.0 && inst[11] >= 0.5;
+    let (shape_kind, hollow_flag) = sdf::decode_shape_mode(inst[11]);
+    let is_hollow = stroke_raw > 0.0 && hollow_flag;
     let stroke_px = if stroke_raw <= 0.0 {
         0.0
     } else if is_hollow {
@@ -70,6 +71,7 @@ pub(super) fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) 
         half_h,
         radius,
         stroke_px,
+        shape_kind,
         is_hollow,
         fill_srgb,
         border_srgb,
@@ -77,7 +79,7 @@ pub(super) fn draw_one_rect(buf: &mut CanvasBuf, inst: [f32; 12], opacity: f32) 
         opacity,
     };
 
-    if rot.abs() < 1e-5 {
+    if rot.abs() < 1e-5 && shape_kind < 0.5 {
         draw_axis_aligned_rect(buf, &style, (x0, x1, y0, y1));
         return;
     }
@@ -136,7 +138,7 @@ fn draw_axis_aligned_rect(
 fn shade_rect_px(buf: &mut CanvasBuf, pt: (usize, usize), local: (f32, f32), s: &RectStyle) {
     let (px, py) = pt;
     let (lx, ly) = local;
-    let d = sd_round_box(lx, ly, s.half_w, s.half_h, s.radius);
+    let d = sdf::sd_card_shape(s.shape_kind, (lx, ly), (s.half_w, s.half_h), s.radius);
     let fill_cov = 1.0 - smoothstep(-1.0, 1.0, d);
     if fill_cov <= 0.002 {
         return;

@@ -89,9 +89,10 @@ export interface EditorPopupOptions<T> {
   readonly finder: (text: string, head: number) => ActiveCursorQuery | null;
   readonly getView: () => EditorView | undefined;
   readonly getWrap: () => HTMLElement | undefined;
-  readonly getCandidates: (query: string) => readonly T[];
+  readonly getCandidates: (query: string, active: ActiveCursorQuery) => readonly T[];
   readonly onPick: (item: T, active: ActiveCursorQuery, doc: string) => void;
   readonly isEnabled?: () => boolean;
+  readonly showWhenEmpty?: (active: ActiveCursorQuery) => boolean;
   readonly size?: PopupSize;
   readonly aboveDefault?: boolean;
 }
@@ -118,11 +119,12 @@ export class EditorPopupController<T> {
 
   get candidates(): readonly T[] {
     const active = this.active;
-    return active ? this.#opts.getCandidates(active.query) : [];
+    return active ? this.#opts.getCandidates(active.query, active) : [];
   }
 
   get isOpen(): boolean {
-    return this.active !== null && this.candidates.length > 0;
+    const active = this.active;
+    return active !== null && (this.candidates.length > 0 || this.#opts.showWhenEmpty?.(active) === true);
   }
 
   clear(): void {
@@ -138,13 +140,17 @@ export class EditorPopupController<T> {
   }
 
   applyKey(action: MentionKeyAction): void {
+    if (action === "dismiss") {
+      if (this.active) this.#dismissedFrom = this.active.from;
+      return;
+    }
     const list = this.candidates;
     if (list.length === 0) return;
     if (action === "next") this.index = (this.index + 1) % list.length;
     else if (action === "prev") this.index = (this.index - 1 + list.length) % list.length;
-    else if (action === "dismiss" && this.active) this.#dismissedFrom = this.active.from;
     else if (action === "pick") {
-      const picked = list[this.index] ?? list[0];
+      const clamped = Math.min(this.index, list.length - 1);
+      const picked = list[clamped] ?? list[0];
       if (picked) this.pick(picked);
     }
   }
@@ -165,7 +171,11 @@ export class EditorPopupController<T> {
 /** Attach a capture-phase keydown handler on `wrapEl` routing navigation keys to the first open popup. */
 export function attachPopupKeydown(
   wrapEl: HTMLElement | undefined,
-  popups: readonly { readonly isOpen: boolean; applyKey(action: MentionKeyAction): void }[],
+  popups: readonly {
+    readonly isOpen: boolean;
+    readonly candidates: readonly unknown[];
+    applyKey(action: MentionKeyAction): void;
+  }[],
 ): (() => void) | undefined {
   if (!wrapEl) return undefined;
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -173,6 +183,7 @@ export function attachPopupKeydown(
     if (!open) return;
     const action = mentionKeyAction(event);
     if (action === "pass") return;
+    if (open.candidates.length === 0 && action !== "dismiss") return;
     event.preventDefault();
     event.stopPropagation();
     open.applyKey(action);

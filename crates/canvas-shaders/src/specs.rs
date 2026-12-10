@@ -200,6 +200,25 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         }),
     },
     ShaderSpec {
+        name: "tile_composite",
+        wgsl_source: include_str!("../wgsl/tile_composite.wgsl"),
+        ts_const_name: "TILE_COMPOSITE_WGSL",
+        ts_bundle: TsBundle::Overlay,
+        metal: Some(MetalTarget {
+            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedTileCompositeShader.metal",
+            entry_points: &[
+                EntryPointBindings {
+                    entry_point: "tile_composite_vs",
+                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
+                },
+                EntryPointBindings {
+                    entry_point: "tile_composite_fs",
+                    bindings: &[tex(0, 2, 0), samp(0, 3, 0)],
+                },
+            ],
+        }),
+    },
+    ShaderSpec {
         name: "slug",
         wgsl_source: include_str!("../wgsl/slug.wgsl"),
         ts_const_name: "SLUG_WGSL",

@@ -374,10 +374,7 @@ fn card_inside_section_takes_anchor_snap_priority_over_section() {
         bounds: Rect::new(40.0, 40.0, 400.0, 300.0),
         rotation_rad: 0.0,
         z_order: "a00001".to_owned(),
-        kind: NodeKind::Section {
-            title: "Area".to_owned(),
-            fill: Oklch::new(0.8, 0.0, 0.0, 0.12),
-        },
+        kind: NodeKind::section("Area", Oklch::new(0.8, 0.0, 0.0, 0.12)),
         extra: BTreeMap::new(),
     };
     engine
@@ -474,6 +471,7 @@ fn explicit_fixed_center_anchor_stays_pinned_instead_of_auto_routing() {
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

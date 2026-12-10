@@ -9,6 +9,7 @@ mod action_toast_tests;
 mod actions;
 mod align;
 mod canvas_icons;
+mod card_links;
 mod clipboard;
 mod connector;
 mod double_click;
@@ -24,7 +25,8 @@ mod ephemeral_spring;
 mod ephemeral_tests;
 mod eraser;
 mod fonts;
-mod frame;
+pub mod frame;
+mod frame_types;
 mod geometry;
 mod hierarchy;
 mod hit_test;
@@ -32,13 +34,14 @@ mod ink;
 mod inspect;
 mod keymap;
 mod layout_cache;
+mod link_unfurl;
 mod pack_media;
 mod pack_viewport;
 #[cfg(feature = "raster")]
 mod png_encode;
 mod presence;
 #[cfg(feature = "raster")]
-mod raster;
+pub mod raster;
 mod resolve;
 mod scene;
 mod select;
@@ -49,12 +52,14 @@ mod spatial;
 mod state;
 mod widget;
 mod widget_header;
+pub mod z_order;
 
 use canvas_math::{Camera, Oklch, Rect, Vec2};
+#[cfg(test)]
+use canvas_schema::TextFont;
 use canvas_schema::{
-    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, ConnectorCap, InputEvent, Node,
-    NodeId, NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg,
-    TextAlign, TextFont, ToolPreferences,
+    AgentTurnId, BoardId, CardStyle, ClientId, ClientKind, Command, InputEvent, Node, NodeId,
+    NodeKind, Rejection, SemanticTree, StylusSample, SyncClientMsg, SyncServerMsg, ToolPreferences,
 };
 use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Splice};
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
@@ -84,6 +89,7 @@ pub use inspect::{
 };
 pub use keymap::{KeyOutcome, KeyPress, MOD_ALT, MOD_PRIMARY, MOD_SHIFT, MOD_STYLUS, SpringHold};
 pub use layout_cache::{CardLayoutCache, DEFAULT_LAYOUT_CACHE_CAPACITY, LayoutCacheKey};
+pub use link_unfurl::{LinkUnfurlMeta, LinkUnfurlStyleView};
 pub use pack_media::{
     IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED, MAX_PREFETCH_OFFSCREEN_MEDIA, MediaAssetStatus,
 };
@@ -159,7 +165,7 @@ pub struct CanvasEngine {
     next_gesture_id: u64,
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
-    is_dark: bool,
+    pub is_dark: bool,
     viewport: Vec2,
     dpr: f64,
     pub(crate) inline_edit: state::InlineEditState,
@@ -168,6 +174,7 @@ pub struct CanvasEngine {
     layout_runtime: Mutex<layout_cache::LayoutRuntime>,
     slug_cache: slug::SlugGlyphCache,
     media_statuses: HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub(crate) favicons: card_links::FaviconRegistry,
     pub(crate) paused_widgets: BTreeSet<NodeId>,
     host_caps: HostRenderCaps,
     needs_redraw: bool,
@@ -226,6 +233,7 @@ impl CanvasEngine {
             layout_runtime: Mutex::new(layout_cache::LayoutRuntime::default()),
             slug_cache: slug::SlugGlyphCache::new(),
             media_statuses: HashMap::new(),
+            favicons: card_links::FaviconRegistry::default(),
             paused_widgets: BTreeSet::new(),
             host_caps: HostRenderCaps(false),
             needs_redraw: false,
@@ -373,12 +381,12 @@ impl CanvasEngine {
     /// True if a font registration or invalidation requested an immediate redraw.
     #[must_use]
     pub const fn needs_redraw(&self) -> bool {
-        self.needs_redraw
+        self.needs_redraw || self.scratch.has_dirty_tiles()
     }
 
     /// Return and clear the `needs_redraw` flag.
     pub fn take_needs_redraw(&mut self) -> bool {
-        core::mem::take(&mut self.needs_redraw)
+        core::mem::take(&mut self.needs_redraw) || self.scratch.has_dirty_tiles()
     }
 
     /// Borrow registered font assets (used by `canvas-layout` shaping and GPU vector glyph packing).
@@ -708,67 +716,10 @@ impl CanvasEngine {
         self.input_modality = modality;
     }
 
-    pub fn set_selection_font(&mut self, font: TextFont) {
-        selection_style::set_selected_font(self, font);
-    }
-
-    pub fn set_selection_align(&mut self, align: TextAlign) {
-        selection_style::set_selected_align(self, align);
-    }
-
-    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
-        selection_style::set_selected_text_sizing(self, sizing);
-    }
-
-    pub fn set_selected_text_size(&mut self, size_px: f64) {
-        selection_style::set_selected_text_size(self, size_px);
-    }
-
-    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        selection_style::adjust_selected_font_size(self, delta_px);
-    }
-
-    pub fn set_selection_ink_color(&mut self, color: Oklch) {
-        selection_style::set_selected_ink_color(self, color);
-    }
-
-    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        selection_style::adjust_selected_ink_width(self, delta);
-    }
-
-    pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
-        hierarchy::set_section_title(self, node_id, title)
-    }
-
-    pub fn set_selection_section_fill(&mut self, color: Oklch) {
-        selection_style::set_selection_section_fill(self, color);
-    }
-
-    pub fn set_selection_connector_color(&mut self, color: Oklch) {
-        selection_style::set_selection_connector_color(self, color);
-    }
-
-    pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        selection_style::adjust_selection_connector_width(self, delta);
-    }
-
-    pub fn set_selection_connector_caps(&mut self, start_cap: ConnectorCap, end_cap: ConnectorCap) {
-        selection_style::set_selection_connector_caps(self, start_cap, end_cap);
-    }
-
-    pub fn cycle_selection_connector_caps(&mut self) {
-        selection_style::cycle_selection_connector_caps(self);
-    }
-
     /// Project all visible `FigJam` Sections with header pill screen geometry.
     #[must_use]
     pub fn visible_sections(&self, viewport: Vec2) -> Vec<VisibleSection> {
         editing::visible_sections(self, viewport)
-    }
-
-    /// Set or clear a Connector's mid-line label atomically.
-    pub fn set_connector_label(&mut self, node_id: &NodeId, label: &str) -> bool {
-        hierarchy::set_connector_label(self, node_id, label)
     }
 
     /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
@@ -807,7 +758,7 @@ impl CanvasEngine {
             | ToolMode::Lasso
             | ToolMode::Section
             | ToolMode::Connector => select::pointer_down(self, sample.screen, mods),
-            ToolMode::Ink | ToolMode::Eraser => {
+            ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser => {
                 self.handle_input(&InputEvent::PointerDown(sample));
                 if let ToolState::DrawingInk(wet) = &mut self.tool {
                     wet.is_stylus = (mods & MOD_STYLUS) != 0;
@@ -913,9 +864,9 @@ impl CanvasEngine {
         editing::apply_text_splice(self, node_id, splice, next_caret)
     }
 
-    /// Advance world-space critically-damped cursor springs and smooth wet-ink playout by `dt_secs`.
+    /// Advance world-space critically-damped cursor springs, wet-ink playout, and smooth-zoom settle by `dt_secs`.
     pub fn step_presence(&mut self, dt_secs: f64) -> PresenceStep {
-        self.peers.step(dt_secs)
+        pack_viewport::retained::step_presence(self, dt_secs)
     }
 
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.
@@ -1150,6 +1101,7 @@ impl CanvasEngine {
             fonts: &self.fonts,
             slug_cache: &mut self.slug_cache,
             media_statuses: &self.media_statuses,
+            favicons: &self.favicons,
             paused_widgets: &self.paused_widgets,
             selection: &self.selection,
             hovered_node: self.hovered_node.as_ref(),
@@ -1212,7 +1164,6 @@ impl CanvasEngine {
     pub(crate) fn alloc_foreground_z_order(&mut self) -> String {
         let seq = self.next_id_seq;
         self.next_id_seq = self.next_id_seq.saturating_add(1);
-        let cand = format!("a{seq:06}");
         let max_z = self
             .sync
             .view_doc
@@ -1220,10 +1171,7 @@ impl CanvasEngine {
             .values()
             .map(|n| n.z_order.as_str())
             .max();
-        match max_z {
-            Some(m) if m >= cand.as_str() => format!("{m}z{seq:06}"),
-            _ => cand,
-        }
+        z_order::z_after(max_z, seq)
     }
 
     fn cancel_active_tool(&mut self) {
@@ -1271,15 +1219,14 @@ impl CanvasEngine {
             return;
         }
         match self.tool_mode {
-            ToolMode::Ink => {
+            ToolMode::Ink | ToolMode::Highlighter => {
                 let world = self.camera.screen_to_world(sample.screen);
                 if !is_bounded_world(world) {
                     return;
                 }
                 let id = self.alloc_node_id("ink");
-                let (color, width) = (self.prefs.active_color(), self.prefs.active_pen_width());
-                let wet = begin_wet_stroke(id, self.camera, sample, color, width);
-                self.tool = ToolState::DrawingInk(wet);
+                let (c, w) = self.prefs.active_brush(self.tool_mode.is_highlighter());
+                self.tool = ToolState::DrawingInk(begin_wet_stroke(id, self.camera, sample, c, w));
             }
             ToolMode::Eraser => {
                 let world = self.camera.screen_to_world(sample.screen);

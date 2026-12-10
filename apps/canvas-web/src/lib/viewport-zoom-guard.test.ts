@@ -66,6 +66,14 @@ void describe("viewport-zoom-guard", () => {
       assert.equal(ev.defaultPrevented, true, `${type} must be prevented for Safari/iOS`);
     }
 
+    const twoFingerStart = makeEvent("touchstart", { touches: [{}, {}] });
+    doc.dispatchEvent(twoFingerStart);
+    assert.equal(twoFingerStart.defaultPrevented, true);
+
+    const oneFingerStart = makeEvent("touchstart", { touches: [{}] });
+    doc.dispatchEvent(oneFingerStart);
+    assert.equal(oneFingerStart.defaultPrevented, false);
+
     const twoFingerMove = makeEvent("touchmove", { touches: [{}, {}] });
     doc.dispatchEvent(twoFingerMove);
     assert.equal(twoFingerMove.defaultPrevented, true);
@@ -92,15 +100,51 @@ void describe("viewport-zoom-guard", () => {
     assert.equal(afterDispose.defaultPrevented, false);
   });
 
-  void it("wires iOS double-tap/input CSS rules and attaches guard after input.attach()", () => {
+  void it("registers every zoom guard listener in capture phase so child stopPropagation cannot leak zoom", () => {
+    const winCaptures: Record<string, boolean> = {};
+    const docCaptures: Record<string, boolean> = {};
+    const makeSpyTarget = (record: Record<string, boolean>): EventTarget =>
+      ({
+        addEventListener(type: string, _fn: EventListenerOrEventListenerObject, opts?: AddEventListenerOptions) {
+          record[type] = Boolean(opts?.capture);
+        },
+      }) as unknown as EventTarget;
+
+    const dispose = attachViewportZoomGuard({
+      win: makeSpyTarget(winCaptures),
+      doc: makeSpyTarget(docCaptures),
+    });
+    assert.deepEqual(winCaptures, { wheel: true, keydown: true });
+    assert.deepEqual(docCaptures, {
+      gesturestart: true,
+      gesturechange: true,
+      gestureend: true,
+      touchstart: true,
+      touchmove: true,
+    });
+    dispose();
+  });
+
+  void it("enforces document-root touch-action: none, unconditional layout mount, and widget iframe pinch guards", () => {
     const css = readFileSync(resolve(import.meta.dirname, "../app.css"), "utf8");
-    assert.match(css, /touch-action:\s*manipulation/);
+    assert.match(css, /touch-action:\s*none/);
+    assert.doesNotMatch(css, /touch-action:\s*manipulation/);
+    assert.match(css, /touch-action:\s*pan-x pan-y/);
     assert.match(css, /@media\s*\(pointer:\s*coarse\)/);
     assert.match(css, /font-size:\s*max\(16px,\s*1em\)/);
 
+    const layout = readFileSync(resolve(import.meta.dirname, "../routes/+layout.svelte"), "utf8");
+    assert.match(layout, /attachViewportZoomGuard\(\)/);
+
     const runtime = readFileSync(resolve(import.meta.dirname, "./canvas-runtime.ts"), "utf8");
-    const attachIdx = runtime.indexOf("input.attach()");
-    const guardIdx = runtime.indexOf("attachViewportZoomGuard(");
-    assert.ok(attachIdx > 0 && guardIdx > attachIdx, "viewport zoom guard must attach after input.attach()");
+    assert.doesNotMatch(runtime, /attachViewportZoomGuard/);
+
+    const widgetDoc = readFileSync(
+      resolve(import.meta.dirname, "../../../../crates/canvas-client/src/widget_doc.rs"),
+      "utf8",
+    );
+    assert.match(widgetDoc, /touch-action:pan-x pan-y/);
+    assert.match(widgetDoc, /gesturestart/);
+    assert.match(widgetDoc, /touchstart/);
   });
 });

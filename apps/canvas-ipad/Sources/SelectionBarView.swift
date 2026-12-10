@@ -3,8 +3,11 @@ import SwiftUI
 /// Unified floating selection bar driven by Rust's `SelectionOverlayView`.
 /// Shows typography controls for cards/loose text, color/width for ink, and universal Duplicate/Z-order/Delete for any selection.
 struct SelectionBarView: View {
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(ReviewStore.self) private var review: ReviewStore?
   @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  private var isDark: Bool { colorScheme == .dark }
 
   let hasSelection: Bool
   let selectedCount: Int
@@ -18,21 +21,34 @@ struct SelectionBarView: View {
   var hasUnlockedSelection: Bool = true
   var maxWidth: CGFloat? = nil
   let textStyle: CanvasTextStyle?
+  var cardStyle: CanvasCardSurfaceStyle? = nil
   let inkStyle: CanvasInkStyle?
   let sectionStyle: CanvasSectionStyle?
   let connectorStyle: CanvasConnectorStyle?
+  var mediaStyle: CanvasMediaStyle? = nil
+  var linkUnfurlStyle: CanvasLinkUnfurlStyle? = nil
   let colors: [OklchColor]
   let onSetFont: (String) -> Void
   let onSetAlign: (String) -> Void
+  var onSetVerticalAlign: (String) -> Void = { _ in }
   let onSetTextSizing: (String) -> Void
   let onSetTextSize: (Double) -> Void
   let onAdjustSize: (Double) -> Void
+  var onSetCardFill: (OklchColor) -> Void = { _ in }
+  var onSetCardShape: (String) -> Void = { _ in }
+  var onSetCardStroke: (OklchColor?, Float) -> Void = { _, _ in }
   let onSetInkColor: (OklchColor) -> Void
   let onAdjustInkWidth: (Float) -> Void
   let onSetSectionFill: (OklchColor) -> Void
+  var onSetSectionHidden: (Bool) -> Void = { _ in }
   let onSetConnectorColor: (OklchColor) -> Void
   let onAdjustConnectorWidth: (Float) -> Void
   let onSetConnectorCaps: (String, String) -> Void
+  var onSetConnectorRouting: (String) -> Void = { _ in }
+  var onSetMediaFrame: (String) -> Void = { _ in }
+  var onSetMediaCropping: (Bool) -> Void = { _ in }
+  var onResetMediaCrop: () -> Void = {}
+  var onSetLinkUnfurlSize: (String) -> Void = { _ in }
   let onEditConnectorLabel: () -> Void
   let onRunAction: (String) -> Void
 
@@ -41,7 +57,7 @@ struct SelectionBarView: View {
   }
 
   private var hasStyleSection: Bool {
-    textStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil
+    textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil || linkUnfurlStyle != nil
   }
 
   var body: some View {
@@ -55,25 +71,43 @@ struct SelectionBarView: View {
       if let style = textStyle {
         textSection(style: style)
       }
-      if let ink = inkStyle {
+      if let card = cardStyle {
         if textStyle != nil { Divider().frame(height: 18) }
+        SelectionCardControlsView(
+          cardStyle: card,
+          colors: colors,
+          onSetCardFill: onSetCardFill,
+          onSetCardShape: onSetCardShape,
+          onSetCardStroke: onSetCardStroke
+        )
+      }
+      if let ink = inkStyle {
+        if textStyle != nil || cardStyle != nil { Divider().frame(height: 18) }
         inkSection(ink: ink)
       }
       if let sec = sectionStyle {
-        if textStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
-        swatchRow(
-          current: sec.fill,
-          tolL: 0.04,
-          tolC: 0.04,
-          tolH: 8,
-          accessibilityLabel: "Change section tint",
-          idPrefix: "selection-section-color",
-          onSelect: onSetSectionFill
-        )
+        if textStyle != nil || cardStyle != nil || inkStyle != nil { Divider().frame(height: 18) }
+        swatchRow(current: sec.fill, tolL: 0.04, tolC: 0.04, tolH: 8, accessibilityLabel: "Change section tint", idPrefix: "selection-section-color", onSelect: onSetSectionFill)
+        let hidden = sec.is_hidden == true
+        barIconButton(icon: hidden ? .eye : .eyeOff, active: hidden, selectable: true, label: CanvasCopy.text(hidden ? "section.reveal" : "section.hide"), identifier: "selection-section-hidden", tooltipId: "selection.section.hidden") { onSetSectionHidden(!hidden) }
       }
       if let conn = connectorStyle {
         if textStyle != nil || inkStyle != nil || sectionStyle != nil { Divider().frame(height: 18) }
         connectorSection(connector: conn)
+      }
+      if let media = mediaStyle {
+        if textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil { Divider().frame(height: 18) }
+        SelectionMediaControlsView(
+          mediaStyle: media,
+          canCrop: selectedCount == 1 && activeMediaLock != true,
+          onSetMediaFrame: onSetMediaFrame,
+          onSetMediaCropping: onSetMediaCropping,
+          onResetMediaCrop: onResetMediaCrop
+        )
+      }
+      if let unfurl = linkUnfurlStyle {
+        if textStyle != nil || cardStyle != nil || inkStyle != nil || sectionStyle != nil || connectorStyle != nil || mediaStyle != nil { Divider().frame(height: 18) }
+        SelectionLinkUnfurlControlsView(linkUnfurlStyle: unfurl, onSetSize: onSetLinkUnfurlSize)
       }
       if !isEditing && hasSelection {
         if selectedCount >= 2 {
@@ -132,6 +166,12 @@ struct SelectionBarView: View {
       icon: .textAlignRight, active: style.align == "right", selectable: true,
       label: "Align right", identifier: "selection-align-right", tooltipId: "selection.align.right"
     ) { onSetAlign("right") }
+    if let cardStyle {
+      Divider().frame(height: 18)
+      barIconButton(icon: .alignTop, active: cardStyle.vertical_align == "top", selectable: true, label: "Align top", identifier: "selection-valign-top", tooltipId: "selection.valign.top") { onSetVerticalAlign("top") }
+      barIconButton(icon: .alignCenterV, active: cardStyle.vertical_align == "middle", selectable: true, label: "Align middle", identifier: "selection-valign-middle", tooltipId: "selection.valign.middle") { onSetVerticalAlign("middle") }
+      barIconButton(icon: .alignBottom, active: cardStyle.vertical_align == "bottom", selectable: true, label: "Align bottom", identifier: "selection-valign-bottom", tooltipId: "selection.valign.bottom") { onSetVerticalAlign("bottom") }
+    }
 
     Divider().frame(height: 18)
 
@@ -156,6 +196,7 @@ struct SelectionBarView: View {
   private func inkSection(ink: CanvasInkStyle) -> some View {
     swatchRow(
       current: ink.color,
+      adaptForTheme: true,
       accessibilityLabel: "Recolor ink",
       idPrefix: "selection-ink-color",
       onSelect: onSetInkColor
@@ -176,6 +217,7 @@ struct SelectionBarView: View {
       tolL: 0.04,
       tolC: 0.04,
       tolH: 8,
+      adaptForTheme: true,
       accessibilityLabel: "Recolor connector",
       idPrefix: "selection-connector-color",
       onSelect: onSetConnectorColor
@@ -201,6 +243,19 @@ struct SelectionBarView: View {
       icon: .moveH, active: activeCaps == "both", selectable: true,
       label: "Both arrows", identifier: "selection-connector-caps-both", tooltipId: "selection.selection-connector-caps-both"
     ) { onSetConnectorCaps("arrow", "arrow") }
+
+    Divider().frame(height: 18)
+
+    barIconButton(
+      icon: .connector, active: connector.routing == "elbow", selectable: true,
+      label: CanvasCopy.text("connector.routing_elbow"),
+      identifier: "selection-connector-routing-elbow", tooltipId: "selection.connector.routing_elbow"
+    ) { onSetConnectorRouting("elbow") }
+    barIconButton(
+      icon: .lineStraight, active: connector.routing == "straight", selectable: true,
+      label: CanvasCopy.text("connector.routing_straight"),
+      identifier: "selection-connector-routing-straight", tooltipId: "selection.connector.routing_straight"
+    ) { onSetConnectorRouting("straight") }
     barIconButton(
       icon: .tag, label: "Edit Connector Label", tooltipLabel: "Edit connector label",
       identifier: "selection-edit-connector-label", tooltipId: "selection.connector.edit_label",
@@ -264,6 +319,7 @@ struct SelectionBarView: View {
     tolL: Float = 0.03,
     tolC: Float = 0.03,
     tolH: Float = 5,
+    adaptForTheme: Bool = false,
     accessibilityLabel: String,
     idPrefix: String,
     onSelect: @escaping (OklchColor) -> Void
@@ -272,11 +328,12 @@ struct SelectionBarView: View {
       ForEach(Array(colors.enumerated()), id: \.offset) { idx, swatch in
         let isMatch = sameColor(swatch, current, tolL: tolL, tolC: tolC, tolH: tolH)
         let id = "\(idPrefix)-\(idx)"
+        let displayColor = adaptForTheme ? swatch.adapted(isDark: isDark) : swatch
         Button {
           tooltipCoordinator?.dismiss()
           onSelect(swatch)
         } label: {
-          CeramicColorSwatch(color: swatch, selected: isMatch, size: 19)
+          CeramicColorSwatch(color: displayColor, selected: isMatch, size: 19)
             .frame(width: 32, height: 32)
             .contentShape(RoundedRectangle(cornerRadius: DesignTokens.radiusPodControl, style: .continuous))
         }

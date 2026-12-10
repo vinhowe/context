@@ -3,7 +3,16 @@
 // shell in z-order with 0ms flips and zero screenshot capture.
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
 // sessions and the live issues stream stay warm; bounds persist in `context-window.json`.
-import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle, type WebContents } from "electron";
+import {
+  app,
+  BaseWindow,
+  ipcMain,
+  nativeTheme,
+  shell as electronShell,
+  WebContentsView,
+  type Rectangle,
+  type WebContents,
+} from "electron";
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
@@ -60,6 +69,7 @@ export class ContextWindow {
       dir: string;
       onVisibilityChange: () => void;
       onWindowCreated?: (win: BaseWindow) => void;
+      onBeforeInput?: (event: Electron.Event, input: Electron.Input) => boolean;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
@@ -243,6 +253,10 @@ export class ContextWindow {
     });
     recordBreadcrumb("context-window", "created");
     wc.on("will-navigate", (e) => e.preventDefault());
+    wc.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//.test(url)) void electronShell.openExternal(url);
+      return { action: "deny" };
+    });
     guardWidgetSubframeNavigations(wc, this.o.page);
     wc.on("did-start-navigation", (_e, _url, isInPlace) => {
       if (!isInPlace && this.win === win) this.rendererReady = false;
@@ -251,6 +265,7 @@ export class ContextWindow {
       if (!win.isDestroyed() && this.win === win) this.onReadyToShow(win);
     });
     wc.on("before-input-event", (e, input) => {
+      if (this.o.onBeforeInput?.(e, input)) return;
       if (input.type === "keyDown" && input.meta && input.shift && !input.alt && input.key.toLowerCase() === "p") {
         e.preventDefault();
         this.togglePin();

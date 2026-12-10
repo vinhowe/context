@@ -7,6 +7,7 @@ import {
   isCompactIssuesPane,
   isNarrowContainer,
   isPlainEscape,
+  isSettingsShortcut,
   isSidebarToggleShortcut,
   loadSidebarCollapsed,
   saveSidebarCollapsed,
@@ -103,6 +104,7 @@ export function observeLayoutSizes(rootEl: HTMLElement, mainEl: HTMLElement): ()
 
 export interface LayoutKeyOptions {
   readonly onToggleSidebar: () => void;
+  readonly onOpenSettings?: () => void;
   readonly onEscapeDrawer?: () => boolean;
 }
 
@@ -120,7 +122,7 @@ export function startEscapeListener(canHandle: () => boolean, onEscape: () => vo
   return () => window.removeEventListener("keydown", onKeyDown, true);
 }
 
-/** Capture-phase Cmd+S / Ctrl+S listener (works even in editors) plus Esc to close the overlay drawer. */
+/** Capture-phase Cmd+S / Ctrl+S and Cmd+, / Ctrl+, listeners plus Esc to close the overlay drawer. */
 export function startLayoutKeys(opts: LayoutKeyOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat || document.querySelector("[data-dev-shield]") !== null) return;
@@ -128,6 +130,10 @@ export function startLayoutKeys(opts: LayoutKeyOptions): () => void {
       event.preventDefault();
       event.stopPropagation();
       opts.onToggleSidebar();
+    } else if (opts.onOpenSettings && isSettingsShortcut(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      opts.onOpenSettings();
     }
   };
   window.addEventListener("keydown", onKeyDown, true);

@@ -99,6 +99,7 @@ fn omits_raw_ink_only_groups_and_keeps_semantic_hash_stable_across_raw_ink() {
             NodeKind::Section {
                 title: "Architecture".to_owned(),
                 fill: Oklch::new(0.2, 0.0, 0.0, 0.1),
+                is_hidden: false,
             },
         ),
     );

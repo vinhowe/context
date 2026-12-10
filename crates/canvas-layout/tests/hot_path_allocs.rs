@@ -37,6 +37,7 @@ fn variable_font_shaped_glyphs_use_inline_normalized_coords_without_heap_alloc()
             font,
             base_font_size: 16.0,
             text_color: None,
+            ..CardStyle::default()
         };
         let laid = layout_card_styled_with_context(md, 360.0, &style, Some(&mut shaper), &math);
         assert!(

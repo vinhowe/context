@@ -59,7 +59,9 @@ export type BrowserOverlaySpec =
     }
   | { readonly kind: "downloads"; readonly anchor: OverlayRect }
   | { readonly kind: "site-info"; readonly anchor: OverlayRect; readonly info: BrowserSiteInfo }
-  | { readonly kind: "permission"; readonly anchor: OverlayRect; readonly prompt: BrowserPermissionPrompt };
+  | { readonly kind: "permission"; readonly anchor: OverlayRect; readonly prompt: BrowserPermissionPrompt }
+  | { readonly kind: "chrome-import" }
+  | { readonly kind: "history" };
 
 export type ActiveBrowserOverlayKind = Exclude<BrowserOverlaySpec["kind"], "none">;
 
@@ -74,6 +76,8 @@ export const OVERLAY_META: Readonly<Record<ActiveBrowserOverlayKind, OverlayMeta
   downloads: { width: 360 },
   "site-info": { width: 320 },
   permission: { width: 340 },
+  "chrome-import": { width: 720 },
+  history: { width: 680 },
 };
 
 export type BrowserOverlayAction =

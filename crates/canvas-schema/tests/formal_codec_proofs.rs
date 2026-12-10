@@ -1,19 +1,20 @@
 //! Always-on bounded exhaustive & adversarial formal proofs for `canvas-schema`
 //! (paired with `#[cfg(kani)]` symbolic CBMC harnesses in `crates/canvas-schema/src/kani_proofs.rs`).
 
+mod common;
+
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    AtomicPatch, BlobHash, BoardId, CardChrome, CardStyle, ClientId, ClientKind, Command,
-    ConnectorCap, ConnectorEndpoint, DraftRectKind, EphemeralDraft, EphemeralScene, EraserMode,
-    InkLiveTransform, InkPointDelta, InkStroke, InputEvent, LiveNodePose,
-    MAX_PRESENCE_SELECTED_IDS, MediaSource, Node, NodeId, NodeKind, NodeOp, NodeTransform, OpId,
+    AtomicPatch, BlobHash, BoardId, ClientId, ClientKind, Command, ConnectorEndpoint,
+    DraftRectKind, EphemeralDraft, EphemeralScene, EraserMode, InkLiveTransform, InputEvent,
+    LiveNodePose, MAX_PRESENCE_SELECTED_IDS, Node, NodeId, NodeOp, NodeTransform, OpId,
     PeerPresence, Rejection, SemanticNode, SemanticTree, StylusSample, SyncClientMsg,
-    SyncServerMsg, TextAlign, TextFont, TextSizing, ToolPreferences, detect_media_mime,
-    deterministic_peer_hue, is_safe_widget_snapshot_url, is_valid_media_mime,
+    SyncServerMsg, ToolPreferences, detect_media_mime, deterministic_peer_hue,
+    is_safe_widget_snapshot_url, is_valid_media_mime,
 };
+use common::{sample_nodes, valid_hash};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use std::collections::BTreeMap;
 
 fn assert_json_roundtrip<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: &T) {
     let encoded = serde_json::to_string(value);
@@ -27,130 +28,6 @@ fn assert_json_roundtrip<T: Serialize + DeserializeOwned + PartialEq + std::fmt:
         serde_json::to_string(&parsed).ok().as_deref(),
         Some(json.as_str())
     );
-}
-
-fn valid_hash() -> BlobHash {
-    BlobHash("0123456789abcdef".repeat(4))
-}
-
-fn mk_node(id: &str, parent: Option<&str>, kind: NodeKind) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: parent.map(|p| NodeId(p.to_owned())),
-        bounds: Rect::new(10.0, 20.0, 220.0, 120.0),
-        rotation_rad: 0.0,
-        z_order: format!("z-{id}"),
-        kind,
-        extra: BTreeMap::new(),
-    }
-}
-
-fn sample_ink_node(fill: Oklch) -> Node {
-    let pt = InkPointDelta {
-        dx: 2.5,
-        dy: -1.25,
-        dt_ms: 16,
-        pressure: 0.75,
-        tilt_x: 0.1,
-        tilt_y: -0.2,
-    };
-    mk_node(
-        "ink-1",
-        None,
-        NodeKind::Ink(InkStroke {
-            origin: Vec2::new(10.0, -20.0),
-            created_at_ms: 1_700_000_000_000,
-            color: fill,
-            base_width: 3.5,
-            points: vec![pt],
-            ocr_text: Some("hello".into()),
-            ocr_confidence: Some(0.95),
-            ocr_lang: Some("en".into()),
-            ocr_updated_at_ms: Some(1_700_000_001_000),
-        }),
-    )
-}
-
-fn sample_nodes() -> Vec<Node> {
-    let fill = Oklch::new(0.62, 0.19, 255.0, 1.0);
-    let style = CardStyle {
-        chrome: CardChrome::Loose,
-        sizing: TextSizing::AutoWidth,
-        align: TextAlign::Center,
-        font: TextFont::Sketch,
-        base_font_size: 18.0,
-        text_color: Some(fill),
-    };
-    let cid = |s: &str| NodeId(s.into());
-    vec![
-        sample_ink_node(fill),
-        mk_node(
-            "card-1",
-            Some("sec-1"),
-            NodeKind::Card {
-                text_key: "card-1".into(),
-                fill,
-                style,
-            },
-        ),
-        mk_node("grp-1", None, NodeKind::Group),
-        mk_node(
-            "sec-1",
-            None,
-            NodeKind::Section {
-                title: "Ideas".into(),
-                fill,
-            },
-        ),
-        mk_node(
-            "conn-1",
-            None,
-            NodeKind::Connector {
-                start: ConnectorEndpoint::bound_auto(cid("card-1")),
-                end: ConnectorEndpoint::bound_fixed(cid("sec-1"), Vec2::new(1.0, 0.5)),
-                color: fill,
-                width: 2.5,
-                start_cap: ConnectorCap::None,
-                end_cap: ConnectorCap::Arrow,
-                label: Some("links".into()),
-            },
-        ),
-        mk_node(
-            "img-1",
-            None,
-            NodeKind::Media {
-                source: MediaSource::Image {
-                    blob: valid_hash(),
-                    mime: "image/png".into(),
-                },
-                is_locked: false,
-            },
-        ),
-        mk_node(
-            "pdf-1",
-            None,
-            NodeKind::Media {
-                source: MediaSource::PdfPage {
-                    blob: valid_hash(),
-                    page_index: 3,
-                },
-                is_locked: true,
-            },
-        ),
-        mk_node(
-            "wid-1",
-            None,
-            NodeKind::Widget {
-                bundle_id: "chart.v1".into(),
-                state_json: r#"{"v":1}"#.into(),
-                title: Some("Chart".into()),
-                html: Some("<div>ok</div>".into()),
-                snapshot_data_url: Some("data:image/png;base64,iVBORw0KGgo=".into()),
-                summary: Some("chart summary".into()),
-                error_message: None,
-            },
-        ),
-    ]
 }
 
 #[test]
@@ -263,6 +140,8 @@ fn exhaustive_sync_wire_and_semantic_tree_json_roundtrip() {
             ConnectorEndpoint::Free { pos: Vec2::ZERO },
             ConnectorEndpoint::bound_auto(first.id.clone()),
         )),
+        text_sizing: Some(canvas_schema::TextSizing::AutoHeight),
+        media_crop: Some(Rect::new(0.1, 0.1, 0.8, 0.8)),
     };
     let eph = EphemeralScene {
         gesture_id: 42,

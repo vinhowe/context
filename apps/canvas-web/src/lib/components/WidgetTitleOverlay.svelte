@@ -73,7 +73,7 @@
 </script>
 
 {#if editingWidget && titleMeta}
-  <div class="pointer-events-none absolute inset-0 overflow-hidden" style:z-index={CANVAS_Z.sections}>
+  <div class="pointer-events-none absolute inset-0 overflow-clip" style:z-index={CANVAS_Z.sections}>
     {#key editingWidget.node_id}
       {@const maxWidthPx = Math.max(110, Math.min(editingWidget.screen_width, 280))}
       <div

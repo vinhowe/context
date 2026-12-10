@@ -24,6 +24,7 @@ fn make_card(id: &str, x: f64, y: f64, sizing: TextSizing) -> Node {
                 font: TextFont::Sans,
                 base_font_size: 16.0,
                 text_color: None,
+                ..CardStyle::default()
             },
         },
         extra: BTreeMap::new(),
@@ -127,6 +128,7 @@ fn capless_and_arrowed_connectors_emit_exact_capsule_counts() {
             width: 3.0,
             start_cap,
             end_cap,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
         extra: BTreeMap::new(),

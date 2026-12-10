@@ -1,19 +1,31 @@
 <script lang="ts">
   import { copyText, getCopyStore } from "@context/dev-review";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
-  import type { OklchColor } from "#lib/color";
+  import { adaptOklchForTheme, type OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
   import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
+  import SelectionCardControls from "#lib/components/SelectionCardControls.svelte";
+  import SelectionLinkUnfurlControls from "#lib/components/SelectionLinkUnfurlControls.svelte";
+  import SelectionMediaControls from "#lib/components/SelectionMediaControls.svelte";
   import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
   import { Button, FloatingBar, Icon, type IconName, Separator } from "@context/ui";
   import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
-  import type { ConnectorStyleView, InkStyleView, SectionStyleView, TextStyleView } from "#lib/wasm/bridge";
+  import type {
+    CardStyleView,
+    ConnectorStyleView,
+    InkStyleView,
+    LinkUnfurlStyleView,
+    MediaStyleView,
+    SectionStyleView,
+    TextStyleView,
+  } from "#lib/wasm/bridge";
   import type { ContextAction } from "#lib/wasm/types";
 
   interface Props {
     isApple?: boolean;
+    isDark?: boolean;
     hasSelection: boolean;
     selectedCount: number;
     isEditing: boolean;
@@ -23,9 +35,12 @@
     activeAspectLock?: boolean | null;
     contextActions: ContextAction[];
     textStyle: TextStyleView | null;
+    cardStyle?: CardStyleView | null;
     inkStyle: InkStyleView | null;
     sectionStyle: SectionStyleView | null;
     connectorStyle: ConnectorStyleView | null;
+    mediaStyle?: MediaStyleView | null;
+    linkUnfurlStyle?: LinkUnfurlStyleView | null;
     colorPresets: OklchColor[];
     styleActions: SelectionStyleActions;
     onEditConnectorLabel: () => void;
@@ -102,22 +117,36 @@
     {#if p.textStyle}
       <SelectionTextControls
         textStyle={p.textStyle}
+        verticalAlign={p.cardStyle?.vertical_align}
+        showVerticalAlign={Boolean(p.cardStyle)}
         onSetFont={p.styleActions.setFont}
         onSetAlign={p.styleActions.setAlign}
+        onSetVerticalAlign={p.styleActions.setVerticalAlign}
         onSetTextSizing={p.styleActions.setTextSizing}
         onSetTextSize={p.styleActions.setTextSize}
         onAdjustSize={p.styleActions.adjustSize}
       />
     {/if}
 
+    {#if p.cardStyle}
+      <SelectionCardControls
+        cardStyle={p.cardStyle}
+        colorPresets={p.colorPresets}
+        hasPreceding={p.textStyle !== null}
+        onSetCardFill={p.styleActions.setCardFill}
+        onSetCardShape={p.styleActions.setCardShape}
+        onSetCardStroke={p.styleActions.setCardStroke}
+      />
+    {/if}
+
     {#if p.inkStyle}
-      {#if p.textStyle}
+      {#if (p.textStyle ?? p.cardStyle) !== null}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5" data-ink-inspector>
         {#each p.colorPresets as swatch, idx (idx)}
           <ColorSwatch
-            color={swatch}
+            color={adaptOklchForTheme(swatch, p.isDark ?? false)}
             active={sameOklchSwatch(swatch, p.inkStyle.color)}
             label="Recolor selected ink"
             size="sm"
@@ -145,16 +174,47 @@
     {/if}
 
     <SelectionStyleSwatches
+      isDark={p.isDark ?? false}
       sectionStyle={p.sectionStyle}
       connectorStyle={p.connectorStyle}
       colorPresets={p.colorPresets}
-      hasPreceding={p.textStyle !== null || p.inkStyle !== null}
+      hasPreceding={p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null}
       onSetSectionFill={p.styleActions.setSectionFill}
+      onSetSectionHidden={p.styleActions.setSectionHidden}
       onSetConnectorColor={p.styleActions.setConnectorColor}
       onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
       onSetConnectorCaps={p.styleActions.setConnectorCaps}
+      onSetConnectorRouting={p.styleActions.setConnectorRouting}
       onEditConnectorLabel={p.onEditConnectorLabel}
     />
+
+    {#if p.mediaStyle}
+      <SelectionMediaControls
+        mediaStyle={p.mediaStyle}
+        canCrop={p.selectedCount === 1 && p.activeMediaLock !== true}
+        hasPreceding={p.textStyle !== null ||
+          Boolean(p.cardStyle) ||
+          p.inkStyle !== null ||
+          p.sectionStyle !== null ||
+          p.connectorStyle !== null}
+        onSetMediaFrame={p.styleActions.setMediaFrame}
+        onSetMediaCropping={p.styleActions.setMediaCropping}
+        onResetMediaCrop={p.styleActions.resetMediaCrop}
+      />
+    {/if}
+
+    {#if p.linkUnfurlStyle}
+      <SelectionLinkUnfurlControls
+        linkUnfurlStyle={p.linkUnfurlStyle}
+        hasPreceding={p.textStyle !== null ||
+          Boolean(p.cardStyle) ||
+          p.inkStyle !== null ||
+          p.sectionStyle !== null ||
+          p.connectorStyle !== null ||
+          Boolean(p.mediaStyle)}
+        onSetLinkUnfurlSize={p.styleActions.setLinkUnfurlSize}
+      />
+    {/if}
 
     {#if !p.isEditing && p.hasSelection}
       {#if p.selectedCount >= 2}
@@ -164,7 +224,7 @@
           onRunAction={p.onRunAction}
         />
       {/if}
-      {#if p.textStyle !== null || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || p.selectedCount >= 2}
+      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || Boolean(p.mediaStyle) || Boolean(p.linkUnfurlStyle) || p.selectedCount >= 2}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">

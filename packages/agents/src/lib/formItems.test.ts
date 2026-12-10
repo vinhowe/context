@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
-import { buildNewThreadRows, CONNECT, machineNote } from "./formItems";
+import { buildNewThreadRows, CONNECT, machineNote, SETUP } from "./formItems";
 import type { Machine } from "./machines";
 
 const machine = (overrides: Partial<Machine> & Pick<Machine, "id" | "label" | "kind">): Machine => ({
@@ -48,7 +48,9 @@ describe("machineNote", () => {
       instanceId: "",
       models: [],
       model: "",
+      optionDescriptors: [],
       runtimeMode: "full-access",
+      interactionMode: "default",
       setters: {
         machine: noop,
         project: noop,
@@ -56,7 +58,9 @@ describe("machineNote", () => {
         branch: noop,
         provider: noop,
         model: noop,
+        traits: noop,
         access: noop,
+        mode: noop,
       },
     });
     const machineRow = rows.find((row) => row.id === "machine");
@@ -69,5 +73,10 @@ describe("machineNote", () => {
         detail: { copy: "agents.form.ssh_config" },
       },
     ]);
+    expect(rows.find((row) => row.id === "provider")?.items).toEqual([
+      { value: SETUP, label: { copy: "agents.form.setup_providers" }, detail: "S" },
+    ]);
+    expect(rows.find((row) => row.id === "mode")?.items.map((item) => item.value)).toEqual(["default", "plan"]);
+    expect(rows.find((row) => row.id === "traits")).toBeUndefined();
   });
 });

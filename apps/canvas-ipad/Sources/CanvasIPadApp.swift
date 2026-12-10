@@ -115,6 +115,7 @@ struct CanvasIPadApp: App {
                 CanvasViewportOverlay(interactive: true) {
                   NativeCardTextView(
                     session: editSession,
+                    viewportSize: geo.size,
                     onSplice: { nid, start, del, ins, caret in
                       bridge.applyTextSplice(
                         nodeId: nid,
@@ -124,12 +125,16 @@ struct CanvasIPadApp: App {
                         nextCaret: caret
                       )
                     },
+                    onPan: { dx, dy in
+                      bridge.pan(dx: dx, dy: dy)
+                      bridge.refreshEditSession()
+                    },
                     onClose: { bridge.endEditing() }
                   )
                   .frame(width: editW, height: editH)
                   .background(
                     RoundedRectangle(cornerRadius: cornerR, style: .continuous)
-                      .fill(isLoose ? Color.clear : CanvasSurfaceColors.cardSurface)
+                      .fill(isLoose ? Color.clear : (editSession.fill?.swiftUIColor ?? CanvasSurfaceColors.cardSurface))
                       .overlay(
                         RoundedRectangle(cornerRadius: cornerR, style: .continuous)
                           .strokeBorder(

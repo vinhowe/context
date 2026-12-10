@@ -4,6 +4,7 @@ import {
   isCompactIssuesPane,
   isNarrowContainer,
   isPlainEscape,
+  isSettingsShortcut,
   isSidebarToggleShortcut,
   ISSUES_SPLIT_BREAKPOINT,
   loadSidebarCollapsed,
@@ -90,6 +91,15 @@ describe("isSidebarToggleShortcut and isPlainEscape", () => {
     expect(isSidebarToggleShortcut(key({ metaKey: true, ctrlKey: true }))).toBe(false);
     expect(isSidebarToggleShortcut(key({ metaKey: true, isComposing: true }))).toBe(false);
     expect(isSidebarToggleShortcut(key({ key: "k", metaKey: true }))).toBe(false);
+  });
+
+  it("matches Cmd+, and Ctrl+, for Settings and ignores extra modifiers", () => {
+    expect(isSettingsShortcut(key({ key: ",", metaKey: true }))).toBe(true);
+    expect(isSettingsShortcut(key({ key: ",", ctrlKey: true }))).toBe(true);
+    expect(isSettingsShortcut(key({ key: "," }))).toBe(false);
+    expect(isSettingsShortcut(key({ key: ",", metaKey: true, shiftKey: true }))).toBe(false);
+    expect(isSettingsShortcut(key({ key: ",", metaKey: true, ctrlKey: true }))).toBe(false);
+    expect(isSettingsShortcut(key({ key: ",", metaKey: true, isComposing: true }))).toBe(false);
   });
 
   it("matches only unmodified Escape", () => {

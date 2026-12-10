@@ -4,15 +4,18 @@
 //! 120Hz frame/input/GPU-pointer/binary-bytes methods stay direct zero-copy bindings.
 
 use crate::media_create::create_media_from_json;
-use crate::rpc_schema::{ClientCall as C, EnumOrFallback, OcrItemPayload};
+use crate::rpc_helpers::{
+    apply_ink_ocr_batch, create_card_centered, create_link_unfurl_rpc, update_link_unfurl_rpc,
+};
+use crate::rpc_schema::{ClientCall as C, EnumOrFallback};
 use crate::widget_spec::parse_widget_create_spec;
 use crate::{CanvasClientCore, finite_ms};
 use canvas_engine::{
-    ActionId, CanvasEngine, InputModality, InvocationSource, KeyPress, MediaAssetStatus,
-    SelectionHandleHit, ToolMode,
+    ActionId, InputModality, InvocationSource, KeyPress, MediaAssetStatus, SelectionHandleHit,
+    ToolMode,
 };
 use canvas_layout::{MathLayouter, RatexMathLayouter};
-use canvas_math::{Rect, Vec2};
+use canvas_math::Vec2;
 use canvas_schema::{ClientId, Command, EraserMode, NodeId, SyncServerMsg, ToolPreferences};
 use canvas_sync::Utf16Splice;
 
@@ -37,42 +40,6 @@ macro_rules! void {
 
 fn non_empty_node_id(raw: Option<String>) -> Option<NodeId> {
     raw.filter(|s| !s.is_empty()).map(NodeId)
-}
-
-fn create_card_centered(engine: &mut CanvasEngine, vp: Vec2, label: &str) -> Option<String> {
-    let stagger = f64::from(u32::try_from(engine.doc().nodes.len() % 5).unwrap_or(0)) * 24.0;
-    let center = engine
-        .camera
-        .screen_to_world(Vec2::new(vp.x * 0.5, vp.y * 0.5));
-    let bounds = Rect::new(
-        center.x - 150.0 + stagger,
-        center.y - 75.0 + stagger,
-        300.0,
-        150.0,
-    );
-    engine.create_card(bounds, label).ok().map(|id| {
-        engine.selection.clear();
-        engine.selection.insert(id.clone());
-        let _ = engine.begin_editing_node(&id);
-        id.0
-    })
-}
-
-fn apply_ink_ocr_batch(engine: &mut CanvasEngine, payload_json: &str) -> usize {
-    let batch: Vec<_> = serde_json::from_str::<Vec<serde_json::Value>>(payload_json)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|v| {
-            serde_json::from_value::<OcrItemPayload>(v)
-                .ok()?
-                .into_entry()
-        })
-        .collect();
-    if batch.is_empty() {
-        0
-    } else {
-        engine.apply_ink_ocr_batch(batch)
-    }
 }
 
 impl CanvasClientCore {
@@ -106,6 +73,13 @@ impl CanvasClientCore {
                         .set_pen_preset_width(index, width.unwrap_or(f32::NAN))
                 )
             }
+            C::SelectHighlighterPreset { index } => void!(e.prefs.select_highlighter_preset(index)),
+            C::SetHighlighterPresetWidth { index, width } => {
+                void!(
+                    e.prefs
+                        .set_highlighter_preset_width(index, width.unwrap_or(f32::NAN))
+                )
+            }
             C::SelectEraserPreset { index } => void!(e.prefs.select_eraser_preset(index)),
             C::SetEraserPresetRadius { index, radius } => void!(
                 e.prefs
@@ -119,9 +93,9 @@ impl CanvasClientCore {
             }
             C::SelectColor { index } => void!(e.prefs.select_color(index)),
             C::AddColorOklch(oklch) => {
-                let idx = oklch
-                    .sanitize(1.0)
-                    .map_or(e.prefs.active_color_index, |c| e.prefs.add_color(c));
+                let idx = oklch.sanitize(1.0).map_or(e.prefs.active_color_index, |c| {
+                    e.prefs.add_color(c.adapt_for_theme(e.is_dark))
+                });
                 to_json(&idx)
             }
             C::ApplyToolPrefs { prefs_json } => {
@@ -266,6 +240,9 @@ impl CanvasClientCore {
         match req {
             C::SetSelectionFont { font } => void!(e.set_selection_font(font.into_or_default())),
             C::SetSelectionAlign { align } => void!(e.set_selection_align(align.into_or_default())),
+            C::SetSelectionVerticalAlign { vertical_align } => {
+                void!(e.set_selection_vertical_align(vertical_align.into_or_default()))
+            }
             C::SetSelectedTextSizing { sizing } => {
                 void!(if let EnumOrFallback::Known(s) = sizing {
                     e.set_selected_text_sizing(s);
@@ -293,6 +270,39 @@ impl CanvasClientCore {
             C::SetSelectionSectionFill(oklch) => void!(if let Some(c) = oklch.sanitize(0.16) {
                 e.set_selection_section_fill(c);
             }),
+            C::SetSelectionSectionHidden { is_hidden } => {
+                void!(e.set_selection_section_hidden(is_hidden))
+            }
+            C::SetSectionHidden { node_id, is_hidden } => {
+                to_json(&e.set_section_hidden(&NodeId(node_id), is_hidden))
+            }
+            C::SetSelectionCardFill { l, c, h, a } => {
+                void!(if let Some(col) = crate::sanitize_oklch(
+                    l.unwrap_or(0.0),
+                    c.unwrap_or(0.0),
+                    h.unwrap_or(0.0),
+                    a.unwrap_or(1.0),
+                ) {
+                    e.set_selection_card_fill(col);
+                })
+            }
+            C::SetSelectionCardShape { shape } => {
+                void!(e.set_selection_card_shape(shape.into_or_default()))
+            }
+            C::SetSelectionCardStroke { l, c, h, a, width } => void!({
+                let alpha = a.unwrap_or(1.0);
+                let w = width.unwrap_or(0.0);
+                if alpha <= 0.01 || w <= 0.0 {
+                    e.set_selection_card_stroke(canvas_math::Oklch::new(0.0, 0.0, 0.0, 0.0), 0.0);
+                } else if let Some(col) = crate::sanitize_oklch(
+                    l.unwrap_or(f32::NAN),
+                    c.unwrap_or(f32::NAN),
+                    h.unwrap_or(f32::NAN),
+                    alpha,
+                ) {
+                    e.set_selection_card_stroke(col, w);
+                }
+            }),
             C::SetSelectionConnectorColor(oklch) => void!(if let Some(c) = oklch.sanitize(1.0) {
                 e.set_selection_connector_color(c);
             }),
@@ -305,12 +315,8 @@ impl CanvasClientCore {
                     end_cap.into_or_default()
                 ))
             }
-            C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
-            C::SetConnectorLabel { node_id, label } => {
-                to_json(&e.set_connector_label(&NodeId(node_id), &label))
-            }
-            C::SetEditingConnector { node_id } => {
-                void!(e.set_editing_connector(non_empty_node_id(node_id)))
+            C::SetSelectionConnectorRouting { routing } => {
+                void!(e.set_selection_connector_routing(routing.into_or_default()))
             }
             other => self.dispatch_widgets_and_media(other),
         }
@@ -319,6 +325,33 @@ impl CanvasClientCore {
     fn dispatch_widgets_and_media(&mut self, req: C) -> String {
         let e = &mut self.engine;
         match req {
+            C::SetSelectionMediaFrame { frame } => {
+                void!(e.set_selection_media_frame(frame.into_or_default()))
+            }
+            C::SetSelectionLinkUnfurlSize { size } => {
+                void!(e.set_selection_link_unfurl_size(size.into_or_default()))
+            }
+            C::SetSelectionMediaCrop {
+                x,
+                y,
+                width,
+                height,
+            } => void!(
+                e.set_selection_media_crop(
+                    x.zip(y)
+                        .zip(width.zip(height))
+                        .map(|((x, y), (w, h))| canvas_math::Rect::new(x, y, w, h))
+                )
+            ),
+            C::ResetSelectionMediaCrop => void!(e.reset_selection_media_crop()),
+            C::SetMediaCropping { active } => void!(e.set_media_cropping(active)),
+            C::VisibleConnectors(vp) => to_json_or(&e.visible_connectors(vp.vec2()), "[]"),
+            C::SetConnectorLabel { node_id, label } => {
+                to_json(&e.set_connector_label(&NodeId(node_id), &label))
+            }
+            C::SetEditingConnector { node_id } => {
+                void!(e.set_editing_connector(non_empty_node_id(node_id)))
+            }
             C::SetHtmlInCanvasEnabled { enabled } => void!(e.set_html_in_canvas_enabled(enabled)),
             C::SetMediaAssetStatus {
                 sha256,
@@ -401,13 +434,23 @@ impl CanvasClientCore {
                 to_json_or(&e.pending_ocr_strokes_limited(max_strokes), "[]")
             }
             C::ApplyInkOcr { payload_json } => {
-                let ok = serde_json::from_str::<OcrItemPayload>(&payload_json)
-                    .ok()
-                    .and_then(OcrItemPayload::into_entry)
-                    .is_some_and(|(id, res)| e.apply_ink_ocr(&id, res));
-                to_json(&ok)
+                to_json(&crate::rpc_helpers::apply_single_ink_ocr(e, &payload_json))
             }
             C::ApplyInkOcrBatch { payload_json } => to_json(&apply_ink_ocr_batch(e, &payload_json)),
+            C::RegisterFavicon { host, sha256, mime } => {
+                to_json(&e.register_favicon(&host, &sha256, &mime))
+            }
+            C::HitTestLinkAt(pos) => to_json(&e.hit_test_link_at(pos.vec2())),
+            C::VisibleLinkHosts(vp) => to_json_or(&e.visible_link_hosts(vp.vec2()), "[]"),
+            C::CreateLinkUnfurl {
+                url,
+                screen_x,
+                screen_y,
+                meta,
+            } => to_json(&create_link_unfurl_rpc(e, &url, (screen_x, screen_y), meta)),
+            C::UpdateLinkUnfurl { node_id, meta } => {
+                to_json(&update_link_unfurl_rpc(e, node_id, meta))
+            }
             _ => null_json(),
         }
     }

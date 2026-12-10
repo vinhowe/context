@@ -31,7 +31,7 @@
 html,
 body {
   height: 100%;
-  overflow: hidden;
+  overflow: clip;
   cursor: default;
   -webkit-font-smoothing: antialiased;
 }
@@ -224,7 +224,7 @@ html[data-browser-hole] body {
 }
 
 .ctx-browser-actions::part(action):hover {
-  background: var(--color-accent);
+  background-color: var(--color-accent);
 }
 
 /* Sculpted Tier 0 outliner row selection, fused VISUAL capsule, hairline tree rails, and pod focus lift. */

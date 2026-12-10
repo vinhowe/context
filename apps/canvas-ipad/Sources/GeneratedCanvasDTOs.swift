@@ -55,43 +55,11 @@ struct CanvasSnapGuide: Codable, Equatable, Sendable {
   let is_gap: Bool
 }
 
-struct CanvasCardStyle: Codable, Equatable, Sendable {
-  let chrome: String
-  let sizing: String
-  let align: String
-  let font: String
-  let base_font_size: Double
-  var text_color: OklchColor? = nil
-}
-
-struct CanvasTextStyle: Codable, Equatable, Sendable {
-  let sizing: String?
-  let align: String?
-  let font: String?
-  let base_font_size: Double?
-}
-
-struct CanvasInkStyle: Codable, Equatable, Sendable {
-  let color: OklchColor?
-  let base_width: Float?
-}
-
 struct CanvasConnectorHandles: Codable, Equatable, Sendable {
   let start: CanvasScreenPoint
   let end: CanvasScreenPoint
   let start_bound: Bool
   let end_bound: Bool
-}
-
-struct CanvasSectionStyle: Codable, Equatable, Sendable {
-  let fill: OklchColor?
-}
-
-struct CanvasConnectorStyle: Codable, Equatable, Sendable {
-  let color: OklchColor?
-  let width: Float?
-  let start_cap: String?
-  let end_cap: String?
 }
 
 struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
@@ -108,6 +76,7 @@ struct CanvasVisibleSection: Codable, Equatable, Identifiable, Sendable {
   let screen_height: Double
   let zoom: Double
   let is_selected: Bool
+  let is_hidden: Bool
   var id: String { node_id }
 }
 
@@ -145,9 +114,12 @@ struct CanvasSelectionOverlay: Codable, Equatable, Sendable {
   let connector_snap_point: CanvasScreenPoint?
   let snap_guides: [CanvasSnapGuide]
   let active_text_style: CanvasTextStyle?
+  let active_card_style: CanvasCardSurfaceStyle?
   let active_ink_style: CanvasInkStyle?
   let active_section_style: CanvasSectionStyle?
   let active_connector_style: CanvasConnectorStyle?
+  let active_media_style: CanvasMediaStyle?
+  let active_link_unfurl_style: CanvasLinkUnfurlStyle?
   let active_media_lock: Bool?
   let active_aspect_lock: Bool?
   let can_group: Bool
@@ -168,6 +140,7 @@ struct CanvasEditSession: Codable, Equatable, Sendable {
   let text: String
   let caret_utf16: Int
   let style: CanvasCardStyle
+  var fill: OklchColor? = nil
 }
 
 struct CanvasActionCheckState: Codable, Equatable, Sendable {
@@ -241,16 +214,20 @@ struct CanvasKeyOutcome: Codable, Equatable, Sendable {
 struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
   let pen_presets: [Float]
   let active_pen_preset: Int
+  var highlighter_presets: [Float] = [16.0, 24.0, 40.0]
+  var active_highlighter_preset: Int = 1
   let eraser_presets: [Float]
   let active_eraser_preset: Int
   let eraser_mode: String
   let color_presets: [OklchColor]
   let active_color_index: Int
   var vim_mode: Bool = false
-  enum CodingKeys: String, CodingKey { case pen_presets, active_pen_preset, eraser_presets, active_eraser_preset, eraser_mode, color_presets, active_color_index, vim_mode }
-  init(pen_presets: [Float], active_pen_preset: Int, eraser_presets: [Float], active_eraser_preset: Int, eraser_mode: String, color_presets: [OklchColor], active_color_index: Int, vim_mode: Bool = false) {
+  enum CodingKeys: String, CodingKey { case pen_presets, active_pen_preset, highlighter_presets, active_highlighter_preset, eraser_presets, active_eraser_preset, eraser_mode, color_presets, active_color_index, vim_mode }
+  init(pen_presets: [Float], active_pen_preset: Int, highlighter_presets: [Float] = [16.0, 24.0, 40.0], active_highlighter_preset: Int = 1, eraser_presets: [Float], active_eraser_preset: Int, eraser_mode: String, color_presets: [OklchColor], active_color_index: Int, vim_mode: Bool = false) {
     self.pen_presets = pen_presets
     self.active_pen_preset = active_pen_preset
+    self.highlighter_presets = highlighter_presets
+    self.active_highlighter_preset = active_highlighter_preset
     self.eraser_presets = eraser_presets
     self.active_eraser_preset = active_eraser_preset
     self.eraser_mode = eraser_mode
@@ -262,6 +239,8 @@ struct CanvasToolPrefsSnapshot: Codable, Equatable, Sendable {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     pen_presets = try c.decode([Float].self, forKey: .pen_presets)
     active_pen_preset = try c.decode(Int.self, forKey: .active_pen_preset)
+    highlighter_presets = try c.decodeIfPresent([Float].self, forKey: .highlighter_presets) ?? [16.0, 24.0, 40.0]
+    active_highlighter_preset = try c.decodeIfPresent(Int.self, forKey: .active_highlighter_preset) ?? 1
     eraser_presets = try c.decode([Float].self, forKey: .eraser_presets)
     active_eraser_preset = try c.decode(Int.self, forKey: .active_eraser_preset)
     eraser_mode = try c.decode(String.self, forKey: .eraser_mode)

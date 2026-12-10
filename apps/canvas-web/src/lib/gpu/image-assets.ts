@@ -106,7 +106,7 @@ export class MediaStatusReporter {
   }
 }
 
-const DEFAULT_MAX_CACHED_TEXTURES = 128;
+const DEFAULT_MAX_CACHED_TEXTURES = 512;
 const MAX_TEXTURE_DIM = 8192;
 
 function resolveBitmapFactory(options: ImagePassOptions): ((blob: Blob) => Promise<ImageBitmap>) | null {
@@ -139,7 +139,7 @@ export function resolveImagePassConfig(device: GpuDeviceLike, options: ImagePass
   };
 }
 
-export function hashString64(input: string): string {
+function hashString64(input: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
   for (let i = 0; i < input.length; i++) {
@@ -193,6 +193,18 @@ export function stateToCode(status: FailureOrLoadingState): number {
   return IMAGE_STATE_LOADING;
 }
 
+/** Stable cache key for a widget raster snapshot descriptor, or `null` if unsafe/missing. */
+export function snapshotCacheKey(desc: {
+  data_url_hash?: number | undefined;
+  data_url?: string | undefined;
+}): string | null {
+  if (typeof desc.data_url_hash === "number" && desc.data_url_hash > 0) return `widget:h:${desc.data_url_hash}`;
+  if (desc.data_url && isSafeImageDataUrl(desc.data_url)) {
+    return `widget:${hashString64(desc.data_url)}:${desc.data_url.length}`;
+  }
+  return null;
+}
+
 /** LRU GPU texture cache + status tracker for `ImagePass`. */
 export class ImageTextureCache {
   readonly texByKey = new Map<string, TextureEntry>();
@@ -204,6 +216,7 @@ export class ImageTextureCache {
   private readonly maxCachedBytes: number;
   private readonly missingRetryCooldownMs: number;
   private totalBytes = 0;
+  private cacheVersion = 0;
   private visibleKeys: ReadonlySet<string> = new Set();
 
   constructor(
@@ -218,6 +231,45 @@ export class ImageTextureCache {
 
   get totalVramBytes(): number {
     return this.totalBytes;
+  }
+
+  get version(): number {
+    return this.cacheVersion;
+  }
+
+  isAtOrOverBudget(): boolean {
+    return this.texByKey.size >= this.maxCachedTextures || this.totalBytes >= this.maxCachedBytes;
+  }
+
+  isOverByteBudget(): boolean {
+    return this.totalBytes > this.maxCachedBytes && this.texByKey.size > 1;
+  }
+
+  /** Pick the highest-VRAM visible photo texture whose resident LOD exceeds its current target bucket. */
+  pickOversizedVisibleKey(opts: {
+    desiredBuckets: ReadonlyMap<string, number>;
+    inFlight: ReadonlyMap<string, number>;
+    protectedKey: string;
+  }): { key: string; targetBucket: number } | null {
+    let best: { key: string; targetBucket: number; bytes: number } | null = null;
+    for (const [key, entry] of this.texByKey) {
+      const target = this.oversizedTarget(key, entry, opts);
+      const bytes = entry.estimatedBytes ?? 0;
+      if (target !== null && bytes > (best?.bytes ?? 0)) best = { key, targetBucket: target, bytes };
+    }
+    return best ? { key: best.key, targetBucket: best.targetBucket } : null;
+  }
+
+  private oversizedTarget(
+    key: string,
+    entry: TextureEntry,
+    opts: { desiredBuckets: ReadonlyMap<string, number>; inFlight: ReadonlyMap<string, number>; protectedKey: string },
+  ): number | null {
+    if (key === opts.protectedKey || !key.startsWith("img:") || !this.visibleKeys.has(key) || opts.inFlight.has(key)) {
+      return null;
+    }
+    const desired = opts.desiredBuckets.get(key) ?? 0;
+    return desired > 0 && (entry.lodBucket ?? 0) > desired ? desired : null;
   }
 
   setVisibleKeys(keys: ReadonlySet<string>): void {
@@ -238,12 +290,45 @@ export class ImageTextureCache {
   }
 
   setStatus(key: string, status: FailureOrLoadingState, nowMs = Date.now()): void {
+    const prev = this.statusByKey.get(key);
     this.statusByKey.set(key, status);
     if (status === "missing") {
       this.missingAtByKey.set(key, nowMs);
     } else {
       this.missingAtByKey.delete(key);
     }
+    if (prev !== status) this.cacheVersion++;
+  }
+
+  /** Clear a `"loading"` placeholder when a queued photo scrolls offscreen before decoding starts. */
+  clearLoadingStatus(key: string): void {
+    if (this.statusByKey.get(key) === "loading") {
+      this.statusByKey.delete(key);
+      this.cacheVersion++;
+    }
+  }
+
+  /** True if any visible missing asset has passed its retry cooldown; prunes expired offscreen entries. */
+  hasRetryableMissing(nowMs: number): boolean {
+    if (this.missingAtByKey.size === 0) return false;
+    let retryVisible = false;
+    for (const [key, failedAt] of this.missingAtByKey) {
+      if (nowMs - failedAt < this.missingRetryCooldownMs) continue;
+      if (this.isKeyVisible(key)) {
+        retryVisible = true;
+      } else {
+        this.statusByKey.delete(key);
+        this.missingAtByKey.delete(key);
+      }
+    }
+    return retryVisible;
+  }
+
+  private isKeyVisible(key: string): boolean {
+    if (this.visibleKeys.has(key)) return true;
+    if (!key.startsWith("pdf:")) return false;
+    const lastColon = key.lastIndexOf(":");
+    return lastColon > 4 && this.visibleKeys.has(key.slice(0, lastColon));
   }
 
   touch(key: string): TextureEntry | null {
@@ -258,6 +343,7 @@ export class ImageTextureCache {
     for (const entry of this.texByKey.values()) {
       entry.bindGroup = makeImageTextureBindGroup(device, pipeline, sampler, entry.texture);
     }
+    this.cacheVersion++;
   }
 
   touchLatestPdf(pageKey: string): TextureEntry | null {
@@ -296,11 +382,12 @@ export class ImageTextureCache {
       if (prevPdfAssetKey && prevPdfAssetKey !== key) this.destroyCachedTexture(prevPdfAssetKey);
     }
     this.evictToBudget(key);
+    this.cacheVersion++;
   }
 
   private evictToBudget(protectedKey: string): void {
     while (this.isOverBudget()) {
-      const victim = this.pickEvictionVictim(protectedKey);
+      const victim = this.pickNonVisibleEvictionVictim(protectedKey);
       if (!victim) break;
       this.destroyCachedTexture(victim);
       this.deleteLatestPdfByAsset(victim);
@@ -312,14 +399,12 @@ export class ImageTextureCache {
     return this.totalBytes > this.maxCachedBytes && this.texByKey.size > 1;
   }
 
-  private pickEvictionVictim(protectedKey: string): string | null {
-    let fallback: string | null = null;
+  /** Never evict currently-visible textures — doing so causes immediate reload-evict flicker loops. */
+  private pickNonVisibleEvictionVictim(protectedKey: string): string | null {
     for (const key of this.texByKey.keys()) {
-      if (key === protectedKey) continue;
-      if (!this.visibleKeys.has(key)) return key;
-      fallback ??= key;
+      if (key !== protectedKey && !this.visibleKeys.has(key)) return key;
     }
-    return fallback;
+    return null;
   }
 
   private destroyCachedTexture(key: string): void {
@@ -337,16 +422,22 @@ export class ImageTextureCache {
   }
 
   clearNonLoadingStatuses(): void {
+    let changed = false;
     for (const [key, status] of this.statusByKey) {
       if (status !== "loading") {
         this.statusByKey.delete(key);
         this.missingAtByKey.delete(key);
+        changed = true;
       }
     }
     for (const assetKey of this.pendingPdfAssetByPage.values()) {
-      if (this.statusByKey.get(assetKey) === "loading") this.statusByKey.delete(assetKey);
+      if (this.statusByKey.get(assetKey) === "loading") {
+        this.statusByKey.delete(assetKey);
+        changed = true;
+      }
     }
     this.pendingPdfAssetByPage.clear();
+    if (changed) this.cacheVersion++;
   }
 
   evictHdrReconstructed(): boolean {
@@ -358,6 +449,7 @@ export class ImageTextureCache {
       this.texByKey.delete(key);
       evicted = true;
     }
+    if (evicted) this.cacheVersion++;
     return evicted;
   }
 
@@ -365,6 +457,7 @@ export class ImageTextureCache {
     for (const entry of this.texByKey.values()) entry.texture.destroy();
     this.texByKey.clear();
     this.totalBytes = 0;
+    this.cacheVersion++;
     this.visibleKeys = new Set();
     this.statusByKey.clear();
     this.missingAtByKey.clear();

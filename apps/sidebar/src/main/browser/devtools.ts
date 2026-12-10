@@ -34,8 +34,8 @@ export function computeSplitBounds(
   };
 }
 
-/** Only forward Cmd+Opt+I and window-level shell chords from focused DevTools; leave DevTools shortcuts intact. */
+/** Forward DevTools toggle, Cmd+W tab close, and window-level shell chords from focused DevTools; leave other DevTools shortcuts intact. */
 export function shouldForwardDevToolsAction(action: BrowserInputAction): boolean {
-  if (action.kind === "devtools") return true;
+  if (action.kind === "devtools" || action.kind === "close-tab") return true;
   return action.kind === "host" && FORWARDED_DEVTOOLS_HOST_COMMANDS.has(action.command);
 }

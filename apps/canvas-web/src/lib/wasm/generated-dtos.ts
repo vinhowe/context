@@ -2,18 +2,44 @@
 // Do not edit manually; run `node scripts/gen-canvas-bindings.ts`.
 
 import type { OklchColor } from "../color.ts";
-
-type CardChrome = "card" | "loose";
-
-export type TextSizing = "auto_height" | "auto_width" | "fixed";
-
-export type TextAlign = "left" | "center" | "right";
-
-export type TextFont = "serif" | "sans" | "rounded" | "sketch" | "mono";
+import type {
+  CardShape,
+  CardStyle,
+  CardStyleView,
+  ConnectorCap,
+  ConnectorRouting,
+  ConnectorStyleView,
+  InkStyleView,
+  LinkUnfurlSize,
+  LinkUnfurlStyleView,
+  MediaFrame,
+  MediaStyleView,
+  SectionStyleView,
+  TextAlign,
+  TextFont,
+  TextSizing,
+  TextStyleView,
+} from "./generated-style-dtos.ts";
+export type {
+  CardShape,
+  CardStyle,
+  CardStyleView,
+  ConnectorCap,
+  ConnectorRouting,
+  ConnectorStyleView,
+  InkStyleView,
+  LinkUnfurlSize,
+  LinkUnfurlStyleView,
+  MediaFrame,
+  MediaStyleView,
+  SectionStyleView,
+  TextAlign,
+  TextFont,
+  TextSizing,
+  TextStyleView,
+};
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
-
-export type ConnectorCap = "none" | "arrow";
 
 export type EraserMode = "vector_split" | "whole_stroke";
 
@@ -57,43 +83,11 @@ interface ScreenSnapGuide {
   is_gap: boolean;
 }
 
-export interface CardStyle {
-  chrome: CardChrome;
-  sizing: TextSizing;
-  align: TextAlign;
-  font: TextFont;
-  base_font_size: number;
-  text_color?: OklchColor | null | undefined;
-}
-
-export interface TextStyleView {
-  sizing: TextSizing | null;
-  align: TextAlign | null;
-  font: TextFont | null;
-  base_font_size: number | null;
-}
-
-export interface InkStyleView {
-  color: OklchColor | null;
-  base_width: number | null;
-}
-
 interface ConnectorHandlesView {
   start: ScreenPoint;
   end: ScreenPoint;
   start_bound: boolean;
   end_bound: boolean;
-}
-
-export interface SectionStyleView {
-  fill: OklchColor | null;
-}
-
-export interface ConnectorStyleView {
-  color: OklchColor | null;
-  width: number | null;
-  start_cap: ConnectorCap | null;
-  end_cap: ConnectorCap | null;
 }
 
 export interface VisibleSection {
@@ -110,6 +104,7 @@ export interface VisibleSection {
   screen_height: number;
   zoom: number;
   is_selected: boolean;
+  is_hidden: boolean;
 }
 
 export interface VisibleConnector {
@@ -145,9 +140,12 @@ export interface SelectionOverlayView {
   connector_snap_point: ScreenPoint | null;
   snap_guides: ScreenSnapGuide[];
   active_text_style: TextStyleView | null;
+  active_card_style: CardStyleView | null;
   active_ink_style: InkStyleView | null;
   active_section_style: SectionStyleView | null;
   active_connector_style: ConnectorStyleView | null;
+  active_media_style: MediaStyleView | null;
+  active_link_unfurl_style: LinkUnfurlStyleView | null;
   active_media_lock: boolean | null;
   active_aspect_lock: boolean | null;
   can_group: boolean;
@@ -168,6 +166,7 @@ export interface EditSessionView {
   text: string;
   caret_utf16: number;
   style: CardStyle;
+  fill?: OklchColor | null | undefined;
 }
 
 interface ActionCheckState {
@@ -192,6 +191,8 @@ export interface ActionDescriptor {
 export interface ToolPrefsSnapshot {
   pen_presets: [number, number, number];
   active_pen_preset: number;
+  highlighter_presets?: [number, number, number] | undefined;
+  active_highlighter_preset?: number | undefined;
   eraser_presets: [number, number, number];
   active_eraser_preset: number;
   eraser_mode: EraserMode;

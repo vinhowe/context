@@ -11,15 +11,19 @@ use crate::font_assets::{
     native_fallback_blobs, needed_scripts_in_parley_layout, register_fallback_blob_checked,
     strip_ttf_suffix, voice_family_name, voice_font_override,
 };
+use crate::inline_decor::{
+    InlineTextDecor, LayoutLink, emit_inline_box_item, push_run_decorations,
+};
 use crate::markdown::{
     LayoutPill, LayoutRule, LayoutRun, RunKind, SourceGlyphBox, ceil_char_boundary,
-    emit_math_layout, floor_char_boundary,
+    floor_char_boundary,
 };
 use crate::math::{MathGlyphItem, MathLayout, MathPathItem, MathRectItem, MathStrokeSegment};
 use crate::metrics::{
     FontSpec, PROSE_HALF_LEAD_EM, PROSE_LINE_HEIGHT_EM, baseline_from_top_for_font, measure_mono,
     optical_font_size, resolve_run_voice, voice_spec,
 };
+use crate::shaped_types::{FontBlobMap, NormalizedCoords, ShapedGlyph};
 use canvas_math::Rect;
 use canvas_schema::{CardStyle, TextAlign, TextFont, TextSizing};
 use parley::fontique::{Blob, Collection, CollectionOptions, FontInfoOverride, SourceCache};
@@ -29,105 +33,7 @@ use parley::{
     VerticalAlign,
 };
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::fmt;
-
-/// Refcounted font blob table keyed by `fontique::Blob::id()` for system/fallback glyph lookup.
-#[derive(Clone, Default)]
-pub struct FontBlobMap(BTreeMap<u64, Blob<u8>>);
-
-impl FontBlobMap {
-    pub fn insert(&mut self, blob: &Blob<u8>) {
-        self.0.entry(blob.id()).or_insert_with(|| blob.clone());
-    }
-
-    #[must_use]
-    pub fn get(&self, blob_id: u64) -> Option<&Blob<u8>> {
-        self.0.get(&blob_id)
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-impl fmt::Debug for FontBlobMap {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FontBlobMap")
-            .field("len", &self.0.len())
-            .finish()
-    }
-}
-
-impl PartialEq for FontBlobMap {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.keys().eq(other.0.keys())
-    }
-}
-
-/// Inline-first variable-font normalized axis coordinates (zero heap allocation for ≤ 4 axes).
-#[derive(Debug, Clone)]
-pub enum NormalizedCoords {
-    Inline { data: [i16; 4], len: u8 },
-    Heap(std::sync::Arc<[i16]>),
-}
-
-impl NormalizedCoords {
-    #[must_use]
-    pub const fn is_inline(&self) -> bool {
-        matches!(self, Self::Inline { .. })
-    }
-
-    fn from_bits_iter(iter: impl ExactSizeIterator<Item = i16>) -> Self {
-        let len = iter.len();
-        if len > 4 {
-            return Self::Heap(iter.collect());
-        }
-        let mut data = [0_i16; 4];
-        for (dst, bits) in data.iter_mut().zip(iter) {
-            *dst = bits;
-        }
-        #[expect(clippy::cast_possible_truncation, reason = "len <= 4 fits u8")]
-        Self::Inline {
-            data,
-            len: len as u8,
-        }
-    }
-}
-
-impl core::ops::Deref for NormalizedCoords {
-    type Target = [i16];
-
-    fn deref(&self) -> &[i16] {
-        match self {
-            Self::Inline { data, len } => data.get(..usize::from(*len)).unwrap_or(&[]),
-            Self::Heap(arc) => arc,
-        }
-    }
-}
-
-impl PartialEq for NormalizedCoords {
-    fn eq(&self, other: &Self) -> bool {
-        **self == **other
-    }
-}
-
-/// Single shaped glyph emitted by `parley` in card-local coordinates.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ShapedGlyph {
-    pub blob_id: u64,
-    pub font_index: u32,
-    pub normalized_coords: NormalizedCoords,
-    pub glyph_id: u32,
-    /// Card-local baseline-origin X (px).
-    pub x: f64,
-    /// Card-local baseline-origin Y (px, y-down).
-    pub y: f64,
-    pub font_size: f32,
-    pub advance: f32,
-    pub kind: RunKind,
-}
 
 /// Piece of an inline Markdown paragraph/heading/list item passed into [`ParleyShaper`].
 #[derive(Debug, Clone)]
@@ -138,8 +44,14 @@ pub enum InlinePiece {
         byte_end: usize,
         font_size: f64,
         kind: RunKind,
-        bold: bool,
-        italic: bool,
+        decor: InlineTextDecor,
+    },
+    InlineFavicon {
+        host: String,
+        url: String,
+        byte_start: usize,
+        byte_end: usize,
+        font_size: f64,
     },
     InlineCode {
         code: String,
@@ -160,6 +72,7 @@ pub struct ShapedOutput<'a> {
     pub runs: &'a mut Vec<LayoutRun>,
     pub rules: &'a mut Vec<LayoutRule>,
     pub pills: &'a mut Vec<LayoutPill>,
+    pub links: &'a mut Vec<LayoutLink>,
     pub glyph_boxes: &'a mut Vec<SourceGlyphBox>,
     pub shaped_glyphs: &'a mut Vec<ShapedGlyph>,
     pub glyph_blobs: &'a mut FontBlobMap,
@@ -612,8 +525,7 @@ impl ParleyShaper {
                 byte_end,
                 font_size,
                 kind,
-                bold,
-                italic,
+                decor,
             } => {
                 if text.is_empty() {
                     return;
@@ -632,8 +544,27 @@ impl ParleyShaper {
                     orig_end: *byte_end,
                     font_size: *font_size,
                     kind: *kind,
-                    bold: *bold,
-                    italic: *italic,
+                    decor: decor.clone(),
+                });
+            }
+            InlinePiece::InlineFavicon {
+                host,
+                url,
+                byte_start,
+                byte_end,
+                font_size,
+            } => {
+                let size = (*font_size * 0.85).clamp(11.0, 28.0);
+                let p_index = prep.parley_text.len();
+                prep.parley_text.push('\u{FFFC}');
+                prep.inline_boxes.push(InlineBoxRecord::Favicon {
+                    p_index,
+                    size,
+                    baseline_from_top: size * 0.88,
+                    host: host.as_str(),
+                    url: url.as_str(),
+                    byte_start: *byte_start,
+                    byte_end: *byte_end,
                 });
             }
             InlinePiece::InlineCode {
@@ -641,25 +572,11 @@ impl ParleyShaper {
                 byte_start,
                 byte_end,
                 font_size,
-            } => {
-                let (code_w, code_glyphs, code_blobs) = self.measure_inline_code(code, *font_size);
-                let base = baseline_from_top_for_font(RunKind::Code, style.font, *font_size);
-                let p_index = prep.parley_text.len();
-                prep.parley_text.push('\u{FFFC}');
-                prep.inline_boxes.push(InlineBoxRecord::Code {
-                    p_index,
-                    width: code_w + 10.0,
-                    text_w: code_w,
-                    height: *font_size + 5.0,
-                    baseline_from_top: base + 2.0,
-                    font_size: *font_size,
-                    code: code.as_str(),
-                    byte_start: *byte_start,
-                    byte_end: *byte_end,
-                    glyphs: code_glyphs,
-                    blobs: code_blobs,
-                });
-            }
+            } => self.push_inline_code_piece(
+                (code.as_str(), *byte_start, *byte_end, *font_size),
+                style,
+                prep,
+            ),
             InlinePiece::InlineMath {
                 laid,
                 byte_start,
@@ -675,6 +592,32 @@ impl ParleyShaper {
                 });
             }
         }
+    }
+
+    fn push_inline_code_piece<'a>(
+        &mut self,
+        piece: (&'a str, usize, usize, f64),
+        style: CardStyle,
+        prep: &mut PreparedParagraph<'a>,
+    ) {
+        let (code, byte_start, byte_end, font_size) = piece;
+        let (code_w, glyphs, blobs) = self.measure_inline_code(code, font_size);
+        let base = baseline_from_top_for_font(RunKind::Code, style.font, font_size);
+        let p_index = prep.parley_text.len();
+        prep.parley_text.push('\u{FFFC}');
+        prep.inline_boxes.push(InlineBoxRecord::Code {
+            p_index,
+            width: code_w + 10.0,
+            text_w: code_w,
+            height: font_size + 5.0,
+            baseline_from_top: base + 2.0,
+            font_size,
+            code,
+            byte_start,
+            byte_end,
+            glyphs,
+            blobs,
+        });
     }
 
     fn measure_inline_code(
@@ -897,11 +840,11 @@ fn push_span_styles(
             range.clone(),
         );
         builder.push(
-            StyleProperty::FontWeight(weight_for(voice, span.bold)),
+            StyleProperty::FontWeight(weight_for(voice, span.decor.bold)),
             range.clone(),
         );
         builder.push(
-            StyleProperty::FontStyle(if span.italic {
+            StyleProperty::FontStyle(if span.decor.italic {
                 FontStyle::Italic
             } else {
                 FontStyle::Normal
@@ -941,6 +884,17 @@ fn push_inline_box_placeholders(
             InlineBoxRecord::Math { p_index, laid, .. } => {
                 (*p_index, laid.width + 3.0, laid.height, laid.baseline)
             }
+            InlineBoxRecord::Favicon {
+                p_index,
+                size,
+                baseline_from_top,
+                ..
+            } => (
+                *p_index,
+                *size + (*size * 0.28).max(4.0),
+                *size,
+                *baseline_from_top,
+            ),
         };
         builder.push_inline_box(InlineBox {
             id: box_id as u64,
@@ -961,11 +915,10 @@ struct SpanRecord {
     orig_end: usize,
     font_size: f64,
     kind: RunKind,
-    bold: bool,
-    italic: bool,
+    decor: InlineTextDecor,
 }
 
-enum InlineBoxRecord<'a> {
+pub(crate) enum InlineBoxRecord<'a> {
     Code {
         p_index: usize,
         width: f64,
@@ -982,6 +935,15 @@ enum InlineBoxRecord<'a> {
     Math {
         p_index: usize,
         laid: &'a mut MathLayout,
+        byte_start: usize,
+        byte_end: usize,
+    },
+    Favicon {
+        p_index: usize,
+        size: f64,
+        baseline_from_top: f64,
+        host: &'a str,
+        url: &'a str,
         byte_start: usize,
         byte_end: usize,
     },
@@ -1060,23 +1022,13 @@ fn emit_parley_lines(
                         && let Some(rec) = input.inline_boxes.get_mut(idx)
                     {
                         let (bx, by) = (origin_x + f64::from(ibox.x), para_top + f64::from(ibox.y));
-                        match rec {
-                            InlineBoxRecord::Code { .. } => {
-                                emit_inline_code_box(rec, bx, by, &mut target);
-                            }
-                            InlineBoxRecord::Math {
-                                laid,
-                                byte_start,
-                                byte_end,
-                                ..
-                            } => emit_math_layout(
-                                shaper,
-                                laid,
-                                (bx + 1.5, by, params.style.font),
-                                (*byte_start, *byte_end),
-                                (target.out, Some(target.spoken)),
-                            ),
-                        }
+                        emit_inline_box_item(
+                            shaper,
+                            rec,
+                            (bx, by),
+                            params.style.font,
+                            (target.out, target.spoken),
+                        );
                         emitted_content = true;
                     }
                 }
@@ -1115,8 +1067,8 @@ fn emit_glyph_run(
     let span_idx = usize::try_from(gr.style().brush).unwrap_or(0);
     let span = spans.get(span_idx);
     let kind = span.map_or(RunKind::Prose, |s| s.kind);
-    let bold = span.is_some_and(|s| s.bold);
-    let italic = span.is_some_and(|s| s.italic);
+    let bold = span.is_some_and(|s| s.decor.bold);
+    let italic = span.is_some_and(|s| s.decor.italic);
     let nominal_size = span.map_or(14.0, |s| s.font_size);
 
     let run = gr.run();
@@ -1164,9 +1116,10 @@ fn emit_glyph_run(
     let trimmed_end = sub_start.saturating_add(trimmed.len()).min(sub_end);
     let (byte_start, byte_end) = map_range_to_orig(orig_source, span, sub_start, trimmed_end);
 
+    let run_y = line_baseline_y - base;
     target.out.runs.push(LayoutRun {
         x: run_x,
-        y: line_baseline_y - base,
+        y: run_y,
         width: run_w,
         height: nominal_size,
         font_size: nominal_size,
@@ -1177,6 +1130,14 @@ fn emit_glyph_run(
         byte_start,
         byte_end,
     });
+    if let Some(s) = span {
+        push_run_decorations(
+            (target.out.rules, target.out.links),
+            Rect::new(run_x, run_y, run_w, nominal_size * 1.2),
+            (line_baseline_y, nominal_size),
+            &s.decor,
+        );
+    }
 
     emit_word_glyph_boxes(
         gr,
@@ -1283,68 +1244,6 @@ fn emit_word_glyph_boxes(
         }
     }
     flush_word(word_start_x, cur_x, word_p_start.take(), word_p_end, target);
-}
-
-fn emit_inline_code_box(
-    rec: &mut InlineBoxRecord<'_>,
-    box_x: f64,
-    box_y: f64,
-    target: &mut EmitTarget<'_, '_>,
-) {
-    let InlineBoxRecord::Code {
-        width,
-        text_w,
-        height,
-        baseline_from_top,
-        font_size,
-        code,
-        byte_start,
-        byte_end,
-        glyphs,
-        blobs,
-        ..
-    } = rec
-    else {
-        return;
-    };
-    for g in glyphs.iter() {
-        if let Some(blob) = blobs.get(g.blob_id) {
-            target.out.glyph_blobs.insert(blob);
-        }
-    }
-    let rect = Rect::new(box_x, box_y, *width, *height);
-    target.out.pills.push(LayoutPill {
-        rect,
-        is_error: false,
-    });
-    let text_x = box_x + 5.0;
-    let text_y = box_y + 2.0;
-    let baseline_y = box_y + *baseline_from_top;
-    target.out.runs.push(LayoutRun {
-        x: text_x,
-        y: text_y,
-        width: *text_w,
-        height: *font_size,
-        font_size: *font_size,
-        bold: false,
-        italic: false,
-        kind: RunKind::Code,
-        text: (*code).to_owned(),
-        byte_start: *byte_start,
-        byte_end: *byte_end,
-    });
-    for mut shifted in core::mem::take(glyphs) {
-        shifted.x += text_x;
-        shifted.y += baseline_y;
-        target.out.shaped_glyphs.push(shifted);
-    }
-    target.out.glyph_boxes.push(SourceGlyphBox {
-        byte_start: *byte_start,
-        byte_end: *byte_end,
-        rect,
-        is_rtl: false,
-    });
-    target.spoken.push((*byte_start, (*code).to_owned()));
 }
 
 fn map_range_to_orig(

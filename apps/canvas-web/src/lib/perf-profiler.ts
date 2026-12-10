@@ -32,6 +32,7 @@ declare global {
 const RING_CAPACITY = 120;
 const GRAPH_SAMPLES = 64;
 const HITCH_RING_CAPACITY = 20;
+const BEACON_WORST_CAPACITY = 8;
 const ACTIVE_GAP_MAX_MS = 2000;
 const WAKE_IDLE_MIN_MS = 45;
 const IDLE_THRESHOLD_MS = 350;
@@ -45,6 +46,7 @@ function clampActiveMs(raw: number, fallback: number): number {
 /** Zero-allocation ring-buffer frame-phase & hitch profiler exposed as `window.__canvasPerf`. */
 export class CanvasFrameProfiler {
   private readonly frameGaps = new Float64Array(RING_CAPACITY);
+  private readonly frameTs = new Float64Array(RING_CAPACITY);
   private readonly frameIsWake = new Uint8Array(RING_CAPACITY);
   private readonly wasmPreps = new Float64Array(RING_CAPACITY);
   private readonly gpuRenders = new Float64Array(RING_CAPACITY);
@@ -52,6 +54,7 @@ export class CanvasFrameProfiler {
   private readonly cpuTotals = new Float64Array(RING_CAPACITY);
   private readonly inputLats = new Float64Array(RING_CAPACITY);
   private readonly hitchLog: PerfHitchRecord[] = [];
+  private readonly beaconWorstHitches: PerfHitchRecord[] = [];
   private count = 0;
   private cursor = 0;
   private gpuExecCount = 0;
@@ -136,6 +139,7 @@ export class CanvasFrameProfiler {
   ): void {
     const i = this.cursor;
     this.frameGaps[i] = m.effectiveGap;
+    this.frameTs[i] = sample.nowMs;
     this.frameIsWake[i] = m.isWake ? 1 : 0;
     this.wasmPreps[i] = sample.wasmPrepMs;
     this.gpuRenders[i] = sample.gpuRenderMs;
@@ -189,6 +193,14 @@ export class CanvasFrameProfiler {
     };
     this.hitchLog.push(rec);
     if (this.hitchLog.length > HITCH_RING_CAPACITY) this.hitchLog.shift();
+    this.recordBeaconWorstHitch(rec);
+  }
+
+  private recordBeaconWorstHitch(rec: PerfHitchRecord): void {
+    this.beaconWorstHitches.push(rec);
+    if (this.beaconWorstHitches.length <= BEACON_WORST_CAPACITY) return;
+    this.beaconWorstHitches.sort((a, b) => b.gapMs - a.gapMs);
+    this.beaconWorstHitches.length = BEACON_WORST_CAPACITY;
   }
 
   private chronologicalGaps(maxSamples: number): number[] {
@@ -226,6 +238,7 @@ export class CanvasFrameProfiler {
     this.fastCadenceHits = 0;
     this.cachedBudgetMs = 16.67;
     this.hitchLog.length = 0;
+    this.beaconWorstHitches.length = 0;
     this.lastLoaf = null;
   }
 
@@ -234,6 +247,7 @@ export class CanvasFrameProfiler {
     this.framesSinceBeacon = 0;
     const latest = this.hitchLog[this.hitchLog.length - 1];
     if (latest) this.lastBeaconHitchTs = latest.tsMs;
+    this.beaconWorstHitches.length = 0;
   }
 
   hitches(): PerfHitchRecord[] {
@@ -321,6 +335,8 @@ export class CanvasFrameProfiler {
     const n = Math.min(this.count, this.framesSinceBeacon);
     if (n < 4) return null;
     const chrono = this.chronologicalGaps(n);
+    const minWindowTs = this.frameTs[(this.cursor - n + RING_CAPACITY) % RING_CAPACITY] ?? 0;
+    const windowHitches = this.beaconWorstHitches.filter((h) => h.tsMs >= minWindowTs);
     return assemblePerfBeacon({
       meta,
       display: this.inferDisplay(n, chrono),
@@ -329,7 +345,8 @@ export class CanvasFrameProfiler {
       cpus: this.recentSorted(this.cpuTotals, n),
       gpus: this.recentSorted(this.gpuRenders, n),
       gpuExecs: this.gpuExecCount > 0 ? this.recentSorted(this.gpuExecs, this.gpuExecCount, this.gpuExecCursor) : [],
-      newHitches: this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs),
+      newHitches:
+        windowHitches.length > 0 ? windowHitches : this.hitchLog.filter((h) => h.tsMs > this.lastBeaconHitchTs),
     });
   }
 }

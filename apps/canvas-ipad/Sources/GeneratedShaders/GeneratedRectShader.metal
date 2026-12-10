@@ -121,10 +121,10 @@ static metal::float3 oklch_to_linear(
 ) {
     float h = h_deg * 0.017453292;
     float a_2 = c * metal::cos(h);
-    float b_1 = c * metal::sin(h);
-    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_1);
-    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_1);
-    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_1);
+    float b_4 = c * metal::sin(h);
+    float l_3 = (l + (0.39633778 * a_2)) + (0.21580376 * b_4);
+    float m = (l - (0.10556135 * a_2)) - (0.06385417 * b_4);
+    float s = (l - (0.08948418 * a_2)) - (1.2914855 * b_4);
     float l3_ = (l_3 * l_3) * l_3;
     float m3_ = (m * m) * m;
     float s3_ = (s * s) * s;
@@ -242,6 +242,57 @@ static float sd_round_box(
     return ((s_1 - 1.0) * lead) / grad;
 }
 
+static float sd_ellipse(
+    metal::float2 p_1,
+    metal::float2 b_1
+) {
+    metal::float2 sb = metal::max(b_1, metal::float2(0.001));
+    float k0_ = metal::length(p_1 / sb);
+    if (k0_ < 0.00001) {
+        return -(metal::min(sb.x, sb.y));
+    }
+    float k1_ = metal::length(p_1 / (sb * sb));
+    return (k0_ * (k0_ - 1.0)) / metal::max(k1_, 0.000001);
+}
+
+static float sd_diamond(
+    metal::float2 p_2,
+    metal::float2 b_2,
+    float r_1
+) {
+    metal::float2 sb_1 = metal::max(b_2, metal::float2(0.001));
+    float edge_len = metal::length(sb_1);
+    float area = metal::max(sb_1.x * sb_1.y, 0.0001);
+    float rc_1 = metal::min(metal::max(r_1, 0.0), (0.25 * area) / metal::max(edge_len, 0.0001));
+    float scale = metal::max(0.05, 1.0 - ((rc_1 * edge_len) / area));
+    metal::float2 bs = sb_1 * scale;
+    metal::float2 q_1 = metal::abs(p_2);
+    metal::float2 pa = q_1 - metal::float2(bs.x, 0.0);
+    metal::float2 ba = metal::float2(-(bs.x), bs.y);
+    float h_1 = metal::clamp(metal::dot(pa, ba) / metal::max(metal::dot(ba, ba), 0.000001), 0.0, 1.0);
+    float dist = metal::length(pa - (ba * h_1));
+    bool inside = ((q_1.x * bs.y) + (q_1.y * bs.x)) < (bs.x * bs.y);
+    return (inside ? -(dist) : dist) - rc_1;
+}
+
+static float sd_card_shape(
+    float shape_kind,
+    metal::float2 p_3,
+    metal::float2 b_3,
+    float r_2
+) {
+    if (shape_kind >= 1.5) {
+        float _e6 = sd_diamond(p_3, b_3, r_2);
+        return _e6;
+    }
+    if (shape_kind >= 0.5) {
+        float _e9 = sd_ellipse(p_3, b_3);
+        return _e9;
+    }
+    float _e10 = sd_round_box(p_3, b_3, r_2);
+    return _e10;
+}
+
 struct rect_vsInput {
 };
 struct rect_vsOutput {
@@ -295,26 +346,29 @@ vertex rect_vsOutput rect_vs(
     out.border_rgb = _e127;
     float _e145 = cam.zoom;
     out.radius_px = metal::min(inst.params.x * _e145, metal::min(half_px.x, half_px.y));
+    float mode_raw = metal::max(inst.params.w, 0.0);
+    float shape_kind_1 = metal::floor((mode_raw + 0.25) * 0.5);
+    float hollow_flag = mode_raw - (shape_kind_1 * 2.0);
     if (inst.params.z > 0.0) {
-        local = inst.params.w >= 0.5;
+        local = hollow_flag >= 0.5;
     } else {
         local = false;
     }
     bool is_hollow = local;
-    out.stroke_mode = is_hollow ? 1.0 : 0.0;
+    out.stroke_mode = (shape_kind_1 * 2.0) + (is_hollow ? 1.0 : 0.0);
     if (inst.params.z <= 0.0) {
         out.stroke_px = 0.0;
     } else {
         if (is_hollow) {
-            float _e178 = cam.zoom;
-            out.stroke_px = metal::max(0.5, inst.params.z * _e178);
+            float _e191 = cam.zoom;
+            out.stroke_px = metal::max(0.5, inst.params.z * _e191);
         } else {
-            float _e187 = cam.zoom;
-            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e187, 1.5));
+            float _e200 = cam.zoom;
+            out.stroke_px = metal::max(1.0, inst.params.z * metal::min(_e200, 1.5));
         }
     }
-    RectVsOut _e193 = out;
-    const auto _tmp = _e193;
+    RectVsOut _e206 = out;
+    const auto _tmp = _e206;
     return rect_vsOutput { _tmp.pos, _tmp.local_px, _tmp.half_size_px, _tmp.fill_color, _tmp.border_rgb, _tmp.radius_px, _tmp.stroke_px, _tmp.stroke_mode };
 }
 
@@ -336,8 +390,10 @@ fragment rect_fsOutput rect_fs(
 , metal::float4 pos [[position]]
 ) {
     const RectVsOut in = { pos, varyings_1.local_px, varyings_1.half_size_px, varyings_1.fill_color, varyings_1.border_rgb, varyings_1.radius_px, varyings_1.stroke_px, varyings_1.stroke_mode };
-    float _e4 = sd_round_box(in.local_px, in.half_size_px, in.radius_px);
-    float fill_cov = 1.0 - metal::smoothstep(-(1.0), 1.0, _e4);
+    float shape_kind_2 = metal::floor((in.stroke_mode + 0.25) * 0.5);
+    bool is_hollow_1 = (in.stroke_mode - (shape_kind_2 * 2.0)) >= 0.5;
+    float _e16 = sd_card_shape(shape_kind_2, in.local_px, in.half_size_px, in.radius_px);
+    float fill_cov = 1.0 - metal::smoothstep(-(1.0), 1.0, _e16);
     if (in.stroke_px <= 0.0) {
         float out_a = metal::clamp(in.fill_color.w * fill_cov, 0.0, 1.0);
         if (out_a < 0.002) {
@@ -345,8 +401,8 @@ fragment rect_fsOutput rect_fs(
         }
         return rect_fsOutput { metal::float4(in.fill_color.xyz, out_a) };
     }
-    float border_cov = fill_cov * metal::smoothstep(-(in.stroke_px) - 1.0, -(in.stroke_px) + 1.0, _e4);
-    if (in.stroke_mode >= 0.5) {
+    float border_cov = fill_cov * metal::smoothstep(-(in.stroke_px) - 1.0, -(in.stroke_px) + 1.0, _e16);
+    if (is_hollow_1) {
         float out_a_1 = metal::clamp(in.fill_color.w * border_cov, 0.0, 1.0);
         if (out_a_1 < 0.002) {
             metal::discard_fragment();

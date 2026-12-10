@@ -1,6 +1,13 @@
 <script lang="ts">
   import { watch } from "@context/ui";
-  import type { ModelSelection, ProjectId, ProviderInstanceId, RuntimeMode } from "@t3tools/contracts";
+  import type {
+    ModelSelection,
+    ProjectId,
+    ProviderInstanceId,
+    ProviderInteractionMode,
+    ProviderOptionSelection,
+    RuntimeMode,
+  } from "@t3tools/contracts";
 
   import { nav } from "../keys/nav.svelte";
   import { openAddProject } from "../lib/addProject";
@@ -8,15 +15,24 @@
   import { copy, plain, variant } from "../lib/copy";
   import { desktopBridge } from "../lib/desktop";
   import {
-    ACCESS,
     ADD,
     buildNewThreadRows,
     CONNECT,
     defaultModel,
     orderProjects,
     SCRATCH,
+    SETUP,
     type FormRowSpec,
   } from "../lib/formItems";
+  import {
+    applyModelOptionChoice,
+    formatModelOptionsSummary,
+    isInteractionMode,
+    isRuntimeMode,
+    reconcileModelOptionsForModel,
+    resolveCompatibleRuntimeMode,
+    resolveModelOptionDescriptors,
+  } from "../lib/modelOptions";
   import { route } from "../lib/route.svelte";
   import { SshConnect } from "../lib/sshConnect.svelte";
   import {
@@ -26,6 +42,7 @@
     serverConfig,
     shellView,
     startThread,
+    type ChatAttachment,
     type EnvironmentId,
     type ThreadId,
   } from "../lib/t3";
@@ -68,10 +85,10 @@
   let workspacePickedFor = $state<string | null>(null);
   let pickedInstanceId = $state<string | null>(null);
   let pickedModel = $state<string | null>(null);
+  let pickedOptions = $state<readonly ProviderOptionSelection[] | undefined>(undefined);
+  let pickedInteractionMode = $state<ProviderInteractionMode | null>(null);
   const initialMode = loadRuntimeMode();
-  let runtimeMode = $state(
-    initialMode !== undefined && ACCESS.some((entry) => entry.value === initialMode) ? initialMode : "full-access",
-  );
+  let runtimeMode = $state<RuntimeMode>(isRuntimeMode(initialMode) ? initialMode : "full-access");
 
   const shell = $derived(shellView(environmentId));
   const config = $derived(serverConfig(environmentId));
@@ -88,6 +105,9 @@
     return saved !== undefined && projectValid(saved) ? saved : (projects[0]?.id ?? (scratchRoot ? SCRATCH : ""));
   });
   const selectedProject = $derived(projects.find((project) => project.id === projectId));
+  const composerWorkspaceRoot = $derived(
+    projectId === SCRATCH ? scratchRoot : (selectedProject?.workspaceRoot ?? null),
+  );
   const git = $derived(selectedProject ? repoRefs(environmentId, selectedProject.workspaceRoot) : null);
   const isGitProject = $derived(selectedProject !== undefined && git?.isRepo === true);
   const refs = $derived(git?.refs ?? []);
@@ -107,12 +127,24 @@
     const saved = available.find((entry) => entry.instanceId === remembered.instanceId);
     return (saved ?? available[0])?.instanceId ?? "";
   });
-  const models = $derived(available.find((entry) => entry.instanceId === instanceId)?.models ?? []);
+  const selectedProvider = $derived(available.find((entry) => entry.instanceId === instanceId));
+  const models = $derived(selectedProvider?.models ?? []);
   const model = $derived.by(() => {
     if (pickedModel !== null && models.some((entry) => entry.slug === pickedModel)) return pickedModel;
     const saved = instanceId === remembered.instanceId && models.find((entry) => entry.slug === remembered.model);
     return saved ? saved.slug : defaultModel(models);
   });
+  const selectedModel = $derived(models.find((entry) => entry.slug === model));
+  const activeOptionSeed = $derived(
+    pickedOptions ??
+      (instanceId === remembered.instanceId && model === remembered.model ? remembered.modelOptions : undefined),
+  );
+  const optionDescriptors = $derived(resolveModelOptionDescriptors(selectedModel, activeOptionSeed));
+  const resolvedOptions = $derived(reconcileModelOptionsForModel(selectedModel, activeOptionSeed));
+  const effectiveRuntimeMode = $derived(resolveCompatibleRuntimeMode(runtimeMode, selectedProvider));
+  const interactionMode = $derived<ProviderInteractionMode>(
+    pickedInteractionMode ?? (isInteractionMode(remembered.interactionMode) ? remembered.interactionMode : "default"),
+  );
 
   watch(
     () => projects,
@@ -131,7 +163,9 @@
         projectId,
         instanceId,
         model,
-        runtimeMode,
+        runtimeMode: effectiveRuntimeMode,
+        interactionMode,
+        ...(resolvedOptions ? { modelOptions: resolvedOptions } : {}),
         workspaceMode,
         ...(baseRef ? { baseRef } : {}),
       });
@@ -155,15 +189,19 @@
       instanceId,
       models,
       model,
-      runtimeMode,
+      optionDescriptors,
+      runtimeMode: effectiveRuntimeMode,
+      interactionMode,
       setters: {
         machine: chooseMachine,
         project: chooseProject,
         workspace: chooseWorkspace,
         branch: (value) => (pickedBaseRef = value),
         provider: chooseProvider,
-        model: (value) => (pickedModel = value),
-        access: (value) => (runtimeMode = value),
+        model: chooseModel,
+        traits: chooseTraits,
+        access: chooseAccess,
+        mode: chooseMode,
       },
     }),
   );
@@ -190,10 +228,46 @@
     workspaceMode = value;
   }
 
+  function openProvidersSetup() {
+    route.openProviders(environmentId);
+    nav.focus("providers");
+  }
+
   function chooseProvider(value: string) {
+    if (value === SETUP) {
+      openProvidersSetup();
+      return;
+    }
     if (value === instanceId) return;
     pickedInstanceId = value;
-    pickedModel = defaultModel(available.find((entry) => entry.instanceId === value)?.models ?? []);
+    const nextModels = available.find((entry) => entry.instanceId === value)?.models ?? [];
+    const nextSlug = defaultModel(nextModels);
+    pickedModel = nextSlug;
+    pickedOptions = reconcileModelOptionsForModel(
+      nextModels.find((entry) => entry.slug === nextSlug),
+      undefined,
+    );
+  }
+
+  function chooseModel(value: string) {
+    pickedModel = value;
+    pickedOptions = reconcileModelOptionsForModel(
+      models.find((entry) => entry.slug === value),
+      resolvedOptions,
+    );
+  }
+
+  function chooseTraits(value: string) {
+    const next = applyModelOptionChoice(optionDescriptors, value);
+    if (next) pickedOptions = next;
+  }
+
+  function chooseAccess(value: string) {
+    if (isRuntimeMode(value)) runtimeMode = value;
+  }
+
+  function chooseMode(value: string) {
+    if (isInteractionMode(value)) pickedInteractionMode = value;
   }
 
   function chosen(row: FormRowSpec) {
@@ -202,6 +276,9 @@
         label: copy("agents.form.connecting", { host: ssh.connecting }),
         detail: copy("agents.form.setting_up"),
       };
+    }
+    if (row.id === "traits") {
+      return { label: formatModelOptionsSummary(optionDescriptors) || copy("agents.form.traits") };
     }
     return row.items.find((item) => item.value === row.value);
   }
@@ -261,16 +338,23 @@
         pickBranch: () => pick("branch"),
         pickProvider: () => pick("provider"),
         pickModel: () => pick("model"),
+        pickTraits: () => pick("traits"),
         pickAccess: () => pick("access"),
+        pickMode: () => pick("mode"),
         addProject: () => addFolder(),
         pickMachine: () => (showMachines ? pick("machine") : connectMachine()),
+        setupProviders: () => openProvidersSetup(),
       },
     }),
   );
 
-  async function start(text: string) {
+  async function start(text: string, attachments: readonly ChatAttachment[]) {
     if (!projectId || !instanceId || !model || needsBaseRef) throw new Error(plain(copy("agents.form.pick_first")));
-    const modelSelection = { instanceId: instanceId as ProviderInstanceId, model } as ModelSelection;
+    const modelSelection: ModelSelection = {
+      instanceId: instanceId as ProviderInstanceId,
+      model,
+      ...(resolvedOptions ? { options: resolvedOptions } : {}),
+    };
     const project = projectId === SCRATCH ? await scratchProject(environmentId) : (projectId as ProjectId);
     const workspaceStrategy = buildWorkspaceStrategy({
       mode: workspaceMode,
@@ -283,9 +367,11 @@
     const threadId = await startThread(environmentId, {
       projectId: project,
       modelSelection,
-      runtimeMode: runtimeMode as RuntimeMode,
+      runtimeMode: effectiveRuntimeMode,
+      interactionMode,
       workspaceStrategy,
       text,
+      attachments,
     });
     onThreadCreated?.(environmentId, threadId);
     nav.leaveEditor();
@@ -312,10 +398,14 @@
     entryTitle={initialDraft?.entryTitle}
     {chosen}
     onpick={pick}
+    onSetupProviders={openProvidersSetup}
   />
 </div>
 {#key initialDraft?.text ?? ""}
   <Composer
+    {environmentId}
+    workspaceRoot={composerWorkspaceRoot}
+    provider={selectedProvider}
     draftKey={initialDraft ? `seed:${initialDraft.entryTitle ?? "draft"}` : "new"}
     initialText={initialDraft?.text}
     placeholder={copy("agents.composer.first")}

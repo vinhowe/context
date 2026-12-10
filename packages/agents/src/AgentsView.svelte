@@ -191,7 +191,8 @@
   });
 
   function handleQuickAction(action: QuickActionId): void {
-    nav.run(action, 1);
+    if (action === "goProviders") actions.goProviders();
+    else nav.run(action, 1);
   }
 
   let root: HTMLDivElement;
@@ -219,6 +220,7 @@
   $effect(() =>
     startLayoutKeys({
       onToggleSidebar: () => layout.toggleSidebar(),
+      onOpenSettings: () => actions.goProviders(),
       onEscapeDrawer: () => {
         if (!layout.sidebarOverlay || nav.picker || nav.help || nav.confirm || mruStore.mode !== "closed") {
           return false;
@@ -269,7 +271,15 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {hasOutliner} {hasCanvas} navExtra={sidebarNavExtra} body={sidebarBody} {onExit} />
+  <Sidebar
+    localId={id}
+    {hasOutliner}
+    {hasCanvas}
+    navExtra={sidebarNavExtra}
+    body={sidebarBody}
+    onOpenSettings={actions.goProviders}
+    {onExit}
+  />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     <AgentsMain
       {id}

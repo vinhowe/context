@@ -2,9 +2,14 @@ import type { TranscriptItem } from "./t3";
 
 type Item = TranscriptItem["item"];
 
-/** Items drawn as a collapsible block: thinking, commands and file changes. */
+/** Items drawn as a collapsible block: thinking, commands, file changes and checkpoints. */
 export function expandable(item: Item): boolean {
-  return item.type === "reasoning" || item.type === "command_execution" || item.type === "file_change";
+  return (
+    item.type === "reasoning" ||
+    item.type === "command_execution" ||
+    item.type === "file_change" ||
+    item.type === "checkpoint"
+  );
 }
 
 type Extractors = { readonly [K in Item["type"]]?: (item: Extract<Item, { type: K }>) => string };

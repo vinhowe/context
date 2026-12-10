@@ -8,6 +8,13 @@ import type {
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
 import type { BrowserOverlayAction, BrowserOverlaySpec, OverlayRect } from "$shared/browser-overlay";
+import type {
+  BrowserHistoryEntry,
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "$shared/chrome-import";
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
@@ -18,6 +25,7 @@ const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   extensionLogs: [],
   versions: { electron: "", chrome: "" },
   partition: "persist:browser",
+  isDefaultBrowser: false,
 };
 
 interface TabFindState {
@@ -117,6 +125,8 @@ export class BrowserStore {
   selectTab = (id: number): void => void browserApi().selectTab(id);
   closeTab = (id: number): void => void browserApi().closeTab(id);
   toggleMute = (id: number): void => void browserApi().toggleMute(id);
+  togglePinTab = (id: number): void => void browserApi().togglePinTab(id);
+  resetPinnedTab = (id: number): void => void browserApi().resetPinnedTab(id);
   openTabMenu = (id: number): void => void browserApi().openTabMenu(id);
   openHistoryMenu = (direction: "back" | "forward"): void => void browserApi().openHistoryMenu(direction);
   stepTab = (delta: -1 | 1): void => void browserApi().stepTab(delta);
@@ -127,8 +137,23 @@ export class BrowserStore {
   setLayout = (layout: BrowserViewportLayout): void => browserApi().setLayout(layout);
   openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void =>
     void browserApi().openOverlay(kind, anchor);
+  openChromeImport = (): void => void browserApi().openChromeImport();
+  openHistory = (): void => void browserApi().openHistory();
+  openNavOffset = (offset: -1 | 0 | 1): Promise<number | null> => browserApi().openNavOffset(offset);
+  viewSource = (): void => void browserApi().viewSource();
   closeOverlay = (): void => void browserApi().closeOverlay();
   overlayAction = (action: BrowserOverlayAction): void => void browserApi().overlayAction(action);
+  searchHistory = (query: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
+    browserApi().searchHistory(query, limit);
+  listHistory = (query?: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
+    browserApi().listHistory(query, limit);
+  deleteHistory = (url: string): Promise<undefined> => browserApi().deleteHistory(url);
+  clearHistory = (sinceMs: number): Promise<undefined> => browserApi().clearHistory(sinceMs);
+  suggestSearch = (query: string): Promise<readonly string[]> => browserApi().suggestSearch(query);
+  listChromeProfiles = (): Promise<readonly ChromeProfileSummary[]> => browserApi().chromeProfiles();
+  previewChromeProfile = (profileId: string): Promise<ChromeProfilePreview | null> =>
+    browserApi().chromePreview(profileId);
+  importFromChrome = (req: ChromeImportRequest): Promise<ChromeImportReport> => browserApi().chromeImport(req);
   print = (): void => void browserApi().print();
   copyUrl = (): void => void browserApi().copyUrl();
   devtools = (): void => void browserApi().devtools();
@@ -200,4 +225,11 @@ export class BrowserStore {
   openOptions = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extOpenOptions(id));
   openPopup = (id: string, devtools = false): Promise<BrowserActionResult> =>
     this.runExtAction(browserApi().extOpenPopup(id, devtools));
+
+  async setDefaultBrowser(): Promise<BrowserActionResult> {
+    const res = await browserApi().setDefaultBrowser();
+    this.snapshot = { ...this.snapshot, isDefaultBrowser: res.isDefault };
+    this.actionError = res.ok ? null : (res.error ?? "Could not set default browser");
+    return res;
+  }
 }

@@ -172,6 +172,7 @@ struct CanvasHandleFFI {
   var needsRedraw: Bool { canvas_needs_redraw(raw) }
   func takeNeedsRedraw() -> Bool { canvas_take_needs_redraw(raw) }
   func prepareFrame(viewportW: Double, viewportH: Double) -> CanvasFrameView { canvas_prepare_frame(raw, viewportW, viewportH) }
+  func prepareTileBakeFrame(bakeIdx: Int) -> CanvasTileBakeView { canvas_prepare_tile_bake_frame(raw, bakeIdx) }
   func callRaw(_ op: String, _ args: [String: Any?] = [:]) -> String? {
     guard let req = CanvasClientFFI.encodeRPC(op, args) else { return nil }
     return callJson(reqJson: req)

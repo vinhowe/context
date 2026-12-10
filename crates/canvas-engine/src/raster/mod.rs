@@ -4,6 +4,7 @@
 
 mod bezier;
 mod rect;
+mod sdf;
 mod slug;
 #[cfg(test)]
 mod tests;
@@ -83,9 +84,9 @@ impl CanvasBuf {
     }
 }
 
-/// Rasterize a prepared `GpuFrame` into a standard compressed RGBA8 PNG byte buffer.
+/// Rasterize a prepared `GpuFrame` into packed RGBA8 bytes (`width * height * 4`).
 #[must_use]
-pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
+pub fn render_frame_to_rgba(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
     let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
     let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
     let zoom = frame.zoom.max(1e-4);
@@ -114,7 +115,16 @@ pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOpt
         }
     }
 
-    encode_rgba_png(w, h, &buf.rgba)
+    buf.rgba
+}
+
+/// Rasterize a prepared `GpuFrame` into a standard compressed RGBA8 PNG byte buffer.
+#[must_use]
+pub fn render_frame_to_png(frame: &GpuFrame<'_>, camera: Camera, opts: RenderOptions) -> Vec<u8> {
+    let w = opts.width.clamp(1, MAX_RENDER_WIDTH);
+    let h = opts.height.clamp(1, MAX_RENDER_HEIGHT);
+    let rgba = render_frame_to_rgba(frame, camera, opts);
+    encode_rgba_png(w, h, &rgba)
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "grid f64 to f32")]
@@ -289,14 +299,6 @@ fn clamp_pixel_box(
     let y0 = non_neg_usize(min_y.floor().min(max_h));
     let y1 = non_neg_usize(max_y.ceil().min(max_h));
     (x0 <= x1 && y0 <= y1).then_some((x0, x1, y0, y1))
-}
-
-fn sd_round_box(px: f32, py: f32, bx: f32, by: f32, r: f32) -> f32 {
-    let qx = px.abs() - bx + r;
-    let qy = py.abs() - by + r;
-    let mx = qx.max(0.0);
-    let my = qy.max(0.0);
-    (mx * mx + my * my).sqrt() + qx.max(qy).min(0.0) - r
 }
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {

@@ -46,9 +46,9 @@ export interface EditorControls extends EditorHandle {
 type GlobalHandler = (count: number) => void;
 
 /** Regions in screen order, for H and L. */
-const ORDER: readonly Region[] = ["sidebar", "issues", "form", "transcript", "requests"];
+const ORDER: readonly Region[] = ["sidebar", "issues", "providers", "form", "transcript", "requests"];
 /** Where the keyboard goes when the region it was in leaves the screen. */
-const FALLBACK: readonly Region[] = ["transcript", "issues", "form", "sidebar", "requests"];
+const FALLBACK: readonly Region[] = ["transcript", "issues", "providers", "form", "sidebar", "requests"];
 
 export class Nav {
   #requested = $state<Region>("transcript");
@@ -58,6 +58,7 @@ export class Nav {
     requests: Cursor.START,
     form: Cursor.START,
     issues: Cursor.START,
+    providers: Cursor.START,
   });
   readonly #regions = new SvelteMap<Region, RegionSpec>();
   readonly #globals = new SvelteMap<GlobalAction, GlobalHandler>();

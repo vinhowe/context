@@ -92,18 +92,14 @@ export class HtmlInCanvasPool {
   private readonly scheduler: LiveDrawableScheduler;
   private onDirty: (() => void) | undefined;
   private paintScheduled = false;
-  private drainingPacedUploads = false;
   private disposed = false;
 
   private readonly handlePaint = (ev: Event): void => {
     if (this.disposed) return;
     this.paintScheduled = false;
-    const isPacedDrain = this.drainingPacedUploads;
-    this.drainingPacedUploads = false;
     const changed = (ev as PaintEventLike).changedElements;
     const canUpload = (id: string): boolean => this.scheduler.canUpload(id);
     if (Array.isArray(changed) && changed.length > 0) this.live.markChangedElements(changed, canUpload);
-    else if (!isPacedDrain) this.live.markAllDirty(canUpload);
     if (this.uploadDirtyLiveEntries()) this.onDirty?.();
   };
 
@@ -304,7 +300,6 @@ export class HtmlInCanvasPool {
       }
     }
     if (hasRemainingBg) {
-      this.drainingPacedUploads = true;
       this.scheduleCanvasPaint(true);
     }
     return uploaded;

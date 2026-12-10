@@ -12,7 +12,7 @@ import { store } from "./store.svelte";
 import { canModifyThread, deleteThreadEntry, letGoThread, toggleFinishThread, togglePrivateThread } from "./thread-ops";
 import { setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
-import { leave, toggleLog, togglePins, toggleThreads, view } from "./view.svelte";
+import { leave, toggleLog, togglePins, toggleThreads, toggleThreadSort, view } from "./view.svelte";
 
 export interface OutlinerAction {
   readonly id: string;
@@ -181,6 +181,22 @@ function navItem(
   return { id, title, category: "Navigate", icon, ...opts };
 }
 
+function threadSortAction(): OutlinerAction {
+  const title = !view.threadsView
+    ? "Largest threads"
+    : view.threadSort === "largest"
+      ? "Sort threads by activity"
+      : "Sort threads by most entries";
+  return navItem("threads.sort", title, "arrow-up-down", {
+    shortcut: "gs",
+    keywords: "largest biggest popular count entries size sort threads",
+    run: () => {
+      used("threads.sort", "palette");
+      toggleThreadSort();
+    },
+  });
+}
+
 function navigationActions(): OutlinerAction[] {
   const out: OutlinerAction[] = [
     navItem("finder.go", "Go to thread…", "search", {
@@ -197,6 +213,7 @@ function navigationActions(): OutlinerAction[] {
         toggleThreads();
       },
     }),
+    threadSortAction(),
     navItem("pins.view", "Pins", "pin", {
       shortcut: "g'",
       keywords: "pins pinned due",

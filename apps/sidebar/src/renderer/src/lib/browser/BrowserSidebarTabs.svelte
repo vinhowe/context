@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
+  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
+  import BrowserTabFavicon from "./BrowserTabFavicon.svelte";
 
   const {
     store,
@@ -23,70 +25,105 @@
   } = $props();
 
   const extCount = $derived(store.snapshot.extensions.length);
+  const pinnedTabs = $derived(store.snapshot.tabs.filter((t) => t.pinned));
+  const unpinnedTabs = $derived(store.snapshot.tabs.filter((t) => !t.pinned));
 </script>
 
-<div class="mt-1 flex flex-col gap-1 border-t border-sidebar-border pt-1.5" data-browser-sidebar-tabs>
-  {#each store.snapshot.tabs as tab (tab.id)}
-    {@const selected = browserActive && store.snapshot.activeTabId === tab.id}
-    <div
-      class={cn(
-        "group flex h-7 w-full items-center gap-1 rounded-control px-1.5 text-xs transition-colors",
-        selected
-          ? "bg-secondary font-medium text-secondary-foreground"
-          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-      )}
-      role="presentation"
-      oncontextmenu={(e) => {
+{#snippet tabRow(tab: BrowserTabSummary)}
+  {@const selected = browserActive && store.snapshot.activeTabId === tab.id}
+  {@const drifted = tab.pinned && Boolean(tab.pinnedUrl) && tab.url !== tab.pinnedUrl}
+  <div
+    class={cn(
+      "group flex h-7 w-full items-center gap-1 rounded-control px-1.5 text-xs transition-colors",
+      selected
+        ? "bg-secondary font-medium text-secondary-foreground"
+        : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+    )}
+    role="presentation"
+    oncontextmenu={(e) => {
+      e.preventDefault();
+      store.openTabMenu(tab.id);
+    }}
+    onauxclick={(e) => {
+      if (e.button === 1) {
         e.preventDefault();
-        store.openTabMenu(tab.id);
-      }}
-      onauxclick={(e) => {
-        if (e.button === 1) {
-          e.preventDefault();
-          onCloseTab(tab.id);
-        }
+        onCloseTab(tab.id);
+      }
+    }}
+  >
+    <button
+      type="button"
+      tabindex={-1}
+      aria-current={selected ? "page" : undefined}
+      class="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-0.5 text-left outline-none"
+      onclick={() => onSelectTab(tab.id)}
+    >
+      {#if tab.loading}
+        <Icon name="loader" class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
+      {:else if tab.favicon}
+        <BrowserTabFavicon src={tab.favicon} />
+      {:else}
+        <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
+      {/if}
+      <span class="truncate">
+        {#if tab.title || tab.url}
+          {tab.title || tab.url}
+        {:else}
+          <Copy id="browser.sidebar.untitled_tab" />
+        {/if}
+      </span>
+    </button>
+    {#if tab.audible || tab.muted}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain(tab.muted ? "browser.sidebar.unmute_tab" : "browser.sidebar.mute_tab")}
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          store.toggleMute(tab.id);
+        }}
+      >
+        {#if tab.muted}
+          <Icon name="volume-off" class="size-3" />
+        {:else}
+          <Icon name="volume" class="size-3" />
+        {/if}
+      </Button>
+    {/if}
+    {#if drifted}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.sidebar.reset_pinned_tab")}
+        class="opacity-0 transition-opacity group-hover:opacity-100"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          store.resetPinnedTab(tab.id);
+        }}
+      >
+        <Icon name="rotate-cw" class="size-3" />
+      </Button>
+    {/if}
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-pressed={tab.pinned}
+      aria-label={copyPlain(tab.pinned ? "browser.sidebar.unpin_tab" : "browser.sidebar.pin_tab")}
+      class={cn(
+        "transition-opacity",
+        tab.pinned ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-100",
+      )}
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        store.togglePinTab(tab.id);
       }}
     >
-      <button
-        type="button"
-        tabindex={-1}
-        aria-current={selected ? "page" : undefined}
-        class="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-0.5 text-left outline-none"
-        onclick={() => onSelectTab(tab.id)}
-      >
-        {#if tab.loading}
-          <Icon name="loader" class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
-        {:else if tab.favicon}
-          <img src={tab.favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
-        {:else}
-          <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
-        {/if}
-        <span class="truncate">
-          {#if tab.title || tab.url}
-            {tab.title || tab.url}
-          {:else}
-            <Copy id="browser.sidebar.untitled_tab" />
-          {/if}
-        </span>
-      </button>
-      {#if tab.audible || tab.muted}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain(tab.muted ? "browser.sidebar.unmute_tab" : "browser.sidebar.mute_tab")}
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            store.toggleMute(tab.id);
-          }}
-        >
-          {#if tab.muted}
-            <Icon name="volume-off" class="size-3" />
-          {:else}
-            <Icon name="volume" class="size-3" />
-          {/if}
-        </Button>
-      {/if}
+      <Icon name="pin" class="size-3" />
+    </Button>
+    {#if !tab.pinned}
       <Button
         variant="ghost"
         size="icon-xs"
@@ -100,7 +137,21 @@
       >
         <Icon name="x" class="size-3" />
       </Button>
-    </div>
+    {/if}
+  </div>
+{/snippet}
+
+<div class="mt-1 flex flex-col gap-1 border-t border-sidebar-border pt-1.5" data-browser-sidebar-tabs>
+  {#each pinnedTabs as tab (tab.id)}
+    {@render tabRow(tab)}
+  {/each}
+
+  {#if pinnedTabs.length > 0 && unpinnedTabs.length > 0}
+    <div class="my-0.5 border-t border-sidebar-border/70"></div>
+  {/if}
+
+  {#each unpinnedTabs as tab (tab.id)}
+    {@render tabRow(tab)}
   {/each}
 
   <div class="flex items-center gap-1">

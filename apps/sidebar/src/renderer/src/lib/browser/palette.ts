@@ -14,55 +14,60 @@ export interface BrowserPaletteOptions {
   readonly getDestinationLabel?: () => string | null;
 }
 
+function browserCommand(key: string, title: string, keywords: string, run: () => void) {
+  return { kind: "command" as const, key, title, surface: "Browser", keywords, run };
+}
 function browserPaletteCommands(opts: BrowserPaletteOptions) {
+  const active = opts.store.activeTab;
   return [
-    {
-      kind: "command" as const,
-      key: "browser:new-tab",
-      title: "New browser tab",
-      surface: "Browser",
-      keywords: "web chrome open tab",
-      run: () => opts.onNewTab(),
-    },
-    ...(opts.store.snapshot.canReopenClosed
+    browserCommand("browser:new-tab", "New browser tab", "web chrome open tab", () => opts.onNewTab()),
+    ...(active
       ? [
-          {
-            kind: "command" as const,
-            key: "browser:reopen-tab",
-            title: "Reopen closed browser tab",
-            surface: "Browser",
-            keywords: "undo reopen closed tab",
-            run: () => opts.onReopenTab(),
-          },
+          browserCommand(
+            "browser:toggle-pin-tab",
+            active.pinned ? "Unpin current URL" : "Pin current URL",
+            "pin unpin favorite bookmark tab url",
+            () => opts.store.togglePinTab(active.id),
+          ),
         ]
       : []),
-    {
-      kind: "command" as const,
-      key: "browser:extensions",
-      title: "Extensions & Debug",
-      surface: "Browser",
-      keywords: "chrome extensions unpacked service worker debug",
-      run: () => opts.onOpenExtensions(),
-    },
-    {
-      kind: "command" as const,
-      key: "browser:load-unpacked",
-      title: "Load unpacked Chrome extension",
-      surface: "Browser",
-      keywords: "extension manifest unpacked dev",
-      run: () => {
-        opts.onOpenExtensions();
-        void opts.store.loadUnpacked();
-      },
-    },
-    {
-      kind: "command" as const,
-      key: "browser:web-store",
-      title: "Open Chrome Web Store",
-      surface: "Browser",
-      keywords: "install extension webstore",
-      run: () => opts.onNewTab(CHROME_WEB_STORE_URL),
-    },
+    ...(opts.store.snapshot.canReopenClosed
+      ? [browserCommand("browser:reopen-tab", "Reopen closed browser tab", "undo reopen closed tab", opts.onReopenTab)]
+      : []),
+    browserCommand(
+      "browser:extensions",
+      "Extensions & Debug",
+      "chrome extensions unpacked service worker debug",
+      opts.onOpenExtensions,
+    ),
+    browserCommand("browser:load-unpacked", "Load unpacked Chrome extension", "extension manifest unpacked dev", () => {
+      opts.onOpenExtensions();
+      void opts.store.loadUnpacked();
+    }),
+    browserCommand("browser:web-store", "Open Chrome Web Store", "install extension webstore", () =>
+      opts.onNewTab(CHROME_WEB_STORE_URL),
+    ),
+    browserCommand(
+      "browser:import-chrome",
+      "Import from Chrome",
+      "chrome import cookies extensions bookmarks history permissions migrate profile",
+      () => opts.store.openChromeImport(),
+    ),
+    browserCommand("browser:history", "Browser History", "history visited urls recent pages", () =>
+      opts.store.openHistory(),
+    ),
+    ...(!opts.store.snapshot.isDefaultBrowser
+      ? [
+          browserCommand(
+            "browser:set-default-browser",
+            "Set Context as default browser",
+            "default browser http https macos links",
+            () => {
+              void opts.store.setDefaultBrowser();
+            },
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -120,6 +125,25 @@ function browserQueryItems(opts: BrowserPaletteOptions, rawQuery: string): Surfa
   ];
 }
 
+async function searchBrowserPalette(query: string, opts: BrowserPaletteOptions): Promise<SurfacePaletteItem[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const openUrls = new Set(opts.store.snapshot.tabs.map((t) => t.url));
+  const history = await opts.store.searchHistory(trimmed, 6).catch(() => []);
+  const historyItems: SurfacePaletteItem[] = history
+    .filter((entry) => !openUrls.has(entry.url))
+    .map((entry) => ({
+      kind: "surface_item" as const,
+      key: `browser-history:${entry.url}`,
+      title: entry.title || entry.url,
+      subtitle: entry.url,
+      badge: "History",
+      keywords: `history ${entry.title} ${entry.url}`,
+      run: () => opts.onNewTab(entry.url),
+    }));
+  return historyItems;
+}
+
 export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): SurfacePaletteProvider {
   return {
     id: "browser",
@@ -138,5 +162,6 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
       })),
     getCommands: () => browserPaletteCommands(opts),
     getQueryItems: (query) => browserQueryItems(opts, query),
+    search: (query) => searchBrowserPalette(query, opts),
   };
 }

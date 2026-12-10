@@ -65,6 +65,8 @@ fn make_media(id: &str, bounds: Rect, z_order: &str, is_locked: bool) -> Node {
                 mime: "image/png".to_owned(),
             },
             is_locked,
+            crop: None,
+            frame: canvas_schema::MediaFrame::None,
         },
         extra: BTreeMap::new(),
     }
@@ -80,6 +82,7 @@ fn make_section(id: &str, bounds: Rect, z_order: &str) -> Node {
         kind: NodeKind::Section {
             title: "Section".to_owned(),
             fill: Oklch::new(0.62, 0.09, 210.0, 0.16),
+            is_hidden: false,
         },
         extra: BTreeMap::new(),
     }
@@ -105,6 +108,7 @@ fn make_connector(
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
             label: Some("edge".to_owned()),
+            routing: canvas_schema::ConnectorRouting::default(),
         },
         extra: BTreeMap::new(),
     }
@@ -422,7 +426,7 @@ proptest! {
             };
             let id = NodeId(format!("ctr-{i}"));
             let kind = if is_section[i] {
-                NodeKind::Section { title: format!("S{i}"), fill: Oklch::new(0.6, 0.08, 200.0, 0.16) }
+                NodeKind::Section { title: format!("S{i}"), fill: Oklch::new(0.6, 0.08, 200.0, 0.16), is_hidden: false }
             } else {
                 NodeKind::Group
             };

@@ -1,14 +1,18 @@
 //! Canonical Semantic Tree projection shared across client VoiceOver/ARIA (`CanvasEngine`)
 //! and server AI MCP (`apps/canvas-server`).
 
+#[path = "semantic_labels.rs"]
+mod labels;
+
+pub(crate) use labels::concise_state_preview;
+use labels::{describe_media_label, describe_widget_label, hash_media_kind};
+
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
 use crate::pack_viewport::cache::Fnv1aHasher;
 use crate::scene::EffectiveScene;
 use canvas_layout::{RatexMathLayouter, layout_card_styled_with_context};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{
-    MediaSource, Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree,
-};
+use canvas_schema::{Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree};
 use canvas_sync::{BoardDoc, TextCrdt};
 use core::hash::{Hash, Hasher};
 use std::collections::{BTreeMap, HashMap};
@@ -103,7 +107,11 @@ pub fn project_semantic_tree_with_runtime(
     camera: Option<Camera>,
     runtime: Option<(&Mutex<LayoutRuntime>, u64)>,
 ) -> SemanticTree {
-    let memo_text = PerFrameTextMemo::with_backing(text, HashMap::new());
+    let memo_text = PerFrameTextMemo::with_backing(
+        text,
+        &doc.id,
+        crate::layout_cache::TextMemoBacking::default(),
+    );
     let scene = EffectiveScene {
         doc,
         tool: None,
@@ -234,13 +242,9 @@ fn hash_node_kind(
             )
                 .hash(h);
         }
-        NodeKind::Media { source, is_locked } => {
-            (6_u8, is_locked).hash(h);
-            match source {
-                MediaSource::Image { blob, mime } => (1_u8, &blob.0, mime).hash(h),
-                MediaSource::PdfPage { blob, page_index } => (2_u8, &blob.0, page_index).hash(h),
-            }
-        }
+        NodeKind::Media {
+            source, is_locked, ..
+        } => hash_media_kind(source, *is_locked, h),
         NodeKind::Widget {
             bundle_id,
             state_json,
@@ -248,14 +252,28 @@ fn hash_node_kind(
             summary,
             error_message,
             ..
+        } => (
+            7_u8,
+            bundle_id,
+            state_json,
+            title.as_deref(),
+            summary.as_deref(),
+            error_message.as_deref(),
+        )
+            .hash(h),
+        NodeKind::LinkUnfurl {
+            url,
+            title,
+            description,
+            provider,
+            ..
         } => {
             (
-                7_u8,
-                bundle_id,
-                state_json,
+                8_u8,
+                url,
                 title.as_deref(),
-                summary.as_deref(),
-                error_message.as_deref(),
+                description.as_deref(),
+                provider.as_deref(),
             )
                 .hash(h);
         }
@@ -315,37 +333,7 @@ fn describe_node(
     match &n.kind {
         NodeKind::Card {
             text_key, style, ..
-        } => {
-            let raw = text.get_text(text_key);
-            let layout = if let Some((rt, font_gen)) = scene.layout
-                && let Ok(mut guard) = rt.lock()
-            {
-                guard.layout_card(&raw, n.bounds.width, style, font_gen)
-            } else {
-                Arc::new(layout_card_styled_with_context(
-                    &raw,
-                    n.bounds.width,
-                    style,
-                    None,
-                    &RatexMathLayouter,
-                ))
-            };
-            let label = if layout.spoken_text.is_empty() {
-                "Empty card".to_owned()
-            } else {
-                layout.spoken_text.clone()
-            };
-            NodeMeta {
-                role: SemanticRole::Card,
-                label,
-                source_id: None,
-                target_id: None,
-                heading_level: layout.heading_level,
-                spoken_math: layout.math_ml.as_ref().map(|_| layout.spoken_text.clone()),
-                math_ml: layout.math_ml.clone(),
-                markdown_source: Some(raw),
-            }
-        }
+        } => describe_card_meta(scene, text, n, text_key, style),
         NodeKind::Ink(stroke) => {
             let label = stroke
                 .ocr_text
@@ -371,7 +359,9 @@ fn describe_node(
         NodeKind::Connector {
             start, end, label, ..
         } => describe_connector_meta(start, end, label.as_deref()),
-        NodeKind::Media { source, is_locked } => simple_meta(
+        NodeKind::Media {
+            source, is_locked, ..
+        } => simple_meta(
             SemanticRole::Media,
             describe_media_label(source, *is_locked),
             None,
@@ -383,16 +373,71 @@ fn describe_node(
             summary,
             error_message,
             ..
-        } => {
-            let label = describe_widget_label(
+        } => simple_meta(
+            SemanticRole::Widget,
+            describe_widget_label(
                 bundle_id,
                 state_json,
                 title.as_deref(),
                 summary.as_deref(),
                 error_message.as_deref(),
-            );
-            simple_meta(SemanticRole::Widget, label, None)
-        }
+            ),
+            None,
+        ),
+        NodeKind::LinkUnfurl {
+            url,
+            title,
+            description,
+            provider,
+            ..
+        } => simple_meta(
+            SemanticRole::LinkUnfurl,
+            crate::link_unfurl::describe_link_unfurl_label(
+                url,
+                title.as_deref(),
+                description.as_deref(),
+                provider.as_deref(),
+            ),
+            None,
+        ),
+    }
+}
+
+fn describe_card_meta(
+    scene: &EffectiveScene<'_>,
+    text: &impl TextCrdt,
+    n: &Node,
+    text_key: &str,
+    style: &canvas_schema::CardStyle,
+) -> NodeMeta {
+    let raw = text.get_text(text_key);
+    let layout = if let Some((rt, font_gen)) = scene.layout
+        && let Ok(mut guard) = rt.lock()
+    {
+        guard.layout_card(&raw, n.bounds.width, style, font_gen)
+    } else {
+        Arc::new(layout_card_styled_with_context(
+            &raw,
+            n.bounds.width,
+            style,
+            None,
+            &RatexMathLayouter,
+        ))
+    };
+    let label = if layout.spoken_text.is_empty() {
+        "Empty card".to_owned()
+    } else {
+        layout.spoken_text.clone()
+    };
+    NodeMeta {
+        role: SemanticRole::Card,
+        label,
+        source_id: None,
+        target_id: None,
+        heading_level: layout.heading_level,
+        spoken_math: layout.math_ml.as_ref().map(|_| layout.spoken_text.clone()),
+        math_ml: layout.math_ml.clone(),
+        markdown_source: Some(raw),
     }
 }
 
@@ -417,77 +462,6 @@ fn describe_connector_meta(
         source_id: src,
         target_id: dst,
         ..simple_meta(SemanticRole::Connector, text_label, None)
-    }
-}
-
-fn describe_media_label(source: &MediaSource, is_locked: bool) -> String {
-    let base = match source {
-        MediaSource::Image { mime, .. } => {
-            let subtype = mime
-                .split_once('/')
-                .map(|(_, sub)| sub.trim())
-                .filter(|s| !s.is_empty());
-            match subtype {
-                Some(sub) => format!("Image ({})", sub.to_ascii_uppercase()),
-                None => "Image".to_owned(),
-            }
-        }
-        MediaSource::PdfPage { page_index, .. } => {
-            format!("PDF page {}", page_index.saturating_add(1))
-        }
-    };
-    if is_locked {
-        format!("{base} (Locked)")
-    } else {
-        base
-    }
-}
-
-fn describe_widget_label(
-    bundle_id: &str,
-    state_json: &str,
-    title: Option<&str>,
-    summary: Option<&str>,
-    error_message: Option<&str>,
-) -> String {
-    let base = title
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map_or_else(|| format!("Widget {bundle_id}"), str::to_owned);
-    if let Some(err) = error_message.map(str::trim).filter(|s| !s.is_empty()) {
-        return format!("{base} (Error: {err})");
-    }
-    if let Some(sum) = summary.map(str::trim).filter(|s| !s.is_empty()) {
-        return format!("{base}: {sum}");
-    }
-    if let Some(preview) = concise_state_preview(state_json) {
-        return format!("{base}: {preview}");
-    }
-    base
-}
-
-pub(crate) fn concise_state_preview(state_json: &str) -> Option<String> {
-    let parsed: serde_json::Value = serde_json::from_str(state_json).ok()?;
-    let preview = match parsed {
-        serde_json::Value::Object(map) if !map.is_empty() => map
-            .iter()
-            .take(3)
-            .map(|(k, v)| match v {
-                serde_json::Value::String(s) => format!("{k}={s}"),
-                serde_json::Value::Number(n) => format!("{k}={n}"),
-                serde_json::Value::Bool(b) => format!("{k}={b}"),
-                _ => k.clone(),
-            })
-            .collect::<Vec<_>>()
-            .join(", "),
-        serde_json::Value::String(s) if !s.trim().is_empty() => s.trim().to_owned(),
-        _ => return None,
-    };
-    let clipped: String = preview.chars().take(80).collect();
-    if clipped.is_empty() {
-        None
-    } else {
-        Some(clipped)
     }
 }
 

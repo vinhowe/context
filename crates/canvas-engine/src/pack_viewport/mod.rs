@@ -5,18 +5,22 @@ mod chrome;
 pub(crate) mod cull;
 pub(crate) mod ink_ops;
 mod inline_cache;
+mod link_unfurl;
 mod peer_chrome;
 pub(crate) mod retained;
+pub(crate) mod retained_append;
+mod retained_key;
 mod shapes;
 mod text_emit;
+mod text_lod;
 mod widget_header;
 mod widgets;
 
+use crate::card_links::FaviconRegistry;
 use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::fonts::FontRegistry;
 use crate::frame::{
-    DRAW_OP_FLOATS, ImageAssetDescriptor, SlugBuffers, push_rect_op, safe_linear_srgb,
-    surface_oklch,
+    DRAW_OP_FLOATS, ImageAssetDescriptor, SlugBuffers, safe_linear_srgb, surface_oklch,
 };
 use crate::ink::{InkTessCache, WetInkCache};
 use crate::inspect::connector_label_pill_screen_size;
@@ -33,18 +37,27 @@ use canvas_sync::TextCrdt;
 use ink_ops::{
     pack_connector_route, pack_creating_connector, pack_ink_node, pack_remote_draft, pack_wet_local,
 };
-use shapes::{border_oklch, foreground_oklch, section_pill_colors};
+use shapes::border_oklch;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use text_emit::InlineDraw;
 use widgets::WidgetPayload;
 
 pub(crate) use inline_cache::{InlineRole, InlineTextCache};
+pub(crate) use shapes::foreground_oklch;
 pub(crate) use text_emit::{InlineLabelSpec, emit_centered_inline_label};
 
 pub(crate) struct VisibleNode<'a> {
     pub node: &'a Node,
+    pub rank: Option<u32>,
     pub card_layout: Option<(Arc<CardLayout>, Rect)>,
+}
+
+pub(crate) enum StaticEntry<'a> {
+    /// Warm cache hit for a static ink stroke: zero `BTreeMap` lookup during pan/zoom rebuilds.
+    CachedInk { rank: u32, aabb: Rect },
+    /// General visible node (sections, cards, connectors, media, widgets, or cold/overridden ink).
+    Node(VisibleNode<'a>),
 }
 
 /// Reusable per-frame GPU staging buffers & inline caches owned by `FrameScratch`.
@@ -111,6 +124,7 @@ pub(crate) struct PackEnv<'a, T: TextCrdt> {
     pub is_dark: bool,
     pub fonts: &'a FontRegistry,
     pub media_statuses: &'a HashMap<(String, Option<u32>), MediaAssetStatus>,
+    pub favicons: &'a FaviconRegistry,
     pub paused_widgets: &'a BTreeSet<NodeId>,
     pub selection: &'a BTreeSet<NodeId>,
     pub hovered_node: Option<&'a NodeId>,
@@ -133,7 +147,7 @@ pub(super) struct ViewportPacker<'a, T: TextCrdt> {
 /// Pack static scene geometry (sections, headers, content nodes) into the prefix of `bufs`.
 /// Returns the `isolated_passes` count accumulated during the static pass.
 pub(crate) fn pack_static_viewport_frame<T: TextCrdt>(
-    visible: &[VisibleNode<'_>],
+    visible: &[StaticEntry<'_>],
     env: &PackEnv<'_, T>,
     slug: &mut SlugBuffers,
     slug_cache: &mut SlugGlyphCache,
@@ -171,14 +185,19 @@ pub(crate) fn pack_dynamic_viewport_frame<T: TextCrdt>(
 }
 
 impl<T: TextCrdt> ViewportPacker<'_, T> {
-    fn pack_static(&mut self, visible: &[VisibleNode<'_>]) {
-        for vn in visible {
-            if matches!(vn.node.kind, NodeKind::Section { .. }) {
-                self.pack_section_surface(vn.node);
-            }
+    fn pack_static(&mut self, visible: &[StaticEntry<'_>]) {
+        let sections = crate::selection_style::section_nested::visible_sections_ordered(
+            self.env.scene.doc,
+            visible.iter().filter_map(|entry| match entry {
+                StaticEntry::Node(vn) => Some(vn.node),
+                StaticEntry::CachedInk { .. } => None,
+            }),
+        );
+        for sec in &sections {
+            self.pack_section_surface(sec);
         }
-        self.pack_section_headers_batched(visible);
-        self.pack_content_nodes_batched(visible);
+        self.pack_section_headers_batched(&sections);
+        self.pack_static_entries_batched(visible);
     }
 
     fn pack_dynamic(
@@ -187,13 +206,15 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         widget_visible: &[VisibleNode<'_>],
     ) {
         if !excluded_visible.is_empty() {
-            for vn in excluded_visible {
-                if matches!(vn.node.kind, NodeKind::Section { .. }) {
-                    self.pack_section_surface(vn.node);
-                }
+            let sections = crate::selection_style::section_nested::visible_sections_ordered(
+                self.env.scene.doc,
+                excluded_visible.iter().map(|vn| vn.node),
+            );
+            for sec in &sections {
+                self.pack_section_surface(sec);
             }
-            self.pack_section_headers_batched(excluded_visible);
-            self.pack_content_nodes_batched(excluded_visible);
+            self.pack_section_headers_batched(&sections);
+            self.pack_content_nodes_batched(excluded_visible, true);
         }
         self.pack_ephemeral_and_wet();
         self.pack_widget_headers_and_paused_frames(widget_visible);
@@ -213,81 +234,21 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         self.pack_peer_cursors();
     }
 
-    fn pack_section_surface(&mut self, node: &Node) {
-        let NodeKind::Section { fill, .. } = &node.kind else {
-            return;
-        };
-        let raw_bounds = self.env.scene.node_bounds_raw(node);
-        let tinted = Oklch::new(fill.l, fill.c, fill.h, fill.a.clamp(0.06, 0.28));
-        push_rect_op(
-            &mut self.bufs.draw_ops,
-            &mut self.bufs.rect_floats,
-            raw_bounds,
-            0.0,
-            tinted,
-            14.0,
-            1.5,
-            self.env.camera,
-        );
-    }
-
-    #[expect(clippy::cast_possible_truncation, reason = "GPU pill f32")]
-    fn pack_section_header_pill(&mut self, node: &Node) {
-        if self.env.inline_edit.section.as_ref() == Some(&node.id) {
-            return;
-        }
-        let NodeKind::Section { title, fill } = &node.kind else {
-            return;
-        };
-        let hdr = self.env.scene.section_header_rect(node);
-        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let (pill_fill, pill_border) = section_pill_colors(
-            *fill,
-            self.env.is_dark,
-            self.env.selection.contains(&node.id),
-        );
-        self.emit_filled_bordered_rect(
-            hdr,
-            0.0,
-            (pill_fill, pill_border),
-            ((6.0 / zoom) as f32, (1.0 / zoom) as f32),
-        );
-
-        let max_w = (hdr.width - 16.0 / zoom).max(0.0);
-        if hdr.height * zoom < 8.0 || max_w <= 1.0 / zoom {
-            return;
-        }
-        let font_world = (12.0 * zoom).max(10.0) / zoom;
-        let baseline_y = hdr.y
-            + (hdr.height - font_world) * 0.5
-            + baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, font_world);
-        self.emit_inline_text(&InlineDraw {
-            text: title,
-            role: InlineRole::SansMedium,
-            origin: Vec2::new(hdr.x + 8.0 / zoom, baseline_y),
-            rot: 0.0,
-            font_world,
-            max_width_world: Some(max_w),
-            center_x: false,
-            color: safe_linear_srgb(foreground_oklch(self.env.is_dark)),
-        });
-    }
-
     fn pack_content_node(&mut self, vn: &VisibleNode<'_>) {
         let node = vn.node;
         let raw_bounds = self.env.scene.node_bounds_raw(node);
         let rot = self.env.scene.node_rotation(node);
         match &node.kind {
-            NodeKind::Card { style, .. } => {
+            NodeKind::Card { fill, style, .. } => {
                 if self.env.editing_id != Some(&node.id)
                     && let Some((layout, eff)) = &vn.card_layout
                 {
-                    self.pack_card_node((*eff, rot), layout, *style);
+                    let effective_style = self.env.scene.card_style(node, *style);
+                    self.pack_card_node((*eff, rot), layout, *fill, effective_style);
                 }
             }
             NodeKind::Ink(stroke) => pack_ink_node(
-                node,
-                stroke,
+                (node, vn.rank, stroke),
                 self.env.scene,
                 (self.env.camera, self.env.viewport),
                 (self.bufs, &mut self.isolated_passes),
@@ -306,11 +267,17 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                     label.as_deref(),
                 );
             }
-            NodeKind::Media { source, is_locked } => {
+            NodeKind::Media {
+                source,
+                is_locked,
+                crop,
+                frame,
+            } => {
+                let effective_crop = self.env.scene.media_crop(node, *crop);
                 pack_media_node(
                     node,
                     (raw_bounds, rot),
-                    (source, *is_locked),
+                    (source, *is_locked, effective_crop, *frame),
                     self.env,
                     (self.slug, self.slug_cache, self.bufs),
                 );
@@ -338,6 +305,9 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
                         error_message: error_message.as_deref(),
                     },
                 );
+            }
+            NodeKind::LinkUnfurl { .. } => {
+                self.pack_link_unfurl_kind((raw_bounds, rot), &node.kind);
             }
             NodeKind::Section { .. } | NodeKind::Group => {}
         }

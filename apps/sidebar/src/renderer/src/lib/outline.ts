@@ -13,11 +13,19 @@ import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
 import { isDaySection, PIN_GROUPS, type Section } from "./sectionnames";
-export { isDaySection, isPinSection, SECTIONS, type DaySection, type PinGroup, type Section } from "./sectionnames";
+export {
+  isDaySection,
+  isDirectorySection,
+  isPinSection,
+  SECTIONS,
+  type DaySection,
+  type PinGroup,
+  type Section,
+} from "./sectionnames";
 
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
- *  (it has only the day's sections), and the pins view. */
-const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s);
+ *  (it has only the day's sections), the pins view, and the largest-threads list. */
+const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s) || s === "largest";
 
 /** At Today (or in the pins view), one section's entries. Pins show as filed in their thread:
  *  `threads[i]` is the one `entries[i]` is pinned in. Recent and By area know the structure
@@ -82,6 +90,7 @@ const QUIET = `${AREAS}/quiet`;
  *  well), glance's (an entry can be on the day and in the week too), and the day's log. */
 const KEYED_APART: Partial<Record<Section, string>> = {
   areas: AREAS,
+  largest: "largest",
   month: "month",
   week: "week",
   yesterday: "yesterday",
@@ -309,8 +318,10 @@ function topAbove(rows: Line[], i: number): Line | undefined {
 /** Arriving where it isn't a log (the pins view, the threads view): a list read from the top, its
  *  first row; else the newest. A day is a log, as a thread is: it arrives at its newest row. */
 export function arrivalKey(rows: Line[]): string | null {
+  const first = rows.find(isRow);
+  if (first?.section === "largest") return first.key;
   const last = rows.findLast(isRow);
-  return (last && fromTop(last.section) ? rows.find(isRow) : last)?.key ?? null;
+  return (last && fromTop(last.section) ? first : last)?.key ?? null;
 }
 
 /** At Today, a day heading before an entry in no thread when the day changes. Only there: the

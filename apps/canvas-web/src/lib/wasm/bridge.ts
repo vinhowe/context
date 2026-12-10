@@ -1,6 +1,7 @@
 import { injectPngCicpChunk, staticCallJson, WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
 import type { FrameView } from "#lib/gpu/types";
+import { hydrateVisibleLinkFavicons } from "#lib/favicon-loader";
 import { hydrateStyleSchema } from "#lib/selection-style";
 import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
@@ -47,14 +48,21 @@ export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
 export type {
   ActionDescriptor,
   CanvasContextMenuState,
+  CardShape,
   CardStyle,
+  CardStyleView,
   ClientKind,
   ConnectorCap,
+  ConnectorRouting,
   ConnectorStyleView,
   EditSessionView,
   EraserMode,
   InkStyleView,
+  LinkUnfurlSize,
+  LinkUnfurlStyleView,
   MathLayout,
+  MediaFrame,
+  MediaStyleView,
   PeerCursor,
   SectionStyleView,
   SelectionOverlayView,
@@ -64,6 +72,7 @@ export type {
   TextSizing,
   TextSpliceInput,
   TextStyleView,
+  TextVerticalAlign,
   ToolPrefsSnapshot,
   VisibleConnector,
   VisibleSection,
@@ -91,6 +100,10 @@ export interface CanvasBridge {
   prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
   readActiveEditSession(): EditSessionView | null;
   resolveDoubleClickAt(screenX: number, screenY: number): DoubleClickOutcome;
+  hitTestLinkAt(screenX: number, screenY: number): string | null;
+  visibleLinkHosts(viewportW: number, viewportH: number): string[];
+  registerFavicon(host: string, sha256: string, mime: string): boolean;
+  hydrateVisibleLinkFavicons?(viewportW: number, viewportH: number): void;
   layoutMath(latex: string, displayMode: boolean): MathLayout | null;
   drainSyncOutbox(): string[];
   receiveSyncMsg(rawJson: string): boolean;
@@ -199,6 +212,12 @@ function createOverlayAndSyncMethods(canvas: WasmCanvas) {
     readActiveEditSession: () => call<EditSessionView | null>("active_edit_session", undefined, null),
     resolveDoubleClickAt: (screenX: number, screenY: number) =>
       call<DoubleClickOutcome>("resolve_double_click_at", { screen_x: screenX, screen_y: screenY }, { kind: "none" }),
+    hitTestLinkAt: (screenX: number, screenY: number) =>
+      call<string | null>("hit_test_link_at", { screen_x: screenX, screen_y: screenY }, null),
+    visibleLinkHosts: (viewportW: number, viewportH: number) =>
+      call<string[]>("visible_link_hosts", { viewport_w: viewportW, viewport_h: viewportH }, []),
+    registerFavicon: (host: string, sha256: string, mime: string) =>
+      call<boolean>("register_favicon", { host, sha256, mime }, false),
     layoutMath: (latex: string, displayMode: boolean) =>
       call<MathLayout | null>("layout_math", { latex, display_mode: displayMode }, null),
     drainSyncOutbox: () => call<unknown[]>("drain_sync_outbox", undefined, []).map((m) => JSON.stringify(m)),
@@ -226,7 +245,7 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     ...(opts?.onFontsUpdated ? { onFontsUpdated: opts.onFontsUpdated } : {}),
   });
 
-  return {
+  const bridge: CanvasBridge = {
     canvas,
     ...buildWidgetMethods(canvas),
     ...createSemanticMethods(canvas),
@@ -241,4 +260,13 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
       canvas.free();
     },
   };
+  bridge.hydrateVisibleLinkFavicons = (viewportW, viewportH) => {
+    if (!disposed) {
+      hydrateVisibleLinkFavicons(bridge, viewportW, viewportH, {
+        onRegistered: opts?.onFontsUpdated,
+        isDisposed: () => disposed,
+      });
+    }
+  };
+  return bridge;
 }

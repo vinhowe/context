@@ -7,9 +7,9 @@ use crate::connector::{
 use crate::ephemeral::ResolvedDraft;
 use crate::frame::{
     DIMMED_ERASE_OPACITY, INK_FLOATS_PER_SEGMENT, emit_capsule, pack_anchor_bounds, push_ink_op,
-    push_rect_op, safe_linear_srgb,
+    push_rect_op,
 };
-use crate::ink::{InkLodTier, InkSlice, emit_cached_ink_segments, pack_ink_segments};
+use crate::ink::{InkLodTier, InkSlice, pack_ink_segments};
 use crate::scene::EffectiveScene;
 use crate::state::{CreatingConnectorState, WetInkStroke};
 use canvas_math::{Camera, Oklch, Rect, Vec2};
@@ -74,7 +74,7 @@ pub(crate) fn pack_wet_local(
     isolated_passes: &mut usize,
 ) {
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(wet.color);
+    let mut color = bufs.ink_cache.resolve_color(wet.color);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;
@@ -106,7 +106,7 @@ pub(crate) fn pack_wet_slice(
 ) {
     let (camera, _viewport) = view;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
+    let mut color = bufs.ink_cache.resolve_color(oklch);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;
@@ -252,7 +252,7 @@ pub(crate) fn pack_connector_route(
     let (camera, _viewport) = view;
     let (oklch, width, start_cap, end_cap) = style;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(oklch);
+    let mut color = bufs.ink_cache.resolve_color(oklch);
     let opacity = color.a;
     if opacity < 0.999 {
         color.a = 1.0;
@@ -289,42 +289,75 @@ pub(crate) fn pack_connector_route(
     );
 }
 
+/// Fast path for a warm cached static ink stroke (`BTreeMap`-free, single `memcpy` on anchor match).
+pub(crate) fn pack_cached_ink_rank(
+    rank: u32,
+    world_bounds: Rect,
+    camera: Camera,
+    bufs: (&mut FrameBuffers, &mut usize),
+) {
+    let (bufs, isolated_passes) = bufs;
+    let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
+    let lod = InkLodTier::from_zoom(camera.zoom);
+    let Some((opacity, base_width)) =
+        bufs.ink_cache
+            .emit_cached_hit(rank, lod, camera, &mut bufs.ink_floats)
+    else {
+        return;
+    };
+    let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
+    let pad_world = f64::from(base_width) + 6.0 / Camera::clamped_zoom(camera.zoom);
+    let bounds = pack_anchor_bounds(world_bounds, camera, pad_world);
+    push_ink_op(
+        &mut bufs.draw_ops,
+        (start_seg, seg_count),
+        opacity,
+        bounds,
+        isolated_passes,
+    );
+}
+
 pub(crate) fn pack_ink_node(
-    node: &Node,
-    stroke: &InkStroke,
+    item: (&Node, Option<u32>, &InkStroke),
     scene: &EffectiveScene<'_>,
     view: (Camera, Vec2),
     bufs: (&mut FrameBuffers, &mut usize),
 ) {
+    let (node, rank, stroke) = item;
     let (camera, _viewport) = view;
     let (bufs, isolated_passes) = bufs;
     let start_seg = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT;
-    let mut color = safe_linear_srgb(stroke.color);
-    let opacity = if scene.is_dimmed(&node.id) {
-        color.a * DIMMED_ERASE_OPACITY
+    let is_dimmed = scene.is_dimmed(&node.id);
+    let live_transform = scene.ink_transform(&node.id);
+    let opacity = if live_transform.is_none()
+        && let Some(r) = rank
+    {
+        let lod = InkLodTier::from_zoom(camera.zoom);
+        bufs.ink_cache
+            .populate_and_emit(r, stroke, (lod, camera, is_dimmed), &mut bufs.ink_floats)
     } else {
-        color.a
-    };
-    if opacity < 0.999 {
-        color.a = 1.0;
-    }
-    if let Some(transform) = scene.ink_transform(&node.id) {
+        let mut color = bufs.ink_cache.resolve_color(stroke.color);
+        let eff_opacity = if is_dimmed {
+            color.a * DIMMED_ERASE_OPACITY
+        } else {
+            color.a
+        };
+        if eff_opacity < 0.999 {
+            color.a = 1.0;
+        }
         pack_ink_segments(
             InkSlice {
                 origin: stroke.origin,
                 color,
                 base_width: stroke.base_width,
                 points: &stroke.points,
-                transform: Some(transform),
+                transform: live_transform,
             },
             camera,
             &mut bufs.ink_floats,
         );
-    } else {
-        let lod = InkLodTier::from_zoom(camera.zoom);
-        let segs = bufs.ink_cache.get_or_tessellate(&node.id, stroke, lod);
-        emit_cached_ink_segments(segs, color, camera, &mut bufs.ink_floats);
-    }
+        eff_opacity
+    };
     let seg_count = bufs.ink_floats.len() / INK_FLOATS_PER_SEGMENT - start_seg;
     let pad_world = f64::from(stroke.base_width) + 6.0 / Camera::clamped_zoom(camera.zoom);
     let bounds = pack_anchor_bounds(scene.node_bounds_raw(node), camera, pad_world);

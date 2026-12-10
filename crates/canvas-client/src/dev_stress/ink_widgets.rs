@@ -127,6 +127,7 @@ pub(super) fn build_widget_zone(spec: PresetSpec, bounds: Rect, z: &mut ZGen) ->
             width: 2.5,
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
+            routing: canvas_schema::ConnectorRouting::Elbow,
             label: (i % 4 == 0).then(|| format!("edge {}", i + 1)),
         };
         nodes.push(node_shell(

@@ -11,7 +11,9 @@ use canvas_schema::{
 use std::collections::BTreeMap;
 
 pub(crate) use cache::InkTessCache;
-pub use tessellate::{emit_cached_ink_segments, pack_ink_segments, tessellate_world_segments};
+pub use tessellate::pack_ink_segments;
+#[cfg(test)]
+pub(crate) use tessellate::tessellate_world_segments;
 pub(crate) use wet_cache::WetInkCache;
 
 /// Borrowed view over either a committed or wet ink stroke for GPU packing.
@@ -33,8 +35,10 @@ pub enum InkLodTier {
     Medium = 1,
     /// `0.16 <= zoom < 0.45`: zoomed-out overview with Douglas-Peucker simplification + quadratic curves.
     Low = 2,
-    /// `zoom < 0.16`: macro board overview (aggressive simplification preserving stroke silhouette).
+    /// `0.06 <= zoom < 0.16`: macro board overview (aggressive simplification preserving stroke silhouette).
     Macro = 3,
+    /// `zoom < 0.06`: ultra-macro full-board overview (`12wu <= 0.72 CSS px`, minimal segments).
+    UltraMacro = 4,
 }
 
 impl InkLodTier {
@@ -47,8 +51,10 @@ impl InkLodTier {
             Self::Medium
         } else if z >= 0.16 {
             Self::Low
-        } else {
+        } else if z >= 0.06 {
             Self::Macro
+        } else {
+            Self::UltraMacro
         }
     }
 
@@ -58,11 +64,12 @@ impl InkLodTier {
             Self::Medium => 0.05,
             Self::Low => 1.5,
             Self::Macro => 4.2,
+            Self::UltraMacro => 12.0,
         }
     }
 
     pub(crate) const fn use_curves(self) -> bool {
-        !matches!(self, Self::Macro)
+        !matches!(self, Self::Macro | Self::UltraMacro)
     }
 }
 

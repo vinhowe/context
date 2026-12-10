@@ -1,6 +1,6 @@
 // The sidebar's main process: startup wiring. The window and its placement live in window.ts,
 // ⌥Tab in cycle.ts, IPC in ipc.ts, pictures in assets.ts (the log is the renderer's: docs/livestore.md).
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { app, globalShortcut, protocol, screen, session } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
@@ -12,6 +12,8 @@ import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
 import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc, registerStatsIpc } from "./ipc.js";
+import { ExternalUrlRouter } from "./browser/default-browser.js";
+import { chromeUserAgent } from "./browser/helpers.js";
 import { registerBrowserIpc } from "./browser/ipc.js";
 import { BrowserManager } from "./browser/manager.js";
 import { LiveFrameManager } from "./live-frames.js";
@@ -41,6 +43,7 @@ import { watchKeyTaps } from "./keytaps.js";
 import { loadNative } from "./wm.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
+const sidebarRoot = resolve(here, "../..");
 const DISPLAY_SETTLE_MS = 250;
 const NATIVE_LOG_MS = 1500;
 const USAGE_WRITE_MS = 60_000;
@@ -52,6 +55,7 @@ const CONTEXT_WARM_DELAY_MS = 1500;
 // Own name ⇒ own userData dir and single-instance lock, independent of the overlay.
 startReached("modules");
 app.setName("Context");
+app.userAgentFallback = chromeUserAgent();
 // Enable HTML-in-Canvas (CanvasDrawElement) on Electron 45 (on by default in Electron 46).
 app.commandLine.appendSwitch("enable-blink-features", "CanvasDrawElement");
 initDiagnostics({ build: readRunningBuild(here), plannedRestart: restarting() });
@@ -62,12 +66,12 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "crx", privileges: { standard: true, secure: true, bypassCSP: true, supportFetchAPI: true } },
 ]);
 
-if (process.env.SIDEBAR_DEBUG) {
+if (process.env.SIDEBAR_DEBUG && process.env.SIDEBAR_DEBUG !== "0") {
   app.commandLine.appendSwitch("remote-debugging-port", process.env.SIDEBAR_DEBUG_PORT ?? "9334");
   app.commandLine.appendSwitch("remote-allow-origins", "*");
 }
 
-const native = loadNative(app.getAppPath());
+const native = loadNative(sidebarRoot);
 startReached("native");
 
 /** A global shortcut, counted as used (usage.ts) by its keys as macOS writes them
@@ -191,6 +195,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
       sidebar.watchWindow(win);
       native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
     },
+    onBeforeInput: (e, input) => browserManager?.handleShellBeforeInput(e, input) ?? false,
   });
   contextWin = context;
   agentsBackend = new AgentsBackend({
@@ -210,18 +215,24 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
   return { writing, context };
 }
 
-function watchActivate(targets: ActivateTargets): void {
+function watchActivate(targets: ActivateTargets & { context: ContextWindow }): void {
   const onActivate = () => {
     handleAppActivate(targets);
   };
+  externalUrls?.attach((url) => {
+    targets.context.show({ kind: "browser" });
+    void browserManager?.createTab(url, true).catch(() => undefined);
+  });
   app.on("activate", onActivate);
-  app.on("second-instance", onActivate);
+  app.on("second-instance", (_e, argv) => {
+    if (!externalUrls?.handleSecondInstance(argv)) onActivate();
+  });
 }
 
 function startStats(sidebar: SidebarWindow, test: boolean): void {
   statsService = new StatsService({
     userData: app.getPath("userData"),
-    appPath: app.getAppPath(),
+    appPath: sidebarRoot,
     enabled: !test,
     onSnapshot: (snap) => sidebar.push("stats:snapshot", snap),
   });
@@ -319,6 +330,7 @@ function keepUp(sidebar: SidebarWindow): void {
 let liveFrameManager: LiveFrameManager | null = null;
 let browserManager: BrowserManager | null = null;
 let statsService: StatsService | null = null;
+let externalUrls: ExternalUrlRouter | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
@@ -338,6 +350,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   restarted();
+  externalUrls = new ExternalUrlRouter();
   void app.whenReady().then(start);
   app.on("will-quit", () => {
     void prepareShutdown();

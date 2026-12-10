@@ -115,6 +115,21 @@ struct CopyText: View {
   }
 }
 
+/// Static lookup for accessibility/tooltip labels backed by the bundled `Catalog.json`.
+enum CanvasCopy {
+  private static let entries: [String: CopyEntry] = {
+    guard let url = Bundle.main.url(forResource: "Catalog", withExtension: "json"),
+      let data = try? Data(contentsOf: url),
+      let decoded = try? JSONDecoder().decode([String: CopyEntry].self, from: data)
+    else { return [:] }
+    return decoded
+  }()
+
+  static func text(_ id: String) -> String {
+    entries[id]?.template ?? id
+  }
+}
+
 private struct OptionalAccessibilityIdentifier: ViewModifier {
   let identifier: String?
 

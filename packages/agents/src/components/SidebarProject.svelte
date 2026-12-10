@@ -81,6 +81,9 @@
       >
         <StatusDot status={entry.thread.status} />
         <span class="truncate">{entry.thread.title}</span>
+        {#if entry.thread.pinnedAt}
+          <Icon name="pin" class="ml-auto size-3 shrink-0 text-muted-foreground" />
+        {/if}
       </button>
     {/if}
   {/each}

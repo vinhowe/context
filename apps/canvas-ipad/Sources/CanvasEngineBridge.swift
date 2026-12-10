@@ -92,6 +92,8 @@ final class CanvasEngineBridge {
   var eraserMode: CanvasEraserMode = .vectorSplit
   var penPresets: [Float] = [2.0, 4.0, 8.0]
   var activePenPreset: Int = 1
+  var highlighterPresets: [Float] = [16.0, 24.0, 40.0]
+  var activeHighlighterPreset: Int = 1
   var eraserPresets: [Float] = [8.0, 16.0, 32.0]
   var activeEraserPreset: Int = 1
   var colors: [OklchColor] = []
@@ -307,29 +309,13 @@ final class CanvasEngineBridge {
     }
     if snap.pen_presets.count >= 3 { penPresets = Array(snap.pen_presets.prefix(3)) }
     activePenPreset = max(0, min(2, snap.active_pen_preset))
+    if snap.highlighter_presets.count >= 3 { highlighterPresets = Array(snap.highlighter_presets.prefix(3)) }
+    activeHighlighterPreset = max(0, min(2, snap.active_highlighter_preset))
     if snap.eraser_presets.count >= 3 { eraserPresets = Array(snap.eraser_presets.prefix(3)) }
     activeEraserPreset = max(0, min(2, snap.active_eraser_preset))
     eraserMode = snap.eraser_mode == "whole_stroke" ? .wholeStroke : .vectorSplit
     if !snap.color_presets.isEmpty { colors = snap.color_presets }
     activeColorIndex = max(0, min(max(colors.count - 1, 0), snap.active_color_index))
-  }
-
-  func loadRemotePrefs() async {
-    guard !isDisposed, let client = syncClient, let json = await client.loadToolPrefsJson() else {
-      return
-    }
-    guard !Task.isCancelled, !isDisposed else { return }
-    _ = applyToolPrefsJson(json)
-  }
-
-  func scheduleSavePrefs() {
-    guard let json = readToolPrefsJson() else { return }
-    prefsSaveTask?.cancel()
-    prefsSaveTask = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(250))
-      guard !Task.isCancelled else { return }
-      await self?.syncClient?.saveToolPrefsJson(json)
-    }
   }
 
 
@@ -353,45 +339,15 @@ final class CanvasEngineBridge {
     isDark: Bool = true
   ) -> CanvasFrameView {
     guard let ffi else {
-      return CanvasFrameView(
-        origin_x: 0,
-        origin_y: 0,
-        zoom: 1,
-        rect_ptr: nil,
-        rect_float_len: 0,
-        ink_ptr: nil,
-        ink_float_len: 0,
-        draw_op_ptr: nil,
-        draw_op_float_len: 0,
-        node_count: 0,
-        tool_mode: 0,
-        eraser_mode: 0,
-        active_pen_width: 4,
-        active_eraser_radius: 16,
-        active_color_r: 0.25,
-        active_color_g: 0.45,
-        active_color_b: 0.95,
-        active_color_a: 1,
-        can_undo: false,
-        can_redo: false,
-        glyph_ptr: nil,
-        glyph_float_len: 0,
-        slug_curve_ptr: nil,
-        slug_curve_float_len: 0,
-        slug_band_ptr: nil,
-        slug_band_u32_len: 0,
-        slug_epoch: 0,
-        image_quad_ptr: nil,
-        image_quad_float_len: 0,
-        image_assets_epoch: 0,
-        anchor_offset_rel_x: 0,
-        anchor_offset_rel_y: 0,
-        static_epoch: 0,
-        static_rect_float_len: 0,
-        static_ink_float_len: 0,
-        static_glyph_float_len: 0,
-        static_image_quad_float_len: 0
-      )
+      var empty = CanvasFrameView()
+      empty.zoom = 1
+      empty.active_pen_width = 4
+      empty.active_eraser_radius = 16
+      empty.active_color_r = 0.25
+      empty.active_color_g = 0.45
+      empty.active_color_b = 0.95
+      empty.active_color_a = 1
+      return empty
     }
     if let dpr {
       setDpr(dpr)
@@ -456,7 +412,7 @@ final class CanvasEngineBridge {
       refreshRemotePeers()
     }
     let rustNeedsRedraw = ffi.takeNeedsRedraw()
-    if (step & 1) != 0 || (step & 2) != 0 || rustNeedsRedraw {
+    if step != 0 || rustNeedsRedraw || ffi.stepPresence(0) != 0 {
       onNeedsRedraw?()
     }
     return view

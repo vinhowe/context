@@ -80,6 +80,7 @@ fn apply_ops_sanitized_repairs_dangling_self_bound_overflow_and_unsafe_widget() 
             start_cap: ConnectorCap::None,
             end_cap: ConnectorCap::Arrow,
             label: None,
+            routing: canvas_schema::ConnectorRouting::default(),
         },
         extra: BTreeMap::new(),
     };

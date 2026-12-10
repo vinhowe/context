@@ -1,10 +1,18 @@
-import { existsSync, watch, type FSWatcher } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync, type FSWatcher } from "node:fs";
+import { join, resolve } from "node:path";
 import { BrowserWindow, dialog, type BaseWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
 import { describeExtension, firstUrl, popupBounds, readManifestPath } from "./extensions-diag.js";
-import { loadExtensionConfig, type DisabledExtensionRecord, type ExtensionLogStore } from "./extensions-store.js";
+import {
+  buildGoogleAuthUaPreloadCjs,
+  EXTENSION_BROWSER_SYNC_CJS,
+  EXTENSION_SW_SHIM_CJS,
+  loadExtensionConfig,
+  type DisabledExtensionRecord,
+  type ExtensionLogStore,
+} from "./extensions-store.js";
+import { firefoxUserAgent } from "./helpers.js";
 
 /** Manages debounced fs.watch auto-reloads for unpacked Chrome extensions. */
 export class ExtensionWatchManager {
@@ -134,6 +142,55 @@ export function launchExtensionPopupWindow(
   void win.loadURL(`chrome-extension://${ext.id}/${page.replace(/^\/+/, "")}`);
   if (openDevTools) win.webContents.once("dom-ready", () => win.webContents.openDevTools({ mode: "right" }));
   return { ok: true, id: ext.id };
+}
+
+function writePreloadScript(userDataDir: string, filename: string, content: string): string {
+  mkdirSync(userDataDir, { recursive: true });
+  const filePath = join(userDataDir, filename);
+  if (!existsSync(filePath) || readFileSync(filePath, "utf8") !== content) {
+    writeFileSync(filePath, content, "utf8");
+  }
+  return filePath;
+}
+
+/** Register MV3 service-worker & frame CJS shims (chrome/browser.commands) before electron-chrome-extensions freezes chrome. */
+export function registerExtensionApiShims(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(userDataDir, "browser-ext-sw-shim.cjs", EXTENSION_SW_SHIM_CJS);
+  browserSession.registerPreloadScript({ id: "context-ext-sw-shim", type: "service-worker", filePath });
+  browserSession.registerPreloadScript({
+    id: "context-ext-frame-shim",
+    type: "frame",
+    filePath,
+    includeGlobs: ["chrome-extension://*"],
+  });
+}
+
+/** Mirror electron-chrome-extensions' patched `chrome.*` APIs onto Chromium 144+'s separate `globalThis.browser`. */
+export function registerExtensionBrowserSync(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(userDataDir, "browser-ext-browser-sync.cjs", EXTENSION_BROWSER_SYNC_CJS);
+  browserSession.registerPreloadScript({ id: "context-ext-sw-browser-sync", type: "service-worker", filePath });
+  browserSession.registerPreloadScript({
+    id: "context-ext-frame-browser-sync",
+    type: "frame",
+    filePath,
+    includeGlobs: ["chrome-extension://*"],
+  });
+}
+
+/** Register frame preload on Google auth origins so JS `navigator.userAgent` matches our Firefox headers across redirects. */
+export function registerGoogleAuthUaPreload(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(
+    userDataDir,
+    "browser-google-auth-ua.cjs",
+    buildGoogleAuthUaPreloadCjs(firefoxUserAgent()),
+  );
+  browserSession.registerPreloadScript({
+    id: "context-google-auth-ua",
+    type: "frame",
+    filePath,
+    matches: ["https://*.google.com/*", "https://google.com/*", "https://accounts.youtube.com/*"],
+    excludeMatches: ["https://chromewebstore.google.com/*"],
+  });
 }
 
 export function createChromeExtensions(

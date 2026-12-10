@@ -92,6 +92,8 @@ action_registry! {
         ["card", "sticky", "note", "box", "add", "create"], chord = "S";
     ToolInk => "tool.ink", "action.tool_ink", "Ink Pen Tool", "Tools",
         ["pen", "draw", "pencil", "marker", "sketch", "write"], chord = "P";
+    ToolHighlighter => "tool.highlighter", "action.tool_highlighter", "Highlighter Tool", "Tools",
+        ["highlighter", "highlight", "marker", "translucent", "draw"], chord = "Shift+P";
     ToolEraser => "tool.eraser", "action.tool_eraser", "Eraser Tool", "Tools",
         ["erase", "rub", "delete", "clear", "remove"], chord = "E";
     ToolLasso => "tool.lasso", "action.tool_lasso", "Lasso Select Tool", "Tools",
@@ -306,11 +308,16 @@ pub fn action_availability(engine: &CanvasEngine, id: ActionId) -> ActionAvailab
             ActionAvailability::Disabled("action.reason_nothing_to_redo")
         }
         ActionId::ToolSizeDecrease | ActionId::ToolSizeIncrease
-            if !matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Eraser) =>
+            if !matches!(
+                engine.tool_mode,
+                ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser
+            ) =>
         {
             ActionAvailability::Disabled("action.reason_requires_draw_tool")
         }
-        ActionId::SelectPenPreset(_) if engine.tool_mode != ToolMode::Ink => {
+        ActionId::SelectPenPreset(_)
+            if !matches!(engine.tool_mode, ToolMode::Ink | ToolMode::Highlighter) =>
+        {
             ActionAvailability::Hidden
         }
         ActionId::SelectEraserPreset(_) if engine.tool_mode != ToolMode::Eraser => {
@@ -444,6 +451,7 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolText => engine.set_tool_mode(ToolMode::Text),
         ActionId::ToolCard => engine.set_tool_mode(ToolMode::Card),
         ActionId::ToolInk => engine.set_tool_mode(ToolMode::Ink),
+        ActionId::ToolHighlighter => engine.set_tool_mode(ToolMode::Highlighter),
         ActionId::ToolEraser => engine.set_tool_mode(ToolMode::Eraser),
         ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
         ActionId::ToolSection => engine.set_tool_mode(ToolMode::Section),
@@ -458,6 +466,9 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         }
         ActionId::SetEraserModePixel => engine.prefs.eraser_mode = EraserMode::VectorSplit,
         ActionId::SetEraserModeStroke => engine.prefs.eraser_mode = EraserMode::WholeStroke,
+        ActionId::SelectPenPreset(idx) if engine.tool_mode == ToolMode::Highlighter => {
+            engine.prefs.select_highlighter_preset(idx);
+        }
         ActionId::SelectPenPreset(idx) => {
             engine.set_tool_mode(ToolMode::Ink);
             engine.prefs.select_pen_preset(idx);
@@ -699,25 +710,7 @@ fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
 }
 
 fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
-    match engine.tool_mode {
-        ToolMode::Ink => {
-            let slot = engine.prefs.active_pen_preset;
-            let next = engine.prefs.active_pen_width() + dir * 1.5;
-            engine.prefs.set_pen_preset_width(slot, next);
-        }
-        ToolMode::Eraser => {
-            let slot = engine.prefs.active_eraser_preset;
-            let next = engine.prefs.active_eraser_radius() + dir * 4.0;
-            engine.prefs.set_eraser_preset_radius(slot, next);
-        }
-        ToolMode::Select
-        | ToolMode::Hand
-        | ToolMode::Text
-        | ToolMode::Card
-        | ToolMode::Lasso
-        | ToolMode::Section
-        | ToolMode::Connector => {}
-    }
+    engine.prefs.nudge_brush_size(engine.tool_mode.to_u8(), dir);
 }
 
 fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {

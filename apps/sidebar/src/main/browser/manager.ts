@@ -13,19 +13,44 @@ import type {
   BrowserHostCommand,
   BrowserPushes,
   BrowserStateSnapshot,
+  BrowserViewportLayout,
 } from "../../shared/browser-ipc.js";
 import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
-import { applyFindInPage, applySwipeNavigation, executeBrowserInputAction, savePageWithDialog } from "./actions.js";
+import type {
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "../../shared/chrome-import.js";
+import {
+  applyFindInPage,
+  attachHostWindowListeners,
+  executeBrowserInputAction,
+  historyUrlAtOffset,
+  savePageWithDialog,
+} from "./actions.js";
+import { runChromeImport } from "./chrome-import.js";
+import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
+import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
-import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl } from "./helpers.js";
+import {
+  registerExtensionApiShims,
+  registerExtensionBrowserSync,
+  registerGoogleAuthUaPreload,
+} from "./extensions-watch.js";
+import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
+import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
+import { isCloseTabInput } from "./shortcuts.js";
+import { BrowserStatusBubble } from "./status-bubble.js";
 import { BrowserTabPool } from "./tabs.js";
+import { BrowserZoomStore } from "./zoom-store.js";
 
 export interface BrowserManagerOptions {
   readonly getHostWindow: () => BaseWindow | null;
@@ -40,17 +65,17 @@ export class BrowserManager {
   readonly browserSession: Session;
   readonly downloads: BrowserDownloadManager;
   readonly extensions: BrowserExtensionHost;
+  readonly history: BrowserHistoryStore;
   readonly overlays: BrowserOverlayHost;
   readonly permissions: BrowserPermissionStore;
   readonly pool: BrowserTabPool;
 
+  private readonly userDataDir: string;
   private readonly sessionStore: BrowserSessionStore;
+  private readonly zoom: BrowserZoomStore;
+  private readonly statusBubble = new BrowserStatusBubble();
   private hostWindow: BaseWindow | null = null;
-  private hostListeners: {
-    win: BaseWindow;
-    onSwipe: (_e: Electron.Event, dir: string) => void;
-    onClosed: () => void;
-  } | null = null;
+  private stopHostListeners: (() => void) | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
   private readyPromise: Promise<void> | null = null;
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
@@ -58,10 +83,20 @@ export class BrowserManager {
 
   constructor(private readonly opts: BrowserManagerOptions) {
     const userDataDir = app.getPath("userData");
+    this.userDataDir = userDataDir;
+    const userAgent = chromeUserAgent();
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
-    this.browserSession.setUserAgent(chromeUserAgent());
+    this.browserSession.setUserAgent(userAgent);
+    this.browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
+      const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent, details.url);
+      callback(updated ? { requestHeaders: updated } : {});
+    });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
+    registerExtensionApiShims(this.browserSession, userDataDir);
+    registerGoogleAuthUaPreload(this.browserSession, userDataDir);
     this.permissions = new BrowserPermissionStore(userDataDir);
+    this.history = new BrowserHistoryStore(userDataDir);
+    this.zoom = new BrowserZoomStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);
     this.overlays = this.createOverlayHost();
     this.permissions.installOn(this.browserSession, (prompt) => this.overlays.requestPermission(prompt));
@@ -69,6 +104,7 @@ export class BrowserManager {
     const pushDownloads = () => this.push("browser:downloads", this.downloads.list());
     this.downloads = new BrowserDownloadManager(this.browserSession, pushDownloads, pushDownloads);
     this.extensions = this.createExtensionHost();
+    registerExtensionBrowserSync(this.browserSession, userDataDir);
     this.chromeExtensions = this.extensions.chromeExtensions;
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
     this.stopDialogs = installBrowserDialogs({
@@ -118,6 +154,12 @@ export class BrowserManager {
       onSavePage: () => void savePageWithDialog(this.ensureHost(), this.pool.activeWebContents()),
       onPrintPage: () => this.pool.activeWebContents()?.print(),
       onInputAction: (action) => executeBrowserInputAction(action, this),
+      onVisit: (url, title, titleOnly) => {
+        if (titleOnly) this.history.updateTitle(url, title);
+        else this.history.recordVisit(url, title);
+      },
+      onTargetUrl: (url) => this.statusBubble.setUrl(url),
+      zoom: this.zoom,
     });
   }
 
@@ -170,13 +212,8 @@ export class BrowserManager {
   }
 
   private detachHostListeners(): void {
-    if (!this.hostListeners) return;
-    const { win, onSwipe, onClosed } = this.hostListeners;
-    this.hostListeners = null;
-    if (!win.isDestroyed()) {
-      win.removeListener("swipe", onSwipe);
-      win.removeListener("closed", onClosed);
-    }
+    this.stopHostListeners?.();
+    this.stopHostListeners = null;
   }
 
   attachHost(win: BaseWindow): void {
@@ -184,20 +221,25 @@ export class BrowserManager {
     this.detachHostListeners();
     this.hostWindow = win;
     this.pool.attachHost(win);
+    this.statusBubble.attachHost(win);
     this.scheduleBoot();
-    const onSwipe = (_e: Electron.Event, direction: string): void => {
-      if (this.pool.visible) applySwipeNavigation(this.pool.activeWebContents(), direction);
-    };
-    const onClosed = (): void => {
-      if (this.hostWindow === win) {
+    this.stopHostListeners = attachHostWindowListeners(win, {
+      isVisible: () => this.pool.visible,
+      getActiveWc: () => this.pool.activeWebContents(),
+      onHideBubble: () => this.statusBubble.hide(),
+      onClosed: () => {
+        if (this.hostWindow !== win) return;
         this.detachHostListeners();
         this.hostWindow = null;
         this.pool.detachHost(win);
-      }
-    };
-    this.hostListeners = { win, onSwipe, onClosed };
-    win.on("swipe", onSwipe);
-    win.on("closed", onClosed);
+        this.statusBubble.detachHost(win);
+      },
+    });
+  }
+
+  setLayout(layout: BrowserViewportLayout): void {
+    this.pool.setLayout(layout);
+    this.statusBubble.setLayout(layout);
   }
 
   snapshot(): BrowserStateSnapshot {
@@ -210,6 +252,7 @@ export class BrowserManager {
       extensionLogs: this.extensions.listLogs(),
       versions: { electron: process.versions.electron, chrome: process.versions.chrome },
       partition: BROWSER_PARTITION,
+      isDefaultBrowser: isDefaultWebBrowser(),
     };
   }
 
@@ -268,6 +311,8 @@ export class BrowserManager {
     buildTabContextMenu(target, this.pool.count, {
       reload: () => this.pool.reloadTab(id),
       duplicate: () => void this.duplicateTab(id),
+      togglePin: () => this.pool.togglePin(id),
+      resetPinnedUrl: () => this.pool.resetPinnedUrl(id),
       toggleMute: () => this.pool.toggleMute(id),
       discard: () => this.pool.discard(id),
       close: () => this.pool.close(id),
@@ -301,11 +346,13 @@ export class BrowserManager {
     this.detachHostListeners();
     this.hostWindow = null;
     this.sessionStore.flush();
+    this.history.flush();
     this.stopDialogs?.();
     this.stopDialogs = null;
     this.downloads.dispose();
     this.extensions.dispose();
     this.overlays.dispose();
+    this.statusBubble.dispose();
     this.pool.dispose();
   }
 
@@ -350,5 +397,55 @@ export class BrowserManager {
 
   togglePin(): void {
     this.opts.onTogglePin?.();
+  }
+
+  openHistory(): void {
+    this.ensureHost();
+    this.overlays.openHistory();
+  }
+
+  openNavOffset(offset: -1 | 0 | 1): Promise<number | null> {
+    const url = historyUrlAtOffset(this.pool.activeWebContents(), offset);
+    return url ? this.createTab(url, true) : Promise.resolve(null);
+  }
+
+  viewSource(): void {
+    const url = this.pool.activeUrl();
+    if (url && (url.startsWith("http://") || url.startsWith("https://"))) {
+      void this.createTab(`view-source:${url}`, true);
+    }
+  }
+
+  listChromeProfiles(): ChromeProfileSummary[] {
+    return discoverChromeProfiles();
+  }
+
+  previewChromeProfile(profileId: string): ChromeProfilePreview | null {
+    const installedIds = new Set(this.extensions.listExtensions().map((e) => e.id));
+    return previewChromeProfile(profileId, installedIds);
+  }
+
+  importFromChrome(req: ChromeImportRequest): Promise<ChromeImportReport> {
+    return runChromeImport(req, {
+      userDataDir: this.userDataDir,
+      browserSession: this.browserSession,
+      permissions: this.permissions,
+      history: this.history,
+      importBookmarkTabs: (items, mode) => this.pool.importBookmarks(items, mode),
+      onExtensionsChanged: () => this.push("browser:extensions", this.extensions.listExtensions()),
+    });
+  }
+
+  openChromeImport(): void {
+    this.ensureHost();
+    this.overlays.openChromeImport();
+  }
+
+  /** Intercept Cmd+W in the Context shell before macOS File -> Close hides the whole window. */
+  handleShellBeforeInput(event: Electron.Event, input: Electron.Input): boolean {
+    if (!this.pool.visible || this.pool.activeTabId === null || !isCloseTabInput(input)) return false;
+    event.preventDefault();
+    if (!input.isAutoRepeat) this.pool.close(this.pool.activeTabId);
+    return true;
   }
 }

@@ -11,6 +11,7 @@ pub enum ActionId {
     ToolText,
     ToolCard,
     ToolInk,
+    ToolHighlighter,
     ToolEraser,
     ToolLasso,
     ToolSection,

@@ -5,7 +5,6 @@
 
 use crate::CanvasEngine;
 use crate::connector::{connector_bounds_in_scene, connector_midpoint, route_connector_in_scene};
-use crate::editing::card_text_and_style;
 use crate::geometry::{effective_card_size, node_local_to_world, rotated_rect_aabb};
 use crate::pack_media::MediaAssetStatus;
 use crate::scene::EffectiveScene;
@@ -304,7 +303,7 @@ fn project_cards(
     nodes
         .iter()
         .filter_map(|node| {
-            let (text_key, style) = card_text_and_style(node)?;
+            let (text_key, style) = scene.card_text_and_style(node)?;
             let raw_bounds = scene.node_bounds_raw(node);
             let rot = scene.node_rotation(node);
             let text = engine.sync.text.get_text(text_key);
@@ -577,7 +576,10 @@ fn project_media(
     nodes
         .iter()
         .filter_map(|node| {
-            let NodeKind::Media { source, is_locked } = &node.kind else {
+            let NodeKind::Media {
+                source, is_locked, ..
+            } = &node.kind
+            else {
                 return None;
             };
             let bounds = scene.node_bounds_raw(node);
@@ -589,11 +591,8 @@ fn project_media(
                 }
             };
             let status = if source.is_valid() {
-                engine
-                    .media_statuses
-                    .get(&(sha256.to_ascii_lowercase(), page_index))
-                    .copied()
-                    .unwrap_or(MediaAssetStatus::Loading)
+                let key = (sha256.to_ascii_lowercase(), page_index);
+                engine.media_statuses.get(&key).copied().unwrap_or_default()
             } else {
                 MediaAssetStatus::Error
             };
@@ -680,10 +679,7 @@ mod tests {
                 bounds: Rect::new(20.0, 20.0, 400.0, 300.0),
                 rotation_rad: 0.0,
                 z_order: "0a".to_owned(),
-                kind: NodeKind::Section {
-                    title: "Group Area".to_owned(),
-                    fill: Oklch::new(0.62, 0.0, 0.0, 0.14),
-                },
+                kind: NodeKind::section("Group Area", Oklch::new(0.62, 0.0, 0.0, 0.14)),
                 extra: BTreeMap::new(),
             },
             Node {
@@ -693,16 +689,13 @@ mod tests {
                 rotation_rad: 0.0,
                 z_order: "a1".to_owned(),
                 kind: NodeKind::Connector {
-                    start: ConnectorEndpoint::Free {
-                        pos: Vec2::new(60.0, 60.0),
-                    },
-                    end: ConnectorEndpoint::Free {
-                        pos: Vec2::new(300.0, 200.0),
-                    },
+                    start: ConnectorEndpoint::free(Vec2::new(60.0, 60.0)),
+                    end: ConnectorEndpoint::free(Vec2::new(300.0, 200.0)),
                     color: Oklch::new(0.54, 0.0, 0.0, 1.0),
                     width: 2.5,
                     start_cap: ConnectorCap::None,
                     end_cap: ConnectorCap::Arrow,
+                    routing: canvas_schema::ConnectorRouting::Elbow,
                     label: Some("links".to_owned()),
                 },
                 extra: BTreeMap::new(),
@@ -713,13 +706,13 @@ mod tests {
                 bounds: Rect::new(320.0, 40.0, 120.0, 90.0),
                 rotation_rad: 0.0,
                 z_order: "a2".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::Image {
+                kind: NodeKind::media(
+                    MediaSource::Image {
                         blob: hash_a,
                         mime: "image/png".to_owned(),
                     },
-                    is_locked: false,
-                },
+                    false,
+                ),
                 extra: BTreeMap::new(),
             },
             Node {
@@ -728,13 +721,13 @@ mod tests {
                 bounds: Rect::new(320.0, 160.0, 120.0, 160.0),
                 rotation_rad: 0.0,
                 z_order: "a3".to_owned(),
-                kind: NodeKind::Media {
-                    source: MediaSource::PdfPage {
+                kind: NodeKind::media(
+                    MediaSource::PdfPage {
                         blob: hash_b,
                         page_index: 2,
                     },
-                    is_locked: true,
-                },
+                    true,
+                ),
                 extra: BTreeMap::new(),
             },
         ]

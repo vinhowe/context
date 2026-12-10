@@ -15,21 +15,30 @@ export interface BrowserShortcutInput {
 export type BrowserInputAction =
   | { readonly kind: "host"; readonly command: BrowserHostCommand; readonly focusHost: boolean }
   | { readonly kind: "close-tab" }
+  | { readonly kind: "toggle-pin-tab" }
   | { readonly kind: "reopen-tab" }
   | { readonly kind: "save-page" }
   | { readonly kind: "copy-url" }
   | { readonly kind: "reload"; readonly ignoreCache: boolean }
   | { readonly kind: "nav"; readonly action: "back" | "forward" }
+  | { readonly kind: "nav-if-not-editable"; readonly action: "back" | "forward" }
+  | { readonly kind: "stop-load" }
   | { readonly kind: "step-tab"; readonly delta: -1 | 1 }
   | { readonly kind: "jump-tab"; readonly index: number }
   | { readonly kind: "devtools" }
+  | { readonly kind: "view-source" }
+  | { readonly kind: "open-history" }
   | { readonly kind: "zoom"; readonly delta: "in" | "out" | "reset" }
   | { readonly kind: "print" };
 
 const ALT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   ArrowUp: { kind: "step-tab", delta: -1 },
   ArrowDown: { kind: "step-tab", delta: 1 },
+  ArrowLeft: { kind: "step-tab", delta: -1 },
+  ArrowRight: { kind: "step-tab", delta: 1 },
   i: { kind: "devtools" },
+  j: { kind: "devtools" },
+  u: { kind: "view-source" },
   l: { kind: "host", command: "open-downloads", focusHost: false },
 };
 
@@ -40,6 +49,10 @@ const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   r: { kind: "reload", ignoreCache: true },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
   g: { kind: "host", command: "find-prev", focusHost: false },
+  BracketLeft: { kind: "step-tab", delta: -1 },
+  BracketRight: { kind: "step-tab", delta: 1 },
+  "{": { kind: "step-tab", delta: -1 },
+  "}": { kind: "step-tab", delta: 1 },
   Equal: { kind: "zoom", delta: "in" },
   "+": { kind: "zoom", delta: "in" },
 };
@@ -48,10 +61,12 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   t: { kind: "host", command: "open-command-bar", focusHost: true },
   s: { kind: "host", command: "toggle-sidebar", focusHost: false },
   l: { kind: "host", command: "focus-address", focusHost: true },
+  d: { kind: "toggle-pin-tab" },
   w: { kind: "close-tab" },
   r: { kind: "reload", ignoreCache: false },
   "[": { kind: "nav", action: "back" },
   "]": { kind: "nav", action: "forward" },
+  y: { kind: "open-history" },
   f: { kind: "host", command: "toggle-find", focusHost: true },
   g: { kind: "host", command: "find-next", focusHost: false },
   e: { kind: "host", command: "find-use-selection", focusHost: false },
@@ -83,10 +98,29 @@ function matchPrimaryChord(input: BrowserShortcutInput): BrowserInputAction | nu
   return matchPlainChord(key, input.repeat);
 }
 
-export function matchBrowserShortcut(input: BrowserShortcutInput, isMac: boolean): BrowserInputAction | null {
-  if (input.control && !input.meta && !input.alt && input.key === "Tab") {
-    return { kind: "host", command: input.shift ? "mru-prev" : "mru-next", focusHost: true };
+function modMask(input: BrowserShortcutInput): number {
+  return (input.meta ? 1 : 0) | (input.control ? 2 : 0) | (input.alt ? 4 : 0) | (input.shift ? 8 : 0);
+}
+
+function matchBackForwardArrow(input: BrowserShortcutInput, isMac: boolean): BrowserInputAction | null {
+  if (input.repeat || modMask(input) !== (isMac ? 1 : 4)) return null;
+  if (input.key === "ArrowLeft") return { kind: "nav-if-not-editable", action: "back" };
+  if (input.key === "ArrowRight") return { kind: "nav-if-not-editable", action: "forward" };
+  return null;
+}
+
+function matchSpecialChord(input: BrowserShortcutInput): BrowserInputAction | null {
+  const mods = modMask(input);
+  if (mods === 0 && input.key === "Escape" && !input.repeat) return { kind: "stop-load" };
+  if ((mods === 2 || mods === 10) && input.key === "Tab") {
+    return { kind: "host", command: mods === 10 ? "mru-prev" : "mru-next", focusHost: true };
   }
+  return null;
+}
+
+export function matchBrowserShortcut(input: BrowserShortcutInput, isMac: boolean): BrowserInputAction | null {
+  const special = matchSpecialChord(input) ?? matchBackForwardArrow(input, isMac);
+  if (special) return special;
   const primary = isMac ? input.meta && !input.control : input.control && !input.meta;
   return primary ? matchPrimaryChord(input) : null;
 }

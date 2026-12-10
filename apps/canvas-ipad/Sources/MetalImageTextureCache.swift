@@ -4,10 +4,10 @@ import MetalKit
 
 /// Pure zoom-aware photo LOD bucket and hysteresis policy shared conceptually with WebGPU `photo-lod.ts`.
 enum PhotoLodPolicy {
-  nonisolated static let buckets: [Int] = [256, 512, 1024, 2048, 4096]
+  nonisolated static let buckets: [Int] = [128, 256, 512, 1024, 2048, 4096]
   nonisolated static let defaultBucket = 1024
   nonisolated static let upgradeHysteresis: Double = 1.15
-  nonisolated static let maxCachedTextures = 64
+  nonisolated static let maxCachedTextures = 256
   nonisolated static let maxCachedImageBytes = 256 * 1024 * 1024
   nonisolated static let missingRetryCooldownSec: TimeInterval = 4.0
   nonisolated static let upgradeDebounceNs: UInt64 = 120_000_000

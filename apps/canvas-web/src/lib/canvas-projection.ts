@@ -44,6 +44,7 @@ export function readOverlaySnapshot(
   viewportSize?: { width: number; height: number },
 ): CanvasOverlaySnapshot {
   const { w, h } = resolveViewportDims(canvasEl, viewportSize);
+  bridge.hydrateVisibleLinkFavicons?.(w, h);
   return {
     remotePeers: bridge.readRemotePeers(),
     visibleSections: bridge.readVisibleSections(w, h),

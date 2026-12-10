@@ -2,6 +2,7 @@ use super::overlay::{
     can_rotate_selection, is_single_connector_selected, selection_world_box,
     show_touch_rotate_handle, single_selected_connector_handles,
 };
+use super::resize::can_resize_selection;
 use super::{ConnectorHandlesView, ScreenHandle};
 use crate::CanvasEngine;
 use crate::geometry::{node_local_to_world, rotate_vec, world_to_node_local};
@@ -56,12 +57,14 @@ pub fn hit_test_selection_handle(
     {
         return Some(SelectionHandleHit::RotateHandle);
     }
-    if let Some(handle) = hit_resize_handle(
-        engine.camera,
-        (box_world, rot),
-        screen,
-        engine.input_modality,
-    ) {
+    if can_resize_selection(engine)
+        && let Some(handle) = hit_resize_handle(
+            engine.camera,
+            (box_world, rot),
+            screen,
+            engine.input_modality,
+        )
+    {
         return Some(SelectionHandleHit::Resize { handle });
     }
     if can_rotate_selection(engine)
@@ -144,7 +147,13 @@ fn resolve_select_hover_cursor(
         Some(SelectionHandleHit::CornerRotate { corner }) => {
             rotate_cursor_for_angle(rotate_corner_base_rad(corner) + rot)
         }
-        None => "default",
+        None => {
+            if engine.hit_test_link_at(pos).is_some() {
+                "pointer"
+            } else {
+                "default"
+            }
+        }
     }
 }
 

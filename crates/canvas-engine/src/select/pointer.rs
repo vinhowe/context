@@ -86,6 +86,7 @@ fn hit_test_indexed(engine: &mut CanvasEngine, world: Vec2, deep: bool) -> Optio
         &candidates,
         (&engine.sync.text, hook),
         (world, zoom, engine.entered_group.as_ref(), deep),
+        Some(&engine.scratch.spatial_index.hierarchy),
     )
 }
 
@@ -149,7 +150,7 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         }
         ToolMode::Connector => pointer_down_connector(engine, world),
         ToolMode::Select => pointer_down_select(engine, screen, world, mods),
-        ToolMode::Ink | ToolMode::Eraser | ToolMode::Hand => {}
+        ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser | ToolMode::Hand => {}
     }
 }
 

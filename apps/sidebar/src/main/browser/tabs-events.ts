@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   nativeTheme,
   WebContentsView,
@@ -10,12 +11,13 @@ import {
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
-import { buildPageContextMenu } from "./context-menu.js";
+import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
+import { buildPageContextMenu, type TabContextTarget } from "./context-menu.js";
 import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
-import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow } from "./helpers.js";
+import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow, normalizeBrowserUrl } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
-import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
+import { isCloseTabInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
 const ERR_ABORTED = -3;
 
@@ -28,6 +30,7 @@ export interface ManagedTab {
   url: string;
   title: string;
   favicon: string;
+  pinnedUrl?: string;
   crashed?: boolean;
 }
 
@@ -45,13 +48,21 @@ export interface TabEventCallbacks {
   readonly onInspectElement: (tab: ManagedTab, x: number, y: number) => void;
   readonly onDevToolsClosed: (tab: ManagedTab) => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
+  readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
+  readonly onApplyZoom?: (wc: WebContents, url: string) => void;
+  readonly onTargetUrl?: (tab: ManagedTab, url: string) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
+}
+
+function pinSummaryFields(tab: ManagedTab): { readonly pinned: boolean; readonly pinnedUrl?: string } {
+  return tab.pinnedUrl ? { pinned: true, pinnedUrl: tab.pinnedUrl } : { pinned: false };
 }
 
 export function summarizeTab(
   tab: ManagedTab,
   securityFor: (url: string) => BrowserSiteInfo["security"],
 ): BrowserTabSummary {
+  const pinFields = pinSummaryFields(tab);
   const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
   if (!wc) {
     return {
@@ -70,6 +81,7 @@ export function summarizeTab(
       zoom: 100,
       favicon: tab.favicon,
       security: securityFor(tab.url),
+      ...pinFields,
     };
   }
   const url = wc.getURL() || tab.url;
@@ -89,6 +101,7 @@ export function summarizeTab(
     zoom: Math.round(wc.getZoomFactor() * 100),
     favicon: tab.favicon,
     security: securityFor(url),
+    ...pinFields,
   };
 }
 
@@ -114,7 +127,21 @@ function handleTabWindowOpen(cb: TabEventCallbacks, details: HandlerDetails): El
   return { action: "deny" };
 }
 
-function wirePopupOriginTitle(childWin: BrowserWindow): void {
+function wireExternalRedirects(wc: WebContents, getParent: () => BaseWindow | null): void {
+  wc.on("will-navigate", (e, url) => {
+    if (!isExternalUrl(url)) return;
+    e.preventDefault();
+    void confirmExternalOpen(getParent(), url);
+  });
+  wc.on("will-redirect", (e, url, _isInPlace, isMainFrame) => {
+    if (!isMainFrame || !isExternalUrl(url)) return;
+    e.preventDefault();
+    void confirmExternalOpen(getParent(), url);
+  });
+}
+
+function wirePopupOriginTitle(childWin: BrowserWindow, getParent: () => BaseWindow | null): void {
+  wireExternalRedirects(childWin.webContents, () => (childWin.isDestroyed() ? getParent() : childWin));
   const updateTitle = () => {
     if (!childWin.isDestroyed() && !childWin.webContents.isDestroyed()) {
       childWin.setTitle(formatPopupTitle(childWin.webContents.getURL(), childWin.webContents.getTitle()));
@@ -142,9 +169,20 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
     syncMeta();
   });
   wc.on("did-stop-loading", syncMeta);
-  wc.on("page-title-updated", syncMeta);
-  wc.on("did-navigate", syncMeta);
+  wc.on("page-title-updated", () => {
+    syncMeta();
+    cb.onVisit?.(tab.url, tab.title, true);
+  });
+  wc.on("did-navigate", () => {
+    syncMeta();
+    cb.onApplyZoom?.(wc, tab.url);
+    cb.onVisit?.(tab.url, tab.title, false);
+  });
+  wc.on("did-finish-load", () => {
+    if (!wc.isDestroyed()) cb.onApplyZoom?.(wc, wc.getURL() || tab.url);
+  });
   wc.on("did-navigate-in-page", syncMeta);
+  wc.on("update-target-url", (_e, url) => cb.onTargetUrl?.(tab, url));
   wc.on("page-favicon-updated", (_e, favicons) => {
     tab.favicon = favicons[0] ?? "";
     cb.onTabsChanged();
@@ -165,13 +203,9 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   });
   wc.on("enter-html-full-screen", () => cb.onHtmlFullscreen(true));
   wc.on("leave-html-full-screen", () => cb.onHtmlFullscreen(false));
-  wc.on("will-navigate", (e, url) => {
-    if (!isExternalUrl(url)) return;
-    e.preventDefault();
-    void confirmExternalOpen(cb.getHost(), url);
-  });
+  wireExternalRedirects(wc, cb.getHost);
   wc.setWindowOpenHandler((details) => handleTabWindowOpen(cb, details));
-  wc.on("did-create-window", wirePopupOriginTitle);
+  wc.on("did-create-window", (childWin) => wirePopupOriginTitle(childWin, cb.getHost));
   wc.on("audio-state-changed", () => cb.onTabsChanged());
   wc.on("render-process-gone", (_e, details) => {
     if (details.reason === "clean-exit") return;
@@ -193,14 +227,20 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.on("devtools-closed", () => cb.onDevToolsClosed(tab));
   wc.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
-    if (!action) return;
-    event.preventDefault();
-    cb.onInputAction(action);
+    if (action) {
+      if (action.kind !== "nav-if-not-editable" && action.kind !== "stop-load") event.preventDefault();
+      cb.onInputAction(action);
+      return;
+    }
+    if (isCloseTabInput(input)) event.preventDefault();
   });
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 
-const tabSurfaceColor = () => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
+/** Standard web canvas color (matches Chrome/Safari) so pages without an explicit CSS background remain legible. */
+export const BROWSER_PAGE_BACKGROUND = "#ffffff";
+
+const devtoolsSurfaceColor = (): string => (nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa");
 
 export function createTabView(browserSession: Session): { view: WebContentsView; wc: WebContents } {
   const view = new WebContentsView({
@@ -211,7 +251,7 @@ export function createTabView(browserSession: Session): { view: WebContentsView;
       nodeIntegration: false,
     },
   });
-  view.setBackgroundColor(tabSurfaceColor());
+  view.setBackgroundColor(BROWSER_PAGE_BACKGROUND);
   return { view, wc: view.webContents };
 }
 
@@ -224,12 +264,22 @@ export function createDockedDevToolsView(onInputAction: (action: BrowserInputAct
       nodeIntegration: false,
     },
   });
-  view.setBackgroundColor(tabSurfaceColor());
+  const syncTheme = (): void => {
+    if (!view.webContents.isDestroyed()) view.setBackgroundColor(devtoolsSurfaceColor());
+  };
+  syncTheme();
+  nativeTheme.on("updated", syncTheme);
+  view.webContents.once("destroyed", () => {
+    nativeTheme.removeListener("updated", syncTheme);
+  });
   view.webContents.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
-    if (!action || !shouldForwardDevToolsAction(action)) return;
-    event.preventDefault();
-    onInputAction(action);
+    if (action && shouldForwardDevToolsAction(action)) {
+      event.preventDefault();
+      onInputAction(action);
+      return;
+    }
+    if (isCloseTabInput(input)) event.preventDefault();
   });
   return view;
 }
@@ -249,6 +299,88 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
     url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
     title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
     favicon: t.favicon,
+    ...(t.pinnedUrl ? { pinnedUrl: t.pinnedUrl } : {}),
   }));
   return { tabs: records, activeIndex };
+}
+
+export function buildTabContextTarget(tab: ManagedTab): TabContextTarget {
+  const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
+  return {
+    id: tab.id,
+    url: wc ? wc.getURL() || tab.url : tab.url,
+    unloaded: !wc,
+    muted: wc ? wc.isAudioMuted() : false,
+    pinned: Boolean(tab.pinnedUrl),
+    ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
+  };
+}
+
+function collectExistingTabUrls(tabs: Iterable<ManagedTab>): Set<string> {
+  const existing = new Set<string>();
+  for (const t of tabs) {
+    const live = t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url;
+    if (live) existing.add(normalizeBrowserUrl(live));
+    if (t.pinnedUrl) existing.add(normalizeBrowserUrl(t.pinnedUrl));
+  }
+  return existing;
+}
+
+export function restoreLazyTabs(
+  tabs: Map<number, ManagedTab>,
+  saved: SavedBrowserSession,
+  nextVirtualId: () => number,
+): number | null {
+  let chosenId: number | null = null;
+  for (let i = 0; i < saved.tabs.length; i++) {
+    const rec = saved.tabs[i];
+    if (!rec) continue;
+    const id = nextVirtualId();
+    const uid = rec.uid && rec.uid.length > 0 ? rec.uid : randomUUID();
+    tabs.set(id, {
+      id,
+      uid,
+      view: null,
+      wc: null,
+      url: rec.url,
+      title: rec.title,
+      favicon: rec.favicon,
+      ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
+    });
+    if (i === saved.activeIndex) chosenId = id;
+  }
+  return chosenId;
+}
+
+/** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */
+export function appendBookmarkTabs(
+  tabs: Map<number, ManagedTab>,
+  items: readonly ChromeImportBookmark[],
+  mode: "pin" | "tabs",
+  nextVirtualId: () => number,
+): { imported: number; skipped: number } {
+  const existing = collectExistingTabUrls(tabs.values());
+  let imported = 0;
+  let skipped = 0;
+  for (const item of items) {
+    const normalized = normalizeBrowserUrl(item.url);
+    if (existing.has(normalized)) {
+      skipped += 1;
+      continue;
+    }
+    existing.add(normalized);
+    const id = nextVirtualId();
+    tabs.set(id, {
+      id,
+      uid: randomUUID(),
+      view: null,
+      wc: null,
+      url: normalized,
+      title: item.title || normalized,
+      favicon: "",
+      ...(mode === "pin" ? { pinnedUrl: normalized } : {}),
+    });
+    imported += 1;
+  }
+  return { imported, skipped };
 }

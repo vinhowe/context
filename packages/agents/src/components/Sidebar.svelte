@@ -20,7 +20,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
-  import { Tooltip, cn, watch } from "@context/ui";
+  import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
   import SidebarProject from "./SidebarProject.svelte";
@@ -34,6 +34,7 @@
     hasCanvas = false,
     navExtra,
     body,
+    onOpenSettings,
     onExit,
   }: {
     localId: EnvironmentId | null;
@@ -41,8 +42,13 @@
     hasCanvas?: boolean | undefined;
     navExtra?: Snippet | undefined;
     body?: Snippet | undefined;
+    onOpenSettings?: ((environmentId?: EnvironmentId) => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
+
+  const settingsShortcut = $derived(
+    typeof navigator !== "undefined" && navigator.userAgent.includes("Mac") ? "⌘," : "Ctrl+,",
+  );
 
   /** Collapsed by default; tracks expanded per-project Archived sections by `archiveKey`. */
   const expandedArchives = new SvelteSet<string>();
@@ -213,7 +219,7 @@
   {/if}
   <nav
     class={cn(
-      "flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground",
+      "flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground select-none",
       layout.sidebarOverlay && "absolute inset-y-0 left-0 z-40 w-[min(17rem,85vw)] shadow-xl",
     )}
     data-sidebar
@@ -237,29 +243,51 @@
             {#if several}
               {@const note = machineNote(section.machine)}
               {@const meta = section.phase === "connected" ? note : section.phase}
-              <Tooltip
-                label={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
-                side="bottom"
-                align="start"
-                class="mt-2 flex w-full"
+              {@const machineSettingsActive =
+                route.current.view === "providers" && route.current.environmentId === section.machine.id}
+              <div
+                class="group mt-2 flex w-full items-center gap-1 border-y bg-sidebar-accent/40 pr-1.5 pl-3 text-2xs font-semibold"
               >
-                <h2
-                  class="flex w-full items-center gap-1.5 border-y bg-sidebar-accent/40 px-3 py-1 text-2xs font-semibold"
+                <Tooltip
+                  label={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+                  side="bottom"
+                  align="start"
+                  class="flex min-w-0 flex-1 py-1"
                 >
-                  <span
+                  <h2 class="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span
+                      class={cn(
+                        "size-1.5 shrink-0",
+                        section.phase === "connected"
+                          ? "bg-success"
+                          : "animate-pulse bg-warning motion-reduce:animate-none",
+                      )}
+                    ></span>
+                    <span class="truncate">{section.machine.label}</span>
+                    {#if meta}
+                      <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+                    {/if}
+                  </h2>
+                </Tooltip>
+                {#if onOpenSettings}
+                  <Button
+                    variant={machineSettingsActive ? "secondary" : "ghost"}
+                    size="icon-xs"
+                    tabindex={-1}
+                    aria-label={plain(copy("agents.settings.machine_configure", { machine: section.machine.label }))}
                     class={cn(
-                      "size-1.5 shrink-0",
-                      section.phase === "connected"
-                        ? "bg-success"
-                        : "animate-pulse motion-reduce:animate-none bg-warning",
+                      "shrink-0 transition-opacity",
+                      machineSettingsActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
                     )}
-                  ></span>
-                  <span class="truncate">{section.machine.label}</span>
-                  {#if meta}
-                    <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
-                  {/if}
-                </h2>
-              </Tooltip>
+                    onclick={(event: MouseEvent) => {
+                      event.stopPropagation();
+                      onOpenSettings(section.machine.id);
+                    }}
+                  >
+                    <Icon name="settings" class="size-3" />
+                  </Button>
+                {/if}
+              </div>
             {/if}
             {#each section.groups as group (group.project.id)}
               <SidebarProject
@@ -294,6 +322,25 @@
             <Text text={copy("agents.loading")} />
           </p>
         {/each}
+      </div>
+    {/if}
+    {#if onOpenSettings}
+      <div class="shrink-0 border-t border-sidebar-border px-2 py-1.5">
+        <Button
+          variant={route.current.view === "providers" ? "secondary" : "ghost"}
+          size="sm"
+          class={cn("w-full justify-between", route.current.view !== "providers" && "text-muted-foreground")}
+          tabindex={-1}
+          aria-current={route.current.view === "providers" ? "page" : undefined}
+          data-action="open-settings"
+          onclick={() => onOpenSettings()}
+        >
+          <span class="flex items-center gap-1.5">
+            <Icon name="settings" class="size-3.5" />
+            <span><Text text={copy("agents.settings.title")} /></span>
+          </span>
+          <Kbd>{settingsShortcut}</Kbd>
+        </Button>
       </div>
     {/if}
     {#if contextMenu}
