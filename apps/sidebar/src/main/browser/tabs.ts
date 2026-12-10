@@ -114,15 +114,25 @@ export class BrowserTabPool {
     return { id: tab.id, wc };
   }
 
+  private notifyExtensionSelected(tab: ManagedTab): void {
+    if (tab.wc && !tab.wc.isDestroyed()) this.deps.getExtensions()?.selectTab(tab.wc);
+  }
+
+  private syncSingleSlotLayout(tab: ManagedTab): void {
+    if (!this.layout.visible || this.layout.slots?.length !== 1) return;
+    const only = this.layout.slots[0];
+    if (!only || only.tabUid === tab.uid) return;
+    this.layout = { ...this.layout, slots: [{ ...only, tabId: tab.id, tabUid: tab.uid }] };
+  }
+
   select(id: number): void {
     const tab = this.tabs.get(id);
     if (!tab) return;
     const materialized = this.materializeIfNeeded(tab);
     this.activeId = materialized.id;
     this.deps.onTargetUrl?.("");
-    if (materialized.wc && !materialized.wc.isDestroyed()) {
-      this.deps.getExtensions()?.selectTab(materialized.wc);
-    }
+    this.notifyExtensionSelected(materialized);
+    this.syncSingleSlotLayout(materialized);
     this.syncMountedView();
     this.deps.onTabsChanged();
   }
@@ -282,13 +292,24 @@ export class BrowserTabPool {
     return becameVisible && this.activeId !== null ? [{ tabId: this.activeId }] : [];
   }
 
+  private syncActiveSlot(next: BrowserViewportLayout): boolean {
+    if (!next.visible || !next.slots) return false;
+    const primary = next.slots.find((s) => s.active) ?? next.slots[0];
+    if (!primary) return false;
+    const tab = this.findTabByRef(primary);
+    if (!tab || tab.id === this.activeId) return false;
+    this.activeId = tab.id;
+    this.notifyExtensionSelected(tab);
+    return true;
+  }
+
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
     const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
     this.layout = next;
-    if (this.materializeTabs(this.layoutTabRefsToMaterialize(next, becameVisible))) {
-      this.deps.onTabsChanged();
-    }
+    const materialized = this.materializeTabs(this.layoutTabRefsToMaterialize(next, becameVisible));
+    const activeChanged = this.syncActiveSlot(next);
+    if (materialized || activeChanged) this.deps.onTabsChanged();
     this.syncMountedView();
     if (shellLowered) this.activeWebContents()?.focus();
   }

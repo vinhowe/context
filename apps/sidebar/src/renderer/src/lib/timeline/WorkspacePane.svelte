@@ -88,7 +88,7 @@
   const agentMachineKnown = $derived(
     surface.kind === "agent" ? agentsMachines().some((m) => m.id === surface.environmentId) : false,
   );
-  const isTransparent = $derived(surface.kind === "browser" && browserTab !== null);
+  const isTransparent = $derived(surface.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
 
 <div

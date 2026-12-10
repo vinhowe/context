@@ -34,21 +34,30 @@
   import { createSidebarReviewTransport } from "./review";
   import { store as outlinerStore } from "./store.svelte";
   import { createContextTimelineHost } from "./timeline/host.svelte";
-  import { findPaneById, listLeaves, paneSurfaceKey } from "./timeline/layout";
+  import {
+    findPaneById,
+    hasLiveBrowserHoleInLayout,
+    visibleBrowserPaneIdsForLayout,
+    visibleLayoutLeaves,
+    visibleSurfaceKeysForLayout,
+  } from "./timeline/layout";
+  import {
+    createCanvasHostConfig,
+    createLiveFramesBridge,
+    httpBaseFromHub,
+    linkEntryToAgentThread,
+  } from "./timeline/context-bridges";
   import {
     applyContextOpenTarget,
     buildWorkspaceStageContext,
     closeActiveWorkspaceItem,
     computeFocusedSurfaceKey,
-    createCanvasHostConfig,
     createHostCommandRouter,
-    createLiveFramesBridge,
     createWorkspaceSurfaceActions,
     emptyNavTargets,
     fallbackSurface,
-    httpBaseFromHub,
     isUtilityView,
-    linkEntryToAgentThread,
+    pruneSlotsForLayout,
     reconcileHydratedBrowserTab,
     surfaceFromRoute,
     type NavTargetState,
@@ -110,20 +119,8 @@
     return live.length > 0 ? live : canvasBoardsStore.boards;
   });
 
-  const visibleLeaves = $derived.by(() => {
-    if (!activeLayout) return [];
-    const zoomed = activeLayout.zoomedPaneId ? findPaneById(activeLayout.root, activeLayout.zoomedPaneId) : null;
-    return zoomed ? [zoomed] : listLeaves(activeLayout.root);
-  });
-
-  const visibleSurfaceKeys = $derived.by<ReadonlySet<string>>(() => {
-    const set = new SvelteSet<string>();
-    for (const leaf of visibleLeaves) {
-      const k = paneSurfaceKey(leaf.surface);
-      if (k) set.add(k);
-    }
-    return set;
-  });
+  const visibleLeaves = $derived(visibleLayoutLeaves(activeLayout));
+  const visibleSurfaceKeys = $derived(visibleSurfaceKeysForLayout(activeLayout));
 
   const routeFallback = $derived<RouteFallbackDeps>({
     route: agentsRoute.current,
@@ -134,18 +131,10 @@
   });
 
   const focusedSurfaceKey = $derived(computeFocusedSurfaceKey(multiplexActive, activeLayout, routeFallback));
-  const visibleBrowserPaneIds = $derived.by<ReadonlySet<string>>(() => {
-    const ids = new SvelteSet<string>();
-    if (!multiplexActive) return ids;
-    for (const leaf of visibleLeaves) {
-      const surface = leaf.surface;
-      if (surface.kind === "browser" && browserStore.snapshot.tabs.some((t) => t.uid === surface.tabUid)) {
-        ids.add(leaf.id);
-      }
-    }
-    return ids;
-  });
-  const browserHole = $derived(visibleBrowserPaneIds.size > 0);
+  const visibleBrowserPaneIds = $derived<ReadonlySet<string>>(
+    multiplexActive ? visibleBrowserPaneIdsForLayout(activeLayout, browserStore.snapshot.tabs) : new SvelteSet(),
+  );
+  const browserHole = $derived(multiplexActive && hasLiveBrowserHoleInLayout(activeLayout, browserStore.snapshot.tabs));
   const browserPaneFocused = $derived(
     multiplexActive ? timeline.focusedPane?.surface.kind === "browser" : browserRouteActive,
   );
@@ -171,8 +160,11 @@
     return () => delete document.documentElement.dataset.browserHole;
   });
 
-  // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store
-  $effect(() => timeline.syncLiveTabs(browserStore.snapshot.tabs));
+  // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store once initial state has hydrated
+  $effect(() => {
+    if (!browserStore.hydrated) return;
+    timeline.syncLiveTabs(browserStore.snapshot.tabs);
+  });
 
   let hydratedActiveTab = false;
   let lastSeenActiveTabId: number | null = null;
@@ -192,8 +184,8 @@
   });
 
   let lastExternalRouteRev = agentsRoute.rev;
-  // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage
-  $effect(() => {
+  // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage before paint
+  $effect.pre(() => {
     const rev = agentsRoute.rev;
     if (rev === lastExternalRouteRev) return;
     const cur = agentsRoute.current;
@@ -204,7 +196,10 @@
     const surface = surfaceFromRoute(routeFallback);
     if (!surface) return;
     lastExternalRouteRev = rev;
-    untrack(() => timeline.openSurface(surface));
+    untrack(() => {
+      timeline.openSurface(surface);
+      pruneSlotsForLayout(timeline, slotRegistry);
+    });
   });
 
   const ensureStage = (): void => {
@@ -214,6 +209,7 @@
   const ws = createWorkspaceSurfaceActions({
     timeline,
     browserStore,
+    slotRegistry,
     canvasPalette,
     ensureStage,
     openBrowserRoute: () => agentsRoute.openBrowser(),
@@ -245,7 +241,7 @@
       mruStore.toggleQuick();
     },
     onToggleSidebar: () => agentsLayout.toggleSidebar(),
-    onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive),
+    onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive, slotRegistry),
     onPaneCommand: ws.runPaneCommand,
   });
 

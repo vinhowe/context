@@ -1,7 +1,7 @@
 // Cohesive workspace multiplexer controller: routes pane commands, maps Agents routes to
 // PaneSurfaces, links surfaces to the active task, and builds WorkspaceStageContext.
 import type { AgentIssuesTarget, AgentThreadRef, AgentThreadSummary } from "@context/agents";
-import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
+import type { CanvasHostConfig } from "@context/canvas-web/host";
 import type { BrowserHostCommand, BrowserTabSummary } from "$shared/browser-ipc";
 import type { ContextOpenTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
@@ -11,7 +11,7 @@ import type { BrowserPaneSlotRegistry } from "../browser/pane-slots.svelte";
 import type { CanvasBoardsStore } from "../canvas-boards.svelte";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
-import { findPaneById, paneSurfaceKey } from "./layout";
+import { findPaneById, paneSurfaceKey, visibleBrowserPaneIdsForLayout } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { WorkspaceStageContext } from "./stage-context";
 import type { TimelineStore } from "./store.svelte";
@@ -21,56 +21,6 @@ const UTILITY_VIEWS: readonly string[] = ["issues", "providers", "extensions", "
 
 export function isUtilityView(view: string): boolean {
   return UTILITY_VIEWS.includes(view);
-}
-
-export function httpBaseFromHub(hub: string | null): string {
-  return hub
-    ? hub
-        .replace(/^ws/i, "http")
-        .replace(/\/sync\/?$/i, "")
-        .replace(/\/+$/, "")
-    : "http://127.0.0.1:9330";
-}
-
-export function createLiveFramesBridge(): LiveAppFrameBridge {
-  return {
-    syncFrames: (specs) => window.sidebar.canvasFramesSync([...specs]),
-    onFrameVideo: (cb) => window.sidebar.onCanvasFrameVideo(cb),
-    onFrameStatus: (cb) => window.sidebar.onCanvasFrameStatus(cb),
-    sendInput: (frameId, event) => window.sidebar.canvasFramesInput(frameId, event),
-    reload: (frameId) => window.sidebar.canvasFramesReload(frameId),
-    captureSnapshot: (frameId) => window.sidebar.canvasFramesSnapshot(frameId),
-    inspectDesign: (frameId) => window.sidebar.canvasFramesInspect(frameId),
-    disposeAll: () => window.sidebar.canvasFramesDispose(),
-  };
-}
-
-export function createCanvasHostConfig(opts: {
-  readonly canvasServer: string | null;
-  readonly boardId?: string;
-  readonly liveFrames: LiveAppFrameBridge;
-  readonly paletteHost: CanvasPaletteBridge["host"];
-}): CanvasHostConfig {
-  return {
-    apiBaseUrl: "/canvas-proxy",
-    ...(opts.canvasServer ? { wsBaseUrl: opts.canvasServer.replace(/^http/i, "ws") } : {}),
-    fontsBaseUrl: "/assets/fonts",
-    fallbackFontsBaseUrl: "/assets/fallback-fonts",
-    syncUrl: false,
-    ...(opts.boardId ? { initialBoardId: opts.boardId } : {}),
-    embedded: true,
-    liveFrames: opts.liveFrames,
-    paletteHost: opts.paletteHost,
-  };
-}
-
-export function linkEntryToAgentThread(entryId: Id, environmentId: string, threadId: string): void {
-  void Promise.all([import("../store.svelte"), import("../actions")])
-    .then(async ([{ store }, { linkAgent }]) => {
-      await store.init();
-      await linkAgent(entryId, { environmentId, threadId });
-    })
-    .catch(() => undefined);
 }
 
 export interface HostCommandDeps {
@@ -85,11 +35,17 @@ function dispatchMruKey(shiftKey: boolean): void {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey, bubbles: true }));
 }
 
+/** Synchronously detach any native browser view whose pane left the active layout (no wait for Svelte unmount). */
+export function pruneSlotsForLayout(timeline: TimelineStore, slotRegistry: BrowserPaneSlotRegistry): void {
+  slotRegistry.pruneToPanes(visibleBrowserPaneIdsForLayout(timeline.activeLayout));
+}
+
 /** VS Code-style Cmd+W: closes the active browser tab or focused split pane, never the whole window. */
 export function closeActiveWorkspaceItem(
   timeline: TimelineStore,
   browserStore: BrowserStore,
   multiplexActive: boolean,
+  slotRegistry?: BrowserPaneSlotRegistry,
 ): void {
   if (!multiplexActive) return;
   const focused = timeline.focusedPane;
@@ -99,7 +55,10 @@ export function closeActiveWorkspaceItem(
     if (tab) browserStore.closeTab(tab.id);
     return;
   }
-  if (timeline.isMultiPane) timeline.closeFocusedPane();
+  if (timeline.isMultiPane) {
+    timeline.closeFocusedPane();
+    if (slotRegistry) pruneSlotsForLayout(timeline, slotRegistry);
+  }
 }
 
 export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<BrowserHostCommand, () => void>> {
@@ -237,6 +196,7 @@ function executePaneCommand(cmd: PaneCommand, timeline: TimelineStore, browserSt
 export interface WorkspaceActionsDeps {
   readonly timeline: TimelineStore;
   readonly browserStore: BrowserStore;
+  readonly slotRegistry: BrowserPaneSlotRegistry;
   readonly canvasPalette: CanvasPaletteBridge;
   readonly ensureStage: () => void;
   readonly openBrowserRoute: () => void;
@@ -344,9 +304,20 @@ function openTabIntoPane(deps: WorkspaceActionsDeps, url: string | undefined, ta
   });
 }
 
+function openBrowserTabInStage(deps: WorkspaceActionsDeps, id: number, split: boolean): void {
+  const tab = deps.browserStore.snapshot.tabs.find((t) => t.id === id);
+  deps.ensureStage();
+  if (tab) {
+    deps.timeline.openSurface({ kind: "browser", tabUid: tab.uid }, split ? "split-right" : "focus-or-replace");
+  } else {
+    deps.openBrowserRoute();
+  }
+  deps.browserStore.selectTab(id);
+}
+
 export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): WorkspaceSurfaceActions {
-  const { timeline, browserStore } = deps;
-  const mode = (split: boolean): "split-right" | "focus-or-replace" => (split ? "split-right" : "focus-or-replace");
+  const { timeline, browserStore, slotRegistry } = deps;
+  const prune = (): void => pruneSlotsForLayout(timeline, slotRegistry);
   const ensureSeeded = (): void => {
     if (!timeline.activeLayout) timeline.openSurface(deps.getFallbackSurface());
   };
@@ -354,52 +325,48 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     const tab = browserStore.snapshot.tabs.find((t) => t.uid === uid);
     if (tab) browserStore.selectTab(tab.id);
   };
+  const openNonBrowser = (surface: PaneSurface, split: boolean): void => {
+    deps.ensureStage();
+    timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
+    prune();
+  };
   return {
-    openBrowserTab: (id, split = false) => {
-      const tab = browserStore.snapshot.tabs.find((t) => t.id === id);
-      browserStore.selectTab(id);
-      deps.ensureStage();
-      if (tab) timeline.openSurface({ kind: "browser", tabUid: tab.uid }, mode(split));
-      else deps.openBrowserRoute();
-    },
+    openBrowserTab: (id, split = false) => openBrowserTabInStage(deps, id, split),
     openNewBrowserTab: (url, targetPaneId) => openTabIntoPane(deps, url, targetPaneId),
-    reopenBrowserTab: () => {
-      deps.ensureStage();
-      void browserStore.reopenTab();
-    },
+    reopenBrowserTab: () => (deps.ensureStage(), void browserStore.reopenTab()),
     openOutlinerThread: (threadId, split = false) => {
       void outlinerStore.init().catch(() => undefined);
-      deps.ensureStage();
-      timeline.openSurface({ kind: "outliner", threadId }, mode(split));
+      openNonBrowser({ kind: "outliner", threadId }, split);
     },
-    openAgentThread: (environmentId, threadId, split = false) => {
-      deps.ensureStage();
-      timeline.openSurface({ kind: "agent", environmentId, threadId }, mode(split));
-    },
+    openAgentThread: (environmentId, threadId, split = false) =>
+      openNonBrowser({ kind: "agent", environmentId, threadId }, split),
     openCanvasBoard: (boardId, split = false) => {
-      deps.ensureStage();
       deps.onCanvasBoardSelected(boardId);
       deps.canvasPalette.selectBoard(boardId);
-      timeline.openSurface({ kind: "canvas", boardId }, mode(split));
+      openNonBrowser({ kind: "canvas", boardId }, split);
     },
     splitWithSurface: (surface) => {
       deps.ensureStage();
       ensureSeeded();
-      if (surface.kind === "browser") selectUid(surface.tabUid);
       timeline.openSurface(surface, "split-right");
+      if (surface.kind === "browser") selectUid(surface.tabUid);
+      else prune();
     },
     runPaneCommand: (cmd) => {
       deps.ensureStage();
       ensureSeeded();
       executePaneCommand(cmd, timeline, browserStore);
+      prune();
     },
     toggleOutlinerSplit: (fallbackThreadId) => {
       deps.ensureStage();
       ensureSeeded();
       timeline.toggleOutlinerSplit(fallbackThreadId);
+      prune();
     },
     syncBrowserTabForSurface: (surface) => {
       deps.ensureStage();
+      prune();
       if (surface.kind === "browser") selectUid(surface.tabUid);
     },
   };
@@ -447,6 +414,7 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     onPickSurfaceForPane: (paneId, surface, title) => {
       timeline.replacePaneSurface(paneId, surface);
       linkSurfaceToTask(timeline, surface, title);
+      pruneSlotsForLayout(timeline, deps.slotRegistry);
       if (surface.kind === "browser") {
         const tab = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
         if (tab) browserStore.selectTab(tab.id);

@@ -47,6 +47,47 @@ export function listLeaves(node: PaneNode): LeafPaneNode[] {
   return [...listLeaves(node.first), ...listLeaves(node.second)];
 }
 
+/** Leaves currently visible in `layout` (either the zoomed leaf or all leaves). */
+export function visibleLayoutLeaves(layout: WorkspaceLayout | undefined): readonly LeafPaneNode[] {
+  if (!layout) return [];
+  const zoomed = layout.zoomedPaneId ? findPaneById(layout.root, layout.zoomedPaneId) : null;
+  return zoomed ? [zoomed] : listLeaves(layout.root);
+}
+
+/** Visible browser pane IDs, optionally filtered to tabs present in `liveTabs`. */
+export function visibleBrowserPaneIdsForLayout(
+  layout: WorkspaceLayout | undefined,
+  liveTabs?: readonly { readonly uid: string }[],
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const known = liveTabs ? new Set(liveTabs.map((t) => t.uid)) : null;
+  for (const leaf of visibleLayoutLeaves(layout)) {
+    if (leaf.surface.kind === "browser" && (!known || known.has(leaf.surface.tabUid))) {
+      ids.add(leaf.id);
+    }
+  }
+  return ids;
+}
+
+/** Surface keys for all currently visible panes in `layout`. */
+export function visibleSurfaceKeysForLayout(layout: WorkspaceLayout | undefined): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const leaf of visibleLayoutLeaves(layout)) {
+    const key = paneSurfaceKey(leaf.surface);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/** True when at least one visible browser pane has a materialized (non-unloaded) tab. */
+export function hasLiveBrowserHoleInLayout(
+  layout: WorkspaceLayout | undefined,
+  liveTabs: readonly { readonly uid: string; readonly unloaded?: boolean }[],
+): boolean {
+  const ready = new Set(liveTabs.filter((t) => !t.unloaded).map((t) => t.uid));
+  return visibleLayoutLeaves(layout).some((leaf) => leaf.surface.kind === "browser" && ready.has(leaf.surface.tabUid));
+}
+
 export function findPaneById(node: PaneNode, paneId: string): LeafPaneNode | null {
   if (node.kind === "leaf") return node.id === paneId ? node : null;
   return findPaneById(node.first, paneId) ?? findPaneById(node.second, paneId);

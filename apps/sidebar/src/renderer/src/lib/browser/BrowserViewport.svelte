@@ -75,6 +75,11 @@
   const effectiveTab = $derived(
     effectiveTabId !== null ? (store.snapshot.tabs.find((t) => t.id === effectiveTabId) ?? null) : null,
   );
+  const tabLive = $derived(effectiveTab !== null && !effectiveTab.unloaded);
+  const tabBooting = $derived(!store.hydrated || Boolean(effectiveTab?.unloaded));
+  const bootingLabel = $derived(
+    effectiveTab ? (effectiveTab.title.length > 0 ? effectiveTab.title : effectiveTab.url) : "",
+  );
   const inSlotMode = $derived(Boolean(slotRegistry && paneId));
   const paneVisible = $derived((inSlotMode || active) && effectiveTabId !== null);
   const devtoolsOpen = $derived(Boolean(active && effectiveTab?.devtoolsOpen));
@@ -336,7 +341,7 @@
 
   <div
     bind:this={viewportEl}
-    class={cn("relative min-h-0 flex-1 overflow-hidden", effectiveTabId === null ? "bg-background" : "bg-transparent")}
+    class={cn("relative min-h-0 flex-1 overflow-hidden", tabLive ? "bg-transparent" : "bg-background")}
   >
     {#if devtoolsOpen && clampedDevToolsWidth > 0}
       <div
@@ -355,7 +360,16 @@
         ></div>
       </div>
     {/if}
-    {#if effectiveTabId === null}
+    {#if tabBooting}
+      <div class="grid h-full place-items-center p-6">
+        <div class="flex max-w-sm flex-col items-center gap-2 text-center">
+          <Icon name="loader" class="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
+          {#if bootingLabel}
+            <p class="max-w-full truncate text-xs text-muted-foreground">{bootingLabel}</p>
+          {/if}
+        </div>
+      </div>
+    {:else if effectiveTabId === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">
           <Icon name="globe" class="size-5 text-muted-foreground" />
