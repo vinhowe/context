@@ -3,7 +3,6 @@
   // same Electron process and LiveStore as the Sidebar strip, with a multi-pane workspace
   // multiplexer spanning embedded Chrome, Agent threads, Outliner, and native WebGPU Canvas.
   import { onMount, untrack } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
     agentsEnvironmentId,
@@ -18,7 +17,7 @@
   import type { BuildInfo } from "$shared/ipc";
   import { titleOf } from "$shared/model";
   import { BrowserStore } from "./browser/browser.svelte";
-  import { BrowserPaneSlotRegistry } from "./browser/pane-slots.svelte";
+  import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
   import { createBrowserPaletteProvider } from "./browser/palette";
   import BrowserExtensionsHeader from "./browser/BrowserExtensionsHeader.svelte";
   import BrowserExtensionsView from "./browser/BrowserExtensionsView.svelte";
@@ -35,10 +34,9 @@
   import { store as outlinerStore } from "./store.svelte";
   import { createContextTimelineHost } from "./timeline/host.svelte";
   import {
-    findPaneById,
     hasLiveBrowserHoleInLayout,
+    primaryPaneIdForKind,
     visibleBrowserPaneIdsForLayout,
-    visibleLayoutLeaves,
     visibleSurfaceKeysForLayout,
   } from "./timeline/layout";
   import {
@@ -46,6 +44,7 @@
     createLiveFramesBridge,
     httpBaseFromHub,
     linkEntryToAgentThread,
+    mergePendingUpdate,
   } from "./timeline/context-bridges";
   import {
     applyContextOpenTarget,
@@ -119,7 +118,6 @@
     return live.length > 0 ? live : canvasBoardsStore.boards;
   });
 
-  const visibleLeaves = $derived(visibleLayoutLeaves(activeLayout));
   const visibleSurfaceKeys = $derived(visibleSurfaceKeysForLayout(activeLayout));
 
   const routeFallback = $derived<RouteFallbackDeps>({
@@ -132,30 +130,31 @@
 
   const focusedSurfaceKey = $derived(computeFocusedSurfaceKey(multiplexActive, activeLayout, routeFallback));
   const visibleBrowserPaneIds = $derived<ReadonlySet<string>>(
-    multiplexActive ? visibleBrowserPaneIdsForLayout(activeLayout, browserStore.snapshot.tabs) : new SvelteSet(),
+    visibleBrowserPaneIdsForLayout(multiplexActive ? activeLayout : undefined, browserStore.snapshot.tabs),
   );
   const browserHole = $derived(multiplexActive && hasLiveBrowserHoleInLayout(activeLayout, browserStore.snapshot.tabs));
   const browserPaneFocused = $derived(
     multiplexActive ? timeline.focusedPane?.surface.kind === "browser" : browserRouteActive,
   );
 
-  function primaryPaneForKind(kind: "canvas" | "outliner"): string | null {
-    const focused = activeLayout ? findPaneById(activeLayout.root, activeLayout.focusedPaneId) : null;
-    if (focused?.surface.kind === kind) return focused.id;
-    return visibleLeaves.find((l) => l.surface.kind === kind)?.id ?? null;
-  }
-
-  const primaryCanvasPaneId = $derived(primaryPaneForKind("canvas"));
-  const primaryOutlinerPaneId = $derived(primaryPaneForKind("outliner"));
+  const primaryCanvasPaneId = $derived(primaryPaneIdForKind(activeLayout, "canvas"));
+  const primaryOutlinerPaneId = $derived(primaryPaneIdForKind(activeLayout, "outliner"));
 
   // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views, prunes stale browser slots, and syncs BaseWindow hole
   $effect(() => {
-    if (!isUtilityView(agentsRoute.current.view) && !timeline.activeLayout) {
-      timeline.ensureActiveLayout(fallbackSurface(routeFallback));
-    }
-    slotRegistry.setSuppressed(!multiplexActive);
-    slotRegistry.pruneToPanes(visibleBrowserPaneIds);
-    if (browserHole) document.documentElement.dataset.browserHole = "true";
+    const view = agentsRoute.current.view;
+    const hasLayout = Boolean(timeline.activeLayout);
+    const suppressed = !multiplexActive;
+    const validIds = visibleBrowserPaneIds;
+    const hole = browserHole;
+    untrack(() => {
+      if (!isUtilityView(view) && !hasLayout) {
+        timeline.ensureActiveLayout(fallbackSurface(routeFallback));
+      }
+      slotRegistry.setSuppressed(suppressed);
+      slotRegistry.pruneToPanes(validIds);
+    });
+    if (hole) document.documentElement.dataset.browserHole = "true";
     else delete document.documentElement.dataset.browserHole;
     return () => delete document.documentElement.dataset.browserHole;
   });
@@ -163,7 +162,8 @@
   // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store once initial state has hydrated
   $effect(() => {
     if (!browserStore.hydrated) return;
-    timeline.syncLiveTabs(browserStore.snapshot.tabs);
+    const tabs = browserStore.snapshot.tabs;
+    untrack(() => timeline.syncLiveTabs(tabs));
   });
 
   let hydratedActiveTab = false;
@@ -175,12 +175,15 @@
     lastSeenActiveTabId = id;
     const tab = id !== null ? browserStore.snapshot.tabs.find((t) => t.id === id) : undefined;
     if (!tab) return;
-    if (!hydratedActiveTab) {
-      hydratedActiveTab = true;
-      reconcileHydratedBrowserTab(timeline, browserStore, tab);
-      return;
-    }
-    if (multiplexActive) timeline.syncBrowserActiveTab(tab.uid);
+    const stageOn = multiplexActive;
+    untrack(() => {
+      if (!hydratedActiveTab) {
+        hydratedActiveTab = true;
+        reconcileHydratedBrowserTab(timeline, browserStore, tab);
+        return;
+      }
+      if (stageOn) timeline.syncBrowserActiveTab(tab.uid);
+    });
   });
 
   let lastExternalRouteRev = agentsRoute.rev;
@@ -328,11 +331,7 @@
     });
     void window.sidebar.buildInfo().then((info) => (buildInfo = info));
     window.sidebar.onUpdateChanged((pending) => {
-      buildInfo = {
-        runningSha: buildInfo?.runningSha ?? null,
-        stagedSha: pending ? (pending.commit ?? pending.sha) : null,
-        ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
-      };
+      buildInfo = mergePendingUpdate(buildInfo, pending);
     });
     window.sidebar.onContextNavigate((target) => {
       navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);

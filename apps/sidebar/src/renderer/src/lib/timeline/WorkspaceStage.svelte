@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { onResize } from "../resize";
   import { track } from "../track";
   import { findPaneById, listLeaves } from "./layout";
@@ -32,7 +33,7 @@
   // invariant-ignore: no-unreasoned-effect -- remeasures all browser pane slots whenever the pane tree or focus changes (split ratios, header moves, zoom)
   $effect(() => {
     track(layout);
-    ctx.slotRegistry.remeasureAll();
+    untrack(() => ctx.slotRegistry.remeasureAll());
     const raf = requestAnimationFrame(() => ctx.slotRegistry.remeasureAll());
     return () => cancelAnimationFrame(raf);
   });

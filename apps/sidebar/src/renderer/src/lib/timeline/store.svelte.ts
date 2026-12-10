@@ -1,5 +1,4 @@
 import type { AgentThreadSummary } from "@context/agents";
-import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import {
   closePane,
   cycleFocus,
@@ -122,8 +121,10 @@ export class TimelineStore {
   sidebarMode = $state<ContextSidebarMode>(loadUiPrefs().sidebarMode);
 
   private initializedTabs = false;
-  private previousTabsByUid = new SvelteMap<string, LiveTabRef>();
-  private pendingReopenByUrl = new SvelteMap<string, string[]>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal tab-diff bookkeeping mutated inside syncLiveTabs; reactive would loop
+  private previousTabsByUid = new Map<string, LiveTabRef>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal reopen queue mutated inside syncLiveTabs; reactive would loop
+  private pendingReopenByUrl = new Map<string, string[]>();
   private skipNextAutoCapture = 0;
 
   get activeTask(): TimelineTask | null {
@@ -414,7 +415,8 @@ export class TimelineStore {
   syncLiveTabs(tabs: readonly LiveTabRef[]): void {
     if (!this.initializedTabs) {
       this.initializedTabs = true;
-      this.previousTabsByUid = new SvelteMap(tabs.map((t) => [t.uid, t]));
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal tab-diff snapshot
+      this.previousTabsByUid = new Map(tabs.map((t) => [t.uid, t]));
       return;
     }
     const now = Date.now();
@@ -429,12 +431,14 @@ export class TimelineStore {
       pendingReopenByUrl: this.pendingReopenByUrl,
     });
     let next = suppressCapture ? { ...reconciled, activeTaskId: this.state.activeTaskId } : reconciled;
-    const liveUids = new SvelteSet(tabs.map((t) => t.uid));
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- ephemeral lookup set inside syncLiveTabs
+    const liveUids = new Set(tabs.map((t) => t.uid));
     next = this.pruneClosedTabLayouts(next, liveUids);
     for (const tab of tabs) {
       if (!this.previousTabsByUid.has(tab.uid)) this.pendingReopenByUrl.delete(tab.url);
     }
-    this.previousTabsByUid = new SvelteMap(tabs.map((t) => [t.uid, t]));
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal tab-diff snapshot
+    this.previousTabsByUid = new Map(tabs.map((t) => [t.uid, t]));
     this.commit(next);
   }
 

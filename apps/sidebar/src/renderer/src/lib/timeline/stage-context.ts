@@ -2,7 +2,7 @@ import type { AgentThreadSummary } from "@context/agents";
 import type { CanvasHostConfig } from "@context/canvas-web/host";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { BrowserStore } from "../browser/browser.svelte";
-import type { BrowserPaneSlotRegistry } from "../browser/pane-slots.svelte";
+import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import type { TimelineStore } from "./store.svelte";
 import {

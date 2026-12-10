@@ -1,7 +1,7 @@
 // Single authoritative aggregator for browser pane bounds and z-order:
 // collects measured rects from mounted BrowserViewport panes, prunes orphaned pane IDs,
 // and emits one deduplicated `browser:layout` IPC payload per frame.
-import { SvelteMap } from "svelte/reactivity";
+// Plain Maps (not SvelteMap): internal imperative IPC state must never trigger Svelte effect loops.
 import type { BrowserPaneSlot, BrowserViewportLayout } from "$shared/browser-ipc";
 import type { BrowserStore } from "./browser.svelte";
 
@@ -26,8 +26,8 @@ function slotKey(s: BrowserPaneSlot): string {
 }
 
 export class BrowserPaneSlotRegistry {
-  private readonly entries = new SvelteMap<string, PaneSlotEntry>();
-  private readonly measurers = new SvelteMap<string, () => PaneSlotEntry | null>();
+  private readonly entries = new Map<string, PaneSlotEntry>();
+  private readonly measurers = new Map<string, () => PaneSlotEntry | null>();
   private lastKey = "";
   private suppressed = false;
 

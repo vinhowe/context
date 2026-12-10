@@ -24,12 +24,18 @@ export function read<A>(atom: Atom.Atom<A>): A {
   if (entry === undefined) {
     let lastValue: unknown = UNSET;
     const track = createSubscriber((update) => {
+      let alive = true;
       const unsub = registry.subscribe(atom, update);
       // Catch values emitted between the initial `registry.get()` and deferred `createSubscriber` mount.
       if (lastValue !== UNSET && !Object.is(registry.get(atom), lastValue)) {
-        update();
+        queueMicrotask(() => {
+          if (alive) update();
+        });
       }
-      return unsub;
+      return () => {
+        alive = false;
+        unsub();
+      };
     });
     entry = {
       track,

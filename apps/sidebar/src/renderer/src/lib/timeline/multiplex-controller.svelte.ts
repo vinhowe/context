@@ -7,7 +7,7 @@ import type { ContextOpenTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import type { BrowserStore } from "../browser/browser.svelte";
-import type { BrowserPaneSlotRegistry } from "../browser/pane-slots.svelte";
+import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import type { CanvasBoardsStore } from "../canvas-boards.svelte";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";

@@ -171,12 +171,8 @@ export class BrowserManager {
         const created = this.pool.create(win, url, active);
         return [created.wc, win];
       },
-      selectTab: (wc) => {
-        if (this.pool.has(wc.id)) this.pool.select(wc.id);
-      },
-      removeTab: (wc) => {
-        if (this.pool.has(wc.id)) this.pool.close(wc.id);
-      },
+      selectTab: (wc) => this.pool.selectFromExtension(wc.id),
+      removeTab: (wc) => this.pool.closeFromExtension(wc.id),
       onExtensionsChanged: () => this.push("browser:extensions", this.extensions.listExtensions()),
       onLogAppended: (entry) => this.handleLogAppended(entry),
       onLogsReset: () => this.push("browser:ext-logs", this.extensions.listLogs()),

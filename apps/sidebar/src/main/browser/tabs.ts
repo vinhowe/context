@@ -16,6 +16,9 @@ import {
   createTabView,
   disposeDevToolsView,
   exportTabsSession,
+  findManagedTabByRef,
+  listCaptureableTabs,
+  reorderPinnedTabsFirst,
   restoreLazyTabs,
   summarizeTab,
   wireTabWebContents,
@@ -49,6 +52,7 @@ export class BrowserTabPool {
   private virtualSeq = 0;
   private layout: BrowserViewportLayout = EMPTY_VIEWPORT_LAYOUT;
   private htmlFullscreen = false;
+  private notifyingExtensions = false;
 
   constructor(private readonly deps: TabPoolDeps) {
     this.viewHost = new BrowserViewHost(deps.getShellView);
@@ -91,7 +95,7 @@ export class BrowserTabPool {
   restoreLazy(saved: SavedBrowserSession): void {
     if (this.tabs.size > 0 || saved.tabs.length === 0) return;
     const chosenId = restoreLazyTabs(this.tabs, saved, () => --this.virtualSeq);
-    this.reorderPinnedFirst();
+    reorderPinnedTabsFirst(this.tabs);
     this.activeId = chosenId ?? [...this.tabs.keys()][0] ?? null;
     this.deps.onTabsChanged();
   }
@@ -103,10 +107,10 @@ export class BrowserTabPool {
     const tab: ManagedTab = { id: wc.id, uid: randomUUID(), view, wc, url: normalized, title: normalized, favicon: "" };
     this.tabs.set(tab.id, tab);
     this.wireTab(tab, wc);
-    this.deps.getExtensions()?.addTab(wc, win);
+    this.withExtensionNotify((ext) => ext.addTab(wc, win));
     if (active || this.activeId === null) {
       this.activeId = tab.id;
-      this.deps.getExtensions()?.selectTab(wc);
+      this.notifyExtensionSelected(tab);
     }
     void wc.loadURL(normalized).catch(() => undefined);
     this.syncMountedView();
@@ -114,8 +118,20 @@ export class BrowserTabPool {
     return { id: tab.id, wc };
   }
 
+  private withExtensionNotify(fn: (ext: ElectronChromeExtensions) => void): void {
+    const ext = this.deps.getExtensions();
+    if (!ext || this.notifyingExtensions) return;
+    this.notifyingExtensions = true;
+    try {
+      fn(ext);
+    } finally {
+      this.notifyingExtensions = false;
+    }
+  }
+
   private notifyExtensionSelected(tab: ManagedTab): void {
-    if (tab.wc && !tab.wc.isDestroyed()) this.deps.getExtensions()?.selectTab(tab.wc);
+    const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
+    if (wc) this.withExtensionNotify((ext) => ext.selectTab(wc));
   }
 
   private syncSingleSlotLayout(tab: ManagedTab): void {
@@ -129,12 +145,25 @@ export class BrowserTabPool {
     const tab = this.tabs.get(id);
     if (!tab) return;
     const materialized = this.materializeIfNeeded(tab);
+    const changed = this.activeId !== materialized.id;
     this.activeId = materialized.id;
     this.deps.onTargetUrl?.("");
-    this.notifyExtensionSelected(materialized);
+    if (changed) this.notifyExtensionSelected(materialized);
     this.syncSingleSlotLayout(materialized);
     this.syncMountedView();
     this.deps.onTabsChanged();
+  }
+
+  /** Reentrancy-safe entry point for `electron-chrome-extensions` `selectTab` callbacks. */
+  selectFromExtension(id: number): void {
+    if (this.notifyingExtensions || this.activeId === id || !this.tabs.has(id)) return;
+    this.select(id);
+  }
+
+  /** Reentrancy-safe entry point for `electron-chrome-extensions` `removeTab` callbacks. */
+  closeFromExtension(id: number): void {
+    if (this.notifyingExtensions || !this.tabs.has(id)) return;
+    this.close(id);
   }
 
   step(delta: -1 | 1): void {
@@ -178,7 +207,7 @@ export class BrowserTabPool {
       if (!currentUrl || currentUrl === "about:blank") return;
       tab.pinnedUrl = currentUrl;
     }
-    this.reorderPinnedFirst();
+    reorderPinnedTabsFirst(this.tabs);
     this.deps.onTabsChanged();
   }
 
@@ -208,7 +237,7 @@ export class BrowserTabPool {
     tab.id = newId;
     this.tabs.set(newId, tab);
     if (this.activeId === id) this.activeId = newId;
-    this.deps.getExtensions()?.removeTab(oldWc);
+    this.withExtensionNotify((ext) => ext.removeTab(oldWc));
     oldWc.close();
     this.deps.onTabsChanged();
   }
@@ -250,7 +279,7 @@ export class BrowserTabPool {
   importBookmarks(items: readonly ChromeImportBookmark[], mode: "pin" | "tabs"): { imported: number; skipped: number } {
     const result = appendBookmarkTabs(this.tabs, items, mode, () => --this.virtualSeq);
     if (result.imported > 0) {
-      this.reorderPinnedFirst();
+      reorderPinnedTabsFirst(this.tabs);
       this.activeId ??= [...this.tabs.keys()][0] ?? null;
       this.deps.onTabsChanged();
     }
@@ -261,19 +290,10 @@ export class BrowserTabPool {
     return this.tabs.size;
   }
 
-  private findTabByRef(ref: { readonly tabId: number; readonly tabUid?: string }): ManagedTab | undefined {
-    if (ref.tabUid) {
-      for (const tab of this.tabs.values()) {
-        if (tab.uid === ref.tabUid) return tab;
-      }
-    }
-    return this.tabs.get(ref.tabId);
-  }
-
   private materializeTabs(refs: readonly { readonly tabId: number; readonly tabUid?: string }[]): boolean {
     let changed = false;
     for (const ref of refs) {
-      const tab = this.findTabByRef(ref);
+      const tab = findManagedTabByRef(this.tabs, ref);
       if (!tab || tab.wc) continue;
       const wasActive = this.activeId === tab.id;
       const nextTab = this.materializeIfNeeded(tab);
@@ -296,7 +316,7 @@ export class BrowserTabPool {
     if (!next.visible || !next.slots) return false;
     const primary = next.slots.find((s) => s.active) ?? next.slots[0];
     if (!primary) return false;
-    const tab = this.findTabByRef(primary);
+    const tab = findManagedTabByRef(this.tabs, primary);
     if (!tab || tab.id === this.activeId) return false;
     this.activeId = tab.id;
     this.notifyExtensionSelected(tab);
@@ -325,12 +345,7 @@ export class BrowserTabPool {
   }
 
   captureableTabs(): CaptureTab[] {
-    const out: CaptureTab[] = [];
-    for (const tab of this.tabs.values()) {
-      if (!tab.wc || tab.wc.isDestroyed()) continue;
-      out.push({ id: tab.id, title: tab.wc.getTitle() || tab.wc.getURL() || "Tab", url: tab.wc.getURL(), wc: tab.wc });
-    }
-    return out;
+    return listCaptureableTabs(this.tabs.values());
   }
 
   summaries(): BrowserTabSummary[] {
@@ -413,12 +428,12 @@ export class BrowserTabPool {
       onTabFocused: (target) => {
         if (target.id === this.activeId) return;
         this.activeId = target.id;
-        if (target.wc && !target.wc.isDestroyed()) this.deps.getExtensions()?.selectTab(target.wc);
+        this.notifyExtensionSelected(target);
         this.deps.onTabsChanged();
       },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
-        if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);
+        if (!closedWc.isDestroyed()) this.withExtensionNotify((ext) => ext.removeTab(closedWc));
         this.finalizeRemoval(closedTab);
       },
     });
@@ -437,7 +452,7 @@ export class BrowserTabPool {
     tab.wc = wc;
     for (const [k, v] of ordered) this.tabs.set(k === oldId ? wc.id : k, v);
     this.wireTab(tab, wc);
-    this.deps.getExtensions()?.addTab(wc, host);
+    this.withExtensionNotify((ext) => ext.addTab(wc, host));
     void wc.loadURL(normalizeBrowserUrl(tab.url)).catch(() => undefined);
     return tab;
   }
@@ -475,14 +490,6 @@ export class BrowserTabPool {
       if (other) this.select(other.id);
     }
     this.deps.onTabsChanged();
-  }
-
-  private reorderPinnedFirst(): void {
-    const entries = [...this.tabs.entries()];
-    const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
-    const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
-    this.tabs.clear();
-    for (const [k, v] of [...pinned, ...unpinned]) this.tabs.set(k, v);
   }
 
   private syncMountedView(): void {

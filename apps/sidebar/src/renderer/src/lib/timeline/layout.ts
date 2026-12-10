@@ -48,7 +48,7 @@ export function listLeaves(node: PaneNode): LeafPaneNode[] {
 }
 
 /** Leaves currently visible in `layout` (either the zoomed leaf or all leaves). */
-export function visibleLayoutLeaves(layout: WorkspaceLayout | undefined): readonly LeafPaneNode[] {
+function visibleLayoutLeaves(layout: WorkspaceLayout | undefined): readonly LeafPaneNode[] {
   if (!layout) return [];
   const zoomed = layout.zoomedPaneId ? findPaneById(layout.root, layout.zoomedPaneId) : null;
   return zoomed ? [zoomed] : listLeaves(layout.root);
@@ -77,6 +77,14 @@ export function visibleSurfaceKeysForLayout(layout: WorkspaceLayout | undefined)
     if (key) keys.add(key);
   }
   return keys;
+}
+
+/** Primary visible pane owning a single-instance surface (`canvas` or `outliner`), preferring focus. */
+export function primaryPaneIdForKind(layout: WorkspaceLayout | undefined, kind: "canvas" | "outliner"): string | null {
+  if (!layout) return null;
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused?.surface.kind === kind) return focused.id;
+  return visibleLayoutLeaves(layout).find((l) => l.surface.kind === kind)?.id ?? null;
 }
 
 /** True when at least one visible browser pane has a materialized (non-unloaded) tab. */

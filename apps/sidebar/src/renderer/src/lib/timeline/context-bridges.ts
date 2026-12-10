@@ -1,7 +1,24 @@
 // Host bridges connecting the Context window shell to Canvas live frames, hub HTTP URLs, and outliner links.
 import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
+import type { BuildInfo } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
+
+export function mergePendingUpdate(
+  prev: BuildInfo | null,
+  pending: {
+    readonly commit?: string;
+    readonly sha: string;
+    readonly subject?: string;
+    readonly builtAt?: string;
+  } | null,
+): BuildInfo {
+  return {
+    runningSha: prev?.runningSha ?? null,
+    stagedSha: pending ? (pending.commit ?? pending.sha) : null,
+    ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
+  };
+}
 
 export function httpBaseFromHub(hub: string | null): string {
   return hub

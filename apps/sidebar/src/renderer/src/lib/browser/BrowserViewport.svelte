@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
-  import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots.svelte";
+  import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots";
   import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
@@ -91,7 +92,7 @@
   function measureSlotEntry(): PaneSlotEntry | null {
     if (!paneVisible || !viewportEl || effectiveTabId === null) return null;
     const r = viewportEl.getBoundingClientRect();
-    viewportWidth = r.width;
+    if (viewportWidth !== r.width) viewportWidth = r.width;
     if (r.width <= 0 || r.height <= 0) return null;
     return {
       slot: {
@@ -159,7 +160,7 @@
       return;
     }
     const r = viewportEl.getBoundingClientRect();
-    viewportWidth = r.width;
+    if (viewportWidth !== r.width) viewportWidth = r.width;
     sendLayout({
       x: r.left,
       y: r.top,
@@ -215,10 +216,12 @@
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
-    if (active && overlayBlocking && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
-      store.closeOverlay();
-    }
-    syncBounds();
+    untrack(() => {
+      if (active && overlayBlocking && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
+        store.closeOverlay();
+      }
+      syncBounds();
+    });
     const raf = requestAnimationFrame(syncBounds);
     return () => cancelAnimationFrame(raf);
   });
@@ -228,7 +231,7 @@
     const registry = slotRegistry;
     const currentPaneId = paneId;
     if (!registry || !currentPaneId) return;
-    return registry.register(currentPaneId, measureSlotEntry);
+    return untrack(() => registry.register(currentPaneId, measureSlotEntry));
   });
 
   // invariant-ignore: no-unreasoned-effect -- tracks viewport resize geometry to keep BaseWindow child WebContentsView aligned

@@ -359,6 +359,37 @@ export function restoreLazyTabs(
   return chosenId;
 }
 
+export function reorderPinnedTabsFirst(tabs: Map<number, ManagedTab>): void {
+  const entries = [...tabs.entries()];
+  const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
+  const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
+  tabs.clear();
+  for (const [k, v] of [...pinned, ...unpinned]) tabs.set(k, v);
+}
+
+export function findManagedTabByRef(
+  tabs: ReadonlyMap<number, ManagedTab>,
+  ref: { readonly tabId: number; readonly tabUid?: string },
+): ManagedTab | undefined {
+  if (ref.tabUid) {
+    for (const tab of tabs.values()) {
+      if (tab.uid === ref.tabUid) return tab;
+    }
+  }
+  return tabs.get(ref.tabId);
+}
+
+export function listCaptureableTabs(
+  tabs: Iterable<ManagedTab>,
+): { id: number; title: string; url: string; wc: WebContents }[] {
+  const out: { id: number; title: string; url: string; wc: WebContents }[] = [];
+  for (const tab of tabs) {
+    if (!tab.wc || tab.wc.isDestroyed()) continue;
+    out.push({ id: tab.id, title: tab.wc.getTitle() || tab.wc.getURL() || "Tab", url: tab.wc.getURL(), wc: tab.wc });
+  }
+  return out;
+}
+
 /** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */
 export function appendBookmarkTabs(
   tabs: Map<number, ManagedTab>,
