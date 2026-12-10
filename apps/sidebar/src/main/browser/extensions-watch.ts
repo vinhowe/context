@@ -5,12 +5,14 @@ import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
 import { describeExtension, firstUrl, popupBounds, readManifestPath } from "./extensions-diag.js";
 import {
+  buildGoogleAuthUaPreloadCjs,
   EXTENSION_BROWSER_SYNC_CJS,
   EXTENSION_SW_SHIM_CJS,
   loadExtensionConfig,
   type DisabledExtensionRecord,
   type ExtensionLogStore,
 } from "./extensions-store.js";
+import { firefoxUserAgent } from "./helpers.js";
 
 /** Manages debounced fs.watch auto-reloads for unpacked Chrome extensions. */
 export class ExtensionWatchManager {
@@ -172,6 +174,22 @@ export function registerExtensionBrowserSync(browserSession: Session, userDataDi
     type: "frame",
     filePath,
     includeGlobs: ["chrome-extension://*"],
+  });
+}
+
+/** Register frame preload on Google auth origins so JS `navigator.userAgent` matches our Firefox headers across redirects. */
+export function registerGoogleAuthUaPreload(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(
+    userDataDir,
+    "browser-google-auth-ua.cjs",
+    buildGoogleAuthUaPreloadCjs(firefoxUserAgent()),
+  );
+  browserSession.registerPreloadScript({
+    id: "context-google-auth-ua",
+    type: "frame",
+    filePath,
+    matches: ["https://*.google.com/*", "https://google.com/*", "https://accounts.youtube.com/*"],
+    excludeMatches: ["https://chromewebstore.google.com/*"],
   });
 }
 

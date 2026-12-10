@@ -36,7 +36,11 @@ import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
-import { registerExtensionApiShims, registerExtensionBrowserSync } from "./extensions-watch.js";
+import {
+  registerExtensionApiShims,
+  registerExtensionBrowserSync,
+  registerGoogleAuthUaPreload,
+} from "./extensions-watch.js";
 import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
 import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
@@ -46,7 +50,6 @@ import { BrowserSessionStore } from "./session-store.js";
 import { isCloseTabInput } from "./shortcuts.js";
 import { BrowserStatusBubble } from "./status-bubble.js";
 import { BrowserTabPool } from "./tabs.js";
-import { loadUrlWithAuthUa } from "./tabs-events.js";
 import { BrowserZoomStore } from "./zoom-store.js";
 
 export interface BrowserManagerOptions {
@@ -90,6 +93,7 @@ export class BrowserManager {
     });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
     registerExtensionApiShims(this.browserSession, userDataDir);
+    registerGoogleAuthUaPreload(this.browserSession, userDataDir);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.history = new BrowserHistoryStore(userDataDir);
     this.zoom = new BrowserZoomStore(userDataDir);
@@ -273,7 +277,7 @@ export class BrowserManager {
       void this.createTab(input, true).catch(() => undefined);
       return;
     }
-    void loadUrlWithAuthUa(wc, normalizeBrowserUrl(input)).catch(() => undefined);
+    void wc.loadURL(normalizeBrowserUrl(input)).catch(() => undefined);
   }
 
   findInPage(text: string, forward: boolean, findNext: boolean): void {

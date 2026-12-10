@@ -1,6 +1,6 @@
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { EXTENSION_BROWSER_SYNC_CJS, EXTENSION_SW_SHIM_CJS } from "./extensions-store.js";
+import { buildGoogleAuthUaPreloadCjs, EXTENSION_BROWSER_SYNC_CJS, EXTENSION_SW_SHIM_CJS } from "./extensions-store.js";
 
 describe("MV3 extension CJS preload shims", () => {
   it("installs commands on both chrome and Chromium 144+'s separate browser object in extension SWs", async () => {
@@ -58,5 +58,19 @@ describe("MV3 extension CJS preload shims", () => {
     vm.runInContext(EXTENSION_BROWSER_SYNC_CJS, ctx);
     expect(extBrowser.tabs).toBe(fakeTabs);
     expect(extBrowser.windows).toBe(fakeWindows);
+  });
+
+  it("overrides Navigator.prototype userAgent, vendor, and userAgentData in Google auth frame preload", () => {
+    class FakeNavigator {}
+    const fx = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0";
+    const ctx = vm.createContext({
+      Navigator: FakeNavigator,
+      process: { contextIsolated: false },
+    });
+    vm.runInContext(buildGoogleAuthUaPreloadCjs(fx), ctx);
+    const nav = new FakeNavigator() as unknown as { userAgent: string; vendor: string; userAgentData: unknown };
+    expect(nav.userAgent).toBe(fx);
+    expect(nav.vendor).toBe("");
+    expect(nav.userAgentData).toBeUndefined();
   });
 });

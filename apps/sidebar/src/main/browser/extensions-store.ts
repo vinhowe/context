@@ -98,6 +98,31 @@ export const EXTENSION_BROWSER_SYNC_CJS = `"use strict";
 })();
 `;
 
+/**
+ * Pure CommonJS frame preload scoped to Google auth origins.
+ * Keeps `navigator.userAgent` / `vendor` / `userAgentData` aligned with our Firefox HTTP headers
+ * across 302 redirects and OAuth callbacks without calling `webContents.setUserAgent()` mid-navigation
+ * (which aborts in-flight redirects in Electron/Chromium and reloads the prior page).
+ */
+export function buildGoogleAuthUaPreloadCjs(firefoxUa: string): string {
+  return `"use strict";
+(() => {
+  const UA = ${JSON.stringify(firefoxUa)};
+  const apply = (ua) => {
+    try {
+      const proto = typeof Navigator !== "undefined" ? Navigator.prototype : null;
+      if (!proto) return;
+      Object.defineProperty(proto, "userAgent", { get: () => ua, configurable: true });
+      Object.defineProperty(proto, "vendor", { get: () => "", configurable: true });
+      Object.defineProperty(proto, "userAgentData", { get: () => undefined, configurable: true });
+    } catch {}
+  };
+  if (!process.contextIsolated) { apply(UA); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: apply, args: [UA] }); } catch {}
+})();
+`;
+}
+
 export function parseExtensionIdInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

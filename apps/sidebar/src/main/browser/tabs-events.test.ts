@@ -31,9 +31,16 @@ class FakeWebContentsView {
 
 const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
 
+const confirmExternalOpenMock = vi.fn(() => Promise.resolve());
+
 vi.mock("electron", () => ({
   nativeTheme: themeBus,
   WebContentsView: FakeWebContentsView,
+}));
+
+vi.mock("./dialogs.js", () => ({
+  confirmExternalOpen: confirmExternalOpenMock,
+  wireBeforeUnload: () => undefined,
 }));
 
 const {
@@ -41,11 +48,9 @@ const {
   createDockedDevToolsView,
   createTabView,
   exportTabsSession,
-  loadUrlWithAuthUa,
   summarizeTab,
-  syncGoogleAuthUserAgent,
+  wireTabWebContents,
 } = await import("./tabs-events.js");
-const { firefoxUserAgent } = await import("./helpers.js");
 
 const FAKE_SESSION = {} as unknown as Session;
 
@@ -139,30 +144,43 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
     });
   });
 
-  it("applies Firefox UA before loadURL starts on Google auth URLs and restores Chrome UA when leaving", async () => {
-    const calls: string[] = [];
-    const sessionUa = "Mozilla/5.0 Chrome/156.0.0.0 Safari/537.36";
-    const fakeWc = {
+  it("never calls setUserAgent on Google SSO redirects and intercepts external scheme redirects", () => {
+    confirmExternalOpenMock.mockClear();
+    const setUserAgent = vi.fn();
+    const wc = Object.assign(new EventEmitter(), {
       isDestroyed: () => false,
-      session: { getUserAgent: () => sessionUa },
-      setUserAgent: (ua: string) => calls.push(`set:${ua}`),
-      loadURL: (url: string, opts?: { userAgent?: string }) => {
-        calls.push(`load:${url}:${opts?.userAgent ?? ""}`);
-        return Promise.resolve();
-      },
-    };
-    const fx = firefoxUserAgent();
+      getURL: () => "https://slack.com/signin",
+      getTitle: () => "Slack",
+      setUserAgent,
+      setVisualZoomLevelLimits: () => Promise.resolve(),
+      setWindowOpenHandler: vi.fn(),
+    });
+    const tab = { id: 1, view: null, wc: wc as never, url: "https://slack.com/signin", title: "Slack", favicon: "" };
+    wireTabWebContents(tab, wc as never, {
+      browserSession: FAKE_SESSION,
+      getHost: () => null,
+      getExtensions: () => null,
+      onTabsChanged: () => undefined,
+      onFindResult: () => undefined,
+      onHtmlFullscreen: () => undefined,
+      onOpenUrl: () => undefined,
+      onSaveUrlAs: () => undefined,
+      onSavePage: () => undefined,
+      onPrintPage: () => undefined,
+      onInspectElement: () => undefined,
+      onDevToolsClosed: () => undefined,
+      onInputAction: () => undefined,
+      onDestroyed: () => undefined,
+    });
 
-    await loadUrlWithAuthUa(fakeWc as never, "https://accounts.google.com/AddSession");
-    expect(calls).toEqual([`set:${fx}`, `load:https://accounts.google.com/AddSession:${fx}`]);
+    const googleRedirect = { preventDefault: vi.fn() };
+    wc.emit("will-redirect", googleRedirect, "https://accounts.google.com/o/oauth2/v2/auth", false, true);
+    expect(googleRedirect.preventDefault).not.toHaveBeenCalled();
+    expect(setUserAgent).not.toHaveBeenCalled();
 
-    // Blank/about:blank intermediate navigations must not clobber the Firefox UA mid-flow.
-    calls.length = 0;
-    syncGoogleAuthUserAgent(fakeWc as never, "about:blank");
-    expect(calls).toEqual([]);
-
-    // Leaving Google restores the session Chrome UA once.
-    await loadUrlWithAuthUa(fakeWc as never, "https://github.com/");
-    expect(calls).toEqual([`set:${sessionUa}`, "load:https://github.com/:"]);
+    const slackRedirect = { preventDefault: vi.fn() };
+    wc.emit("will-redirect", slackRedirect, "slack://T123/magic-login", false, true);
+    expect(slackRedirect.preventDefault).toHaveBeenCalledTimes(1);
+    expect(confirmExternalOpenMock).toHaveBeenCalledWith(null, "slack://T123/magic-login");
   });
 });
