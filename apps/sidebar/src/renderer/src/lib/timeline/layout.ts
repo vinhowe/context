@@ -125,7 +125,8 @@ export function closePane(layout: WorkspaceLayout, targetPaneId: string): Worksp
 
 export function setPaneSurface(layout: WorkspaceLayout, paneId: string, surface: PaneSurface): WorkspaceLayout {
   const root = mapTree(layout.root, (leaf) => (leaf.id === paneId ? { ...leaf, surface } : leaf));
-  return { ...layout, root, focusedPaneId: paneId };
+  const zoomedPaneId = layout.zoomedPaneId && layout.zoomedPaneId !== paneId ? null : layout.zoomedPaneId;
+  return { ...layout, root, focusedPaneId: paneId, zoomedPaneId };
 }
 
 function replacementTargetPaneId(layout: WorkspaceLayout, kind: PaneSurface["kind"]): string {

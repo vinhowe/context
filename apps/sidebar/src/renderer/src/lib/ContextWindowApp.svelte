@@ -2,7 +2,7 @@
   // Primary Context window (#context, main/context-window.ts): mounts the Context shell on the
   // same Electron process and LiveStore as the Sidebar strip, with a multi-pane workspace
   // multiplexer spanning embedded Chrome, Agent threads, Outliner, and native WebGPU Canvas.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
@@ -195,7 +195,7 @@
   // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage
   $effect(() => {
     const rev = agentsRoute.rev;
-    if (rev === lastExternalRouteRev || !activeLayout) return;
+    if (rev === lastExternalRouteRev) return;
     const cur = agentsRoute.current;
     if (isUtilityView(cur.view) || cur.view === "browser") {
       lastExternalRouteRev = rev;
@@ -204,7 +204,7 @@
     const surface = surfaceFromRoute(routeFallback);
     if (!surface) return;
     lastExternalRouteRev = rev;
-    timeline.openSurface(surface);
+    untrack(() => timeline.openSurface(surface));
   });
 
   const ensureStage = (): void => {

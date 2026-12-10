@@ -238,6 +238,7 @@ export class BrowserManager {
   }
 
   setLayout(layout: BrowserViewportLayout): void {
+    if (layout.visible) this.ensureHost();
     this.pool.setLayout(layout);
     this.statusBubble.setLayout(layout);
   }

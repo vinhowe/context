@@ -330,8 +330,13 @@ export function applyContextOpenTarget(
 
 function openTabIntoPane(deps: WorkspaceActionsDeps, url: string | undefined, targetPaneId: string | undefined): void {
   deps.ensureStage();
-  void deps.browserStore.openTab(url).then((newId) => {
-    const tab = newId !== null ? deps.browserStore.snapshot.tabs.find((t) => t.id === newId) : undefined;
+  void deps.browserStore.openTab(url).then(async (newId) => {
+    if (newId === null) return;
+    let tab = deps.browserStore.snapshot.tabs.find((t) => t.id === newId);
+    if (!tab) {
+      const fresh = await deps.browserStore.refreshState();
+      tab = fresh.tabs.find((t) => t.id === newId);
+    }
     if (!tab) return;
     const surf: PaneSurface = { kind: "browser", tabUid: tab.uid };
     if (targetPaneId) deps.timeline.replacePaneSurface(targetPaneId, surf);

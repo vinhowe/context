@@ -97,5 +97,16 @@ describe("workspace multiplexer layout tree", () => {
     expect(listLeaves(cycled.root)[0]?.surface).toEqual({ kind: "browser", tabUid: "tab-3" });
     const agentOnly = singlePaneLayout({ kind: "agent", environmentId: "local", threadId: "t1" }, "p-agent");
     expect(syncBrowserTabInLayout(agentOnly, "tab-3")).toBe(agentOnly);
+
+    // Clicking a browser tab while zoomed on the Agent pane unzooms so the tab actually shows.
+    const zoomedOnAgent = toggleZoom(split, agentPaneId);
+    expect(zoomedOnAgent.zoomedPaneId).toBe(agentPaneId);
+    const unzoomedToBrowser = openSurfaceInLayout(
+      zoomedOnAgent,
+      { kind: "browser", tabUid: "tab-4" },
+      "focus-or-replace",
+    );
+    expect(unzoomedToBrowser.focusedPaneId).toBe("p-browser");
+    expect(unzoomedToBrowser.zoomedPaneId).toBeNull();
   });
 });

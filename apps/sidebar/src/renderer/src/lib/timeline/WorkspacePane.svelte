@@ -126,7 +126,19 @@
   {#if surface.kind === "browser"}
     {#if focused || !multiPane}
       <div class="flex h-(--topbar-height) shrink-0 items-center border-b border-border bg-background px-2">
-        <BrowserHeader store={ctx.browserStore} onOpenExtensions={ctx.onOpenExtensions} />
+        <BrowserHeader
+          store={ctx.browserStore}
+          tab={browserTab}
+          onSelectTab={(id: number) => {
+            const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.id === id);
+            if (chosen) {
+              ctx.onPickSurfaceForPane(pane.id, { kind: "browser", tabUid: chosen.uid }, chosen.title || chosen.url);
+            } else {
+              ctx.browserStore.selectTab(id);
+            }
+          }}
+          onOpenExtensions={ctx.onOpenExtensions}
+        />
       </div>
     {/if}
     <BrowserViewport

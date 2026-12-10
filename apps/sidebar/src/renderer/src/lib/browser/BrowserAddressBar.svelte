@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Badge, Button, FloatingSurface, Icon, cn } from "@context/ui";
+  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import type { BrowserHistoryEntry } from "$shared/chrome-import";
   import { copyPlain, draftPlaceholder } from "../copy";
@@ -13,7 +14,15 @@
     type OmniboxItem,
   } from "./omnibox";
 
-  const { store }: { store: BrowserStore } = $props();
+  const {
+    store,
+    tab,
+    onSelectTab,
+  }: {
+    store: BrowserStore;
+    tab?: BrowserTabSummary | null | undefined;
+    onSelectTab?: ((id: number) => void) | undefined;
+  } = $props();
 
   let addressEl = $state<HTMLInputElement | null>(null);
   let formEl = $state<HTMLFormElement | null>(null);
@@ -31,13 +40,13 @@
   let querySeq = 0;
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const active = $derived(store.activeTab);
+  const active = $derived(tab !== undefined ? tab : store.activeTab);
   const displayUrl = $derived(editing ? draftUrl : (active?.url ?? ""));
   const items = $derived(
     buildOmniboxItems({
       query: typedPrefix,
       tabs: store.snapshot.tabs,
-      activeTabId: store.snapshot.activeTabId,
+      activeTabId: active?.id ?? store.snapshot.activeTabId,
       history: historyResults,
       searchSuggestions,
     }),
@@ -127,6 +136,7 @@
     closeDropdown(true);
     if (item.kind === "tab") {
       if (newTab) void store.openTab(item.url);
+      else if (onSelectTab) onSelectTab(item.tabId);
       else store.selectTab(item.tabId);
       return;
     }

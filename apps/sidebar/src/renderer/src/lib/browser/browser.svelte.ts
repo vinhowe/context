@@ -121,6 +121,12 @@ export class BrowserStore {
     };
   }
 
+  async refreshState(): Promise<BrowserStateSnapshot> {
+    const next = await browserApi().getState();
+    this.snapshot = next;
+    return next;
+  }
+
   openTab = (url?: string): Promise<number | null> => browserApi().newTab(url);
   reopenTab = (): Promise<number | null> => browserApi().reopenTab();
   selectTab = (id: number): void => void browserApi().selectTab(id);
