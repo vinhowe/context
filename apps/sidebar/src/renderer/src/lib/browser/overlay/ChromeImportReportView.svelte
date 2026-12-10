@@ -87,7 +87,7 @@
       {#if report.cookies.error}
         <p>{report.cookies.error}</p>
       {/if}
-      {#each report.extensions.errors as err (err)}
+      {#each report.extensions.errors as err, idx (`${idx}:${err}`)}
         <p>{err}</p>
       {/each}
     </div>

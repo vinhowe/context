@@ -110,6 +110,7 @@ function createFakeChromeProfile(root: string, password: string): string {
           type: "folder",
           children: [
             { type: "url", name: "GitHub", url: "https://github.com" },
+            { type: "url", name: "GitHub duplicate", url: "https://github.com" },
             { type: "url", name: "Mail", url: "https://mail.google.com" },
           ],
         },

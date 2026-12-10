@@ -52,7 +52,7 @@
     </p>
   {:else}
     <div class="flex flex-col gap-1">
-      {#each folders as folder (folder.id)}
+      {#each folders as folder, folderIdx (`${folder.id}:${folderIdx}`)}
         {@const urls = folder.bookmarks.map((b) => b.url)}
         {@const selectedInFolder = urls.filter((u) => ctrl.selectedBookmarkUrls.has(u)).length}
         {@const allChecked = urls.length > 0 && selectedInFolder === urls.length}
@@ -84,7 +84,7 @@
           </div>
           {#if expanded}
             <div class="flex flex-col gap-0.5 border-t border-border/60 px-2 py-1.5">
-              {#each folder.bookmarks as bm (bm.url)}
+              {#each folder.bookmarks as bm, bmIdx (`${folder.id}:${bmIdx}:${bm.url}`)}
                 {@const checked = ctrl.selectedBookmarkUrls.has(bm.url)}
                 <label
                   class={cn(

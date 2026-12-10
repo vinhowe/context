@@ -115,6 +115,12 @@
     </div>
   {/if}
 
+  {#if ctrl.importError}
+    <div role="alert" class="border-b border-destructive/40 bg-destructive/10 px-4 py-1.5 text-2xs text-destructive">
+      {ctrl.importError}
+    </div>
+  {/if}
+
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     {#if ctrl.activeTab === "extensions"}
       <ChromeImportExtensionsPanel {ctrl} />

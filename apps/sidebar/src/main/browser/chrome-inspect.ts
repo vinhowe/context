@@ -237,6 +237,17 @@ function parseBookmarkChild(
   }
 }
 
+function dedupeBookmarksByUrl(items: readonly ChromeImportBookmark[]): ChromeImportBookmark[] {
+  const seen = new Set<string>();
+  const out: ChromeImportBookmark[] = [];
+  for (const bm of items) {
+    if (seen.has(bm.url)) continue;
+    seen.add(bm.url);
+    out.push(bm);
+  }
+  return out;
+}
+
 function buildBookmarkFolder(
   rec: { id?: unknown; name?: unknown },
   pathParts: readonly string[],
@@ -247,7 +258,7 @@ function buildBookmarkFolder(
     id: nonEmptyString(rec.id) ?? folderPath,
     title: nonEmptyString(rec.name) ?? pathParts.at(-1) ?? "Bookmarks",
     path: folderPath,
-    bookmarks: direct,
+    bookmarks: dedupeBookmarksByUrl(direct),
   };
 }
 

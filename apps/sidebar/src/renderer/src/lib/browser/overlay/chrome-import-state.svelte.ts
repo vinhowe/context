@@ -37,13 +37,14 @@ function replaceKeys(set: SvelteSet<string>, keys: Iterable<string>): void {
 }
 
 export class ChromeImportController {
-  profiles = $state<readonly ChromeProfileSummary[]>([]);
+  profiles = $state.raw<readonly ChromeProfileSummary[]>([]);
   selectedProfileId = $state<string | null>(null);
-  preview = $state<ChromeProfilePreview | null>(null);
+  preview = $state.raw<ChromeProfilePreview | null>(null);
   loading = $state(false);
   importing = $state(false);
   loadError = $state<string | null>(null);
-  report = $state<ChromeImportReport | null>(null);
+  importError = $state<string | null>(null);
+  report = $state.raw<ChromeImportReport | null>(null);
 
   activeTab = $state<ChromeImportTab>("extensions");
 
@@ -124,6 +125,7 @@ export class ChromeImportController {
     const seq = ++this.loadSeq;
     this.selectedProfileId = profileId;
     this.report = null;
+    this.importError = null;
     this.loading = true;
     this.loadError = null;
     try {
@@ -228,7 +230,9 @@ export class ChromeImportController {
   buildRequest(): ChromeImportRequest | null {
     if (!this.selectedProfileId || !this.preview) return null;
     const days: ChromeHistoryWindowDays = HISTORY_WINDOWS.find((w) => w.key === this.historyWindow)?.days ?? 30;
-    const chosenPerms = this.preview.permissions.filter((p) => this.selectedPermKeys.has(permissionKey(p)));
+    const chosenPerms = this.preview.permissions
+      .filter((p) => this.selectedPermKeys.has(permissionKey(p)))
+      .map((p) => ({ origin: p.origin, permission: p.permission, decision: p.decision }));
     return {
       profileId: this.selectedProfileId,
       cookies: {
@@ -263,8 +267,11 @@ export class ChromeImportController {
     const req = this.buildRequest();
     if (!req || this.importing) return;
     this.importing = true;
+    this.importError = null;
     try {
       this.report = await this.getStore().importFromChrome(req);
+    } catch (err) {
+      this.importError = err instanceof Error ? err.message : String(err);
     } finally {
       this.importing = false;
     }
