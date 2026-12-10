@@ -6,11 +6,13 @@ import {
   type LiveTabRef,
   type SessionFeedEntry,
   type TaskAgentLink,
+  type TaskCanvasLink,
   type TaskColorId,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
   type TimelineState,
   type TimelineTask,
+  type WorkspaceLayout,
   type WorkSession,
 } from "./types";
 
@@ -85,6 +87,7 @@ export function createTask(
     closedTabs: [],
     outlinerThreads: [],
     agentThreads: [],
+    canvasBoards: [],
   };
   const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
   return { state: switchTask(withTask, task.id, now), task };
@@ -218,6 +221,54 @@ export function linkAgentThread(state: TimelineState, taskId: string, link: Task
   });
 }
 
+export function linkOutlinerThread(state: TimelineState, taskId: string, link: TaskOutlinerLink): TimelineState {
+  return updateTask(state, taskId, (t) => {
+    if (t.outlinerThreads.some((o) => o.threadId === link.threadId)) return t;
+    return { ...t, outlinerThreads: [...t.outlinerThreads, link] };
+  });
+}
+
+export function toggleCanvasBoard(state: TimelineState, taskId: string, link: TaskCanvasLink): TimelineState {
+  return updateTask(state, taskId, (t) => {
+    const exists = t.canvasBoards.some((c) => c.boardId === link.boardId);
+    const canvasBoards = exists ? t.canvasBoards.filter((c) => c.boardId !== link.boardId) : [...t.canvasBoards, link];
+    return { ...t, canvasBoards };
+  });
+}
+
+export function linkCanvasBoard(state: TimelineState, taskId: string, link: TaskCanvasLink): TimelineState {
+  return updateTask(state, taskId, (t) => {
+    if (t.canvasBoards.some((c) => c.boardId === link.boardId)) return t;
+    return { ...t, canvasBoards: [...t.canvasBoards, link] };
+  });
+}
+
+export function setTaskLayout(
+  state: TimelineState,
+  taskId: string,
+  layout: WorkspaceLayout | undefined,
+): TimelineState {
+  return updateTask(state, taskId, (t) => {
+    if (t.layout === layout) return t;
+    if (!layout) {
+      const rest = { ...t };
+      delete rest.layout;
+      return rest;
+    }
+    return { ...t, layout };
+  });
+}
+
+export function setUnassignedLayout(state: TimelineState, layout: WorkspaceLayout | undefined): TimelineState {
+  if (state.unassignedLayout === layout) return state;
+  if (!layout) {
+    const rest = { ...state };
+    delete rest.unassignedLayout;
+    return rest;
+  }
+  return { ...state, unassignedLayout: layout };
+}
+
 export function recordTaskItemFocus(
   state: TimelineState,
   taskId: string,
@@ -259,6 +310,7 @@ export function promoteOutlinerToTask(
     closedTabs: [],
     outlinerThreads: [link],
     agentThreads: [],
+    canvasBoards: [],
     lastOutlinerThreadId: link.threadId,
   };
   const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
@@ -276,6 +328,10 @@ export function tasksForOutliner(state: TimelineState, threadId: string): readon
 export function tasksForAgent(state: TimelineState, environmentId: string, threadId: string): readonly TimelineTask[] {
   const key = agentLinkKey(environmentId, threadId);
   return state.tasks.filter((t) => t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key));
+}
+
+export function tasksForCanvas(state: TimelineState, boardId: string): readonly TimelineTask[] {
+  return state.tasks.filter((t) => t.canvasBoards.some((c) => c.boardId === boardId));
 }
 
 export function unassignedTabs<T extends { readonly uid: string }>(

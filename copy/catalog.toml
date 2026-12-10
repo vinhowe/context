@@ -4681,6 +4681,10 @@ template = "{count} closed"
 status = "draft"
 template = "Collapse session"
 
+[entries."browser.timeline.create_canvas"]
+status = "draft"
+template = "New board “{name}”"
+
 [entries."browser.timeline.create_outliner"]
 status = "draft"
 template = "New thread “{name}”"
@@ -4716,6 +4720,10 @@ template = "{duration} gap"
 [entries."browser.timeline.kind_agents"]
 status = "draft"
 template = "Agents"
+
+[entries."browser.timeline.kind_canvas"]
+status = "draft"
+template = "Canvas"
 
 [entries."browser.timeline.kind_outliner"]
 status = "draft"
@@ -4801,6 +4809,10 @@ template = "Pause"
 status = "draft"
 template = "No matching agent threads."
 
+[entries."browser.timeline.picker_empty_canvas"]
+status = "draft"
+template = "No matching canvas boards."
+
 [entries."browser.timeline.picker_empty_outliner"]
 status = "draft"
 template = "No matching outliner threads."
@@ -4844,6 +4856,82 @@ template = "Unlink from task"
 [entries."browser.timeline.unlink_tab"]
 status = "draft"
 template = "Unlink tab from task"
+
+[entries."browser.multiplex.pick_surface_title"]
+status = "draft"
+template = "Add to workspace pane"
+
+[entries."browser.multiplex.pick_surface_placeholder"]
+status = "draft"
+template = "Filter tabs, threads, boards, notes..."
+
+[entries."browser.multiplex.no_matching_surfaces"]
+status = "draft"
+template = "No matching surfaces."
+
+[entries."browser.multiplex.in_workspace"]
+status = "draft"
+template = "in task"
+
+[entries."browser.multiplex.new_tab"]
+status = "draft"
+template = "New tab"
+
+[entries."browser.multiplex.new_outliner"]
+status = "draft"
+template = "New note"
+
+[entries."browser.multiplex.new_canvas"]
+status = "draft"
+template = "New board"
+
+[entries."browser.multiplex.swap_pane"]
+status = "draft"
+template = "Switch surface in pane"
+
+[entries."browser.multiplex.split_right"]
+status = "draft"
+template = "Split pane right"
+
+[entries."browser.multiplex.split_down"]
+status = "draft"
+template = "Split pane down"
+
+[entries."browser.multiplex.zoom_pane"]
+status = "draft"
+template = "Zoom pane"
+
+[entries."browser.multiplex.unzoom_pane"]
+status = "draft"
+template = "Restore split layout"
+
+[entries."browser.multiplex.zoomed_badge"]
+status = "draft"
+template = "Zoomed ({count} panes)"
+
+[entries."browser.multiplex.close_pane"]
+status = "draft"
+template = "Close pane"
+
+[entries."browser.multiplex.resize_split"]
+status = "draft"
+template = "Resize split"
+
+[entries."browser.multiplex.open_in_split"]
+status = "draft"
+template = "Open in split"
+
+[entries."browser.multiplex.visible_in_pane"]
+status = "draft"
+template = "Visible in pane"
+
+[entries."browser.multiplex.single_instance_hint"]
+status = "draft"
+template = "Open in another pane of this workspace."
+
+[entries."browser.multiplex.focus_here"]
+status = "draft"
+template = "Move here"
 
 [entries."browser.chrome_import.open"]
 status = "draft"

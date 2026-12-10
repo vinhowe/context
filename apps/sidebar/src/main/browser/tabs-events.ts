@@ -51,6 +51,7 @@ export interface TabEventCallbacks {
   readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
   readonly onApplyZoom?: (wc: WebContents, url: string) => void;
   readonly onTargetUrl?: (tab: ManagedTab, url: string) => void;
+  readonly onTabFocused?: (tab: ManagedTab) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
@@ -234,6 +235,7 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
     }
     if (isCloseTabInput(input)) event.preventDefault();
   });
+  wc.on("focus", () => cb.onTabFocused?.(tab));
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 

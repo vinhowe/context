@@ -1,5 +1,22 @@
 import type { AgentThreadSummary } from "@context/agents";
-import { SvelteMap } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
+import {
+  closePane,
+  cycleFocus,
+  findPaneById,
+  findPaneByKind,
+  focusNeighbor,
+  focusPane,
+  listLeaves,
+  openSurfaceInLayout,
+  paneSurfaceKey,
+  pruneDeadBrowserTabs,
+  setPaneSurface,
+  setSplitRatio,
+  singlePaneLayout,
+  splitPane,
+  toggleZoom,
+} from "./layout";
 import {
   buildSessionFeed,
   createTask,
@@ -7,6 +24,8 @@ import {
   EMPTY_TIMELINE,
   findTaskByOutlinerThread,
   linkAgentThread,
+  linkCanvasBoard,
+  linkOutlinerThread,
   linkTab,
   parseTimelineState,
   pauseTask,
@@ -15,11 +34,15 @@ import {
   recordTaskItemFocus,
   removeClosedTab,
   renameTask,
+  setTaskLayout,
+  setUnassignedLayout,
   switchTask,
   tasksForAgent,
+  tasksForCanvas,
   tasksForOutliner,
   tasksForTab,
   toggleAgentThread,
+  toggleCanvasBoard,
   toggleOutlinerThread,
   toggleTabTask,
   unassignedTabs,
@@ -28,40 +51,32 @@ import {
 import { buildSampleDay } from "./seed";
 import { orderTasksMru } from "./workspace";
 import type {
+  LeafPaneNode,
   LiveTabRef,
   OutlinerThreadOption,
+  PaneAxis,
+  PaneDirection,
+  PaneSurface,
   SessionFeedEntry,
   TaskAgentLink,
+  TaskCanvasLink,
   TaskOutlinerLink,
   TaskTabSnapshot,
   TimelineState,
   TimelineTask,
+  WorkspaceLayout,
 } from "./types";
 
 const STATE_STORAGE_KEY = "context-task-timeline:v1";
 const UI_STORAGE_KEY = "context-task-timeline:ui";
-const DEFAULT_DOCK_WIDTH = 340;
-const MIN_DOCK_WIDTH = 260;
-const MAX_DOCK_WIDTH = 560;
 
 export type ContextSidebarMode = "timeline" | "all";
 
 interface UiPrefs {
   readonly sidebarMode: ContextSidebarMode;
-  readonly dockOpen: boolean;
-  readonly dockWidth: number;
 }
 
-const DEFAULT_UI_PREFS: UiPrefs = {
-  sidebarMode: "timeline",
-  dockOpen: false,
-  dockWidth: DEFAULT_DOCK_WIDTH,
-};
-
-function clampDockWidth(width: number): number {
-  if (!Number.isFinite(width) || width <= 0) return DEFAULT_DOCK_WIDTH;
-  return Math.max(MIN_DOCK_WIDTH, Math.min(MAX_DOCK_WIDTH, Math.round(width)));
-}
+const DEFAULT_UI_PREFS: UiPrefs = { sidebarMode: "timeline" };
 
 function loadState(): TimelineState {
   try {
@@ -85,11 +100,7 @@ function loadUiPrefs(): UiPrefs {
     const raw = localStorage.getItem(UI_STORAGE_KEY);
     if (!raw) return DEFAULT_UI_PREFS;
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      sidebarMode: parsed.sidebarMode === "all" ? "all" : "timeline",
-      dockOpen: parsed.dockOpen === true,
-      dockWidth: typeof parsed.dockWidth === "number" ? clampDockWidth(parsed.dockWidth) : DEFAULT_DOCK_WIDTH,
-    };
+    return { sidebarMode: parsed.sidebarMode === "all" ? "all" : "timeline" };
   } catch {
     return DEFAULT_UI_PREFS;
   }
@@ -103,14 +114,11 @@ function saveUiPrefs(prefs: UiPrefs): void {
   }
 }
 
-/** Reactive disposable store for the Task Timeline spike and Outliner side pane. */
+/** Reactive store for workspace tasks, linked surfaces, and per-workspace binary split layouts. */
 export class TimelineStore {
   state = $state<TimelineState>(loadState());
   now = $state<number>(Date.now());
   sidebarMode = $state<ContextSidebarMode>(loadUiPrefs().sidebarMode);
-  dockOpen = $state<boolean>(loadUiPrefs().dockOpen);
-  dockWidth = $state<number>(loadUiPrefs().dockWidth);
-  dockThreadId = $state<string | null>(null);
 
   private initializedTabs = false;
   private previousTabsByUid = new SvelteMap<string, LiveTabRef>();
@@ -120,6 +128,29 @@ export class TimelineStore {
   get activeTask(): TimelineTask | null {
     const id = this.state.activeTaskId;
     return id ? (this.state.tasks.find((t) => t.id === id) ?? null) : null;
+  }
+
+  get activeLayout(): WorkspaceLayout | undefined {
+    return this.activeTask ? this.activeTask.layout : this.state.unassignedLayout;
+  }
+
+  get activeLeaves(): readonly LeafPaneNode[] {
+    const layout = this.activeLayout;
+    return layout ? listLeaves(layout.root) : [];
+  }
+
+  get focusedPane(): LeafPaneNode | null {
+    const layout = this.activeLayout;
+    return layout ? findPaneById(layout.root, layout.focusedPaneId) : null;
+  }
+
+  get isMultiPane(): boolean {
+    return this.activeLeaves.length > 1;
+  }
+
+  get hasOutlinerPane(): boolean {
+    const layout = this.activeLayout;
+    return layout ? findPaneByKind(layout.root, "outliner") !== null : false;
   }
 
   get feed(): readonly SessionFeedEntry[] {
@@ -144,36 +175,121 @@ export class TimelineStore {
     saveState(next);
   }
 
-  private persistUi(): void {
-    saveUiPrefs({ sidebarMode: this.sidebarMode, dockOpen: this.dockOpen, dockWidth: this.dockWidth });
+  private commitActiveLayout(layout: WorkspaceLayout | undefined): void {
+    const activeId = this.state.activeTaskId;
+    this.commit(activeId ? setTaskLayout(this.state, activeId, layout) : setUnassignedLayout(this.state, layout));
   }
 
   setSidebarMode(mode: ContextSidebarMode): void {
     if (this.sidebarMode === mode) return;
     this.sidebarMode = mode;
-    this.persistUi();
+    saveUiPrefs({ sidebarMode: this.sidebarMode });
   }
 
-  setDockOpen(open: boolean): void {
-    if (this.dockOpen === open) return;
-    this.dockOpen = open;
-    this.persistUi();
+  openSurface(
+    surface: PaneSurface,
+    mode: "focus-or-replace" | "split-right" | "split-down" = "focus-or-replace",
+  ): void {
+    const next = openSurfaceInLayout(this.activeLayout, surface, mode);
+    this.commitActiveLayout(next);
+    const key = paneSurfaceKey(surface);
+    if (key) {
+      this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
+    }
   }
 
-  toggleDock(): void {
-    this.setDockOpen(!this.dockOpen);
+  splitFocused(axis: PaneAxis, surface: PaneSurface = { kind: "picker" }): void {
+    const current = this.activeLayout ?? singlePaneLayout({ kind: "picker" });
+    this.commitActiveLayout(splitPane(current, current.focusedPaneId, axis, surface));
   }
 
-  setDockWidth(width: number): void {
-    const clamped = clampDockWidth(width);
-    if (this.dockWidth === clamped) return;
-    this.dockWidth = clamped;
-    this.persistUi();
+  splitPaneById(paneId: string, axis: PaneAxis, surface: PaneSurface = { kind: "picker" }): void {
+    const current = this.activeLayout;
+    if (!current) {
+      this.commitActiveLayout(singlePaneLayout(surface));
+      return;
+    }
+    this.commitActiveLayout(splitPane(current, paneId, axis, surface));
   }
 
-  openOutlinerThreadInDock(threadId: string): void {
-    this.dockThreadId = threadId;
-    this.setDockOpen(true);
+  replacePaneSurface(paneId: string, surface: PaneSurface): void {
+    const current = this.activeLayout;
+    if (!current) {
+      this.commitActiveLayout(singlePaneLayout(surface));
+      return;
+    }
+    this.commitActiveLayout(setPaneSurface(current, paneId, surface));
+    const key = paneSurfaceKey(surface);
+    if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
+  }
+
+  closePaneById(paneId: string): boolean {
+    const current = this.activeLayout;
+    if (!current) return false;
+    const next = closePane(current, paneId);
+    if (!next) return false;
+    this.commitActiveLayout(next);
+    return true;
+  }
+
+  closeFocusedPane(): boolean {
+    const current = this.activeLayout;
+    return current ? this.closePaneById(current.focusedPaneId) : false;
+  }
+
+  focusPaneById(paneId: string): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    const next = focusPane(current, paneId);
+    if (next === current) return;
+    this.commitActiveLayout(next);
+    const leaf = findPaneById(next.root, next.focusedPaneId);
+    const key = leaf ? paneSurfaceKey(leaf.surface) : null;
+    if (key) this.recordItemFocus(key, leaf?.surface.kind === "outliner" ? leaf.surface.threadId : undefined);
+  }
+
+  focusDirection(dir: PaneDirection): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    const next = focusNeighbor(current, dir);
+    if (next !== current) this.focusPaneById(next.focusedPaneId);
+  }
+
+  cyclePaneFocus(delta: -1 | 1): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    const next = cycleFocus(current, delta);
+    if (next !== current) this.focusPaneById(next.focusedPaneId);
+  }
+
+  togglePaneZoom(paneId?: string): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    this.commitActiveLayout(toggleZoom(current, paneId));
+  }
+
+  resizeSplit(splitId: string, ratio: number): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    this.commitActiveLayout(setSplitRatio(current, splitId, ratio));
+  }
+
+  private preferredOutlinerThreadId(fallback: string | null): string | null {
+    const task = this.activeTask;
+    if (!task) return fallback;
+    return task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId ?? fallback;
+  }
+
+  toggleOutlinerSplit(defaultThreadId: string | null): void {
+    const current = this.activeLayout;
+    const existing = current ? findPaneByKind(current.root, "outliner") : null;
+    if (existing && this.closePaneById(existing.id)) return;
+    const threadId = this.preferredOutlinerThreadId(defaultThreadId);
+    if (!threadId) {
+      this.splitFocused("row", { kind: "picker" });
+      return;
+    }
+    this.openSurface({ kind: "outliner", threadId }, current ? "split-right" : "focus-or-replace");
   }
 
   createTask(name: string): TimelineTask | null {
@@ -196,11 +312,6 @@ export class TimelineStore {
     const now = Date.now();
     this.now = now;
     this.commit(switchTask(this.state, taskId, now));
-    const task = this.state.tasks.find((t) => t.id === taskId);
-    const preferredOutliner = task?.lastOutlinerThreadId ?? task?.outlinerThreads[0]?.threadId;
-    if (this.dockOpen && preferredOutliner) {
-      this.dockThreadId = preferredOutliner;
-    }
   }
 
   promoteOutlinerThread(link: TaskOutlinerLink, activate = true): TimelineTask {
@@ -208,7 +319,6 @@ export class TimelineStore {
     this.now = now;
     const res = promoteOutlinerToTask(this.state, link, now, activate);
     this.commit(res.state);
-    if (activate && this.dockOpen) this.dockThreadId = link.threadId;
     return res.task;
   }
 
@@ -261,8 +371,24 @@ export class TimelineStore {
     this.commit(toggleOutlinerThread(this.state, taskId, link));
   }
 
+  linkOutlinerThread(taskId: string, link: TaskOutlinerLink): void {
+    this.commit(linkOutlinerThread(this.state, taskId, link));
+  }
+
   toggleAgentThread(taskId: string, link: TaskAgentLink): void {
     this.commit(toggleAgentThread(this.state, taskId, link));
+  }
+
+  linkAgentThread(taskId: string, link: TaskAgentLink): void {
+    this.commit(linkAgentThread(this.state, taskId, link));
+  }
+
+  toggleCanvasBoard(taskId: string, link: TaskCanvasLink): void {
+    this.commit(toggleCanvasBoard(this.state, taskId, link));
+  }
+
+  linkCanvasBoard(taskId: string, link: TaskCanvasLink): void {
+    this.commit(linkCanvasBoard(this.state, taskId, link));
   }
 
   captureNewAgentThread(link: TaskAgentLink): void {
@@ -287,12 +413,28 @@ export class TimelineStore {
       now,
       pendingReopenByUrl: this.pendingReopenByUrl,
     });
-    const next = suppressCapture ? { ...reconciled, activeTaskId: this.state.activeTaskId } : reconciled;
+    let next = suppressCapture ? { ...reconciled, activeTaskId: this.state.activeTaskId } : reconciled;
+    const liveUids = new SvelteSet(tabs.map((t) => t.uid));
+    next = this.pruneClosedTabLayouts(next, liveUids);
     for (const tab of tabs) {
       if (!this.previousTabsByUid.has(tab.uid)) this.pendingReopenByUrl.delete(tab.url);
     }
     this.previousTabsByUid = new SvelteMap(tabs.map((t) => [t.uid, t]));
     this.commit(next);
+  }
+
+  private pruneClosedTabLayouts(state: TimelineState, liveUids: ReadonlySet<string>): TimelineState {
+    let next = state;
+    for (const task of state.tasks) {
+      if (!task.layout) continue;
+      const pruned = pruneDeadBrowserTabs(task.layout, liveUids);
+      if (pruned !== task.layout) next = setTaskLayout(next, task.id, pruned);
+    }
+    if (next.unassignedLayout) {
+      const pruned = pruneDeadBrowserTabs(next.unassignedLayout, liveUids);
+      if (pruned !== next.unassignedLayout) next = setUnassignedLayout(next, pruned);
+    }
+    return next;
   }
 
   tasksForTab(uid: string): readonly TimelineTask[] {
@@ -307,6 +449,10 @@ export class TimelineStore {
     return tasksForAgent(this.state, environmentId, threadId);
   }
 
+  tasksForCanvas(boardId: string): readonly TimelineTask[] {
+    return tasksForCanvas(this.state, boardId);
+  }
+
   unassignedTabs<T extends { readonly uid: string }>(tabs: readonly T[]): readonly T[] {
     return unassignedTabs(this.state, tabs);
   }
@@ -319,12 +465,9 @@ export class TimelineStore {
     const now = Date.now();
     this.now = now;
     this.commit(buildSampleDay(now, liveTabs, outlinerThreads, agentThreads));
-    const firstOutliner = this.activeTask?.outlinerThreads[0];
-    if (firstOutliner) this.dockThreadId = firstOutliner.threadId;
   }
 
   clearAll(): void {
     this.commit(EMPTY_TIMELINE);
-    this.dockThreadId = null;
   }
 }

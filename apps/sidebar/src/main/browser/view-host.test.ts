@@ -49,14 +49,39 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
     expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1"]);
 
     log.length = 0;
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT }, false);
-    host.syncBounds(VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT }, false);
     expect(log).toEqual([]);
+  });
+
+  it("mounts two side-by-side browser panes at independent bounds and detaches removed views", () => {
+    const log: string[] = [];
+    const shell = fakeView("shell", log);
+    const left = fakeView("left", log);
+    const right = fakeView("right", log);
+    const win = fakeWindow(log);
+    const host = new BrowserViewHost(() => shell);
+    host.attachHost(win, () => undefined);
+
+    const slotA = { tabId: 1, x: 240, y: 44, rightInset: 480, bottomInset: 0, width: 480, height: 756, active: true };
+    const slotB = { tabId: 2, x: 720, y: 44, rightInset: 0, bottomInset: 0, width: 480, height: 756, active: false };
+    host.syncMany(
+      [
+        { view: left, devtoolsView: null, slot: slotA },
+        { view: right, devtoolsView: null, slot: slotB },
+      ],
+      { ...VISIBLE_LAYOUT, slots: [slotA, slotB] },
+      false,
+    );
+    expect(log).toEqual(["bounds:left:240,44,480x756", "add:left", "bounds:right:720,44,480x756", "add:right"]);
+
+    log.length = 0;
+    host.syncMany([{ view: left, devtoolsView: null, slot: slotA }], { ...VISIBLE_LAYOUT, slots: [slotA] }, false);
+    expect(log).toEqual(["remove:right"]);
   });
 
   it("reorders views only when shellOnTop actually changes", () => {
@@ -67,16 +92,16 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
     log.length = 0;
 
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     expect(log).toEqual(["add:shell"]);
 
     log.length = 0;
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
     expect(log).toEqual(["add:page1"]);
   });
 
@@ -88,7 +113,7 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1", "add:shell"]);
   });
 

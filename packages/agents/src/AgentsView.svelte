@@ -57,6 +57,9 @@
     browser,
     extensionsHeader,
     extensions,
+    stage,
+    stageActive = false,
+    stageTransparent = false,
     paletteProviders = [],
     paletteDestination,
     onMruStep,
@@ -90,7 +93,10 @@
   const overlayBlocking = $derived(
     layout.sidebarOverlay || nav.help || Boolean(nav.picker) || Boolean(nav.confirm) || mruStore.mode !== "closed",
   );
-  const embeddedSurfaceActive = $derived((outlinerActive || canvasActive) && !layout.sidebarOverlay);
+  const customStageActive = $derived(stage !== undefined && stageActive);
+  const embeddedSurfaceActive = $derived(
+    (outlinerActive || canvasActive || customStageActive) && !layout.sidebarOverlay,
+  );
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
@@ -261,7 +267,7 @@
 <div
   class={cn(
     "relative grid grid-rows-[minmax(0,1fr)_auto] text-foreground outline-none",
-    browserActive ? "bg-transparent" : "bg-background",
+    browserActive || (customStageActive && stageTransparent) ? "bg-transparent" : "bg-background",
     layout.sidebarDocked ? "grid-cols-[15rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
     embedded ? "h-full" : "h-dvh",
   )}
@@ -281,35 +287,41 @@
     {onExit}
   />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
-    <AgentsMain
-      {id}
-      {outliner}
-      {outlinerMounted}
-      {outlinerActive}
-      {canvas}
-      {canvasMounted}
-      {canvasActive}
-      {browserHeader}
-      {browser}
-      {browserMounted}
-      {browserActive}
-      {overlayBlocking}
-      {extensionsHeader}
-      {extensions}
-      {extensionsActive}
-      {threadMachine}
-      {threadMachineKnown}
-      {gaveUp}
-      {activeDraft}
-      onSpawnIssue={actions.spawnIssue}
-      onOpenIssueThread={actions.openIssueThread}
-      onThreadCreated={actions.threadCreated}
-      {onCaptureScreenshot}
-      {onRestartToUpdate}
-    />
+    {#if customStageActive && stage}
+      {@render stage({ overlayBlocking })}
+    {:else}
+      <AgentsMain
+        {id}
+        {outliner}
+        {outlinerMounted}
+        {outlinerActive}
+        {canvas}
+        {canvasMounted}
+        {canvasActive}
+        {browserHeader}
+        {browser}
+        {browserMounted}
+        {browserActive}
+        {overlayBlocking}
+        {extensionsHeader}
+        {extensions}
+        {extensionsActive}
+        {threadMachine}
+        {threadMachineKnown}
+        {gaveUp}
+        {activeDraft}
+        onSpawnIssue={actions.spawnIssue}
+        onOpenIssueThread={actions.openIssueThread}
+        onThreadCreated={actions.threadCreated}
+        {onCaptureScreenshot}
+        {onRestartToUpdate}
+      />
+    {/if}
   </main>
-  <ConnectionOverlay bottomOffset={!outlinerActive && !canvasActive && !browserActive && !extensionsActive} />
-  {#if !outlinerActive && !canvasActive && !browserActive && !extensionsActive}<StatusLine />{/if}
+  <ConnectionOverlay
+    bottomOffset={!outlinerActive && !canvasActive && !browserActive && !extensionsActive && !customStageActive}
+  />
+  {#if !outlinerActive && !canvasActive && !browserActive && !extensionsActive && !customStageActive}<StatusLine />{/if}
 </div>
 <AgentsOverlays
   targets={switchTargets}

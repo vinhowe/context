@@ -121,6 +121,9 @@ export interface AgentsViewProps {
   browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
   extensionsHeader?: Snippet | undefined;
   extensions?: Snippet<[{ active: boolean }]> | undefined;
+  stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
+  stageActive?: boolean | undefined;
+  stageTransparent?: boolean | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
@@ -137,10 +140,18 @@ export const agentsLayout: {
 };
 
 export const mruStore: {
+  readonly mode: "closed" | "mru" | "quick";
   openQuick(): void;
   toggleQuick(): void;
   close(): void;
 };
+
+export interface AgentThreadPaneProps {
+  environmentId: string;
+  threadId: string;
+  paneActive?: boolean | undefined;
+  showTopbar?: boolean | undefined;
+}
 
 export const agentsRoute: {
   readonly current: {
@@ -154,4 +165,5 @@ export const agentsRoute: {
 };
 
 export const AgentsView: Component<AgentsViewProps>;
+export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export function agentThreadSummaries(): readonly AgentThreadSummary[];

@@ -21,7 +21,7 @@ import {
   wireTabWebContents,
   type ManagedTab,
 } from "./tabs-events.js";
-import { BrowserViewHost, EMPTY_VIEWPORT_LAYOUT, type MountableTabViews } from "./view-host.js";
+import { BrowserViewHost, EMPTY_VIEWPORT_LAYOUT, resolveMountableTargets } from "./view-host.js";
 import type { BrowserZoomStore } from "./zoom-store.js";
 
 export interface TabPoolDeps {
@@ -63,7 +63,7 @@ export class BrowserTabPool {
   }
 
   attachHost(win: BaseWindow): void {
-    if (!this.viewHost.attachHost(win, () => this.viewHost.syncBounds(this.layout, this.htmlFullscreen))) return;
+    if (!this.viewHost.attachHost(win, () => this.syncMountedView())) return;
     this.syncMountedView();
   }
 
@@ -251,16 +251,31 @@ export class BrowserTabPool {
     return this.tabs.size;
   }
 
+  private materializeTabIds(ids: readonly number[]): boolean {
+    let changed = false;
+    for (const id of ids) {
+      const tab = this.tabs.get(id);
+      if (!tab || tab.wc) continue;
+      const wasActive = this.activeId === tab.id;
+      const nextTab = this.materializeIfNeeded(tab);
+      if (wasActive) this.activeId = nextTab.id;
+      changed = true;
+    }
+    return changed;
+  }
+
+  private layoutTabIdsToMaterialize(next: BrowserViewportLayout, becameVisible: boolean): readonly number[] {
+    if (!next.visible) return [];
+    if (next.slots && next.slots.length > 0) return next.slots.map((s) => s.tabId);
+    return becameVisible && this.activeId !== null ? [this.activeId] : [];
+  }
+
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
     const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
     this.layout = next;
-    if (becameVisible && this.activeId !== null) {
-      const active = this.tabs.get(this.activeId);
-      if (active && !active.wc) {
-        this.activeId = this.materializeIfNeeded(active).id;
-        this.deps.onTabsChanged();
-      }
+    if (this.materializeTabIds(this.layoutTabIdsToMaterialize(next, becameVisible))) {
+      this.deps.onTabsChanged();
     }
     this.syncMountedView();
     if (shellLowered) this.activeWebContents()?.focus();
@@ -362,6 +377,12 @@ export class BrowserTabPool {
       onTargetUrl: (target, url) => {
         if (target.id === this.activeId) this.deps.onTargetUrl?.(url);
       },
+      onTabFocused: (target) => {
+        if (target.id === this.activeId) return;
+        this.activeId = target.id;
+        if (target.wc && !target.wc.isDestroyed()) this.deps.getExtensions()?.selectTab(target.wc);
+        this.deps.onTabsChanged();
+      },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
         if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);
@@ -431,16 +452,8 @@ export class BrowserTabPool {
     for (const [k, v] of [...pinned, ...unpinned]) this.tabs.set(k, v);
   }
 
-  private activeMountableTab(): MountableTabViews | null {
-    if (!this.layout.visible || this.activeId === null) return null;
-    const tab = this.tabs.get(this.activeId);
-    if (!tab?.view || !tab.wc || tab.wc.isDestroyed()) return null;
-    const dtView =
-      !this.htmlFullscreen && tab.devtoolsView && !tab.devtoolsView.webContents.isDestroyed() ? tab.devtoolsView : null;
-    return { view: tab.view, devtoolsView: dtView };
-  }
-
   private syncMountedView(): void {
-    this.viewHost.sync(this.activeMountableTab(), this.layout, this.htmlFullscreen);
+    const targets = resolveMountableTargets(this.tabs, this.activeId, this.layout, this.htmlFullscreen);
+    this.viewHost.syncMany(targets, this.layout, this.htmlFullscreen);
   }
 }

@@ -41,6 +41,9 @@ export interface AgentsViewProps {
   browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
   extensionsHeader?: Snippet | undefined;
   extensions?: Snippet<[{ active: boolean }]> | undefined;
+  stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
+  stageActive?: boolean | undefined;
+  stageTransparent?: boolean | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;

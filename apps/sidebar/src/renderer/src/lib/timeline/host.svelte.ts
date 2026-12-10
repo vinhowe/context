@@ -3,12 +3,14 @@ import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import { store as outlinerStore } from "../store.svelte";
+import { findPaneById } from "./layout";
 import { TimelineMruController } from "./mru-controller.svelte";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
 import type { TimelineStore } from "./store.svelte";
-import { agentLinkKey, type OutlinerThreadOption } from "./types";
+import { agentLinkKey, type CanvasBoardOption, type OutlinerThreadOption, type PaneSurface } from "./types";
 import {
   agentWorkspaceKey,
+  canvasWorkspaceKey,
   orderUnassignedWorkspaceItems,
   orderWorkspaceItems,
   outlinerWorkspaceKey,
@@ -23,10 +25,14 @@ export interface ContextTimelineHostDeps {
   readonly getLiveTabs: () => readonly BrowserTabSummary[];
   readonly getAgentThreads: () => readonly AgentThreadSummary[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
-  readonly openBrowserTab: (id: number) => void;
+  readonly getCanvasBoards: () => readonly CanvasBoardOption[];
+  readonly openBrowserTab: (id: number, split?: boolean) => void;
   readonly openRawBrowserTab: (url?: string) => void;
-  readonly openAgentThread: (environmentId: string, threadId: string) => void;
-  readonly openDockThread: (threadId: Id) => void;
+  readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
+  readonly openOutlinerThread: (threadId: Id, split?: boolean) => void;
+  readonly openCanvasBoard: (boardId: string, split?: boolean) => void;
+  readonly createCanvasBoard: (title: string) => Promise<CanvasBoardOption | null>;
+  readonly syncBrowserTabForSurface: (surface: PaneSurface) => void;
 }
 
 export interface ContextTimelineHost {
@@ -37,10 +43,12 @@ export interface ContextTimelineHost {
   readonly switchTaskAndRestore: (taskId: string) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
+  readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
   readonly selectWorkspaceItem: (item: WorkspaceItem) => void;
   readonly recordBrowserTabFocus: (id: number) => void;
   readonly recordAgentFocus: (environmentId: string, threadId: string) => void;
   readonly recordOutlinerFocus: (threadId: string) => void;
+  readonly recordCanvasFocus: (boardId: string) => void;
 }
 
 function buildLookup(deps: ContextTimelineHostDeps): WorkspaceLookup {
@@ -48,30 +56,55 @@ function buildLookup(deps: ContextTimelineHostDeps): WorkspaceLookup {
     liveTabsByUid: new Map(deps.getLiveTabs().map((t) => [t.uid, t])),
     agentsByKey: new Map(deps.getAgentThreads().map((a) => [agentLinkKey(a.environmentId, a.threadId), a])),
     outlinerById: new Map(deps.getOutlinerThreads().map((o) => [o.id, o])),
+    canvasById: new Map(deps.getCanvasBoards().map((c) => [c.id, c])),
   };
 }
 
 function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem): void {
   if (item.kind === "tab") {
     deps.openBrowserTab(item.tabId);
-    deps.timeline.recordItemFocus(item.key);
   } else if (item.kind === "closed-tab") {
     deps.timeline.expectOpenUrlForTask(item.taskId, item.url);
     deps.openRawBrowserTab(item.url);
   } else if (item.kind === "agent") {
     deps.openAgentThread(item.environmentId, item.threadId);
-    deps.timeline.recordItemFocus(item.key);
+  } else if (item.kind === "canvas") {
+    deps.openCanvasBoard(item.boardId);
   } else {
-    deps.openDockThread(item.threadId);
-    deps.timeline.recordItemFocus(item.key, item.threadId);
+    deps.openOutlinerThread(item.threadId);
   }
 }
 
-/** Coordinates task workspace restoration, lazy outliner creation, and Cmd+T palette routing. */
+function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): void {
+  deps.timeline.switchTask(taskId);
+  const task = deps.timeline.state.tasks.find((t) => t.id === taskId);
+  if (!task) return;
+  if (task.layout) {
+    const focused = findPaneById(task.layout.root, task.layout.focusedPaneId);
+    if (focused) deps.syncBrowserTabForSurface(focused.surface);
+    return;
+  }
+  const target = restoreTargetForTask(task, buildLookup(deps));
+  if (target) applyWorkspaceItem(deps, target);
+}
+
+function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThreadOption): void {
+  const task = deps.timeline.promoteOutlinerThread({ threadId: thread.id, title: thread.title }, true);
+  if (task.layout) {
+    const focused = findPaneById(task.layout.root, task.layout.focusedPaneId);
+    if (focused) deps.syncBrowserTabForSurface(focused.surface);
+    return;
+  }
+  deps.openOutlinerThread(thread.id);
+}
+
+/** Coordinates workspace restoration, multiplexer surface actions, and Cmd+T palette routing. */
 export function createContextTimelineHost(deps: ContextTimelineHostDeps): ContextTimelineHost {
   const { timeline } = deps;
   const mru = new TimelineMruController();
   const selectWorkspaceItem = (item: WorkspaceItem): void => applyWorkspaceItem(deps, item);
+  const switchTaskAndRestore = (taskId: string): void => restoreTaskWorkspace(deps, taskId);
+  const promoteOutlinerTask = (thread: OutlinerThreadOption): void => promoteOutlinerNode(deps, thread);
 
   const stepWorkspace = (delta: -1 | 1, currentWorkspaceKey: string | null): boolean => {
     const active = timeline.activeTask;
@@ -81,29 +114,18 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     return mru.stepWorkspace(delta, active, items);
   };
 
-  const switchTaskAndRestore = (taskId: string): void => {
-    timeline.switchTask(taskId);
-    const task = timeline.state.tasks.find((t) => t.id === taskId);
-    if (!task) return;
-    const target = restoreTargetForTask(task, buildLookup(deps));
-    if (target) selectWorkspaceItem(target);
-    const outlinerId = task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId;
-    if (outlinerId && timeline.dockOpen) deps.openDockThread(outlinerId);
-  };
-
-  const promoteOutlinerTask = (thread: OutlinerThreadOption): void => {
-    const task = timeline.promoteOutlinerThread({ threadId: thread.id, title: thread.title }, true);
-    deps.openDockThread(thread.id);
-    const target = restoreTargetForTask(task, buildLookup(deps));
-    if (target && target.kind !== "outliner") selectWorkspaceItem(target);
-  };
-
   const createOutlinerForTask = async (taskId: string, name: string): Promise<void> => {
     await outlinerStore.init();
     const id = await createOutlinerThread(name);
-    timeline.toggleOutlinerThread(taskId, { threadId: id, title: name });
-    deps.openDockThread(id);
-    timeline.recordItemFocus(outlinerWorkspaceKey(id), id);
+    timeline.linkOutlinerThread(taskId, { threadId: id, title: name });
+    deps.openOutlinerThread(id, true);
+  };
+
+  const createCanvasForTask = async (taskId: string, title: string): Promise<void> => {
+    const created = await deps.createCanvasBoard(title);
+    if (!created) return;
+    timeline.linkCanvasBoard(taskId, { boardId: created.id, title: created.title });
+    deps.openCanvasBoard(created.id, true);
   };
 
   const palette = createTimelinePaletteBridge({
@@ -111,7 +133,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     getOutlinerThreads: deps.getOutlinerThreads,
     onSwitchTask: switchTaskAndRestore,
     onPromoteOutlinerTask: promoteOutlinerTask,
-    onOpenOutlinerNote: (threadId) => deps.openDockThread(threadId),
+    onOpenOutlinerNote: (threadId) => deps.openOutlinerThread(threadId),
     onOpenRawTab: deps.openRawBrowserTab,
   });
 
@@ -125,6 +147,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     switchTaskAndRestore,
     promoteOutlinerTask,
     createOutlinerForTask,
+    createCanvasForTask,
     selectWorkspaceItem,
     recordBrowserTabFocus: (id) => {
       const tab = deps.getLiveTabs().find((t) => t.id === id);
@@ -132,5 +155,6 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     },
     recordAgentFocus: (environmentId, threadId) => timeline.recordItemFocus(agentWorkspaceKey(environmentId, threadId)),
     recordOutlinerFocus: (threadId) => timeline.recordItemFocus(outlinerWorkspaceKey(threadId), threadId),
+    recordCanvasFocus: (boardId) => timeline.recordItemFocus(canvasWorkspaceKey(boardId)),
   };
 }

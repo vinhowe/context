@@ -15,6 +15,8 @@
     onNewTab,
     onCloseTab,
     onOpenExtensions,
+    onSplitRight,
+    onToggleOutlinerSplit,
   }: {
     timeline: TimelineStore;
     browserStore: BrowserStore;
@@ -24,6 +26,8 @@
     onNewTab: () => void;
     onCloseTab: (id: number) => void;
     onOpenExtensions: () => void;
+    onSplitRight: () => void;
+    onToggleOutlinerSplit: () => void;
   } = $props();
 </script>
 
@@ -54,13 +58,23 @@
     </Button>
   </div>
   <Button
-    variant={timeline.dockOpen ? "secondary" : "ghost"}
+    variant={timeline.isMultiPane ? "secondary" : "ghost"}
     size="icon-sm"
     tabindex={-1}
-    aria-pressed={timeline.dockOpen}
+    aria-label={copyPlain("browser.multiplex.split_right")}
+    class={cn("h-7 w-7 shrink-0", !timeline.isMultiPane && "text-muted-foreground")}
+    onclick={onSplitRight}
+  >
+    <Icon name="distribute-h" class="size-3.5" />
+  </Button>
+  <Button
+    variant={timeline.hasOutlinerPane ? "secondary" : "ghost"}
+    size="icon-sm"
+    tabindex={-1}
+    aria-pressed={timeline.hasOutlinerPane}
     aria-label={copyPlain("browser.timeline.toggle_outliner_pane")}
-    class={cn("h-7 w-7 shrink-0", !timeline.dockOpen && "text-muted-foreground")}
-    onclick={() => timeline.toggleDock()}
+    class={cn("h-7 w-7 shrink-0", !timeline.hasOutlinerPane && "text-muted-foreground")}
+    onclick={onToggleOutlinerSplit}
   >
     <Icon name="list-tree" class="size-3.5" />
   </Button>

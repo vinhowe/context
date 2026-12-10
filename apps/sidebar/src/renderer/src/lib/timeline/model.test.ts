@@ -206,6 +206,7 @@ describe("task timeline model", () => {
       canGoForward: false,
       zoom: 1,
       security: "secure",
+      pinned: false,
     });
     const created = createTask(EMPTY_TIMELINE, "Tax", T0);
     if (!created) throw new Error("expected task");
@@ -230,7 +231,12 @@ describe("task timeline model", () => {
     if (!task) throw new Error("expected task");
     const items = orderWorkspaceItems(
       task,
-      { liveTabsByUid: new Map([[t1.uid, t1]]), agentsByKey: new Map(), outlinerById: new Map() },
+      {
+        liveTabsByUid: new Map([[t1.uid, t1]]),
+        agentsByKey: new Map(),
+        outlinerById: new Map(),
+        canvasById: new Map(),
+      },
       tabWorkspaceKey("u1"),
     );
     expect(items.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Vin", "closed-tab:IRS"]);

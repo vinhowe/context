@@ -1,20 +1,28 @@
-// Manages attaching, z-ordering, and resizing child WebContentsViews inside the BaseWindow
+// Manages attaching, z-ordering, and resizing one or more child WebContentsViews inside BaseWindow
 // without redundant addChildView() or setBounds() calls that cause AppKit CALayer flashes on macOS.
 import type { BaseWindow, Rectangle, WebContentsView } from "electron";
-import type { BrowserViewportLayout } from "../../shared/browser-ipc.js";
+import type { BrowserPaneSlot, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import { computeSplitBounds } from "./devtools.js";
 
+interface SlotRectInput {
+  readonly x: number;
+  readonly y: number;
+  readonly rightInset: number;
+  readonly bottomInset: number;
+  readonly devtoolsWidth?: number;
+}
+
 function computeTabBounds(
-  layout: BrowserViewportLayout,
+  slot: SlotRectInput,
   hostBounds: { readonly width: number; readonly height: number },
   htmlFullscreen: boolean,
 ): Rectangle {
   if (htmlFullscreen) return { x: 0, y: 0, width: hostBounds.width, height: hostBounds.height };
   return {
-    x: Math.round(layout.x),
-    y: Math.round(layout.y),
-    width: Math.max(0, Math.round(hostBounds.width - layout.x - layout.rightInset)),
-    height: Math.max(0, Math.round(hostBounds.height - layout.y - layout.bottomInset)),
+    x: Math.round(slot.x),
+    y: Math.round(slot.y),
+    width: Math.max(0, Math.round(hostBounds.width - slot.x - slot.rightInset)),
+    height: Math.max(0, Math.round(hostBounds.height - slot.y - slot.bottomInset)),
   };
 }
 
@@ -32,11 +40,48 @@ export const EMPTY_VIEWPORT_LAYOUT: BrowserViewportLayout = {
 export interface MountableTabViews {
   readonly view: WebContentsView;
   readonly devtoolsView: WebContentsView | null;
+  readonly slot?: BrowserPaneSlot;
+}
+
+export interface TabViewRecord {
+  readonly view: WebContentsView | null;
+  readonly wc: { isDestroyed(): boolean } | null;
+  readonly devtoolsView?: WebContentsView | null;
+}
+
+function liveDevTools(tab: TabViewRecord, allow: boolean): WebContentsView | null {
+  if (!allow || !tab.devtoolsView || tab.devtoolsView.webContents.isDestroyed()) return null;
+  return tab.devtoolsView;
+}
+
+function isLiveTab(tab: TabViewRecord | undefined): tab is TabViewRecord & { readonly view: WebContentsView } {
+  return Boolean(tab?.view && tab.wc && !tab.wc.isDestroyed());
+}
+
+/** Resolve all visible `MountableTabViews` for either multi-pane slots or a single active tab. */
+export function resolveMountableTargets(
+  tabs: ReadonlyMap<number, TabViewRecord>,
+  activeId: number | null,
+  layout: BrowserViewportLayout,
+  htmlFullscreen: boolean,
+): MountableTabViews[] {
+  if (!layout.visible) return [];
+  if (layout.slots && layout.slots.length > 0) {
+    const out: MountableTabViews[] = [];
+    for (const slot of layout.slots) {
+      const tab = tabs.get(slot.tabId);
+      if (!isLiveTab(tab)) continue;
+      out.push({ view: tab.view, devtoolsView: liveDevTools(tab, slot.active && !htmlFullscreen), slot });
+    }
+    return out;
+  }
+  const active = activeId !== null ? tabs.get(activeId) : undefined;
+  return isLiveTab(active) ? [{ view: active.view, devtoolsView: liveDevTools(active, !htmlFullscreen) }] : [];
 }
 
 type TopLayer = "shell" | "browser";
 
-function sameRect(a: Rectangle | null, b: Rectangle | null): boolean {
+function sameRect(a: Rectangle | null | undefined, b: Rectangle | null | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -45,10 +90,9 @@ function sameRect(a: Rectangle | null, b: Rectangle | null): boolean {
 export class BrowserViewHost {
   private hostWindow: BaseWindow | null = null;
   private resizeListener: (() => void) | null = null;
-  private attachedPage: WebContentsView | null = null;
+  private attachedPages = new Map<WebContentsView, Rectangle>();
   private attachedDevTools: WebContentsView | null = null;
   private topLayer: TopLayer | null = null;
-  private pageBounds: Rectangle | null = null;
   private devToolsBounds: Rectangle | null = null;
 
   constructor(private readonly getShellView: () => WebContentsView | null) {}
@@ -74,7 +118,7 @@ export class BrowserViewHost {
   }
 
   isAttachedPage(view: WebContentsView | null): boolean {
-    return view !== null && this.attachedPage === view;
+    return view !== null && this.attachedPages.has(view);
   }
 
   isAttachedDevTools(view: WebContentsView | null | undefined): boolean {
@@ -91,40 +135,63 @@ export class BrowserViewHost {
 
   detachAll(): void {
     this.detachDevTools();
-    if (this.attachedPage && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      this.hostWindow.contentView.removeChildView(this.attachedPage);
+    if (this.hostWindow && !this.hostWindow.isDestroyed()) {
+      for (const view of this.attachedPages.keys()) {
+        this.hostWindow.contentView.removeChildView(view);
+      }
     }
-    this.attachedPage = null;
-    this.pageBounds = null;
+    this.attachedPages.clear();
     this.topLayer = null;
   }
 
-  syncBounds(layout: BrowserViewportLayout, htmlFullscreen: boolean): void {
+  syncMany(targets: readonly MountableTabViews[], layout: BrowserViewportLayout, htmlFullscreen: boolean): void {
     const win = this.liveHost();
-    if (!win || !this.attachedPage || !layout.visible) return;
-    const full = computeTabBounds(layout, win.getContentBounds(), htmlFullscreen);
-    const split = computeSplitBounds(full, this.attachedDevTools !== null, layout.devtoolsWidth, htmlFullscreen);
-    if (!sameRect(this.pageBounds, split.page)) {
-      this.attachedPage.setBounds(split.page);
-      this.pageBounds = split.page;
-    }
-    if (this.attachedDevTools && split.devtools && !sameRect(this.devToolsBounds, split.devtools)) {
-      this.attachedDevTools.setBounds(split.devtools);
-      this.devToolsBounds = split.devtools;
-    }
-  }
-
-  sync(target: MountableTabViews | null, layout: BrowserViewportLayout, htmlFullscreen: boolean): void {
-    const win = this.liveHost();
-    if (!win || !target || !layout.visible) {
+    if (!win || targets.length === 0 || !layout.visible) {
       this.detachAll();
       return;
     }
-    const full = computeTabBounds(layout, win.getContentBounds(), htmlFullscreen);
-    const split = computeSplitBounds(full, target.devtoolsView !== null, layout.devtoolsWidth, htmlFullscreen);
-    this.swapPage(win, target.view, split.page);
-    this.swapDevTools(win, target.devtoolsView, split.devtools);
-    this.syncZOrder(win, target, Boolean(layout.shellOnTop));
+    const visibleTargets = this.selectVisibleTargets(targets, htmlFullscreen);
+    let structureChanged = this.detachRemovedPages(win, new Set(visibleTargets.map((t) => t.view)));
+    const devTools = this.layoutVisibleTargets(win, visibleTargets, layout, htmlFullscreen);
+    if (devTools.changed) structureChanged = true;
+    if (this.swapDevTools(win, devTools.view, devTools.bounds)) structureChanged = true;
+    this.syncZOrder(win, visibleTargets, {
+      dt: devTools.view,
+      shellOnTop: Boolean(layout.shellOnTop),
+      force: structureChanged,
+    });
+  }
+
+  private selectVisibleTargets(
+    targets: readonly MountableTabViews[],
+    htmlFullscreen: boolean,
+  ): readonly MountableTabViews[] {
+    if (!htmlFullscreen) return targets;
+    const primary = targets.find((t) => t.slot?.active) ?? targets[0];
+    return primary ? [primary] : [];
+  }
+
+  private layoutVisibleTargets(
+    win: BaseWindow,
+    targets: readonly MountableTabViews[],
+    layout: BrowserViewportLayout,
+    htmlFullscreen: boolean,
+  ): { readonly view: WebContentsView | null; readonly bounds: Rectangle | null; readonly changed: boolean } {
+    const hostBounds = win.getContentBounds();
+    let changed = false;
+    let dtView: WebContentsView | null = null;
+    let dtBounds: Rectangle | null = null;
+    for (const target of targets) {
+      const slot = target.slot ?? layout;
+      const full = computeTabBounds(slot, hostBounds, htmlFullscreen);
+      const split = computeSplitBounds(full, target.devtoolsView !== null, slot.devtoolsWidth, htmlFullscreen);
+      if (this.mountOrResizePage(win, target.view, split.page)) changed = true;
+      if (target.devtoolsView && split.devtools) {
+        dtView = target.devtoolsView;
+        dtBounds = split.devtools;
+      }
+    }
+    return { view: dtView, bounds: dtBounds, changed };
   }
 
   private liveHost(): BaseWindow | null {
@@ -132,59 +199,74 @@ export class BrowserViewHost {
   }
 
   private resetAttached(): void {
-    this.attachedPage = null;
+    this.attachedPages.clear();
     this.attachedDevTools = null;
     this.topLayer = null;
-    this.pageBounds = null;
     this.devToolsBounds = null;
   }
 
-  private swapPage(win: BaseWindow, page: WebContentsView, bounds: Rectangle): void {
-    if (this.attachedPage === page) {
-      if (!sameRect(this.pageBounds, bounds)) {
-        page.setBounds(bounds);
-        this.pageBounds = bounds;
-      }
-      return;
+  private detachRemovedPages(win: BaseWindow, desired: ReadonlySet<WebContentsView>): boolean {
+    let changed = false;
+    for (const view of [...this.attachedPages.keys()]) {
+      if (desired.has(view)) continue;
+      win.contentView.removeChildView(view);
+      this.attachedPages.delete(view);
+      changed = true;
     }
-    this.detachAll();
-    // Apply bounds before adding to contentView so AppKit never composites a 0x0 frame.
-    page.setBounds(bounds);
-    win.contentView.addChildView(page);
-    this.attachedPage = page;
-    this.pageBounds = bounds;
-    this.topLayer = "browser";
+    return changed;
   }
 
-  private swapDevTools(win: BaseWindow, dt: WebContentsView | null, bounds: Rectangle | null): void {
+  private mountOrResizePage(win: BaseWindow, page: WebContentsView, bounds: Rectangle): boolean {
+    const prev = this.attachedPages.get(page);
+    if (prev) {
+      if (!sameRect(prev, bounds)) {
+        page.setBounds(bounds);
+        this.attachedPages.set(page, bounds);
+      }
+      return false;
+    }
+    page.setBounds(bounds);
+    win.contentView.addChildView(page);
+    this.attachedPages.set(page, bounds);
+    return true;
+  }
+
+  private swapDevTools(win: BaseWindow, dt: WebContentsView | null, bounds: Rectangle | null): boolean {
     if (this.attachedDevTools === dt) {
       if (dt && bounds && !sameRect(this.devToolsBounds, bounds)) {
         dt.setBounds(bounds);
         this.devToolsBounds = bounds;
       }
-      return;
+      return false;
     }
     this.detachDevTools();
-    if (!dt) return;
+    if (!dt) return true;
     if (bounds) {
       dt.setBounds(bounds);
       this.devToolsBounds = bounds;
     }
     win.contentView.addChildView(dt);
     this.attachedDevTools = dt;
-    this.topLayer = "browser";
+    return true;
   }
 
-  private syncZOrder(win: BaseWindow, target: MountableTabViews, shellOnTop: boolean): void {
-    const desired: TopLayer = shellOnTop ? "shell" : "browser";
-    if (this.topLayer === desired) return;
+  private syncZOrder(
+    win: BaseWindow,
+    targets: readonly MountableTabViews[],
+    opts: { readonly dt: WebContentsView | null; readonly shellOnTop: boolean; readonly force: boolean },
+  ): void {
+    const desired: TopLayer = opts.shellOnTop ? "shell" : "browser";
     if (desired === "shell") {
+      if (!opts.force && this.topLayer === "shell") return;
       const shell = this.getShellView();
       if (shell) win.contentView.addChildView(shell);
-    } else {
-      win.contentView.addChildView(target.view);
-      if (target.devtoolsView) win.contentView.addChildView(target.devtoolsView);
+      this.topLayer = "shell";
+      return;
     }
-    this.topLayer = desired;
+    if (this.topLayer === "shell") {
+      for (const target of targets) win.contentView.addChildView(target.view);
+      if (opts.dt) win.contentView.addChildView(opts.dt);
+    }
+    this.topLayer = "browser";
   }
 }

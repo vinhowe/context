@@ -41,6 +41,7 @@ function sampleTasks(
       ],
       outlinerThreads: outlinerAt(0),
       agentThreads: agentAt(0),
+      canvasBoards: [],
     },
     {
       id: "sample_pr",
@@ -58,6 +59,7 @@ function sampleTasks(
       ],
       outlinerThreads: [...outlinerAt(0), ...outlinerAt(1)],
       agentThreads: [...agentAt(0), ...agentAt(1)],
+      canvasBoards: [],
     },
     {
       id: "sample_payroll",
@@ -68,6 +70,7 @@ function sampleTasks(
       closedTabs: [closedSnap("closed_gusto", "https://app.gusto.com/", "Gusto Payroll Dashboard", now - 110 * MIN)],
       outlinerThreads: outlinerAt(2),
       agentThreads: [],
+      canvasBoards: [],
     },
   ];
 }

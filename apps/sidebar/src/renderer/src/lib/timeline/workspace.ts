@@ -3,7 +3,13 @@
 import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { normalizedUrlMatchKey } from "$shared/browser-url";
-import { agentLinkKey, type OutlinerThreadOption, type TimelineState, type TimelineTask } from "./types";
+import {
+  agentLinkKey,
+  type CanvasBoardOption,
+  type OutlinerThreadOption,
+  type TimelineState,
+  type TimelineTask,
+} from "./types";
 
 export type WorkspaceItem =
   | {
@@ -33,6 +39,13 @@ export type WorkspaceItem =
       readonly subtitle: string;
     }
   | {
+      readonly kind: "canvas";
+      readonly key: string;
+      readonly boardId: string;
+      readonly title: string;
+      readonly subtitle: string;
+    }
+  | {
       readonly kind: "outliner";
       readonly key: string;
       readonly threadId: string;
@@ -44,6 +57,7 @@ export const tabWorkspaceKey = (uid: string): string => `tab:${uid}`;
 const closedTabWorkspaceKey = (taskId: string, url: string): string => `closed:${taskId}:${url}`;
 export const agentWorkspaceKey = (environmentId: string, threadId: string): string =>
   `agent:${agentLinkKey(environmentId, threadId)}`;
+export const canvasWorkspaceKey = (boardId: string): string => `canvas:${boardId}`;
 export const outlinerWorkspaceKey = (threadId: string): string => `outliner:${threadId}`;
 
 const MAX_ITEM_MRU = 32;
@@ -79,6 +93,7 @@ export interface WorkspaceLookup {
   readonly liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
   readonly agentsByKey: ReadonlyMap<string, AgentThreadSummary>;
   readonly outlinerById: ReadonlyMap<string, OutlinerThreadOption>;
+  readonly canvasById: ReadonlyMap<string, CanvasBoardOption>;
 }
 
 function addLiveTabs(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
@@ -94,6 +109,20 @@ function addLiveTabs(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<str
       title: tab.title || tab.url,
       subtitle: tab.url,
       favicon: tab.favicon,
+    });
+  }
+}
+
+function addLinkedCanvasBoards(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
+  for (const link of task.canvasBoards) {
+    const live = lookup.canvasById.get(link.boardId);
+    const key = canvasWorkspaceKey(link.boardId);
+    byKey.set(key, {
+      kind: "canvas",
+      key,
+      boardId: link.boardId,
+      title: live?.title ?? link.title,
+      subtitle: "Canvas board",
     });
   }
 }
@@ -128,6 +157,7 @@ function collectTaskItems(task: TimelineTask, lookup: WorkspaceLookup): Map<stri
   const byKey = new Map<string, WorkspaceItem>();
   addLiveTabs(task, lookup, byKey);
   addLinkedThreads(task, lookup, byKey);
+  addLinkedCanvasBoards(task, lookup, byKey);
   return byKey;
 }
 
@@ -242,7 +272,7 @@ export function orderUnassignedWorkspaceItems(
 export function restoreTargetForTask(task: TimelineTask, lookup: WorkspaceLookup): WorkspaceItem | null {
   const ordered = orderWorkspaceItems(task, lookup, null);
   return (
-    ordered.find((item) => item.kind === "tab" || item.kind === "agent") ??
+    ordered.find((item) => item.kind === "tab" || item.kind === "agent" || item.kind === "canvas") ??
     ordered.find((item) => item.kind === "outliner") ??
     null
   );

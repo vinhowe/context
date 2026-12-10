@@ -1,7 +1,9 @@
+import { parseWorkspaceLayout } from "./layout";
 import {
   nextTaskColor,
   TASK_COLORS,
   type TaskAgentLink,
+  type TaskCanvasLink,
   type TaskColorId,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
@@ -61,13 +63,22 @@ function parseAgentLink(raw: unknown): TaskAgentLink | null {
   };
 }
 
-function parseTaskExtras(raw: Record<string, unknown>): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId"> {
+function parseCanvasLink(raw: unknown): TaskCanvasLink | null {
+  if (!isRecord(raw) || typeof raw.boardId !== "string" || !raw.boardId) return null;
+  return { boardId: raw.boardId, title: typeof raw.title === "string" ? raw.title : raw.boardId };
+}
+
+function parseTaskExtras(
+  raw: Record<string, unknown>,
+): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId" | "layout"> {
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
   const lastOutlinerThreadId =
     typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
+  const layout = parseWorkspaceLayout(raw.layout);
   return {
     ...(itemMru.length > 0 ? { itemMru } : {}),
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
+    ...(layout ? { layout } : {}),
   };
 }
 
@@ -83,6 +94,7 @@ function parseTask(raw: unknown, index: number): TimelineTask | null {
     closedTabs: parseArray(raw.closedTabs, parseSnapshot),
     outlinerThreads: parseArray(raw.outlinerThreads, parseOutlinerLink),
     agentThreads: parseArray(raw.agentThreads, parseAgentLink),
+    canvasBoards: parseArray(raw.canvasBoards, parseCanvasLink),
     ...parseTaskExtras(raw),
   };
 }
@@ -105,5 +117,13 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const sessions = parseArray(raw.sessions, (s) => parseSession(s, taskIds));
   const activeTaskId = typeof raw.activeTaskId === "string" && taskIds.has(raw.activeTaskId) ? raw.activeTaskId : null;
   const taskMru = parseArray(raw.taskMru, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
-  return { version: 1, tasks, sessions, activeTaskId, ...(taskMru.length > 0 ? { taskMru } : {}) };
+  const unassignedLayout = parseWorkspaceLayout(raw.unassignedLayout);
+  return {
+    version: 1,
+    tasks,
+    sessions,
+    activeTaskId,
+    ...(taskMru.length > 0 ? { taskMru } : {}),
+    ...(unassignedLayout ? { unassignedLayout } : {}),
+  };
 }

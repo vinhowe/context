@@ -5,6 +5,7 @@
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
+  import type { BrowserPaneSlotRegistry } from "./pane-slots.svelte";
   import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
@@ -32,6 +33,9 @@
     store,
     active,
     overlayBlocking,
+    tabId,
+    paneId,
+    slotRegistry,
     onNewTab,
     onReopenTab,
     onCloseActiveTab,
@@ -39,6 +43,9 @@
     store: BrowserStore;
     active: boolean;
     overlayBlocking: boolean;
+    tabId?: number | null | undefined;
+    paneId?: string | undefined;
+    slotRegistry?: BrowserPaneSlotRegistry | undefined;
     onNewTab: () => void;
     onReopenTab: () => void;
     onCloseActiveTab: () => void;
@@ -63,7 +70,13 @@
     shellOnTop: false,
   } as const;
 
-  const devtoolsOpen = $derived(Boolean(store.activeTab?.devtoolsOpen));
+  const effectiveTabId = $derived(tabId !== undefined ? tabId : store.snapshot.activeTabId);
+  const effectiveTab = $derived(
+    effectiveTabId !== null ? (store.snapshot.tabs.find((t) => t.id === effectiveTabId) ?? null) : null,
+  );
+  const inSlotMode = $derived(Boolean(slotRegistry && paneId));
+  const paneVisible = $derived((inSlotMode || active) && effectiveTabId !== null);
+  const devtoolsOpen = $derived(Boolean(active && effectiveTab?.devtoolsOpen));
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
   );
@@ -80,6 +93,27 @@
     shellOnTop: boolean;
     devtoolsWidth?: number;
   }): void {
+    if (slotRegistry && paneId) {
+      if (!next.visible || effectiveTabId === null) {
+        slotRegistry.update(paneId, null);
+        return;
+      }
+      slotRegistry.update(paneId, {
+        slot: {
+          tabId: effectiveTabId,
+          x: next.x,
+          y: next.y,
+          rightInset: next.rightInset,
+          bottomInset: next.bottomInset,
+          width: next.width,
+          height: next.height,
+          devtoolsWidth: next.devtoolsWidth,
+          active,
+        },
+        shellOnTop: next.shellOnTop,
+      });
+      return;
+    }
     const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
     if (key === lastSentLayoutKey) return;
     lastSentLayoutKey = key;
@@ -87,8 +121,7 @@
   }
 
   function syncBounds(): void {
-    const visible = active && store.snapshot.activeTabId !== null;
-    if (!visible || !viewportEl) {
+    if (!paneVisible || !viewportEl) {
       sendLayout(HIDDEN_LAYOUT);
       return;
     }
@@ -132,12 +165,12 @@
   }
 
   const layoutKey = $derived(
-    `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${store.snapshot.activeTabId ?? ""}`,
+    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabId ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
   $effect(() => {
-    if (!active) {
+    if (!paneVisible) {
       domOverlayOpen = false;
       return;
     }
@@ -149,7 +182,7 @@
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
-    if ((!active || overlayBlocking) && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
+    if (active && overlayBlocking && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
       store.closeOverlay();
     }
     syncBounds();
@@ -172,7 +205,7 @@
 
   // invariant-ignore: no-unreasoned-effect -- focuses and selects find input whenever the find bar opens
   $effect(() => {
-    if (!store.findOpen) return;
+    if (!active || !store.findOpen) return;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
       findInputEl?.select();
@@ -189,7 +222,7 @@
 <svelte:window onkeydown={handleShortcut} />
 
 <div class="flex min-h-0 flex-1 flex-col" data-key-scope="shell">
-  {#if store.activeTab?.crashed}
+  {#if effectiveTab?.crashed}
     <div
       role="alert"
       class="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 text-xs"
@@ -198,13 +231,20 @@
         <Icon name="alert-triangle" class="size-3.5 shrink-0 text-destructive" />
         <span class="truncate"><Copy id="browser.tab.crashed" /></span>
       </div>
-      <Button variant="outline" size="sm" onclick={() => store.nav("reload")}>
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={() => {
+          if (effectiveTabId !== null) store.selectTab(effectiveTabId);
+          store.nav("reload");
+        }}
+      >
         <Icon name="rotate-cw" />
         <Copy id="browser.tab.reload" />
       </Button>
     </div>
   {/if}
-  {#if store.findOpen}
+  {#if active && store.findOpen}
     <div class="flex items-center gap-1.5 border-b border-border bg-surface px-3 py-1.5">
       <input
         bind:this={findInputEl}
@@ -257,10 +297,7 @@
 
   <div
     bind:this={viewportEl}
-    class={cn(
-      "relative min-h-0 flex-1 overflow-hidden",
-      store.snapshot.activeTabId === null ? "bg-background" : "bg-transparent",
-    )}
+    class={cn("relative min-h-0 flex-1 overflow-hidden", effectiveTabId === null ? "bg-background" : "bg-transparent")}
   >
     {#if devtoolsOpen && clampedDevToolsWidth > 0}
       <div
@@ -279,7 +316,7 @@
         ></div>
       </div>
     {/if}
-    {#if store.snapshot.activeTabId === null}
+    {#if effectiveTabId === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">
           <Icon name="globe" class="size-5 text-muted-foreground" />

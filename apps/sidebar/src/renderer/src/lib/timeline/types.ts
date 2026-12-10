@@ -20,6 +20,44 @@ export interface TaskAgentLink {
   readonly title: string;
 }
 
+export interface TaskCanvasLink {
+  readonly boardId: string;
+  readonly title: string;
+}
+
+export type PaneAxis = "row" | "col";
+export type PaneDirection = "left" | "right" | "up" | "down";
+
+export type PaneSurface =
+  | { readonly kind: "browser"; readonly tabUid: string }
+  | { readonly kind: "agent"; readonly environmentId: string; readonly threadId: string }
+  | { readonly kind: "canvas"; readonly boardId: string }
+  | { readonly kind: "outliner"; readonly threadId: string }
+  | { readonly kind: "picker" };
+
+export interface LeafPaneNode {
+  readonly kind: "leaf";
+  readonly id: string;
+  readonly surface: PaneSurface;
+}
+
+interface SplitPaneNode {
+  readonly kind: "split";
+  readonly id: string;
+  readonly axis: PaneAxis;
+  readonly ratio: number;
+  readonly first: PaneNode;
+  readonly second: PaneNode;
+}
+
+export type PaneNode = LeafPaneNode | SplitPaneNode;
+
+export interface WorkspaceLayout {
+  readonly root: PaneNode;
+  readonly focusedPaneId: string;
+  readonly zoomedPaneId: string | null;
+}
+
 export interface TimelineTask {
   readonly id: string;
   readonly name: string;
@@ -29,8 +67,10 @@ export interface TimelineTask {
   readonly closedTabs: readonly TaskTabSnapshot[];
   readonly outlinerThreads: readonly TaskOutlinerLink[];
   readonly agentThreads: readonly TaskAgentLink[];
+  readonly canvasBoards: readonly TaskCanvasLink[];
   readonly itemMru?: readonly string[];
   readonly lastOutlinerThreadId?: string;
+  readonly layout?: WorkspaceLayout;
 }
 
 export interface WorkSession {
@@ -46,6 +86,7 @@ export interface TimelineState {
   readonly sessions: readonly WorkSession[];
   readonly activeTaskId: string | null;
   readonly taskMru?: readonly string[];
+  readonly unassignedLayout?: WorkspaceLayout;
 }
 
 export interface LiveTabRef {
@@ -57,6 +98,11 @@ export interface LiveTabRef {
 }
 
 export interface OutlinerThreadOption {
+  readonly id: string;
+  readonly title: string;
+}
+
+export interface CanvasBoardOption {
   readonly id: string;
   readonly title: string;
 }

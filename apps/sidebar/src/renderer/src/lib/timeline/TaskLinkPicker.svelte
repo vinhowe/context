@@ -4,20 +4,23 @@
   import { Button, FloatingSurface, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
-  import { agentLinkKey, type OutlinerThreadOption, type TimelineTask } from "./types";
+  import { agentLinkKey, type CanvasBoardOption, type OutlinerThreadOption, type TimelineTask } from "./types";
 
-  type PickerTab = "tabs" | "outliner" | "agents";
+  type PickerTab = "tabs" | "outliner" | "agents" | "canvas";
 
   const {
     task,
     liveTabs,
     outlinerThreads,
     agentThreads,
+    canvasBoards,
     initialTab = "outliner",
     onToggleTab,
     onToggleOutliner,
     onToggleAgent,
+    onToggleCanvas,
     onCreateOutlinerThread,
+    onCreateCanvasBoard,
     onOpenNewTab,
     onClose,
   }: {
@@ -25,11 +28,14 @@
     liveTabs: readonly BrowserTabSummary[];
     outlinerThreads: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
+    canvasBoards: readonly CanvasBoardOption[];
     initialTab?: PickerTab;
     onToggleTab: (uid: string) => void;
     onToggleOutliner: (thread: OutlinerThreadOption) => void;
     onToggleAgent: (agent: AgentThreadSummary) => void;
+    onToggleCanvas: (board: CanvasBoardOption) => void;
     onCreateOutlinerThread: (name: string) => Promise<void>;
+    onCreateCanvasBoard: (title: string) => Promise<void>;
     onOpenNewTab: () => void;
     onClose: () => void;
   } = $props();
@@ -50,6 +56,7 @@
   const linkedTabUids = $derived(new Set(task.tabUids));
   const linkedOutlinerIds = $derived(new Set(task.outlinerThreads.map((o) => o.threadId)));
   const linkedAgentKeys = $derived(new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))));
+  const linkedCanvasIds = $derived(new Set(task.canvasBoards.map((c) => c.boardId)));
 
   const filteredTabs = $derived(
     liveTabs.filter(
@@ -65,18 +72,26 @@
         !normalized || a.title.toLowerCase().includes(normalized) || a.projectName.toLowerCase().includes(normalized),
     ),
   );
+  const filteredCanvas = $derived(
+    canvasBoards.filter((b) => !normalized || b.title.toLowerCase().includes(normalized)),
+  );
   const canCreateOutliner = $derived(
     activeTab === "outliner" &&
       query.trim().length > 0 &&
       !outlinerThreads.some((t) => t.title.trim().toLowerCase() === normalized),
   );
+  const canCreateCanvas = $derived(
+    activeTab === "canvas" &&
+      query.trim().length > 0 &&
+      !canvasBoards.some((b) => b.title.trim().toLowerCase() === normalized),
+  );
 
-  async function handleCreateOutliner(): Promise<void> {
-    const name = query.trim();
-    if (!name || creating) return;
+  async function runCreate(fn: (value: string) => Promise<void>): Promise<void> {
+    const trimmed = query.trim();
+    if (!trimmed || creating) return;
     creating = true;
     try {
-      await onCreateOutlinerThread(name);
+      await fn(trimmed);
       query = "";
     } finally {
       creating = false;
@@ -99,7 +114,7 @@
     }
   }}
 >
-  <FloatingSurface kind="dialog" class="flex w-[min(26rem,92vw)] flex-col gap-2">
+  <FloatingSurface kind="dialog" class="flex w-[min(28rem,92vw)] flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
       <div class="flex min-w-0 items-center gap-1.5 text-xs font-medium">
         <Icon name="link" class="size-3.5 shrink-0 text-muted-foreground" />
@@ -114,7 +129,7 @@
       <Button
         variant={activeTab === "outliner" ? "secondary" : "ghost"}
         size="sm"
-        class="h-6 flex-1 justify-center text-xs"
+        class="h-6 flex-1 justify-center px-1 text-xs"
         onclick={() => (activeTab = "outliner")}
       >
         <Icon name="list-tree" class="size-3" />
@@ -124,7 +139,7 @@
       <Button
         variant={activeTab === "agents" ? "secondary" : "ghost"}
         size="sm"
-        class="h-6 flex-1 justify-center text-xs"
+        class="h-6 flex-1 justify-center px-1 text-xs"
         onclick={() => (activeTab = "agents")}
       >
         <Icon name="bot" class="size-3" />
@@ -132,9 +147,19 @@
         <span class="text-2xs text-muted-foreground tabular-nums">{task.agentThreads.length}</span>
       </Button>
       <Button
+        variant={activeTab === "canvas" ? "secondary" : "ghost"}
+        size="sm"
+        class="h-6 flex-1 justify-center px-1 text-xs"
+        onclick={() => (activeTab = "canvas")}
+      >
+        <Icon name="pen" class="size-3" />
+        <span><Copy id="browser.timeline.kind_canvas" /></span>
+        <span class="text-2xs text-muted-foreground tabular-nums">{task.canvasBoards.length}</span>
+      </Button>
+      <Button
         variant={activeTab === "tabs" ? "secondary" : "ghost"}
         size="sm"
-        class="h-6 flex-1 justify-center text-xs"
+        class="h-6 flex-1 justify-center px-1 text-xs"
         onclick={() => (activeTab = "tabs")}
       >
         <Icon name="globe" class="size-3" />
@@ -157,7 +182,10 @@
         onkeydown={(e) => {
           if (e.key === "Enter" && canCreateOutliner) {
             e.preventDefault();
-            void handleCreateOutliner();
+            void runCreate(onCreateOutlinerThread);
+          } else if (e.key === "Enter" && canCreateCanvas) {
+            e.preventDefault();
+            void runCreate(onCreateCanvasBoard);
           }
         }}
       />
@@ -170,7 +198,7 @@
             type="button"
             disabled={creating}
             class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-foreground transition-colors hover:bg-accent"
-            onclick={() => void handleCreateOutliner()}
+            onclick={() => void runCreate(onCreateOutlinerThread)}
           >
             <Icon name="plus" class="size-3.5 shrink-0 text-muted-foreground" />
             <span class="truncate"><Copy id="browser.timeline.create_outliner" params={{ name: query.trim() }} /></span>
@@ -188,9 +216,7 @@
           >
             <Icon name="list-tree" class="size-3.5 shrink-0 text-muted-foreground" />
             <span class="min-w-0 flex-1 truncate">{thread.title}</span>
-            {#if checked}
-              <Icon name="check" class="size-3.5 shrink-0 text-foreground" />
-            {/if}
+            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
           </button>
         {:else}
           {#if !canCreateOutliner}
@@ -213,14 +239,45 @@
             <Icon name="bot" class="size-3.5 shrink-0 text-muted-foreground" />
             <span class="min-w-0 flex-1 truncate">{agent.title}</span>
             <span class="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">{agent.projectName}</span>
-            {#if checked}
-              <Icon name="check" class="size-3.5 shrink-0 text-foreground" />
-            {/if}
+            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
           </button>
         {:else}
           <p class="px-2 py-4 text-center text-xs text-muted-foreground">
             <Copy id="browser.timeline.picker_empty_agents" />
           </p>
+        {/each}
+      {:else if activeTab === "canvas"}
+        {#if canCreateCanvas}
+          <button
+            type="button"
+            disabled={creating}
+            class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-foreground transition-colors hover:bg-accent"
+            onclick={() => void runCreate(onCreateCanvasBoard)}
+          >
+            <Icon name="plus" class="size-3.5 shrink-0 text-muted-foreground" />
+            <span class="truncate"><Copy id="browser.timeline.create_canvas" params={{ name: query.trim() }} /></span>
+          </button>
+        {/if}
+        {#each filteredCanvas as board (board.id)}
+          {@const checked = linkedCanvasIds.has(board.id)}
+          <button
+            type="button"
+            class={cn(
+              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
+              checked && "bg-secondary/70 font-medium",
+            )}
+            onclick={() => onToggleCanvas(board)}
+          >
+            <Icon name="pen" class="size-3.5 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate">{board.title}</span>
+            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
+          </button>
+        {:else}
+          {#if !canCreateCanvas}
+            <p class="px-2 py-4 text-center text-xs text-muted-foreground">
+              <Copy id="browser.timeline.picker_empty_canvas" />
+            </p>
+          {/if}
         {/each}
       {:else}
         <button
@@ -250,9 +307,7 @@
               <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
             {/if}
             <span class="min-w-0 flex-1 truncate">{tab.title || tab.url}</span>
-            {#if checked}
-              <Icon name="check" class="size-3.5 shrink-0 text-foreground" />
-            {/if}
+            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
           </button>
         {:else}
           <p class="px-2 py-4 text-center text-xs text-muted-foreground">
