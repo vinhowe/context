@@ -1,26 +1,23 @@
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { EXTENSION_SW_SHIM_CJS } from "./extensions-store.js";
+import { EXTENSION_BROWSER_SYNC_CJS, EXTENSION_SW_SHIM_CJS } from "./extensions-store.js";
 
-describe("EXTENSION_SW_SHIM_CJS", () => {
-  it("installs chrome.commands as pure CommonJS inside chrome-extension:// contexts only", async () => {
-    const extChrome: Record<string, unknown> = {};
-    const extCtx = vm.createContext({
-      globalThis: {} as Record<string, unknown>,
-      location: { href: "chrome-extension://ddkjiahejlhfcafbddmgiahcphecmpfh/js/background.js" },
-      process: { contextIsolated: false },
-      require: () => {
-        throw new Error("should not call require when not isolated");
-      },
+describe("MV3 extension CJS preload shims", () => {
+  it("installs commands on both chrome and Chromium 144+'s separate browser object in extension SWs", async () => {
+    const extChrome: Record<string, unknown> = { runtime: { id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } };
+    const extBrowser: Record<string, unknown> = { runtime: { id: "ddkjiahejlhfcafbddmgiahcphecmpfh" } };
+    const ctx = vm.createContext({
+      globalThis: { chrome: extChrome, browser: extBrowser },
+      process: { type: "service-worker", contextIsolated: false },
     });
-    (extCtx.globalThis as Record<string, unknown>).chrome = extChrome;
-    vm.runInContext(EXTENSION_SW_SHIM_CJS, extCtx);
+    vm.runInContext(EXTENSION_SW_SHIM_CJS, ctx);
 
-    const commands = extChrome.commands as {
+    const commands = extBrowser.commands as {
       onCommand: { addListener: (fn: () => void) => void; hasListeners: () => boolean };
       getAll: () => Promise<readonly unknown[]>;
     };
     expect(commands).toBeDefined();
+    expect(extChrome.commands).toBe(extBrowser.commands);
     commands.onCommand.addListener(() => undefined);
     expect(commands.onCommand.hasListeners()).toBe(true);
     expect(await commands.getAll()).toEqual([]);
@@ -29,33 +26,37 @@ describe("EXTENSION_SW_SHIM_CJS", () => {
     const webCtx = vm.createContext({
       globalThis: { chrome: webChrome },
       location: { href: "https://example.com/" },
-      process: { contextIsolated: false },
+      process: { type: "renderer", contextIsolated: false },
     });
     vm.runInContext(EXTENSION_SW_SHIM_CJS, webCtx);
     expect(webChrome.commands).toBeUndefined();
   });
 
-  it("uses contextBridge.executeInMainWorld when contextIsolated is true", () => {
-    const extChrome: Record<string, unknown> = {};
-    let executedInMain = false;
+  it("mirrors patched chrome.* APIs onto separate globalThis.browser via contextBridge", () => {
+    const fakeTabs = { query: () => Promise.resolve([]) };
+    const fakeWindows = { getLastFocused: () => Promise.resolve({}) };
+    const extChrome: Record<string, unknown> = {
+      runtime: { id: "ddkjiahejlhfcafbddmgiahcphecmpfh" },
+      tabs: fakeTabs,
+      windows: fakeWindows,
+    };
+    const extBrowser: Record<string, unknown> = {
+      runtime: { id: "ddkjiahejlhfcafbddmgiahcphecmpfh" },
+    };
     const ctx = vm.createContext({
-      globalThis: { chrome: extChrome },
-      location: { href: "chrome-extension://ddkjiahejlhfcafbddmgiahcphecmpfh/js/background.js" },
-      process: { contextIsolated: true },
+      globalThis: { chrome: extChrome, browser: extBrowser },
+      process: { type: "service-worker", contextIsolated: true },
       require: (id: string) => {
         expect(id).toBe("electron");
         return {
           contextBridge: {
-            executeInMainWorld: ({ func }: { func: () => void }) => {
-              executedInMain = true;
-              func();
-            },
+            executeInMainWorld: ({ func }: { func: () => void }) => func(),
           },
         };
       },
     });
-    vm.runInContext(EXTENSION_SW_SHIM_CJS, ctx);
-    expect(executedInMain).toBe(true);
-    expect(extChrome.commands).toBeDefined();
+    vm.runInContext(EXTENSION_BROWSER_SYNC_CJS, ctx);
+    expect(extBrowser.tabs).toBe(fakeTabs);
+    expect(extBrowser.windows).toBe(fakeWindows);
   });
 });

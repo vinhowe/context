@@ -5,6 +5,7 @@ import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
 import { describeExtension, firstUrl, popupBounds, readManifestPath } from "./extensions-diag.js";
 import {
+  EXTENSION_BROWSER_SYNC_CJS,
   EXTENSION_SW_SHIM_CJS,
   loadExtensionConfig,
   type DisabledExtensionRecord,
@@ -141,16 +142,37 @@ export function launchExtensionPopupWindow(
   return { ok: true, id: ext.id };
 }
 
-/** Register MV3 service-worker & frame CJS shims (chrome.commands) before electron-chrome-extensions freezes chrome. */
-export function registerExtensionApiShims(browserSession: Session, userDataDir: string): void {
+function writePreloadScript(userDataDir: string, filename: string, content: string): string {
   mkdirSync(userDataDir, { recursive: true });
-  const filePath = join(userDataDir, "browser-ext-sw-shim.cjs");
-  if (!existsSync(filePath) || readFileSync(filePath, "utf8") !== EXTENSION_SW_SHIM_CJS) {
-    writeFileSync(filePath, EXTENSION_SW_SHIM_CJS, "utf8");
+  const filePath = join(userDataDir, filename);
+  if (!existsSync(filePath) || readFileSync(filePath, "utf8") !== content) {
+    writeFileSync(filePath, content, "utf8");
   }
-  const includeGlobs = ["chrome-extension://*"];
-  browserSession.registerPreloadScript({ id: "context-ext-sw-shim", type: "service-worker", filePath, includeGlobs });
-  browserSession.registerPreloadScript({ id: "context-ext-frame-shim", type: "frame", filePath, includeGlobs });
+  return filePath;
+}
+
+/** Register MV3 service-worker & frame CJS shims (chrome/browser.commands) before electron-chrome-extensions freezes chrome. */
+export function registerExtensionApiShims(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(userDataDir, "browser-ext-sw-shim.cjs", EXTENSION_SW_SHIM_CJS);
+  browserSession.registerPreloadScript({ id: "context-ext-sw-shim", type: "service-worker", filePath });
+  browserSession.registerPreloadScript({
+    id: "context-ext-frame-shim",
+    type: "frame",
+    filePath,
+    includeGlobs: ["chrome-extension://*"],
+  });
+}
+
+/** Mirror electron-chrome-extensions' patched `chrome.*` APIs onto Chromium 144+'s separate `globalThis.browser`. */
+export function registerExtensionBrowserSync(browserSession: Session, userDataDir: string): void {
+  const filePath = writePreloadScript(userDataDir, "browser-ext-browser-sync.cjs", EXTENSION_BROWSER_SYNC_CJS);
+  browserSession.registerPreloadScript({ id: "context-ext-sw-browser-sync", type: "service-worker", filePath });
+  browserSession.registerPreloadScript({
+    id: "context-ext-frame-browser-sync",
+    type: "frame",
+    filePath,
+    includeGlobs: ["chrome-extension://*"],
+  });
 }
 
 export function createChromeExtensions(

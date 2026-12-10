@@ -36,7 +36,7 @@ import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
-import { registerExtensionApiShims } from "./extensions-watch.js";
+import { registerExtensionApiShims, registerExtensionBrowserSync } from "./extensions-watch.js";
 import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
 import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
@@ -100,6 +100,7 @@ export class BrowserManager {
     const pushDownloads = () => this.push("browser:downloads", this.downloads.list());
     this.downloads = new BrowserDownloadManager(this.browserSession, pushDownloads, pushDownloads);
     this.extensions = this.createExtensionHost();
+    registerExtensionBrowserSync(this.browserSession, userDataDir);
     this.chromeExtensions = this.extensions.chromeExtensions;
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
     this.stopDialogs = installBrowserDialogs({
