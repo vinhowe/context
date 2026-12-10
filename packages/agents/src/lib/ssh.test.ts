@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PickerItem } from "../keys/picker";
 import { plain } from "./copy";
-import { formatSshTarget, parseSshTarget } from "./ssh";
+import { formatSshTarget, parseSshTarget, sshTargetAlias } from "./ssh";
 import { HOST_ROW, MACHINE_ROW, sshRows, TYPED_ROW } from "./sshHosts";
 
 describe("parseSshTarget", () => {
@@ -35,6 +35,14 @@ describe("parseSshTarget", () => {
   it("formats back to what was typed", () => {
     expect(formatSshTarget(parseSshTarget("user@box:2222")!)).toBe("user@box:2222");
     expect(formatSshTarget(parseSshTarget("me@[::1]:22")!)).toBe("me@[::1]:22");
+  });
+
+  it("extracts the ~/.ssh/config alias when it differs from the resolved hostname", () => {
+    expect(sshTargetAlias({ alias: "mats.pod", hostname: "154.54.102.16", username: "v.howe", port: 14457 })).toBe(
+      "mats.pod",
+    );
+    expect(sshTargetAlias(parseSshTarget("v.howe@154.54.102.16:14457")!)).toBeNull();
+    expect(sshTargetAlias({ alias: " ", hostname: "10.0.0.1", username: null, port: null })).toBeNull();
   });
 });
 
