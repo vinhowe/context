@@ -6,6 +6,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
   import {
+    agentsEnvironmentId,
     agentsLayout,
     agentsRoute,
     agentThreadSummaries,
@@ -14,7 +15,7 @@
     type AgentDraftSeed,
   } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
-  import type { BuildInfo, ContextOpenTarget } from "$shared/ipc";
+  import type { BuildInfo } from "$shared/ipc";
   import { titleOf } from "$shared/model";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots.svelte";
@@ -37,6 +38,7 @@
   import {
     applyContextOpenTarget,
     buildWorkspaceStageContext,
+    closeActiveWorkspaceItem,
     computeFocusedSurfaceKey,
     createCanvasHostConfig,
     createHostCommandRouter,
@@ -125,6 +127,7 @@
 
   const routeFallback = $derived<RouteFallbackDeps>({
     route: agentsRoute.current,
+    localEnvironmentId: agentsEnvironmentId(),
     activeTab: browserStore.activeTab,
     canvasBoardId: navTargets.canvasBoardId ?? canvasPalette.getActiveBoardId() ?? canvasBoards[0]?.id ?? null,
     outlinerThreadId: navTargets.outlinerThread?.id ?? outlinerThreads[0]?.id ?? null,
@@ -148,8 +151,7 @@
   );
 
   function primaryPaneForKind(kind: "canvas" | "outliner"): string | null {
-    if (!activeLayout) return null;
-    const focused = findPaneById(activeLayout.root, activeLayout.focusedPaneId);
+    const focused = activeLayout ? findPaneById(activeLayout.root, activeLayout.focusedPaneId) : null;
     if (focused?.surface.kind === kind) return focused.id;
     return visibleLeaves.find((l) => l.surface.kind === kind)?.id ?? null;
   }
@@ -189,16 +191,20 @@
     if (multiplexActive) timeline.syncBrowserActiveTab(tab.uid);
   });
 
-  let lastExternalRouteKey = "";
-  // invariant-ignore: no-unreasoned-effect -- reflects external route switches (All-mode thread click, go/gc) into the focused workspace pane
+  let lastExternalRouteRev = agentsRoute.rev;
+  // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage
   $effect(() => {
+    const rev = agentsRoute.rev;
+    if (rev === lastExternalRouteRev || !activeLayout) return;
     const cur = agentsRoute.current;
-    const routeKey = `${cur.view}:${cur.view === "thread" ? `${cur.environmentId ?? ""}/${cur.threadId}` : ""}`;
-    if (routeKey === lastExternalRouteKey) return;
-    lastExternalRouteKey = routeKey;
-    if (!activeLayout || isUtilityView(cur.view) || cur.view === "browser") return;
+    if (isUtilityView(cur.view) || cur.view === "browser") {
+      lastExternalRouteRev = rev;
+      return;
+    }
     const surface = surfaceFromRoute(routeFallback);
-    if (surface) timeline.openSurface(surface);
+    if (!surface) return;
+    lastExternalRouteRev = rev;
+    timeline.openSurface(surface);
   });
 
   const ensureStage = (): void => {
@@ -239,6 +245,7 @@
       mruStore.toggleQuick();
     },
     onToggleSidebar: () => agentsLayout.toggleSidebar(),
+    onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive),
     onPaneCommand: ws.runPaneCommand,
   });
 
@@ -312,10 +319,6 @@
     linkEntryToAgentThread(pending.entryId, environmentId, threadId);
   }
 
-  function handleContextNavigate(target: ContextOpenTarget): void {
-    navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);
-  }
-
   onMount(() => {
     const disconnectBrowser = browserStore.connect((cmd) => hostCommands[cmd]());
     const stopTimelineClock = timeline.startClock();
@@ -335,7 +338,9 @@
         ...(pending ? { subject: pending.subject, builtAt: pending.builtAt } : {}),
       };
     });
-    window.sidebar.onContextNavigate(handleContextNavigate);
+    window.sidebar.onContextNavigate((target) => {
+      navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);
+    });
     window.sidebar.contextReady();
     const onWindowResize = () => slotRegistry.remeasureAll();
     window.addEventListener("resize", onWindowResize);

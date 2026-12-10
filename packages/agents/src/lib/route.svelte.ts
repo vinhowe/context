@@ -142,10 +142,12 @@ let hydratedEmbedded = false;
 let syncingHash = false;
 const initialRoute = parseRoute(typeof window === "undefined" ? "" : window.location.hash);
 let current = $state<Route>(initialRoute);
+let rev = $state(0);
 let history = $state<RouteHistoryState>(createRouteHistory(initialRoute));
 
 function applyRoute(next: Route, mode: "push" | "replace" | "history"): void {
   current = next;
+  rev += 1;
   if (mode === "push") history = pushRoute(history, next);
   else if (mode === "replace") history = replaceCurrentRoute(history, next);
   saveRoute(next);
@@ -167,6 +169,7 @@ if (typeof window !== "undefined") {
     if (!hashRouting || syncingHash) return;
     const parsed = parseRoute(window.location.hash);
     current = parsed;
+    rev += 1;
     history = pushRoute(history, parsed);
   });
 }
@@ -187,6 +190,9 @@ export function setHashRouting(enabled: boolean): void {
 export const route = {
   get current(): Route {
     return current;
+  },
+  get rev(): number {
+    return rev;
   },
   get canGoBack(): boolean {
     return canStepBack(history);

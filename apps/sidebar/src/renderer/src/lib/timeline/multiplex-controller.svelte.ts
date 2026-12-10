@@ -77,11 +77,29 @@ export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
   readonly onOpenCommandBar: () => void;
   readonly onToggleSidebar: () => void;
+  readonly onCloseActive: () => void;
   readonly onPaneCommand: (cmd: PaneCommand) => void;
 }
 
 function dispatchMruKey(shiftKey: boolean): void {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey, bubbles: true }));
+}
+
+/** VS Code-style Cmd+W: closes the active browser tab or focused split pane, never the whole window. */
+export function closeActiveWorkspaceItem(
+  timeline: TimelineStore,
+  browserStore: BrowserStore,
+  multiplexActive: boolean,
+): void {
+  if (!multiplexActive) return;
+  const focused = timeline.focusedPane;
+  if (focused?.surface.kind === "browser") {
+    const tabUid = focused.surface.tabUid;
+    const tab = browserStore.snapshot.tabs.find((t) => t.uid === tabUid);
+    if (tab) browserStore.closeTab(tab.id);
+    return;
+  }
+  if (timeline.isMultiPane) timeline.closeFocusedPane();
 }
 
 export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<BrowserHostCommand, () => void>> {
@@ -100,6 +118,7 @@ export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<
     "mru-next": () => dispatchMruKey(false),
     "mru-prev": () => dispatchMruKey(true),
     "toggle-pin": () => undefined,
+    "close-active": deps.onCloseActive,
     "pane-split-right": () => onPaneCommand("pane-split-right"),
     "pane-split-down": () => onPaneCommand("pane-split-down"),
     "pane-close": () => onPaneCommand("pane-close"),
@@ -121,25 +140,26 @@ interface RouteSnapshot {
 
 export interface RouteFallbackDeps {
   readonly route: RouteSnapshot;
+  readonly localEnvironmentId?: string | null | undefined;
   readonly activeTab: BrowserTabSummary | null;
   readonly canvasBoardId: string | null;
   readonly outlinerThreadId: string | null;
 }
 
+function threadSurfaceFromRoute(deps: RouteFallbackDeps): PaneSurface | null {
+  const { route } = deps;
+  const environmentId = route.environmentId ?? deps.localEnvironmentId ?? null;
+  return route.threadId && environmentId ? { kind: "agent", environmentId, threadId: route.threadId } : null;
+}
+
 export function surfaceFromRoute(deps: RouteFallbackDeps): PaneSurface | null {
   const { route } = deps;
-  if (route.view === "thread" && route.environmentId && route.threadId) {
-    return { kind: "agent", environmentId: route.environmentId, threadId: route.threadId };
+  if (route.view === "thread") return threadSurfaceFromRoute(deps);
+  if (route.view === "canvas") return deps.canvasBoardId ? { kind: "canvas", boardId: deps.canvasBoardId } : null;
+  if (route.view === "outliner") {
+    return deps.outlinerThreadId ? { kind: "outliner", threadId: deps.outlinerThreadId } : null;
   }
-  if (route.view === "canvas" && deps.canvasBoardId) {
-    return { kind: "canvas", boardId: deps.canvasBoardId };
-  }
-  if (route.view === "outliner" && deps.outlinerThreadId) {
-    return { kind: "outliner", threadId: deps.outlinerThreadId };
-  }
-  if (route.view === "browser" && deps.activeTab) {
-    return { kind: "browser", tabUid: deps.activeTab.uid };
-  }
+  if (route.view === "browser") return deps.activeTab ? { kind: "browser", tabUid: deps.activeTab.uid } : null;
   return null;
 }
 

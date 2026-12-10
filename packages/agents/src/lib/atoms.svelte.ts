@@ -10,14 +10,37 @@ import { createSubscriber } from "svelte/reactivity";
 
 export const registry = AtomRegistry.make();
 
-const readers = new WeakMap<Atom.Atom<unknown>, () => void>();
+const UNSET = Symbol("unset");
+
+interface AtomReader {
+  readonly track: () => void;
+  setLast: (value: unknown) => void;
+}
+
+const readers = new WeakMap<Atom.Atom<unknown>, AtomReader>();
 
 export function read<A>(atom: Atom.Atom<A>): A {
-  let track = readers.get(atom);
-  if (track === undefined) {
-    track = createSubscriber((update) => registry.subscribe(atom, update));
-    readers.set(atom, track);
+  let entry = readers.get(atom);
+  if (entry === undefined) {
+    let lastValue: unknown = UNSET;
+    const track = createSubscriber((update) => {
+      const unsub = registry.subscribe(atom, update);
+      // Catch values emitted between the initial `registry.get()` and deferred `createSubscriber` mount.
+      if (lastValue !== UNSET && !Object.is(registry.get(atom), lastValue)) {
+        update();
+      }
+      return unsub;
+    });
+    entry = {
+      track,
+      setLast: (value: unknown) => {
+        lastValue = value;
+      },
+    };
+    readers.set(atom, entry);
   }
-  track();
-  return registry.get(atom);
+  entry.track();
+  const value = registry.get(atom);
+  entry.setLast(value);
+  return value;
 }

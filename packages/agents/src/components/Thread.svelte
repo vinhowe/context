@@ -367,7 +367,7 @@
   onpointerdown={() => nav.focus("transcript")}
 >
   <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
-    {#if detail.status === "empty" || detail.status === "synchronizing"}
+    {#if (detail.status === "empty" || detail.status === "synchronizing") && !error}
       {#if items.length === 0}<p class="text-muted-foreground"><Text text={copy("agents.loading")} /></p>{/if}
     {/if}
     {#if detail.status === "deleted"}

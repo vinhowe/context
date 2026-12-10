@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { AgentThreadPane } from "@context/agents";
+  import { agentsMachines, AgentThreadPane } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import BrowserHeader from "../browser/BrowserHeader.svelte";
   import BrowserViewport from "../browser/BrowserViewport.svelte";
@@ -85,6 +85,9 @@
 
   const isPrimaryCanvas = $derived(surface.kind === "canvas" && ctx.getPrimaryCanvasPaneId() === pane.id);
   const isPrimaryOutliner = $derived(surface.kind === "outliner" && ctx.getPrimaryOutlinerPaneId() === pane.id);
+  const agentMachineKnown = $derived(
+    surface.kind === "agent" ? agentsMachines().some((m) => m.id === surface.environmentId) : false,
+  );
   const isTransparent = $derived(surface.kind === "browser" && browserTab !== null);
 </script>
 
@@ -140,16 +143,24 @@
       }}
     />
   {:else if surface.kind === "agent"}
-    {#key `${surface.environmentId}/${surface.threadId}`}
-      <div class="flex min-h-0 flex-1 flex-col bg-background">
-        <AgentThreadPane
-          environmentId={surface.environmentId}
-          threadId={surface.threadId}
-          paneActive={focused}
-          showTopbar={!showHeader}
-        />
+    {#if agentMachineKnown}
+      {#key `${surface.environmentId}/${surface.threadId}`}
+        <div class="flex min-h-0 flex-1 flex-col bg-background">
+          <AgentThreadPane
+            environmentId={surface.environmentId}
+            threadId={surface.threadId}
+            paneActive={focused}
+            showTopbar={!showHeader}
+          />
+        </div>
+      {/key}
+    {:else}
+      <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+        <p class="text-xs text-muted-foreground">
+          <Copy id="agents.app.machine_waiting" />
+        </p>
       </div>
-    {/key}
+    {/if}
   {:else if surface.kind === "canvas"}
     {#if isPrimaryCanvas && ctx.isStoreReady()}
       <EmbeddedCanvas

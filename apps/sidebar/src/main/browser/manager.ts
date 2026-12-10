@@ -441,11 +441,11 @@ export class BrowserManager {
     this.overlays.openChromeImport();
   }
 
-  /** Intercept Cmd+W in the Context shell before macOS File -> Close hides the whole window. */
+  /** Intercept Cmd+W in the Context shell so it only closes tabs/panes (Cmd+Shift+W closes the window). */
   handleShellBeforeInput(event: Electron.Event, input: Electron.Input): boolean {
-    if (!this.pool.visible || this.pool.activeTabId === null || !isCloseTabInput(input)) return false;
+    if (!isCloseTabInput(input)) return false;
     event.preventDefault();
-    if (!input.isAutoRepeat) this.pool.close(this.pool.activeTabId);
+    if (!input.isAutoRepeat) this.push("browser:host-command", "close-active");
     return true;
   }
 }

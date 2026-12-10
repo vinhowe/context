@@ -53,7 +53,6 @@ const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   r: { kind: "reload", ignoreCache: true },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
   g: { kind: "host", command: "find-prev", focusHost: false },
-  w: { kind: "host", command: "pane-close", focusHost: true },
   Enter: { kind: "host", command: "pane-toggle-zoom", focusHost: false },
   Backslash: { kind: "host", command: "pane-split-down", focusHost: true },
   "|": { kind: "host", command: "pane-split-down", focusHost: true },

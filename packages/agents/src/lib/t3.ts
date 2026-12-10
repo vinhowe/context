@@ -52,6 +52,7 @@ import {
   type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -158,6 +159,11 @@ export function shellView(id: EnvironmentId): ShellView {
 
 export function threadState(id: EnvironmentId, threadId: ThreadId): EnvironmentThreadState {
   const result = read(threads.stateAtom(id, threadId));
+  if (AsyncResult.isFailure(result)) {
+    const err = Cause.squash(result.cause);
+    const message = err instanceof Error && err.message ? err.message : String(err);
+    return { ...EMPTY_ENVIRONMENT_THREAD_STATE, error: Option.some(message) };
+  }
   return AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
 }
 

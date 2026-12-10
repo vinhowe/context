@@ -26,7 +26,6 @@ const PRIMARY_SHIFT_MAP: Readonly<Record<string, PaneCommand>> = {
   Backslash: "pane-split-down",
   "|": "pane-split-down",
   Enter: "pane-toggle-zoom",
-  w: "pane-close",
 };
 
 const PRIMARY_PLAIN_MAP: Readonly<Record<string, PaneCommand>> = {

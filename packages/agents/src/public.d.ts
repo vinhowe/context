@@ -159,11 +159,21 @@ export const agentsRoute: {
     readonly environmentId?: string | null | undefined;
     readonly threadId?: string | undefined;
   };
+  readonly rev: number;
   openThread(environmentId: string, threadId: string): void;
   openBrowser(): void;
   openExtensions(): void;
 };
 
+export interface AgentMachineSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: "local" | "ssh" | "remote";
+  readonly address: string | null;
+}
+
 export const AgentsView: Component<AgentsViewProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
+export function agentsEnvironmentId(): string | null;
+export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
