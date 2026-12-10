@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd } from "@context/ui";
   import { copy, type Text as Shown } from "../lib/copy";
   import type { FormRowSpec } from "../lib/formItems";
   import FormRow from "./FormRow.svelte";
@@ -13,6 +13,7 @@
     entryTitle,
     chosen,
     onpick,
+    onSetupProviders,
   }: {
     rows: readonly FormRowSpec[];
     cursor: string | null;
@@ -21,6 +22,7 @@
     entryTitle?: string | undefined;
     chosen: (row: FormRowSpec) => { readonly label: Shown; readonly detail?: Shown | undefined } | undefined;
     onpick: (id: string) => void;
+    onSetupProviders?: (() => void) | undefined;
   } = $props();
 </script>
 
@@ -47,7 +49,16 @@
     {/each}
   </div>
   {#if !hasProviders}
-    <p class="text-muted-foreground"><Text text={copy("agents.form.no_providers")} /></p>
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-control border bg-muted/30 px-3 py-2">
+      <p class="text-xs text-muted-foreground"><Text text={copy("agents.form.no_providers")} /></p>
+      {#if onSetupProviders}
+        <Button size="sm" variant="outline" tabindex={-1} onclick={onSetupProviders}>
+          <Icon name="settings" class="size-3.5" />
+          <Text text={copy("agents.form.setup_providers")} />
+          <Kbd>S</Kbd>
+        </Button>
+      {/if}
+    </div>
   {/if}
   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
     <span class="flex items-center gap-1">
@@ -56,6 +67,7 @@
       </Kbd><Text text={copy("agents.form.hint_pick")} />
     </span>
     <span class="flex items-center gap-1"><Kbd>A</Kbd><Text text={copy("agents.form.hint_add")} /></span>
+    <span class="flex items-center gap-1"><Kbd>S</Kbd><Text text={copy("agents.form.hint_providers")} /></span>
     <span class="flex items-center gap-1"><Kbd>i</Kbd><Text text={copy("agents.form.hint_write")} /></span>
   </div>
 </div>

@@ -91,7 +91,7 @@ describe("the keymap", () => {
   it("exposes only non-conflicting cross-surface shell bindings for embedded surfaces", () => {
     const shell = shellBindingsFor(false, true, true);
     const keys = shell.map((b) => b.keys.join(""));
-    expect(keys).toEqual(["gi", "gv", "gn", "?", "go", "gc"]);
+    expect(keys).toEqual(["gi", "gv", "gp", "gn", "?", "go", "gc"]);
     // Canvas-owned shortcuts and region-scoped keys must never be marked as shell bindings.
     for (const forbidden of ["<Tab>", "<S-Tab>", "<C-c>", "[", "]", "i", "v", "h", "t", "p", "e", "l", "a", "x", "s"]) {
       expect(keys).not.toContain(forbidden);

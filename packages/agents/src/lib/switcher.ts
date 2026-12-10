@@ -45,7 +45,7 @@ export interface IssueTarget {
 
 export type SwitchTarget = ThreadTarget | IssueTarget;
 
-export type QuickActionId = "newThread" | "goIssues" | "goOutliner" | "goCanvas" | "goVerify";
+export type QuickActionId = "newThread" | "goIssues" | "goProviders" | "goOutliner" | "goCanvas" | "goVerify";
 
 export interface QuickAction {
   readonly kind: "action";

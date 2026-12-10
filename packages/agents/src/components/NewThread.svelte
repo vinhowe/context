@@ -21,6 +21,7 @@
     defaultModel,
     orderProjects,
     SCRATCH,
+    SETUP,
     type FormRowSpec,
   } from "../lib/formItems";
   import {
@@ -227,7 +228,16 @@
     workspaceMode = value;
   }
 
+  function openProvidersSetup() {
+    route.openProviders(environmentId);
+    nav.focus("providers");
+  }
+
   function chooseProvider(value: string) {
+    if (value === SETUP) {
+      openProvidersSetup();
+      return;
+    }
     if (value === instanceId) return;
     pickedInstanceId = value;
     const nextModels = available.find((entry) => entry.instanceId === value)?.models ?? [];
@@ -333,6 +343,7 @@
         pickMode: () => pick("mode"),
         addProject: () => addFolder(),
         pickMachine: () => (showMachines ? pick("machine") : connectMachine()),
+        setupProviders: () => openProvidersSetup(),
       },
     }),
   );
@@ -387,6 +398,7 @@
     entryTitle={initialDraft?.entryTitle}
     {chosen}
     onpick={pick}
+    onSetupProviders={openProvidersSetup}
   />
 </div>
 {#key initialDraft?.text ?? ""}

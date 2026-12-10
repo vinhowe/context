@@ -5491,3 +5491,383 @@ template = "Include"
 [entries."agents.requests.feedback_decline"]
 status = "draft"
 template = "Don't send"
+
+[entries."agents.region.providers"]
+status = "draft"
+template = "Providers"
+
+[entries."agents.keys.goProviders"]
+status = "draft"
+template = "Open providers"
+
+[entries."agents.keys.setupProviders"]
+status = "draft"
+template = "Set up providers"
+
+[entries."agents.keys.refresh"]
+status = "draft"
+template = "Refresh providers"
+
+[entries."agents.keys.toggleEnable"]
+status = "draft"
+template = "Enable or disable provider"
+
+[entries."agents.keys.toggleConfig"]
+status = "draft"
+template = "Toggle provider settings"
+
+[entries."agents.switcher.action_providers"]
+status = "draft"
+template = "Providers"
+
+[entries."agents.form.setup_providers"]
+status = "draft"
+template = "Set up providers..."
+
+[entries."agents.form.hint_providers"]
+status = "draft"
+template = "set up providers"
+
+[entries."agents.providers.refresh"]
+status = "draft"
+template = "Refresh"
+
+[entries."agents.providers.refreshed"]
+status = "draft"
+template = "Providers refreshed."
+
+[entries."agents.providers.single_machine"]
+status = "draft"
+template = "Only this machine is connected."
+
+[entries."agents.providers.machine_connecting"]
+status = "draft"
+template = "Connecting to {machine} ({phase})..."
+
+[entries."agents.providers.empty"]
+status = "draft"
+template = "No providers reported by this machine yet."
+
+[entries."agents.providers.hint_machine"]
+status = "draft"
+template = "switch machine"
+
+[entries."agents.providers.hint_toggle"]
+status = "draft"
+template = "enable or disable"
+
+[entries."agents.providers.hint_config"]
+status = "draft"
+template = "configure"
+
+[entries."agents.providers.hint_refresh"]
+status = "draft"
+template = "refresh"
+
+[entries."agents.providers.configure"]
+status = "draft"
+template = "Configure"
+
+[entries."agents.providers.enable"]
+status = "draft"
+template = "Enable"
+
+[entries."agents.providers.disable"]
+status = "draft"
+template = "Disable"
+
+[entries."agents.providers.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.providers.copied"]
+status = "draft"
+template = "Copied"
+
+[entries."agents.providers.status_ready"]
+status = "draft"
+template = "Ready"
+
+[entries."agents.providers.status_disabled"]
+status = "draft"
+template = "Disabled"
+
+[entries."agents.providers.status_installing"]
+status = "draft"
+template = "Installing"
+
+[entries."agents.providers.status_signing_in"]
+status = "draft"
+template = "Signing in"
+
+[entries."agents.providers.status_not_installed"]
+status = "draft"
+template = "Not installed"
+
+[entries."agents.providers.status_sign_in_needed"]
+status = "draft"
+template = "Sign in needed"
+
+[entries."agents.providers.status_needs_setup"]
+status = "draft"
+template = "Needs setup"
+
+[entries."agents.providers.status_error"]
+status = "draft"
+template = "Error"
+
+[entries."agents.providers.runtime"]
+status = "draft"
+template = "Runtime"
+
+[entries."agents.providers.install_checking"]
+status = "draft"
+template = "Checking runtime..."
+
+[entries."agents.providers.install_downloading"]
+status = "draft"
+template = "Downloading {downloaded} MB of {total} MB."
+
+[entries."agents.providers.install_downloading_unknown"]
+status = "draft"
+template = "Downloading {downloaded} MB."
+
+[entries."agents.providers.install_extracting"]
+status = "draft"
+template = "Extracting runtime..."
+
+[entries."agents.providers.install_verifying"]
+status = "draft"
+template = "Checking downloaded runtime..."
+
+[entries."agents.providers.install_installed"]
+status = "draft"
+template = "Installed."
+
+[entries."agents.providers.install_installed_version"]
+status = "draft"
+template = "Installed ({version})."
+
+[entries."agents.providers.install_custom_missing"]
+status = "draft"
+template = "Configured binary path is unavailable."
+
+[entries."agents.providers.install_custom_unchecked"]
+status = "draft"
+template = "Configured binary path has not been checked."
+
+[entries."agents.providers.install_download_size"]
+status = "draft"
+template = "{size} MB download."
+
+[entries."agents.providers.install_not_installed"]
+status = "draft"
+template = "Not installed."
+
+[entries."agents.providers.install_start"]
+status = "draft"
+template = "Install"
+
+[entries."agents.providers.install_update"]
+status = "draft"
+template = "Update"
+
+[entries."agents.providers.install_reinstall"]
+status = "draft"
+template = "Reinstall"
+
+[entries."agents.providers.install_retry"]
+status = "draft"
+template = "Retry install"
+
+[entries."agents.providers.install_managed"]
+status = "draft"
+template = "Install managed"
+
+[entries."agents.providers.install_cancel"]
+status = "draft"
+template = "Cancel install"
+
+[entries."agents.providers.install_remove"]
+status = "draft"
+template = "Remove downloaded runtime"
+
+[entries."agents.providers.confirm_remove_runtime"]
+status = "draft"
+template = "Remove downloaded {provider} runtime from {machine}? Sign-in and history stay. (y/N)"
+
+[entries."agents.providers.account"]
+status = "draft"
+template = "Account"
+
+[entries."agents.providers.auth_method"]
+status = "draft"
+template = "Sign-in method"
+
+[entries."agents.providers.auth_method_default"]
+status = "draft"
+template = "Default method"
+
+[entries."agents.providers.auth_signed_in"]
+status = "draft"
+template = "Signed in."
+
+[entries."agents.providers.auth_signed_in_as"]
+status = "draft"
+template = "Signed in as {email}."
+
+[entries."agents.providers.auth_sign_in_prompt"]
+status = "draft"
+template = "Sign in to load models and start threads."
+
+[entries."agents.providers.auth_connect_prompt"]
+status = "draft"
+template = "Connect with configured credentials to load models."
+
+[entries."agents.providers.auth_starting"]
+status = "draft"
+template = "Starting sign-in..."
+
+[entries."agents.providers.auth_connecting"]
+status = "draft"
+template = "Connecting..."
+
+[entries."agents.providers.auth_verifying"]
+status = "draft"
+template = "Checking your account and models..."
+
+[entries."agents.providers.auth_verifying_creds"]
+status = "draft"
+template = "Checking credentials and loading models..."
+
+[entries."agents.providers.auth_wait_browser"]
+status = "draft"
+template = "Finish signing in in your browser."
+
+[entries."agents.providers.auth_wait_code"]
+status = "draft"
+template = "Open the sign-in link in your browser, then paste the code below."
+
+[entries."agents.providers.auth_wait_terminal"]
+status = "draft"
+template = "Complete sign-in in the terminal below."
+
+[entries."agents.providers.auth_external_only"]
+status = "draft"
+template = "No in-app sign-in available. Follow the provider documentation."
+
+[entries."agents.providers.auth_open_browser"]
+status = "draft"
+template = "Open browser"
+
+[entries."agents.providers.auth_copy_link"]
+status = "draft"
+template = "Copy link"
+
+[entries."agents.providers.auth_open_docs"]
+status = "draft"
+template = "Open docs"
+
+[entries."agents.providers.auth_sign_in"]
+status = "draft"
+template = "Sign in"
+
+[entries."agents.providers.auth_connect"]
+status = "draft"
+template = "Connect"
+
+[entries."agents.providers.auth_change"]
+status = "draft"
+template = "Change account"
+
+[entries."agents.providers.auth_retry"]
+status = "draft"
+template = "Retry sign-in"
+
+[entries."agents.providers.auth_retry_connect"]
+status = "draft"
+template = "Retry connection"
+
+[entries."agents.providers.auth_sign_out"]
+status = "draft"
+template = "Sign out"
+
+[entries."agents.providers.confirm_sign_out"]
+status = "draft"
+template = "Sign out of {provider} on {machine}? Running threads using it will stop. (y/N)"
+
+[entries."agents.providers.auth_device_code"]
+status = "draft"
+template = "Enter code"
+
+[entries."agents.providers.auth_submit"]
+status = "draft"
+template = "Connect"
+
+[entries."agents.providers.auth_callback_label"]
+status = "draft"
+template = "If the localhost callback page does not load, paste its full URL here"
+
+[entries."agents.providers.auth_continue"]
+status = "draft"
+template = "Continue"
+
+[entries."agents.providers.auth_terminal_placeholder"]
+status = "draft"
+template = "Send input..."
+
+[entries."agents.providers.auth_send"]
+status = "draft"
+template = "Send"
+
+[entries."agents.providers.auth_invalid_url"]
+status = "draft"
+template = "Sign-in link is not a valid web address."
+
+[entries."agents.providers.auth_copy_failed"]
+status = "draft"
+template = "Could not copy the sign-in link."
+
+[entries."agents.providers.config_auth_method"]
+status = "draft"
+template = "Sign-in method"
+
+[entries."agents.providers.config_api_key"]
+status = "draft"
+template = "API key"
+
+[entries."agents.providers.config_optional"]
+status = "draft"
+template = "Optional"
+
+[entries."agents.providers.config_gcp_project"]
+status = "draft"
+template = "GCP project"
+
+[entries."agents.providers.config_gcp_location"]
+status = "draft"
+template = "GCP location"
+
+[entries."agents.providers.config_binary_path"]
+status = "draft"
+template = "Binary path"
+
+[entries."agents.providers.config_binary_placeholder"]
+status = "draft"
+template = "Automatic"
+
+[entries."agents.providers.config_save"]
+status = "draft"
+template = "Save"
+
+[entries."agents.providers.config_saved"]
+status = "draft"
+template = "Saved."
+
+[entries."agents.providers.config_gcp_project_placeholder"]
+status = "draft"
+template = "my-project-id"
+
+[entries."agents.providers.config_gcp_location_placeholder"]
+status = "draft"
+template = "us-central1"

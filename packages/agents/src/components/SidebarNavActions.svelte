@@ -55,6 +55,21 @@
     </span>
     <Kbd>gi</Kbd>
   </Button>
+  <Button
+    variant={route.current.view === "providers" ? "secondary" : "ghost"}
+    size="sm"
+    class="w-full justify-between"
+    tabindex={-1}
+    aria-current={route.current.view === "providers" ? "page" : undefined}
+    data-action="go-providers"
+    onclick={() => nav.run("goProviders", 1)}
+  >
+    <span class="flex items-center gap-1.5">
+      <Icon name="settings" />
+      <span><Text text={copy("agents.region.providers")} /></span>
+    </span>
+    <Kbd>gp</Kbd>
+  </Button>
   {#if hasOutliner}
     <Button
       variant={route.current.view === "outliner" ? "secondary" : "ghost"}

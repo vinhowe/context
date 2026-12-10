@@ -3,7 +3,16 @@
 // shell in z-order with 0ms flips and zero screenshot capture.
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
 // sessions and the live issues stream stay warm; bounds persist in `context-window.json`.
-import { app, BaseWindow, ipcMain, nativeTheme, WebContentsView, type Rectangle, type WebContents } from "electron";
+import {
+  app,
+  BaseWindow,
+  ipcMain,
+  nativeTheme,
+  shell as electronShell,
+  WebContentsView,
+  type Rectangle,
+  type WebContents,
+} from "electron";
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
@@ -244,6 +253,10 @@ export class ContextWindow {
     });
     recordBreadcrumb("context-window", "created");
     wc.on("will-navigate", (e) => e.preventDefault());
+    wc.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//.test(url)) void electronShell.openExternal(url);
+      return { action: "deny" };
+    });
     guardWidgetSubframeNavigations(wc, this.o.page);
     wc.on("did-start-navigation", (_e, _url, isInPlace) => {
       if (!isInPlace && this.win === win) this.rendererReady = false;

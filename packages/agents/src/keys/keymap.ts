@@ -6,7 +6,7 @@ import { copy, type CopyRef } from "../lib/copy";
 import { parseKeys } from "@context/ui/keys";
 
 /** A part of the screen with a cursor. The composer is an editor, reached with `i`, not a region. */
-export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues";
+export type Region = "sidebar" | "transcript" | "requests" | "form" | "issues" | "providers";
 
 export const regionLabel = (region: Region): CopyRef => copy(`agents.region.${region}`);
 
@@ -20,6 +20,7 @@ export type GlobalAction =
   | "regionPrevious"
   | "goRequests"
   | "goIssues"
+  | "goProviders"
   | "goOutliner"
   | "goCanvas"
   | "goVerify"
@@ -58,7 +59,9 @@ interface RegionActions {
     | "pickAccess"
     | "pickMode"
     | "addProject"
-    | "pickMachine";
+    | "pickMachine"
+    | "setupProviders";
+  readonly providers: "activate" | "pickMachine" | "refresh" | "toggleEnable" | "toggleConfig";
   readonly issues:
     | "openIssue"
     | "toggleSection"
@@ -98,8 +101,8 @@ export interface Binding {
   readonly repeat?: boolean;
 }
 
-const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form", "issues"];
-const LISTS: readonly Region[] = ["sidebar", "transcript", "requests", "issues"];
+const ALL_REGIONS: readonly Region[] = ["sidebar", "transcript", "requests", "form", "issues", "providers"];
+const LISTS: readonly Region[] = ["sidebar", "transcript", "requests", "issues", "providers"];
 
 function bind(
   sequences: string,
@@ -124,6 +127,7 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("gr", "goRequests", "global"),
   ...bind("gi", "goIssues", "global", SHELL),
   ...bind("gv", "goVerify", "global", SHELL),
+  ...bind("gp", "goProviders", "global", SHELL),
   ...bind("i", "insert", "global"),
   ...bind("gn", "newThread", "global", SHELL),
   ...bind("<C-c>", "stop", "global"),
@@ -162,7 +166,13 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("a", "pickAccess", ["form", "transcript"]),
   ...bind("P", "pickMode", ["form", "transcript"]),
   ...bind("A", "addProject", ["form"]),
-  ...bind("e", "pickMachine", ["form"]),
+  ...bind("e", "pickMachine", ["form", "providers"]),
+  ...bind("S", "setupProviders", ["form"]),
+
+  ...bind("<CR> l", "activate", ["providers"]),
+  ...bind("r", "refresh", ["providers"]),
+  ...bind("t", "toggleEnable", ["providers"]),
+  ...bind("c", "toggleConfig", ["providers"]),
 
   ...bind("<CR> l", "openIssue", ["issues"]),
   ...bind("o <Space> za", "toggleSection", ["issues"]),

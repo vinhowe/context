@@ -10,10 +10,12 @@ interface FakeWebContents extends EventEmitter {
   focused: number;
   destroyed: boolean;
   loadedUrl: string;
+  windowOpenHandler: ((details: { url: string }) => { action: string }) | null;
   isDestroyed: () => boolean;
   send: (channel: string, payload: unknown) => void;
   focus: () => void;
   setBackgroundThrottling: (allowed: boolean) => void;
+  setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => void;
   loadURL: (url: string) => Promise<void>;
 }
 
@@ -29,6 +31,7 @@ class FakeWebContentsView {
       focused: 0,
       destroyed: false,
       loadedUrl: "",
+      windowOpenHandler: null as ((details: { url: string }) => { action: string }) | null,
       isDestroyed() {
         return this.destroyed;
       },
@@ -40,6 +43,9 @@ class FakeWebContentsView {
       },
       setBackgroundThrottling(allowed: boolean) {
         this.throttled = allowed;
+      },
+      setWindowOpenHandler(handler: (details: { url: string }) => { action: string }) {
+        this.windowOpenHandler = handler;
       },
       loadURL(url: string) {
         this.loadedUrl = url;
@@ -168,6 +174,7 @@ class FakeBaseWindow extends EventEmitter {
 const ipcBus = new EventEmitter();
 const appBus = Object.assign(new EventEmitter(), { focus: vi.fn() });
 const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+const openExternalMock = vi.fn(() => Promise.resolve());
 
 vi.mock("electron", () => ({
   app: appBus,
@@ -175,6 +182,7 @@ vi.mock("electron", () => ({
   WebContentsView: FakeWebContentsView,
   ipcMain: ipcBus,
   nativeTheme: themeBus,
+  shell: { openExternal: openExternalMock },
 }));
 
 const { ContextWindow } = await import("./context-window");
@@ -380,5 +388,19 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
 
     context.warm();
     expect(themeBus.listenerCount("updated")).toBe(1);
+  });
+
+  it("opens http(s) window popups in the system browser and denies Electron popups", () => {
+    openExternalMock.mockClear();
+    const { context } = makeContextWindow();
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const handler = win.webContents.windowOpenHandler;
+    expect(handler).not.toBeNull();
+    expect(handler?.({ url: "https://accounts.google.com/o/oauth2/auth" })).toEqual({ action: "deny" });
+    expect(openExternalMock).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth");
+    openExternalMock.mockClear();
+    expect(handler?.({ url: "javascript:alert(1)" })).toEqual({ action: "deny" });
+    expect(openExternalMock).not.toHaveBeenCalled();
   });
 });

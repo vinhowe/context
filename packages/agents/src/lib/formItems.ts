@@ -153,10 +153,11 @@ export function buildNewThreadRows(input: NewThreadRowsInput): FormRowSpec[] {
   ];
 }
 
-/** Row values that are not a machine or a project. */
+/** Row values that are not a machine, project, or provider. */
 export const SCRATCH = "scratch";
 export const ADD = "add";
 export const CONNECT = "connect";
+export const SETUP = "setup";
 
 /** Where a remote machine is: its address, or its kind. Local machines need no note. */
 export const machineNote = (machine: Machine): string | undefined =>
@@ -203,12 +204,14 @@ function projectItems(projects: readonly Project[], scratchRoot: string | null):
   ];
 }
 
-const providerItems = (providers: readonly ServerProvider[]): PickerItem[] =>
-  providers.map((entry) => ({
+const providerItems = (providers: readonly ServerProvider[]): PickerItem[] => [
+  ...providers.map((entry) => ({
     value: entry.instanceId,
     label: entry.displayName ?? entry.instanceId,
     detail: copy("agents.form.model_count", { count: entry.models.length }),
-  }));
+  })),
+  { value: SETUP, label: copy("agents.form.setup_providers"), detail: "S" },
+];
 
 const modelItems = (models: ServerProvider["models"]): PickerItem[] =>
   models.map((entry) => ({

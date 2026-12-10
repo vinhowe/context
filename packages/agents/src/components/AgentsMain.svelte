@@ -11,6 +11,7 @@
   import IssuesView from "./IssuesView.svelte";
   import MainTopbar from "./MainTopbar.svelte";
   import NewThread from "./NewThread.svelte";
+  import ProvidersView from "./ProvidersView.svelte";
   import Text from "./Text.svelte";
   import Thread from "./Thread.svelte";
 
@@ -116,6 +117,8 @@
     <p class="grid flex-1 place-items-center text-muted-foreground">
       <Text text={copy("agents.app.looking")} />
     </p>
+  {:else if route.current.view === "providers"}
+    <ProvidersView localId={id} initialEnvironmentId={route.current.environmentId ?? null} />
   {:else if route.current.view === "thread" && threadMachine !== null}
     {#if threadMachineKnown}
       {#key `${threadMachine}/${route.current.threadId}`}

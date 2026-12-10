@@ -246,6 +246,8 @@
   $effect(() => nav.registerGlobal("newThread", () => actions.newThread()));
   $effect(() => nav.registerGlobal("goIssues", () => actions.goIssues()));
   $effect(() => nav.registerGlobal("goVerify", () => actions.goVerify()));
+  // invariant-ignore: no-unreasoned-effect -- registers goProviders global keyboard shortcut with nav store
+  $effect(() => nav.registerGlobal("goProviders", () => actions.goProviders()));
   $effect(() => (outliner ? nav.registerGlobal("goOutliner", () => actions.goOutliner()) : undefined));
   $effect(() => (canvas ? nav.registerGlobal("goCanvas", () => actions.goCanvas()) : undefined));
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));

@@ -23,6 +23,7 @@
     goOutliner: "list-tree",
     goCanvas: "pen",
     goIssues: "list-checks",
+    goProviders: "settings",
   };
 
   const ISSUE_ICON: Record<IssueStatus, { readonly name: IconName; readonly cls?: string }> = {

@@ -12,63 +12,47 @@ export interface ViewNavHooks {
   readonly onThreadCreated?: ((envId: EnvironmentId, threadId: ThreadId) => void) | undefined;
 }
 
+function openRegion(action: () => void, region?: "form" | "issues" | "providers" | "transcript"): void {
+  layout.closeDrawer();
+  action();
+  if (region) nav.focus(region);
+}
+
 export function createViewActions(h: ViewNavHooks) {
+  const clearDraftState = () => {
+    h.setSpawning(null);
+    h.clearDraft();
+  };
   return {
-    newThread: (): void => {
-      layout.closeDrawer();
-      h.setSpawning(null);
-      h.clearDraft();
-      route.openNew();
-      nav.focus("form");
-    },
-    goIssues: (): void => {
-      layout.closeDrawer();
-      route.openIssues(issuesStore.verify.length > 0 ? "verify" : "ready");
-      nav.focus("issues");
-    },
-    goVerify: (): void => {
-      layout.closeDrawer();
-      route.openIssues("verify");
-      nav.focus("issues");
-    },
-    goOutliner: (): void => {
-      layout.closeDrawer();
-      route.openOutliner();
-    },
-    goCanvas: (): void => {
-      layout.closeDrawer();
-      route.openCanvas();
-    },
-    spawnIssue: (issue: Issue): void => {
-      layout.closeDrawer();
-      h.setSpawning(issue);
-      h.clearDraft();
-      route.openNew();
-      nav.focus("form");
-    },
-    openIssueThread: (ref: IssueThreadRef): void => {
-      layout.closeDrawer();
-      route.openThread(ref.environmentId as EnvironmentId, ref.threadId as ThreadId);
-      nav.focus("transcript");
-    },
+    newThread: () =>
+      openRegion(() => {
+        clearDraftState();
+        route.openNew();
+      }, "form"),
+    goIssues: () => openRegion(() => route.openIssues(issuesStore.verify.length > 0 ? "verify" : "ready"), "issues"),
+    goVerify: () => openRegion(() => route.openIssues("verify"), "issues"),
+    goProviders: (environmentId?: EnvironmentId) => openRegion(() => route.openProviders(environmentId), "providers"),
+    goOutliner: () => openRegion(() => route.openOutliner()),
+    goCanvas: () => openRegion(() => route.openCanvas()),
+    spawnIssue: (issue: Issue) =>
+      openRegion(() => {
+        h.setSpawning(issue);
+        h.clearDraft();
+        route.openNew();
+      }, "form"),
+    openIssueThread: (ref: IssueThreadRef) =>
+      openRegion(() => route.openThread(ref.environmentId as EnvironmentId, ref.threadId as ThreadId), "transcript"),
     threadCreated: (envId: EnvironmentId, threadId: ThreadId): void => {
       const linked = h.getSpawning();
-      h.setSpawning(null);
-      h.clearDraft();
+      clearDraftState();
       if (linked) void issuesStore.linkThread(linked.id, { environmentId: envId, threadId });
       h.onThreadCreated?.(envId, threadId);
     },
     switchTarget: (target: SwitchTarget): void => {
-      layout.closeDrawer();
-      h.setSpawning(null);
-      h.clearDraft();
-      if (target.kind === "thread") {
-        route.openThread(target.environmentId, target.threadId);
-        nav.focus("transcript");
-      } else {
-        route.openIssues(target.tab, target.issueId);
-        nav.focus("issues");
-      }
+      clearDraftState();
+      if (target.kind === "thread")
+        openRegion(() => route.openThread(target.environmentId, target.threadId), "transcript");
+      else openRegion(() => route.openIssues(target.tab, target.issueId), "issues");
     },
   };
 }
