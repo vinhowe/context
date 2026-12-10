@@ -10,7 +10,8 @@ import {
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
-import { buildPageContextMenu } from "./context-menu.js";
+import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
+import { buildPageContextMenu, type TabContextTarget } from "./context-menu.js";
 import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
 import {
@@ -20,6 +21,7 @@ import {
   isExternalUrl,
   isGoogleAuthUrl,
   isPopupWindow,
+  normalizeBrowserUrl,
 } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import { isCloseTabInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
@@ -52,6 +54,7 @@ export interface TabEventCallbacks {
   readonly onInspectElement: (tab: ManagedTab, x: number, y: number) => void;
   readonly onDevToolsClosed: (tab: ManagedTab) => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
+  readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
@@ -190,8 +193,14 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
     syncMeta();
   });
   wc.on("did-stop-loading", syncMeta);
-  wc.on("page-title-updated", syncMeta);
-  wc.on("did-navigate", syncMeta);
+  wc.on("page-title-updated", () => {
+    syncMeta();
+    cb.onVisit?.(tab.url, tab.title, true);
+  });
+  wc.on("did-navigate", () => {
+    syncMeta();
+    cb.onVisit?.(tab.url, tab.title, false);
+  });
   wc.on("did-navigate-in-page", syncMeta);
   wc.on("page-favicon-updated", (_e, favicons) => {
     tab.favicon = favicons[0] ?? "";
@@ -315,4 +324,58 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
     ...(t.pinnedUrl ? { pinnedUrl: t.pinnedUrl } : {}),
   }));
   return { tabs: records, activeIndex };
+}
+
+export function buildTabContextTarget(tab: ManagedTab): TabContextTarget {
+  const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
+  return {
+    id: tab.id,
+    url: wc ? wc.getURL() || tab.url : tab.url,
+    unloaded: !wc,
+    muted: wc ? wc.isAudioMuted() : false,
+    pinned: Boolean(tab.pinnedUrl),
+    ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
+  };
+}
+
+function collectExistingTabUrls(tabs: Iterable<ManagedTab>): Set<string> {
+  const existing = new Set<string>();
+  for (const t of tabs) {
+    const live = t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url;
+    if (live) existing.add(normalizeBrowserUrl(live));
+    if (t.pinnedUrl) existing.add(normalizeBrowserUrl(t.pinnedUrl));
+  }
+  return existing;
+}
+
+/** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */
+export function appendBookmarkTabs(
+  tabs: Map<number, ManagedTab>,
+  items: readonly ChromeImportBookmark[],
+  mode: "pin" | "tabs",
+  nextVirtualId: () => number,
+): { imported: number; skipped: number } {
+  const existing = collectExistingTabUrls(tabs.values());
+  let imported = 0;
+  let skipped = 0;
+  for (const item of items) {
+    const normalized = normalizeBrowserUrl(item.url);
+    if (existing.has(normalized)) {
+      skipped += 1;
+      continue;
+    }
+    existing.add(normalized);
+    const id = nextVirtualId();
+    tabs.set(id, {
+      id,
+      view: null,
+      wc: null,
+      url: normalized,
+      title: item.title || normalized,
+      favicon: "",
+      ...(mode === "pin" ? { pinnedUrl: normalized } : {}),
+    });
+    imported += 1;
+  }
+  return { imported, skipped };
 }

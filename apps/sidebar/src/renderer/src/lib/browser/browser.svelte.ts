@@ -8,6 +8,13 @@ import type {
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
 import type { BrowserOverlayAction, BrowserOverlaySpec, OverlayRect } from "$shared/browser-overlay";
+import type {
+  BrowserHistoryEntry,
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "$shared/chrome-import";
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
@@ -130,8 +137,15 @@ export class BrowserStore {
   setLayout = (layout: BrowserViewportLayout): void => browserApi().setLayout(layout);
   openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void =>
     void browserApi().openOverlay(kind, anchor);
+  openChromeImport = (): void => void browserApi().openChromeImport();
   closeOverlay = (): void => void browserApi().closeOverlay();
   overlayAction = (action: BrowserOverlayAction): void => void browserApi().overlayAction(action);
+  searchHistory = (query: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
+    browserApi().searchHistory(query, limit);
+  listChromeProfiles = (): Promise<readonly ChromeProfileSummary[]> => browserApi().chromeProfiles();
+  previewChromeProfile = (profileId: string): Promise<ChromeProfilePreview | null> =>
+    browserApi().chromePreview(profileId);
+  importFromChrome = (req: ChromeImportRequest): Promise<ChromeImportReport> => browserApi().chromeImport(req);
   print = (): void => void browserApi().print();
   copyUrl = (): void => void browserApi().copyUrl();
   devtools = (): void => void browserApi().devtools();

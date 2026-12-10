@@ -1,5 +1,12 @@
 // Shared browser & extension-debug IPC types crossed between main, preload, and the Context window.
 import type { BrowserOverlayAction, BrowserOverlaySpec, BrowserSiteInfo, OverlayRect } from "./browser-overlay";
+import type {
+  BrowserHistoryEntry,
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "./chrome-import";
 
 export const BROWSER_PARTITION = "persist:browser";
 export const DEVTOOLS_DIVIDER_PX = 5;
@@ -196,6 +203,11 @@ export interface BrowserRequests {
   "browser:ext-reveal-path": { args: [id: string]; result: BrowserActionResult };
   "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
   "browser:set-default-browser": { args: []; result: BrowserActionResult & { readonly isDefault: boolean } };
+  "browser:history-search": { args: [query: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
+  "browser:chrome-profiles": { args: []; result: readonly ChromeProfileSummary[] };
+  "browser:chrome-preview": { args: [profileId: string]; result: ChromeProfilePreview | null };
+  "browser:chrome-import": { args: [request: ChromeImportRequest]; result: ChromeImportReport };
+  "browser:open-chrome-import": { args: []; result: undefined };
 }
 
 export interface BrowserCommands {

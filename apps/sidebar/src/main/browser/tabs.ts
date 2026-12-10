@@ -2,12 +2,15 @@ import type { BaseWindow, Session, WebContents, WebContentsView } from "electron
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
+import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
 import type { TabContextTarget } from "./context-menu.js";
 import { nextZoom, normalizeBrowserUrl } from "./helpers.js";
 import type { CaptureTab } from "./media.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
 import type { BrowserInputAction } from "./shortcuts.js";
 import {
+  appendBookmarkTabs,
+  buildTabContextTarget,
   createDockedDevToolsView,
   createTabView,
   disposeDevToolsView,
@@ -17,7 +20,7 @@ import {
   wireTabWebContents,
   type ManagedTab,
 } from "./tabs-events.js";
-import { BrowserViewHost, type MountableTabViews } from "./view-host.js";
+import { BrowserViewHost, EMPTY_VIEWPORT_LAYOUT, type MountableTabViews } from "./view-host.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
@@ -32,6 +35,7 @@ export interface TabPoolDeps {
   readonly onSavePage: () => void;
   readonly onPrintPage: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
+  readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
 }
 
 export class BrowserTabPool {
@@ -39,16 +43,7 @@ export class BrowserTabPool {
   private readonly viewHost: BrowserViewHost;
   private activeId: number | null = null;
   private virtualSeq = 0;
-  private layout: BrowserViewportLayout = {
-    x: 0,
-    y: 0,
-    rightInset: 0,
-    bottomInset: 0,
-    width: 0,
-    height: 0,
-    visible: false,
-    shellOnTop: false,
-  };
+  private layout: BrowserViewportLayout = EMPTY_VIEWPORT_LAYOUT;
   private htmlFullscreen = false;
 
   constructor(private readonly deps: TabPoolDeps) {
@@ -249,16 +244,17 @@ export class BrowserTabPool {
 
   tabContextTarget(id: number): TabContextTarget | null {
     const tab = this.tabs.get(id);
-    if (!tab) return null;
-    const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
-    return {
-      id: tab.id,
-      url: wc ? wc.getURL() || tab.url : tab.url,
-      unloaded: !wc,
-      muted: wc ? wc.isAudioMuted() : false,
-      pinned: Boolean(tab.pinnedUrl),
-      ...(tab.pinnedUrl ? { pinnedUrl: tab.pinnedUrl } : {}),
-    };
+    return tab ? buildTabContextTarget(tab) : null;
+  }
+
+  importBookmarks(items: readonly ChromeImportBookmark[], mode: "pin" | "tabs"): { imported: number; skipped: number } {
+    const result = appendBookmarkTabs(this.tabs, items, mode, () => --this.virtualSeq);
+    if (result.imported > 0) {
+      this.reorderPinnedFirst();
+      this.activeId ??= [...this.tabs.keys()][0] ?? null;
+      this.deps.onTabsChanged();
+    }
+    return result;
   }
 
   get count(): number {
@@ -366,6 +362,7 @@ export class BrowserTabPool {
       onInspectElement: (target, x, y) => this.inspectElement(target, x, y),
       onDevToolsClosed: (target) => this.closeTabDevTools(target),
       onInputAction: this.deps.onInputAction,
+      onVisit: this.deps.onVisit,
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
         if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);

@@ -57,6 +57,18 @@
       <Icon name="store" />
       <Copy id="browser.extensions.web_store" />
     </Button>
+
+    <Button
+      variant="outline"
+      size="default"
+      tabindex={-1}
+      class="text-muted-foreground"
+      data-action="import-from-chrome"
+      onclick={() => store.openChromeImport()}
+    >
+      <Icon name="download" />
+      <Copy id="browser.chrome_import.open" />
+    </Button>
   </div>
 
   <form class="ml-auto flex min-w-0 max-w-sm flex-1 items-center gap-1.5" data-no-drag onsubmit={handleInstall}>

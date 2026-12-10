@@ -431,6 +431,200 @@
     "status": "draft",
     "template": "Username"
   },
+  "browser.chrome_import.bookmark_mode_pin": {
+    "status": "draft",
+    "template": "Pin in sidebar"
+  },
+  "browser.chrome_import.bookmark_mode_tabs": {
+    "status": "draft",
+    "template": "Open as tabs"
+  },
+  "browser.chrome_import.cancel": {
+    "status": "draft",
+    "template": "Cancel"
+  },
+  "browser.chrome_import.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.chrome_import.confirm": {
+    "status": "draft",
+    "template": "Import selected"
+  },
+  "browser.chrome_import.cookie_conflict_overwrite": {
+    "status": "draft",
+    "template": "Overwrite existing"
+  },
+  "browser.chrome_import.cookie_conflict_skip": {
+    "status": "draft",
+    "template": "Keep existing cookies"
+  },
+  "browser.chrome_import.cookie_count": {
+    "status": "draft",
+    "template": "{count} cookies"
+  },
+  "browser.chrome_import.cookie_keychain_note": {
+    "status": "draft",
+    "template": "macOS will prompt once to unlock Chrome Safe Storage when importing cookies."
+  },
+  "browser.chrome_import.copy_extension_storage": {
+    "status": "draft",
+    "template": "Copy extension data and settings"
+  },
+  "browser.chrome_import.done": {
+    "status": "draft",
+    "template": "Done"
+  },
+  "browser.chrome_import.empty_bookmarks": {
+    "status": "draft",
+    "template": "No bookmarks found in this profile."
+  },
+  "browser.chrome_import.empty_cookies": {
+    "status": "draft",
+    "template": "No cookies found in this profile."
+  },
+  "browser.chrome_import.empty_extensions": {
+    "status": "draft",
+    "template": "No Chrome extensions found in this profile."
+  },
+  "browser.chrome_import.empty_filter": {
+    "status": "draft",
+    "template": "No matching items."
+  },
+  "browser.chrome_import.empty_permissions": {
+    "status": "draft",
+    "template": "No site permissions found in this profile."
+  },
+  "browser.chrome_import.history_enable": {
+    "status": "draft",
+    "template": "Import browsing history for Command-K search"
+  },
+  "browser.chrome_import.history_urls": {
+    "status": "draft",
+    "template": "{count} URLs"
+  },
+  "browser.chrome_import.history_window": {
+    "status": "draft",
+    "variants": {
+      "d7": "Last 7 days",
+      "d30": "Last 30 days",
+      "d90": "Last 90 days",
+      "all": "All history"
+    }
+  },
+  "browser.chrome_import.import_more": {
+    "status": "draft",
+    "template": "Back to selection"
+  },
+  "browser.chrome_import.importing": {
+    "status": "draft",
+    "template": "Importing..."
+  },
+  "browser.chrome_import.installed_badge": {
+    "status": "draft",
+    "template": "Installed"
+  },
+  "browser.chrome_import.loading": {
+    "status": "draft",
+    "template": "Scanning Chrome profile..."
+  },
+  "browser.chrome_import.manifest_version": {
+    "status": "draft",
+    "template": "MV{version}"
+  },
+  "browser.chrome_import.no_profiles": {
+    "status": "draft",
+    "template": "No Google Chrome profiles found on this Mac."
+  },
+  "browser.chrome_import.open": {
+    "status": "draft",
+    "template": "Import from Chrome"
+  },
+  "browser.chrome_import.permission_decision": {
+    "status": "draft",
+    "variants": {
+      "allow": "Allow",
+      "block": "Block"
+    }
+  },
+  "browser.chrome_import.permissions_overwrite": {
+    "status": "draft",
+    "template": "Overwrite existing site decisions"
+  },
+  "browser.chrome_import.profile_label": {
+    "status": "draft",
+    "template": "Profile"
+  },
+  "browser.chrome_import.refresh": {
+    "status": "draft",
+    "template": "Rescan profile"
+  },
+  "browser.chrome_import.report_cookies_row": {
+    "status": "draft",
+    "template": "{imported} imported, {skipped} skipped, {failed} failed"
+  },
+  "browser.chrome_import.report_history_row": {
+    "status": "draft",
+    "template": "{imported} URLs merged"
+  },
+  "browser.chrome_import.report_row": {
+    "status": "draft",
+    "template": "{imported} imported, {skipped} skipped"
+  },
+  "browser.chrome_import.report_storage_note": {
+    "status": "draft",
+    "template": "{count} extension data folders copied"
+  },
+  "browser.chrome_import.report_title_ok": {
+    "status": "draft",
+    "template": "Chrome import complete"
+  },
+  "browser.chrome_import.report_title_partial": {
+    "status": "draft",
+    "template": "Chrome import finished with warnings"
+  },
+  "browser.chrome_import.search_cookies": {
+    "status": "draft",
+    "template": "Filter cookie domains..."
+  },
+  "browser.chrome_import.search_extensions": {
+    "status": "draft",
+    "template": "Filter extensions..."
+  },
+  "browser.chrome_import.select_all": {
+    "status": "draft",
+    "template": "All"
+  },
+  "browser.chrome_import.select_new": {
+    "status": "draft",
+    "template": "New only"
+  },
+  "browser.chrome_import.select_none": {
+    "status": "draft",
+    "template": "None"
+  },
+  "browser.chrome_import.storage_badge": {
+    "status": "draft",
+    "template": "Has data"
+  },
+  "browser.chrome_import.summary_empty": {
+    "status": "draft",
+    "template": "Select at least one item to import."
+  },
+  "browser.chrome_import.tab": {
+    "status": "draft",
+    "variants": {
+      "extensions": "Extensions",
+      "cookies": "Cookies",
+      "bookmarks": "Bookmarks",
+      "history": "History",
+      "permissions": "Permissions"
+    }
+  },
+  "browser.chrome_import.title": {
+    "status": "draft",
+    "template": "Import from Google Chrome"
+  },
   "browser.devtools.resize": {
     "status": "draft",
     "template": "Resize developer tools"
@@ -719,6 +913,10 @@
     "status": "draft",
     "template": "Forward"
   },
+  "browser.header.pin_url": {
+    "status": "draft",
+    "template": "Pin URL"
+  },
   "browser.header.reload": {
     "status": "draft",
     "template": "Reload"
@@ -734,6 +932,10 @@
   "browser.header.stop": {
     "status": "draft",
     "template": "Stop loading"
+  },
+  "browser.header.unpin_url": {
+    "status": "draft",
+    "template": "Unpin URL"
   },
   "browser.permission.allow": {
     "status": "draft",
@@ -803,9 +1005,21 @@
     "status": "draft",
     "template": "New browser tab"
   },
+  "browser.sidebar.pin_tab": {
+    "status": "draft",
+    "template": "Pin URL"
+  },
+  "browser.sidebar.reset_pinned_tab": {
+    "status": "draft",
+    "template": "Reset to pinned URL"
+  },
   "browser.sidebar.unmute_tab": {
     "status": "draft",
     "template": "Unmute tab"
+  },
+  "browser.sidebar.unpin_tab": {
+    "status": "draft",
+    "template": "Unpin URL"
   },
   "browser.sidebar.untitled_tab": {
     "status": "draft",

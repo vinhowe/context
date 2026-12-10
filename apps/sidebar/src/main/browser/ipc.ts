@@ -21,11 +21,35 @@ type ExtReadyChannel =
   | "browser:ext-inspect-sw"
   | "browser:ext-open-options"
   | "browser:ext-open-popup"
-  | "browser:ext-reveal-path";
+  | "browser:ext-reveal-path"
+  | "browser:chrome-preview"
+  | "browser:chrome-import";
 
-type CoreChannel = Exclude<keyof BrowserRequests, ExtReadyChannel>;
+type PageChannel =
+  | "browser:nav"
+  | "browser:zoom"
+  | "browser:find"
+  | "browser:stop-find"
+  | "browser:print"
+  | "browser:save-page"
+  | "browser:save-pdf"
+  | "browser:copy-url"
+  | "browser:devtools"
+  | "browser:download-action"
+  | "browser:clear-downloads"
+  | "browser:open-overlay"
+  | "browser:close-overlay"
+  | "browser:overlay-state"
+  | "browser:overlay-action"
+  | "browser:ext-clear-logs"
+  | "browser:set-default-browser"
+  | "browser:history-search"
+  | "browser:chrome-profiles"
+  | "browser:open-chrome-import";
 
-function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHandler<K> } {
+type TabChannel = Exclude<keyof BrowserRequests, ExtReadyChannel | PageChannel>;
+
+function buildTabHandlers(b: BrowserManager): { [K in TabChannel]: BrowserHandler<K> } {
   return {
     "browser:state": () => (b.ensureHost(), b.snapshot()),
     "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true)),
@@ -61,6 +85,11 @@ function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHand
     "browser:navigate": (input) => {
       if (typeof input === "string") b.navigate(input);
     },
+  };
+}
+
+function buildPageHandlers(b: BrowserManager): { [K in PageChannel]: BrowserHandler<K> } {
+  return {
     "browser:nav": (action) => applyNavAction(b.pool.activeWebContents(), action),
     "browser:zoom": (delta) => b.pool.setZoom(delta),
     "browser:find": (text, forward, findNext) => b.findInPage(text, forward, findNext),
@@ -81,6 +110,9 @@ function buildCoreHandlers(b: BrowserManager): { [K in CoreChannel]: BrowserHand
     "browser:overlay-action": (action) => b.overlays.handleAction(action),
     "browser:ext-clear-logs": (id) => b.extensions.clearLogs(id),
     "browser:set-default-browser": () => setAsDefaultWebBrowser(),
+    "browser:history-search": (query, limit) => (typeof query === "string" ? b.searchHistory(query, limit) : []),
+    "browser:chrome-profiles": () => b.listChromeProfiles(),
+    "browser:open-chrome-import": () => b.openChromeImport(),
   };
 }
 
@@ -98,11 +130,14 @@ function buildExtHandlers(b: BrowserManager): { [K in ExtReadyChannel]: BrowserH
     "browser:ext-open-options": (id) => ext.openOptions(id),
     "browser:ext-open-popup": (id, devtools) => ext.openPopupWindow(id, devtools === true),
     "browser:ext-reveal-path": (id) => ext.revealPath(id),
+    "browser:chrome-preview": (profileId) => (typeof profileId === "string" ? b.previewChromeProfile(profileId) : null),
+    "browser:chrome-import": (req) => b.importFromChrome(req),
   };
 }
 
 export function registerBrowserIpc(browser: BrowserManager): void {
-  for (const [ch, fn] of Object.entries(buildCoreHandlers(browser))) {
+  const coreHandlers = { ...buildTabHandlers(browser), ...buildPageHandlers(browser) };
+  for (const [ch, fn] of Object.entries(coreHandlers)) {
     ipcMain.handle(ch, (_e, ...args: unknown[]) => (fn as (...a: unknown[]) => unknown)(...args));
   }
   for (const [ch, fn] of Object.entries(buildExtHandlers(browser))) {

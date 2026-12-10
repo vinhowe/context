@@ -15,13 +15,23 @@ import type {
   BrowserStateSnapshot,
 } from "../../shared/browser-ipc.js";
 import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
+import type {
+  BrowserHistoryEntry,
+  ChromeImportReport,
+  ChromeImportRequest,
+  ChromeProfilePreview,
+  ChromeProfileSummary,
+} from "../../shared/chrome-import.js";
 import { applyFindInPage, applySwipeNavigation, executeBrowserInputAction, savePageWithDialog } from "./actions.js";
+import { runChromeImport } from "./chrome-import.js";
+import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
 import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
 import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
+import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
@@ -43,10 +53,12 @@ export class BrowserManager {
   readonly browserSession: Session;
   readonly downloads: BrowserDownloadManager;
   readonly extensions: BrowserExtensionHost;
+  readonly history: BrowserHistoryStore;
   readonly overlays: BrowserOverlayHost;
   readonly permissions: BrowserPermissionStore;
   readonly pool: BrowserTabPool;
 
+  private readonly userDataDir: string;
   private readonly sessionStore: BrowserSessionStore;
   private hostWindow: BaseWindow | null = null;
   private hostListeners: {
@@ -61,6 +73,7 @@ export class BrowserManager {
 
   constructor(private readonly opts: BrowserManagerOptions) {
     const userDataDir = app.getPath("userData");
+    this.userDataDir = userDataDir;
     const userAgent = chromeUserAgent();
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
     this.browserSession.setUserAgent(userAgent);
@@ -70,6 +83,7 @@ export class BrowserManager {
     });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
     this.permissions = new BrowserPermissionStore(userDataDir);
+    this.history = new BrowserHistoryStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);
     this.overlays = this.createOverlayHost();
     this.permissions.installOn(this.browserSession, (prompt) => this.overlays.requestPermission(prompt));
@@ -126,6 +140,10 @@ export class BrowserManager {
       onSavePage: () => void savePageWithDialog(this.ensureHost(), this.pool.activeWebContents()),
       onPrintPage: () => this.pool.activeWebContents()?.print(),
       onInputAction: (action) => executeBrowserInputAction(action, this),
+      onVisit: (url, title, titleOnly) => {
+        if (titleOnly) this.history.updateTitle(url, title);
+        else this.history.recordVisit(url, title);
+      },
     });
   }
 
@@ -312,6 +330,7 @@ export class BrowserManager {
     this.detachHostListeners();
     this.hostWindow = null;
     this.sessionStore.flush();
+    this.history.flush();
     this.stopDialogs?.();
     this.stopDialogs = null;
     this.downloads.dispose();
@@ -361,6 +380,35 @@ export class BrowserManager {
 
   togglePin(): void {
     this.opts.onTogglePin?.();
+  }
+
+  searchHistory(query: string, limit?: number): BrowserHistoryEntry[] {
+    return this.history.search(query, limit);
+  }
+
+  listChromeProfiles(): ChromeProfileSummary[] {
+    return discoverChromeProfiles();
+  }
+
+  previewChromeProfile(profileId: string): ChromeProfilePreview | null {
+    const installedIds = new Set(this.extensions.listExtensions().map((e) => e.id));
+    return previewChromeProfile(profileId, installedIds);
+  }
+
+  importFromChrome(req: ChromeImportRequest): Promise<ChromeImportReport> {
+    return runChromeImport(req, {
+      userDataDir: this.userDataDir,
+      browserSession: this.browserSession,
+      permissions: this.permissions,
+      history: this.history,
+      importBookmarkTabs: (items, mode) => this.pool.importBookmarks(items, mode),
+      onExtensionsChanged: () => this.push("browser:extensions", this.extensions.listExtensions()),
+    });
+  }
+
+  openChromeImport(): void {
+    this.ensureHost();
+    this.overlays.openChromeImport();
   }
 
   /** Intercept Cmd+W in the Context shell before macOS File -> Close hides the whole window. */

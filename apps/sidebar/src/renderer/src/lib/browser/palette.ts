@@ -48,6 +48,12 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
     browserCommand("browser:web-store", "Open Chrome Web Store", "install extension webstore", () =>
       opts.onNewTab(CHROME_WEB_STORE_URL),
     ),
+    browserCommand(
+      "browser:import-chrome",
+      "Import from Chrome",
+      "chrome import cookies extensions bookmarks history permissions migrate profile",
+      () => opts.store.openChromeImport(),
+    ),
     ...(!opts.store.snapshot.isDefaultBrowser
       ? [
           browserCommand(
@@ -77,6 +83,25 @@ function browserQueryItem(query: string, onNewTab: (url?: string) => void): Surf
   };
 }
 
+async function searchBrowserPalette(query: string, opts: BrowserPaletteOptions): Promise<SurfacePaletteItem[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const openUrls = new Set(opts.store.snapshot.tabs.map((t) => t.url));
+  const history = await opts.store.searchHistory(trimmed, 6).catch(() => []);
+  const historyItems: SurfacePaletteItem[] = history
+    .filter((entry) => !openUrls.has(entry.url))
+    .map((entry) => ({
+      kind: "surface_item" as const,
+      key: `browser-history:${entry.url}`,
+      title: entry.title || entry.url,
+      subtitle: entry.url,
+      badge: "History",
+      keywords: `history ${entry.title} ${entry.url}`,
+      run: () => opts.onNewTab(entry.url),
+    }));
+  return [...historyItems, browserQueryItem(trimmed, opts.onNewTab)];
+}
+
 export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): SurfacePaletteProvider {
   return {
     id: "browser",
@@ -93,6 +118,6 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
         run: () => opts.onOpenTab(tab.id),
       })),
     getCommands: () => browserPaletteCommands(opts),
-    search: (query) => Promise.resolve(query.trim() ? [browserQueryItem(query, opts.onNewTab)] : []),
+    search: (query) => searchBrowserPalette(query, opts),
   };
 }

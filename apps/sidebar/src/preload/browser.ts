@@ -111,6 +111,11 @@ const BROWSER_INVOKE = {
   extRevealPath: "browser:ext-reveal-path",
   extClearLogs: "browser:ext-clear-logs",
   setDefaultBrowser: "browser:set-default-browser",
+  searchHistory: "browser:history-search",
+  chromeProfiles: "browser:chrome-profiles",
+  chromePreview: "browser:chrome-preview",
+  chromeImport: "browser:chrome-import",
+  openChromeImport: "browser:open-chrome-import",
 } as const satisfies Record<string, keyof BrowserRequests>;
 
 const BROWSER_LISTEN = {
