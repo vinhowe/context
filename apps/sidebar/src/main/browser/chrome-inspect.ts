@@ -143,6 +143,15 @@ function latestExtensionVersionDir(extRoot: string): string | null {
   return latest ? join(extRoot, latest) : null;
 }
 
+export function extensionStorageRelPaths(extId: string): readonly string[] {
+  return [
+    join("Local Extension Settings", extId),
+    join("Sync Extension Settings", extId),
+    join("IndexedDB", `chrome-extension_${extId}_0.indexeddb.leveldb`),
+    join("IndexedDB", `chrome-extension_${extId}_0.indexeddb.blob`),
+  ];
+}
+
 function parseChromeExtensionEntry(
   profileDir: string,
   id: string,
@@ -166,7 +175,7 @@ function parseChromeExtensionEntry(
     description: resolveChromeMessage(versionDir, rawDesc, defaultLocale),
     sourceDir: versionDir,
     alreadyInstalled: installedIds.has(id),
-    hasStorage: existsSync(join(profileDir, "Local Extension Settings", id)),
+    hasStorage: extensionStorageRelPaths(id).some((rel) => existsSync(join(profileDir, rel))),
   };
 }
 

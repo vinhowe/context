@@ -99,6 +99,11 @@ function createFakeChromeProfile(root: string, password: string): string {
   const storageDir = join(profileDir, "Local Extension Settings", extId);
   mkdirSync(storageDir, { recursive: true });
   writeFileSync(join(storageDir, "000003.log"), "vault-prefs");
+  writeFileSync(join(storageDir, "LOCK"), "");
+  const idbDir = join(profileDir, "IndexedDB", `chrome-extension_${extId}_0.indexeddb.leveldb`);
+  mkdirSync(idbDir, { recursive: true });
+  writeFileSync(join(idbDir, "000005.log"), "userstyle-data");
+  writeFileSync(join(idbDir, "LOCK"), "");
 
   writeFileSync(
     join(profileDir, "Bookmarks"),
@@ -279,6 +284,22 @@ describe("previewChromeProfile & runChromeImport", () => {
     expect(
       readFileSync(join(userDataDir, "Partitions", "browser", "Local Extension Settings", extId, "000003.log"), "utf8"),
     ).toBe("vault-prefs");
+    expect(existsSync(join(userDataDir, "Partitions", "browser", "Local Extension Settings", extId, "LOCK"))).toBe(
+      false,
+    );
+    expect(
+      readFileSync(
+        join(
+          userDataDir,
+          "Partitions",
+          "browser",
+          "IndexedDB",
+          `chrome-extension_${extId}_0.indexeddb.leveldb`,
+          "000005.log",
+        ),
+        "utf8",
+      ),
+    ).toBe("userstyle-data");
     expect(importedBookmarks).toEqual(["https://github.com"]);
     expect(report.history.imported).toBe(1);
     expect(history.search("pull requests")[0]!.url).toBe("https://github.com/pulls");

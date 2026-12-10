@@ -1,6 +1,6 @@
 // Executes granular Chrome profile imports (cookies, extensions, bookmarks, history, permissions) into Context.
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { CookiesSetDetails, Session } from "electron";
 import type {
   BrowserHistoryEntry,
@@ -22,6 +22,7 @@ import {
 } from "./chrome-crypto.js";
 import {
   discoverChromeProfiles,
+  extensionStorageRelPaths,
   normalizeCookieGroupDomain,
   scanChromeBookmarks,
   scanChromeExtensions,
@@ -184,13 +185,18 @@ async function importCookiesStep(
 }
 
 function copyExtensionStorage(profileDir: string, userDataDir: string, extId: string): boolean {
-  const src = join(profileDir, "Local Extension Settings", extId);
-  if (!existsSync(src)) return false;
-  const dst = join(userDataDir, "Partitions", "browser", "Local Extension Settings", extId);
-  mkdirSync(join(userDataDir, "Partitions", "browser", "Local Extension Settings"), { recursive: true });
-  rmSync(dst, { recursive: true, force: true });
-  cpSync(src, dst, { recursive: true });
-  return true;
+  const partitionDir = join(userDataDir, "Partitions", "browser");
+  let copiedAny = false;
+  for (const rel of extensionStorageRelPaths(extId)) {
+    const src = join(profileDir, rel);
+    if (!existsSync(src)) continue;
+    const dst = join(partitionDir, rel);
+    mkdirSync(dirname(dst), { recursive: true });
+    rmSync(dst, { recursive: true, force: true });
+    cpSync(src, dst, { recursive: true, filter: (p) => basename(p) !== "LOCK" });
+    copiedAny = true;
+  }
+  return copiedAny;
 }
 
 async function installSingleChromeExtension(
