@@ -1,7 +1,9 @@
 import type { AgentThreadSummary } from "@context/agents";
+import { singlePaneLayout } from "./layout";
 import type {
   LiveTabRef,
   OutlinerThreadOption,
+  PaneSurface,
   TaskTabSnapshot,
   TimelineState,
   TimelineTask,
@@ -14,41 +16,64 @@ function closedSnap(uid: string, url: string, title: string, closedAt: number): 
   return { uid, url, title, favicon: "", closedAt };
 }
 
+function pickSampleLayout(candidates: readonly (PaneSurface | null)[]) {
+  return singlePaneLayout(candidates.find((c): c is PaneSurface => c !== null) ?? { kind: "picker" });
+}
+
+function sampleLookups(
+  liveTabs: readonly LiveTabRef[],
+  outlinerThreads: readonly OutlinerThreadOption[],
+  agentThreads: readonly AgentThreadSummary[],
+) {
+  return {
+    tabAt: (idx: number): string[] => (liveTabs[idx] ? [liveTabs[idx].uid] : []),
+    outlinerAt: (idx: number) =>
+      outlinerThreads[idx] ? [{ threadId: outlinerThreads[idx].id, title: outlinerThreads[idx].title }] : [],
+    agentAt: (idx: number) => {
+      const a = agentThreads[idx];
+      return a ? [{ environmentId: a.environmentId, threadId: a.threadId, title: a.title }] : [];
+    },
+    tabSurf: (idx: number): PaneSurface | null =>
+      liveTabs[idx] ? { kind: "browser", tabUid: liveTabs[idx].uid } : null,
+    outSurf: (idx: number): PaneSurface | null =>
+      outlinerThreads[idx] ? { kind: "outliner", threadId: outlinerThreads[idx].id } : null,
+    agSurf: (idx: number): PaneSurface | null =>
+      agentThreads[idx]
+        ? { kind: "agent", environmentId: agentThreads[idx].environmentId, threadId: agentThreads[idx].threadId }
+        : null,
+  };
+}
+
 function sampleTasks(
   now: number,
   liveTabs: readonly LiveTabRef[],
   outlinerThreads: readonly OutlinerThreadOption[],
   agentThreads: readonly AgentThreadSummary[],
 ): TimelineTask[] {
-  const tabAt = (idx: number): string[] => (liveTabs[idx] ? [liveTabs[idx].uid] : []);
-  const outlinerAt = (idx: number) =>
-    outlinerThreads[idx] ? [{ threadId: outlinerThreads[idx].id, title: outlinerThreads[idx].title }] : [];
-  const agentAt = (idx: number) => {
-    const a = agentThreads[idx];
-    return a ? [{ environmentId: a.environmentId, threadId: a.threadId, title: a.title }] : [];
-  };
-  const sharedTab = tabAt(0);
+  const l = sampleLookups(liveTabs, outlinerThreads, agentThreads);
+  const sharedTab = l.tabAt(0);
   return [
     {
       id: "sample_tax",
       name: "Tax filing",
       color: "blue",
       createdAt: now - 280 * MIN,
-      tabUids: [...sharedTab, ...tabAt(1)],
+      tabUids: [...sharedTab, ...l.tabAt(1)],
       closedTabs: [
         closedSnap("closed_irs", "https://www.irs.gov/forms-instructions", "IRS Forms & Instructions", now - 160 * MIN),
         closedSnap("closed_stripe", "https://dashboard.stripe.com/reports", "Stripe Billing & Payouts", now - 95 * MIN),
       ],
-      outlinerThreads: outlinerAt(0),
-      agentThreads: agentAt(0),
+      outlinerThreads: l.outlinerAt(0),
+      agentThreads: l.agentAt(0),
       canvasBoards: [],
+      layout: pickSampleLayout([l.tabSurf(0), l.outSurf(0), l.agSurf(0)]),
     },
     {
       id: "sample_pr",
       name: "PR review",
       color: "emerald",
       createdAt: now - 240 * MIN,
-      tabUids: [...sharedTab, ...tabAt(2)],
+      tabUids: [...sharedTab, ...l.tabAt(2)],
       closedTabs: [
         closedSnap(
           "closed_mdn",
@@ -57,20 +82,22 @@ function sampleTasks(
           now - 120 * MIN,
         ),
       ],
-      outlinerThreads: [...outlinerAt(0), ...outlinerAt(1)],
-      agentThreads: [...agentAt(0), ...agentAt(1)],
+      outlinerThreads: [...l.outlinerAt(0), ...l.outlinerAt(1)],
+      agentThreads: [...l.agentAt(0), ...l.agentAt(1)],
       canvasBoards: [],
+      layout: pickSampleLayout([l.tabSurf(2), l.agSurf(1), l.outSurf(1), l.agSurf(0)]),
     },
     {
       id: "sample_payroll",
       name: "Payroll & receipts",
       color: "amber",
       createdAt: now - 150 * MIN,
-      tabUids: [...tabAt(1)],
+      tabUids: [...l.tabAt(1)],
       closedTabs: [closedSnap("closed_gusto", "https://app.gusto.com/", "Gusto Payroll Dashboard", now - 110 * MIN)],
-      outlinerThreads: outlinerAt(2),
+      outlinerThreads: l.outlinerAt(2),
       agentThreads: [],
       canvasBoards: [],
+      layout: pickSampleLayout([l.tabSurf(1), l.outSurf(2)]),
     },
   ];
 }

@@ -1,5 +1,6 @@
-// Aggregates bounding rects from one or more mounted BrowserViewport panes into a single
-// deduplicated `browser:layout` IPC command so side-by-side Chrome panes stay flicker-free.
+// Single authoritative aggregator for browser pane bounds and z-order:
+// collects measured rects from mounted BrowserViewport panes, prunes orphaned pane IDs,
+// and emits one deduplicated `browser:layout` IPC payload per frame.
 import { SvelteMap } from "svelte/reactivity";
 import type { BrowserPaneSlot, BrowserViewportLayout } from "$shared/browser-ipc";
 import type { BrowserStore } from "./browser.svelte";
@@ -21,11 +22,12 @@ const HIDDEN_LAYOUT: BrowserViewportLayout = {
 };
 
 function slotKey(s: BrowserPaneSlot): string {
-  return `${s.tabId}:${Math.round(s.x)}:${Math.round(s.y)}:${Math.round(s.rightInset)}:${Math.round(s.bottomInset)}:${Math.round(s.width)}:${Math.round(s.height)}:${s.devtoolsWidth ?? 0}:${s.active}`;
+  return `${s.tabUid ?? ""}:${s.tabId}:${Math.round(s.x)}:${Math.round(s.y)}:${Math.round(s.rightInset)}:${Math.round(s.bottomInset)}:${Math.round(s.width)}:${Math.round(s.height)}:${s.devtoolsWidth ?? 0}:${s.active}`;
 }
 
 export class BrowserPaneSlotRegistry {
   private readonly entries = new SvelteMap<string, PaneSlotEntry>();
+  private readonly measurers = new SvelteMap<string, () => PaneSlotEntry | null>();
   private lastKey = "";
   private suppressed = false;
 
@@ -37,16 +39,60 @@ export class BrowserPaneSlotRegistry {
     this.flush();
   }
 
+  register(paneId: string, measure: () => PaneSlotEntry | null): () => void {
+    this.measurers.set(paneId, measure);
+    this.applyMeasurement(paneId, measure);
+    this.flush();
+    return () => {
+      if (this.measurers.get(paneId) === measure) this.measurers.delete(paneId);
+      if (this.entries.delete(paneId)) this.flush();
+    };
+  }
+
   update(paneId: string, entry: PaneSlotEntry | null): void {
     if (entry) this.entries.set(paneId, entry);
     else this.entries.delete(paneId);
     this.flush();
   }
 
+  /** Evict any stale slot whose pane is no longer visible (guards against task/split reuse leaks). */
+  pruneToPanes(validPaneIds: ReadonlySet<string>): void {
+    let changed = false;
+    for (const id of [...this.entries.keys()]) {
+      if (!validPaneIds.has(id)) {
+        this.entries.delete(id);
+        this.measurers.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) this.flush();
+  }
+
+  /** Re-read DOM bounds from every registered pane (catches position-only shifts like sidebar/split changes). */
+  remeasureAll(): void {
+    for (const [paneId, measure] of this.measurers) {
+      this.applyMeasurement(paneId, measure);
+    }
+    this.flush();
+  }
+
   clear(): void {
-    if (this.entries.size === 0) return;
+    this.measurers.clear();
+    if (this.entries.size === 0) {
+      if (this.lastKey !== "hidden") {
+        this.lastKey = "hidden";
+        this.store.setLayout(HIDDEN_LAYOUT);
+      }
+      return;
+    }
     this.entries.clear();
     this.flush();
+  }
+
+  private applyMeasurement(paneId: string, measure: () => PaneSlotEntry | null): void {
+    const entry = measure();
+    if (entry) this.entries.set(paneId, entry);
+    else this.entries.delete(paneId);
   }
 
   private flush(): void {

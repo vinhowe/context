@@ -5,7 +5,7 @@
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
-  import type { BrowserPaneSlotRegistry } from "./pane-slots.svelte";
+  import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots.svelte";
   import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
@@ -58,6 +58,7 @@
   let draggingDivider = $state(false);
   let domOverlayOpen = $state(false);
   let lastSentLayoutKey = "";
+  let lastFocusFindSeq = 0;
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -82,6 +83,28 @@
   );
   const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
 
+  function measureSlotEntry(): PaneSlotEntry | null {
+    if (!paneVisible || !viewportEl || effectiveTabId === null) return null;
+    const r = viewportEl.getBoundingClientRect();
+    viewportWidth = r.width;
+    if (r.width <= 0 || r.height <= 0) return null;
+    return {
+      slot: {
+        tabId: effectiveTabId,
+        ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+        x: r.left,
+        y: r.top,
+        rightInset: Math.max(0, window.innerWidth - r.right),
+        bottomInset: Math.max(0, window.innerHeight - r.bottom),
+        width: r.width,
+        height: r.height,
+        devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
+        active,
+      },
+      shellOnTop,
+    };
+  }
+
   function sendLayout(next: {
     x: number;
     y: number;
@@ -101,6 +124,7 @@
       slotRegistry.update(paneId, {
         slot: {
           tabId: effectiveTabId,
+          ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
           x: next.x,
           y: next.y,
           rightInset: next.rightInset,
@@ -121,6 +145,10 @@
   }
 
   function syncBounds(): void {
+    if (slotRegistry && paneId) {
+      slotRegistry.update(paneId, measureSlotEntry());
+      return;
+    }
     if (!paneVisible || !viewportEl) {
       sendLayout(HIDDEN_LAYOUT);
       return;
@@ -165,7 +193,7 @@
   }
 
   const layoutKey = $derived(
-    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabId ?? ""}`,
+    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabId ?? ""}:${effectiveTab?.uid ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
@@ -190,6 +218,14 @@
     return () => cancelAnimationFrame(raf);
   });
 
+  // invariant-ignore: no-unreasoned-effect -- binds this paneId to the central slot registry and unregisters the exact registered paneId on change/unmount
+  $effect(() => {
+    const registry = slotRegistry;
+    const currentPaneId = paneId;
+    if (!registry || !currentPaneId) return;
+    return registry.register(currentPaneId, measureSlotEntry);
+  });
+
   // invariant-ignore: no-unreasoned-effect -- tracks viewport resize geometry to keep BaseWindow child WebContentsView aligned
   $effect(() => {
     const el = viewportEl;
@@ -199,13 +235,16 @@
     return () => {
       stopResize();
       window.removeEventListener("resize", syncBounds);
-      sendLayout(HIDDEN_LAYOUT);
+      if (!slotRegistry) sendLayout(HIDDEN_LAYOUT);
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input whenever the find bar opens
+  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input only when explicitly opened or re-triggered via Cmd+F
   $effect(() => {
-    if (!active || !store.findOpen) return;
+    const seq = store.focusFindSeq;
+    if (seq === lastFocusFindSeq) return;
+    lastFocusFindSeq = seq;
+    if (!active) return;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
       findInputEl?.select();

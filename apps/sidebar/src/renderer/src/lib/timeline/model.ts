@@ -1,3 +1,4 @@
+import { singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
 import { bumpKey } from "./workspace";
 import {
@@ -88,6 +89,7 @@ export function createTask(
     outlinerThreads: [],
     agentThreads: [],
     canvasBoards: [],
+    layout: singlePaneLayout({ kind: "picker" }),
   };
   const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
   return { state: switchTask(withTask, task.id, now), task };
@@ -312,6 +314,7 @@ export function promoteOutlinerToTask(
     agentThreads: [],
     canvasBoards: [],
     lastOutlinerThreadId: link.threadId,
+    layout: singlePaneLayout({ kind: "outliner", threadId: link.threadId }),
   };
   const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
   return { state: activate ? switchTask(withTask, task.id, now) : withTask, task };

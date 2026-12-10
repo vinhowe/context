@@ -52,7 +52,7 @@ export function findPaneById(node: PaneNode, paneId: string): LeafPaneNode | nul
   return findPaneById(node.first, paneId) ?? findPaneById(node.second, paneId);
 }
 
-export function findPaneBySurfaceKey(node: PaneNode, key: string): LeafPaneNode | null {
+function findPaneBySurfaceKey(node: PaneNode, key: string): LeafPaneNode | null {
   if (node.kind === "leaf") return paneSurfaceKey(node.surface) === key ? node : null;
   return findPaneBySurfaceKey(node.first, key) ?? findPaneBySurfaceKey(node.second, key);
 }
@@ -128,7 +128,22 @@ export function setPaneSurface(layout: WorkspaceLayout, paneId: string, surface:
   return { ...layout, root, focusedPaneId: paneId };
 }
 
-/** Open `surface` in the layout: focus existing pane if already visible, else load into focused pane. */
+function replacementTargetPaneId(layout: WorkspaceLayout, kind: PaneSurface["kind"]): string {
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused && focused.surface.kind !== "picker" && focused.surface.kind !== kind) {
+    const sameKind = findPaneByKind(layout.root, kind);
+    if (sameKind) return sameKind.id;
+  }
+  return layout.focusedPaneId;
+}
+
+/**
+ * Open `surface` in the layout:
+ * - If already visible in a pane, focus that pane.
+ * - For explicit splits, split the focused pane.
+ * - Otherwise prefer filling a focused picker, else replacing a pane of the same kind
+ *   (so clicking a browser tab doesn't clobber a focused Agent pane), else the focused pane.
+ */
 export function openSurfaceInLayout(
   layout: WorkspaceLayout | undefined,
   surface: PaneSurface,
@@ -136,19 +151,28 @@ export function openSurfaceInLayout(
 ): WorkspaceLayout {
   if (!layout) return singlePaneLayout(surface);
   const key = paneSurfaceKey(surface);
-  if (key) {
-    const existing = findPaneBySurfaceKey(layout.root, key);
-    if (existing) {
-      return {
-        ...layout,
-        focusedPaneId: existing.id,
-        zoomedPaneId: layout.zoomedPaneId && layout.zoomedPaneId !== existing.id ? null : layout.zoomedPaneId,
-      };
-    }
-  }
+  const existing = key ? findPaneBySurfaceKey(layout.root, key) : null;
+  if (existing) return focusPane(layout, existing.id);
   if (mode === "split-right") return splitPane(layout, layout.focusedPaneId, "row", surface);
   if (mode === "split-down") return splitPane(layout, layout.focusedPaneId, "col", surface);
-  return setPaneSurface(layout, layout.focusedPaneId, surface);
+  return setPaneSurface(layout, replacementTargetPaneId(layout, surface.kind), surface);
+}
+
+/**
+ * Reflect a browser-initiated active tab change (Cmd+Opt+Arrows, Cmd+1..9, Cmd+Click new tab,
+ * or close-tab fallback) into the layout without clobbering non-browser workspaces.
+ */
+export function syncBrowserTabInLayout(layout: WorkspaceLayout, tabUid: string): WorkspaceLayout {
+  const surface: PaneSurface = { kind: "browser", tabUid };
+  const existing = findPaneBySurfaceKey(layout.root, `tab:${tabUid}`);
+  if (existing) return focusPane(layout, existing.id);
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused && (focused.surface.kind === "browser" || focused.surface.kind === "picker")) {
+    return setPaneSurface(layout, focused.id, surface);
+  }
+  const browserPane = findPaneByKind(layout.root, "browser");
+  if (browserPane) return setPaneSurface(layout, browserPane.id, surface);
+  return layout;
 }
 
 export function setSplitRatio(layout: WorkspaceLayout, splitId: string, ratio: number): WorkspaceLayout {

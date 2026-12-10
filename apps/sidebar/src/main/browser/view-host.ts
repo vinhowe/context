@@ -9,6 +9,8 @@ interface SlotRectInput {
   readonly y: number;
   readonly rightInset: number;
   readonly bottomInset: number;
+  readonly width: number;
+  readonly height: number;
   readonly devtoolsWidth?: number;
 }
 
@@ -16,11 +18,24 @@ function computeTabBounds(
   slot: SlotRectInput,
   hostBounds: { readonly width: number; readonly height: number },
   htmlFullscreen: boolean,
+  explicitSize: boolean,
 ): Rectangle {
   if (htmlFullscreen) return { x: 0, y: 0, width: hostBounds.width, height: hostBounds.height };
+  const x = Math.max(0, Math.round(slot.x));
+  const y = Math.max(0, Math.round(slot.y));
+  const availW = Math.max(0, hostBounds.width - x);
+  const availH = Math.max(0, hostBounds.height - y);
+  if (explicitSize) {
+    return {
+      x,
+      y,
+      width: Math.max(0, Math.min(Math.round(slot.width), availW)),
+      height: Math.max(0, Math.min(Math.round(slot.height), availH)),
+    };
+  }
   return {
-    x: Math.round(slot.x),
-    y: Math.round(slot.y),
+    x,
+    y,
     width: Math.max(0, Math.round(hostBounds.width - slot.x - slot.rightInset)),
     height: Math.max(0, Math.round(hostBounds.height - slot.y - slot.bottomInset)),
   };
@@ -44,6 +59,7 @@ export interface MountableTabViews {
 }
 
 export interface TabViewRecord {
+  readonly uid?: string;
   readonly view: WebContentsView | null;
   readonly wc: { isDestroyed(): boolean } | null;
   readonly devtoolsView?: WebContentsView | null;
@@ -58,6 +74,38 @@ function isLiveTab(tab: TabViewRecord | undefined): tab is TabViewRecord & { rea
   return Boolean(tab?.view && tab.wc && !tab.wc.isDestroyed());
 }
 
+function findTabForSlot(
+  tabs: ReadonlyMap<number, TabViewRecord>,
+  byUid: ReadonlyMap<string, TabViewRecord>,
+  slot: BrowserPaneSlot,
+): TabViewRecord | undefined {
+  if (slot.tabUid) {
+    const byStable = byUid.get(slot.tabUid);
+    if (byStable) return byStable;
+  }
+  return tabs.get(slot.tabId);
+}
+
+function resolveSlotTargets(
+  tabs: ReadonlyMap<number, TabViewRecord>,
+  slots: readonly BrowserPaneSlot[],
+  htmlFullscreen: boolean,
+): MountableTabViews[] {
+  const byUid = new Map<string, TabViewRecord>();
+  for (const tab of tabs.values()) {
+    if (tab.uid) byUid.set(tab.uid, tab);
+  }
+  const out: MountableTabViews[] = [];
+  const seen = new Set<WebContentsView>();
+  for (const slot of slots) {
+    const tab = findTabForSlot(tabs, byUid, slot);
+    if (!isLiveTab(tab) || seen.has(tab.view)) continue;
+    seen.add(tab.view);
+    out.push({ view: tab.view, devtoolsView: liveDevTools(tab, slot.active && !htmlFullscreen), slot });
+  }
+  return out;
+}
+
 /** Resolve all visible `MountableTabViews` for either multi-pane slots or a single active tab. */
 export function resolveMountableTargets(
   tabs: ReadonlyMap<number, TabViewRecord>,
@@ -67,13 +115,7 @@ export function resolveMountableTargets(
 ): MountableTabViews[] {
   if (!layout.visible) return [];
   if (layout.slots && layout.slots.length > 0) {
-    const out: MountableTabViews[] = [];
-    for (const slot of layout.slots) {
-      const tab = tabs.get(slot.tabId);
-      if (!isLiveTab(tab)) continue;
-      out.push({ view: tab.view, devtoolsView: liveDevTools(tab, slot.active && !htmlFullscreen), slot });
-    }
-    return out;
+    return resolveSlotTargets(tabs, layout.slots, htmlFullscreen);
   }
   const active = activeId !== null ? tabs.get(activeId) : undefined;
   return isLiveTab(active) ? [{ view: active.view, devtoolsView: liveDevTools(active, !htmlFullscreen) }] : [];
@@ -183,7 +225,7 @@ export class BrowserViewHost {
     let dtBounds: Rectangle | null = null;
     for (const target of targets) {
       const slot = target.slot ?? layout;
-      const full = computeTabBounds(slot, hostBounds, htmlFullscreen);
+      const full = computeTabBounds(slot, hostBounds, htmlFullscreen, target.slot !== undefined);
       const split = computeSplitBounds(full, target.devtoolsView !== null, slot.devtoolsWidth, htmlFullscreen);
       if (this.mountOrResizePage(win, target.view, split.page)) changed = true;
       if (target.devtoolsView && split.devtools) {

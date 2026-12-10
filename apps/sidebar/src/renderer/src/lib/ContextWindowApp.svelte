@@ -33,7 +33,7 @@
   import { createSidebarReviewTransport } from "./review";
   import { store as outlinerStore } from "./store.svelte";
   import { createContextTimelineHost } from "./timeline/host.svelte";
-  import { findPaneById, findPaneBySurfaceKey, listLeaves, paneSurfaceKey } from "./timeline/layout";
+  import { findPaneById, listLeaves, paneSurfaceKey } from "./timeline/layout";
   import {
     applyContextOpenTarget,
     buildWorkspaceStageContext,
@@ -47,6 +47,7 @@
     httpBaseFromHub,
     isUtilityView,
     linkEntryToAgentThread,
+    reconcileHydratedBrowserTab,
     surfaceFromRoute,
     type NavTargetState,
     type RouteFallbackDeps,
@@ -57,7 +58,6 @@
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
   import TimelineOverlays from "./timeline/TimelineOverlays.svelte";
   import type { CanvasBoardOption, OutlinerThreadOption } from "./timeline/types";
-  import { tabWorkspaceKey } from "./timeline/workspace";
   import WorkspaceStage from "./timeline/WorkspaceStage.svelte";
   import { track } from "./track";
 
@@ -131,15 +131,20 @@
   });
 
   const focusedSurfaceKey = $derived(computeFocusedSurfaceKey(multiplexActive, activeLayout, routeFallback));
-  const hasVisibleBrowserPane = $derived(
-    multiplexActive &&
-      visibleLeaves.some((l) => {
-        const s = l.surface;
-        return s.kind === "browser" && browserStore.snapshot.tabs.some((t) => t.uid === s.tabUid);
-      }),
-  );
-  const browserHole = $derived(
-    hasVisibleBrowserPane || (!multiplexActive && browserRouteActive && browserStore.snapshot.activeTabId !== null),
+  const visibleBrowserPaneIds = $derived.by<ReadonlySet<string>>(() => {
+    const ids = new SvelteSet<string>();
+    if (!multiplexActive) return ids;
+    for (const leaf of visibleLeaves) {
+      const surface = leaf.surface;
+      if (surface.kind === "browser" && browserStore.snapshot.tabs.some((t) => t.uid === surface.tabUid)) {
+        ids.add(leaf.id);
+      }
+    }
+    return ids;
+  });
+  const browserHole = $derived(visibleBrowserPaneIds.size > 0);
+  const browserPaneFocused = $derived(
+    multiplexActive ? timeline.focusedPane?.surface.kind === "browser" : browserRouteActive,
   );
 
   function primaryPaneForKind(kind: "canvas" | "outliner"): string | null {
@@ -152,9 +157,13 @@
   const primaryCanvasPaneId = $derived(primaryPaneForKind("canvas"));
   const primaryOutlinerPaneId = $derived(primaryPaneForKind("outliner"));
 
-  // invariant-ignore: no-unreasoned-effect -- punches transparent BaseWindow hole and suppresses browser slots on utility views
+  // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views, prunes stale browser slots, and syncs BaseWindow hole
   $effect(() => {
+    if (!isUtilityView(agentsRoute.current.view) && !timeline.activeLayout) {
+      timeline.ensureActiveLayout(fallbackSurface(routeFallback));
+    }
     slotRegistry.setSuppressed(!multiplexActive);
+    slotRegistry.pruneToPanes(visibleBrowserPaneIds);
     if (browserHole) document.documentElement.dataset.browserHole = "true";
     else delete document.documentElement.dataset.browserHole;
     return () => delete document.documentElement.dataset.browserHole;
@@ -163,16 +172,21 @@
   // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store
   $effect(() => timeline.syncLiveTabs(browserStore.snapshot.tabs));
 
+  let hydratedActiveTab = false;
   let lastSeenActiveTabId: number | null = null;
-  // invariant-ignore: no-unreasoned-effect -- syncs workspace pane focus when clicking directly into a secondary Chrome WebContentsView
+  // invariant-ignore: no-unreasoned-effect -- reflects browser-initiated tab switches (Cmd+Opt+Arrows, Cmd+1..9, new/closed tab, direct WebContentsView focus) into the active browser pane
   $effect(() => {
     const id = browserStore.snapshot.activeTabId;
     if (id === lastSeenActiveTabId) return;
     lastSeenActiveTabId = id;
-    if (!multiplexActive || !activeLayout || id === null) return;
-    const tab = browserStore.snapshot.tabs.find((t) => t.id === id);
-    const pane = tab ? findPaneBySurfaceKey(activeLayout.root, tabWorkspaceKey(tab.uid)) : null;
-    if (pane && pane.id !== activeLayout.focusedPaneId) timeline.focusPaneById(pane.id);
+    const tab = id !== null ? browserStore.snapshot.tabs.find((t) => t.id === id) : undefined;
+    if (!tab) return;
+    if (!hydratedActiveTab) {
+      hydratedActiveTab = true;
+      reconcileHydratedBrowserTab(timeline, browserStore, tab);
+      return;
+    }
+    if (multiplexActive) timeline.syncBrowserActiveTab(tab.uid);
   });
 
   let lastExternalRouteKey = "";
@@ -187,13 +201,15 @@
     if (surface) timeline.openSurface(surface);
   });
 
+  const ensureStage = (): void => {
+    if (isUtilityView(agentsRoute.current.view)) agentsRoute.openBrowser();
+  };
+
   const ws = createWorkspaceSurfaceActions({
     timeline,
     browserStore,
     canvasPalette,
-    ensureStage: () => {
-      if (isUtilityView(agentsRoute.current.view)) agentsRoute.openBrowser();
-    },
+    ensureStage,
     openBrowserRoute: () => agentsRoute.openBrowser(),
     getFallbackSurface: () => fallbackSurface(routeFallback),
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
@@ -211,6 +227,7 @@
     openOutlinerThread: ws.openOutlinerThread,
     openCanvasBoard: ws.openCanvasBoard,
     createCanvasBoard: (title) => canvasBoardsStore.createBoard(title),
+    ensureStage,
     syncBrowserTabForSurface: ws.syncBrowserTabForSurface,
   });
 
@@ -320,8 +337,11 @@
     });
     window.sidebar.onContextNavigate(handleContextNavigate);
     window.sidebar.contextReady();
+    const onWindowResize = () => slotRegistry.remeasureAll();
+    window.addEventListener("resize", onWindowResize);
     window.addEventListener("keydown", handleWindowKeydown, true);
     return () => {
+      window.removeEventListener("resize", onWindowResize);
       window.removeEventListener("keydown", handleWindowKeydown, true);
       slotRegistry.clear();
       stopTimelineClock();
@@ -376,7 +396,7 @@
       initialExtensions={navTargets.extensionsSeq}
       sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
       stageActive={multiplexActive}
-      stageTransparent={hasVisibleBrowserPane}
+      stageTransparent={browserHole}
       paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
       paletteDestination={timelineHost.palette.destinationHost}
       onMruStep={(delta) => timelineHost.stepWorkspace(delta, focusedSurfaceKey)}
@@ -390,7 +410,7 @@
         <TimelineNavControls
           {timeline}
           {browserStore}
-          browserActive={browserRouteActive}
+          browserActive={browserPaneFocused}
           extensionsActive={extensionsRouteActive}
           onSelectTab={(id: number) => ws.openBrowserTab(id)}
           onNewTab={() => ws.openNewBrowserTab()}
@@ -425,6 +445,8 @@
           store={browserStore}
           {active}
           overlayBlocking={overlayBlocking || timelineHost.overlayOpen}
+          paneId="__fallback_browser__"
+          {slotRegistry}
           onNewTab={() => ws.openNewBrowserTab()}
           onReopenTab={ws.reopenBrowserTab}
           onCloseActiveTab={() => {

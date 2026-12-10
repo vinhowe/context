@@ -129,6 +129,7 @@ export interface BrowserStateSnapshot {
 
 export interface BrowserPaneSlot {
   readonly tabId: number;
+  readonly tabUid?: string;
   readonly x: number;
   readonly y: number;
   readonly rightInset: number;

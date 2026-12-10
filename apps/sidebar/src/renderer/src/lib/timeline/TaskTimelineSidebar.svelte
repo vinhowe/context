@@ -112,8 +112,13 @@
   }
 
   function handleNewTabInTask(taskId: string): void {
-    if (timeline.state.activeTaskId !== taskId) onSwitchTask(taskId);
+    if (timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
     onNewTab();
+  }
+
+  function openItemInTask(taskId: string, split: boolean, open: () => void): void {
+    if (!split && timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+    open();
   }
 
   function handleRemoveTabFromTask(taskId: string, tab: BrowserTabSummary, shared: boolean): void {
@@ -203,18 +208,21 @@
         onToggleExpand={() => toggleSession(entry.session.id)}
         onResumeTask={() => onSwitchTask(entry.task.id)}
         onPauseTask={() => timeline.pauseTask()}
-        onSelectTab={(tab: BrowserTabSummary, split: boolean) => onSelectTab(tab.id, split)}
+        onSelectTab={(tab: BrowserTabSummary, split: boolean) =>
+          openItemInTask(entry.task.id, split, () => onSelectTab(tab.id, split))}
         onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>
           handleRemoveTabFromTask(entry.task.id, tab, shared)}
         onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
         onReopenSnapshot={(snap: TaskTabSnapshot) => handleReopenSnapshot(entry.task.id, snap)}
         onDismissSnapshot={(url: string) => timeline.removeClosedTab(entry.task.id, url)}
-        onOpenOutliner={(link: TaskOutlinerLink, split: boolean) => onOpenOutlinerThread(link.threadId, split)}
+        onOpenOutliner={(link: TaskOutlinerLink, split: boolean) =>
+          openItemInTask(entry.task.id, split, () => onOpenOutlinerThread(link.threadId, split))}
         onUnlinkOutliner={(link: TaskOutlinerLink) => timeline.toggleOutlinerThread(entry.task.id, link)}
         onOpenAgent={(link: TaskAgentLink, split: boolean) =>
-          onOpenAgentThread(link.environmentId, link.threadId, split)}
+          openItemInTask(entry.task.id, split, () => onOpenAgentThread(link.environmentId, link.threadId, split))}
         onUnlinkAgent={(link: TaskAgentLink) => timeline.toggleAgentThread(entry.task.id, link)}
-        onOpenCanvas={(link: TaskCanvasLink, split: boolean) => onOpenCanvasBoard(link.boardId, split)}
+        onOpenCanvas={(link: TaskCanvasLink, split: boolean) =>
+          openItemInTask(entry.task.id, split, () => onOpenCanvasBoard(link.boardId, split))}
         onUnlinkCanvas={(link: TaskCanvasLink) => timeline.toggleCanvasBoard(entry.task.id, link)}
         {onSplitSurface}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas") =>

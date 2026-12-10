@@ -44,6 +44,7 @@ export class BrowserStore {
   snapshot = $state<BrowserStateSnapshot>(EMPTY_SNAPSHOT);
   private findByTab = $state<Record<number, TabFindState>>({});
   focusAddressSeq = $state(0);
+  focusFindSeq = $state(0);
   urlCopied = $state(false);
   overlay = $state<BrowserOverlaySpec>({ kind: "none" });
   actionError = $state<string | null>(null);
@@ -172,6 +173,7 @@ export class BrowserStore {
       return;
     }
     this.patchActiveFind({ open: true });
+    this.focusFindSeq += 1;
   }
 
   runFind(text: string, forward = true, findNext = false): void {

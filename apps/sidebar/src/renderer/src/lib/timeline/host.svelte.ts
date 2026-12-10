@@ -32,6 +32,7 @@ export interface ContextTimelineHostDeps {
   readonly openOutlinerThread: (threadId: Id, split?: boolean) => void;
   readonly openCanvasBoard: (boardId: string, split?: boolean) => void;
   readonly createCanvasBoard: (title: string) => Promise<CanvasBoardOption | null>;
+  readonly ensureStage: () => void;
   readonly syncBrowserTabForSurface: (surface: PaneSurface) => void;
 }
 
@@ -77,6 +78,7 @@ function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem):
 
 function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): void {
   deps.timeline.switchTask(taskId);
+  deps.ensureStage();
   const task = deps.timeline.state.tasks.find((t) => t.id === taskId);
   if (!task) return;
   if (task.layout) {
@@ -86,6 +88,7 @@ function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): vo
   }
   const target = restoreTargetForTask(task, buildLookup(deps));
   if (target) applyWorkspaceItem(deps, target);
+  else deps.timeline.openSurface({ kind: "picker" });
 }
 
 function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThreadOption): void {

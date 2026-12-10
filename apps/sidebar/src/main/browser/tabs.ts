@@ -251,10 +251,19 @@ export class BrowserTabPool {
     return this.tabs.size;
   }
 
-  private materializeTabIds(ids: readonly number[]): boolean {
+  private findTabByRef(ref: { readonly tabId: number; readonly tabUid?: string }): ManagedTab | undefined {
+    if (ref.tabUid) {
+      for (const tab of this.tabs.values()) {
+        if (tab.uid === ref.tabUid) return tab;
+      }
+    }
+    return this.tabs.get(ref.tabId);
+  }
+
+  private materializeTabs(refs: readonly { readonly tabId: number; readonly tabUid?: string }[]): boolean {
     let changed = false;
-    for (const id of ids) {
-      const tab = this.tabs.get(id);
+    for (const ref of refs) {
+      const tab = this.findTabByRef(ref);
       if (!tab || tab.wc) continue;
       const wasActive = this.activeId === tab.id;
       const nextTab = this.materializeIfNeeded(tab);
@@ -264,17 +273,20 @@ export class BrowserTabPool {
     return changed;
   }
 
-  private layoutTabIdsToMaterialize(next: BrowserViewportLayout, becameVisible: boolean): readonly number[] {
+  private layoutTabRefsToMaterialize(
+    next: BrowserViewportLayout,
+    becameVisible: boolean,
+  ): readonly { readonly tabId: number; readonly tabUid?: string }[] {
     if (!next.visible) return [];
-    if (next.slots && next.slots.length > 0) return next.slots.map((s) => s.tabId);
-    return becameVisible && this.activeId !== null ? [this.activeId] : [];
+    if (next.slots && next.slots.length > 0) return next.slots;
+    return becameVisible && this.activeId !== null ? [{ tabId: this.activeId }] : [];
   }
 
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
     const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
     this.layout = next;
-    if (this.materializeTabIds(this.layoutTabIdsToMaterialize(next, becameVisible))) {
+    if (this.materializeTabs(this.layoutTabRefsToMaterialize(next, becameVisible))) {
       this.deps.onTabsChanged();
     }
     this.syncMountedView();

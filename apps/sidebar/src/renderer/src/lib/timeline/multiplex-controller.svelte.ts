@@ -149,6 +149,22 @@ export function fallbackSurface(deps: RouteFallbackDeps): PaneSurface {
   );
 }
 
+export function reconcileHydratedBrowserTab(
+  timeline: TimelineStore,
+  browserStore: BrowserStore,
+  hydratedTab: BrowserTabSummary,
+): void {
+  const surface = timeline.focusedPane?.surface;
+  if (surface?.kind === "browser") {
+    const persisted = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
+    if (persisted && persisted.id !== hydratedTab.id) browserStore.selectTab(persisted.id);
+    return;
+  }
+  if (surface?.kind === "picker" && !timeline.state.activeTaskId) {
+    timeline.syncBrowserActiveTab(hydratedTab.uid);
+  }
+}
+
 export function computeFocusedSurfaceKey(
   multiplexActive: boolean,
   layout: WorkspaceLayout | undefined,

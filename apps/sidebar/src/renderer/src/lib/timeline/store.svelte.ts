@@ -15,6 +15,7 @@ import {
   setSplitRatio,
   singlePaneLayout,
   splitPane,
+  syncBrowserTabInLayout,
   toggleZoom,
 } from "./layout";
 import {
@@ -196,6 +197,20 @@ export class TimelineStore {
     if (key) {
       this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
     }
+  }
+
+  ensureActiveLayout(fallback: PaneSurface): void {
+    if (this.activeLayout) return;
+    this.commitActiveLayout(singlePaneLayout(fallback));
+  }
+
+  syncBrowserActiveTab(tabUid: string): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    const next = syncBrowserTabInLayout(current, tabUid);
+    if (next === current) return;
+    this.commitActiveLayout(next);
+    this.recordItemFocus(`tab:${tabUid}`);
   }
 
   splitFocused(axis: PaneAxis, surface: PaneSurface = { kind: "picker" }): void {

@@ -10,6 +10,7 @@ import {
   setSplitRatio,
   singlePaneLayout,
   splitPane,
+  syncBrowserTabInLayout,
   toggleZoom,
 } from "./layout";
 
@@ -74,5 +75,27 @@ describe("workspace multiplexer layout tree", () => {
 
     const parsed = parseWorkspaceLayout(JSON.parse(JSON.stringify(pruned)));
     expect(parsed).toEqual(pruned);
+  });
+
+  it("replaces an existing same-kind pane instead of clobbering a focused sibling of another kind", () => {
+    const base = singlePaneLayout({ kind: "browser", tabUid: "tab-1" }, "p-browser");
+    const split = splitPane(base, "p-browser", "row", { kind: "agent", environmentId: "local", threadId: "t1" });
+    const agentPaneId = listLeaves(split.root)[1]!.id;
+    expect(split.focusedPaneId).toBe(agentPaneId);
+
+    // Opening another browser tab while Agent is focused swaps the Browser pane and keeps Agent intact.
+    const swapped = openSurfaceInLayout(split, { kind: "browser", tabUid: "tab-2" }, "focus-or-replace");
+    const leaves = listLeaves(swapped.root);
+    expect(leaves.map((l) => l.surface)).toEqual([
+      { kind: "browser", tabUid: "tab-2" },
+      { kind: "agent", environmentId: "local", threadId: "t1" },
+    ]);
+    expect(swapped.focusedPaneId).toBe("p-browser");
+
+    // Keyboard tab cycling (syncBrowserTabInLayout) updates the browser pane without clobbering Agent-only layouts.
+    const cycled = syncBrowserTabInLayout(swapped, "tab-3");
+    expect(listLeaves(cycled.root)[0]?.surface).toEqual({ kind: "browser", tabUid: "tab-3" });
+    const agentOnly = singlePaneLayout({ kind: "agent", environmentId: "local", threadId: "t1" }, "p-agent");
+    expect(syncBrowserTabInLayout(agentOnly, "tab-3")).toBe(agentOnly);
   });
 });

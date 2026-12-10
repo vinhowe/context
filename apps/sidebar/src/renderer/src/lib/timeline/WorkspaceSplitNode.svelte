@@ -48,10 +48,19 @@
     dragging = false;
     ctx.onSplitDraggingChange(false);
   }
+
+  // invariant-ignore: no-unreasoned-effect -- guarantees split-drag z-order override never leaks if the split unmounts mid-drag
+  $effect(() => {
+    return () => {
+      if (dragging) ctx.onSplitDraggingChange(false);
+    };
+  });
 </script>
 
 {#if node.kind === "leaf"}
-  <WorkspacePane pane={node} focused={node.id === focusedPaneId} zoomed={false} {paneCount} {overlayBlocking} {ctx} />
+  {#key node.id}
+    <WorkspacePane pane={node} focused={node.id === focusedPaneId} zoomed={false} {paneCount} {overlayBlocking} {ctx} />
+  {/key}
 {:else}
   {@const isRow = node.axis === "row"}
   <div
@@ -76,6 +85,7 @@
       onpointermove={moveDrag}
       onpointerup={endDrag}
       onpointercancel={endDrag}
+      onlostpointercapture={endDrag}
     ></div>
     <div class="flex min-h-0 min-w-0" style={`flex: ${1 - node.ratio} 1 0%;`}>
       <WorkspaceSplitNode node={node.second} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
