@@ -51,6 +51,7 @@
   let draggingDivider = $state(false);
   let domOverlayOpen = $state(false);
   let lastSentLayoutKey = "";
+  let lastFocusFindSeq = 0;
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -170,9 +171,11 @@
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input whenever the find bar opens
+  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input only when explicitly opened or re-triggered via Cmd+F
   $effect(() => {
-    if (!store.findOpen) return;
+    const seq = store.focusFindSeq;
+    if (seq === lastFocusFindSeq) return;
+    lastFocusFindSeq = seq;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
       findInputEl?.select();
