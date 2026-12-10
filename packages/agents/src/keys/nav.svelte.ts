@@ -354,7 +354,6 @@ const REGISTERED = [
   "threadPrevious",
   "newThread",
   "goIssues",
-  "goProviders",
   "goOutliner",
   "goCanvas",
   "goVerify",

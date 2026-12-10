@@ -20,7 +20,6 @@ export type GlobalAction =
   | "regionPrevious"
   | "goRequests"
   | "goIssues"
-  | "goProviders"
   | "goOutliner"
   | "goCanvas"
   | "goVerify"
@@ -127,7 +126,6 @@ export const BINDINGS: readonly Binding[] = [
   ...bind("gr", "goRequests", "global"),
   ...bind("gi", "goIssues", "global", SHELL),
   ...bind("gv", "goVerify", "global", SHELL),
-  ...bind("gp", "goProviders", "global", SHELL),
   ...bind("i", "insert", "global"),
   ...bind("gn", "newThread", "global", SHELL),
   ...bind("<C-c>", "stop", "global"),

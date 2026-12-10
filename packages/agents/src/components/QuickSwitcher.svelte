@@ -70,9 +70,9 @@
     makeAction("goVerify", "agents.switcher.action_verify", "gv", "verify review queue approve"),
     makeAction(
       "goProviders",
-      "agents.switcher.action_providers",
-      "gp",
-      "providers setup antigravity claude codex install auth login remote machine settings",
+      "agents.switcher.action_settings",
+      navigator.userAgent.includes("Mac") ? "⌘," : "Ctrl+,",
+      "settings machines providers setup ssh antigravity claude codex install auth login remote",
     ),
     ...(hasOutliner
       ? [

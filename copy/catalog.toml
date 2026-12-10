@@ -5562,11 +5562,31 @@ template = "Don't send"
 
 [entries."agents.region.providers"]
 status = "draft"
-template = "Providers"
+template = "Settings"
 
-[entries."agents.keys.goProviders"]
+[entries."agents.settings.title"]
 status = "draft"
-template = "Open providers"
+template = "Settings"
+
+[entries."agents.settings.subtitle"]
+status = "draft"
+template = "Machines and providers"
+
+[entries."agents.settings.machines"]
+status = "draft"
+template = "Machines"
+
+[entries."agents.settings.providers_on"]
+status = "draft"
+template = "Providers on {machine}"
+
+[entries."agents.settings.machine_configure"]
+status = "draft"
+template = "Configure {machine}"
+
+[entries."agents.switcher.action_settings"]
+status = "draft"
+template = "Settings"
 
 [entries."agents.keys.setupProviders"]
 status = "draft"
@@ -5583,10 +5603,6 @@ template = "Enable or disable provider"
 [entries."agents.keys.toggleConfig"]
 status = "draft"
 template = "Toggle provider settings"
-
-[entries."agents.switcher.action_providers"]
-status = "draft"
-template = "Providers"
 
 [entries."agents.form.setup_providers"]
 status = "draft"

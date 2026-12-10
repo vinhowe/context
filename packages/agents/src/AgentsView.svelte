@@ -188,7 +188,8 @@
   });
 
   function handleQuickAction(action: QuickActionId): void {
-    nav.run(action, 1);
+    if (action === "goProviders") actions.goProviders();
+    else nav.run(action, 1);
   }
 
   let root: HTMLDivElement;
@@ -216,6 +217,7 @@
   $effect(() =>
     startLayoutKeys({
       onToggleSidebar: () => layout.toggleSidebar(),
+      onOpenSettings: () => actions.goProviders(),
       onEscapeDrawer: () => {
         if (!layout.sidebarOverlay || nav.picker || nav.help || nav.confirm || mruStore.mode !== "closed") {
           return false;
@@ -246,8 +248,6 @@
   $effect(() => nav.registerGlobal("newThread", () => actions.newThread()));
   $effect(() => nav.registerGlobal("goIssues", () => actions.goIssues()));
   $effect(() => nav.registerGlobal("goVerify", () => actions.goVerify()));
-  // invariant-ignore: no-unreasoned-effect -- registers goProviders global keyboard shortcut with nav store
-  $effect(() => nav.registerGlobal("goProviders", () => actions.goProviders()));
   $effect(() => (outliner ? nav.registerGlobal("goOutliner", () => actions.goOutliner()) : undefined));
   $effect(() => (canvas ? nav.registerGlobal("goCanvas", () => actions.goCanvas()) : undefined));
   $effect(() => (onExit ? nav.registerGlobal("exit", () => onExit()) : undefined));
@@ -267,7 +267,14 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar localId={id} {hasOutliner} {hasCanvas} navExtra={sidebarNavExtra} {onExit} />
+  <Sidebar
+    localId={id}
+    {hasOutliner}
+    {hasCanvas}
+    navExtra={sidebarNavExtra}
+    onOpenSettings={actions.goProviders}
+    {onExit}
+  />
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     <AgentsMain
       {id}

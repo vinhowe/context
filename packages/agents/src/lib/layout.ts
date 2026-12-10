@@ -48,6 +48,13 @@ export function isSidebarToggleShortcut(event: SidebarKeyInput): boolean {
   return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
 }
 
+/** Matches Cmd+, (macOS) or Ctrl+, (Linux/Windows) to open Settings (Machines & providers). */
+export function isSettingsShortcut(event: SidebarKeyInput): boolean {
+  if (event.isComposing || event.altKey || event.shiftKey) return false;
+  if (event.key !== ",") return false;
+  return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
+}
+
 /** Matches a plain unmodified Escape keypress. */
 export function isPlainEscape(event: SidebarKeyInput): boolean {
   return (

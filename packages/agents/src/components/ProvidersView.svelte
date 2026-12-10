@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon, Kbd } from "@context/ui";
+  import { Button, Icon, Kbd, cn } from "@context/ui";
   import type { EnvironmentId } from "@t3tools/contracts";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -25,7 +25,7 @@
   } = $props();
 
   const allMachines = $derived(machines());
-  let pickedMachineId = $state<EnvironmentId | null>(null);
+  let pickedMachineId = $derived<EnvironmentId | null>(initialEnvironmentId);
   let refreshing = $state(false);
   const expandedConfig = new SvelteSet<string>();
   let listEl: HTMLDivElement | undefined = $state();
@@ -41,6 +41,7 @@
   const providers = $derived(orderSetupProviders(allProviders(environmentId)));
   const cursor = $derived(nav.cursor("providers"));
   const active = $derived(nav.isActive("providers"));
+  const canConnectSsh = $derived(desktopBridge !== undefined);
 
   const ssh = new SshConnect((id) => selectMachine(id as EnvironmentId));
 
@@ -49,9 +50,12 @@
     route.openProviders(id);
   }
 
+  function connectSsh(): void {
+    ssh.open(() => allMachines);
+  }
+
   function pickMachine(): void {
-    const canConnect = desktopBridge !== undefined;
-    if (!canConnect && allMachines.length <= 1) {
+    if (!canConnectSsh && allMachines.length <= 1) {
       nav.message = copy("agents.providers.single_machine");
       return;
     }
@@ -63,12 +67,12 @@
           const detail = machineNote(machine);
           return { value: machine.id, label: machine.label, ...(detail ? { detail } : {}) };
         }),
-        ...(canConnect
+        ...(canConnectSsh
           ? [{ value: CONNECT, label: copy("agents.form.connect_ssh"), detail: copy("agents.form.ssh_config") }]
           : []),
       ],
       onPick: (value) => {
-        if (value === CONNECT) ssh.open(() => allMachines);
+        if (value === CONNECT) connectSsh();
         else selectMachine(value as EnvironmentId);
       },
     });
@@ -123,61 +127,105 @@
 
 <MainTopbar class="justify-between gap-2.5">
   <div class="flex min-w-0 items-center gap-2">
-    <h1 class="truncate text-xs font-semibold"><Text text={copy("agents.region.providers")} /></h1>
-    <span class="rounded-sm bg-muted px-1.5 py-0.5 text-3xs text-muted-foreground">{machineLabel}</span>
-    {#if currentMachine && machineNote(currentMachine)}
-      <span class="hidden truncate font-mono text-3xs text-muted-foreground sm:inline">
-        {machineNote(currentMachine)}
-      </span>
-    {/if}
+    <h1 class="truncate text-xs font-semibold"><Text text={copy("agents.settings.title")} /></h1>
+    <span class="text-3xs text-muted-foreground"><Text text={copy("agents.settings.subtitle")} /></span>
   </div>
-  <div class="flex items-center gap-1.5">
-    {#if desktopBridge !== undefined || allMachines.length > 1}
-      <Button size="sm" variant="outline" tabindex={-1} onclick={pickMachine}>
-        <Icon name="monitor" class="size-3.5" />
-        <span>{ssh.connecting ? plain(copy("agents.form.connecting", { host: ssh.connecting })) : machineLabel}</span>
-        <Kbd>e</Kbd>
-      </Button>
-    {/if}
-    <Button size="sm" variant="ghost" tabindex={-1} disabled={refreshing} onclick={() => void refresh()}>
-      <Icon name="refresh" class={refreshing ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"} />
-      <Text text={copy("agents.providers.refresh")} />
-      <Kbd>r</Kbd>
-    </Button>
-  </div>
+  <Button size="sm" variant="ghost" tabindex={-1} disabled={refreshing} onclick={() => void refresh()}>
+    <Icon name="refresh" class={refreshing ? "size-3.5 animate-spin motion-reduce:animate-none" : "size-3.5"} />
+    <Text text={copy("agents.providers.refresh")} />
+    <Kbd>r</Kbd>
+  </Button>
 </MainTopbar>
 
 <div
   bind:this={listEl}
   class="flex min-h-0 flex-1 flex-col overflow-y-auto"
   role="region"
-  aria-label={plain(copy("agents.region.providers"))}
+  aria-label={plain(copy("agents.settings.title"))}
   data-active={active || undefined}
   onpointerdown={() => nav.focus("providers")}
 >
-  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
-    {#if phase !== "connected" && providers.length === 0}
-      <p class="text-xs text-muted-foreground">
-        <Text text={copy("agents.providers.machine_connecting", { machine: machineLabel, phase })} />
-      </p>
-    {:else if providers.length === 0}
-      <p class="text-xs text-muted-foreground">
-        <Text text={copy("agents.providers.empty")} />
-      </p>
-    {:else}
-      {#each providers as provider (provider.instanceId)}
-        <ProviderSetupCard
-          {environmentId}
-          environmentLabel={machineLabel}
-          {provider}
-          cursor={provider.instanceId === cursor}
-          {active}
-          configOpen={expandedConfig.has(provider.instanceId)}
-          onFocus={() => nav.point("providers", provider.instanceId)}
-          onToggleConfig={() => toggleConfig(provider.instanceId)}
-        />
-      {/each}
-    {/if}
+  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5">
+    <section class="flex flex-col gap-2" aria-label={plain(copy("agents.settings.machines"))}>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+          <Text text={copy("agents.settings.machines")} />
+        </span>
+        <span class="flex items-center gap-1 text-3xs text-muted-foreground">
+          <Kbd>e</Kbd>
+          <Text text={copy("agents.providers.hint_machine")} />
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        {#each allMachines as machine (machine.id)}
+          {@const selected = machine.id === environmentId}
+          {@const note = machineNote(machine)}
+          {@const machinePhase = connectionPhase(machine.id)}
+          <Button
+            size="sm"
+            variant={selected ? "secondary" : "outline"}
+            tabindex={-1}
+            aria-pressed={selected}
+            class={cn("h-auto gap-1.5 py-1", selected && "border-foreground/35")}
+            onclick={() => selectMachine(machine.id)}
+          >
+            <span
+              class={cn(
+                "size-1.5 shrink-0 rounded-full",
+                machinePhase === "connected" ? "bg-success" : "animate-pulse bg-warning motion-reduce:animate-none",
+              )}
+            ></span>
+            <span>{machine.label}</span>
+            {#if note}
+              <span class="font-mono text-3xs text-muted-foreground">{note}</span>
+            {/if}
+          </Button>
+        {/each}
+        {#if canConnectSsh}
+          <Button size="sm" variant="ghost" tabindex={-1} class="text-muted-foreground" onclick={connectSsh}>
+            <Icon name="plus" class="size-3.5" />
+            <span>
+              {#if ssh.connecting}
+                <Text text={copy("agents.form.connecting", { host: ssh.connecting })} />
+              {:else}
+                <Text text={copy("agents.form.connect_ssh")} />
+              {/if}
+            </span>
+          </Button>
+        {/if}
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-2.5" aria-label={plain(copy("agents.region.providers"))}>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+          <Text text={copy("agents.settings.providers_on", { machine: machineLabel })} />
+        </span>
+      </div>
+
+      {#if phase !== "connected" && providers.length === 0}
+        <p class="text-xs text-muted-foreground">
+          <Text text={copy("agents.providers.machine_connecting", { machine: machineLabel, phase })} />
+        </p>
+      {:else if providers.length === 0}
+        <p class="text-xs text-muted-foreground">
+          <Text text={copy("agents.providers.empty")} />
+        </p>
+      {:else}
+        {#each providers as provider (provider.instanceId)}
+          <ProviderSetupCard
+            {environmentId}
+            environmentLabel={machineLabel}
+            {provider}
+            cursor={provider.instanceId === cursor}
+            {active}
+            configOpen={expandedConfig.has(provider.instanceId)}
+            onFocus={() => nav.point("providers", provider.instanceId)}
+            onToggleConfig={() => toggleConfig(provider.instanceId)}
+          />
+        {/each}
+      {/if}
+    </section>
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-2xs text-muted-foreground">
       <span class="flex items-center gap-1"><Kbd>e</Kbd><Text text={copy("agents.providers.hint_machine")} /></span>
