@@ -3,6 +3,7 @@ import type { BrowserCommands, BrowserRequests } from "../../shared/browser-ipc.
 import { applyNavAction, savePageWithDialog, savePdfToDownloads } from "./actions.js";
 import { setAsDefaultWebBrowser } from "./default-browser.js";
 import type { BrowserManager } from "./manager.js";
+import { fetchSearchSuggestions } from "./search-suggest.js";
 
 type BrowserHandler<K extends keyof BrowserRequests> = (
   ...args: BrowserRequests[K]["args"]
@@ -44,6 +45,13 @@ type PageChannel =
   | "browser:ext-clear-logs"
   | "browser:set-default-browser"
   | "browser:history-search"
+  | "browser:history-list"
+  | "browser:history-delete"
+  | "browser:history-clear"
+  | "browser:open-history"
+  | "browser:open-nav-offset"
+  | "browser:view-source"
+  | "browser:suggest"
   | "browser:chrome-profiles"
   | "browser:open-chrome-import";
 
@@ -110,7 +118,18 @@ function buildPageHandlers(b: BrowserManager): { [K in PageChannel]: BrowserHand
     "browser:overlay-action": (action) => b.overlays.handleAction(action),
     "browser:ext-clear-logs": (id) => b.extensions.clearLogs(id),
     "browser:set-default-browser": () => setAsDefaultWebBrowser(),
-    "browser:history-search": (query, limit) => (typeof query === "string" ? b.searchHistory(query, limit) : []),
+    "browser:history-search": (query, limit) => (typeof query === "string" ? b.history.search(query, limit) : []),
+    "browser:history-list": (query, limit) => b.history.list(typeof query === "string" ? query : "", limit),
+    "browser:history-delete": (url) => {
+      if (typeof url === "string") b.history.deleteEntry(url);
+    },
+    "browser:history-clear": (sinceMs) => {
+      if (typeof sinceMs === "number") b.history.clearSince(sinceMs);
+    },
+    "browser:open-history": () => b.openHistory(),
+    "browser:open-nav-offset": (offset) => b.openNavOffset(offset),
+    "browser:view-source": () => b.viewSource(),
+    "browser:suggest": (query) => (typeof query === "string" ? fetchSearchSuggestions(query) : []),
     "browser:chrome-profiles": () => b.listChromeProfiles(),
     "browser:open-chrome-import": () => b.openChromeImport(),
   };
@@ -148,6 +167,6 @@ export function registerBrowserIpc(browser: BrowserManager): void {
   }
   ipcMain.on("browser:layout", (_e, layout: BrowserCommands["browser:layout"][0]) => {
     browser.ensureHost();
-    browser.pool.setLayout(layout);
+    browser.setLayout(layout);
   });
 }

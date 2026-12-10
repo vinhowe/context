@@ -149,7 +149,9 @@
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
-    if ((!active || overlayBlocking) && store.overlay.kind !== "chrome-import") store.closeOverlay();
+    if ((!active || overlayBlocking) && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
+      store.closeOverlay();
+    }
     syncBounds();
     const raf = requestAnimationFrame(syncBounds);
     return () => cancelAnimationFrame(raf);

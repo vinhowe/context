@@ -16,11 +16,13 @@ import {
   disposeDevToolsView,
   exportTabsSession,
   loadUrlWithAuthUa,
+  restoreLazyTabs,
   summarizeTab,
   wireTabWebContents,
   type ManagedTab,
 } from "./tabs-events.js";
 import { BrowserViewHost, EMPTY_VIEWPORT_LAYOUT, type MountableTabViews } from "./view-host.js";
+import type { BrowserZoomStore } from "./zoom-store.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
@@ -36,6 +38,8 @@ export interface TabPoolDeps {
   readonly onPrintPage: () => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
+  readonly onTargetUrl?: (url: string) => void;
+  readonly zoom?: BrowserZoomStore;
 }
 
 export class BrowserTabPool {
@@ -86,22 +90,7 @@ export class BrowserTabPool {
 
   restoreLazy(saved: SavedBrowserSession): void {
     if (this.tabs.size > 0 || saved.tabs.length === 0) return;
-    let chosenId: number | null = null;
-    for (let i = 0; i < saved.tabs.length; i++) {
-      const rec = saved.tabs[i];
-      if (!rec) continue;
-      const id = --this.virtualSeq;
-      this.tabs.set(id, {
-        id,
-        view: null,
-        wc: null,
-        url: rec.url,
-        title: rec.title,
-        favicon: rec.favicon,
-        ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
-      });
-      if (i === saved.activeIndex) chosenId = id;
-    }
+    const chosenId = restoreLazyTabs(this.tabs, saved, () => --this.virtualSeq);
     this.reorderPinnedFirst();
     this.activeId = chosenId ?? [...this.tabs.keys()][0] ?? null;
     this.deps.onTabsChanged();
@@ -130,6 +119,7 @@ export class BrowserTabPool {
     if (!tab) return;
     const materialized = this.materializeIfNeeded(tab);
     this.activeId = materialized.id;
+    this.deps.onTargetUrl?.("");
     if (materialized.wc && !materialized.wc.isDestroyed()) {
       this.deps.getExtensions()?.selectTab(materialized.wc);
     }
@@ -279,7 +269,10 @@ export class BrowserTabPool {
   setZoom(delta: "in" | "out" | "reset"): void {
     const wc = this.activeWebContents();
     if (!wc) return;
-    wc.setZoomFactor(nextZoom(wc.getZoomFactor(), delta));
+    const factor = nextZoom(wc.getZoomFactor(), delta);
+    wc.setZoomFactor(factor);
+    const host = this.deps.zoom?.setForUrl(wc.getURL(), factor);
+    if (host) this.deps.zoom?.syncHostTabs(this.tabs.values(), host, factor);
     this.deps.onTabsChanged();
   }
 
@@ -363,6 +356,12 @@ export class BrowserTabPool {
       onDevToolsClosed: (target) => this.closeTabDevTools(target),
       onInputAction: this.deps.onInputAction,
       onVisit: this.deps.onVisit,
+      onApplyZoom: (targetWc, url) => {
+        if (this.deps.zoom?.applyToWebContents(targetWc, url)) this.deps.onTabsChanged();
+      },
+      onTargetUrl: (target, url) => {
+        if (target.id === this.activeId) this.deps.onTargetUrl?.(url);
+      },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
         if (!closedWc.isDestroyed()) this.deps.getExtensions()?.removeTab(closedWc);

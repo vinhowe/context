@@ -13,6 +13,7 @@
   import OverlayChromeImport from "./OverlayChromeImport.svelte";
   import OverlayDisplayMedia from "./OverlayDisplayMedia.svelte";
   import OverlayDownloads from "./OverlayDownloads.svelte";
+  import OverlayHistory from "./OverlayHistory.svelte";
   import OverlayPermissionPrompt from "./OverlayPermissionPrompt.svelte";
   import OverlaySiteInfo from "./OverlaySiteInfo.svelte";
 
@@ -26,6 +27,7 @@
     "basic-auth": "w-full max-w-sm outline-none",
     "display-media": "flex max-h-full w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
     "chrome-import": "flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
+    history: "flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
     downloads: "fixed flex w-90 flex-col gap-2.5 outline-none",
     "site-info": "fixed flex w-80 flex-col gap-3 outline-none",
     permission: "fixed flex w-85 flex-col justify-between gap-3 outline-none",
@@ -44,6 +46,8 @@
         return copyPlain("browser.share.title");
       case "chrome-import":
         return copyPlain("browser.chrome_import.title");
+      case "history":
+        return copyPlain("browser.history.title");
       case "downloads":
         return copyPlain("browser.downloads.title");
       case "site-info":
@@ -110,6 +114,8 @@
         />
       {:else if spec.kind === "chrome-import"}
         <OverlayChromeImport {store} onClose={() => dispatch({ type: "dismiss" })} />
+      {:else if spec.kind === "history"}
+        <OverlayHistory {store} onClose={() => dispatch({ type: "dismiss" })} />
       {:else if spec.kind === "downloads"}
         <OverlayDownloads downloads={store.snapshot.downloads} onAction={dispatch} />
       {:else if spec.kind === "site-info"}

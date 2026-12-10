@@ -125,6 +125,34 @@ describe("matchBrowserInput", () => {
     expect(matchBrowserInput(key({ key: "-", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "out" });
     expect(matchBrowserInput(key({ key: "0", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "reset" });
     expect(matchBrowserInput(key({ key: "p", meta: true }), "darwin")).toEqual({ kind: "print" });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", meta: true }), "darwin")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "back",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowRight", meta: true }), "darwin")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "forward",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", alt: true }), "linux")).toEqual({
+      kind: "nav-if-not-editable",
+      action: "back",
+    });
+    expect(matchBrowserInput(key({ key: "ArrowLeft", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "step-tab",
+      delta: -1,
+    });
+    expect(matchBrowserInput(key({ key: "}", code: "BracketRight", meta: true, shift: true }), "darwin")).toEqual({
+      kind: "step-tab",
+      delta: 1,
+    });
+    expect(matchBrowserInput(key({ key: "y", meta: true }), "darwin")).toEqual({ kind: "open-history" });
+    expect(matchBrowserInput(key({ key: "u", code: "KeyU", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "view-source",
+    });
+    expect(matchBrowserInput(key({ key: "j", code: "KeyJ", meta: true, alt: true }), "darwin")).toEqual({
+      kind: "devtools",
+    });
+    expect(matchBrowserInput(key({ key: "Escape" }), "darwin")).toEqual({ kind: "stop-load" });
   });
 
   it("ignores keyUp events, respects platform primary modifier, and throttles auto-repeat except zoom", () => {

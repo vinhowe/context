@@ -54,6 +54,9 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
       "chrome import cookies extensions bookmarks history permissions migrate profile",
       () => opts.store.openChromeImport(),
     ),
+    browserCommand("browser:history", "Browser History", "history visited urls recent pages", () =>
+      opts.store.openHistory(),
+    ),
     ...(!opts.store.snapshot.isDefaultBrowser
       ? [
           browserCommand(

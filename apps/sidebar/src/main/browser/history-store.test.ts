@@ -51,5 +51,15 @@ describe("BrowserHistoryStore", () => {
     expect(reloaded.search("tokio")[0]?.title).toBe("Tokio Docs");
     expect(reloaded.search("tokio")[0]?.visitCount).toBe(12);
     expect(reloaded.search("linear")[0]?.url).toBe("https://linear.app/inbox");
+
+    reloaded.deleteEntry("https://docs.rs/tokio");
+    expect(reloaded.list("", 10).map((e) => e.url)).toEqual(["https://linear.app/inbox"]);
+
+    reloaded.recordVisit("https://old.example.com", "Old", 1000);
+    reloaded.clearSince(5000);
+    expect(reloaded.list("", 10).map((e) => e.url)).toEqual(["https://old.example.com"]);
+
+    reloaded.clearSince(0);
+    expect(reloaded.size).toBe(0);
   });
 });

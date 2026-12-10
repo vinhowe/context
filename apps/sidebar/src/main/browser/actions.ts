@@ -66,7 +66,7 @@ export function applyNavAction(
   else wc.stop();
 }
 
-export function applySwipeNavigation(wc: WebContents | null, direction: string): void {
+function applySwipeNavigation(wc: WebContents | null, direction: string): void {
   if (!wc) return;
   if (direction === "left" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
   if (direction === "right" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
@@ -87,6 +87,85 @@ export function applyFindInPage(
   wc.findInPage(text, opts);
 }
 
+const IS_EDITABLE_FOCUS_SCRIPT = `(() => {
+  let doc = document;
+  let el = doc.activeElement;
+  for (let i = 0; i < 8 && el; i++) {
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return !el.readOnly && !el.disabled;
+    if (el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+      continue;
+    }
+    if (tag === "IFRAME") {
+      try {
+        const inner = el.contentDocument;
+        if (!inner || !inner.activeElement) break;
+        el = inner.activeElement;
+        continue;
+      } catch {
+        return true;
+      }
+    }
+    break;
+  }
+  return false;
+})()`;
+
+async function navigateIfNotEditable(wc: WebContents | null, action: "back" | "forward"): Promise<void> {
+  if (!wc || wc.isDestroyed()) return;
+  const canMove = action === "back" ? wc.navigationHistory.canGoBack() : wc.navigationHistory.canGoForward();
+  if (!canMove) return;
+  try {
+    const editable: unknown = await wc.executeJavaScript(IS_EDITABLE_FOCUS_SCRIPT, true);
+    if (editable === true || wc.isDestroyed()) return;
+  } catch {
+    return;
+  }
+  applyNavAction(wc, action);
+}
+
+export function attachHostWindowListeners(
+  win: BaseWindow,
+  handlers: {
+    readonly isVisible: () => boolean;
+    readonly getActiveWc: () => WebContents | null;
+    readonly onHideBubble: () => void;
+    readonly onClosed: () => void;
+  },
+): () => void {
+  const onSwipe = (_e: Electron.Event, dir: string): void => {
+    if (handlers.isVisible()) applySwipeNavigation(handlers.getActiveWc(), dir);
+  };
+  const onAppCommand = (_e: Electron.Event, cmd: string): void => {
+    if (!handlers.isVisible()) return;
+    if (cmd === "browser-backward") applyNavAction(handlers.getActiveWc(), "back");
+    else if (cmd === "browser-forward") applyNavAction(handlers.getActiveWc(), "forward");
+  };
+  win.on("swipe", onSwipe);
+  win.on("app-command", onAppCommand);
+  win.on("blur", handlers.onHideBubble);
+  win.on("move", handlers.onHideBubble);
+  win.on("closed", handlers.onClosed);
+  return () => {
+    if (win.isDestroyed()) return;
+    win.removeListener("swipe", onSwipe);
+    win.removeListener("app-command", onAppCommand);
+    win.removeListener("blur", handlers.onHideBubble);
+    win.removeListener("move", handlers.onHideBubble);
+    win.removeListener("closed", handlers.onClosed);
+  };
+}
+
+export function historyUrlAtOffset(wc: WebContents | null, offset: -1 | 0 | 1): string | null {
+  if (!wc || wc.isDestroyed()) return null;
+  if (offset === 0) return wc.getURL() || null;
+  const entries = wc.navigationHistory.getAllEntries();
+  const target = entries[wc.navigationHistory.getActiveIndex() + offset];
+  return target?.url ?? null;
+}
+
 export interface BrowserInputHandlers {
   readonly pool: BrowserTabPool;
   readonly ensureHost: () => BaseWindow | null;
@@ -94,6 +173,8 @@ export interface BrowserInputHandlers {
   readonly togglePin: () => void;
   readonly reopenClosedTab: () => Promise<number | null>;
   readonly copyActiveUrl: () => Promise<boolean>;
+  readonly viewSource: () => void;
+  readonly openHistory: () => void;
 }
 
 type ActionDispatch = {
@@ -116,9 +197,16 @@ const ACTION_DISPATCH: ActionDispatch = {
   "copy-url": (_a, h) => void h.copyActiveUrl(),
   reload: (a, h) => applyNavAction(h.pool.activeWebContents(), a.ignoreCache ? "reload-hard" : "reload"),
   nav: (a, h) => applyNavAction(h.pool.activeWebContents(), a.action),
+  "nav-if-not-editable": (a, h) => void navigateIfNotEditable(h.pool.activeWebContents(), a.action),
+  "stop-load": (_a, h) => {
+    const wc = h.pool.activeWebContents();
+    if (wc?.isLoading()) wc.stop();
+  },
   "step-tab": (a, h) => h.pool.step(a.delta),
   "jump-tab": (a, h) => h.pool.jumpToIndex(a.index),
   devtools: (_a, h) => h.pool.toggleDevTools(),
+  "view-source": (_a, h) => h.viewSource(),
+  "open-history": (_a, h) => h.openHistory(),
   zoom: (a, h) => h.pool.setZoom(a.delta),
   print: (_a, h) => h.pool.activeWebContents()?.print(),
 };

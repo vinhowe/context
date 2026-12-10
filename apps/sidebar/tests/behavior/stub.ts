@@ -206,6 +206,9 @@ function installBrowserApi(): void {
     setLayout: () => undefined,
     setDefaultBrowser: () => Promise.resolve({ ok: true, isDefault: true }),
     searchHistory: () => Promise.resolve([]),
+    listHistory: () => Promise.resolve([]),
+    openNavOffset: () => Promise.resolve(null),
+    suggestSearch: () => Promise.resolve([]),
     chromeProfiles: () => Promise.resolve([]),
     chromePreview: () => Promise.resolve(null),
     chromeImport: () =>

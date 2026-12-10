@@ -138,10 +138,18 @@ export class BrowserStore {
   openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void =>
     void browserApi().openOverlay(kind, anchor);
   openChromeImport = (): void => void browserApi().openChromeImport();
+  openHistory = (): void => void browserApi().openHistory();
+  openNavOffset = (offset: -1 | 0 | 1): Promise<number | null> => browserApi().openNavOffset(offset);
+  viewSource = (): void => void browserApi().viewSource();
   closeOverlay = (): void => void browserApi().closeOverlay();
   overlayAction = (action: BrowserOverlayAction): void => void browserApi().overlayAction(action);
   searchHistory = (query: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
     browserApi().searchHistory(query, limit);
+  listHistory = (query?: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
+    browserApi().listHistory(query, limit);
+  deleteHistory = (url: string): Promise<undefined> => browserApi().deleteHistory(url);
+  clearHistory = (sinceMs: number): Promise<undefined> => browserApi().clearHistory(sinceMs);
+  suggestSearch = (query: string): Promise<readonly string[]> => browserApi().suggestSearch(query);
   listChromeProfiles = (): Promise<readonly ChromeProfileSummary[]> => browserApi().chromeProfiles();
   previewChromeProfile = (profileId: string): Promise<ChromeProfilePreview | null> =>
     browserApi().chromePreview(profileId);

@@ -67,6 +67,12 @@ export class BrowserOverlayHost {
     this.show({ kind: "chrome-import" }, true);
   }
 
+  openHistory(): void {
+    if (this.spec.kind === "history") return this.close();
+    this.cancelPending();
+    this.show({ kind: "history" }, true);
+  }
+
   requestBasicAuth(host: string, realm: string): Promise<PromptResults["auth"]> {
     return this.requestPrompt("auth", null, (requestId) => ({ kind: "basic-auth", requestId, host, realm }));
   }

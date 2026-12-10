@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Copy } from "@context/dev-review";
-  import { Badge, Button, Icon, Separator, cn } from "@context/ui";
+  import { Button, Icon, Separator, cn } from "@context/ui";
   import { BROWSER_PARTITION } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
-  import { copyPlain, draftPlaceholder } from "../copy";
+  import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
+  import BrowserAddressBar from "./BrowserAddressBar.svelte";
 
   const {
     store,
@@ -14,28 +14,13 @@
     onOpenExtensions: () => void;
   } = $props();
 
-  let addressEl = $state<HTMLInputElement | null>(null);
-  let siteInfoAnchor = $state<HTMLSpanElement | null>(null);
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
-  let draftUrl = $state("");
-  let editing = $state(false);
-  let lastFocusSeq = 0;
 
   const active = $derived(store.activeTab);
   const activeTabId = $derived(store.snapshot.activeTabId);
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
   const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
-  const displayUrl = $derived(editing ? draftUrl : (active?.url ?? ""));
-
-  // invariant-ignore: no-unreasoned-effect -- focuses and selects address bar input in response to Cmd+L shortcut signal
-  $effect(() => {
-    const seq = store.focusAddressSeq;
-    if (seq === lastFocusSeq) return;
-    lastFocusSeq = seq;
-    addressEl?.focus();
-    addressEl?.select();
-  });
 
   function rectOf(el: HTMLElement | null): OverlayRect {
     if (!el) return { x: 256, y: 12, width: 28, height: 28 };
@@ -43,15 +28,16 @@
     return { x: r.left, y: r.top, width: r.width, height: r.height };
   }
 
-  function submitUrl(event: SubmitEvent): void {
-    event.preventDefault();
-    store.navigate(displayUrl);
-    editing = false;
-    addressEl?.blur();
+  function handleNavClick(e: MouseEvent, offset: -1 | 0 | 1, fallback: "back" | "forward" | "reload" | "stop"): void {
+    if ((e.metaKey || e.ctrlKey) && fallback !== "stop") {
+      void store.openNavOffset(offset);
+      return;
+    }
+    store.nav(fallback);
   }
 </script>
 
-<div class="flex min-w-0 flex-1 items-center gap-1.5" data-key-scope="shell">
+<div class="flex min-w-0 flex-1 items-center gap-1.5 select-none" data-key-scope="shell">
   <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
     <Button
       variant="ghost"
@@ -60,7 +46,7 @@
       disabled={!active?.canGoBack}
       aria-label={copyPlain("browser.header.back")}
       class="text-muted-foreground"
-      onclick={() => store.nav("back")}
+      onclick={(e: MouseEvent) => handleNavClick(e, -1, "back")}
       oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoBack) return;
         e.preventDefault();
@@ -76,7 +62,7 @@
       disabled={!active?.canGoForward}
       aria-label={copyPlain("browser.header.forward")}
       class="text-muted-foreground"
-      onclick={() => store.nav("forward")}
+      onclick={(e: MouseEvent) => handleNavClick(e, 1, "forward")}
       oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoForward) return;
         e.preventDefault();
@@ -91,7 +77,7 @@
       tabindex={-1}
       aria-label={copyPlain(active?.loading ? "browser.header.stop" : "browser.header.reload")}
       class="text-muted-foreground"
-      onclick={() => store.nav(active?.loading ? "stop" : "reload")}
+      onclick={(e: MouseEvent) => handleNavClick(e, 0, active?.loading ? "stop" : "reload")}
     >
       {#if active?.loading}
         <Icon name="x" />
@@ -101,79 +87,7 @@
     </Button>
   </div>
 
-  <form
-    data-no-drag
-    class="flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30"
-    onsubmit={submitUrl}
-  >
-    <span bind:this={siteInfoAnchor} class="inline-flex shrink-0">
-      <Button
-        variant={store.overlay.kind === "site-info" ? "secondary" : "ghost"}
-        size="icon-xs"
-        tabindex={-1}
-        aria-expanded={store.overlay.kind === "site-info"}
-        aria-label={copyPlain("browser.header.site_info")}
-        class="text-muted-foreground"
-        onclick={() => store.openOverlay("site-info", rectOf(siteInfoAnchor))}
-      >
-        {#if active?.security === "cert-override"}
-          <Icon name="shield-alert" class="size-3.5 text-destructive" />
-        {:else if active?.security === "insecure"}
-          <Icon name="shield-off" class="size-3.5 text-muted-foreground" />
-        {:else}
-          <Icon name="lock" class="size-3" />
-        {/if}
-      </Button>
-    </span>
-    <input
-      bind:this={addressEl}
-      value={displayUrl}
-      type="text"
-      spellcheck="false"
-      autocomplete="off"
-      aria-label={copyPlain("browser.header.address_label")}
-      placeholder={copyPlain("browser.header.address_placeholder")}
-      class={cn(
-        "h-full min-w-0 flex-1 bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground",
-        draftPlaceholder("browser.header.address_placeholder"),
-      )}
-      oninput={(e) => {
-        draftUrl = e.currentTarget.value;
-      }}
-      onfocus={() => {
-        draftUrl = active?.url ?? "";
-        editing = true;
-        addressEl?.select();
-      }}
-      onblur={() => {
-        editing = false;
-      }}
-      onkeydown={(e) => {
-        if (e.key === "Escape") {
-          editing = false;
-          addressEl?.blur();
-        }
-      }}
-    />
-    {#if store.urlCopied}
-      <Badge variant="secondary" class="mr-0.5">
-        <Copy id="browser.header.copied" />
-      </Badge>
-    {/if}
-    {#if active}
-      <Button
-        variant={active.pinned ? "secondary" : "ghost"}
-        size="icon-xs"
-        tabindex={-1}
-        aria-pressed={active.pinned}
-        aria-label={copyPlain(active.pinned ? "browser.header.unpin_url" : "browser.header.pin_url")}
-        class={cn("shrink-0", !active.pinned && "text-muted-foreground")}
-        onclick={() => store.togglePinTab(active.id)}
-      >
-        <Icon name="pin" class="size-3" />
-      </Button>
-    {/if}
-  </form>
+  <BrowserAddressBar {store} />
 
   {#if active && active.zoom !== 100}
     <Button

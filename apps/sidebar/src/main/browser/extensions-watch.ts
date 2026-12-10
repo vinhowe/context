@@ -1,5 +1,5 @@
 import { existsSync, watch, type FSWatcher } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { BrowserWindow, dialog, type BaseWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type { BrowserActionResult, BrowserExtensionLogEntry } from "../../shared/browser-ipc.js";
@@ -134,6 +134,17 @@ export function launchExtensionPopupWindow(
   void win.loadURL(`chrome-extension://${ext.id}/${page.replace(/^\/+/, "")}`);
   if (openDevTools) win.webContents.once("dom-ready", () => win.webContents.openDevTools({ mode: "right" }));
   return { ok: true, id: ext.id };
+}
+
+/** Register MV3 service-worker & frame API shims (chrome.commands) before electron-chrome-extensions freezes chrome. */
+export function registerExtensionApiShims(browserSession: Session): void {
+  const base = join(import.meta.dirname, "../preload");
+  const mjs = join(base, "extension-sw.mjs");
+  const filePath = existsSync(mjs) ? mjs : join(base, "extension-sw.js");
+  if (!existsSync(filePath)) return;
+  const includeGlobs = ["chrome-extension://*"];
+  browserSession.registerPreloadScript({ id: "context-ext-sw-shim", type: "service-worker", filePath, includeGlobs });
+  browserSession.registerPreloadScript({ id: "context-ext-frame-shim", type: "frame", filePath, includeGlobs });
 }
 
 export function createChromeExtensions(

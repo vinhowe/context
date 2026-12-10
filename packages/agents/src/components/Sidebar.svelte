@@ -211,7 +211,7 @@
   {/if}
   <nav
     class={cn(
-      "flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground",
+      "flex min-h-0 flex-col border-r bg-sidebar text-sidebar-foreground select-none",
       layout.sidebarOverlay && "absolute inset-y-0 left-0 z-40 w-[min(17rem,85vw)] shadow-xl",
     )}
     data-sidebar

@@ -4832,6 +4832,74 @@ template = "{imported} URLs merged"
 status = "draft"
 template = "{count} extension data folders copied"
 
+[entries."browser.omnibox.switch_tab"]
+status = "draft"
+template = "Switch to tab"
+
+[entries."browser.omnibox.pinned"]
+status = "draft"
+template = "Pinned"
+
+[entries."browser.omnibox.go_to"]
+status = "draft"
+template = "Go to {url}"
+
+[entries."browser.omnibox.search_google"]
+status = "draft"
+template = "Search Google"
+
+[entries."browser.omnibox.new_tab_hint"]
+status = "draft"
+template = "Option-Enter for new tab"
+
+[entries."browser.history.title"]
+status = "draft"
+template = "Browser History"
+
+[entries."browser.history.close"]
+status = "draft"
+template = "Close"
+
+[entries."browser.history.search_placeholder"]
+status = "draft"
+template = "Search history by title or URL..."
+
+[entries."browser.history.empty"]
+status = "draft"
+template = "No browsing history recorded yet."
+
+[entries."browser.history.empty_search"]
+status = "draft"
+template = "No matching history entries."
+
+[entries."browser.history.delete"]
+status = "draft"
+template = "Remove from history"
+
+[entries."browser.history.clear_hour"]
+status = "draft"
+template = "Clear last hour"
+
+[entries."browser.history.clear_day"]
+status = "draft"
+template = "Clear last 24h"
+
+[entries."browser.history.clear_all"]
+status = "draft"
+template = "Clear all"
+
+[entries."browser.history.group"]
+status = "draft"
+[entries."browser.history.group".variants]
+today = "Today"
+yesterday = "Yesterday"
+week = "Earlier this week"
+older = "Older"
+
+[entries."browser.history.visits"]
+status = "draft"
+template = "{count} visits"
+
 [entries."dev.build.title"]
 status = "draft"
 template = "Build"

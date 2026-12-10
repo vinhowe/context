@@ -937,6 +937,75 @@
     "status": "draft",
     "template": "Unpin URL"
   },
+  "browser.history.clear_all": {
+    "status": "draft",
+    "template": "Clear all"
+  },
+  "browser.history.clear_day": {
+    "status": "draft",
+    "template": "Clear last 24h"
+  },
+  "browser.history.clear_hour": {
+    "status": "draft",
+    "template": "Clear last hour"
+  },
+  "browser.history.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.history.delete": {
+    "status": "draft",
+    "template": "Remove from history"
+  },
+  "browser.history.empty": {
+    "status": "draft",
+    "template": "No browsing history recorded yet."
+  },
+  "browser.history.empty_search": {
+    "status": "draft",
+    "template": "No matching history entries."
+  },
+  "browser.history.group": {
+    "status": "draft",
+    "variants": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Earlier this week",
+      "older": "Older"
+    }
+  },
+  "browser.history.search_placeholder": {
+    "status": "draft",
+    "template": "Search history by title or URL..."
+  },
+  "browser.history.title": {
+    "status": "draft",
+    "template": "Browser History"
+  },
+  "browser.history.visits": {
+    "status": "draft",
+    "template": "{count} visits"
+  },
+  "browser.omnibox.go_to": {
+    "status": "draft",
+    "template": "Go to {url}"
+  },
+  "browser.omnibox.new_tab_hint": {
+    "status": "draft",
+    "template": "Option-Enter for new tab"
+  },
+  "browser.omnibox.pinned": {
+    "status": "draft",
+    "template": "Pinned"
+  },
+  "browser.omnibox.search_google": {
+    "status": "draft",
+    "template": "Search Google"
+  },
+  "browser.omnibox.switch_tab": {
+    "status": "draft",
+    "template": "Switch to tab"
+  },
   "browser.permission.allow": {
     "status": "draft",
     "template": "Allow"

@@ -55,6 +55,8 @@ export interface TabEventCallbacks {
   readonly onDevToolsClosed: (tab: ManagedTab) => void;
   readonly onInputAction: (action: BrowserInputAction) => void;
   readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
+  readonly onApplyZoom?: (wc: WebContents, url: string) => void;
+  readonly onTargetUrl?: (tab: ManagedTab, url: string) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
@@ -199,9 +201,14 @@ function wireNavigationEvents(tab: ManagedTab, wc: WebContents, cb: TabEventCall
   });
   wc.on("did-navigate", () => {
     syncMeta();
+    cb.onApplyZoom?.(wc, tab.url);
     cb.onVisit?.(tab.url, tab.title, false);
   });
+  wc.on("did-finish-load", () => {
+    if (!wc.isDestroyed()) cb.onApplyZoom?.(wc, wc.getURL() || tab.url);
+  });
   wc.on("did-navigate-in-page", syncMeta);
+  wc.on("update-target-url", (_e, url) => cb.onTargetUrl?.(tab, url));
   wc.on("page-favicon-updated", (_e, favicons) => {
     tab.favicon = favicons[0] ?? "";
     cb.onTabsChanged();
@@ -251,7 +258,7 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   wc.on("before-input-event", (event, input) => {
     const action = matchBrowserInput(input);
     if (action) {
-      event.preventDefault();
+      if (action.kind !== "nav-if-not-editable" && action.kind !== "stop-load") event.preventDefault();
       cb.onInputAction(action);
       return;
     }
@@ -346,6 +353,30 @@ function collectExistingTabUrls(tabs: Iterable<ManagedTab>): Set<string> {
     if (t.pinnedUrl) existing.add(normalizeBrowserUrl(t.pinnedUrl));
   }
   return existing;
+}
+
+export function restoreLazyTabs(
+  tabs: Map<number, ManagedTab>,
+  saved: SavedBrowserSession,
+  nextVirtualId: () => number,
+): number | null {
+  let chosenId: number | null = null;
+  for (let i = 0; i < saved.tabs.length; i++) {
+    const rec = saved.tabs[i];
+    if (!rec) continue;
+    const id = nextVirtualId();
+    tabs.set(id, {
+      id,
+      view: null,
+      wc: null,
+      url: rec.url,
+      title: rec.title,
+      favicon: rec.favicon,
+      ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
+    });
+    if (i === saved.activeIndex) chosenId = id;
+  }
+  return chosenId;
 }
 
 /** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */

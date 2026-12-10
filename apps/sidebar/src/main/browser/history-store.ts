@@ -113,6 +113,35 @@ export class BrowserHistoryStore {
     return matches.slice(0, Math.max(1, limit));
   }
 
+  list(query = "", limit = 200): BrowserHistoryEntry[] {
+    if (query.trim()) return this.search(query, limit);
+    return [...this.entries.values()]
+      .sort((a, b) => b.lastVisitedAt - a.lastVisitedAt || b.visitCount - a.visitCount)
+      .slice(0, Math.max(1, limit));
+  }
+
+  deleteEntry(url: string): void {
+    if (!this.entries.delete(url)) return;
+    this.flush();
+  }
+
+  clearSince(sinceMs: number): void {
+    if (sinceMs <= 0) {
+      if (this.entries.size === 0) return;
+      this.entries.clear();
+      this.flush();
+      return;
+    }
+    let removed = false;
+    for (const [url, entry] of this.entries.entries()) {
+      if (entry.lastVisitedAt >= sinceMs) {
+        this.entries.delete(url);
+        removed = true;
+      }
+    }
+    if (removed) this.flush();
+  }
+
   flush(): void {
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);

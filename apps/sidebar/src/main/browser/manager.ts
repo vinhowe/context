@@ -13,16 +13,22 @@ import type {
   BrowserHostCommand,
   BrowserPushes,
   BrowserStateSnapshot,
+  BrowserViewportLayout,
 } from "../../shared/browser-ipc.js";
 import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
 import type {
-  BrowserHistoryEntry,
   ChromeImportReport,
   ChromeImportRequest,
   ChromeProfilePreview,
   ChromeProfileSummary,
 } from "../../shared/chrome-import.js";
-import { applyFindInPage, applySwipeNavigation, executeBrowserInputAction, savePageWithDialog } from "./actions.js";
+import {
+  applyFindInPage,
+  attachHostWindowListeners,
+  executeBrowserInputAction,
+  historyUrlAtOffset,
+  savePageWithDialog,
+} from "./actions.js";
 import { runChromeImport } from "./chrome-import.js";
 import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
@@ -30,6 +36,7 @@ import { isDefaultWebBrowser } from "./default-browser.js";
 import { installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
+import { registerExtensionApiShims } from "./extensions-watch.js";
 import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
 import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
@@ -37,8 +44,10 @@ import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
 import { isCloseTabInput } from "./shortcuts.js";
+import { BrowserStatusBubble } from "./status-bubble.js";
 import { BrowserTabPool } from "./tabs.js";
 import { loadUrlWithAuthUa } from "./tabs-events.js";
+import { BrowserZoomStore } from "./zoom-store.js";
 
 export interface BrowserManagerOptions {
   readonly getHostWindow: () => BaseWindow | null;
@@ -60,12 +69,10 @@ export class BrowserManager {
 
   private readonly userDataDir: string;
   private readonly sessionStore: BrowserSessionStore;
+  private readonly zoom: BrowserZoomStore;
+  private readonly statusBubble = new BrowserStatusBubble();
   private hostWindow: BaseWindow | null = null;
-  private hostListeners: {
-    win: BaseWindow;
-    onSwipe: (_e: Electron.Event, dir: string) => void;
-    onClosed: () => void;
-  } | null = null;
+  private stopHostListeners: (() => void) | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
   private readyPromise: Promise<void> | null = null;
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,8 +89,10 @@ export class BrowserManager {
       callback(updated ? { requestHeaders: updated } : {});
     });
     ElectronChromeExtensions.handleCRXProtocol(this.browserSession);
+    registerExtensionApiShims(this.browserSession);
     this.permissions = new BrowserPermissionStore(userDataDir);
     this.history = new BrowserHistoryStore(userDataDir);
+    this.zoom = new BrowserZoomStore(userDataDir);
     this.sessionStore = new BrowserSessionStore(userDataDir);
     this.overlays = this.createOverlayHost();
     this.permissions.installOn(this.browserSession, (prompt) => this.overlays.requestPermission(prompt));
@@ -144,6 +153,8 @@ export class BrowserManager {
         if (titleOnly) this.history.updateTitle(url, title);
         else this.history.recordVisit(url, title);
       },
+      onTargetUrl: (url) => this.statusBubble.setUrl(url),
+      zoom: this.zoom,
     });
   }
 
@@ -196,13 +207,8 @@ export class BrowserManager {
   }
 
   private detachHostListeners(): void {
-    if (!this.hostListeners) return;
-    const { win, onSwipe, onClosed } = this.hostListeners;
-    this.hostListeners = null;
-    if (!win.isDestroyed()) {
-      win.removeListener("swipe", onSwipe);
-      win.removeListener("closed", onClosed);
-    }
+    this.stopHostListeners?.();
+    this.stopHostListeners = null;
   }
 
   attachHost(win: BaseWindow): void {
@@ -210,20 +216,25 @@ export class BrowserManager {
     this.detachHostListeners();
     this.hostWindow = win;
     this.pool.attachHost(win);
+    this.statusBubble.attachHost(win);
     this.scheduleBoot();
-    const onSwipe = (_e: Electron.Event, direction: string): void => {
-      if (this.pool.visible) applySwipeNavigation(this.pool.activeWebContents(), direction);
-    };
-    const onClosed = (): void => {
-      if (this.hostWindow === win) {
+    this.stopHostListeners = attachHostWindowListeners(win, {
+      isVisible: () => this.pool.visible,
+      getActiveWc: () => this.pool.activeWebContents(),
+      onHideBubble: () => this.statusBubble.hide(),
+      onClosed: () => {
+        if (this.hostWindow !== win) return;
         this.detachHostListeners();
         this.hostWindow = null;
         this.pool.detachHost(win);
-      }
-    };
-    this.hostListeners = { win, onSwipe, onClosed };
-    win.on("swipe", onSwipe);
-    win.on("closed", onClosed);
+        this.statusBubble.detachHost(win);
+      },
+    });
+  }
+
+  setLayout(layout: BrowserViewportLayout): void {
+    this.pool.setLayout(layout);
+    this.statusBubble.setLayout(layout);
   }
 
   snapshot(): BrowserStateSnapshot {
@@ -336,6 +347,7 @@ export class BrowserManager {
     this.downloads.dispose();
     this.extensions.dispose();
     this.overlays.dispose();
+    this.statusBubble.dispose();
     this.pool.dispose();
   }
 
@@ -382,8 +394,21 @@ export class BrowserManager {
     this.opts.onTogglePin?.();
   }
 
-  searchHistory(query: string, limit?: number): BrowserHistoryEntry[] {
-    return this.history.search(query, limit);
+  openHistory(): void {
+    this.ensureHost();
+    this.overlays.openHistory();
+  }
+
+  openNavOffset(offset: -1 | 0 | 1): Promise<number | null> {
+    const url = historyUrlAtOffset(this.pool.activeWebContents(), offset);
+    return url ? this.createTab(url, true) : Promise.resolve(null);
+  }
+
+  viewSource(): void {
+    const url = this.pool.activeUrl();
+    if (url && (url.startsWith("http://") || url.startsWith("https://"))) {
+      void this.createTab(`view-source:${url}`, true);
+    }
   }
 
   listChromeProfiles(): ChromeProfileSummary[] {

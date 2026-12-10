@@ -204,6 +204,13 @@ export interface BrowserRequests {
   "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
   "browser:set-default-browser": { args: []; result: BrowserActionResult & { readonly isDefault: boolean } };
   "browser:history-search": { args: [query: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
+  "browser:history-list": { args: [query?: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
+  "browser:history-delete": { args: [url: string]; result: undefined };
+  "browser:history-clear": { args: [sinceMs: number]; result: undefined };
+  "browser:open-history": { args: []; result: undefined };
+  "browser:open-nav-offset": { args: [offset: -1 | 0 | 1]; result: number | null };
+  "browser:view-source": { args: []; result: undefined };
+  "browser:suggest": { args: [query: string]; result: readonly string[] };
   "browser:chrome-profiles": { args: []; result: readonly ChromeProfileSummary[] };
   "browser:chrome-preview": { args: [profileId: string]; result: ChromeProfilePreview | null };
   "browser:chrome-import": { args: [request: ChromeImportRequest]; result: ChromeImportReport };
