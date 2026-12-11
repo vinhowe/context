@@ -4,100 +4,17 @@ import type { BlobCache, ImageBitmapResult } from "../media/blob-cache.ts";
 import type { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { ImagePass } from "./image-pass.ts";
-import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
-import type { FrameView } from "./types.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice, flushMicrotasks, makeImageQuadArray, makeTestFrame } from "./test-harness.ts";
+import type { GpuPassLike } from "./webgpu-types.ts";
 
-function packU23(val: number): number {
-  const buf = new ArrayBuffer(4);
-  new Uint32Array(buf)[0] = val & 0x007f_ffff;
-  return new Float32Array(buf)[0] ?? 0;
-}
-
-function makeQuadArray(texIds: readonly number[]): Float32Array {
-  const out = new Float32Array(texIds.length * IMAGE_FLOATS_PER_QUAD);
-  for (let i = 0; i < texIds.length; i++) {
-    const base = i * IMAGE_FLOATS_PER_QUAD;
-    out[base + 2] = 100;
-    out[base + 3] = 80;
-    out[base + 6] = 1;
-    out[base + 7] = 1;
-    out[base + 11] = packU23(texIds[i] ?? 0);
-    out[base + 15] = 1;
-  }
-  return out;
-}
-
-function makeFrame(imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
-  const z = new Float32Array(0);
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 1,
-    isDark: false,
-    rects: z,
-    inkSegments: z,
-    drawOps: z,
-    glyphs: z,
-    slugCurves: z,
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads,
-    imageAssets,
-    imageAssetsEpoch: 1n,
-    reticle: null,
-  };
-}
-
-function makeFakeDevice() {
-  let writeBufferCalls = 0;
-  let bindGroupCounter = 0;
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 2048 },
-    queue: {
-      writeBuffer: () => {
-        writeBufferCalls++;
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ idx }) }),
-    createBuffer: ({ size }) => ({ size, destroy: () => undefined }),
-    createTexture: (desc) => ({
-      width: desc.size[0],
-      height: desc.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => ({ id: ++bindGroupCounter, desc }),
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return { device, uniformBuf, getWriteBufferCalls: () => writeBufferCalls };
-}
-
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
-}
+const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
+  makeTestFrame({ imageQuads, imageAssets, imageAssetsEpoch: 1n });
 
 void describe("ImagePass hot-path reuse", () => {
   void it("takes zero-upload fast path on empty frames and updates bind groups on format rebind", async () => {
-    const { device, uniformBuf, getWriteBufferCalls } = makeFakeDevice();
+    const gpu = createFakeGpuDevice({ maxTextureDimension2D: 2048 });
+    const { device, uniformBuf } = gpu;
+    const getWriteBufferCalls = () => gpu.writes.length;
     const bitmap: ImageBitmap = { width: 64, height: 64, close: () => undefined };
     const blobCache = {
       getImageBitmap: (): Promise<ImageBitmapResult> => Promise.resolve({ status: "loaded", bitmap }),
@@ -122,7 +39,7 @@ void describe("ImagePass hot-path reuse", () => {
       target_px_w: 64,
       target_px_h: 64,
     };
-    const oneQuad = makeFrame(makeQuadArray([1]), [asset]);
+    const oneQuad = makeFrame(makeImageQuadArray([1]), [asset]);
     pass.prepare(oneQuad);
     await flushMicrotasks();
     pass.prepare(oneQuad);

@@ -11,8 +11,8 @@ import {
   remapQuadUvsForSlice,
   uvRectCovers,
 } from "./live-drawable-slice.ts";
+import { createFakeGpuDevice } from "./test-harness.ts";
 import { prepareImageQuadSlots } from "./webgpu-pipelines.ts";
-import type { GpuDeviceLike, GpuPipelineLike } from "./webgpu-types.ts";
 
 void describe("live-drawable-slice", () => {
   void it("uses full widget when it fits inside maxBackingEdgePx and clips to viewport slice at deep zoom", () => {
@@ -182,42 +182,14 @@ void describe("live-drawable-slice", () => {
       getElementImageDefaultSize: () => ({ width: sizeW, height: sizeH }),
     } as unknown as DrawableCanvasLike;
 
-    let drawCalls = 0;
-    const device: GpuDeviceLike = {
-      limits: { maxTextureDimension2D: 4096 },
-      queue: {
-        writeBuffer: () => undefined,
-        writeTexture: () => undefined,
-        copyExternalImageToTexture: () => undefined,
-        drawElementImageToTexture: () => {
-          drawCalls += 1;
-        },
-        submit: () => undefined,
-      },
-      createShaderModule: () => ({}),
-      createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-      createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-      createTexture: (d) => ({
-        width: d.size[0],
-        height: d.size[1],
-        createView: () => ({}),
-        destroy: () => undefined,
-      }),
-      createSampler: () => ({}),
-      createBindGroup: (d) => ({ d }),
-      createCommandEncoder: () => ({
-        beginRenderPass: () => ({
-          setPipeline: () => undefined,
-          setBindGroup: () => undefined,
-          draw: () => undefined,
-          end: () => undefined,
-        }),
-        finish: () => ({}),
-      }),
-      destroy: () => undefined,
-    };
-    const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
-    const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
+    const gpu = createFakeGpuDevice({ withDrawElement: true });
+    const pool = new HtmlInCanvasPool({
+      canvas,
+      device: gpu.device,
+      pipeline: gpu.pipeline,
+      sampler: {},
+      maxDim: 4096,
+    });
     const hostEl = { tagName: "DIV" } as unknown as HTMLElement;
     const desc: ImageAssetDescriptor = {
       texture_id: 1,
@@ -233,7 +205,7 @@ void describe("live-drawable-slice", () => {
     const s0 = pool.resolve(desc);
     assert.ok(s0);
     assert.equal(s0.uvRect, undefined);
-    assert.equal(drawCalls, 1);
+    assert.equal(gpu.elementDraws.length, 1);
 
     // Slice changes: must hold old full texture + undefined uvRect until Blink fires `paint`.
     const clippedUv = { u0: 0.4, v0: 0.4, u1: 0.6, v1: 0.6 };
@@ -244,12 +216,12 @@ void describe("live-drawable-slice", () => {
     const sBeforePaint = pool.resolve(desc);
     assert.ok(sBeforePaint);
     assert.equal(sBeforePaint.uvRect, undefined);
-    assert.equal(drawCalls, 1);
+    assert.equal(gpu.elementDraws.length, 1);
     assert.equal(pool.captureLiveSnapshot("w-slice"), null);
 
     // Blink fires `paint` -> uploads new slice texture and atomically commits `uvRect` while stashing base texture.
     for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
-    assert.equal(drawCalls, 2);
+    assert.equal(gpu.elementDraws.length, 2);
     const sAfterPaint = pool.resolve(desc, { u0: 0.45, v0: 0.45, u1: 0.55, v1: 0.55 });
     assert.ok(sAfterPaint);
     assert.deepEqual(sAfterPaint.uvRect, clippedUv);
@@ -274,14 +246,14 @@ void describe("live-drawable-slice", () => {
     // Full-frame rasterScale bump (same FULL_UV_RECT): must still hold previous texture until `paint`.
     pool.setLiveElementSlice("w-slice", FULL_UV_RECT);
     for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
-    assert.equal(drawCalls, 3);
+    assert.equal(gpu.elementDraws.length, 3);
     sizeW = 3840;
     sizeH = 2760;
     pool.setLiveElementSlice("w-slice", FULL_UV_RECT);
     assert.ok(pool.resolve(desc));
-    assert.equal(drawCalls, 3);
+    assert.equal(gpu.elementDraws.length, 3);
     for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [hostEl] } as unknown as Event);
-    assert.equal(drawCalls, 4);
+    assert.equal(gpu.elementDraws.length, 4);
 
     // waitForReady keeps resolve() returning null (snapshot fallback) until setLiveElementReady(id, true).
     const gatedEl = { tagName: "DIV" } as unknown as HTMLElement;
@@ -289,12 +261,12 @@ void describe("live-drawable-slice", () => {
     pool.registerLiveElement("w-gated", gatedEl, { waitForReady: true });
     assert.equal(pool.resolve(gatedDesc), null);
     for (const fn of listeners.get("paint") ?? []) fn({ changedElements: [gatedEl] } as unknown as Event);
-    assert.equal(drawCalls, 4);
+    assert.equal(gpu.elementDraws.length, 4);
     assert.equal(pool.resolve(gatedDesc), null);
 
     pool.setLiveElementReady("w-gated", true);
     assert.ok(pool.resolve(gatedDesc));
-    assert.equal(drawCalls, 5);
+    assert.equal(gpu.elementDraws.length, 5);
     pool.dispose();
   });
 });

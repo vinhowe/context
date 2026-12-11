@@ -7,170 +7,24 @@ import { ImagePass } from "./image-pass.ts";
 import {
   IMAGE_FLAG_BORDER,
   IMAGE_FLAG_LOCKED,
-  IMAGE_FLOATS_PER_QUAD,
   IMAGE_STATE_CORRUPT,
   IMAGE_STATE_LOADING,
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
-import type { FrameView } from "./types.ts";
+import {
+  createFakeGpuDevice,
+  type FakeGpuHarness,
+  makeImageQuadArray,
+  makeTestFrame,
+  packU23,
+} from "./test-harness.ts";
 import { TEX_USAGE_COPY_DST, TEX_USAGE_RENDER_TARGET, TEX_USAGE_SAMPLED } from "./webgpu-helpers.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
+import type { FrameView } from "./types.ts";
 
-interface DrawCall {
-  bindGroup1: unknown;
-  instanceCount: number;
-  firstInstance: number;
-}
-
-interface FakeGpuHarness {
-  device: GpuDeviceLike;
-  uniformBuf: GpuBufferLike;
-  createdTextures: {
-    size: [number, number] | [number, number, number];
-    format: string;
-    usage: number;
-    destroyed: boolean;
-  }[];
-  destroyedBuffers: number;
-  lastUploadedQuads: Uint32Array | null;
-  samplerConfigs: { addressModeU?: string; addressModeV?: string }[];
-  copyPreMultFlags: boolean[];
-  recordPass(): { pass: GpuPassLike; draws: DrawCall[] };
-}
-
-function packU23(val: number): number {
-  const buf = new ArrayBuffer(4);
-  new Uint32Array(buf)[0] = val & 0x007f_ffff;
-  return new Float32Array(buf)[0]!;
-}
-
-function makeFakeGpu(): FakeGpuHarness {
-  const createdTextures: FakeGpuHarness["createdTextures"] = [];
-  const samplerConfigs: { addressModeU?: string; addressModeV?: string }[] = [];
-  const copyPreMultFlags: boolean[] = [];
-  let destroyedBuffers = 0;
-  let storageBufferRef: GpuBufferLike | null = null;
-  let lastUploadedQuads: Uint32Array | null = null;
-  let nextTexId = 1;
-
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => destroyedBuffers++ };
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 2048 },
-    queue: {
-      writeBuffer: (buffer, _offset, data) => {
-        if (buffer === storageBufferRef && data instanceof Float32Array) {
-          lastUploadedQuads = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-        }
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: (_src, dest, _size) => {
-        copyPreMultFlags.push(Boolean(dest.premultipliedAlpha));
-      },
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
-    createBuffer: ({ size }) => {
-      const buf: GpuBufferLike = { size, destroy: () => destroyedBuffers++ };
-      storageBufferRef = buf;
-      return buf;
-    },
-    createTexture: (desc) => {
-      const entry = { ...desc, destroyed: false };
-      createdTextures.push(entry);
-      const id = nextTexId++;
-      return {
-        width: desc.size[0],
-        height: desc.size[1],
-        createView: () => ({ texViewId: id }),
-        destroy: () => void (entry.destroyed = true),
-      };
-    },
-    createSampler: (desc) => {
-      samplerConfigs.push(desc);
-      return { sampler: true };
-    },
-    createBindGroup: (desc) => desc,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-
-  return {
-    device,
-    uniformBuf,
-    createdTextures,
-    samplerConfigs,
-    copyPreMultFlags,
-    get destroyedBuffers() {
-      return destroyedBuffers;
-    },
-    get lastUploadedQuads() {
-      return lastUploadedQuads;
-    },
-    recordPass() {
-      const draws: DrawCall[] = [];
-      let currentBg1: unknown = null;
-      const pass: GpuPassLike = {
-        setPipeline: () => undefined,
-        setBindGroup: (idx, group) => {
-          if (idx === 1) currentBg1 = group;
-        },
-        draw: (_vc, instanceCount = 1, _fv = 0, firstInstance = 0) =>
-          draws.push({ bindGroup1: currentBg1, instanceCount, firstInstance }),
-        end: () => undefined,
-      };
-      return { pass, draws };
-    },
-  };
-}
-
-function makeQuadArray(entries: { texId: number; flags?: number }[]): Float32Array {
-  const out = new Float32Array(entries.length * IMAGE_FLOATS_PER_QUAD);
-  for (let i = 0; i < entries.length; i++) {
-    const base = i * IMAGE_FLOATS_PER_QUAD;
-    out[base + 2] = 100;
-    out[base + 3] = 80;
-    out[base + 6] = 1;
-    out[base + 7] = 1;
-    out[base + 10] = packU23(entries[i]!.flags ?? 0);
-    out[base + 11] = packU23(entries[i]!.texId);
-    out[base + 15] = 1;
-  }
-  return out;
-}
-
-function makeFrame(imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
-  const z = new Float32Array(0);
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 1,
-    isDark: false,
-    rects: z,
-    inkSegments: z,
-    drawOps: z,
-    glyphs: z,
-    slugCurves: z,
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads,
-    imageAssets,
-    imageAssetsEpoch: 1n,
-    reticle: null,
-  };
-}
+const makeFakeGpu = () => createFakeGpuDevice({ maxTextureDimension2D: 2048 });
+const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
+  makeTestFrame({ imageQuads, imageAssets, imageAssetsEpoch: 1n });
 
 function makeBitmap(w: number, h: number, counter: { closed: number }): ImageBitmap {
   return {
@@ -280,9 +134,9 @@ void describe("ImagePass", () => {
       addressModeU: "clamp-to-edge",
       addressModeV: "clamp-to-edge",
     });
-    assert.equal(gpu.createdTextures[0]!.usage, TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST);
+    assert.equal(gpu.textures[0]!.usage, TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST);
 
-    const rawQuads = makeQuadArray([
+    const rawQuads = makeImageQuadArray([
       { texId: 1, flags: IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER },
       { texId: 1, flags: IMAGE_FLAG_BORDER },
       { texId: 2, flags: 0 },
@@ -294,15 +148,18 @@ void describe("ImagePass", () => {
 
     pass.prepare(makeFrame(rawQuads, assets));
     assert.equal(rawQuads[10], origFlag0);
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_LOADING);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_LOADING);
 
     await allReady;
     assert.equal(readyCount, 3);
     pass.prepare(makeFrame(rawQuads, assets));
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_TEXTURE);
-    assert.equal(gpu.lastUploadedQuads![4 * 16 + 10], IMAGE_FLAG_LOCKED | IMAGE_STATE_MISSING);
-    assert.equal(gpu.createdTextures[1]!.usage, TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET);
-    assert.deepEqual(gpu.copyPreMultFlags, [true, true]);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_FLAG_LOCKED | IMAGE_FLAG_BORDER | IMAGE_STATE_TEXTURE);
+    assert.equal(gpu.lastStorageQuads![4 * 16 + 10], IMAGE_FLAG_LOCKED | IMAGE_STATE_MISSING);
+    assert.equal(gpu.textures[1]!.usage, TEX_USAGE_SAMPLED | TEX_USAGE_COPY_DST | TEX_USAGE_RENDER_TARGET);
+    assert.deepEqual(
+      gpu.copies.map((c) => Boolean(c.premult)),
+      [true, true],
+    );
 
     const rec = gpu.recordPass();
     pass.encode(rec.pass, 0, 5);
@@ -339,10 +196,10 @@ void describe("ImagePass", () => {
       extra: { mediaContext: { onAssetReady: () => readyCount++ } },
     });
 
-    const quads = makeQuadArray([{ texId: 1 }]);
+    const quads = makeImageQuadArray([{ texId: 1 }]);
     const lowDesc = pdfAsset(shaPdf, 300, 400);
     pass.prepare(makeFrame(quads, [lowDesc]));
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_LOADING);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_LOADING);
     await tick();
     assert.equal(pendingPdf.length, 1);
 
@@ -352,7 +209,7 @@ void describe("ImagePass", () => {
 
     const hiDesc = pdfAsset(shaPdf, 900, 1200);
     pass.prepare(makeFrame(quads, [hiDesc]));
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_TEXTURE);
     const recMidZoom = gpu.recordPass();
     pass.encode(recMidZoom.pass, 0, 1);
 
@@ -386,21 +243,21 @@ void describe("ImagePass", () => {
       },
     });
 
-    const quads = makeQuadArray([{ texId: 1 }, { texId: 2 }]);
+    const quads = makeImageQuadArray([{ texId: 1 }, { texId: 2 }]);
     const assets: ImageAssetDescriptor[] = [
       widgetAsset(1, "data:image/png;base64,AQID"),
       widgetAsset(2, "data:image/svg+xml,<svg><script>alert(1)</script></svg>"),
     ];
     pass.prepare(makeFrame(quads, assets));
     assert.equal(decodeCalls, 1);
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_LOADING);
-    assert.equal(gpu.lastUploadedQuads![16 + 10], IMAGE_STATE_CORRUPT);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_LOADING);
+    assert.equal(gpu.lastStorageQuads![16 + 10], IMAGE_STATE_CORRUPT);
 
     pass.dispose();
     resolveDecode(makeBitmap(40, 40, closed));
     await tick();
     assert.equal(closed.closed, 1);
-    assert.equal(gpu.createdTextures[0]!.destroyed, true);
+    assert.equal(gpu.textures[0]!.destroyed, true);
     assert.equal(gpu.destroyedBuffers, 2);
   });
 
@@ -425,7 +282,7 @@ void describe("ImagePass", () => {
       },
     });
 
-    const quads = makeQuadArray([{ texId: 7 }]);
+    const quads = makeImageQuadArray([{ texId: 7 }]);
     const hashOnlyDesc: ImageAssetDescriptor = {
       texture_id: 7,
       kind: "widget_snapshot",
@@ -439,7 +296,7 @@ void describe("ImagePass", () => {
     pass.prepare(makeFrame(quads, [hashOnlyDesc]));
     assert.equal(dataUrlReads, 1);
     assert.equal(decodeCalls, 1);
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_LOADING);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_LOADING);
 
     await tick();
     // Subsequent frames with the same hash hit the GPU cache in O(1) with zero lazy reads.
@@ -447,7 +304,7 @@ void describe("ImagePass", () => {
     pass.prepare(makeFrame(quads, [hashOnlyDesc]));
     assert.equal(dataUrlReads, 1);
     assert.equal(decodeCalls, 1);
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_TEXTURE);
 
     pass.dispose();
   });
@@ -475,7 +332,7 @@ void describe("ImagePass", () => {
       target_px_h: 150,
     };
     // Tile bake starts loading the photo.
-    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
+    pass.prepare(makeFrame(makeImageQuadArray([{ texId: 1 }]), [desc]), true);
     assert.equal(fetchCount, 1);
     // An empty tile bake and a tiled composite frame (0 direct image quads, non-empty tileCompositeQuads)
     // must NOT clear or cancel the in-flight photo load.
@@ -486,13 +343,13 @@ void describe("ImagePass", () => {
     };
     pass.prepare(compositeFrame);
     // Re-baking the photo tile while still in flight must NOT re-trigger a duplicate fetch.
-    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
+    pass.prepare(makeFrame(makeImageQuadArray([{ texId: 1 }]), [desc]), true);
     assert.equal(fetchCount, 1);
 
     resolveLoad({ status: "loaded", bitmap: makeBitmap(64, 64, { closed: 0 }) });
     await tick();
-    pass.prepare(makeFrame(makeQuadArray([{ texId: 1 }]), [desc]), true);
-    assert.equal(gpu.lastUploadedQuads![10], IMAGE_STATE_TEXTURE);
+    pass.prepare(makeFrame(makeImageQuadArray([{ texId: 1 }]), [desc]), true);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_TEXTURE);
     pass.dispose();
   });
 });

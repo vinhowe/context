@@ -16,59 +16,21 @@ import {
 import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
+import { createFakeGpuDevice } from "./test-harness.ts";
 import { beginColorPass } from "./webgpu-helpers.ts";
 import { attachGpuErrorTelemetry } from "./webgpu-surface.ts";
-import type { GpuCommandEncoderLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+import type { GpuCommandEncoderLike, GpuDeviceLike } from "./webgpu-types.ts";
 
-function makeFakeDevice() {
-  const textures: (GpuTextureLike & { format: string; destroyed: boolean })[] = [];
-  const writes: { texture: GpuTextureLike; bytesPerRow: number; size: [number, number] }[] = [];
-  const copies: { source: unknown; texture: GpuTextureLike; size: [number, number] }[] = [];
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 4096 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: (dest, _data, layout, size) => {
-        writes.push({ texture: dest.texture, bytesPerRow: layout.bytesPerRow, size });
-      },
-      copyExternalImageToTexture: (src, dest, size) => {
-        copies.push({ source: src.source, texture: dest.texture, size });
-      },
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-    createTexture: (d) => {
-      const tex = {
-        width: d.size[0],
-        height: d.size[1],
-        format: d.format,
-        destroyed: false,
-        createView: () => ({ tex }),
-        destroy() {
-          this.destroyed = true;
-        },
-      };
-      textures.push(tex);
-      return tex;
-    },
-    createSampler: () => ({}),
-    createBindGroup: (desc) => ({ desc }),
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
+const makeFakeDevice = () => {
+  const gpu = createFakeGpuDevice({ maxTextureDimension2D: 4096 });
+  return {
+    device: gpu.device,
+    pipeline: gpu.pipeline,
+    textures: gpu.textures,
+    writes: gpu.textureWrites,
+    copies: gpu.copies,
   };
-  const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
-  return { device, pipeline, textures, writes, copies };
-}
+};
 
 void describe("Live App Frame URL validation & state parsing", () => {
   void it("allows loopback http and https URLs while blocking dangerous or local-file schemes", () => {

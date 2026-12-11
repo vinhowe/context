@@ -6,7 +6,7 @@ import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from 
 import { type LiveDrawableHost, syncLiveDrawableGeometry } from "./html-in-canvas-live.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { FULL_UV_RECT, type LiveDrawableSlice } from "./live-drawable-slice.ts";
-import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice } from "./test-harness.ts";
 
 interface FakeEl {
   tagName: string;
@@ -64,54 +64,8 @@ function makeFakeElement(tag: string): FakeEl {
 }
 
 function makeFakeGpu(withDrawElement: boolean) {
-  const textures: (GpuTextureLike & { destroyed: boolean })[] = [];
-  const drawCalls: { source: unknown; texture: GpuTextureLike }[] = [];
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 4096 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      ...(withDrawElement
-        ? {
-            drawElementImageToTexture: (src, dst) => {
-              drawCalls.push({ source: src.source, texture: dst.texture });
-            },
-          }
-        : {}),
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-    createTexture: (d) => {
-      const tex = {
-        width: d.size[0],
-        height: d.size[1],
-        destroyed: false,
-        createView: () => ({ tex }),
-        destroy() {
-          this.destroyed = true;
-        },
-      };
-      textures.push(tex);
-      return tex;
-    },
-    createSampler: () => ({}),
-    createBindGroup: (desc) => ({ bindGroup: desc }),
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
-  return { device, pipeline, textures, drawCalls };
+  const gpu = createFakeGpuDevice({ withDrawElement });
+  return { device: gpu.device, pipeline: gpu.pipeline, textures: gpu.textures, drawCalls: gpu.elementDraws };
 }
 
 function makeWidgetHtmlDesc(nodeId: string, w = 280, h = 180): ImageAssetDescriptor {

@@ -8,7 +8,7 @@ import { selectUploadTextureFormat } from "./image-pass-setup.ts";
 import { ImagePass } from "./image-pass.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
-import type { FrameView } from "./types.ts";
+import { createFakeGpuDevice, makeTestFrame } from "./test-harness.ts";
 import {
   computeCanvasBackingSize,
   configureDefaultWebGpuSurface,
@@ -18,62 +18,12 @@ import {
   switchSurfaceHdrMode,
   watchDisplayDynamicRange,
 } from "./webgpu-surface.ts";
-import type { GpuBufferLike, GpuCanvasConfigureDesc, GpuCanvasContextLike, GpuDeviceLike } from "./webgpu-types.ts";
+import type { GpuCanvasConfigureDesc, GpuCanvasContextLike } from "./webgpu-types.ts";
 
-function makeFakeDevice() {
-  const createdTextures: { size: [number, number] | [number, number, number]; format: string; usage: number }[] = [];
-  const copies: {
-    source: unknown;
-    format: string;
-    colorSpace?: string | undefined;
-    premult?: boolean | undefined;
-  }[] = [];
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const formatByTex = new WeakMap<object, string>();
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 8192 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: (src, dest) => {
-        copies.push({
-          source: src.source,
-          format: formatByTex.get(dest.texture) ?? "unknown",
-          colorSpace: dest.colorSpace,
-          premult: dest.premultipliedAlpha,
-        });
-      },
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-    createTexture: (d) => {
-      createdTextures.push({ ...d });
-      const tex = {
-        width: d.size[0],
-        height: d.size[1],
-        createView: () => ({}),
-        destroy: () => undefined,
-      };
-      formatByTex.set(tex, d.format);
-      return tex;
-    },
-    createSampler: () => ({}),
-    createBindGroup: (d) => d,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return { device, uniformBuf, createdTextures, copies };
-}
+const makeFakeDevice = () => {
+  const gpu = createFakeGpuDevice({ maxTextureDimension2D: 8192 });
+  return { device: gpu.device, uniformBuf: gpu.uniformBuf, createdTextures: gpu.textures, copies: gpu.copies };
+};
 
 void describe("WebGPU HDR surface negotiation (ctx-47137d)", () => {
   void it("caps oversampled scaled-4K backing stores above 4K while preserving native MacBook Pro & iPad DPR", () => {
@@ -308,27 +258,7 @@ void describe("Extended-sRGB target GPU texture format selection & HDR reconstru
       },
     ];
     const quads = new Float32Array(2 * IMAGE_FLOATS_PER_QUAD);
-    const z = new Float32Array(0);
-    const frame: FrameView = {
-      originX: 0,
-      originY: 0,
-      zoom: 1,
-      viewportW: 800,
-      viewportH: 600,
-      dpr: 1,
-      isDark: false,
-      rects: z,
-      inkSegments: z,
-      drawOps: z,
-      glyphs: z,
-      slugCurves: z,
-      slugBands: new Uint32Array(0),
-      slugEpoch: 0n,
-      imageQuads: quads,
-      imageAssets: assets,
-      imageAssetsEpoch: 1n,
-      reticle: null,
-    };
+    const frame = makeTestFrame({ imageQuads: quads, imageAssets: assets, imageAssetsEpoch: 1n });
 
     pass.prepare(frame);
     await bothReady;
