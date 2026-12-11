@@ -102,7 +102,7 @@ export interface WorkspaceStageContext {
   readonly getPrimaryCanvasPaneId: () => string | null;
   readonly getPrimaryOutlinerPaneId: () => string | null;
   readonly onOpenExtensions: () => void;
-  readonly onNewBrowserTabForPane: (paneId: string) => void;
+  readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
   readonly onReopenBrowserTab: () => void;
   readonly onCloseBrowserTab: (id: number) => void;
   readonly onPickSurfaceForPane: (paneId: string, surface: PaneSurface, title: string, split?: boolean) => void;

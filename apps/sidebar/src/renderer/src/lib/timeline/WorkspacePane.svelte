@@ -226,6 +226,7 @@
       {/if}
     {:else}
       <WorkspacePanePicker
+        browserStore={ctx.browserStore}
         activeTask={ctx.timeline.activeTask}
         liveTabs={ctx.browserStore.snapshot.tabs}
         agentThreads={ctx.getAgentThreads()}
@@ -234,7 +235,7 @@
         canClose={multiPane}
         onPickSurface={(nextSurface: PaneSurface, title: string, split?: boolean) =>
           ctx.onPickSurfaceForPane(paneId, nextSurface, title, split)}
-        onNewBrowserTab={() => ctx.onNewBrowserTabForPane(paneId)}
+        onOpenUrl={(url?: string, split?: boolean) => ctx.onNewBrowserTabForPane(paneId, url, split)}
         onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(paneId, name)}
         onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(paneId, title)}
         onCancel={() => {

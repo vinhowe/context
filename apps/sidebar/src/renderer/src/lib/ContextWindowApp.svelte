@@ -295,7 +295,7 @@
       canvasPalette.selectBoard(boardId);
     },
     onOpenExtensions: () => agentsRoute.openExtensions(),
-    onNewBrowserTabForPane: (paneId) => ws.openNewBrowserTab(undefined, paneId),
+    onNewBrowserTabForPane: (paneId, url, split) => ws.openNewBrowserTab(url, paneId, split),
     onReopenBrowserTab: ws.reopenBrowserTab,
     onCloseBrowserTab: (id) => browserStore.closeTab(id),
     onSplitDraggingChange: (dragging) => (splitDragging = dragging),

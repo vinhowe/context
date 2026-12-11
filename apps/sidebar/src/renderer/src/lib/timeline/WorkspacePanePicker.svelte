@@ -1,29 +1,19 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import type { AgentThreadSummary } from "@context/agents";
-  import { Button, Icon, Kbd, cn } from "@context/ui";
+  import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import { normalizeBrowserUrl } from "$shared/browser-url";
+  import type { BrowserHistoryEntry } from "$shared/chrome-import";
+  import { highlightText, type InlineCompletion } from "../browser/omnibox";
+  import type { BrowserStore } from "../browser/browser.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
-  import {
-    agentLinkKey,
-    type CanvasBoardOption,
-    type OutlinerThreadOption,
-    type PaneSurface,
-    type TimelineTask,
-  } from "./types";
-
-  type SurfaceIcon = "globe" | "bot" | "pen" | "list-tree";
-
-  interface PickerChoice {
-    readonly key: string;
-    readonly icon: SurfaceIcon;
-    readonly title: string;
-    readonly subtitle: string;
-    readonly inWorkspace: boolean;
-    readonly surface: PaneSurface;
-  }
+  import { buildPanePickerModel, type PanePickerChoice } from "./pane-picker-model";
+  import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface, TimelineTask } from "./types";
 
   const {
+    browserStore,
     activeTask,
     liveTabs,
     agentThreads,
@@ -31,11 +21,12 @@
     outlinerThreads,
     canClose,
     onPickSurface,
-    onNewBrowserTab,
+    onOpenUrl,
     onCreateOutliner,
     onCreateCanvas,
     onCancel,
   }: {
+    browserStore: BrowserStore;
     activeTask: TimelineTask | null;
     liveTabs: readonly BrowserTabSummary[];
     agentThreads: readonly AgentThreadSummary[];
@@ -43,106 +34,181 @@
     outlinerThreads: readonly OutlinerThreadOption[];
     canClose: boolean;
     onPickSurface: (surface: PaneSurface, title: string, split?: boolean) => void;
-    onNewBrowserTab: () => void;
+    onOpenUrl: (url?: string, split?: boolean) => void;
     onCreateOutliner: (name: string) => Promise<void>;
     onCreateCanvas: (title: string) => Promise<void>;
     onCancel: () => void;
   } = $props();
 
-  let query = $state("");
+  let draftQuery = $state("");
+  let typedPrefix = $state("");
   let selectedIndex = $state(0);
   let inputEl = $state<HTMLInputElement | null>(null);
+  let historyResults = $state.raw<readonly BrowserHistoryEntry[]>([]);
+  let searchSuggestions = $state.raw<readonly string[]>([]);
+  let inlineCompletion = $state<InlineCompletion | null>(null);
+  let querySeq = 0;
+  let suggestTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // invariant-ignore: no-unreasoned-effect -- auto-focuses inline surface picker input on mount
-  $effect(() => {
-    const raf = requestAnimationFrame(() => inputEl?.focus());
-    return () => cancelAnimationFrame(raf);
-  });
-
-  function collectChoices(): PickerChoice[] {
-    const linkedTabs = new Set(activeTask?.tabUids ?? []);
-    const linkedAgents = new Set(
-      (activeTask?.agentThreads ?? []).map((a) => agentLinkKey(a.environmentId, a.threadId)),
-    );
-    const linkedBoards = new Set((activeTask?.canvasBoards ?? []).map((c) => c.boardId));
-    const linkedOutliner = new Set((activeTask?.outlinerThreads ?? []).map((o) => o.threadId));
-    const tabChoices: PickerChoice[] = liveTabs.map((tab) => ({
-      key: `tab:${tab.uid}`,
-      icon: "globe",
-      title: tab.title || tab.url,
-      subtitle: tab.url,
-      inWorkspace: linkedTabs.has(tab.uid),
-      surface: { kind: "browser", tabUid: tab.uid },
-    }));
-    const agentChoices: PickerChoice[] = agentThreads
-      .filter((a) => !a.archived)
-      .map((agent) => ({
-        key: `agent:${agentLinkKey(agent.environmentId, agent.threadId)}`,
-        icon: "bot",
-        title: agent.title,
-        subtitle: `${agent.projectName}, ${agent.machineLabel}`,
-        inWorkspace: linkedAgents.has(agentLinkKey(agent.environmentId, agent.threadId)),
-        surface: { kind: "agent", environmentId: agent.environmentId, threadId: agent.threadId },
-      }));
-    const boardChoices: PickerChoice[] = canvasBoards.map((board) => ({
-      key: `canvas:${board.id}`,
-      icon: "pen",
-      title: board.title,
-      subtitle: "Canvas board",
-      inWorkspace: linkedBoards.has(board.id),
-      surface: { kind: "canvas", boardId: board.id },
-    }));
-    const outlinerChoices: PickerChoice[] = outlinerThreads.map((thread) => ({
-      key: `outliner:${thread.id}`,
-      icon: "list-tree",
-      title: thread.title,
-      subtitle: "Outliner thread",
-      inWorkspace: linkedOutliner.has(thread.id),
-      surface: { kind: "outliner", threadId: thread.id },
-    }));
-    return [...tabChoices, ...agentChoices, ...boardChoices, ...outlinerChoices].toSorted(
-      (a, b) => Number(b.inWorkspace) - Number(a.inWorkspace),
-    );
+  function cancelSuggestTimer(): void {
+    if (!suggestTimer) return;
+    clearTimeout(suggestTimer);
+    suggestTimer = null;
   }
 
-  const choices = $derived.by<readonly PickerChoice[]>(collectChoices);
+  function applyInlineAutofill(typed: string, comp: InlineCompletion | null): void {
+    inlineCompletion = comp;
+    if (!comp || !inputEl || document.activeElement !== inputEl) return;
+    draftQuery = comp.fullText;
+    requestAnimationFrame(() => {
+      if (inputEl && document.activeElement === inputEl && inputEl.value === comp.fullText) {
+        inputEl.setSelectionRange(typed.length, comp.fullText.length);
+      }
+    });
+  }
 
-  const filtered = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return choices.slice(0, 40);
-    return choices
-      .filter((c) => c.title.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q))
-      .slice(0, 40);
+  function refreshOmnibox(typed: string, allowInline: boolean): void {
+    const seq = ++querySeq;
+    cancelSuggestTimer();
+    void browserStore.listHistory(typed, 20).then((rows) => {
+      if (seq !== querySeq) return;
+      historyResults = rows;
+      if (allowInline) {
+        const next = buildPanePickerModel({
+          query: typed,
+          activeTask,
+          liveTabs,
+          agentThreads,
+          canvasBoards,
+          outlinerThreads,
+          history: rows,
+          searchSuggestions,
+        });
+        applyInlineAutofill(typed, next.inlineCompletion);
+      }
+    });
+    const clean = typed.trim();
+    if (clean.length < 2) {
+      searchSuggestions = [];
+      return;
+    }
+    suggestTimer = setTimeout(() => {
+      suggestTimer = null;
+      void browserStore.suggestSearch(clean).then((list) => {
+        if (seq === querySeq) searchSuggestions = list;
+      });
+    }, 120);
+  }
+
+  // invariant-ignore: no-unreasoned-effect -- focuses the omnibox input and seeds top history on mount; clears pending suggest timer on unmount
+  $effect(() => {
+    untrack(() => refreshOmnibox("", false));
+    const raf = requestAnimationFrame(() => inputEl?.focus());
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelSuggestTimer();
+    };
   });
 
+  const model = $derived(
+    buildPanePickerModel({
+      query: typedPrefix,
+      activeTask,
+      liveTabs,
+      agentThreads,
+      canvasBoards,
+      outlinerThreads,
+      history: historyResults,
+      searchSuggestions,
+    }),
+  );
+
+  const filtered = $derived(model.choices);
   const clampedIndex = $derived(filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1));
 
   function stepSelection(delta: -1 | 1): void {
-    if (filtered.length > 0) selectedIndex = (clampedIndex + delta + filtered.length) % filtered.length;
+    if (filtered.length === 0) return;
+    selectedIndex = (clampedIndex + delta + filtered.length) % filtered.length;
+    inlineCompletion = null;
+  }
+
+  function runChoice(choice: PanePickerChoice, split = false): void {
+    cancelSuggestTimer();
+    if (choice.kind === "surface") {
+      onPickSurface(choice.surface, choice.title, split);
+      return;
+    }
+    const target = choice.kind === "search" ? normalizeBrowserUrl(choice.query) : choice.url;
+    onOpenUrl(target, split);
+  }
+
+  function submitCurrent(split: boolean): void {
+    if (inlineCompletion && clampedIndex === 0 && draftQuery === inlineCompletion.fullText) {
+      cancelSuggestTimer();
+      onOpenUrl(inlineCompletion.url, split);
+      return;
+    }
+    const chosen = filtered[clampedIndex];
+    if (chosen) {
+      runChoice(chosen, split);
+      return;
+    }
+    const trimmed = draftQuery.trim();
+    if (trimmed) onOpenUrl(normalizeBrowserUrl(trimmed), split);
+  }
+
+  function handleInput(event: Event): void {
+    const inputEv = event as InputEvent;
+    const raw = (event.currentTarget as HTMLInputElement).value;
+    draftQuery = raw;
+    typedPrefix = raw;
+    selectedIndex = 0;
+    inlineCompletion = null;
+    const isDelete = inputEv.inputType.startsWith("delete");
+    refreshOmnibox(raw, !isDelete);
+  }
+
+  function acceptHighlighted(): void {
+    const picked = filtered[clampedIndex];
+    const next = picked?.acceptText;
+    if (!next) return;
+    draftQuery = next;
+    typedPrefix = next;
+    inlineCompletion = null;
+    refreshOmnibox(next, false);
+  }
+
+  function moveDelta(event: KeyboardEvent): -1 | 0 | 1 {
+    const lower = event.key.toLowerCase();
+    if (event.key === "ArrowDown" || (event.ctrlKey && (lower === "j" || lower === "n"))) return 1;
+    if (event.key === "ArrowUp" || (event.ctrlKey && (lower === "k" || lower === "p"))) return -1;
+    return 0;
   }
 
   function handleKeydown(event: KeyboardEvent): void {
-    const lower = event.key.toLowerCase();
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       onCancel();
       return;
     }
-    if (event.key === "ArrowDown" || (event.ctrlKey && lower === "j")) {
+    const delta = moveDelta(event);
+    if (delta !== 0) {
       event.preventDefault();
-      stepSelection(1);
-    } else if (event.key === "ArrowUp" || (event.ctrlKey && lower === "k")) {
+      return stepSelection(delta);
+    }
+    if (event.key === "Tab" && filtered.length > 0) {
       event.preventDefault();
-      stepSelection(-1);
-    } else if (event.key === "Enter") {
+      return acceptHighlighted();
+    }
+    if (event.key === "Enter") {
       event.preventDefault();
-      const chosen = filtered[clampedIndex];
-      if (chosen) onPickSurface(chosen.surface, chosen.title, event.shiftKey);
+      submitCurrent(event.shiftKey);
     }
   }
+
   function createTitle(fallback: string): string {
-    const trimmed = query.trim();
+    const trimmed = typedPrefix.trim();
     return trimmed.length > 0 ? trimmed : (activeTask?.name ?? fallback);
   }
 </script>
@@ -166,7 +232,12 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
-      <Button variant="outline" size="sm" class="h-6 px-2 text-2xs" onclick={onNewBrowserTab}>
+      <Button
+        variant="outline"
+        size="sm"
+        class="h-6 px-2 text-2xs"
+        onclick={() => onOpenUrl(typedPrefix.trim() ? normalizeBrowserUrl(typedPrefix.trim()) : undefined)}
+      >
         <Icon name="globe" class="size-3" />
         <span><Copy id="browser.multiplex.new_tab" /></span>
       </Button>
@@ -190,24 +261,35 @@
       </Button>
     </div>
 
-    <div class="flex items-center gap-1.5 rounded-control border border-border bg-surface px-2.5">
+    <div
+      class="flex items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30"
+    >
       <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
       <input
         bind:this={inputEl}
-        bind:value={query}
+        value={draftQuery}
         type="text"
+        spellcheck="false"
+        autocomplete="off"
+        role="combobox"
+        aria-expanded={filtered.length > 0}
+        aria-controls="ctx-pane-picker-list"
         placeholder={copyPlain("browser.multiplex.pick_surface_placeholder")}
         class={cn(
           "h-8 min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground",
           draftPlaceholder("browser.multiplex.pick_surface_placeholder"),
         )}
-        oninput={() => (selectedIndex = 0)}
+        oninput={handleInput}
         onkeydown={handleKeydown}
       />
       <Kbd>Esc</Kbd>
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto rounded-control border border-border/70 p-1">
+    <div
+      id="ctx-pane-picker-list"
+      role="listbox"
+      class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto rounded-control border border-border/70 p-1"
+    >
       {#if filtered.length === 0}
         <p class="px-3 py-6 text-center text-xs text-muted-foreground">
           <Copy id="browser.multiplex.no_matching_surfaces" />
@@ -216,22 +298,46 @@
         {#each filtered as choice, idx (choice.key)}
           <button
             type="button"
+            role="option"
+            aria-selected={idx === clampedIndex}
             tabindex={-1}
             class={cn(
               "flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-xs transition-colors",
               idx === clampedIndex ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
             )}
             onpointermove={() => (selectedIndex = idx)}
-            onclick={(e: MouseEvent) => onPickSurface(choice.surface, choice.title, e.shiftKey)}
+            onclick={(e: MouseEvent) => runChoice(choice, e.shiftKey)}
           >
             <Icon name={choice.icon} class="size-3.5 shrink-0 text-muted-foreground" />
             <span class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate font-medium">{choice.title}</span>
-              <span class="truncate text-2xs text-muted-foreground">{choice.subtitle}</span>
+              {#if choice.kind === "url" && choice.isGo}
+                <span class="truncate font-medium">
+                  <Copy id="browser.omnibox.go_to" params={{ url: choice.title }} />
+                </span>
+              {:else}
+                <span class="truncate font-medium">
+                  {#each highlightText(choice.title, typedPrefix) as seg, sIdx (`${sIdx}:${seg.text}`)}
+                    <span class={seg.match ? "font-semibold" : undefined}>{seg.text}</span>
+                  {/each}
+                </span>
+              {/if}
+              <span class="truncate text-2xs text-muted-foreground">
+                {#each highlightText(choice.subtitle, typedPrefix) as seg, sIdx (`${sIdx}:${seg.text}`)}
+                  <span class={seg.match ? "font-semibold text-foreground" : undefined}>{seg.text}</span>
+                {/each}
+              </span>
             </span>
-            {#if choice.inWorkspace}
+            {#if choice.kind === "surface" && choice.inWorkspace}
               <span class="shrink-0 rounded-control bg-secondary px-1.5 py-0.5 text-3xs text-secondary-foreground">
                 <Copy id="browser.multiplex.in_workspace" />
+              </span>
+            {:else if choice.kind === "surface" && choice.badge}
+              <Badge variant="outline" size="xs">
+                <Copy id={choice.badge === "pinned" ? "browser.omnibox.pinned" : "browser.omnibox.switch_tab"} />
+              </Badge>
+            {:else if choice.kind === "search"}
+              <span class="shrink-0 text-2xs text-muted-foreground">
+                <Copy id="browser.omnibox.search_google" />
               </span>
             {/if}
           </button>

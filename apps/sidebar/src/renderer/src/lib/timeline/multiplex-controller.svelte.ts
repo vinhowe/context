@@ -202,7 +202,7 @@ export interface WorkspaceActionsDeps {
 
 export interface WorkspaceSurfaceActions {
   readonly openBrowserTab: (id: number, split?: boolean) => void;
-  readonly openNewBrowserTab: (url?: string, targetPaneId?: string) => void;
+  readonly openNewBrowserTab: (url?: string, targetPaneId?: string, split?: boolean) => void;
   readonly reopenBrowserTab: () => void;
   readonly openOutlinerThread: (threadId: string, split?: boolean) => void;
   readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
@@ -286,7 +286,12 @@ export function applyContextOpenTarget(
   return next;
 }
 
-function openTabIntoPane(deps: WorkspaceActionsDeps, url: string | undefined, targetPaneId: string | undefined): void {
+function openTabIntoPane(
+  deps: WorkspaceActionsDeps,
+  url: string | undefined,
+  targetPaneId: string | undefined,
+  split = false,
+): void {
   deps.ensureStage();
   void deps.browserStore.openTab(url).then(async (newId) => {
     if (newId === null) return;
@@ -297,7 +302,9 @@ function openTabIntoPane(deps: WorkspaceActionsDeps, url: string | undefined, ta
     }
     if (!tab) return;
     const surf: PaneSurface = { kind: "browser", tabUid: tab.uid };
-    if (targetPaneId) deps.timeline.replacePaneSurface(targetPaneId, surf);
+    linkSurfaceToTask(deps.timeline, surf, tab.title || tab.url);
+    if (split) deps.timeline.openSurface(surf, "split-right");
+    else if (targetPaneId) deps.timeline.replacePaneSurface(targetPaneId, surf);
     else deps.timeline.openSurface(surf);
   });
 }
@@ -340,7 +347,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
   };
   return {
     openBrowserTab: (id, split = false) => openBrowserTabInStage(deps, id, split),
-    openNewBrowserTab: (url, targetPaneId) => openTabIntoPane(deps, url, targetPaneId),
+    openNewBrowserTab: (url, targetPaneId, split = false) => openTabIntoPane(deps, url, targetPaneId, split),
     reopenBrowserTab: () => {
       deps.ensureStage();
       void browserStore.reopenTab();
@@ -392,7 +399,7 @@ export interface StageContextDeps {
   readonly getPrimaryOutlinerPaneId: () => string | null;
   readonly onSelectCanvasBoard: (boardId: string) => void;
   readonly onOpenExtensions: () => void;
-  readonly onNewBrowserTabForPane: (paneId: string) => void;
+  readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
   readonly onReopenBrowserTab: () => void;
   readonly onCloseBrowserTab: (id: number) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;

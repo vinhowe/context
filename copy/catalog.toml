@@ -4863,7 +4863,7 @@ template = "Add to workspace pane"
 
 [entries."browser.multiplex.pick_surface_placeholder"]
 status = "draft"
-template = "Filter tabs, threads, boards, notes..."
+template = "Enter URL, search web, or pick a tab, thread, board, or note..."
 
 [entries."browser.multiplex.no_matching_surfaces"]
 status = "draft"

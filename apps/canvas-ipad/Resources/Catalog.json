@@ -1024,7 +1024,7 @@
   },
   "browser.multiplex.pick_surface_placeholder": {
     "status": "draft",
-    "template": "Filter tabs, threads, boards, notes..."
+    "template": "Enter URL, search web, or pick a tab, thread, board, or note..."
   },
   "browser.multiplex.pick_surface_title": {
     "status": "draft",
