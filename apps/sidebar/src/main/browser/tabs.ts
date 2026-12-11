@@ -47,6 +47,7 @@ export interface TabPoolDeps {
 
 export class BrowserTabPool {
   private readonly tabs = new Map<number, ManagedTab>();
+  private readonly materializedIds = new Map<number, number>();
   private readonly viewHost: BrowserViewHost;
   private activeId: number | null = null;
   private virtualSeq = 0;
@@ -111,6 +112,7 @@ export class BrowserTabPool {
     if (active || this.activeId === null) {
       this.activeId = tab.id;
       this.notifyExtensionSelected(tab);
+      this.syncSingleSlotLayout(tab);
     }
     void wc.loadURL(normalized).catch(() => undefined);
     this.syncMountedView();
@@ -141,8 +143,15 @@ export class BrowserTabPool {
     this.layout = { ...this.layout, slots: [{ ...only, tabId: tab.id, tabUid: tab.uid }] };
   }
 
+  private resolveTabById(id: number): ManagedTab | undefined {
+    const direct = this.tabs.get(id);
+    if (direct) return direct;
+    const mapped = this.materializedIds.get(id);
+    return mapped !== undefined ? this.tabs.get(mapped) : undefined;
+  }
+
   select(id: number): void {
-    const tab = this.tabs.get(id);
+    const tab = this.resolveTabById(id);
     if (!tab) return;
     const materialized = this.materializeIfNeeded(tab);
     const changed = this.activeId !== materialized.id;
@@ -312,24 +321,14 @@ export class BrowserTabPool {
     return becameVisible && this.activeId !== null ? [{ tabId: this.activeId }] : [];
   }
 
-  private syncActiveSlot(next: BrowserViewportLayout): boolean {
-    if (!next.visible || !next.slots) return false;
-    const primary = next.slots.find((s) => s.active) ?? next.slots[0];
-    if (!primary) return false;
-    const tab = findManagedTabByRef(this.tabs, primary);
-    if (!tab || tab.id === this.activeId) return false;
-    this.activeId = tab.id;
-    this.notifyExtensionSelected(tab);
-    return true;
-  }
-
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
     const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
     this.layout = next;
-    const materialized = this.materializeTabs(this.layoutTabRefsToMaterialize(next, becameVisible));
-    const activeChanged = this.syncActiveSlot(next);
-    if (materialized || activeChanged) this.deps.onTabsChanged();
+    // Never mutate `activeId` from layout geometry (otherwise stale in-flight layouts oscillate with `browser:tabs`).
+    if (this.materializeTabs(this.layoutTabRefsToMaterialize(next, becameVisible))) {
+      this.deps.onTabsChanged();
+    }
     this.syncMountedView();
     if (shellLowered) this.activeWebContents()?.focus();
   }
@@ -364,6 +363,7 @@ export class BrowserTabPool {
       if (tab.wc && !tab.wc.isDestroyed()) tab.wc.close();
     }
     this.tabs.clear();
+    this.materializedIds.clear();
   }
 
   private ensureDevToolsAttached(tab: ManagedTab): boolean {
@@ -450,6 +450,7 @@ export class BrowserTabPool {
     tab.id = wc.id;
     tab.view = view;
     tab.wc = wc;
+    if (oldId < 0) this.materializedIds.set(oldId, wc.id);
     for (const [k, v] of ordered) this.tabs.set(k === oldId ? wc.id : k, v);
     this.wireTab(tab, wc);
     this.withExtensionNotify((ext) => ext.addTab(wc, host));
