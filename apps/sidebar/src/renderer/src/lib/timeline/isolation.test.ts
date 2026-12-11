@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildTaskCardEntries,
+  isBarePickerLayout,
   isSurfaceAllowedInTask,
   isTabAllowedInActiveWorkspace,
   resolveClosedTabReplacement,
+  resolveTargetWorkspaceForSurface,
   sanitizeTimelineState,
 } from "./isolation";
 import { listLeaves, singlePaneLayout, splitPane } from "./layout";
-import { createTask, EMPTY_TIMELINE, linkTab, parseTimelineState, setTaskLayout, setUnassignedLayout } from "./model";
+import {
+  createTask,
+  EMPTY_TIMELINE,
+  linkAgentThread,
+  linkTab,
+  parseTimelineState,
+  setTaskLayout,
+  setUnassignedLayout,
+} from "./model";
 
 const T0 = Date.UTC(2026, 11, 11, 18, 0, 0);
 
@@ -103,5 +114,41 @@ describe("workspace isolation invariants", () => {
     expect(isSurfaceAllowedInTask(taskA, { kind: "picker" })).toBe(true);
     expect(isSurfaceAllowedInTask(taskA, { kind: "browser", tabUid: "tab-a1" })).toBe(true);
     expect(isSurfaceAllowedInTask(taskA, { kind: "browser", tabUid: "tab-b1" })).toBe(false);
+  });
+
+  it("routes plain opens to the owning workspace and detects bare picker layouts", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 60_000)!;
+    let state = linkAgentThread(b.state, a.task.id, { environmentId: "env", threadId: "chat-a", title: "Chat A" });
+    state = linkTab(state, a.task.id, "tab-a");
+    // Task B is active.
+    expect(
+      resolveTargetWorkspaceForSurface(state, { kind: "agent", environmentId: "env", threadId: "chat-a" }),
+    ).toEqual({ kind: "switch", taskId: a.task.id });
+    expect(resolveTargetWorkspaceForSurface(state, { kind: "browser", tabUid: "tab-a" })).toEqual({
+      kind: "switch",
+      taskId: a.task.id,
+    });
+    // Unassigned browser tab clicked from Cmd+T or Unassigned switches to Unassigned (null).
+    expect(resolveTargetWorkspaceForSurface(state, { kind: "browser", tabUid: "tab-free" })).toEqual({
+      kind: "switch",
+      taskId: null,
+    });
+    expect(resolveTargetWorkspaceForSurface(state, { kind: "browser", tabUid: "tab-free" }, null)).toEqual({
+      kind: "switch",
+      taskId: null,
+    });
+    // Unowned agent chat stays in the current workspace (auto-associates into Task B).
+    expect(
+      resolveTargetWorkspaceForSurface(state, { kind: "agent", environmentId: "env", threadId: "chat-new" }),
+    ).toEqual({ kind: "current" });
+
+    // Bare picker detection & one-card-per-task ordering (active task first).
+    expect(isBarePickerLayout(undefined)).toBe(true);
+    expect(isBarePickerLayout(singlePaneLayout({ kind: "picker" }, "p1"))).toBe(true);
+    expect(isBarePickerLayout(singlePaneLayout({ kind: "browser", tabUid: "tab-a" }, "p1"))).toBe(false);
+
+    const cards = buildTaskCardEntries(state, T0 + 120_000);
+    expect(cards.map((c) => `${c.task.name}:${c.active}`)).toEqual(["Task B:true", "Task A:false"]);
   });
 });

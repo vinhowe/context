@@ -1,5 +1,10 @@
 import type { AgentThreadSummary } from "@context/agents";
-import { isTabAllowedInActiveWorkspace, resolveClosedTabReplacement, sanitizeTimelineState } from "./isolation";
+import {
+  buildTaskCardEntries,
+  isTabAllowedInActiveWorkspace,
+  resolveClosedTabReplacement,
+  sanitizeTimelineState,
+} from "./isolation";
 import {
   closePane,
   cycleFocus,
@@ -20,9 +25,7 @@ import {
   toggleZoom,
 } from "./layout";
 import {
-  buildSessionFeed,
   createTask,
-  deleteSession,
   deleteTask,
   EMPTY_TIMELINE,
   findTaskByOutlinerThread,
@@ -62,9 +65,9 @@ import type {
   PaneAxis,
   PaneDirection,
   PaneSurface,
-  SessionFeedEntry,
   TaskAgentLink,
   TaskCanvasLink,
+  TaskCardEntry,
   TaskOutlinerLink,
   TaskTabSnapshot,
   TimelineState,
@@ -160,8 +163,8 @@ export class TimelineStore {
     return layout ? findPaneByKind(layout.root, "outliner") !== null : false;
   }
 
-  get feed(): readonly SessionFeedEntry[] {
-    return buildSessionFeed(this.state, this.now);
+  get taskCards(): readonly TaskCardEntry[] {
+    return buildTaskCardEntries(this.state, this.now);
   }
 
   get tasksMru(): readonly TimelineTask[] {
@@ -327,9 +330,6 @@ export class TimelineStore {
   }
   deleteTask(taskId: string): void {
     this.commit(deleteTask(this.state, taskId, Date.now()));
-  }
-  deleteSession(sessionId: string): void {
-    this.commit(deleteSession(this.state, sessionId, Date.now()));
   }
   switchTask(taskId: string): void {
     const now = Date.now();

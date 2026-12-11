@@ -6,7 +6,6 @@ import {
   nextTaskColor,
   type LiveTabRef,
   type MoveSurfaceRequest,
-  type SessionFeedEntry,
   type TaskAgentLink,
   type TaskCanvasLink,
   type TaskColorId,
@@ -22,7 +21,6 @@ import {
 export { EMPTY_TIMELINE, parseTimelineState };
 
 export const BOUNCE_COALESCE_MS = 60_000;
-export const IDLE_GAP_THRESHOLD_MS = 15 * 60_000;
 const MAX_CLOSED_TABS_PER_TASK = 20;
 
 function makeId(prefix: string, now: number): string {
@@ -115,22 +113,6 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
     sessions: activeTaskId ? sessions : closeOpenSessions(sessions, now),
     activeTaskId,
     ...(taskMru ? { taskMru } : {}),
-  };
-}
-
-/** Delete a single session instance; removes the parent task too if no sessions remain for it. */
-export function deleteSession(state: TimelineState, sessionId: string, now: number): TimelineState {
-  const target = state.sessions.find((s) => s.id === sessionId);
-  if (!target) return state;
-  const remaining = state.sessions.filter((s) => s.id !== sessionId);
-  if (!remaining.some((s) => s.taskId === target.taskId)) {
-    return deleteTask(state, target.taskId, now);
-  }
-  const wasActive = target.endAt === null && state.activeTaskId === target.taskId;
-  return {
-    ...state,
-    sessions: wasActive ? closeOpenSessions(remaining, now) : remaining,
-    activeTaskId: wasActive ? null : state.activeTaskId,
   };
 }
 
@@ -434,36 +416,6 @@ export function unassignedTabs<T extends { readonly uid: string }>(
     for (const uid of task.tabUids) assigned.add(uid);
   }
   return liveTabs.filter((tab) => !assigned.has(tab.uid));
-}
-
-/** Newest-first chronological feed of work sessions with idle gap markers >= 15m. */
-export function buildSessionFeed(state: TimelineState, now: number): readonly SessionFeedEntry[] {
-  const byId = new Map(state.tasks.map((t) => [t.id, t]));
-  const chronological = state.sessions.filter((s) => byId.has(s.taskId)).toSorted((a, b) => a.startAt - b.startAt);
-  const feed: SessionFeedEntry[] = [];
-  for (let i = chronological.length - 1; i >= 0; i--) {
-    const session = chronological[i];
-    const task = session ? byId.get(session.taskId) : undefined;
-    if (!session || !task) continue;
-    const newer = chronological[i + 1];
-    const end = session.endAt ?? now;
-    const gap = newer && session.endAt !== null ? newer.startAt - session.endAt : 0;
-    feed.push({
-      session,
-      task,
-      active: session.endAt === null && state.activeTaskId === session.taskId,
-      durationMs: Math.max(0, end - session.startAt),
-      gapAboveMs: gap >= IDLE_GAP_THRESHOLD_MS ? gap : null,
-    });
-  }
-  return feed;
-}
-
-export function formatClock(ms: number): string {
-  const d = new Date(ms);
-  const h = String(d.getHours()).padStart(2, "0");
-  const m = String(d.getMinutes()).padStart(2, "0");
-  return `${h}:${m}`;
 }
 
 export function formatDuration(ms: number): string {

@@ -8,6 +8,7 @@
     title,
     selected = false,
     visible = false,
+    dragging = false,
     otherTasks = [],
     removeLabel,
     extraAction,
@@ -15,12 +16,12 @@
     onOpen,
     onSplit,
     onRemove,
-    onDragStart,
-    onDragEnd,
+    onPointerDown,
   }: {
     title: string;
     selected?: boolean;
     visible?: boolean;
+    dragging?: boolean;
     otherTasks?: readonly TimelineTask[];
     removeLabel: string;
     extraAction?: Snippet;
@@ -28,19 +29,17 @@
     onOpen: (event: MouseEvent) => void;
     onSplit: () => void;
     onRemove: () => void;
-    onDragStart?: (event: DragEvent) => void;
-    onDragEnd?: () => void;
+    onPointerDown?: (event: PointerEvent) => void;
   } = $props();
 </script>
 
 <div
   role="listitem"
-  draggable={Boolean(onDragStart)}
-  ondragstart={onDragStart}
-  ondragend={onDragEnd}
+  onpointerdown={onPointerDown}
   class={cn(
-    "group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs transition-colors",
-    onDragStart && "cursor-grab active:cursor-grabbing",
+    "group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs transition-colors select-none",
+    onPointerDown && "cursor-grab active:cursor-grabbing",
+    dragging && "opacity-45",
     selected
       ? "bg-secondary font-medium text-secondary-foreground"
       : visible
@@ -70,31 +69,33 @@
       {/each}
     </span>
   {/if}
-  <Button
-    variant="ghost"
-    size="icon-xs"
-    tabindex={-1}
-    aria-label={copyPlain("browser.multiplex.open_in_split")}
-    class="opacity-0 transition-opacity group-hover/row:opacity-100"
-    onclick={(e: MouseEvent) => {
-      e.stopPropagation();
-      onSplit();
-    }}
-  >
-    <Icon name="distribute-h" class="size-2.5" />
-  </Button>
-  {@render extraAction?.()}
-  <Button
-    variant="ghost"
-    size="icon-xs"
-    tabindex={-1}
-    aria-label={removeLabel}
-    class={cn("opacity-0 transition-opacity group-hover/row:opacity-100", selected && "opacity-70")}
-    onclick={(e: MouseEvent) => {
-      e.stopPropagation();
-      onRemove();
-    }}
-  >
-    <Icon name="x" class="size-3" />
-  </Button>
+  <span data-row-action class="contents">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-label={copyPlain("browser.multiplex.open_in_split")}
+      class="opacity-0 transition-opacity group-hover/row:opacity-100"
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onSplit();
+      }}
+    >
+      <Icon name="distribute-h" class="size-2.5" />
+    </Button>
+    {@render extraAction?.()}
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-label={removeLabel}
+      class={cn("opacity-0 transition-opacity group-hover/row:opacity-100", selected && "opacity-70")}
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onRemove();
+      }}
+    >
+      <Icon name="x" class="size-3" />
+    </Button>
+  </span>
 </div>

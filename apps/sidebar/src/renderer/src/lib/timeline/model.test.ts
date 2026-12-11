@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { buildTaskCardEntries } from "./isolation";
 import {
   BOUNCE_COALESCE_MS,
-  buildSessionFeed,
   createTask,
-  deleteSession,
   deleteTask,
   EMPTY_TIMELINE,
-  formatClock,
   formatDuration,
-  IDLE_GAP_THRESHOLD_MS,
   linkTab,
   moveSurfaceBetweenTasks,
   parseTimelineState,
@@ -145,20 +142,17 @@ describe("task timeline model", () => {
     expect(s.tasks).toHaveLength(1);
   });
 
-  it("builds newest-first session feed with idle gap markers", () => {
+  it("builds one recency-ordered card per task with aggregated session duration", () => {
     const a = createTask(EMPTY_TIMELINE, "Tax", T0);
     if (!a) throw new Error("expected task a");
     let s = pauseTask(a.state, T0 + 20 * MIN);
-    s = switchTask(s, a.task.id, T0 + 20 * MIN + IDLE_GAP_THRESHOLD_MS + 5 * MIN);
+    s = switchTask(s, a.task.id, T0 + 40 * MIN);
 
-    const feed = buildSessionFeed(s, T0 + 50 * MIN);
-    expect(feed).toHaveLength(2);
-    expect(feed[0]?.active).toBe(true);
-    expect(feed[0]?.gapAboveMs).toBeNull();
-    expect(feed[1]?.active).toBe(false);
-    expect(feed[1]?.gapAboveMs).toBe(IDLE_GAP_THRESHOLD_MS + 5 * MIN);
+    const cards = buildTaskCardEntries(s, T0 + 50 * MIN);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.active).toBe(true);
+    expect(cards[0]?.durationMs).toBe(30 * MIN);
     expect(formatDuration(90 * MIN)).toBe("1h 30m");
-    expect(formatClock(T0)).toMatch(/^\d{2}:\d{2}$/);
   });
 
   it("parses persisted snapshots defensively and builds a valid sample day", () => {
@@ -252,13 +246,10 @@ describe("task timeline model", () => {
     expect(unassigned.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Howe"]);
   });
 
-  it("prunes unlinked surfaces from task layout and deletes past sessions cleanly", () => {
+  it("prunes unlinked surfaces from task layout cleanly", () => {
     const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
     const b = createTask(a.state, "Task B", T0 + 120_000)!;
     let state = switchTask(b.state, a.task.id, T0 + 240_000);
-    // Task A now has 2 sessions; Task B has 1 past session.
-    expect(state.sessions.filter((s) => s.taskId === a.task.id)).toHaveLength(2);
-    expect(state.sessions.filter((s) => s.taskId === b.task.id)).toHaveLength(1);
 
     // Link tab + agent to Task A and show both in Task A's split layout.
     state = linkTab(state, a.task.id, "u1");
@@ -280,15 +271,8 @@ describe("task timeline model", () => {
       { kind: "picker" },
     ]);
 
-    // Deleting Task A's older session removes only that session while keeping Task A active.
-    const olderSessionA = state.sessions.find((s) => s.taskId === a.task.id && s.endAt !== null)!;
-    state = deleteSession(state, olderSessionA.id, T0 + 300_000);
-    expect(state.sessions.filter((s) => s.taskId === a.task.id)).toHaveLength(1);
-    expect(state.activeTaskId).toBe(a.task.id);
-
-    // Deleting Task B's sole past session removes Task B cleanly so no orphan task lingers.
-    const soleSessionB = state.sessions.find((s) => s.taskId === b.task.id)!;
-    state = deleteSession(state, soleSessionB.id, T0 + 310_000);
+    // Deleting Task B removes it and its sessions while keeping Task A active.
+    state = deleteTask(state, b.task.id, T0 + 300_000);
     expect(state.tasks.some((t) => t.id === b.task.id)).toBe(false);
     expect(state.sessions.some((s) => s.taskId === b.task.id)).toBe(false);
     expect(state.activeTaskId).toBe(a.task.id);

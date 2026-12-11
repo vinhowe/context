@@ -3,6 +3,7 @@ import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import { store as outlinerStore } from "../store.svelte";
+import { isBarePickerLayout } from "./isolation";
 import { findPaneById } from "./layout";
 import { TimelineMruController } from "./mru-controller.svelte";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
@@ -53,7 +54,6 @@ export interface ContextTimelineHost {
   readonly createTaskAndOpen: (name: string) => TimelineTask | null;
   readonly switchTaskAndRestore: (taskId: string) => void;
   readonly pauseTaskAndRestore: () => void;
-  readonly deleteSessionAndSync: (sessionId: string) => void;
   readonly deleteTaskAndSync: (taskId: string) => void;
   readonly moveSurfaceAndSync: (req: MoveSurfaceRequest) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
@@ -114,7 +114,7 @@ function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): vo
   deps.pruneSlots();
   const task = deps.timeline.state.tasks.find((t) => t.id === taskId);
   if (!task) return;
-  if (task.layout) {
+  if (task.layout && !isBarePickerLayout(task.layout)) {
     const focused = findPaneById(task.layout.root, task.layout.focusedPaneId);
     if (focused) deps.syncBrowserTabForSurface(focused.surface);
     return;
@@ -145,13 +145,6 @@ function createTaskWithStage(deps: ContextTimelineHostDeps, name: string): Timel
   deps.ensureStage();
   deps.pruneSlots();
   return created;
-}
-
-function deleteSessionWithSync(deps: ContextTimelineHostDeps, sessionId: string): void {
-  const wasActive = deps.timeline.state.activeTaskId;
-  deps.timeline.deleteSession(sessionId);
-  if (wasActive !== deps.timeline.state.activeTaskId) restoreUnassignedWorkspace(deps);
-  else deps.pruneSlots();
 }
 
 function deleteTaskWithSync(deps: ContextTimelineHostDeps, taskId: string): void {
@@ -215,7 +208,6 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
       timeline.pauseTask();
       restoreUnassignedWorkspace(deps);
     },
-    deleteSessionAndSync: (sessionId) => deleteSessionWithSync(deps, sessionId),
     deleteTaskAndSync: (taskId) => deleteTaskWithSync(deps, taskId),
     moveSurfaceAndSync: (req) => {
       timeline.moveSurfaceBetweenTasks(req);

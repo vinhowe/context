@@ -1,8 +1,24 @@
-// Single authoritative workspace isolation invariants:
+// Single authoritative workspace isolation & routing invariants:
 // every task's split layout may only display surfaces linked to that task (or a picker),
-// and Unassigned layout may only display browser tabs not owned by any task.
+// Unassigned layout may only display browser tabs not owned by any task,
+// and opening an item owned by another workspace switches there unless explicitly split.
 import { closePane, listLeaves } from "./layout";
-import { agentLinkKey, type PaneSurface, type TimelineState, type TimelineTask, type WorkspaceLayout } from "./types";
+import {
+  agentLinkKey,
+  type PaneSurface,
+  type TaskCardEntry,
+  type TimelineState,
+  type TimelineTask,
+  type WorkspaceLayout,
+} from "./types";
+import { orderTasksMru } from "./workspace";
+
+export type SurfaceRouteDecision =
+  { readonly kind: "current" } | { readonly kind: "switch"; readonly taskId: string | null };
+
+export function isBarePickerLayout(layout: WorkspaceLayout | undefined): boolean {
+  return !layout || (layout.root.kind === "leaf" && layout.root.surface.kind === "picker");
+}
 
 export function isSurfaceAllowedInTask(task: TimelineTask, surface: PaneSurface): boolean {
   if (surface.kind === "picker") return true;
@@ -13,6 +29,56 @@ export function isSurfaceAllowedInTask(task: TimelineTask, surface: PaneSurface)
   }
   if (surface.kind === "canvas") return task.canvasBoards.some((c) => c.boardId === surface.boardId);
   return task.outlinerThreads.some((o) => o.threadId === surface.threadId);
+}
+
+function preferredOwnerTaskId(state: TimelineState, owners: readonly TimelineTask[]): string | null {
+  const ownerIds = new Set(owners.map((t) => t.id));
+  const preferred = orderTasksMru(state).find((t) => ownerIds.has(t.id)) ?? owners[0];
+  return preferred?.id ?? null;
+}
+
+/**
+ * Determine which workspace should handle a plain (non-split) open of `surface`:
+ * - If `explicitWorkspaceId` is given (e.g. clicking inside a specific task card or Unassigned), switch there.
+ * - Otherwise (Cmd+T / All sidebar): stay if the active task owns it; switch to the most-recent owning task
+ *   if another task owns it; switch to Unassigned for an unassigned browser tab; stay in current workspace for
+ *   brand-new / unowned non-browser surfaces.
+ */
+export function resolveTargetWorkspaceForSurface(
+  state: TimelineState,
+  surface: PaneSurface,
+  explicitWorkspaceId?: string | null,
+): SurfaceRouteDecision {
+  if (explicitWorkspaceId !== undefined) {
+    return explicitWorkspaceId === state.activeTaskId
+      ? { kind: "current" }
+      : { kind: "switch", taskId: explicitWorkspaceId };
+  }
+  if (surface.kind === "picker") return { kind: "current" };
+  const owners = state.tasks.filter((task) => isSurfaceAllowedInTask(task, surface));
+  if (owners.some((t) => t.id === state.activeTaskId)) return { kind: "current" };
+  if (owners.length > 0) {
+    const ownerId = preferredOwnerTaskId(state, owners);
+    return ownerId ? { kind: "switch", taskId: ownerId } : { kind: "current" };
+  }
+  return surface.kind === "browser" && state.activeTaskId !== null
+    ? { kind: "switch", taskId: null }
+    : { kind: "current" };
+}
+
+/** Build one card per task ordered by recency (active task pinned first) with aggregated session duration. */
+export function buildTaskCardEntries(state: TimelineState, now: number): readonly TaskCardEntry[] {
+  const durationByTask = new Map<string, number>();
+  for (const session of state.sessions) {
+    const end = session.endAt ?? now;
+    const ms = Math.max(0, end - session.startAt);
+    durationByTask.set(session.taskId, (durationByTask.get(session.taskId) ?? 0) + ms);
+  }
+  return orderTasksMru(state).map((task) => ({
+    task,
+    active: task.id === state.activeTaskId,
+    durationMs: durationByTask.get(task.id) ?? 0,
+  }));
 }
 
 function isTabOwnedByAnyTask(state: TimelineState, tabUid: string): boolean {

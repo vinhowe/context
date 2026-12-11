@@ -334,6 +334,7 @@
     {canvasBoards}
     onSelectTab={ws.openBrowserTab}
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
+    onReopenClosedTab={ws.reopenClosedTabForTask}
     onCloseTab={(uid: string) => browserStore.closeTab(uid)}
     onOpenExtensions={() => agentsRoute.openExtensions()}
     onOpenOutlinerThread={ws.openOutlinerThread}
@@ -345,7 +346,6 @@
     onCreateTask={timelineHost.createTaskAndOpen}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onPauseTask={timelineHost.pauseTaskAndRestore}
-    onDeleteSession={timelineHost.deleteSessionAndSync}
     onDeleteTask={timelineHost.deleteTaskAndSync}
     onMoveSurface={timelineHost.moveSurfaceAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}

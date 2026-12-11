@@ -4,7 +4,7 @@
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { TaskDragController } from "./drag.svelte";
-  import { formatClock, formatDuration } from "./model";
+  import { formatDuration } from "./model";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
     agentLinkKey,
@@ -12,9 +12,9 @@
     taskRailClass,
     type MoveSurfaceRequest,
     type PaneSurface,
-    type SessionFeedEntry,
     type TaskAgentLink,
     type TaskCanvasLink,
+    type TaskCardEntry,
     type TaskLinkRef,
     type TaskOutlinerLink,
     type TaskTabSnapshot,
@@ -33,9 +33,8 @@
     tasksForAgent,
     tasksForCanvas,
     onToggleExpand,
-    onResumeTask,
+    onActivateTask,
     onPauseTask,
-    onDeleteSession,
     onDeleteTask,
     onSelectTab,
     onRemoveTabFromTask,
@@ -54,7 +53,7 @@
     drag,
     onMoveSurface,
   }: {
-    entry: SessionFeedEntry;
+    entry: TaskCardEntry;
     expanded: boolean;
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
     focusedSurfaceKey: string | null;
@@ -64,14 +63,13 @@
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
     tasksForCanvas: (boardId: string) => readonly TimelineTask[];
     onToggleExpand: () => void;
-    onResumeTask: () => void;
+    onActivateTask: () => void;
     onPauseTask: () => void;
-    onDeleteSession: () => void;
     onDeleteTask: () => void;
     onSelectTab: (tab: BrowserTabSummary, split: boolean) => void;
     onRemoveTabFromTask: (tab: BrowserTabSummary, shared: boolean) => void;
     onAssignTab: (tab: BrowserTabSummary) => void;
-    onReopenSnapshot: (snap: TaskTabSnapshot) => void;
+    onReopenSnapshot: (snap: TaskTabSnapshot, split: boolean) => void;
     onDismissSnapshot: (url: string) => void;
     onOpenOutliner: (link: TaskOutlinerLink, split: boolean) => void;
     onUnlinkOutliner: (link: TaskOutlinerLink) => void;
@@ -87,12 +85,7 @@
   } = $props();
 
   let showClosed = $state(false);
-  const dropKey = $derived(`session:${entry.session.id}`);
-  const dropOver = $derived(drag.overKey === dropKey);
-
-  function startDrag(event: DragEvent, item: TaskLinkRef, label: string): void {
-    drag.start(event, { item, fromTaskId: entry.task.id, label });
-  }
+  const dropOver = $derived(drag.isOver(entry.task.id));
 
   const liveTabs = $derived(
     entry.task.tabUids.map((uid) => liveTabsByUid.get(uid)).filter((t): t is BrowserTabSummary => t !== undefined),
@@ -103,17 +96,15 @@
       entry.task.agentThreads.length +
       entry.task.canvasBoards.length,
   );
-</script>
 
-{#if entry.gapAboveMs !== null}
-  <div class="flex items-center gap-1.5 px-2 py-1 text-2xs text-muted-foreground/75">
-    <span class="h-px flex-1 border-t border-dashed border-border"></span>
-    <span class="tabular-nums">
-      <Copy id="browser.timeline.idle_gap" params={{ duration: formatDuration(entry.gapAboveMs) }} />
-    </span>
-    <span class="h-px flex-1 border-t border-dashed border-border"></span>
-  </div>
-{/if}
+  function beginDrag(event: PointerEvent, key: string, item: TaskLinkRef, label: string): void {
+    drag.begin(event, { key: `${entry.task.id}:${key}`, item, fromTaskId: entry.task.id, label }, onMoveSurface);
+  }
+
+  function isRowDragging(key: string): boolean {
+    return drag.dragging && drag.active?.key === `${entry.task.id}:${key}`;
+  }
+</script>
 
 <div
   role="region"
@@ -126,17 +117,16 @@
         ? "border-border bg-sidebar-accent/45"
         : "border-transparent hover:border-border/60",
   )}
-  data-timeline-session={entry.session.id}
-  ondragover={(e: DragEvent) => drag.dragOver(e, dropKey, entry.task.id)}
-  ondragleave={(e: DragEvent) => drag.dragLeave(e, dropKey)}
-  ondrop={(e: DragEvent) => drag.drop(e, entry.task.id, onMoveSurface)}
+  data-timeline-task={entry.task.id}
+  data-drop-workspace={entry.task.id}
+  data-drop-label={entry.task.name}
 >
   <div class="group flex items-center gap-1 px-1.5 py-1">
     <button
       type="button"
       tabindex={-1}
       class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
-      onclick={onToggleExpand}
+      onclick={onActivateTask}
     >
       <span
         class={cn(
@@ -145,7 +135,6 @@
           entry.active && "ring-2 ring-foreground/20",
         )}
       ></span>
-      <span class="shrink-0 text-2xs text-muted-foreground tabular-nums">{formatClock(entry.session.startAt)}</span>
       <span
         class={cn(
           "min-w-0 flex-1 truncate text-xs",
@@ -161,31 +150,20 @@
         <Copy id="browser.timeline.now_badge" />
       </Badge>
     {:else}
-      <span class="shrink-0 text-2xs text-muted-foreground tabular-nums group-hover:hidden">
-        {formatDuration(entry.durationMs)}
-      </span>
+      {#if entry.durationMs > 0}
+        <span class="shrink-0 text-2xs text-muted-foreground tabular-nums group-hover:hidden">
+          {formatDuration(entry.durationMs)}
+        </span>
+      {/if}
       <Button
         variant="ghost"
         size="icon-xs"
         tabindex={-1}
-        aria-label={copyPlain("browser.timeline.resume_task")}
-        class="hidden text-muted-foreground group-hover:inline-flex"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onResumeTask();
-        }}
-      >
-        <Icon name="play" class="size-3" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain("browser.timeline.delete_session")}
+        aria-label={copyPlain("browser.timeline.delete_task")}
         class="hidden text-muted-foreground hover:text-destructive group-hover:inline-flex"
         onclick={(e: MouseEvent) => {
           e.stopPropagation();
-          onDeleteSession();
+          onDeleteTask();
         }}
       >
         <Icon name="trash" class="size-3" />
@@ -198,7 +176,10 @@
       tabindex={-1}
       aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
       class="text-muted-foreground"
-      onclick={onToggleExpand}
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onToggleExpand();
+      }}
     >
       <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-3" />
     </Button>
@@ -238,13 +219,13 @@
           title={outliner.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          dragging={isRowDragging(key)}
           otherTasks={tasksForOutliner(outliner.threadId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
           onOpen={(e: MouseEvent) => onOpenOutliner(outliner, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "outliner", threadId: outliner.threadId })}
           onRemove={() => onUnlinkOutliner(outliner)}
-          onDragStart={(e: DragEvent) => startDrag(e, { kind: "outliner", ...outliner }, outliner.title)}
-          onDragEnd={() => drag.clear()}
+          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "outliner", ...outliner }, outliner.title)}
         >
           {#snippet leading()}<Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -256,14 +237,14 @@
           title={agent.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          dragging={isRowDragging(key)}
           otherTasks={tasksForAgent(agent.environmentId, agent.threadId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
           onOpen={(e: MouseEvent) => onOpenAgent(agent, e.shiftKey)}
           onSplit={() =>
             onSplitSurface({ kind: "agent", environmentId: agent.environmentId, threadId: agent.threadId })}
           onRemove={() => onUnlinkAgent(agent)}
-          onDragStart={(e: DragEvent) => startDrag(e, { kind: "agent", ...agent }, agent.title)}
-          onDragEnd={() => drag.clear()}
+          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "agent", ...agent }, agent.title)}
         >
           {#snippet leading()}<Icon name="bot" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -275,13 +256,13 @@
           title={board.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          dragging={isRowDragging(key)}
           otherTasks={tasksForCanvas(board.boardId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
           onOpen={(e: MouseEvent) => onOpenCanvas(board, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "canvas", boardId: board.boardId })}
           onRemove={() => onUnlinkCanvas(board)}
-          onDragStart={(e: DragEvent) => startDrag(e, { kind: "canvas", ...board }, board.title)}
-          onDragEnd={() => drag.clear()}
+          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "canvas", ...board }, board.title)}
         >
           {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -295,13 +276,14 @@
           title={tab.title || tab.url}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          dragging={isRowDragging(key)}
           otherTasks={owners.filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
           onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
           onRemove={() => onRemoveTabFromTask(tab, shared)}
-          onDragStart={(e: DragEvent) => startDrag(e, { kind: "browser", tabUid: tab.uid }, tab.title || tab.url)}
-          onDragEnd={() => drag.clear()}
+          onPointerDown={(e: PointerEvent) =>
+            beginDrag(e, key, { kind: "browser", tabUid: tab.uid }, tab.title || tab.url)}
         >
           {#snippet leading()}
             {#if tab.loading}
@@ -354,7 +336,7 @@
                 type="button"
                 tabindex={-1}
                 class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
-                onclick={() => onReopenSnapshot(snap)}
+                onclick={(e: MouseEvent) => onReopenSnapshot(snap, e.shiftKey)}
               >
                 <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
                 <span class="min-w-0 flex-1 truncate">{snap.title}</span>
@@ -418,20 +400,10 @@
         {:else}
           <Button
             variant="ghost"
-            size="sm"
-            tabindex={-1}
-            class="ml-auto h-5 px-1.5 text-2xs text-muted-foreground"
-            onclick={onResumeTask}
-          >
-            <Icon name="play" class="size-2.5" />
-            <span><Copy id="browser.timeline.resume_task" /></span>
-          </Button>
-          <Button
-            variant="ghost"
             size="icon-xs"
             tabindex={-1}
             aria-label={copyPlain("browser.timeline.delete_task")}
-            class="text-muted-foreground hover:text-destructive"
+            class="ml-auto text-muted-foreground hover:text-destructive"
             onclick={onDeleteTask}
           >
             <Icon name="trash" class="size-2.5" />

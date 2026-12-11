@@ -119,13 +119,10 @@ export interface CanvasBoardOption {
   readonly title: string;
 }
 
-export interface SessionFeedEntry {
-  readonly session: WorkSession;
+export interface TaskCardEntry {
   readonly task: TimelineTask;
   readonly active: boolean;
   readonly durationMs: number;
-  /** Non-null when there is an idle gap >= 15m immediately after this session (visually above it in newest-first order). */
-  readonly gapAboveMs: number | null;
 }
 
 const DOT_CLASSES: Readonly<Record<TaskColorId, string>> = {
