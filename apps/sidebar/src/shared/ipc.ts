@@ -2,8 +2,9 @@
 // Requests are asked by the renderer and answered by main (invoke/handle); commands are told to
 // main (send/on); pushes go from main to the renderer. Channels are named "<area>:<what>".
 // Main and preload both go through the typed helpers built on these maps, so they can't drift.
+import type { ReviewCaptureRect, ReviewPinInput, ReviewSnapshot } from "@context/dev-review/transport";
 import type { BuildInfoSummary } from "@context/issues/client";
-import type { CopyEntry, CopyStatus, IssueStatus } from "@context/issues/core";
+import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { StatsConfig, StatsSnapshot } from "./stats";
@@ -87,63 +88,10 @@ export interface ReviewCopyUpdate {
   app?: string;
 }
 
-type ReviewIntent = "remove" | "change" | "move" | "style" | "note";
-
-export interface ReviewPin {
-  id: string;
-  createdAt: string;
-  status: IssueStatus;
-  app?: string;
-  branch?: string;
-  commit?: string;
-  intent: ReviewIntent;
-  note: string;
-  copyId: string | null;
-  svelteLoc: string | null;
-  selector: string;
-  text: string;
-  attachmentCount?: number;
-}
-
-export interface ReviewPinImage {
-  bytes: Uint8Array;
-  ext: string;
-  caption?: string;
-}
-
-export interface ReviewPinCreate {
-  app?: string;
-  branch?: string;
-  commit?: string;
-  intent: ReviewIntent;
-  note: string;
-  body?: string;
-  status?: "open" | "later";
-  copyId?: string | null;
-  svelteLoc?: string | null;
-  selector?: string;
-  text?: string;
-  image?: ReviewPinImage;
-  images?: ReviewPinImage[];
-}
-
-interface ReviewCaptureRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
+export type ReviewPin = Issue;
+export type ReviewPinCreate = ReviewPinInput;
 export type ReviewBuildSummary = BuildInfoSummary;
-
-export interface ReviewLoadResult {
-  pins: ReviewPin[];
-  copy: Record<string, ReviewCopyEntry>;
-  branch?: string;
-  commit?: string;
-  dirty?: boolean;
-  label?: string;
-}
+export type ReviewLoadResult = ReviewSnapshot;
 
 export interface PendingUpdate {
   sha: string;

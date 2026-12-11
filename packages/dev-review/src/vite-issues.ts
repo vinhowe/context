@@ -1,4 +1,4 @@
-// Adapter translating @context/issues records <-> @context/dev-review FeedbackPin & CopyEntry shapes.
+// Issue store helpers for @context/dev-review Vite middleware and Electron main.
 import { createHash } from "node:crypto";
 import {
   defaultActor,
@@ -14,42 +14,11 @@ import {
   type IssueStore,
 } from "@context/issues";
 import { copyDecisionsToCatalog } from "@context/issues/core";
-import type { FeedbackIntent, FeedbackPin } from "./transport.ts";
+import type { FeedbackIntent } from "./transport.ts";
 
 export { copyDecisionsToCatalog };
 
 const INTENTS = new Set<FeedbackIntent>(["remove", "change", "move", "style", "note"]);
-
-function intentOf(issue: Issue): FeedbackIntent {
-  const found = issue.tags.find((t): t is FeedbackIntent => INTENTS.has(t as FeedbackIntent));
-  return found ?? "note";
-}
-
-function pinContextFields(ctx: IssueContext | undefined) {
-  const c = ctx ?? {};
-  return {
-    ...(c.branch ? { branch: c.branch } : {}),
-    ...(c.commit ? { commit: c.commit } : {}),
-    copyId: c.copyId ?? null,
-    svelteLoc: c.svelteLoc ?? null,
-    selector: c.selector ?? "",
-    text: c.text ?? "",
-  };
-}
-
-/** Project an @context/issues Issue into the compact FeedbackPin shown in DevOverlay. */
-export function issueToPin(issue: Issue): FeedbackPin {
-  return {
-    id: issue.id,
-    createdAt: issue.createdAt,
-    status: issue.status,
-    ...(issue.app ? { app: issue.app } : {}),
-    intent: intentOf(issue),
-    note: issue.title,
-    ...pinContextFields(issue.context),
-    ...(issue.attachments.length ? { attachmentCount: issue.attachments.length } : {}),
-  };
-}
 
 interface CreatePinImageBody {
   base64?: string;
@@ -58,19 +27,19 @@ interface CreatePinImageBody {
 }
 
 export interface CreatePinBody {
-  app?: string;
-  branch?: string;
-  commit?: string;
-  intent?: FeedbackIntent;
-  note?: string;
-  body?: string;
-  status?: "open" | "later";
-  copyId?: string | null;
-  svelteLoc?: string | null;
-  selector?: string;
-  text?: string;
-  image?: CreatePinImageBody;
-  images?: readonly CreatePinImageBody[];
+  app?: string | undefined;
+  branch?: string | undefined;
+  commit?: string | undefined;
+  intent?: FeedbackIntent | undefined;
+  note?: string | undefined;
+  body?: string | undefined;
+  status?: "open" | "later" | undefined;
+  copyId?: string | null | undefined;
+  svelteLoc?: string | null | undefined;
+  selector?: string | undefined;
+  text?: string | undefined;
+  image?: CreatePinImageBody | undefined;
+  images?: readonly CreatePinImageBody[] | undefined;
 }
 
 export interface PinFallbackMeta {
@@ -78,23 +47,17 @@ export interface PinFallbackMeta {
   commit?: string | null | undefined;
 }
 
-function storeBase64Image(store: IssueStore, img: CreatePinImageBody | undefined): IssueAttachment | null {
-  if (!img?.base64) return null;
-  const bytes = Buffer.from(img.base64, "base64");
-  if (bytes.length === 0) return null;
-  const ext = img.ext && ISSUE_ASSET_EXT.test(img.ext) ? img.ext : "png";
-  const sha = createHash("sha256").update(bytes).digest("hex");
-  store.assets.put(`${sha}.${ext}`, bytes);
-  return img.caption ? { sha, ext, caption: img.caption } : { sha, ext };
-}
-
 function storeBase64Images(store: IssueStore, body: CreatePinBody): IssueAttachment[] {
-  const raw: readonly CreatePinImageBody[] =
-    body.images && body.images.length > 0 ? body.images : body.image ? [body.image] : [];
+  const raw = body.images && body.images.length > 0 ? body.images : body.image ? [body.image] : [];
   const attachments: IssueAttachment[] = [];
   for (const img of raw) {
-    const att = storeBase64Image(store, img);
-    if (att) attachments.push(att);
+    if (!img.base64) continue;
+    const bytes = Buffer.from(img.base64, "base64");
+    if (bytes.length === 0) continue;
+    const ext = img.ext && ISSUE_ASSET_EXT.test(img.ext) ? img.ext : "png";
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    store.assets.put(`${sha}.${ext}`, bytes);
+    attachments.push(img.caption ? { sha, ext, caption: img.caption } : { sha, ext });
   }
   return attachments;
 }
@@ -120,73 +83,51 @@ export function buildPinContext(
   return Object.keys(ctx).length ? ctx : undefined;
 }
 
-function nonEmptyTrimmed(value: string | undefined): string | undefined {
-  const s = value?.trim();
-  return s && s.length > 0 ? s : undefined;
-}
-
 export interface CreatePinOpOptions {
   readonly attachments?: readonly IssueAttachment[];
   readonly context?: IssueContext | undefined;
   readonly device?: string;
 }
 
-function normalizePinIntent(intent: FeedbackIntent | undefined): FeedbackIntent {
-  return intent && INTENTS.has(intent) ? intent : "note";
-}
-
-function applyPinOpOptionals(op: CreateIssueOp, body: CreatePinBody, opts: CreatePinOpOptions): void {
-  const detail = nonEmptyTrimmed(body.body);
-  if (detail) op.body = detail;
-  if (body.app) op.app = body.app;
-  if (opts.context) op.context = opts.context;
-  if (opts.attachments && opts.attachments.length > 0) op.attachments = [...opts.attachments];
-}
-
 export function buildCreatePinOp(id: string, body: CreatePinBody, opts: CreatePinOpOptions = {}): CreateIssueOp {
-  const intent = normalizePinIntent(body.intent);
-  const op: CreateIssueOp = {
+  const intent: FeedbackIntent = body.intent && INTENTS.has(body.intent) ? body.intent : "note";
+  const detail = body.body?.trim();
+  const rawNote = body.note?.trim();
+  const title = rawNote && rawNote.length > 0 ? rawNote : `${intent} this control`;
+  return {
     opId: newOpId(),
     at: new Date().toISOString(),
     actor: defaultActor(),
     device: opts.device ?? defaultDevice(),
     issueId: id,
     type: "create",
-    title: nonEmptyTrimmed(body.note) ?? `${intent} this control`,
+    title,
     status: body.status === "later" ? "later" : "open",
     tags: [intent],
+    ...(detail ? { body: detail } : {}),
+    ...(body.app ? { app: body.app } : {}),
+    ...(opts.context ? { context: opts.context } : {}),
+    ...(opts.attachments && opts.attachments.length > 0 ? { attachments: [...opts.attachments] } : {}),
   };
-  applyPinOpOptionals(op, body, opts);
-  return op;
 }
 
-/** Append a new UI pin / quick issue op to `store` and return its FeedbackPin projection. */
-export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallback?: PinFallbackMeta): FeedbackPin {
+/** Append a new UI pin / quick issue op to `store` and return the projected `Issue`. */
+export function appendPinToStore(store: IssueStore, body: CreatePinBody, fallback?: PinFallbackMeta): Issue | null {
   const id = newIssueId();
   const attachments = storeBase64Images(store, body);
   const op = buildCreatePinOp(id, body, { attachments, context: buildPinContext(body, fallback) });
   store.append([op]);
-  const created = store.project().get(id);
-  if (created) return issueToPin(created);
-  return {
-    id,
-    createdAt: op.at,
-    status: op.status ?? "open",
-    intent: intentOf({ tags: op.tags ?? [] } as Issue),
-    note: op.title,
-    ...pinContextFields(op.context),
-    ...(attachments.length > 0 ? { attachmentCount: attachments.length } : {}),
-  };
+  return store.project().get(id) ?? null;
 }
 
 /** Append a `dismissed` update op for `id` in `store`. */
-export function dismissPinInStore(store: IssueStore, id: string): void {
+export function dismissPinInStore(store: IssueStore, id: string, device = defaultDevice()): void {
   store.append([
     {
       opId: newOpId(),
       at: new Date().toISOString(),
       actor: defaultActor(),
-      device: defaultDevice(),
+      device,
       issueId: id,
       type: "update",
       status: "dismissed",
@@ -205,12 +146,13 @@ export function appendCopyToStore(
     app?: string;
     branch?: string;
   },
+  device = defaultDevice(),
 ): void {
   const op: CopyReviewOp = {
     opId: newOpId(),
     at: new Date().toISOString(),
     actor: defaultActor(),
-    device: defaultDevice(),
+    device,
     type: "copy",
     copyId: payload.id,
     status: payload.status,

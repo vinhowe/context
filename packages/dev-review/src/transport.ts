@@ -5,29 +5,19 @@ import {
   type BuildIncludedIssue,
   type BuildInfoSummary,
 } from "@context/issues/client";
-import { mimeToAssetExt, type CopyEntry, type CopyStatus, type IssueStatus } from "@context/issues/core";
+import { mimeToAssetExt, type CopyEntry, type CopyStatus, type Issue, type IssueStatus } from "@context/issues/core";
 
 export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
-
 export type FeedbackStatus = IssueStatus;
 export type ReviewBuildIssue = BuildIncludedIssue;
 export type ReviewBuildSummary = BuildInfoSummary;
 export { parseBuildInfoSummary as parseReviewBuildSummary };
 
-export interface FeedbackPin {
-  id: string;
-  createdAt: string;
-  status: FeedbackStatus;
-  app?: string | undefined;
-  branch?: string | undefined;
-  commit?: string | undefined;
-  intent: FeedbackIntent;
-  note: string;
-  copyId: string | null;
-  svelteLoc: string | null;
-  selector: string;
-  text: string;
-  attachmentCount?: number | undefined;
+const FEEDBACK_INTENTS = new Set<FeedbackIntent>(["remove", "change", "move", "style", "note"]);
+
+/** Read the UI feedback intent tag from a canonical `@context/issues` record. */
+export function issueIntent(issue: Pick<Issue, "tags">): FeedbackIntent {
+  return issue.tags.find((t): t is FeedbackIntent => FEEDBACK_INTENTS.has(t as FeedbackIntent)) ?? "note";
 }
 
 export interface ReviewImageInput {
@@ -70,7 +60,7 @@ export interface ReviewPendingUpdate {
 }
 
 export interface ReviewSnapshot {
-  pins: FeedbackPin[];
+  pins: Issue[];
   copy?: Record<string, CopyEntry> | undefined;
   branch?: string | undefined;
   commit?: string | undefined;
@@ -87,7 +77,7 @@ export interface ReviewCaptureRect {
 
 export interface ReviewTransport {
   load(): Promise<ReviewSnapshot>;
-  createPin(input: ReviewPinInput): Promise<FeedbackPin | null>;
+  createPin(input: ReviewPinInput): Promise<Issue | null>;
   dismissPin(id: string): Promise<boolean>;
   saveCopy?(
     id: string,
@@ -174,7 +164,7 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   const res = await fetch(feedbackEndpoint);
   if (!res.ok) return { pins: [] };
   const data = (await res.json()) as {
-    pins?: FeedbackPin[];
+    pins?: Issue[];
     copy?: Record<string, CopyEntry>;
     branch?: string;
     commit?: string;
@@ -202,7 +192,7 @@ function serializePinImage(img: ReviewImageInput): { base64: string; ext: string
   };
 }
 
-async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): Promise<FeedbackPin | null> {
+async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): Promise<Issue | null> {
   if (!feedbackEndpoint) return null;
   const { image, images, ...rest } = input;
   const rawImages = images && images.length > 0 ? images : image ? [image] : [];
@@ -213,7 +203,7 @@ async function httpCreatePin(feedbackEndpoint: string, input: ReviewPinInput): P
     body: JSON.stringify({ ...rest, ...(serialized.length > 0 ? { images: serialized } : {}) }),
   });
   if (!res.ok) return null;
-  const data = (await res.json()) as { pin?: FeedbackPin };
+  const data = (await res.json()) as { pin?: Issue };
   return data.pin ?? null;
 }
 

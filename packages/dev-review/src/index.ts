@@ -23,7 +23,6 @@ export {
   readImageFile,
   readPastedImage,
   type FeedbackIntent,
-  type FeedbackPin,
   type FeedbackStatus,
   type ReviewBuildIssue,
   type ReviewBuildSummary,

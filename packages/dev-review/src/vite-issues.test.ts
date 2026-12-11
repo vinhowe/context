@@ -34,7 +34,8 @@ void describe("vite-issues multi-attachment persistence", () => {
       ],
     });
 
-    assert.equal(pin.attachmentCount, 3);
+    assert.ok(pin);
+    assert.equal(pin.attachments.length, 3);
     const issue = store.project().get(pin.id);
     if (!issue) throw new Error("expected created issue");
     assert.equal(issue.attachments.length, 3);
@@ -64,7 +65,8 @@ void describe("vite-issues multi-attachment persistence", () => {
       image: { base64: img.toString("base64"), ext: "png" },
     });
 
-    assert.equal(pin.attachmentCount, 1);
+    assert.ok(pin);
+    assert.equal(pin.attachments.length, 1);
     const issue = store.project().get(pin.id);
     assert.equal(issue?.attachments.length, 1);
   });
@@ -81,6 +83,7 @@ void describe("vite-issues multi-attachment persistence", () => {
       body: "[perf] 120Hz | hitch 4.2ms/s | p95 9.8ms",
     });
 
+    assert.ok(pin);
     const issue = store.project().get(pin.id);
     if (!issue) throw new Error("expected created issue");
     assert.equal(issue.title, "Zoom stutters over big photo");
