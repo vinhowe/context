@@ -14,14 +14,14 @@
   }: {
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
-    onSelectTab?: ((id: number) => void) | undefined;
+    onSelectTab?: ((uid: string) => void) | undefined;
     onOpenExtensions: () => void;
   } = $props();
 
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
-  const activeTabId = $derived(active?.id ?? store.snapshot.activeTabId);
+  const activeWebContentsId = $derived(active?.webContentsId ?? null);
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
   const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
@@ -111,7 +111,7 @@
     <browser-action-list
       class="ctx-browser-actions"
       partition={BROWSER_PARTITION}
-      tab={activeTabId !== null && activeTabId > 0 ? activeTabId : undefined}
+      tab={activeWebContentsId !== null && activeWebContentsId > 0 ? activeWebContentsId : undefined}
       alignment="bottom right"
     ></browser-action-list>
   </div>

@@ -26,7 +26,7 @@ export interface ContextTimelineHostDeps {
   readonly getAgentThreads: () => readonly AgentThreadSummary[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
-  readonly openBrowserTab: (id: number, split?: boolean) => void;
+  readonly openBrowserTab: (uid: string, split?: boolean) => void;
   readonly openRawBrowserTab: (url?: string) => void;
   readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
   readonly openOutlinerThread: (threadId: Id, split?: boolean) => void;
@@ -46,7 +46,7 @@ export interface ContextTimelineHost {
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
   readonly selectWorkspaceItem: (item: WorkspaceItem) => void;
-  readonly recordBrowserTabFocus: (id: number) => void;
+  readonly recordBrowserTabFocus: (uid: string) => void;
   readonly recordAgentFocus: (environmentId: string, threadId: string) => void;
   readonly recordOutlinerFocus: (threadId: string) => void;
   readonly recordCanvasFocus: (boardId: string) => void;
@@ -63,7 +63,7 @@ function buildLookup(deps: ContextTimelineHostDeps): WorkspaceLookup {
 
 function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem): void {
   if (item.kind === "tab") {
-    deps.openBrowserTab(item.tabId);
+    deps.openBrowserTab(item.uid);
   } else if (item.kind === "closed-tab") {
     deps.timeline.expectOpenUrlForTask(item.taskId, item.url);
     deps.openRawBrowserTab(item.url);
@@ -152,10 +152,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     createOutlinerForTask,
     createCanvasForTask,
     selectWorkspaceItem,
-    recordBrowserTabFocus: (id) => {
-      const tab = deps.getLiveTabs().find((t) => t.id === id);
-      if (tab) timeline.recordItemFocus(tabWorkspaceKey(tab.uid));
-    },
+    recordBrowserTabFocus: (uid) => timeline.recordItemFocus(tabWorkspaceKey(uid)),
     recordAgentFocus: (environmentId, threadId) => timeline.recordItemFocus(agentWorkspaceKey(environmentId, threadId)),
     recordOutlinerFocus: (threadId) => timeline.recordItemFocus(outlinerWorkspaceKey(threadId), threadId),
     recordCanvasFocus: (boardId) => timeline.recordItemFocus(canvasWorkspaceKey(boardId)),

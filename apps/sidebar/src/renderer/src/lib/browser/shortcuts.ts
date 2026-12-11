@@ -33,8 +33,8 @@ const ACTION_HANDLERS: {
 } = {
   "close-tab": (_a, h) => (h.onCloseActiveTab(), true),
   "toggle-pin-tab": (_a, h) => {
-    const id = h.store.snapshot.activeTabId;
-    if (id !== null) h.store.togglePinTab(id);
+    const uid = h.store.snapshot.activeTabUid;
+    if (uid !== null) h.store.togglePinTab(uid);
     return true;
   },
   "reopen-tab": (_a, h) => (h.onReopenTab(), true),

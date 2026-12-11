@@ -10,6 +10,7 @@ import {
   openSurfaceInLayout,
   paneSurfaceKey,
   pruneDeadBrowserTabs,
+  replaceClosedBrowserTab,
   setPaneSurface,
   setSplitRatio,
   singlePaneLayout,
@@ -212,6 +213,13 @@ export class TimelineStore {
     if (next === current) return;
     this.commitActiveLayout(next);
     this.recordItemFocus(`tab:${tabUid}`);
+  }
+
+  handleBrowserTabClosed(closedUid: string, nextUid: string | null): void {
+    const current = this.activeLayout;
+    if (!current) return;
+    const next = replaceClosedBrowserTab(current, closedUid, nextUid);
+    if (next !== current) this.commitActiveLayout(next);
   }
 
   splitFocused(axis: PaneAxis, surface: PaneSurface = { kind: "picker" }): void {

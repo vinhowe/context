@@ -109,7 +109,6 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
 
   it("summarizes and exports pinnedUrl for pinned tabs", () => {
     const pinnedTab = {
-      id: -1,
       uid: "tab-pinned",
       view: null,
       wc: null,
@@ -119,7 +118,6 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
       pinnedUrl: "https://mail.google.com/mail/u/0/",
     };
     const regularTab = {
-      id: -2,
       uid: "tab-regular",
       view: null,
       wc: null,
@@ -132,7 +130,7 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
       pinnedUrl: "https://mail.google.com/mail/u/0/",
     });
     expect(summarizeTab(regularTab, () => "secure").pinned).toBe(false);
-    expect(exportTabsSession([pinnedTab, regularTab], -1)).toEqual({
+    expect(exportTabsSession([pinnedTab, regularTab], "tab-pinned")).toEqual({
       tabs: [
         {
           uid: "tab-pinned",
@@ -159,7 +157,6 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
       setWindowOpenHandler: vi.fn(),
     });
     const tab = {
-      id: 1,
       uid: "tab-slack",
       view: null,
       wc: wc as never,

@@ -55,9 +55,10 @@
     createWorkspaceSurfaceActions,
     emptyNavTargets,
     fallbackSurface,
+    handleBrowserTabEvent,
     isUtilityView,
     pruneSlotsForLayout,
-    reconcileHydratedBrowserTab,
+    reconcileHydratedBrowserState,
     surfaceFromRoute,
     type NavTargetState,
     type RouteFallbackDeps,
@@ -166,26 +167,6 @@
     untrack(() => timeline.syncLiveTabs(tabs));
   });
 
-  let hydratedActiveTab = false;
-  let lastSeenActiveTabId: number | null = null;
-  // invariant-ignore: no-unreasoned-effect -- reflects browser-initiated tab switches (Cmd+Opt+Arrows, Cmd+1..9, new/closed tab, direct WebContentsView focus) into the active browser pane
-  $effect(() => {
-    const id = browserStore.snapshot.activeTabId;
-    if (id === lastSeenActiveTabId) return;
-    lastSeenActiveTabId = id;
-    const tab = id !== null ? browserStore.snapshot.tabs.find((t) => t.id === id) : undefined;
-    if (!tab) return;
-    const stageOn = multiplexActive;
-    untrack(() => {
-      if (!hydratedActiveTab) {
-        hydratedActiveTab = true;
-        reconcileHydratedBrowserTab(timeline, browserStore, tab);
-        return;
-      }
-      if (stageOn) timeline.syncBrowserActiveTab(tab.uid);
-    });
-  });
-
   let lastExternalRouteRev = agentsRoute.rev;
   // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage before paint
   $effect.pre(() => {
@@ -215,7 +196,6 @@
     slotRegistry,
     canvasPalette,
     ensureStage,
-    openBrowserRoute: () => agentsRoute.openBrowser(),
     getFallbackSurface: () => fallbackSurface(routeFallback),
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
   });
@@ -263,7 +243,7 @@
   const browserPalette = createBrowserPaletteProvider({
     store: browserStore,
     isBrowserActive: () => agentsRoute.current.view === "browser" || timeline.focusedPane?.surface.kind === "browser",
-    onOpenTab: (id) => ws.openBrowserTab(id),
+    onOpenTab: (uid) => ws.openBrowserTab(uid),
     onNewTab: (url) => timelineHost.palette.openTabForCurrentDestination(url),
     onReopenTab: ws.reopenBrowserTab,
     onOpenExtensions: () => agentsRoute.openExtensions(),
@@ -303,7 +283,7 @@
     onOpenExtensions: () => agentsRoute.openExtensions(),
     onNewBrowserTabForPane: (paneId) => ws.openNewBrowserTab(undefined, paneId),
     onReopenBrowserTab: ws.reopenBrowserTab,
-    onCloseBrowserTab: (id) => browserStore.closeTab(id),
+    onCloseBrowserTab: (uid) => browserStore.closeTab(uid),
     onSplitDraggingChange: (dragging) => (splitDragging = dragging),
   });
 
@@ -319,7 +299,17 @@
   }
 
   onMount(() => {
-    const disconnectBrowser = browserStore.connect((cmd) => hostCommands[cmd]());
+    const disconnectBrowser = browserStore.connect({
+      onHostCommand: (cmd) => hostCommands[cmd](),
+      onHydrated: (snap) => reconcileHydratedBrowserState(timeline, browserStore, snap),
+      onTabEvent: (event) =>
+        handleBrowserTabEvent(event, {
+          timeline,
+          slotRegistry,
+          isStageActive: () => multiplexActive,
+          ensureStage,
+        }),
+    });
     const stopTimelineClock = timeline.startClock();
     void outlinerStore.init().catch(() => undefined);
     canvasBoardsStore.ensureLoaded();
@@ -362,7 +352,7 @@
     {canvasBoards}
     onSelectTab={ws.openBrowserTab}
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
-    onCloseTab={(id: number) => browserStore.closeTab(id)}
+    onCloseTab={(uid: string) => browserStore.closeTab(uid)}
     onOpenExtensions={() => agentsRoute.openExtensions()}
     onOpenOutlinerThread={ws.openOutlinerThread}
     onCreateOutlinerThread={timelineHost.createOutlinerForTask}
@@ -412,9 +402,9 @@
           {browserStore}
           browserActive={browserPaneFocused}
           extensionsActive={extensionsRouteActive}
-          onSelectTab={(id: number) => ws.openBrowserTab(id)}
+          onSelectTab={(uid: string) => ws.openBrowserTab(uid)}
           onNewTab={() => ws.openNewBrowserTab()}
-          onCloseTab={(id: number) => browserStore.closeTab(id)}
+          onCloseTab={(uid: string) => browserStore.closeTab(uid)}
           onOpenExtensions={() => agentsRoute.openExtensions()}
           onSplitRight={() => ws.runPaneCommand("pane-split-right")}
           onToggleOutlinerSplit={() => ws.toggleOutlinerSplit(outlinerThreads[0]?.id ?? null)}
@@ -450,8 +440,8 @@
           onNewTab={() => ws.openNewBrowserTab()}
           onReopenTab={ws.reopenBrowserTab}
           onCloseActiveTab={() => {
-            const id = browserStore.snapshot.activeTabId;
-            if (id !== null) browserStore.closeTab(id);
+            const uid = browserStore.snapshot.activeTabUid;
+            if (uid !== null) browserStore.closeTab(uid);
           }}
         />
       {/snippet}

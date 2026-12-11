@@ -184,7 +184,7 @@ function installStatsApi(): void {
 function installBrowserApi(): void {
   const empty = {
     tabs: [],
-    activeTabId: null,
+    activeTabUid: null,
     canReopenClosed: false,
     downloads: [],
     extensions: [],

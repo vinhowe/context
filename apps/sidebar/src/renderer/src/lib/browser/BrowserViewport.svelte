@@ -34,7 +34,7 @@
     store,
     active,
     overlayBlocking,
-    tabId,
+    tabUid,
     paneId,
     slotRegistry,
     onNewTab,
@@ -44,7 +44,7 @@
     store: BrowserStore;
     active: boolean;
     overlayBlocking: boolean;
-    tabId?: number | null | undefined;
+    tabUid?: string | null | undefined;
     paneId?: string | undefined;
     slotRegistry?: BrowserPaneSlotRegistry | undefined;
     onNewTab: () => void;
@@ -72,9 +72,9 @@
     shellOnTop: false,
   } as const;
 
-  const effectiveTabId = $derived(tabId !== undefined ? tabId : store.snapshot.activeTabId);
+  const effectiveTabUid = $derived(tabUid !== undefined ? tabUid : store.snapshot.activeTabUid);
   const effectiveTab = $derived(
-    effectiveTabId !== null ? (store.snapshot.tabs.find((t) => t.id === effectiveTabId) ?? null) : null,
+    effectiveTabUid !== null ? (store.snapshot.tabs.find((t) => t.uid === effectiveTabUid) ?? null) : null,
   );
   const tabLive = $derived(effectiveTab !== null && !effectiveTab.unloaded);
   const tabBooting = $derived(!store.hydrated || Boolean(effectiveTab?.unloaded));
@@ -82,7 +82,7 @@
     effectiveTab ? (effectiveTab.title.length > 0 ? effectiveTab.title : effectiveTab.url) : "",
   );
   const inSlotMode = $derived(Boolean(slotRegistry && paneId));
-  const paneVisible = $derived((inSlotMode || active) && effectiveTabId !== null);
+  const paneVisible = $derived((inSlotMode || active) && effectiveTabUid !== null);
   const devtoolsOpen = $derived(Boolean(active && effectiveTab?.devtoolsOpen));
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
@@ -90,14 +90,13 @@
   const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
 
   function measureSlotEntry(): PaneSlotEntry | null {
-    if (!paneVisible || !viewportEl || effectiveTabId === null) return null;
+    if (!paneVisible || !viewportEl || effectiveTabUid === null) return null;
     const r = viewportEl.getBoundingClientRect();
     if (viewportWidth !== r.width) viewportWidth = r.width;
     if (r.width <= 0 || r.height <= 0) return null;
     return {
       slot: {
-        tabId: effectiveTabId,
-        ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+        tabUid: effectiveTabUid,
         x: r.left,
         y: r.top,
         rightInset: Math.max(0, window.innerWidth - r.right),
@@ -123,14 +122,13 @@
     devtoolsWidth?: number;
   }): void {
     if (slotRegistry && paneId) {
-      if (!next.visible || effectiveTabId === null) {
+      if (!next.visible || effectiveTabUid === null) {
         slotRegistry.update(paneId, null);
         return;
       }
       slotRegistry.update(paneId, {
         slot: {
-          tabId: effectiveTabId,
-          ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+          tabUid: effectiveTabUid,
           x: next.x,
           y: next.y,
           rightInset: next.rightInset,
@@ -199,7 +197,7 @@
   }
 
   const layoutKey = $derived(
-    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabId ?? ""}:${effectiveTab?.uid ?? ""}`,
+    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
@@ -282,7 +280,7 @@
         variant="outline"
         size="sm"
         onclick={() => {
-          if (effectiveTabId !== null) store.selectTab(effectiveTabId);
+          if (effectiveTabUid !== null) store.selectTab(effectiveTabUid);
           store.nav("reload");
         }}
       >
@@ -372,7 +370,7 @@
           {/if}
         </div>
       </div>
-    {:else if effectiveTabId === null}
+    {:else if effectiveTabUid === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">
           <Icon name="globe" class="size-5 text-muted-foreground" />

@@ -54,9 +54,9 @@
     outlinerThreads: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
-    onSelectTab: (id: number, split?: boolean) => void;
+    onSelectTab: (uid: string, split?: boolean) => void;
     onNewTab: (url?: string) => void;
-    onCloseTab: (id: number) => void;
+    onCloseTab: (uid: string) => void;
     onOpenExtensions: () => void;
     onOpenOutlinerThread: (threadId: string, split?: boolean) => void;
     onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
@@ -123,7 +123,7 @@
 
   function handleRemoveTabFromTask(taskId: string, tab: BrowserTabSummary, shared: boolean): void {
     if (shared) timeline.unlinkTab(taskId, tab.uid);
-    else onCloseTab(tab.id);
+    else onCloseTab(tab.uid);
   }
 
   function handleReopenSnapshot(taskId: string, snap: TaskTabSnapshot): void {
@@ -209,7 +209,7 @@
         onResumeTask={() => onSwitchTask(entry.task.id)}
         onPauseTask={() => timeline.pauseTask()}
         onSelectTab={(tab: BrowserTabSummary, split: boolean) =>
-          openItemInTask(entry.task.id, split, () => onSelectTab(tab.id, split))}
+          openItemInTask(entry.task.id, split, () => onSelectTab(tab.uid, split))}
         onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>
           handleRemoveTabFromTask(entry.task.id, tab, shared)}
         onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
@@ -271,9 +271,9 @@
                 selected={focusedSurfaceKey === key}
                 visible={visibleSurfaceKeys.has(key)}
                 removeLabel={copyPlain("browser.sidebar.close_tab")}
-                onOpen={(e: MouseEvent) => onSelectTab(tab.id, e.shiftKey)}
+                onOpen={(e: MouseEvent) => onSelectTab(tab.uid, e.shiftKey)}
                 onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
-                onRemove={() => onCloseTab(tab.id)}
+                onRemove={() => onCloseTab(tab.uid)}
               >
                 {#snippet leading()}
                   {#if tab.loading}
@@ -395,7 +395,7 @@
       if (assignTabTarget) timeline.toggleTabTask(taskId, assignTabTarget.uid);
     }}
     onCloseTabEverywhere={() => {
-      if (assignTabTarget) onCloseTab(assignTabTarget.id);
+      if (assignTabTarget) onCloseTab(assignTabTarget.uid);
     }}
     onClose={() => (assignTabTarget = null)}
   />

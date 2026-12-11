@@ -127,6 +127,7 @@ const BROWSER_INVOKE = {
 
 const BROWSER_LISTEN = {
   onTabs: "browser:tabs",
+  onTabEvent: "browser:tab-event",
   onDownloads: "browser:downloads",
   onExtensions: "browser:extensions",
   onExtLogs: "browser:ext-logs",

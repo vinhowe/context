@@ -18,9 +18,9 @@
     store: BrowserStore;
     browserActive: boolean;
     extensionsActive: boolean;
-    onSelectTab: (id: number) => void;
+    onSelectTab: (uid: string) => void;
     onNewTab: () => void;
-    onCloseTab: (id: number) => void;
+    onCloseTab: (uid: string) => void;
     onOpenExtensions: () => void;
   } = $props();
 
@@ -30,7 +30,7 @@
 </script>
 
 {#snippet tabRow(tab: BrowserTabSummary)}
-  {@const selected = browserActive && store.snapshot.activeTabId === tab.id}
+  {@const selected = browserActive && store.snapshot.activeTabUid === tab.uid}
   {@const drifted = tab.pinned && Boolean(tab.pinnedUrl) && tab.url !== tab.pinnedUrl}
   <div
     class={cn(
@@ -42,12 +42,12 @@
     role="presentation"
     oncontextmenu={(e) => {
       e.preventDefault();
-      store.openTabMenu(tab.id);
+      store.openTabMenu(tab.uid);
     }}
     onauxclick={(e) => {
       if (e.button === 1) {
         e.preventDefault();
-        onCloseTab(tab.id);
+        onCloseTab(tab.uid);
       }
     }}
   >
@@ -56,7 +56,7 @@
       tabindex={-1}
       aria-current={selected ? "page" : undefined}
       class="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-0.5 text-left outline-none"
-      onclick={() => onSelectTab(tab.id)}
+      onclick={() => onSelectTab(tab.uid)}
     >
       {#if tab.loading}
         <Icon name="loader" class="size-3.5 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
@@ -81,7 +81,7 @@
         aria-label={copyPlain(tab.muted ? "browser.sidebar.unmute_tab" : "browser.sidebar.mute_tab")}
         onclick={(e: MouseEvent) => {
           e.stopPropagation();
-          store.toggleMute(tab.id);
+          store.toggleMute(tab.uid);
         }}
       >
         {#if tab.muted}
@@ -100,7 +100,7 @@
         class="opacity-0 transition-opacity group-hover:opacity-100"
         onclick={(e: MouseEvent) => {
           e.stopPropagation();
-          store.resetPinnedTab(tab.id);
+          store.resetPinnedTab(tab.uid);
         }}
       >
         <Icon name="rotate-cw" class="size-3" />
@@ -118,7 +118,7 @@
       )}
       onclick={(e: MouseEvent) => {
         e.stopPropagation();
-        store.togglePinTab(tab.id);
+        store.togglePinTab(tab.uid);
       }}
     >
       <Icon name="pin" class="size-3" />
@@ -132,7 +132,7 @@
         class={cn("opacity-0 transition-opacity group-hover:opacity-100", selected && "opacity-70")}
         onclick={(e: MouseEvent) => {
           e.stopPropagation();
-          onCloseTab(tab.id);
+          onCloseTab(tab.uid);
         }}
       >
         <Icon name="x" class="size-3" />
@@ -142,7 +142,7 @@
 {/snippet}
 
 <div class="mt-1 flex flex-col gap-1 border-t border-sidebar-border pt-1.5" data-browser-sidebar-tabs>
-  {#each pinnedTabs as tab (tab.id)}
+  {#each pinnedTabs as tab (tab.uid)}
     {@render tabRow(tab)}
   {/each}
 
@@ -150,7 +150,7 @@
     <div class="my-0.5 border-t border-sidebar-border/70"></div>
   {/if}
 
-  {#each unpinnedTabs as tab (tab.id)}
+  {#each unpinnedTabs as tab (tab.uid)}
     {@render tabRow(tab)}
   {/each}
 
