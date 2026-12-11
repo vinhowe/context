@@ -132,9 +132,18 @@ function createFileMentionController(opts: ComposerMentionPopupsOptions) {
   return { popup, syncQuery, isLoading, dispose: clearTimer };
 }
 
-function createSlashController(opts: ComposerMentionPopupsOptions): EditorPopupController<SlashMenuItem> {
+function createProviderMenuController(
+  opts: ComposerMentionPopupsOptions,
+  finder: typeof findActiveSlashQuery,
+  getItems: (
+    provider: ServerProvider,
+    cwd: string | null,
+    query: string,
+    atPromptStart: boolean,
+  ) => readonly SlashMenuItem[],
+): EditorPopupController<SlashMenuItem> {
   return new EditorPopupController<SlashMenuItem>({
-    finder: findActiveSlashQuery,
+    finder,
     getView: opts.getView,
     getWrap: opts.getWrap,
     isEnabled: () => opts.getProvider() !== undefined,
@@ -143,35 +152,8 @@ function createSlashController(opts: ComposerMentionPopupsOptions): EditorPopupC
     getCandidates: (query, active) => {
       const provider = opts.getProvider();
       if (!provider) return [];
-      const cwd = opts.getWorkspaceRoot();
       isProviderScanning(opts);
-      return buildSlashCandidates({
-        slashCommands: resolveProviderSlashCommandsForCwd(provider, cwd),
-        skills: resolveProviderSkillsForCwd(provider, cwd),
-        query,
-        atPromptStart: active.from === 0,
-      });
-    },
-    onPick: (item, active, doc) => opts.applyEdit(slashItemReplacement(doc, active, item)),
-    aboveDefault: true,
-    size: POPUP_SIZE,
-  });
-}
-
-function createSkillController(opts: ComposerMentionPopupsOptions): EditorPopupController<SlashMenuItem> {
-  return new EditorPopupController<SlashMenuItem>({
-    finder: findActiveSkillQuery,
-    getView: opts.getView,
-    getWrap: opts.getWrap,
-    isEnabled: () => opts.getProvider() !== undefined,
-    showWhenEmpty: (active) =>
-      opts.getProvider() !== undefined && (isProviderScanning(opts) || active.query.trim().length > 0),
-    getCandidates: (query) => {
-      const provider = opts.getProvider();
-      if (!provider) return [];
-      const cwd = opts.getWorkspaceRoot();
-      isProviderScanning(opts);
-      return buildSkillCandidates(resolveProviderSkillsForCwd(provider, cwd), query);
+      return getItems(provider, opts.getWorkspaceRoot(), query, active.from === 0);
     },
     onPick: (item, active, doc) => opts.applyEdit(slashItemReplacement(doc, active, item)),
     aboveDefault: true,
@@ -181,8 +163,17 @@ function createSkillController(opts: ComposerMentionPopupsOptions): EditorPopupC
 
 export function createComposerMentionPopups(opts: ComposerMentionPopupsOptions): ComposerMentionPopups {
   const fileState = createFileMentionController(opts);
-  const slash = createSlashController(opts);
-  const skills = createSkillController(opts);
+  const slash = createProviderMenuController(opts, findActiveSlashQuery, (provider, cwd, query, atPromptStart) =>
+    buildSlashCandidates({
+      slashCommands: resolveProviderSlashCommandsForCwd(provider, cwd),
+      skills: resolveProviderSkillsForCwd(provider, cwd),
+      query,
+      atPromptStart,
+    }),
+  );
+  const skills = createProviderMenuController(opts, findActiveSkillQuery, (provider, cwd, query) =>
+    buildSkillCandidates(resolveProviderSkillsForCwd(provider, cwd), query),
+  );
   return {
     files: fileState.popup,
     slash,

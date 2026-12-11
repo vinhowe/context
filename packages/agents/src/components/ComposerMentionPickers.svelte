@@ -36,14 +36,16 @@
       {/if}
     {/snippet}
   </EditorPopupList>
-{:else if popups.slash.isOpen}
+{:else if popups.slash.isOpen || popups.skills.isOpen}
+  {@const isSlash = popups.slash.isOpen}
   <EditorPopupList
-    popup={popups.slash}
+    popup={isSlash ? popups.slash : popups.skills}
     ariaLabel={plain(copy("agents.composer.slash_commands_label"))}
     pickerKind="slash-command"
     surfaceClass="w-96 max-w-[calc(100vw-2rem)]"
     keyOf={(entry: SlashMenuItem) => entry.id}
-    labelOf={(entry: SlashMenuItem) => (entry.kind === "command" ? entry.label : `/skill:${entry.name}`)}
+    labelOf={(entry: SlashMenuItem) =>
+      isSlash ? (entry.kind === "command" ? entry.label : `/skill:${entry.name}`) : `$${entry.name}`}
     loading={popups.slashLoading}
     loadingText={copy("agents.composer.scanning_skills")}
     emptyText={copy("agents.composer.no_commands")}
@@ -52,9 +54,11 @@
       <Icon name={entry.kind === "command" ? "terminal" : "puzzle"} class="size-3.5 shrink-0 text-muted-foreground" />
       <span class="max-w-44 shrink-0 truncate font-medium">
         {#if entry.kind === "command"}
-          {entry.label}
-        {:else}
+          {isSlash ? entry.label : entry.name}
+        {:else if isSlash}
           <span class="text-muted-foreground">{SKILL_PREFIX}</span>{entry.displayName}
+        {:else}
+          {entry.displayName}
         {/if}
       </span>
       <span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
@@ -63,34 +67,6 @@
         {:else if entry.kind === "command"}
           <Text text={copy("agents.composer.run_command")} />
         {:else if entry.scope}
-          <Text text={copy("agents.composer.skill_scope", { scope: entry.scope })} />
-        {:else}
-          <Text text={copy("agents.composer.run_skill")} />
-        {/if}
-      </span>
-    {/snippet}
-  </EditorPopupList>
-{:else if popups.skills.isOpen}
-  <EditorPopupList
-    popup={popups.skills}
-    ariaLabel={plain(copy("agents.composer.slash_commands_label"))}
-    pickerKind="slash-command"
-    surfaceClass="w-96 max-w-[calc(100vw-2rem)]"
-    keyOf={(entry: SlashMenuItem) => entry.id}
-    labelOf={(entry: SlashMenuItem) => `$${entry.name}`}
-    loading={popups.slashLoading}
-    loadingText={copy("agents.composer.scanning_skills")}
-    emptyText={copy("agents.composer.no_commands")}
-  >
-    {#snippet item(entry: SlashMenuItem)}
-      <Icon name="puzzle" class="size-3.5 shrink-0 text-muted-foreground" />
-      <span class="max-w-44 shrink-0 truncate font-medium">
-        {entry.kind === "skill" ? entry.displayName : entry.name}
-      </span>
-      <span class="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
-        {#if entry.description}
-          {entry.description}
-        {:else if entry.kind === "skill" && entry.scope}
           <Text text={copy("agents.composer.skill_scope", { scope: entry.scope })} />
         {:else}
           <Text text={copy("agents.composer.run_skill")} />

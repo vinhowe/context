@@ -1,4 +1,5 @@
 import type { Component, Snippet } from "svelte";
+import type { HTMLAttributes } from "svelte/elements";
 import type { createCopyStore } from "@context/dev-review";
 
 export type CopyStore = ReturnType<typeof createCopyStore>;
@@ -178,7 +179,23 @@ export interface AgentMachineSummary {
   readonly address: string | null;
 }
 
+export type PaletteDialogProps = HTMLAttributes<HTMLDivElement> & {
+  selectedIndex: number;
+  backdropClass?: string | undefined;
+  surfaceClass?: string | undefined;
+  headerClass?: string | undefined;
+  listRole?: string | undefined;
+  surfaceRole?: string | undefined;
+  surfaceAriaLabel?: string | undefined;
+  onDialogEl?: ((el: HTMLElement | undefined) => void) | undefined;
+  onClose: () => void;
+  header: Snippet;
+  children: Snippet;
+  footer: Snippet;
+};
+
 export const AgentsView: Component<AgentsViewProps>;
+export const PaletteDialog: Component<PaletteDialogProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
