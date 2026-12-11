@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "@context/ui";
+  import { Icon, cn } from "@context/ui";
   import { resolveTabFaviconState } from "./tab-favicon";
 
   const { src, class: className }: { src: string; class?: string | undefined } = $props();
@@ -25,5 +25,5 @@
     />
   {/key}
 {:else}
-  <span class={cn("size-3.5 shrink-0", className)} aria-hidden="true" data-favicon-blank></span>
+  <Icon name="globe" class={cn("size-3.5 shrink-0 text-muted-foreground", className)} />
 {/if}
