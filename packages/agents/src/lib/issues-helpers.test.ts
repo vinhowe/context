@@ -1,6 +1,7 @@
 import type { Issue } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
+import { makeIssue } from "../test/fixtures";
 import {
   blockedIssues,
   formatIssueDraft,
@@ -11,22 +12,6 @@ import {
   tabForIssue,
   tabForStatus,
 } from "./issues-helpers";
-
-function makeIssue(overrides: Partial<Issue> & { id: string }): Issue {
-  return {
-    title: `Issue ${overrides.id}`,
-    status: "open",
-    tags: [],
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-    createdAt: "2026-11-28T00:00:00Z",
-    updatedAt: "2026-11-28T00:00:00Z",
-    createdBy: "vin",
-    device: "agents-ui",
-    ...overrides,
-  };
-}
 
 describe("ISSUE_TABS", () => {
   it("lists blocked between active and later with a label", () => {
@@ -98,13 +83,10 @@ describe("formatIssueDraft", () => {
   it("lists cross-issue asset:<sha>.<ext> citations from body and notes as .git/issues/assets paths", () => {
     const ownSha = "1".repeat(64);
     const otherSha = "2".repeat(64);
-    const issue: Issue = {
+    const issue = makeIssue({
       id: "i-abc123",
       title: "Fix chip overlap",
       body: `Compare ![own](asset:${ownSha}.png) with ![other](asset:${otherSha}.jpg)`,
-      status: "open",
-      tags: [],
-      blockedBy: [],
       attachments: [{ sha: ownSha, ext: "png", caption: "own" }],
       notes: [
         {
@@ -113,31 +95,18 @@ describe("formatIssueDraft", () => {
           text: `Still broken vs ![other](asset:${otherSha}.jpg)`,
         },
       ],
-      createdAt: "2026-11-28T00:00:00.000Z",
-      updatedAt: "2026-11-28T00:00:00.000Z",
-      createdBy: "vin",
-      device: "agents-ui",
-    };
+    });
     const draft = formatIssueDraft(issue);
     expect(draft.text).toContain(`Attachments: .git/issues/assets/${ownSha}.png`);
     expect(draft.text).toContain(`Referenced assets: .git/issues/assets/${otherSha}.jpg`);
   });
 
   it("lists referenced #ctx-xxxxxx (and legacy #i-xxxxxx) issues with titles when present, excluding self", () => {
-    const issue: Issue = {
+    const issue = makeIssue({
       id: "ctx-abc123",
       title: "Fix chip overlap after #ctx-fc7c52",
       body: "Related to #ctx-fc7c52, #ctx-abc123, and #i-99aabb.",
-      status: "open",
-      tags: [],
-      blockedBy: [],
-      attachments: [],
-      notes: [],
-      createdAt: "2026-11-28T00:00:00.000Z",
-      updatedAt: "2026-11-28T00:00:00.000Z",
-      createdBy: "vin",
-      device: "agents-ui",
-    };
+    });
     const byId = new Map([["ctx-fc7c52", { id: "ctx-fc7c52", title: "Hash issue references" }]]);
     const draft = formatIssueDraft(issue, byId);
     expect(draft.text).toContain("Referenced issues: ctx-fc7c52 (Hash issue references), ctx-99aabb");

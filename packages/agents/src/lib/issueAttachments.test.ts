@@ -1,6 +1,7 @@
 import type { Issue } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
+import { makeIssue as makeBaseIssue } from "../test/fixtures";
 import {
   ASSET_URI_RE,
   buildAttachmentCandidates,
@@ -21,22 +22,8 @@ const SHA_B = "b".repeat(64);
 const SHA_C = "c".repeat(64);
 const SHA_D = "d".repeat(64);
 
-function makeIssue(id: string, overrides: Partial<Issue> = {}): Issue {
-  return {
-    id,
-    title: `Issue ${id}`,
-    status: "verify",
-    tags: [],
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-    createdAt: "2026-11-28T00:00:00.000Z",
-    updatedAt: "2026-11-28T00:00:00.000Z",
-    createdBy: "vin",
-    device: "agents-ui",
-    ...overrides,
-  };
-}
+const makeIssue = (id: string, overrides?: Parameters<typeof makeBaseIssue>[1]) =>
+  makeBaseIssue(id, { status: "verify", ...overrides });
 
 describe("parseAssetUri & issueAssetUrl", () => {
   it("matches valid content-addressed asset URIs and rejects invalid ones", () => {

@@ -313,3 +313,24 @@ export function setupErrorText(cause: unknown): string {
   const text = String(cause).trim();
   return text || "Provider setup failed.";
 }
+
+export interface ProviderActionState {
+  busy: boolean;
+  error: string | null;
+}
+
+/** Guards an async provider RPC action with shared busy/error state. */
+export async function runProviderAction(state: ProviderActionState, task: () => Promise<unknown>): Promise<boolean> {
+  if (state.busy) return false;
+  state.busy = true;
+  state.error = null;
+  try {
+    await task();
+    return true;
+  } catch (cause: unknown) {
+    state.error = setupErrorText(cause);
+    return false;
+  } finally {
+    state.busy = false;
+  }
+}

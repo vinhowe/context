@@ -18,6 +18,7 @@
   import ImageLightbox from "./ImageLightbox.svelte";
   import Markdown from "./Markdown.svelte";
   import Text from "./Text.svelte";
+  import WorkBlock from "./WorkBlock.svelte";
 
   const {
     item,
@@ -68,10 +69,6 @@
     if (idx >= 0) lightboxIndex = idx;
   }
 
-  const block = "group/work overflow-hidden rounded-panel border bg-card text-card-foreground";
-  const summary =
-    "flex h-7 cursor-default list-none items-center gap-2 px-2 text-xs select-none hover:bg-muted/50 [&::-webkit-details-marker]:hidden";
-  const chevron = "size-3 shrink-0 text-muted-foreground transition-transform group-open/work:rotate-90";
   const pre = "max-h-80 overflow-auto border-t bg-muted/40 p-2.5 font-mono text-2xs/relaxed whitespace-pre-wrap";
   const empty = "border-t px-3 py-1.5 text-2xs text-muted-foreground";
 </script>
@@ -81,15 +78,8 @@
 {:else if sentMessage !== null}
   <Markdown source={sentMessage} {environmentId} {threadId} {workspaceRoot} />
 {:else if canExpand}
-  <details
-    class={cn(block, failed && "border-destructive/40")}
-    open={expanded}
-    ontoggle={(event) => onToggle(event.currentTarget.open)}
-    data-tool-name={item.toolName ?? undefined}
-  >
-    <summary class={summary} tabindex="-1">
-      <Icon name="chevron-right" class={chevron} />
-      <Icon name={icon} class="size-3.5 shrink-0 text-muted-foreground" />
+  <WorkBlock {icon} {expanded} {failed} toolName={item.toolName ?? undefined} {onToggle}>
+    {#snippet header()}
       <Tooltip {label} side="top" align="start" class="min-w-0 flex-1">
         <span class="block min-w-0 truncate">{label}</span>
       </Tooltip>
@@ -102,7 +92,7 @@
       {:else if item.status !== "completed"}
         <Badge variant="secondary">{item.status}</Badge>
       {/if}
-    </summary>
+    {/snippet}
 
     {#if body}
       {#if outputImages.length > 0}
@@ -160,7 +150,7 @@
         <div class={empty}><Text text={copy("agents.item.no_output")} /></div>
       {/if}
     {/if}
-  </details>
+  </WorkBlock>
 {:else}
   <div
     class={cn("flex items-center gap-2 text-2xs text-muted-foreground", failed && "text-destructive")}
@@ -180,11 +170,7 @@
   <ImageLightbox
     items={lightboxItems}
     index={lightboxIndex}
-    onSelect={(next: number) => {
-      lightboxIndex = next;
-    }}
-    onClose={() => {
-      lightboxIndex = null;
-    }}
+    onSelect={(next: number) => (lightboxIndex = next)}
+    onClose={() => (lightboxIndex = null)}
   />
 {/if}

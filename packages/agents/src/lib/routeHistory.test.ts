@@ -1,7 +1,6 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
-import type { Route } from "./route.svelte";
+import { envId, threadId } from "../test/fixtures";
 import {
   canStepBack,
   canStepForward,
@@ -10,11 +9,12 @@ import {
   replaceCurrentRoute,
   routeHistoryKey,
   stepRouteHistory,
+  type Route,
 } from "./route.svelte";
 
-const ENV_A = "env-a" as EnvironmentId;
-const THREAD_1 = "thr-1" as ThreadId;
-const THREAD_2 = "thr-2" as ThreadId;
+const ENV_A = envId("env-a");
+const THREAD_1 = threadId("thr-1");
+const THREAD_2 = threadId("thr-2");
 
 describe("routeHistory", () => {
   it("tracks back and forward navigation across views and threads", () => {
@@ -71,7 +71,7 @@ describe("routeHistory", () => {
   it("bounds history size and ignores out-of-range steps", () => {
     let history = createRouteHistory({ view: "new" });
     for (let i = 0; i < 80; i++) {
-      const next: Route = { view: "thread", environmentId: ENV_A, threadId: `thr-${String(i)}` as ThreadId };
+      const next: Route = { view: "thread", environmentId: ENV_A, threadId: threadId(`thr-${String(i)}`) };
       history = pushRoute(history, next);
     }
     expect(history.entries.length).toBeLessThanOrEqual(50);

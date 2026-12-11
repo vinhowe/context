@@ -11,8 +11,9 @@
     isInstallActive,
     providerStatusSummary,
     readBinaryPath,
-    setupErrorText,
+    runProviderAction,
     type InstallActionKind,
+    type ProviderActionState,
     type ProviderStatusTone,
   } from "../lib/providerSetup";
   import {
@@ -48,8 +49,7 @@
     onToggleConfig: () => void;
   } = $props();
 
-  let busy = $state(false);
-  let error = $state<string | null>(null);
+  const action = $state<ProviderActionState>({ busy: false, error: null });
 
   const existingConfig = $derived(providerInstanceConfig(environmentId, provider.instanceId));
   const usesCustomBinary = $derived(Boolean(readBinaryPath(existingConfig?.config)));
@@ -77,7 +77,7 @@
   const showAuthRow = $derived(
     (provider.enabled || authActive) && hasSetup && (provider.setup?.canAuthenticate !== false || auth !== null),
   );
-  const hasBody = $derived(showMessage || showInstallRow || showAuthRow || configOpen || Boolean(error));
+  const hasBody = $derived(showMessage || showInstallRow || showAuthRow || configOpen || Boolean(action.error));
 
   const STATUS_CLASSES: Record<ProviderStatusTone, string> = {
     ready: "border-success/40 bg-success/10 text-success",
@@ -95,41 +95,27 @@
     install_managed: "agents.providers.install_managed",
   };
 
-  async function runAction(task: () => Promise<unknown>): Promise<void> {
-    if (busy) return;
-    busy = true;
-    error = null;
-    try {
-      await task();
-    } catch (cause: unknown) {
-      error = setupErrorText(cause);
-    } finally {
-      busy = false;
-    }
-  }
-
-  function toggleEnabled(): void {
-    void runAction(() => setProviderEnabled(environmentId, provider, !provider.enabled));
-  }
+  const run = (task: () => Promise<unknown>) => void runProviderAction(action, task);
 
   function runInstallAction(): void {
     if (installAction === "cancel") {
       const opId = install?.operationId;
-      if (opId) void runAction(() => cancelProviderInstall(environmentId, provider.instanceId, opId));
+      if (opId) run(() => cancelProviderInstall(environmentId, provider.instanceId, opId));
       return;
     }
-    void runAction(() => startProviderInstall(environmentId, provider.instanceId));
+    run(() => startProviderInstall(environmentId, provider.instanceId));
   }
 
   function askRemoveInstall(): void {
     nav.ask(
       copy("agents.providers.confirm_remove_runtime", { provider: providerName, machine: environmentLabel }),
-      () => void runAction(() => removeProviderInstallation(environmentId, provider.instanceId)),
+      () => run(() => removeProviderInstallation(environmentId, provider.instanceId)),
     );
   }
 </script>
 
 <section
+  aria-label={providerName}
   class={cn(
     "overflow-hidden rounded-panel border bg-card transition-colors",
     cursor && (active ? "outline-2 outline-offset-2 outline-ring" : "outline-2 outline-offset-2 outline-border"),
@@ -163,8 +149,8 @@
         size="sm"
         variant={provider.enabled ? "outline" : "default"}
         tabindex={-1}
-        disabled={busy || installActive || authActive}
-        onclick={toggleEnabled}
+        disabled={action.busy || installActive || authActive}
+        onclick={() => run(() => setProviderEnabled(environmentId, provider, !provider.enabled))}
       >
         <Text text={copy(provider.enabled ? "agents.providers.disable" : "agents.providers.enable")} />
       </Button>
@@ -192,7 +178,7 @@
                   variant="ghost"
                   tabindex={-1}
                   aria-label={plain(copy("agents.providers.install_remove"))}
-                  disabled={busy || authActive}
+                  disabled={action.busy || authActive}
                   onclick={askRemoveInstall}
                 >
                   <Icon name="trash" class="size-3.5" />
@@ -203,7 +189,7 @@
                   size="sm"
                   variant={installAction === "install" || installAction === "update" ? "default" : "outline"}
                   tabindex={-1}
-                  disabled={busy || (authActive && installAction !== "cancel")}
+                  disabled={action.busy || (authActive && installAction !== "cancel")}
                   onclick={runInstallAction}
                 >
                   {#if installAction !== "cancel"}<Icon name="download" class="size-3.5" />{/if}
@@ -239,8 +225,8 @@
         <ProviderConfigPanel {environmentId} {provider} {existingConfig} />
       {/if}
 
-      {#if error}
-        <p role="alert" class="px-3.5 py-2 text-2xs text-destructive">{error}</p>
+      {#if action.error}
+        <p role="alert" class="px-3.5 py-2 text-2xs text-destructive">{action.error}</p>
       {/if}
     </div>
   {/if}

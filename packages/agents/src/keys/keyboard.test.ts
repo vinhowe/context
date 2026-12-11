@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { classifyTarget, resolveShellKey, startKeyboard, type TargetLike } from "./keyboard";
 import { shellBindingsFor } from "./keymap";
 import { nav, Nav } from "./nav.svelte";
-import { keyName, parseKeys, type KeyInput } from "@context/ui/keys";
+import { keyName, parseKeys } from "@context/ui/keys";
 import { EMPTY, type Pending } from "@context/ui/keys";
+import { press } from "../test/fixtures";
 
 interface FakeNode {
   readonly selectors: ReadonlySet<string>;
@@ -40,16 +41,6 @@ const outlinerHost: FakeNode = {
   selectors: new Set(["[data-key-scope]"]),
   attrs: { "data-key-scope": "exclusive" },
 };
-
-const press = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({
-  key,
-  ctrlKey: false,
-  altKey: false,
-  metaKey: false,
-  shiftKey: false,
-  isComposing: false,
-  ...mods,
-});
 
 describe("classifyTarget", () => {
   it("routes normal Agents chrome and null targets to the app", () => {

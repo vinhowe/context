@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { makeMemoryStorage as memoryStorage, press } from "../test/fixtures";
 import {
   isCompactIssuesPane,
   isNarrowContainer,
@@ -7,36 +8,16 @@ import {
   isSettingsShortcut,
   isSidebarToggleShortcut,
   ISSUES_SPLIT_BREAKPOINT,
+  LayoutStore,
   loadSidebarCollapsed,
   mainRegionForView,
   saveSidebarCollapsed,
   SIDEBAR_COLLAPSED_KEY,
   SIDEBAR_DRAWER_BREAKPOINT,
   type SidebarKeyInput,
-  type StorageLike,
 } from "./layout.svelte";
-import { LayoutStore } from "./layout.svelte";
 
-function memoryStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
-  const data: Record<string, string> = { ...initial };
-  return {
-    data,
-    getItem: (key) => data[key] ?? null,
-    setItem: (key, value) => {
-      data[key] = value;
-    },
-  };
-}
-
-const key = (overrides: Partial<SidebarKeyInput>): SidebarKeyInput => ({
-  key: "s",
-  metaKey: false,
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  isComposing: false,
-  ...overrides,
-});
+const key = (overrides: Partial<SidebarKeyInput>): SidebarKeyInput => press(overrides.key ?? "s", overrides);
 
 describe("layout sidebar persistence", () => {
   it("defaults to open and persists collapsed state", () => {

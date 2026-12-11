@@ -1,17 +1,10 @@
 import { projectIssues, type IssueOp } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
+import { press } from "../test/fixtures";
 import { applyIssueUndo, IssueUndoStack, isUndoShortcut, type IssueUndoStore, type UndoKeyInput } from "./issueUndo";
 
-const key = (overrides: Partial<UndoKeyInput> = {}): UndoKeyInput => ({
-  key: "z",
-  metaKey: false,
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  isComposing: false,
-  ...overrides,
-});
+const key = (overrides: Partial<UndoKeyInput> = {}): UndoKeyInput => press(overrides.key ?? "z", overrides);
 
 function createFakeStore(initialBlockers: Record<string, string[]> = {}) {
   const calls: string[] = [];

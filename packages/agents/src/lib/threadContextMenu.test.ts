@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { envId, makeThread } from "../test/fixtures";
 import { plain } from "./copy";
 import type { SidebarThreadEntry } from "./sidebarSections";
-import type { EnvironmentId, ThreadId, ThreadShell } from "./t3";
 import {
   buildThreadMenuItems,
   clampMenuPosition,
@@ -13,13 +13,9 @@ import {
 
 const makeEntry = (opts: { archived?: boolean; branch?: string | null; title?: string } = {}): SidebarThreadEntry => ({
   key: "env-1/thread-1",
-  environmentId: "env-1" as EnvironmentId,
+  environmentId: envId("env-1"),
   archived: opts.archived ?? false,
-  thread: {
-    id: "thread-1" as ThreadId,
-    title: opts.title ?? "Fix sidebar",
-    branch: opts.branch ?? null,
-  } as unknown as ThreadShell,
+  thread: makeThread("thread-1", "p1", { title: opts.title ?? "Fix sidebar", branch: opts.branch ?? null }),
 });
 
 describe("buildThreadMenuItems", () => {

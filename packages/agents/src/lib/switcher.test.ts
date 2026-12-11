@@ -1,7 +1,14 @@
 import type { Issue } from "@context/issues/core";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
+import {
+  envId as env,
+  makeIssue,
+  makeMemoryStorage as makeStore,
+  projectId as pid,
+  threadId as tid,
+} from "../test/fixtures";
 import type { Machine } from "./machines";
 import { MruSwitcherStore, type StorageLike } from "./mru.svelte";
 import {
@@ -18,34 +25,17 @@ import {
 } from "./switcher";
 import type { ShellView } from "./t3";
 
-const env = (value: string) => value as EnvironmentId;
-const tid = (value: string) => value as ThreadId;
-const pid = (value: string) => value as ProjectId;
-
-function makeIssue(overrides: Partial<Issue> & { id: string; title: string }): Issue {
-  return {
-    status: "open",
-    tags: [],
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-    createdAt: "2026-11-27T00:00:00.000Z",
-    updatedAt: "2026-11-27T00:00:00.000Z",
-    createdBy: "vin",
-    device: "agents-ui",
-    ...overrides,
-  };
-}
-
 function makeMemoryStorage(initial?: string): StorageLike & { raw: string | null } {
-  const state = { raw: initial ?? null };
+  const store = makeStore(initial !== undefined ? { _: initial } : {});
+  let lastKey = "_";
   return {
     get raw() {
-      return state.raw;
+      return store.getItem(lastKey);
     },
-    getItem: () => state.raw,
-    setItem: (_key, value) => {
-      state.raw = value;
+    getItem: (key) => store.getItem(key) ?? store.getItem("_"),
+    setItem: (key, value) => {
+      lastKey = key;
+      store.setItem(key, value);
     },
   };
 }

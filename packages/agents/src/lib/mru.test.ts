@@ -1,12 +1,9 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
+import { envId as env, press as key, threadId as tid } from "../test/fixtures";
 import { MruSwitcherStore } from "./mru.svelte";
-import { describeMruPending, EMPTY_MRU_STATE, MRU_HALF_PAGE, stepMruKey, type MruKeyInput } from "./mruVim";
+import { describeMruPending, EMPTY_MRU_STATE, MRU_HALF_PAGE, stepMruKey } from "./mruVim";
 import { issueSwitchKey, orderMruTargets, threadSwitchKey, type SwitchTarget } from "./switcher";
-
-const env = (value: string) => value as EnvironmentId;
-const tid = (value: string) => value as ThreadId;
 
 const THREAD_A: SwitchTarget = {
   kind: "thread",
@@ -150,17 +147,6 @@ describe("MruSwitcherStore Ctrl+Tab cycling", () => {
 });
 
 describe("mruVim key bindings", () => {
-  const key = (k: string, mods: Partial<MruKeyInput> = {}): MruKeyInput => ({
-    key: k,
-    ctrlKey: false,
-    altKey: false,
-    metaKey: false,
-    shiftKey: false,
-    isComposing: false,
-    repeat: false,
-    ...mods,
-  });
-
   it("navigates with Ctrl+J/K, Ctrl+N/P, Ctrl+Down/Up, Ctrl+D/U, Ctrl+g/gg, and Ctrl+Shift+G while holding Ctrl", () => {
     expect(stepMruKey(EMPTY_MRU_STATE, key("j", { ctrlKey: true }))).toMatchObject({
       kind: "move",

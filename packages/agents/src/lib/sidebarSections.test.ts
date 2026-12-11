@@ -1,7 +1,6 @@
-import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vitest";
 
-import type { EnvironmentId, Project, ThreadId, ThreadShell } from "./t3";
+import { envId, makeProject, makeThread, projectId, threadId, ts } from "../test/fixtures";
 import {
   archiveSectionKey,
   buildProjectGroups,
@@ -14,48 +13,7 @@ import {
   type SidebarMachineSection,
 } from "./sidebarSections";
 
-const ENV = "env-1" as EnvironmentId;
-const ts = (ms: number) => DateTime.makeUnsafe(ms);
-const optTs = (ms?: number | null) => (ms ? ts(ms) : null);
-
-const makeProject = (id: string, archivedAt: DateTime.Utc | null = null): Project =>
-  ({
-    id: id as Project["id"],
-    title: id,
-    workspaceRoot: `/repo/${id}`,
-    archivedAt,
-  }) as unknown as Project;
-
-interface ThreadOpts {
-  activeMs?: number;
-  startedMs?: number;
-  userAuthoredMs?: number;
-  userMs?: number;
-  visibleMsgMs?: number;
-  createdMs?: number;
-  pinnedMs?: number;
-  pinOrderKey?: string;
-  archivedMs?: number | null;
-  updatedMs?: number;
-}
-
-const makeThread = (id: string, projectId: string, opts: ThreadOpts = {}): ThreadShell =>
-  ({
-    id: id as ThreadId,
-    projectId: projectId as Project["id"],
-    title: `Thread ${id}`,
-    status: "idle",
-    latestUserAuthoredMessageAt: optTs(opts.userAuthoredMs),
-    latestUserMessageAt: optTs(opts.userMs),
-    latestRunRequestedAt: optTs(opts.activeMs),
-    latestRunStartedAt: optTs(opts.startedMs),
-    latestVisibleMessage: opts.visibleMsgMs ? { updatedAt: ts(opts.visibleMsgMs) } : null,
-    createdAt: opts.createdMs ? ts(opts.createdMs) : undefined,
-    pinnedAt: optTs(opts.pinnedMs),
-    pinOrderKey: opts.pinOrderKey ?? null,
-    archivedAt: optTs(opts.archivedMs),
-    updatedAt: ts(opts.updatedMs ?? 1000),
-  }) as unknown as ThreadShell;
+const ENV = envId("env-1");
 
 describe("sidebarSections", () => {
   it("groups active and archived threads per project, omitting archived projects", () => {
@@ -90,21 +48,17 @@ describe("sidebarSections", () => {
         groups,
       },
     ];
-    const toggleKey = archiveSectionKey(ENV, "p1" as Project["id"]);
+    const toggleKey = archiveSectionKey(ENV, projectId("p1"));
     expect(isArchiveSectionKey(toggleKey)).toBe(true);
-    expect(isArchiveSectionKey(threadNavKey(ENV, "t1" as ThreadId))).toBe(false);
+    expect(isArchiveSectionKey(threadNavKey(ENV, threadId("t1")))).toBe(false);
 
     const collapsed = buildSidebarNav(sections, new Set());
-    expect(collapsed.navIds).toEqual([threadNavKey(ENV, "t1" as ThreadId), toggleKey]);
+    expect(collapsed.navIds).toEqual([threadNavKey(ENV, threadId("t1")), toggleKey]);
     expect(collapsed.visibleThreads.map((e) => e.thread.id)).toEqual(["t1"]);
-    expect(collapsed.archiveKeyByThread.get(threadNavKey(ENV, "a1" as ThreadId))).toBe(toggleKey);
+    expect(collapsed.archiveKeyByThread.get(threadNavKey(ENV, threadId("a1")))).toBe(toggleKey);
 
     const expanded = buildSidebarNav(sections, new Set([toggleKey]));
-    expect(expanded.navIds).toEqual([
-      threadNavKey(ENV, "t1" as ThreadId),
-      toggleKey,
-      threadNavKey(ENV, "a1" as ThreadId),
-    ]);
+    expect(expanded.navIds).toEqual([threadNavKey(ENV, threadId("t1")), toggleKey, threadNavKey(ENV, threadId("a1"))]);
     expect(expanded.visibleThreads.map((e) => e.thread.id)).toEqual(["t1", "a1"]);
   });
 
@@ -155,7 +109,7 @@ describe("sidebarSections", () => {
     );
     expect(groupsA.map((g) => g.project.id)).toEqual(["zeta", "alpha", "beta"]);
 
-    const env2 = "env-2" as EnvironmentId;
+    const env2 = envId("env-2");
     const groupsB = buildProjectGroups(
       env2,
       [makeProject("gamma")],

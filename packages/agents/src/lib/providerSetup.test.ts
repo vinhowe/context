@@ -3,10 +3,10 @@ import {
   ProviderInstanceId,
   type ProviderAuthState,
   type ProviderInstallState,
-  type ServerProvider,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vitest";
 
+import { makeProvider } from "../test/fixtures";
 import {
   buildProviderInstanceUpsert,
   deriveAuthViewState,
@@ -18,25 +18,6 @@ import {
   readAntigravityConfig,
   readBinaryPath,
 } from "./providerSetup";
-
-function makeProvider(overrides: Partial<ServerProvider> = {}): ServerProvider {
-  return {
-    instanceId: ProviderInstanceId.make("antigravity"),
-    driver: ProviderDriverKind.make("antigravity"),
-    displayName: "Antigravity",
-    enabled: true,
-    installed: true,
-    version: "1.5.1",
-    status: "ready",
-    auth: { status: "authenticated", email: "user@example.com", canLogout: true },
-    checkedAt: "2026-12-09T00:00:00.000Z",
-    models: [],
-    slashCommands: [],
-    skills: [],
-    setup: { canAuthenticate: true, canInstall: true },
-    ...overrides,
-  };
-}
 
 function makeInstall(overrides: Partial<ProviderInstallState> = {}): ProviderInstallState {
   return {

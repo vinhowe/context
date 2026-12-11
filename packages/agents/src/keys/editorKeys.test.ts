@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { editorKeyAction, type EditorKeyInput, type EditorKeyState } from "./editorKeys";
-
-const key = (k: string, mods: Partial<EditorKeyInput> = {}): EditorKeyInput => ({
-  key: k,
-  ctrlKey: false,
-  metaKey: false,
-  altKey: false,
-  shiftKey: false,
-  repeat: false,
-  isComposing: false,
-  ...mods,
-});
+import { press as key } from "../test/fixtures";
+import { editorKeyAction, type EditorKeyState } from "./editorKeys";
 
 const state = (overrides: Partial<EditorKeyState> = {}): EditorKeyState => ({
   singleLine: false,
