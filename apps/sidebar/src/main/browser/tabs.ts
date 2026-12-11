@@ -497,4 +497,88 @@ export class BrowserTabPool {
     const targets = resolveMountableTargets(this.tabs, this.activeUid, this.layout, this.htmlFullscreen);
     this.viewHost.syncMany(targets, this.layout, this.htmlFullscreen);
   }
+
+  hasLiveTabs(): boolean {
+    for (const tab of this.tabs.values()) {
+      if (tab.wc && !tab.wc.isDestroyed()) return true;
+    }
+    return false;
+  }
+
+  /** Non-destructively probe live tabs for `beforeunload` handlers that veto leaving (300ms timeout per frame). */
+  async findTabsBlockingUnload(): Promise<readonly { readonly uid: string; readonly title: string }[]> {
+    const live = [...this.tabs.values()].filter((t): t is ManagedTab & { wc: WebContents } =>
+      Boolean(t.wc && !t.wc.isDestroyed()),
+    );
+    if (live.length === 0) return [];
+    const results = await Promise.all(
+      live.map(async (tab) => {
+        const blocked = await probeTabBeforeUnload(tab.wc);
+        if (!blocked) return null;
+        const title = tab.wc.isDestroyed() ? tab.title : tab.wc.getTitle() || tab.title || tab.url;
+        return { uid: tab.uid, title };
+      }),
+    );
+    return results.filter((r): r is { readonly uid: string; readonly title: string } => r !== null);
+  }
+}
+
+const BEFORE_UNLOAD_PROBE_TIMEOUT_MS = 300;
+const BEFORE_UNLOAD_PROBE_SCRIPT = `(() => {
+  try {
+    let returnValueSet = false;
+    let returnValueText = "";
+    const event = new Event("beforeunload", { cancelable: true });
+    Object.defineProperty(event, "returnValue", {
+      configurable: true,
+      get: () => returnValueText,
+      set: (value) => {
+        returnValueSet = true;
+        returnValueText = value === undefined || value === null ? "" : String(value);
+      },
+    });
+    const handler = window.onbeforeunload;
+    if (typeof handler === "function") {
+      let returned;
+      try {
+        returned = handler.call(window, event);
+      } catch {}
+      if (returned !== undefined && returned !== null) return true;
+      window.onbeforeunload = null;
+      try {
+        const prevented = !window.dispatchEvent(event);
+        return Boolean(prevented || returnValueSet);
+      } finally {
+        window.onbeforeunload = handler;
+      }
+    }
+    const prevented = !window.dispatchEvent(event);
+    return Boolean(prevented || returnValueSet);
+  } catch {
+    return false;
+  }
+})()`;
+
+async function probeFrameBeforeUnload(frame: Electron.WebFrameMain): Promise<boolean> {
+  if (frame.isDestroyed()) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), BEFORE_UNLOAD_PROBE_TIMEOUT_MS);
+    timer.unref();
+  });
+  const check = frame
+    .executeJavaScript(BEFORE_UNLOAD_PROBE_SCRIPT, false)
+    .then((res: unknown) => res === true)
+    .catch(() => false);
+  const blocked = await Promise.race([check, timeout]);
+  clearTimeout(timer);
+  return blocked;
+}
+
+async function probeTabBeforeUnload(wc: WebContents): Promise<boolean> {
+  if (wc.isDestroyed()) return false;
+  const frames = wc.mainFrame.framesInSubtree;
+  if (frames.length === 0) return false;
+  const checks = await Promise.all(frames.map((frame) => probeFrameBeforeUnload(frame)));
+  return checks.some(Boolean);
 }

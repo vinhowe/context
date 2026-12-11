@@ -150,6 +150,8 @@ export interface PendingUpdate {
   commit?: string;
   branch?: string;
   dirty?: boolean;
+  runtimeHash?: string;
+  reloadOnly?: boolean;
   subject: string;
   builtAt: string;
 }

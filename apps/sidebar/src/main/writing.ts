@@ -71,8 +71,8 @@ export class WritingWindows {
     },
   ) {
     this.session = new SessionStore(join(o.dir, "writing.json"), "writing", () => this.snapshot());
-    app.on("before-quit", () => {
-      this.quitting = true;
+    app.on("before-quit", (e) => {
+      if (!e.defaultPrevented) this.quitting = true;
     });
     ipcMain.on("write:open", (_e, entry: unknown) => {
       if (typeof entry === "string" && entry) this.show(entry);
@@ -84,6 +84,11 @@ export class WritingWindows {
     ipcMain.on("write:tab-closed", (_e, entry: unknown) => {
       if (typeof entry === "string") this.drop(entry);
     });
+  }
+
+  /** Live webContents for shell hot-reload, if a writing window is open. */
+  webContents(): Electron.WebContents | null {
+    return this.win && !this.win.isDestroyed() ? this.win.webContents : null;
   }
 
   /** The window as it was last time: its tabs, and up (focused or inactive) if it was. */

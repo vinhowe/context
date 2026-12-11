@@ -39,8 +39,8 @@ export class PopOuts {
 
   constructor(private readonly o: PopOutOptions) {
     this.session = new SessionStore(join(o.dir, "popouts.json"), "popouts", () => this.snapshot());
-    app.on("before-quit", () => {
-      this.quitting = true;
+    app.on("before-quit", (e) => {
+      if (!e.defaultPrevented) this.quitting = true;
     });
     ipcMain.on("win:pop-out", (_e, thread: unknown) => {
       this.open(typeof thread === "string" ? thread : "");

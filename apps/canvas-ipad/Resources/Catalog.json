@@ -1646,6 +1646,18 @@
     "status": "draft",
     "template": "Verify details unavailable offline."
   },
+  "dev.build.reload": {
+    "status": "draft",
+    "template": "Reload UI"
+  },
+  "dev.build.reload_label": {
+    "status": "draft",
+    "template": "Reload UI to apply staged update"
+  },
+  "dev.build.reloading": {
+    "status": "draft",
+    "template": "Reloading..."
+  },
   "dev.build.restart": {
     "status": "draft",
     "template": "Restart"

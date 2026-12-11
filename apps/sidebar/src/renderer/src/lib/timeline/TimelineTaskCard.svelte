@@ -10,7 +10,7 @@
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
     taskDotClass,
-    taskRailClass,
+    taskMutedDotClass,
     type MoveSurfaceRequest,
     type PaneSurface,
     type ReorderTaskItemRequest,
@@ -108,6 +108,20 @@
       entry.task.agentThreads.length +
       entry.task.canvasBoards.length +
       terminalCount,
+  );
+  const hasItems = $derived(itemCount > 0 || entry.task.closedTabs.length > 0);
+  const dotTone = $derived(
+    entry.active
+      ? cn(
+          "size-[7px] surface-ceramic-swatch",
+          taskDotClass(entry.task.color),
+          !expanded && hasItems && "ring-[3px] ring-foreground/15",
+        )
+      : cn(
+          "size-[5px]",
+          taskMutedDotClass(entry.task.color),
+          !expanded && hasItems && "ring-[3px] ring-muted-foreground/25",
+        ),
   );
 
   function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
@@ -253,7 +267,7 @@
   role="region"
   aria-label={entry.task.name}
   class={cn(
-    "rounded-control border transition-colors",
+    "rounded-control border px-1.5 transition-colors",
     dropOver
       ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
       : entry.active
@@ -264,20 +278,16 @@
   data-drop-workspace={entry.task.id}
   data-drop-label={entry.task.name}
 >
-  <div class="group flex items-center gap-1 px-1.5 py-1">
+  <div class="group flex h-7 items-center gap-1">
     <button
       type="button"
       tabindex={-1}
-      class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
+      class="flex h-full min-w-0 flex-1 items-center gap-1 text-left outline-none"
       onclick={onActivateTask}
     >
-      <span
-        class={cn(
-          "size-2 shrink-0 rounded-full",
-          taskDotClass(entry.task.color),
-          entry.active && "ring-2 ring-foreground/20",
-        )}
-      ></span>
+      <span class="flex w-3 shrink-0 items-center justify-center">
+        <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
+      </span>
       <span
         class={cn(
           "min-w-0 flex-1 truncate text-xs",
@@ -380,7 +390,7 @@
   </div>
 
   {#if !expanded && itemCount > 0}
-    <div class="flex flex-wrap items-center gap-1.5 pb-1.5 pl-5 pr-2 text-2xs text-muted-foreground tabular-nums">
+    <div class="flex flex-wrap items-center gap-1.5 pb-1.5 pl-4 text-2xs text-muted-foreground tabular-nums">
       {#if liveTabCount > 0}
         <span class="inline-flex items-center gap-0.5"><Icon name="globe" class="size-2.5" />{liveTabCount}</span>
       {/if}
@@ -409,7 +419,12 @@
   {/if}
 
   {#if expanded}
-    <div class={cn("ml-2.5 flex flex-col gap-0.5 border-l pl-2 pb-1.5 pr-1", taskRailClass(entry.task.color))}>
+    <div class="relative flex flex-col gap-0.5 pb-1.5 pl-4">
+      <span
+        aria-hidden="true"
+        class="surface-indent-rail pointer-events-none absolute top-0.5 bottom-1.5 w-px"
+        style:left="5.5px"
+      ></span>
       {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
         {#if itemEntry.kind === "single"}
           <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>

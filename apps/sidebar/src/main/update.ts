@@ -1,9 +1,10 @@
 // Staged desktop updates: `scripts/redeploy-sidebar.sh` builds into `out.next` and writes
-// `out.next/update.json` as the single source of truth. We poll that marker, notify all open
-// windows, and on click exit non-zero (75) so launchd (`KeepAlive: { SuccessfulExit: false }`)
-// immediately relaunches `run-sidebar.sh`, which swaps `out.next` into `out`.
+// `out.next/update.json` (with a `runtimeHash` of main + preload + native addon). When only the
+// renderer changed (`runtimeHash` matches), we atomically swap `out/renderer` and reload only
+// registered shell windows so every Chrome browser tab stays live in memory. When main/preload/native
+// changed, we guard dirty `beforeunload` tabs and exit non-zero (75) so launchd swaps `out.next`.
 import { app, ipcMain, webContents } from "electron";
-import { readFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { currentGitBranch, currentGitCommit } from "@context/issues";
 import type { BuildInfo, PendingUpdate } from "$shared/ipc";
@@ -17,6 +18,7 @@ export interface RunningBuild {
   readonly commit: string | null;
   readonly branch: string | null;
   readonly dirty: boolean;
+  readonly runtimeHash: string | null;
 }
 
 const POLL_MS = 2500;
@@ -30,24 +32,28 @@ export interface UpdateIpcOptions {
   hub: string | null;
   device: string;
   beforeRestart: () => Promise<void>;
+  reloadShells?: () => void;
+  confirmRestart?: () => Promise<boolean>;
 }
 
 function nonEmptyText(v: unknown): string | undefined {
   return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
 }
 
-function parsePendingUpdate(raw: unknown): PendingUpdate | null {
+export function parsePendingUpdate(raw: unknown): PendingUpdate | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.sha !== "string" || typeof r.subject !== "string" || typeof r.builtAt !== "string") return null;
   const commit = nonEmptyText(r.commit);
   const branch = nonEmptyText(r.branch);
   const dirty = r.dirty === true ? true : undefined;
+  const runtimeHash = nonEmptyText(r.runtimeHash);
   return {
     sha: r.sha,
     ...(commit ? { commit } : {}),
     ...(branch ? { branch } : {}),
     ...(dirty ? { dirty } : {}),
+    ...(runtimeHash ? { runtimeHash } : {}),
     subject: r.subject,
     builtAt: r.builtAt,
   };
@@ -86,20 +92,70 @@ function firstText(...candidates: (string | null | undefined)[]): string | null 
   return null;
 }
 
+/** True when staged `out.next` shares the exact main + preload + native runtime hash, so shell hot-reload suffices. */
+export function canHotReloadUpdate(running: RunningBuild, pending: PendingUpdate | null): boolean {
+  if (!pending) return false;
+  return Boolean(running.runtimeHash && pending.runtimeHash && running.runtimeHash === pending.runtimeHash);
+}
+
+/** Atomically swap `out.next/renderer` into `out/renderer` and promote `update.json`, leaving `main` running. */
+export function applyRendererHotReload(sidebarRoot: string): void {
+  const outDir = join(sidebarRoot, "out");
+  const nextDir = join(sidebarRoot, "out.next");
+  const nextRenderer = join(nextDir, "renderer");
+  const nextMarker = join(nextDir, "update.json");
+  if (!existsSync(nextRenderer) || !existsSync(nextMarker)) {
+    throw new Error("Staged renderer bundle or update.json missing");
+  }
+  const liveRenderer = join(outDir, "renderer");
+  const prevRenderer = join(outDir, "renderer.prev");
+  rmSync(prevRenderer, { recursive: true, force: true });
+  if (existsSync(liveRenderer)) renameSync(liveRenderer, prevRenderer);
+  try {
+    renameSync(nextRenderer, liveRenderer);
+  } catch (err) {
+    if (!existsSync(liveRenderer) && existsSync(prevRenderer)) renameSync(prevRenderer, liveRenderer);
+    throw err;
+  }
+  copyFileSync(nextMarker, join(outDir, "update.json"));
+  rmSync(nextDir, { recursive: true, force: true });
+  // Remove previous renderer dir slightly after reload begins so in-flight reads settle cleanly.
+  setTimeout(() => {
+    try {
+      rmSync(prevRenderer, { recursive: true, force: true });
+    } catch {
+      // Ignored: cleaned up on next swap.
+    }
+  }, 3000).unref();
+}
+
 /** Running build metadata: `out/update.json` (deployed), else Vite `__BUILD_*__`, else git HEAD. */
 export function readRunningBuild(mainDir: string): RunningBuild {
   const runningMarker = readPending(join(resolve(mainDir, ".."), "update.json"));
   const commit = firstText(commitOf(runningMarker), buildTimeCommit(), currentGitCommit(mainDir));
   const branch = firstText(runningMarker?.branch, buildTimeBranch(), currentGitBranch(mainDir));
   const dirty = runningMarker ? runningMarker.dirty === true : buildTimeDirty();
-  return { commit, branch, dirty };
+  const runtimeHash = runningMarker?.runtimeHash ?? null;
+  return { commit, branch, dirty, runtimeHash };
+}
+
+function withReloadFlag(running: RunningBuild, pending: PendingUpdate | null): PendingUpdate | null {
+  if (!pending) return null;
+  const reloadOnly = canHotReloadUpdate(running, pending);
+  return reloadOnly ? { ...pending, reloadOnly: true } : pending;
 }
 
 function sameUpdate(a: PendingUpdate | null, b: PendingUpdate | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return (
-    a.sha === b.sha && a.commit === b.commit && a.branch === b.branch && a.dirty === b.dirty && a.builtAt === b.builtAt
+    a.sha === b.sha &&
+    a.commit === b.commit &&
+    a.branch === b.branch &&
+    a.dirty === b.dirty &&
+    a.runtimeHash === b.runtimeHash &&
+    a.reloadOnly === b.reloadOnly &&
+    a.builtAt === b.builtAt
   );
 }
 
@@ -164,9 +220,10 @@ function deploymentReportFor(
 }
 
 export function registerUpdateIpc(opts: UpdateIpcOptions): void {
-  const markerPath = join(resolve(opts.mainDir, "../.."), "out.next", "update.json");
-  const running = readRunningBuild(opts.mainDir);
-  let current = readPending(markerPath);
+  const sidebarRoot = resolve(opts.mainDir, "../..");
+  const markerPath = join(sidebarRoot, "out.next", "update.json");
+  let running = readRunningBuild(opts.mainDir);
+  let current = withReloadFlag(running, readPending(markerPath));
   let restartingNow = false;
   let lastReportedKey: string | null = null;
 
@@ -180,7 +237,7 @@ export function registerUpdateIpc(opts: UpdateIpcOptions): void {
   };
 
   const refresh = (): PendingUpdate | null => {
-    const next = readPending(markerPath);
+    const next = withReloadFlag(running, readPending(markerPath));
     if (!sameUpdate(current, next)) {
       current = next;
       broadcast(current);
@@ -195,21 +252,52 @@ export function registerUpdateIpc(opts: UpdateIpcOptions): void {
   const retryTimer = setInterval(() => reportBuild(current, false), REPORT_RETRY_MS);
   retryTimer.unref();
 
+  const performFullRestart = async (): Promise<void> => {
+    if (opts.confirmRestart) {
+      const allowed = await opts.confirmRestart().catch(() => true);
+      if (!allowed) {
+        restartingNow = false;
+        broadcast(current);
+        return;
+      }
+    }
+    markRestarting();
+    const timeout = new Promise<void>((resolveTimeout) => setTimeout(resolveTimeout, CLEANUP_TIMEOUT_MS));
+    await Promise.race([opts.beforeRestart().catch(() => undefined), timeout]);
+    if (process.env.XPC_SERVICE_NAME === LAUNCHD_AGENT_LABEL) {
+      app.exit(RESTART_EXIT_CODE);
+    } else {
+      // Launched via Context.app (Spotlight/Dock/default browser), not launchd KeepAlive.
+      app.relaunch();
+      app.exit(0);
+    }
+  };
+
   ipcMain.handle("update:pending", () => refresh());
   ipcMain.handle("update:build-info", () => buildInfoFrom(running, refresh()));
   ipcMain.on("update:restart", () => {
     if (restartingNow) return;
     restartingNow = true;
-    markRestarting();
-    const timeout = new Promise<void>((resolveTimeout) => setTimeout(resolveTimeout, CLEANUP_TIMEOUT_MS));
-    void Promise.race([opts.beforeRestart().catch(() => undefined), timeout]).finally(() => {
-      if (process.env.XPC_SERVICE_NAME === LAUNCHD_AGENT_LABEL) {
-        app.exit(RESTART_EXIT_CODE);
-      } else {
-        // Launched via Context.app (Spotlight/Dock/default browser), not launchd KeepAlive.
-        app.relaunch();
-        app.exit(0);
+    const latest = refresh();
+    if (latest && canHotReloadUpdate(running, latest) && opts.reloadShells) {
+      try {
+        applyRendererHotReload(sidebarRoot);
+        running = {
+          commit: commitOf(latest),
+          branch: latest.branch ?? null,
+          dirty: latest.dirty === true,
+          runtimeHash: latest.runtimeHash ?? running.runtimeHash,
+        };
+        current = null;
+        restartingNow = false;
+        broadcast(null);
+        reportBuild(null, true);
+        opts.reloadShells();
+        return;
+      } catch (err) {
+        console.warn("[update] renderer hot-reload failed, falling back to full restart:", err);
       }
-    });
+    }
+    void performFullRestart();
   });
 }

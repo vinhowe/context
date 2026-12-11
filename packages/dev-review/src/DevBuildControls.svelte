@@ -34,9 +34,19 @@
   const buildInfoText = $derived([branch, shortSha, dirty ? "dirty" : ""].filter(Boolean).join(", ") || "Build info");
   const showBuild = $derived(Boolean(buildLabel && onToggleBuild));
   const showRestart = $derived(Boolean(pendingUpdate && onRestartUpdate));
+  const isReloadOnly = $derived(pendingUpdate?.reloadOnly === true);
+  const actionLabelId = $derived(
+    isReloadOnly
+      ? restartingUpdate
+        ? "dev.build.reloading"
+        : "dev.build.reload"
+      : restartingUpdate
+        ? "dev.build.restarting"
+        : "dev.build.restart",
+  );
   const restartAriaLabel = $derived(
     pendingUpdate
-      ? `${copyText(copyStore, "dev.build.restart_label").text} (${[pendingUpdate.branch, pendingUpdate.sha].filter(Boolean).join(", ")})`
+      ? `${copyText(copyStore, isReloadOnly ? "dev.build.reload_label" : "dev.build.restart_label").text} (${[pendingUpdate.branch, pendingUpdate.sha].filter(Boolean).join(", ")})`
       : copyText(copyStore, "dev.build.restart_label").text,
   );
 </script>
@@ -84,6 +94,6 @@
       strokeWidth={1.7}
       class={restartingUpdate ? "animate-spin motion-reduce:animate-none" : ""}
     />
-    <Copy id={restartingUpdate ? "dev.build.restarting" : "dev.build.restart"} />
+    <Copy id={actionLabelId} />
   </button>
 {/if}

@@ -44,8 +44,8 @@ export interface WindowOptions {
 
 /** The app is quitting: then the sidebar's window may close. */
 let quitting = false;
-app.on("before-quit", () => {
-  quitting = true;
+app.on("before-quit", (e) => {
+  if (!e.defaultPrevented) quitting = true;
 });
 
 export class SidebarWindow {

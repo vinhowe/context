@@ -22,6 +22,38 @@ export async function confirmExternalOpen(parent: BaseWindow | null, raw: string
   if (response === 1) await shell.openExternal(raw);
 }
 
+export interface BlockingUnloadTab {
+  readonly uid: string;
+  readonly title: string;
+}
+
+/** Warn before quitting or restarting when one or more live browser tabs report unsaved changes via `beforeunload`. */
+export async function confirmBeforeUnloadTabs(
+  parent: BaseWindow | null,
+  blocking: readonly BlockingUnloadTab[],
+  action: "quit" | "restart",
+): Promise<boolean> {
+  if (blocking.length === 0) return true;
+  const shown = blocking.slice(0, 5).map((t) => `- ${t.title || "Untitled tab"}`);
+  if (blocking.length > 5) shown.push(`and ${blocking.length - 5} more`);
+  const verb = action === "restart" ? "Restart" : "Quit";
+  const opts: Electron.MessageBoxOptions = {
+    type: "warning",
+    buttons: ["Stay", `${verb} anyway`],
+    defaultId: 0,
+    cancelId: 0,
+    title: `${verb} Context?`,
+    message:
+      blocking.length === 1
+        ? "A browser tab has unsaved changes."
+        : `${blocking.length} browser tabs have unsaved changes.`,
+    detail: shown.join("\n"),
+  };
+  const { response } =
+    parent && !parent.isDestroyed() ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
+  return response === 1;
+}
+
 export function wireBeforeUnload(getParent: () => BaseWindow | null, wc: WebContents): void {
   wc.on("will-prevent-unload", (event) => {
     const parent = getParent();

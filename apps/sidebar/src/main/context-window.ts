@@ -78,8 +78,8 @@ export class ContextWindow {
   ) {
     this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
     this.loadState();
-    app.on("before-quit", () => {
-      this.quitting = true;
+    app.on("before-quit", (e) => {
+      if (!e.defaultPrevented) this.quitting = true;
     });
     ipcMain.on("context:open", (_e, target: unknown) => {
       this.show(isContextOpenTarget(target) ? target : { kind: "focus" });
