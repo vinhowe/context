@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { Button, Icon, Kbd, Tooltip, cn, watch, type IconName } from "@context/ui";
   import type { Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
+  import type { Action } from "../keys/keymap";
   import { nav } from "../keys/nav.svelte";
   import { reveal } from "../keys/reveal";
   import { copy, plain } from "../lib/copy";
   import { machineNote } from "../lib/formItems";
+  import { issuesStore } from "../lib/issues.svelte";
   import { layout } from "../lib/layout.svelte";
   import { connectionPhase, machines } from "../lib/machines";
   import { route } from "../lib/route.svelte";
@@ -23,9 +26,7 @@
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
   import { localVisitedAt } from "../lib/threadVisits.svelte";
   import type { AgentSurfaceIntent } from "../lib/types";
-  import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
-  import SidebarHeader from "./SidebarHeader.svelte";
-  import SidebarNavActions from "./SidebarNavActions.svelte";
+  import HeaderNavControls from "./HeaderNavControls.svelte";
   import SidebarProject from "./SidebarProject.svelte";
   import Text from "./Text.svelte";
   import ThreadContextMenu from "./ThreadContextMenu.svelte";
@@ -77,6 +78,65 @@
     const env = route.current.environmentId ?? localId;
     return env === null ? null : threadNavKey(env, route.current.threadId);
   });
+
+  const outlinerActive = $derived(stageActive ? activeSurface?.kind === "outliner" : route.current.view === "outliner");
+  const canvasActive = $derived(stageActive ? activeSurface?.kind === "canvas" : route.current.view === "canvas");
+
+  interface NavItem {
+    readonly action: Action;
+    readonly dataAction: string;
+    readonly icon: IconName;
+    readonly copyKey: string;
+    readonly kbd: string;
+    readonly active: boolean;
+    readonly outline?: boolean;
+    readonly showCounts?: boolean;
+  }
+
+  const navItems = $derived<readonly NavItem[]>([
+    {
+      action: "newThread",
+      dataAction: "new-thread",
+      icon: "plus",
+      copyKey: "agents.sidebar.new_thread",
+      kbd: "gn",
+      active: route.current.view === "new",
+      outline: true,
+    },
+    {
+      action: "goIssues",
+      dataAction: "go-issues",
+      icon: "list-checks",
+      copyKey: "agents.region.issues",
+      kbd: "gi",
+      active: route.current.view === "issues",
+      showCounts: true,
+    },
+    ...(hasOutliner
+      ? [
+          {
+            action: "goOutliner" as const,
+            dataAction: "go-outliner",
+            icon: "list-tree" as const,
+            copyKey: "agents.region.outliner",
+            kbd: "go",
+            active: outlinerActive,
+          },
+        ]
+      : []),
+    ...(hasCanvas
+      ? [
+          {
+            action: "goCanvas" as const,
+            dataAction: "go-canvas",
+            icon: "pen" as const,
+            copyKey: "agents.region.canvas",
+            kbd: "gc",
+            active: canvasActive,
+          },
+        ]
+      : []),
+  ]);
 
   /** Each machine with its projects and active/archived threads, most recently active first. */
   const sections = $derived<readonly SidebarMachineSection[]>(
@@ -260,8 +320,39 @@
       nav.focusRoot();
     }}
   >
-    <SidebarHeader {onExit} />
-    <SidebarNavActions {hasOutliner} {hasCanvas} {stageActive} {activeSurface} extra={navExtra} />
+    <header class="drag-region topbar-leading-inset flex h-(--topbar-height) shrink-0 items-center border-b pr-2">
+      <HeaderNavControls {onExit} />
+    </header>
+    <div class="flex flex-col gap-1.5 p-2">
+      {#each navItems as item (item.dataAction)}
+        <Button
+          variant={item.active ? "secondary" : item.outline ? "outline" : "ghost"}
+          size="sm"
+          class="w-full justify-between"
+          tabindex={-1}
+          aria-current={item.active ? "page" : undefined}
+          data-action={item.dataAction}
+          onclick={() => nav.run(item.action, 1)}
+        >
+          <span class="flex items-center gap-1.5">
+            <Icon name={item.icon} />
+            <span><Text text={copy(item.copyKey)} /></span>
+            {#if item.showCounts}
+              {#if issuesStore.verify.length > 0}
+                <span class="rounded bg-warning/15 px-1 font-mono text-3xs text-warning">
+                  {issuesStore.verify.length}v
+                </span>
+              {/if}
+              {#if issuesStore.ready.length > 0}
+                <span class="font-mono text-3xs text-muted-foreground">{issuesStore.ready.length}</span>
+              {/if}
+            {/if}
+          </span>
+          <Kbd>{item.kbd}</Kbd>
+        </Button>
+      {/each}
+      {@render navExtra?.()}
+    </div>
     {#if body}
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden" bind:this={list}>
         {@render body()}

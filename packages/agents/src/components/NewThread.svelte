@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { watch } from "@context/ui";
+  import { Button, Icon, Kbd, cn, watch } from "@context/ui";
   import type {
     ModelSelection,
     ProjectId,
@@ -57,7 +57,6 @@
   } from "../lib/worktreeForm";
   import Composer from "./Composer.svelte";
   import MainTopbar from "./MainTopbar.svelte";
-  import NewThreadRows from "./NewThreadRows.svelte";
   import Text from "./Text.svelte";
 
   /** This app's own machine: the default, and where a forgotten machine's choice falls back. */
@@ -390,16 +389,65 @@
   data-active={active || undefined}
   onpointerdown={() => nav.focus("form")}
 >
-  <NewThreadRows
-    {rows}
-    {cursor}
-    {active}
-    hasProviders={available.length > 0}
-    entryTitle={initialDraft?.entryTitle}
-    {chosen}
-    onpick={pick}
-    onSetupProviders={openProvidersSetup}
-  />
+  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
+    {#if initialDraft?.entryTitle}
+      <div class="flex items-center gap-2 rounded-control border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+        <Icon name="link" class="size-3.5 shrink-0" />
+        <span class="shrink-0"><Text text={copy("agents.form.linked_entry")} /></span>
+        <span class="truncate font-medium text-foreground">{initialDraft.entryTitle}</span>
+      </div>
+    {/if}
+    <div class="overflow-hidden rounded-panel border bg-card">
+      {#each rows as rowItem, index (rowItem.id)}
+        {@const selected = chosen(rowItem)}
+        {@const isCursor = rowItem.id === cursor}
+        <button
+          type="button"
+          class={cn(
+            "grid h-9 w-full grid-cols-[5rem_minmax(0,1fr)_auto] items-center gap-2 border-l-2 border-transparent pr-3 pl-3 text-left hover:bg-muted/40 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-3",
+            index !== 0 && "border-t border-t-border",
+            isCursor && "bg-muted/60",
+            isCursor && (active ? "border-l-primary" : "border-l-muted-foreground/40"),
+          )}
+          tabindex={-1}
+          data-nav-id={rowItem.id}
+          data-cursor={isCursor || undefined}
+          onclick={() => pick(rowItem.id)}
+        >
+          <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+            <Text text={rowItem.label} />
+          </span>
+          <span class="value flex min-w-0 items-baseline gap-2">
+            <span class="truncate text-xs"><Text text={selected?.label ?? "-"} /></span>
+            {#if selected?.detail}
+              <span class="truncate text-2xs text-muted-foreground"><Text text={selected.detail} /></span>
+            {/if}
+          </span>
+          <Kbd>{rowItem.key}</Kbd>
+        </button>
+      {/each}
+    </div>
+    {#if available.length === 0}
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-control border bg-muted/30 px-3 py-2">
+        <p class="text-xs text-muted-foreground"><Text text={copy("agents.form.no_providers")} /></p>
+        <Button size="sm" variant="outline" tabindex={-1} onclick={openProvidersSetup}>
+          <Icon name="settings" class="size-3.5" />
+          <Text text={copy("agents.form.setup_providers")} />
+          <Kbd>S</Kbd>
+        </Button>
+      </div>
+    {/if}
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground">
+      <span class="flex items-center gap-1">
+        {#each rows as rowItem (rowItem.id)}<Kbd>{rowItem.key}</Kbd>{/each}<Text text={copy("agents.picker.or")} /><Kbd>
+          Enter
+        </Kbd><Text text={copy("agents.form.hint_pick")} />
+      </span>
+      <span class="flex items-center gap-1"><Kbd>A</Kbd><Text text={copy("agents.form.hint_add")} /></span>
+      <span class="flex items-center gap-1"><Kbd>S</Kbd><Text text={copy("agents.form.hint_providers")} /></span>
+      <span class="flex items-center gap-1"><Kbd>i</Kbd><Text text={copy("agents.form.hint_write")} /></span>
+    </div>
+  </div>
 </div>
 {#key initialDraft?.text ?? ""}
   <Composer

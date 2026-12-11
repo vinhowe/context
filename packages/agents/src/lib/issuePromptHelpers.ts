@@ -15,17 +15,6 @@ export interface TrackedPendingAttachment extends PendingAttachmentRef {
   readonly uploaded: boolean;
 }
 
-export interface PromptEditorHandle {
-  readonly enter: () => void;
-  readonly setText: (next: string) => void;
-  readonly insertCitation: (att: {
-    readonly sha: string;
-    readonly ext: string;
-    readonly caption?: string | undefined;
-  }) => void;
-  readonly clearPopups: () => void;
-}
-
 export interface ActiveShotState {
   readonly image: PromptImage;
   readonly sha: string;

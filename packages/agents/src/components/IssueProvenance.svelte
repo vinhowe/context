@@ -1,11 +1,18 @@
 <script lang="ts">
-  import { Icon, Tooltip } from "@context/ui";
   import { Copy } from "@context/dev-review";
+  import { Icon, Tooltip, cn, type IconName } from "@context/ui";
 
   import { nav } from "../keys/nav.svelte";
   import { shortTime } from "../lib/issues-helpers";
   import type { Issue, VerifyBuildStatus } from "../lib/issues.svelte";
-  import IssueVerifyBadge from "./IssueVerifyBadge.svelte";
+  import {
+    verifyStatusLabel,
+    verifyStatusTitle,
+    verifyTargetAppLabel,
+    verifyTargetStateLabel,
+    verifyTargetTitle,
+    type VerifyBuildState,
+  } from "../lib/verify-status";
 
   const {
     issue,
@@ -17,11 +24,33 @@
     onRestartToUpdate?: (() => void) | undefined;
   } = $props();
 
+  const PILL_BASE =
+    "inline-flex h-5 shrink-0 items-center gap-1 rounded-control border border-transparent px-1.5 text-2xs leading-none font-medium";
+  const STAGED_ACTION =
+    "cursor-pointer border-warning/40 bg-warning/15 text-warning transition hover:bg-warning/25 disabled:opacity-60";
+  const PILL_META: Record<
+    VerifyBuildState,
+    { readonly icon: IconName; readonly tone: string; readonly iconCls?: string }
+  > = {
+    live: { icon: "check-circle", tone: "bg-success/15 text-success" },
+    staged: { icon: "refresh", tone: "bg-warning/15 text-warning" },
+    not_deployed: {
+      icon: "clock",
+      tone: "border-warning/30 bg-muted/60 text-muted-foreground",
+      iconCls: "text-warning",
+    },
+    unknown: { icon: "circle-dashed", tone: "bg-muted/60 text-muted-foreground" },
+  };
+
+  let restarting = $state(false);
   const verifications = $derived(issue.verifications ?? []);
   const latestVerification = $derived(verifications.at(-1) ?? null);
+  const multiTargets = $derived(verifyStatus?.targets && verifyStatus.targets.length > 1 ? verifyStatus.targets : null);
+  const canRestart = $derived(
+    Boolean(onRestartToUpdate) && verifyStatus?.state === "staged" && verifyStatus.targetApp === "sidebar",
+  );
   const hasVerifyBadge = $derived(
-    Boolean(verifyStatus) &&
-      (Boolean(verifyStatus?.targets && verifyStatus.targets.length > 1) || verifyStatus?.state !== "unknown"),
+    Boolean(verifyStatus) && (Boolean(multiTargets) || verifyStatus?.state !== "unknown"),
   );
   const hasAttribution = $derived(
     Boolean(latestVerification) || Boolean(issue.verifiedCommit) || verifications.length > 1,
@@ -44,6 +73,12 @@
       : "",
   );
 
+  function handleRestart(): void {
+    if (!onRestartToUpdate || restarting) return;
+    restarting = true;
+    onRestartToUpdate();
+  }
+
   function copyValue(value: string, label: string): void {
     void navigator.clipboard.writeText(value).then(
       () => {
@@ -55,6 +90,28 @@
     );
   }
 </script>
+
+{#snippet statePill(state: VerifyBuildState, label: string, title: string, restartable: boolean, prefix = "")}
+  {@const meta = PILL_META[state]}
+  {#if state === "staged" && restartable}
+    <button
+      type="button"
+      tabindex={-1}
+      disabled={restarting}
+      {title}
+      onclick={handleRestart}
+      class={cn(PILL_BASE, STAGED_ACTION)}
+    >
+      <Icon name="refresh" class={cn("size-3 shrink-0", restarting && "animate-spin motion-reduce:animate-none")} />
+      <span>{prefix}{restarting ? "Restarting" : label}</span>
+    </button>
+  {:else}
+    <span {title} class={cn(PILL_BASE, meta.tone)}>
+      <Icon name={meta.icon} class={cn("size-3 shrink-0", meta.iconCls)} />
+      <span>{prefix}{label}</span>
+    </span>
+  {/if}
+{/snippet}
 
 {#snippet verifyAttribution()}
   {#if latestVerification}
@@ -89,10 +146,29 @@
     class="flex min-w-0 flex-col gap-1.5 rounded-panel border bg-card px-3 py-2 text-2xs text-muted-foreground"
     data-verify-card
   >
-    {#if hasVerifyBadge}
+    {#if hasVerifyBadge && verifyStatus}
       <div class="flex min-h-5 items-start justify-between gap-x-3" data-verify-header>
         <div class="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
-          <IssueVerifyBadge status={verifyStatus} {onRestartToUpdate} />
+          {#if multiTargets}
+            <span class="inline-flex flex-wrap items-center gap-1" data-verify-targets="multi">
+              {#each multiTargets as target (target.app)}
+                {@render statePill(
+                  target.state,
+                  verifyTargetStateLabel(target.state),
+                  verifyTargetTitle(target, verifyStatus.fixSha),
+                  Boolean(onRestartToUpdate) && target.state === "staged" && target.app === "sidebar",
+                  `${verifyTargetAppLabel(target.app)}: `,
+                )}
+              {/each}
+            </span>
+          {:else if verifyStatus.state !== "unknown"}
+            {@render statePill(
+              verifyStatus.state,
+              verifyStatusLabel(verifyStatus.state),
+              verifyStatusTitle(verifyStatus),
+              canRestart,
+            )}
+          {/if}
         </div>
         {#if latestVerification}
           <span class="shrink-0 leading-5 whitespace-nowrap tabular-nums" data-verify-time>

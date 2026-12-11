@@ -12,6 +12,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
 import { settle } from "./commands";
+import { desktopBridge } from "./desktop";
 import { runtime } from "./runtime";
 import { formatSshTarget, sshTargetAlias } from "./ssh";
 
@@ -91,4 +92,44 @@ export function connectionPhase(id: EnvironmentId): string {
 export function localConnectionPhase(): string {
   const id = environmentId();
   return id === null ? "registering" : connectionPhase(id);
+}
+
+const DISMISSED_SSH_KEY = "context.agents.dismissedSshPeers";
+const LEGACY_SEEDED_SSH_KEY = "context.agents.seededSshPeers";
+const attemptedSshPeers = new Set<string>();
+
+function readDismissedSshPeers(): Set<string> {
+  if (typeof localStorage === "undefined") return new Set();
+  try {
+    // Drop legacy "seeded once" key that permanently blocked re-seeding after catalog loss.
+    localStorage.removeItem(LEGACY_SEEDED_SSH_KEY);
+    const raw = localStorage.getItem(DISMISSED_SSH_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Connect each missing default SSH peer once per session when running under `desktopBridge`. */
+export function seedDefaultSshPeers(aliases: readonly string[], known: readonly Machine[]): void {
+  const bridge = desktopBridge;
+  if (!bridge || aliases.length === 0) return;
+  const dismissed = readDismissedSshPeers();
+  for (const raw of aliases) {
+    const alias = raw.trim();
+    const lower = alias.toLowerCase();
+    const isKnown = known.some(
+      (m) =>
+        m.kind === "ssh" && (m.label.toLowerCase() === lower || (m.address?.toLowerCase().includes(lower) ?? false)),
+    );
+    if (!alias || dismissed.has(alias) || attemptedSshPeers.has(alias) || isKnown) continue;
+    attemptedSshPeers.add(alias);
+    void bridge
+      .resolveSshHost(alias)
+      .then((target) => connectSsh(target))
+      .catch(() => {
+        // Leave in `attemptedSshPeers` for this session so reactive updates do not hammer an offline host.
+      });
+  }
 }
