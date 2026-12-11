@@ -211,6 +211,12 @@ export class TranslucentStrokeAtlas {
     return pass;
   }
 
+  estimatedGpuBytes(): number {
+    const bpp = this.format === "rgba16float" ? 8 : 4;
+    const atlasBytes = this.atlasTexture ? this.atlasDim * this.atlasDim * bpp : 0;
+    return atlasBytes + this.tileBuf.size + this.compBuf.size;
+  }
+
   dispose(): void {
     this.tileBuf.destroy();
     this.compBuf.destroy();

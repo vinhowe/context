@@ -1,9 +1,11 @@
 import * as wasmMod from "$canvas-wasm";
+import { registerCanvasWasmMemoryReader } from "#lib/host-config";
 import { registerCanvasClientDelegates } from "#lib/wasm/client-delegates";
 
 type WasmInitOutput = Awaited<ReturnType<typeof wasmMod.default>>;
 
 let initPromise: Promise<WasmInitOutput> | null = null;
+let wasmMemory: WebAssembly.Memory | null = null;
 
 function bindDelegates(): void {
   registerCanvasClientDelegates({
@@ -21,6 +23,8 @@ export function ensureCanvasWasm(): Promise<WasmInitOutput> {
   initPromise ??= wasmMod
     .default()
     .then((out) => {
+      wasmMemory = out.memory;
+      registerCanvasWasmMemoryReader(() => wasmMemory?.buffer.byteLength ?? 0);
       bindDelegates();
       return out;
     })

@@ -3,6 +3,7 @@
   import { Copy } from "@context/dev-review";
   import { Icon } from "@context/ui";
   import {
+    DEFAULT_APP_WARN_GB,
     diskTargetId,
     isValidHost,
     isValidMount,
@@ -190,6 +191,33 @@
       />
       <span class="text-muted-foreground">{activeRule.unit === "pct" ? "%" : "GB"}</span>
     </div>
+    {#if isDefaultWarn}
+      <div class="flex items-center gap-1.5 border-t border-pod-border/50 pt-1">
+        <Icon name="context" class="size-2.5 shrink-0 text-muted-foreground" />
+        <span class="text-muted-foreground"><Copy id="sidebar.stats.app_warn_label" /></span>
+        <span class="text-muted-foreground">>=</span>
+        <input
+          type="number"
+          min="0.5"
+          max="64"
+          step="0.5"
+          value={statsStore.config.appWarnGb ?? DEFAULT_APP_WARN_GB}
+          oninput={(e) => {
+            const v = Number(e.currentTarget.value);
+            if (Number.isFinite(v) && v >= 0.5) void statsStore.setAppWarnGb(v);
+          }}
+          onkeydown={(e) =>
+            onTextKeydown(e, () => {
+              const v = Number(e.currentTarget.value);
+              if (Number.isFinite(v) && v >= 0.5) void statsStore.setAppWarnGb(v);
+              closeEditor();
+            })}
+          aria-label={copyPlain("sidebar.stats.app_warn_aria")}
+          class="h-5 w-12 rounded-sm border border-pod-border bg-background/80 px-1 text-right text-3xs font-medium text-foreground tabular-nums outline-none focus:border-ring"
+        />
+        <span class="text-muted-foreground"><Copy id="sidebar.stats.unit_gb" /></span>
+      </div>
+    {/if}
   {:else}
     <datalist id="sidebar-stats-hosts-list">
       <option value="local"></option>

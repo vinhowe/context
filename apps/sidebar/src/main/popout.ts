@@ -54,6 +54,29 @@ export class PopOuts {
     return false;
   }
 
+  /** Read-only popout window inventory for Context's Task Manager. */
+  inspectPopouts(): readonly { readonly thread: string; readonly webContentsId: number }[] {
+    const out: { thread: string; webContentsId: number }[] = [];
+    for (const [win, thread] of this.wins) {
+      if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+        out.push({ thread, webContentsId: win.webContents.id });
+      }
+    }
+    return out;
+  }
+
+  /** Focus a popout window by its WebContents ID. */
+  focusWebContents(webContentsId: number): boolean {
+    for (const win of this.wins.keys()) {
+      if (!win.isDestroyed() && !win.webContents.isDestroyed() && win.webContents.id === webContentsId) {
+        win.show();
+        win.focus();
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Reopen pop-out thread windows that were open before restart. */
   restore(): void {
     const raw = this.session.readRaw();

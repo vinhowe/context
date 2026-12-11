@@ -20,8 +20,9 @@
     type AgentDraftSeed,
     type AgentTerminalSummary,
   } from "@context/agents";
-  import type { CanvasHostConfig } from "@context/canvas-web/host";
+  import { getCanvasMemoryStats, type CanvasHostConfig } from "@context/canvas-web/host";
   import type { BuildInfo, CyclePhase } from "$shared/ipc";
+  import { formatMemKb, type ShellSurfaceItem } from "$shared/task-manager";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
   import { createBrowserPaletteProvider } from "./browser/palette";
@@ -408,7 +409,49 @@
       },
       onResize: () => slotRegistry.remeasureAll(),
     });
+    window.__contextMemoryProbe = (): ShellSurfaceItem[] => {
+      const canvasMem = getCanvasMemoryStats();
+      const wasmKb = Math.round(canvasMem.wasmBytes / 1024);
+      const gpuKb = Math.round(canvasMem.gpuEstimateBytes / 1024);
+      const canvasLoaded = wasmKb > 0 || canvasMem.activeRenderers > 0;
+      const canvasParts: string[] = [];
+      if (wasmKb > 0) canvasParts.push(`WASM ${formatMemKb(wasmKb)}`);
+      if (gpuKb > 0) canvasParts.push(`GPU est. ${formatMemKb(gpuKb)}`);
+      const items: ShellSurfaceItem[] = [
+        {
+          id: "canvas",
+          label: "Canvas",
+          detail: canvasLoaded
+            ? `${canvasMem.activeRenderers || 1} renderer${canvasMem.activeRenderers === 1 ? "" : "s"}`
+            : "Not loaded",
+          ...(wasmKb + gpuKb > 0 ? { estimatedKb: wasmKb + gpuKb } : {}),
+          ...(canvasParts.length > 0 ? { subdetail: canvasParts.join(", ") } : {}),
+          count: canvasBoards.length,
+        },
+        {
+          id: "agents",
+          label: "Agents",
+          detail: `${agentThreads.length} thread${agentThreads.length === 1 ? "" : "s"}`,
+          count: agentThreads.length,
+        },
+        {
+          id: "terminals",
+          label: "Terminals",
+          detail: `${terminals.length} session${terminals.length === 1 ? "" : "s"}`,
+          count: terminals.length,
+        },
+        {
+          id: "outliner",
+          label: "Outliner",
+          detail: `${outlinerStore.model.entries.size} entries`,
+          subdetail: `${outlinerThreads.length} threads`,
+          count: outlinerStore.model.entries.size,
+        },
+      ];
+      return items;
+    };
     return () => {
+      delete window.__contextMemoryProbe;
       stopListeners();
       slotRegistry.clear();
       stopTimelineClock();

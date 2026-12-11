@@ -13,6 +13,8 @@ import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
 import type { StatsService } from "./stats.js";
+import type { TaskManagerService } from "./task-manager.js";
+import type { TaskManagerWindow } from "./task-manager-window.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -57,6 +59,14 @@ export function registerStatsIpc(stats: StatsService): void {
   answer("stats:get", () => stats.snapshot());
   answer("stats:refresh", () => stats.refreshAll());
   answer("stats:set-config", (config) => stats.setConfig(config));
+}
+
+/** Context Task Manager IPC (main/task-manager.ts, main/task-manager-window.ts). */
+export function registerTaskManagerIpc(service: TaskManagerService, win: TaskManagerWindow): void {
+  answer("task-manager:get", () => service.getLatestSnapshot() ?? service.refresh());
+  answer("task-manager:refresh", () => service.refresh());
+  answer("task-manager:action", (action) => service.performAction(action));
+  obey("task-manager:open", () => win.show());
 }
 
 /** Electron offscreen Live App Frames for Canvas (`main/live-frames.ts`). */

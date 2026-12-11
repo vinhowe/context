@@ -16,6 +16,8 @@ import {
   repoTargetId,
   sanitizeStatsConfig,
   sortDiskMachines,
+  type AppMemorySample,
+  type AppMemoryStats,
   type DiskMachine,
   type DiskSample,
   type DiskTargetConfig,
@@ -25,6 +27,7 @@ import {
   type StatsConfig,
   type StatsSnapshot,
 } from "$shared/stats";
+import type { AppMemorySummary } from "$shared/task-manager";
 import type { ParsedDf, ParsedMemory } from "$shared/stats-parse";
 import { writeAtomic } from "./files.js";
 import {
@@ -48,12 +51,14 @@ interface HistoryFile {
   disks: Record<string, DiskSample[]>;
   memories?: Record<string, MemorySample[]>;
   slocs?: Record<string, SlocReport>;
+  appMemory?: AppMemorySample[];
 }
 
 export interface StatsServiceOptions {
   readonly userData: string;
   readonly appPath: string;
   readonly enabled: boolean;
+  readonly sampleAppMemory?: () => AppMemorySummary;
   readonly onSnapshot: (snapshot: StatsSnapshot) => void;
 }
 
@@ -73,6 +78,7 @@ export class StatsService {
   private disks: DiskMachine[] = [];
   private memories: MemoryMachine[] = [];
   private slocs: SlocReport[] = [];
+  private appMemory: AppMemoryStats | undefined;
   private availableHosts: string[] = [];
   private polling = false;
   private diskTimer: NodeJS.Timeout | null = null;
@@ -92,6 +98,7 @@ export class StatsService {
       disks: saved && typeof saved.disks === "object" ? saved.disks : {},
       memories: saved && typeof saved.memories === "object" ? saved.memories : {},
       slocs: saved && typeof saved.slocs === "object" ? saved.slocs : {},
+      appMemory: saved && Array.isArray(saved.appMemory) ? saved.appMemory : [],
     };
     this.slocs = this.config.repos
       .map((r) => this.history.slocs?.[repoTargetId(r.host, r.path)])
@@ -126,6 +133,7 @@ export class StatsService {
       disks: sortDiskMachines(this.disks, this.config),
       memories: sortDiskMachines(this.memories, this.config),
       slocs: this.slocs,
+      ...(this.appMemory ? { appMemory: this.appMemory } : {}),
       config: this.config,
       availableHosts: this.availableHosts,
       polling: this.polling,
@@ -389,11 +397,38 @@ export class StatsService {
     return { disks, memories };
   }
 
+  private collectAppMemory(now: number): void {
+    const sampler = this.opts.sampleAppMemory;
+    if (!sampler) return;
+    try {
+      const summary = sampler();
+      const samples = recordBucketedSample(
+        this.history.appMemory ?? [],
+        { at: now, totalGb: summary.totalGb, processCount: summary.processCount },
+        DISK_BUCKET_MS,
+        MAX_DISK_BUCKETS,
+      );
+      this.history.appMemory = samples;
+      this.appMemory = {
+        totalGb: summary.totalGb,
+        processCount: summary.processCount,
+        leakSuspectCount: summary.leakSuspectCount,
+        footprintSource: summary.footprintSource,
+        topConsumers: summary.topConsumers.map((c) => ({ label: c.label, footprintMb: c.footprintMb })),
+        samples,
+        updatedAt: now,
+      };
+    } catch {
+      // Best effort: never block disk/host polling.
+    }
+  }
+
   private async runDiskRefresh(): Promise<void> {
     this.polling = true;
     this.emit();
     try {
       const now = Date.now();
+      this.collectAppMemory(now);
       const localName = deviceName();
       const localHostKey = localName.toLowerCase();
       const locals = await this.collectLocalMachines(now, localName, localHostKey);

@@ -102,6 +102,37 @@ const DEFAULT_HOST_CONFIG: ResolvedCanvasHostConfig = {
 
 let currentConfig: ResolvedCanvasHostConfig = DEFAULT_HOST_CONFIG;
 
+export interface CanvasMemoryStats {
+  readonly wasmBytes: number;
+  readonly gpuEstimateBytes: number;
+  readonly activeRenderers: number;
+}
+
+let wasmMemoryReader: (() => number) | null = null;
+let gpuMemoryReader: (() => { gpuEstimateBytes: number; activeRenderers: number }) | null = null;
+
+/** Register lazy Canvas WASM memory reader once `canvas-wasm` initializes. */
+export function registerCanvasWasmMemoryReader(reader: () => number): void {
+  wasmMemoryReader = reader;
+}
+
+/** Register lazy Canvas WebGPU memory estimator once a renderer mounts. */
+export function registerCanvasGpuMemoryReader(
+  reader: () => { gpuEstimateBytes: number; activeRenderers: number },
+): void {
+  gpuMemoryReader = reader;
+}
+
+/** Read current Canvas WASM linear memory and tracked WebGPU atlas/surface byte estimates (0 if Canvas unloaded). */
+export function getCanvasMemoryStats(): CanvasMemoryStats {
+  const gpu = gpuMemoryReader?.() ?? { gpuEstimateBytes: 0, activeRenderers: 0 };
+  return {
+    wasmBytes: wasmMemoryReader?.() ?? 0,
+    gpuEstimateBytes: gpu.gpuEstimateBytes,
+    activeRenderers: gpu.activeRenderers,
+  };
+}
+
 function stripTrailingSlash(raw: string): string {
   return raw.trim().replace(/\/+$/, "");
 }

@@ -34,6 +34,8 @@ export interface NativeWM {
   drainLog(): string[];
   /** Keep macOS from App Napping the app (idle system sleep still allowed). */
   noNap(): void;
+  /** Exact macOS phys_footprint and resident_size (KiB) per PID via proc_pid_rusage(RUSAGE_INFO_V4). */
+  processFootprints?(pids: readonly number[]): Record<string, { footprintKb: number; residentKb: number }>;
   /** Report where notification banners are, each time they change (native/banners.m); whether it
    *  can (Accessibility trust, Notification Center running). */
   watchBanners(cb: (banners: Rectangle[]) => void): boolean;
