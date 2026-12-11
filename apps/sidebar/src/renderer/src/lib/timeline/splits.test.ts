@@ -2,9 +2,19 @@ import { describe, expect, it } from "vitest";
 import { localModel } from "$shared/model";
 import { plainTitleOf } from "../refchips";
 import { listLeaves, singlePaneLayout } from "./layout";
-import { createTask, EMPTY_TIMELINE, linkAgentThread, linkTab, recordTaskItemFocus } from "./model";
+import {
+  closeTaskLink,
+  createTask,
+  EMPTY_TIMELINE,
+  linkAgentThread,
+  linkOutlinerThread,
+  linkTab,
+  recordTaskItemFocus,
+  setTaskLayout,
+} from "./model";
 import {
   closePaneAndSyncGroups,
+  fallbackLayoutForTask,
   fallbackSurfaceAfterTabClose,
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
@@ -71,6 +81,49 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     expect(listLeaves(afterSoloClose.root).map((l) => l.surface)).toEqual([
       { kind: "agent", environmentId: "env", threadId: "c1" },
     ]);
+  });
+
+  it("restores the most recent saved split or item on dd/close, and lands on picker only when the task is emptied", () => {
+    const a = createTask(EMPTY_TIMELINE, "Context app", T0)!;
+    const chat = { kind: "agent", environmentId: "env", threadId: "c1" } as const;
+    const note = { kind: "outliner", threadId: "o1" } as const;
+    const tab = { kind: "browser", tabUid: "u1" } as const;
+    let state = linkAgentThread(a.state, a.task.id, { environmentId: "env", threadId: "c1", title: "Chat" });
+    state = linkOutlinerThread(state, a.task.id, { threadId: "o1", title: "Notes" });
+    state = linkTab(state, a.task.id, "u1");
+
+    // Build saved split [chat | note], then switch to single-pane [tab].
+    const splitRes = openSurfaceChromeStyle(singlePaneLayout(chat, "p1"), [], note, "split-right");
+    const tabRes = openSurfaceChromeStyle(splitRes.layout, splitRes.splitGroups, tab, "focus-or-replace");
+    state = setTaskLayout(state, a.task.id, tabRes.layout, tabRes.splitGroups);
+    state = recordTaskItemFocus(state, a.task.id, "agent:env/c1");
+    state = recordTaskItemFocus(state, a.task.id, "tab:u1");
+
+    // Closing [tab] restores the MRU saved split [chat | note] focused on chat (matching Option+Tab).
+    const taskWithTab = state.tasks[0]!;
+    const afterTabClose = fallbackLayoutForTask(taskWithTab, "tab:u1");
+    expect(listLeaves(afterTabClose.root).map((l) => l.surface)).toEqual([chat, note]);
+    expect(afterTabClose.focusedPaneId).toBe("p1");
+
+    // Closing the active single-pane agent via dd (`closeTaskLink`) falls back to the remaining note, not picker.
+    let singleState = setTaskLayout(state, a.task.id, singlePaneLayout(chat, "p_chat"), []);
+    singleState = recordTaskItemFocus(singleState, a.task.id, "outliner:o1");
+    singleState = recordTaskItemFocus(singleState, a.task.id, "agent:env/c1");
+    const afterDdChat = closeTaskLink(
+      singleState,
+      a.task.id,
+      { kind: "agent", environmentId: "env", threadId: "c1", title: "Chat" },
+      T0 + 1000,
+    );
+    expect(listLeaves(afterDdChat.tasks[0]!.layout!.root).map((l) => l.surface)).toEqual([note]);
+
+    // Closing the last remaining item in a task lands on picker (staying in the current task).
+    const lone = createTask(EMPTY_TIMELINE, "Solo", T0)!;
+    let loneState = linkOutlinerThread(lone.state, lone.task.id, { threadId: "only", title: "Only" });
+    loneState = setTaskLayout(loneState, lone.task.id, singlePaneLayout({ kind: "outliner", threadId: "only" }, "p0"));
+    const afterLast = closeTaskLink(loneState, lone.task.id, { kind: "outliner", threadId: "only", title: "Only" }, T0);
+    expect(afterLast.activeTaskId).toBe(lone.task.id);
+    expect(listLeaves(afterLast.tasks[0]!.layout!.root).map((l) => l.surface)).toEqual([{ kind: "picker" }]);
   });
 
   it("plainTitleOf expands [[ID]] entry references cleanly and guards against cycles", () => {

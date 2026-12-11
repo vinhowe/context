@@ -20,6 +20,7 @@ export interface HostCommandDeps {
 export interface BrowserTabEventHandlerDeps {
   readonly timeline: TimelineStore;
   readonly slotRegistry: BrowserPaneSlotRegistry;
+  readonly browserStore?: BrowserStore;
   readonly getLiveTabs?: () => readonly LiveTabRef[];
   readonly isStageActive: () => boolean;
   readonly ensureStage: () => void;
@@ -125,4 +126,8 @@ export function handleBrowserTabEvent(event: BrowserTabEvent, deps: BrowserTabEv
   }
   deps.timeline.handleBrowserTabClosed(event.uid, event.nextUid);
   pruneSlotsForLayout(deps.timeline, deps.slotRegistry);
+  const focused = deps.timeline.focusedPane?.surface;
+  if (focused?.kind === "browser" && deps.browserStore && focused.tabUid !== event.nextUid) {
+    deps.browserStore.selectTab(focused.tabUid);
+  }
 }

@@ -66,6 +66,7 @@
     type RouteFallbackDeps,
   } from "./timeline/multiplex-controller.svelte";
   import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
+  import { fallbackLayoutForTask } from "./timeline/splits";
   import { TimelineStore } from "./timeline/store.svelte";
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
@@ -146,12 +147,14 @@
     const hole = browserHole;
     untrack(() => {
       if (!isUtilityView(view) && !hasLayout) {
-        const firstUnassigned = timeline.activeTask
-          ? undefined
-          : timeline.unassignedTabs(browserStore.snapshot.tabs)[0];
-        timeline.ensureActiveLayout(
-          firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
-        );
+        if (timeline.activeTask) {
+          timeline.ensureActiveLayout(fallbackLayoutForTask(timeline.activeTask));
+        } else {
+          const firstUnassigned = timeline.unassignedTabs(browserStore.snapshot.tabs)[0];
+          timeline.ensureActiveLayout(
+            firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
+          );
+        }
       }
       slotRegistry.setSuppressed(suppressed);
       slotRegistry.pruneToPanes(validIds);
@@ -354,6 +357,7 @@
         handleBrowserTabEvent(event, {
           timeline,
           slotRegistry,
+          browserStore,
           getLiveTabs: () => browserStore.snapshot.tabs,
           isStageActive: () => multiplexActive,
           ensureStage,

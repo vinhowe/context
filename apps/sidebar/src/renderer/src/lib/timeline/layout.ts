@@ -401,6 +401,7 @@ export function pruneDeadBrowserTabs(layout: WorkspaceLayout, liveTabUids: Reado
 export function removeSurfaceFromLayout(
   layout: WorkspaceLayout | undefined,
   surfaceKey: string,
+  fallback?: () => WorkspaceLayout,
 ): WorkspaceLayout | undefined {
   if (!layout) return layout;
   let next = layout;
@@ -410,7 +411,7 @@ export function removeSurfaceFromLayout(
     match = findPaneBySurfaceKey(next.root, surfaceKey)
   ) {
     const closed = closePane(next, match.id);
-    if (!closed) return setPaneSurface(next, match.id, { kind: "picker" });
+    if (!closed) return fallback ? fallback() : setPaneSurface(next, match.id, { kind: "picker" });
     next = closed;
   }
   return next;

@@ -1,5 +1,6 @@
 // Cohesive surface-link mutations and task ownership lookups (tabs, outliner, agents, canvas, terminals).
 import { listLeaves, removeSurfaceFromLayout } from "./layout";
+import { fallbackLayoutForTask } from "./splits";
 import {
   agentLinkKey,
   terminalLinkKey,
@@ -41,11 +42,14 @@ function pruneSplitGroupsByKey(
 }
 
 export function pruneLayoutField(task: TimelineTask, surfaceKey: string): TimelineTask {
-  const layout = removeSurfaceFromLayout(task.layout, surfaceKey);
   const splitGroups = pruneSplitGroupsByKey(task.splitGroups, surfaceKey);
-  if (layout === task.layout && splitGroups === task.splitGroups) return task;
   const { layout: _l, splitGroups: _g, ...rest } = task;
-  return { ...rest, ...(layout ? { layout } : {}), ...(splitGroups ? { splitGroups } : {}) };
+  const base: TimelineTask = { ...rest, ...(splitGroups ? { splitGroups } : {}) };
+  // If closing/unlinking removes the sole visible pane, immediately fall back to the task's MRU item/split
+  // (or picker only if the task has no remaining live items) instead of stranding on a bare picker.
+  const layout = removeSurfaceFromLayout(task.layout, surfaceKey, () => fallbackLayoutForTask(base, surfaceKey));
+  if (layout === task.layout && splitGroups === task.splitGroups) return task;
+  return { ...base, ...(layout ? { layout } : {}) };
 }
 
 export function linkTab(state: TimelineState, taskId: string, uid: string): TimelineState {

@@ -23,9 +23,10 @@ import {
 } from "./layout";
 import {
   closePaneAndSyncGroups,
-  fallbackSurfaceAfterTabClose,
+  fallbackLayoutForTask,
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
+  reconcileTaskClosedBrowserLayout,
   replacePaneAndSyncGroups,
   upsertSplitGroup,
 } from "./splits";
@@ -225,9 +226,9 @@ export class TimelineStore {
     }
   }
 
-  ensureActiveLayout(fallback: PaneSurface): void {
+  ensureActiveLayout(fallback: PaneSurface | WorkspaceLayout): void {
     if (this.activeLayout) return;
-    this.commitActiveLayout(singlePaneLayout(fallback));
+    this.commitActiveLayout("root" in fallback ? fallback : singlePaneLayout(fallback));
   }
 
   isTabAllowedInActiveWorkspace(tabUid: string): boolean {
@@ -253,12 +254,12 @@ export class TimelineStore {
       this.closePaneById(closedLeaf.id);
       return;
     }
-    const safeNext = resolveClosedTabReplacement(this.state, nextUid);
-    if (closedLeaf && safeNext === null && this.activeTask) {
-      const fallback = fallbackSurfaceAfterTabClose(this.activeTask, closedUid);
-      this.commitActiveLayout(singlePaneLayout(fallback, closedLeaf.id));
+    if (closedLeaf && this.activeTask) {
+      // Always prefer the task's most recently used item/split (matching Option+Tab), or picker if empty.
+      this.commitActiveLayout(fallbackLayoutForTask(this.activeTask, `tab:${closedUid}`));
       return;
     }
+    const safeNext = resolveClosedTabReplacement(this.state, nextUid);
     const next = replaceClosedBrowserTab(current, closedUid, safeNext);
     if (next !== current) this.commitActiveLayout(next);
   }
@@ -567,11 +568,8 @@ export class TimelineStore {
   private pruneClosedTabLayouts(state: TimelineState, liveUids: ReadonlySet<string>): TimelineState {
     let next = state;
     for (const task of state.tasks) {
-      if (!task.layout) continue;
-      const pruned = reconcileClosedBrowserPanes(task.layout, liveUids, (deadUid) =>
-        fallbackSurfaceAfterTabClose(task, deadUid),
-      );
-      if (pruned !== task.layout) next = setTaskLayout(next, task.id, pruned);
+      const reconciled = reconcileTaskClosedBrowserLayout(task, liveUids);
+      if (reconciled) next = setTaskLayout(next, task.id, reconciled.layout, reconciled.splitGroups);
     }
     if (next.unassignedLayout) {
       const firstUnassigned = unassignedTabs(
