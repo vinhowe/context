@@ -7,7 +7,7 @@ import type {
 } from "@context/agents";
 import { classifyBrowserInput } from "$shared/browser-url";
 import type { TimelineStore } from "./store.svelte";
-import { nextTaskColor, taskDotClass, type OutlinerThreadOption } from "./types";
+import { nextTaskColor, taskDotClass, type OutlinerThreadOption, type TimelineTask } from "./types";
 
 type LockedTarget =
   | { readonly kind: "active" }
@@ -19,10 +19,12 @@ type LockedTarget =
 export interface TimelinePaletteDeps {
   readonly timeline: TimelineStore;
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
+  readonly onCreateTask: (name: string) => TimelineTask | null;
   readonly onSwitchTask: (taskId: string) => void;
   readonly onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly onOpenOutlinerNote: (threadId: string, split?: boolean) => void;
   readonly onOpenRawTab: (url?: string) => void;
+  readonly onOpenUnassignedTab: (url?: string) => void;
 }
 
 export interface TimelinePaletteBridge {
@@ -63,8 +65,7 @@ function resolveDestinationPill(timeline: TimelineStore, target: LockedTarget): 
 function openUrlInTarget(deps: TimelinePaletteDeps, target: LockedTarget, url: string | undefined): void {
   const { timeline } = deps;
   if (target.kind === "unassigned") {
-    timeline.expectNextTabUnassigned();
-    deps.onOpenRawTab(url);
+    deps.onOpenUnassignedTab(url);
     return;
   }
   if (target.kind === "task") {
@@ -74,13 +75,14 @@ function openUrlInTarget(deps: TimelinePaletteDeps, target: LockedTarget, url: s
     return;
   }
   if (target.kind === "outliner") {
-    const task = timeline.promoteOutlinerThread({ threadId: target.thread.id, title: target.thread.title }, true);
-    if (url) timeline.expectOpenUrlForTask(task.id, url);
+    deps.onPromoteOutlinerTask(target.thread);
+    const taskId = timeline.state.activeTaskId;
+    if (taskId && url) timeline.expectOpenUrlForTask(taskId, url);
     deps.onOpenRawTab(url);
     return;
   }
   if (target.kind === "new-task") {
-    const created = timeline.createTask(target.name);
+    const created = deps.onCreateTask(target.name);
     if (created && url) timeline.expectOpenUrlForTask(created.id, url);
     deps.onOpenRawTab(url);
     return;
@@ -156,7 +158,7 @@ function buildNewTaskQueryItem(
       priority: "fallback",
       onLockDestination: () => lock({ kind: "new-task", name: trimmed }),
       run: () => {
-        deps.timeline.createTask(trimmed);
+        deps.onCreateTask(trimmed);
       },
     },
   ];

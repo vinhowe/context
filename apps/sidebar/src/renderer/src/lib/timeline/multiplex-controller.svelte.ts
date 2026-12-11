@@ -12,7 +12,7 @@ import type { CanvasBoardsStore } from "../canvas-boards.svelte";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
 import { pruneSlotsForLayout } from "./browser-bridge";
-import { findPaneById, paneSurfaceKey } from "./layout";
+import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { WorkspaceStageContext } from "./stage-context";
 import type { TimelineStore } from "./store.svelte";
@@ -132,6 +132,7 @@ export interface WorkspaceSurfaceActions {
   readonly openBrowserTab: (uid: string, split?: boolean) => void;
   readonly openActiveBrowser: () => void;
   readonly openNewBrowserTab: (url?: string, targetPaneId?: string, split?: boolean) => void;
+  readonly openUnassignedBrowserTab: (url?: string) => void;
   readonly reopenBrowserTab: () => void;
   readonly openOutlinerThread: (threadId: string, split?: boolean) => void;
   readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
@@ -215,13 +216,24 @@ function openTabIntoPane(
   split = false,
 ): void {
   deps.ensureStage();
+  const targetTaskId = deps.timeline.state.activeTaskId;
   void deps.browserStore.openTab(url).then((newUid) => {
     if (newUid === null) return;
     const surf: PaneSurface = { kind: "browser", tabUid: newUid };
-    linkSurfaceToTask(deps.timeline, surf, deps.resolveSurfaceTitle(surf));
+    if (targetTaskId) deps.timeline.linkTab(targetTaskId, newUid);
+    if (deps.timeline.state.activeTaskId !== targetTaskId) return;
     if (split) deps.timeline.openSurface(surf, "split-right");
     else if (targetPaneId) deps.timeline.replacePaneSurface(targetPaneId, surf);
     else deps.timeline.openSurface(surf);
+  });
+}
+
+function openUnassignedTab(deps: WorkspaceActionsDeps, url: string | undefined): void {
+  deps.timeline.expectNextTabUnassigned();
+  void deps.browserStore.openTab(url).then((newUid) => {
+    if (newUid === null || deps.timeline.state.activeTaskId !== null) return;
+    deps.ensureStage();
+    deps.timeline.openSurface({ kind: "browser", tabUid: newUid });
   });
 }
 
@@ -267,6 +279,19 @@ function runStageAction(deps: WorkspaceActionsDeps, fn: () => void): void {
   pruneSlotsForLayout(deps.timeline, deps.slotRegistry);
 }
 
+function toggleOutlinerSplitPane(
+  timeline: TimelineStore,
+  fallbackId: string | null,
+  openOutliner: (threadId: string, split: boolean) => void,
+): void {
+  const current = timeline.activeLayout;
+  const existing = current ? findPaneByKind(current.root, "outliner") : null;
+  if (existing && timeline.closePaneById(existing.id)) return;
+  const threadId = timeline.preferredOutlinerThreadId(fallbackId);
+  if (threadId) openOutliner(threadId, Boolean(current));
+  else timeline.splitFocused("row", { kind: "picker" });
+}
+
 export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): WorkspaceSurfaceActions {
   const { timeline, browserStore, slotRegistry } = deps;
   const prune = (): void => pruneSlotsForLayout(timeline, slotRegistry);
@@ -294,6 +319,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     openBrowserTab: (uid, split = false) => openBrowserTabInStage(deps, uid, split),
     openActiveBrowser: () => openActiveBrowserInStage(deps),
     openNewBrowserTab: (url, targetPaneId, split = false) => openTabIntoPane(deps, url, targetPaneId, split),
+    openUnassignedBrowserTab: (url) => openUnassignedTab(deps, url),
     reopenBrowserTab: () => {
       deps.ensureStage();
       void browserStore.reopenTab();
@@ -311,7 +337,8 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
       else prune();
     },
     runPaneCommand: (cmd) => runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore)),
-    toggleOutlinerSplit: (fallbackId) => runStageAction(deps, () => timeline.toggleOutlinerSplit(fallbackId)),
+    toggleOutlinerSplit: (fallbackId) =>
+      runStageAction(deps, () => toggleOutlinerSplitPane(timeline, fallbackId, openOutlinerThread)),
     syncBrowserTabForSurface: (surface) => {
       deps.ensureStage();
       prune();
@@ -361,9 +388,9 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     onReopenBrowserTab: deps.onReopenBrowserTab,
     onCloseBrowserTab: deps.onCloseBrowserTab,
     onPickSurfaceForPane: (paneId, surface, title, split = false) => {
+      linkSurfaceToTask(timeline, surface, title);
       if (split) timeline.openSurface(surface, "split-right");
       else timeline.replacePaneSurface(paneId, surface);
-      linkSurfaceToTask(timeline, surface, title);
       pruneSlotsForLayout(timeline, deps.slotRegistry);
       if (surface.kind === "browser") {
         browserStore.selectTab(surface.tabUid);
@@ -373,19 +400,21 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     },
     onLinkSurfaceToActiveTask: (surface, title) => linkSurfaceToTask(timeline, surface, title),
     onCreateOutlinerForPane: async (paneId, name) => {
+      const targetTaskId = timeline.state.activeTaskId;
       await outlinerStore.init();
       const id = await createOutlinerThread(name);
-      timeline.replacePaneSurface(paneId, { kind: "outliner", threadId: id });
-      if (timeline.state.activeTaskId) {
-        timeline.linkOutlinerThread(timeline.state.activeTaskId, { threadId: id, title: name });
+      if (targetTaskId) timeline.linkOutlinerThread(targetTaskId, { threadId: id, title: name });
+      if (timeline.state.activeTaskId === targetTaskId) {
+        timeline.replacePaneSurface(paneId, { kind: "outliner", threadId: id });
       }
     },
     onCreateCanvasForPane: async (paneId, title) => {
+      const targetTaskId = timeline.state.activeTaskId;
       const created = await canvasBoardsStore.createBoard(title);
       if (!created) return;
-      timeline.replacePaneSurface(paneId, { kind: "canvas", boardId: created.id });
-      if (timeline.state.activeTaskId) {
-        timeline.linkCanvasBoard(timeline.state.activeTaskId, { boardId: created.id, title: created.title });
+      if (targetTaskId) timeline.linkCanvasBoard(targetTaskId, { boardId: created.id, title: created.title });
+      if (timeline.state.activeTaskId === targetTaskId) {
+        timeline.replacePaneSurface(paneId, { kind: "canvas", boardId: created.id });
       }
     },
     onSplitDraggingChange: deps.onSplitDraggingChange,

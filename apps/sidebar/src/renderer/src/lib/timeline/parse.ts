@@ -1,3 +1,4 @@
+import { sanitizeTimelineState } from "./isolation";
 import { parseWorkspaceLayout } from "./layout";
 import {
   nextTaskColor,
@@ -118,12 +119,12 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const activeTaskId = typeof raw.activeTaskId === "string" && taskIds.has(raw.activeTaskId) ? raw.activeTaskId : null;
   const taskMru = parseArray(raw.taskMru, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
   const unassignedLayout = parseWorkspaceLayout(raw.unassignedLayout);
-  return {
+  return sanitizeTimelineState({
     version: 1,
     tasks,
     sessions,
     activeTaskId,
     ...(taskMru.length > 0 ? { taskMru } : {}),
     ...(unassignedLayout ? { unassignedLayout } : {}),
-  };
+  });
 }

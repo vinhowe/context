@@ -195,6 +195,7 @@
     getCanvasBoards: () => canvasBoards,
     openBrowserTab: ws.openBrowserTab,
     openRawBrowserTab: (url) => ws.openNewBrowserTab(url),
+    openUnassignedBrowserTab: ws.openUnassignedBrowserTab,
     openAgentThread: ws.openAgentThread,
     openOutlinerThread: ws.openOutlinerThread,
     openCanvasBoard: ws.openCanvasBoard,
@@ -284,6 +285,7 @@
         handleBrowserTabEvent(event, {
           timeline,
           slotRegistry,
+          getLiveTabs: () => browserStore.snapshot.tabs,
           isStageActive: () => multiplexActive,
           ensureStage,
         }),
@@ -340,6 +342,7 @@
     onOpenAgentThread={ws.openAgentThread}
     onOpenCanvasBoard={ws.openCanvasBoard}
     onSplitSurface={ws.splitWithSurface}
+    onCreateTask={timelineHost.createTaskAndOpen}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onPauseTask={timelineHost.pauseTaskAndRestore}
     onDeleteSession={timelineHost.deleteSessionAndSync}

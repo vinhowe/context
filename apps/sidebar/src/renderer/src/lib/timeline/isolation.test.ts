@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import {
+  isSurfaceAllowedInTask,
+  isTabAllowedInActiveWorkspace,
+  resolveClosedTabReplacement,
+  sanitizeTimelineState,
+} from "./isolation";
+import { listLeaves, singlePaneLayout, splitPane } from "./layout";
+import { createTask, EMPTY_TIMELINE, linkTab, parseTimelineState, setTaskLayout, setUnassignedLayout } from "./model";
+
+const T0 = Date.UTC(2026, 11, 11, 18, 0, 0);
+
+describe("workspace isolation invariants", () => {
+  it("parseTimelineState strips ghost panes not linked to their task", () => {
+    const raw = {
+      version: 1,
+      activeTaskId: "tsk_ctx",
+      tasks: [
+        {
+          id: "tsk_ctx",
+          name: "context app",
+          color: "amber",
+          createdAt: T0,
+          tabUids: [],
+          closedTabs: [],
+          outlinerThreads: [{ threadId: "o1", title: "context app" }],
+          agentThreads: [],
+          canvasBoards: [],
+          layout: splitPane(
+            singlePaneLayout({ kind: "agent", environmentId: "env1", threadId: "ghost-chat" }, "p1"),
+            "p1",
+            "row",
+            { kind: "picker" },
+          ),
+        },
+        {
+          id: "tsk_only_ghost",
+          name: "stale",
+          color: "violet",
+          createdAt: T0,
+          tabUids: [],
+          closedTabs: [],
+          outlinerThreads: [],
+          agentThreads: [],
+          canvasBoards: [],
+          layout: singlePaneLayout({ kind: "agent", environmentId: "env1", threadId: "ghost-chat" }, "p2"),
+        },
+      ],
+      sessions: [{ id: "s1", taskId: "tsk_ctx", startAt: T0, endAt: null }],
+    };
+
+    const parsed = parseTimelineState(raw);
+    const ctxTask = parsed.tasks.find((t) => t.id === "tsk_ctx")!;
+    expect(listLeaves(ctxTask.layout!.root).map((l) => l.surface)).toEqual([{ kind: "picker" }]);
+
+    const staleTask = parsed.tasks.find((t) => t.id === "tsk_only_ghost")!;
+    expect(staleTask.layout).toBeUndefined();
+  });
+
+  it("sanitizeTimelineState strips task-owned tabs from unassignedLayout and is zero-copy when clean", () => {
+    const created = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    let state = linkTab(created.state, created.task.id, "tab-a");
+    state = setTaskLayout(state, created.task.id, singlePaneLayout({ kind: "browser", tabUid: "tab-a" }, "p1"));
+    expect(sanitizeTimelineState(state)).toBe(state);
+
+    // Put Task A's tab + an unassigned tab in unassignedLayout; only the unassigned tab survives.
+    const polluted = setUnassignedLayout(
+      state,
+      splitPane(singlePaneLayout({ kind: "browser", tabUid: "tab-a" }, "pu1"), "pu1", "row", {
+        kind: "browser",
+        tabUid: "tab-free",
+      }),
+    );
+    const cleaned = sanitizeTimelineState(polluted);
+    expect(listLeaves(cleaned.unassignedLayout!.root).map((l) => l.surface)).toEqual([
+      { kind: "browser", tabUid: "tab-free" },
+    ]);
+  });
+
+  it("blocks cross-task tab replacements and background activations", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 60_000)!;
+    let state = linkTab(b.state, a.task.id, "tab-a1");
+    state = linkTab(state, a.task.id, "tab-a2");
+    state = linkTab(state, b.task.id, "tab-b1");
+    // Task B is currently active.
+    expect(isTabAllowedInActiveWorkspace(state, "tab-b1")).toBe(true);
+    expect(isTabAllowedInActiveWorkspace(state, "tab-a1")).toBe(false);
+    expect(isTabAllowedInActiveWorkspace(state, "tab-unassigned")).toBe(false);
+
+    expect(resolveClosedTabReplacement(state, "tab-a1")).toBeNull();
+    expect(resolveClosedTabReplacement(state, "tab-unassigned")).toBeNull();
+    expect(resolveClosedTabReplacement(state, "tab-b1")).toBe("tab-b1");
+
+    // In Unassigned workspace, only unassigned tabs are allowed.
+    const unassignedState = { ...state, activeTaskId: null };
+    expect(isTabAllowedInActiveWorkspace(unassignedState, "tab-unassigned")).toBe(true);
+    expect(isTabAllowedInActiveWorkspace(unassignedState, "tab-a1")).toBe(false);
+    expect(resolveClosedTabReplacement(unassignedState, "tab-a1")).toBeNull();
+    expect(resolveClosedTabReplacement(unassignedState, "tab-unassigned")).toBe("tab-unassigned");
+
+    const taskA = state.tasks.find((t) => t.id === a.task.id)!;
+    expect(isSurfaceAllowedInTask(taskA, { kind: "picker" })).toBe(true);
+    expect(isSurfaceAllowedInTask(taskA, { kind: "browser", tabUid: "tab-a1" })).toBe(true);
+    expect(isSurfaceAllowedInTask(taskA, { kind: "browser", tabUid: "tab-b1" })).toBe(false);
+  });
+});

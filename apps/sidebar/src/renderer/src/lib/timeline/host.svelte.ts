@@ -13,6 +13,7 @@ import {
   type MoveSurfaceRequest,
   type OutlinerThreadOption,
   type PaneSurface,
+  type TimelineTask,
 } from "./types";
 import {
   agentWorkspaceKey,
@@ -34,6 +35,7 @@ export interface ContextTimelineHostDeps {
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
   readonly openBrowserTab: (uid: string, split?: boolean) => void;
   readonly openRawBrowserTab: (url?: string) => void;
+  readonly openUnassignedBrowserTab: (url?: string) => void;
   readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
   readonly openOutlinerThread: (threadId: Id, split?: boolean) => void;
   readonly openCanvasBoard: (boardId: string, split?: boolean) => void;
@@ -48,6 +50,7 @@ export interface ContextTimelineHost {
   readonly overlayOpen: boolean;
   readonly palette: TimelinePaletteBridge;
   readonly stepWorkspace: (delta: -1 | 1, currentWorkspaceKey: string | null) => boolean;
+  readonly createTaskAndOpen: (name: string) => TimelineTask | null;
   readonly switchTaskAndRestore: (taskId: string) => void;
   readonly pauseTaskAndRestore: () => void;
   readonly deleteSessionAndSync: (sessionId: string) => void;
@@ -126,6 +129,7 @@ function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): vo
 
 function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThreadOption): void {
   const task = deps.timeline.promoteOutlinerThread({ threadId: thread.id, title: thread.title }, true);
+  deps.ensureStage();
   deps.pruneSlots();
   if (task.layout) {
     const focused = findPaneById(task.layout.root, task.layout.focusedPaneId);
@@ -133,6 +137,14 @@ function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThre
     return;
   }
   deps.openOutlinerThread(thread.id);
+}
+
+function createTaskWithStage(deps: ContextTimelineHostDeps, name: string): TimelineTask | null {
+  const created = deps.timeline.createTask(name);
+  if (!created) return null;
+  deps.ensureStage();
+  deps.pruneSlots();
+  return created;
 }
 
 function deleteSessionWithSync(deps: ContextTimelineHostDeps, sessionId: string): void {
@@ -167,6 +179,7 @@ async function createCanvasForTaskId(deps: ContextTimelineHostDeps, taskId: stri
 export function createContextTimelineHost(deps: ContextTimelineHostDeps): ContextTimelineHost {
   const { timeline } = deps;
   const mru = new TimelineMruController();
+  const createTaskAndOpen = (name: string): TimelineTask | null => createTaskWithStage(deps, name);
   const switchTaskAndRestore = (taskId: string): void => restoreTaskWorkspace(deps, taskId);
   const promoteOutlinerTask = (thread: OutlinerThreadOption): void => promoteOutlinerNode(deps, thread);
 
@@ -181,10 +194,12 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
   const palette = createTimelinePaletteBridge({
     timeline,
     getOutlinerThreads: deps.getOutlinerThreads,
+    onCreateTask: createTaskAndOpen,
     onSwitchTask: switchTaskAndRestore,
     onPromoteOutlinerTask: promoteOutlinerTask,
     onOpenOutlinerNote: (threadId, split) => deps.openOutlinerThread(threadId, split),
     onOpenRawTab: deps.openRawBrowserTab,
+    onOpenUnassignedTab: deps.openUnassignedBrowserTab,
   });
 
   return {
@@ -194,6 +209,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     },
     palette,
     stepWorkspace,
+    createTaskAndOpen,
     switchTaskAndRestore,
     pauseTaskAndRestore: () => {
       timeline.pauseTask();

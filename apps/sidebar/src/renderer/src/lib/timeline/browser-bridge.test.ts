@@ -37,6 +37,7 @@ function makeFakeTimeline(initial: WorkspaceLayout) {
     syncBrowserActiveTab: (uid: string) => {
       synced.push(uid);
     },
+    isTabAllowedInActiveWorkspace: () => true,
     handleBrowserTabClosed: (closedUid: string, nextUid: string | null) => {
       layout = replaceClosedBrowserTab(layout, closedUid, nextUid);
     },
@@ -106,6 +107,28 @@ describe("browser-bridge & workspace layout tab event handling", () => {
     const closedRoot = state.getLayout().root;
     expect(closedRoot.kind === "leaf" && closedRoot.surface).toEqual({ kind: "picker" });
     expect(pruneToPanes).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to open a newly created tab that does not belong to the active workspace", () => {
+    const state = makeFakeTimeline(singlePaneLayout({ kind: "picker" }, "p1"));
+    const syncLiveTabs = vi.fn();
+    const ensureStage = vi.fn();
+    const timeline = Object.assign(state.timeline, {
+      syncLiveTabs,
+      isTabAllowedInActiveWorkspace: (uid: string) => uid === "allowed-1",
+    });
+    const deps = {
+      timeline,
+      slotRegistry: { pruneToPanes: vi.fn() } as unknown as BrowserPaneSlotRegistry,
+      getLiveTabs: () => [{ uid: "foreign-1", url: "https://x.test/", title: "X", favicon: "" }],
+      isStageActive: () => true,
+      ensureStage,
+    };
+
+    handleBrowserTabEvent({ kind: "created", uid: "foreign-1", active: true, url: "https://x.test/" }, deps);
+    expect(syncLiveTabs).toHaveBeenCalledTimes(1);
+    expect(ensureStage).not.toHaveBeenCalled();
+    expect(state.opened).toEqual([]);
   });
 
   it("Cmd+W closes only the focused browser tab or split pane and never closes a single non-browser pane", () => {

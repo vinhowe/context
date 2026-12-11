@@ -45,6 +45,7 @@
     onOpenAgentThread,
     onOpenCanvasBoard,
     onSplitSurface,
+    onCreateTask,
     onSwitchTask,
     onPauseTask,
     onDeleteSession,
@@ -70,6 +71,7 @@
     onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
     onOpenCanvasBoard: (boardId: string, split?: boolean) => void;
     onSplitSurface: (surface: PaneSurface) => void;
+    onCreateTask: (name: string) => TimelineTask | null;
     onSwitchTask: (taskId: string) => void;
     onPauseTask: () => void;
     onDeleteSession: (sessionId: string) => void;
@@ -118,7 +120,7 @@
       newTaskName = "";
       return;
     }
-    const created = timeline.createTask(newTaskName);
+    const created = onCreateTask(newTaskName);
     if (created) newTaskName = "";
   }
 

@@ -5,6 +5,7 @@ import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import { visibleBrowserPaneIdsForLayout } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { TimelineStore } from "./store.svelte";
+import type { LiveTabRef } from "./types";
 
 export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
@@ -17,6 +18,7 @@ export interface HostCommandDeps {
 export interface BrowserTabEventHandlerDeps {
   readonly timeline: TimelineStore;
   readonly slotRegistry: BrowserPaneSlotRegistry;
+  readonly getLiveTabs?: () => readonly LiveTabRef[];
   readonly isStageActive: () => boolean;
   readonly ensureStage: () => void;
 }
@@ -103,10 +105,12 @@ export function reconcileHydratedBrowserState(
   }
 }
 
-/** Apply a discrete main-originated browser tab event directly to the workspace stage (no feedback loops). */
+/** Apply a discrete main-originated browser tab event directly to the workspace stage (respecting workspace isolation). */
 export function handleBrowserTabEvent(event: BrowserTabEvent, deps: BrowserTabEventHandlerDeps): void {
   if (event.kind === "created") {
     if (!event.active) return;
+    if (deps.getLiveTabs) deps.timeline.syncLiveTabs(deps.getLiveTabs());
+    if (!deps.timeline.isTabAllowedInActiveWorkspace(event.uid)) return;
     deps.ensureStage();
     deps.timeline.openSurface({ kind: "browser", tabUid: event.uid });
     return;

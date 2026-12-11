@@ -1,4 +1,5 @@
 import type { AgentThreadSummary } from "@context/agents";
+import { isTabAllowedInActiveWorkspace, resolveClosedTabReplacement, sanitizeTimelineState } from "./isolation";
 import {
   closePane,
   cycleFocus,
@@ -176,9 +177,10 @@ export class TimelineStore {
   }
 
   private commit(next: TimelineState): void {
-    if (next === this.state) return;
-    this.state = next;
-    saveState(next);
+    const clean = sanitizeTimelineState(next);
+    if (clean === this.state) return;
+    this.state = clean;
+    saveState(clean);
   }
 
   private commitActiveLayout(layout: WorkspaceLayout | undefined): void {
@@ -209,9 +211,13 @@ export class TimelineStore {
     this.commitActiveLayout(singlePaneLayout(fallback));
   }
 
+  isTabAllowedInActiveWorkspace(tabUid: string): boolean {
+    return isTabAllowedInActiveWorkspace(this.state, tabUid);
+  }
+
   syncBrowserActiveTab(tabUid: string): void {
     const current = this.activeLayout;
-    if (!current) return;
+    if (!current || !isTabAllowedInActiveWorkspace(this.state, tabUid)) return;
     const next = syncBrowserTabInLayout(current, tabUid);
     if (next === current) return;
     this.commitActiveLayout(next);
@@ -221,7 +227,8 @@ export class TimelineStore {
   handleBrowserTabClosed(closedUid: string, nextUid: string | null): void {
     const current = this.activeLayout;
     if (!current) return;
-    const next = replaceClosedBrowserTab(current, closedUid, nextUid);
+    const safeNext = resolveClosedTabReplacement(this.state, nextUid);
+    const next = replaceClosedBrowserTab(current, closedUid, safeNext);
     if (next !== current) this.commitActiveLayout(next);
   }
 
@@ -301,22 +308,10 @@ export class TimelineStore {
     this.commitActiveLayout(setSplitRatio(current, splitId, ratio));
   }
 
-  private preferredOutlinerThreadId(fallback: string | null): string | null {
+  preferredOutlinerThreadId(fallback: string | null): string | null {
     const task = this.activeTask;
     if (!task) return fallback;
     return task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId ?? fallback;
-  }
-
-  toggleOutlinerSplit(defaultThreadId: string | null): void {
-    const current = this.activeLayout;
-    const existing = current ? findPaneByKind(current.root, "outliner") : null;
-    if (existing && this.closePaneById(existing.id)) return;
-    const threadId = this.preferredOutlinerThreadId(defaultThreadId);
-    if (!threadId) {
-      this.splitFocused("row", { kind: "picker" });
-      return;
-    }
-    this.openSurface({ kind: "outliner", threadId }, current ? "split-right" : "focus-or-replace");
   }
 
   createTask(name: string): TimelineTask | null {
