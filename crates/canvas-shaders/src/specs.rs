@@ -43,7 +43,7 @@ pub struct ShaderSpec {
     pub metal: Option<MetalTarget>,
 }
 
-/// Which generated Web TS file receives this shader export (keeps every file well under 450 lines).
+/// Which generated Web TS file receives this shader export (grouped by pipeline domain).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TsBundle {
     Core,

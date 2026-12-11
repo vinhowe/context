@@ -36,8 +36,7 @@ export const readGitRef = (root: string, spec: string): string | null => tryGit(
 export const readDisk = (root: string, path: string): string | null =>
   existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null;
 
-export const hasMergeHead = (root: string): boolean =>
-  tryGit(root, "rev-parse", "--verify", "-q", "MERGE_HEAD") !== null;
+const hasMergeHead = (root: string): boolean => tryGit(root, "rev-parse", "--verify", "-q", "MERGE_HEAD") !== null;
 
 const baselineRefs = (root: string): string[] => (hasMergeHead(root) ? ["HEAD", "MERGE_HEAD"] : ["HEAD"]);
 
@@ -68,7 +67,7 @@ export function pathsFor(
   return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
 }
 
-export function parseCheckMode(argv: readonly string[]): CheckMode {
+function parseCheckMode(argv: readonly string[]): CheckMode {
   return argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
 }
 

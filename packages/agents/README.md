@@ -84,4 +84,4 @@ The rules below remove whole classes of keyboard bugs by construction rather tha
 
 ## Checked
 
-Bundled and deployed inside Context Sidebar (`apps/sidebar`) on `photon` as well as standalone web dev. Typecheck, lint, format, knip, the size/design/invariant ratchets, and unit tests (`keys.test.ts`, `vimAudit.test.ts`, folder browser, SSH targets, copy, markdown) pass for Agents.
+Bundled and deployed inside Context Sidebar (`apps/sidebar`) on `photon` as well as standalone web dev. Typecheck, lint, format, knip, the design/invariant ratchets, and unit tests (`keys.test.ts`, `vimAudit.test.ts`, folder browser, SSH targets, copy, markdown) pass for Agents.

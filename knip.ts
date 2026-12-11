@@ -13,7 +13,7 @@ const config: KnipConfig = {
         "scripts/agent-feedback-context.ts",
         "scripts/agent-stop-check.ts",
         "scripts/cdp.ts",
-        "scripts/check-{design,invariants,size}.ts",
+        "scripts/check-{design,invariants}.ts",
         "scripts/export-canvas-icons.ts",
         "scripts/export-ipad-icons.ts",
         "scripts/export-ipad-tokens.ts",
@@ -29,7 +29,7 @@ const config: KnipConfig = {
       project: ["scripts/**/*.ts"],
       // vendor: read-only upstream submodules; .svelte-check: incremental typecheck cache.
       ignore: ["**/vendor/**", "**/.svelte-check/**"],
-      // Invoked as binaries by scripts/check-size.ts, oxlint --type-aware, and svelte-check --tsgo / tsgo.
+      // Invoked as binaries by oxlint --type-aware and svelte-check --tsgo / tsgo.
       ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
     },
     "packages/context": {

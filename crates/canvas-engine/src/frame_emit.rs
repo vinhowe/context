@@ -214,7 +214,6 @@ pub(crate) fn push_rect_op_with_mode(
     push_draw_op(draw_ops, DRAW_OP_RECT, start_idx);
 }
 
-#[expect(clippy::too_many_arguments, reason = "flat helper over RectOpSpec")]
 pub(crate) fn push_rect_op(
     draw_ops: &mut Vec<f32>,
     out: &mut Vec<f32>,

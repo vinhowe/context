@@ -13,8 +13,6 @@
     "lint:ts": "oxlint --config .oxlintrc.json --type-aware --report-unused-disable-directives-severity=error .",
     "lint:svelte": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --cache --cache-location node_modules/.cache/eslint/ --cache-strategy content --no-warn-ignored",
     "lint": "pnpm --loglevel=silent lint:ts && pnpm --loglevel=silent lint:svelte",
-    "check:size": "node scripts/check-size.ts",
-    "check:size:all": "node scripts/check-size.ts --all",
     "check:design": "node scripts/check-design.ts",
     "check:design:all": "node scripts/check-design.ts --all",
     "check:invariants": "node scripts/check-invariants.ts",

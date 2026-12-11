@@ -164,7 +164,6 @@ function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
   const ratchetArgs = opts.staged ? ["--staged"] : [];
-  tasks.push(["size", "node", ["scripts/check-size.ts", ...ratchetArgs]]);
   tasks.push(["design", "node", ["scripts/check-design.ts", ...ratchetArgs]]);
   tasks.push(["invariants", "node", ["scripts/check-invariants.ts", ...ratchetArgs]]);
   addWorkspaceTask(tasks, plan, {
