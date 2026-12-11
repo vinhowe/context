@@ -87,7 +87,7 @@
     readonly tab: "tabs" | "outliner" | "agents" | "canvas";
   } | null>(null);
   let assignTabTarget = $state<BrowserTabSummary | null>(null);
-  const toggledTasks = new SvelteSet<string>();
+  const collapsedTasks = new SvelteSet<string>();
 
   // invariant-ignore: no-unreasoned-effect -- releases window pointer listeners if the sidebar unmounts mid-drag
   $effect(() => () => drag.destroy());
@@ -105,18 +105,9 @@
     taskQuery ? outlinerThreads.filter((t) => t.title.toLowerCase().includes(taskQuery)).slice(0, 4) : [],
   );
 
-  function isTaskExpanded(taskId: string, active: boolean): boolean {
-    return active ? !toggledTasks.has(taskId) : toggledTasks.has(taskId);
-  }
-
   function toggleTaskExpand(taskId: string): void {
-    if (toggledTasks.has(taskId)) toggledTasks.delete(taskId);
-    else toggledTasks.add(taskId);
-  }
-
-  function activateTask(taskId: string): void {
-    toggledTasks.delete(taskId);
-    onSwitchTask(taskId);
+    if (collapsedTasks.has(taskId)) collapsedTasks.delete(taskId);
+    else collapsedTasks.add(taskId);
   }
 
   function handleCreateTask(event: SubmitEvent): void {
@@ -191,7 +182,7 @@
     {#each timeline.taskCards as entry (entry.task.id)}
       <TimelineTaskCard
         {entry}
-        expanded={isTaskExpanded(entry.task.id, entry.active)}
+        expanded={!collapsedTasks.has(entry.task.id)}
         {liveTabsByUid}
         {focusedSurfaceKey}
         {visibleSurfaceKeys}
@@ -201,7 +192,7 @@
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
         tasksForCanvas={(boardId: string) => timeline.tasksForCanvas(boardId)}
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
-        onActivateTask={() => activateTask(entry.task.id)}
+        onActivateTask={() => onSwitchTask(entry.task.id)}
         {onPauseTask}
         onDeleteTask={() => onDeleteTask(entry.task.id)}
         onSelectTab={(tab: BrowserTabSummary, split: boolean) => onSelectTab(tab.uid, split, entry.task.id)}
