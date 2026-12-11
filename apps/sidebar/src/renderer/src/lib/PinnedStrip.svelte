@@ -13,7 +13,7 @@
   import { renderMarkdown } from "./md";
   import { withRefs } from "./refchips";
   import { followRef } from "./rowclick";
-  import { jumpToPin } from "./pinkeys";
+  import { jumpToPin } from "./entry-commands";
   import { termOf } from "./pinview";
   import { pinBorder, STANCE_ICON } from "./stance";
   import { store } from "./store.svelte";

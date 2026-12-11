@@ -6,6 +6,7 @@ import {
   arrivalKey,
   buildLayout,
   buildRows,
+  closedUnder,
   filingRows,
   isRow,
   nearestShown,
@@ -15,7 +16,6 @@ import {
   type TopSection,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
-import { closedUnder } from "./openfolds";
 
 /** Entries a, b, c…, written a day apart. */
 const model = (...ids: string[]): Model => modelAt(ids.map((id, i) => [id, `2026-10-0${String(i + 1)}T15:00:00.000Z`]));

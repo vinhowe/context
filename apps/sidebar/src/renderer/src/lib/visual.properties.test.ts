@@ -21,9 +21,9 @@ vi.mock("./ui.svelte", () => h.mocks.ui);
 vi.mock("./edit", () => h.mocks.edit);
 
 import { deleteSelected, setSelectedStance, unfileSelected, yank } from "./changes";
-import { toggleDoneSelected } from "./daykeys";
+import { toggleDoneSelected } from "./day-commands";
 import { indent, outdent } from "./nesting";
-import { moveInThread } from "./orderkeys";
+import { moveInThread } from "./outline-commands";
 import { swapRangeEnd, toggleRange } from "./threadof";
 
 function addNote(id: Id, text: string, parents: readonly Id[]): void {

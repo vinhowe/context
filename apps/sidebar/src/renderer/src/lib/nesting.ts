@@ -7,7 +7,7 @@ import { type Draft, type Id } from "$shared/model";
 import { crossPostsOf, precedingSiblingAt, sameParents } from "./crossposts";
 import { openAsThread } from "./folding";
 import { perform } from "./history";
-import { orderOf } from "./orderkeys";
+import { orderOf } from "./outline-commands";
 import { isGroup, isRow, type Row } from "./outline";
 import { outline } from "./selection.svelte";
 import { store } from "./store.svelte";

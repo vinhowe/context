@@ -7,7 +7,7 @@
   import { copyPlain } from "./copy";
   import type { Said } from "./glance";
   import type { Section } from "./outline";
-  import { toggleSection } from "./sectionkeys";
+  import { toggleSection } from "./outline-commands";
   import { tally } from "./tally";
   import { bulletMark } from "./rowmark";
   import Bullet from "./Bullet.svelte";

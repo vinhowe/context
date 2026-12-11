@@ -4,7 +4,7 @@
 import { tick } from "svelte";
 import { bufferFor } from "$shared/buffers";
 import { editBody } from "./edit";
-import { enterSection, sectionHere } from "./glancekeys";
+import { enterSection, sectionHere } from "./outline-commands";
 import { perform } from "./history";
 import { store } from "./store.svelte";
 import { view } from "./view.svelte";

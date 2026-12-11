@@ -1,3 +1,29 @@
+<script module lang="ts">
+  import { createLinkIconApplicator } from "@context/editor";
+  import type { Id, Model } from "$shared/model";
+  import { isDue, pinOf } from "$shared/pins";
+  import { dayName } from "$shared/when";
+
+  const AREA_SHOWN = 2;
+  const applyIcons = createLinkIconApplicator((url) => window.sidebar.linkIcon(url));
+
+  /** On a rendered entry: its links' icons, again whenever it's rendered anew (`html`). */
+  function linkIcons(el: HTMLElement, _html: string): { update: (html: string) => void } {
+    applyIcons(el);
+    return { update: () => applyIcons(el) };
+  }
+
+  /** Pinned in the thread it's shown under (with none, at the top: overall), until when in words,
+   *  and whether it's due. */
+  function pinnedHere(m: Model, entry: Id, context: Id | null, today: string): { due: boolean; title: string } | null {
+    const p = pinOf(m, entry, context);
+    if (!p) return null;
+    const due = isDue(p, today);
+    const until = p.until === null ? "always" : `${due ? "due" : "until"} ${dayName(p.until, today)}`;
+    return { due, title: `Pinned ${context ? "here" : "overall"}, ${until}` };
+  }
+</script>
+
 <script lang="ts">
   // One row of the log: an entry, or a thread inside the one you're viewing (a fold you can
   // open in place with l / za, or go into with ↵). Rows nest by depth when folds are open. A line
@@ -8,36 +34,29 @@
   // from another thread than the one on screen (its thread, or no thread, or overall). At Today,
   // a thread row shows the areas it's in, named (Recent), or where else it's filed (By area).
   import { Copy } from "@context/dev-review";
-  import { copyPlain } from "./copy";
-  import { nameFontOf } from "./namefont";
-  import type { Snippet } from "svelte";
-  import { bodyOf, stanceOf, titleOf, type Entry, type Id } from "$shared/model";
-  import { lineIsName } from "$shared/titles";
-  import { pinnedHere } from "./pinmark";
-  import { store } from "./store.svelte";
-  import { renderMarkdown } from "./md";
-  import { hasRefs, withRefs } from "./refchips";
-  import { segmentLabel } from "./outlinepath";
-  import { onResize } from "./resize";
-  import type { Detail } from "./plantext";
-  import { answerDay, doneOn } from "$shared/daythreads";
-  import { linkIcons } from "./linkicons";
-  import { rowClick } from "./rowclick";
-  import { track } from "./track";
+  import { assetName } from "@context/hub/protocol";
   import { Badge, Icon, Tooltip } from "@context/ui";
+  import type { Snippet } from "svelte";
+  import { answerDay, doneOn } from "$shared/daythreads";
+  import { bodyOf, stanceOf, titleOf, type Entry } from "$shared/model";
+  import { lineIsName } from "$shared/titles";
+  import { openAgentSession } from "./context-window.svelte";
+  import { copyPlain } from "./copy";
+  import { renderMarkdown } from "./md";
+  import { nameFontOf } from "./namefont";
+  import { segmentLabel } from "./outlinepath";
+  import { hasKeys, thisPane } from "./panes.svelte";
+  import type { Detail } from "./plantext";
+  import { hasRefs, withRefs } from "./refchips";
+  import { onResize } from "./resize";
+  import { rowClick } from "./rowclick";
   import { bulletMark } from "./rowmark";
   import { pinBorder, rowTint, STANCE_TONE } from "./stance";
+  import { store } from "./store.svelte";
   import { tally } from "./tally";
-  import AreaNames from "./AreaNames.svelte";
-  import PinMark from "./PinMark.svelte";
-  import Details from "./Details.svelte";
-  import Pictures from "./Pictures.svelte";
+  import { track } from "./track";
   import { ui } from "./ui.svelte";
-  import { hasKeys, thisPane } from "./panes.svelte";
-  import AgentMark from "./AgentMark.svelte";
-  import WritingMark from "./WritingMark.svelte";
   import AnswerLine from "./AnswerLine.svelte";
-  import Mirror from "./Mirror.svelte";
   import Bullet from "./Bullet.svelte";
   import GutterRow from "./GutterRow.svelte";
   import Keys from "./Keys.svelte";
@@ -160,15 +179,23 @@
    *  row is plain (no stance tint) and says it's pinned (a pin's own row, `term`, keeps its tint). */
   const original = $derived(!!pinned && !term);
   const tint = $derived(rowTint(stance, selected, focused, visual));
-  const hasAgent = $derived.by(() => {
+  const agentSession = $derived.by(() => {
     track(rev);
-    return store.model.agents.has(entry.id);
+    return store.model.agents.get(entry.id);
+  });
+  const mirrorList = $derived.by(() => {
+    track(rev);
+    return mirror.map((id) => ({ id, title: titleOf(store.model.get(id)) }));
+  });
+  const areaList = $derived.by(() => {
+    track(rev);
+    return inAreas.map((id) => ({ id, title: titleOf(store.model.get(id)) }));
   });
   const hasNotes = $derived(
     !!stance ||
       !!pinned ||
       !!pinThread ||
-      hasAgent ||
+      !!agentSession ||
       ui.writing.includes(entry.id) ||
       mirror.length > 0 ||
       inAreas.length > 0 ||
@@ -262,17 +289,82 @@
   {/if}
 {/snippet}
 
+{#snippet mirrorNote()}
+  {@const names = mirrorList.map((o) => o.title).join(", ")}
+  <Tooltip
+    label={copyPlain("sidebar.mirror.title", { names })}
+    side="top"
+    class="max-w-[50%] min-w-0 shrink self-center"
+  >
+    <span class="flex min-w-0 items-center gap-0.5 text-3xs text-muted-foreground/70">
+      <Icon name="link" class="size-3 shrink-0" /><span class="truncate">
+        <Copy id="sidebar.mirror.also_in" />
+        {#each mirrorList as o, i (o.id)}<span class={nameFontOf(o.id)}>{o.title}</span>{i < mirrorList.length - 1
+            ? ", "
+            : ""}{/each}
+      </span>
+    </span>
+  </Tooltip>
+{/snippet}
+
+{#snippet areaNamesNote()}
+  {@const all = areaList.map((a) => a.title).join(", ")}
+  {@const more = areaList.length - AREA_SHOWN}
+  <Tooltip label={copyPlain("sidebar.areas.in_title", { areas: all })} side="top" class="max-w-[45%] min-w-0 shrink">
+    <span class="flex min-w-0 items-baseline gap-0.5 text-3xs text-muted-foreground/70">
+      {#each areaList.slice(0, AREA_SHOWN) as a, i (a.id)}
+        <button
+          type="button"
+          class="min-w-0 max-w-24 truncate {nameFontOf(a.id)} hover:text-foreground hover:underline"
+          aria-label={copyPlain("sidebar.areas.into_label", { title: a.title })}
+          use:tally={"click.area-dot"}
+          onclick={(e) => {
+            e.stopPropagation();
+            onjump(a.id);
+          }}
+        >
+          {a.title}{i < Math.min(AREA_SHOWN, areaList.length) - 1 ? "," : ""}
+        </button>
+      {/each}
+      {#if more > 0}<span class="shrink-0 font-sans tabular-nums">+{more}</span>{/if}
+    </span>
+  </Tooltip>
+{/snippet}
+
+{#snippet pinMark(p: { due: boolean; title: string })}
+  {@const tone = p.due ? "text-warning" : ""}
+  {#if original}
+    <Tooltip label={p.title} side="top">
+      <Badge variant="outline" size="xs" class="font-normal {tone}">
+        <Icon name="pin" class="size-2.5" /><Copy id="sidebar.pin.badge" />
+      </Badge>
+    </Tooltip>
+  {:else}
+    <Tooltip label={p.title} side="top">
+      <span><Icon name="pin" class="size-3 {tone}" /></span>
+    </Tooltip>
+  {/if}
+{/snippet}
+
 {#snippet rowExtras()}
   <!-- A challenge being answered (X): its answer line, under it. -->
   {#if ui.answering === entry.id && hasKeys(pane)}<AnswerLine
       entry={entry.id}
       day={answerDay(store.model, entry.id, view.today)}
     />{/if}
-  <Pictures attachments={meta.attachments} />
+  {#each meta.attachments as a (a.sha)}
+    <img
+      src="asset://{assetName(a)}"
+      alt=""
+      class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
+      use:tally={["open.image", "dblclick"]}
+      ondblclick={() => window.sidebar.openAsset(assetName(a))}
+    />
+  {/each}
   {#if hasNotes}
     <div class="mt-0.5 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground/70">
-      {#if mirror.length}<Mirror others={mirror} {rev} />{/if}
-      {#if inAreas.length}<AreaNames areas={inAreas} {rev} {onjump} />{/if}
+      {#if mirrorList.length}{@render mirrorNote()}{/if}
+      {#if areaList.length}{@render areaNamesNote()}{/if}
       {#if !nameLed && trail.length}
         <span class="max-w-[55%] truncate text-3xs text-muted-foreground/70">
           {trail.map(segmentLabel).join(" / ")}
@@ -305,9 +397,30 @@
       {#if stance}
         <Badge size="xs" class="tabular-nums {STANCE_TONE[stance]}">{stance}</Badge>
       {/if}
-      {#if pinned}<PinMark {pinned} {original} />{/if}
-      <AgentMark id={entry.id} />
-      <WritingMark id={entry.id} />
+      {#if pinned}{@render pinMark(pinned)}{/if}
+      {#if agentSession}
+        {@const session = agentSession}
+        <Tooltip label={copyPlain("sidebar.agent.open_session")} side="top">
+          <button
+            type="button"
+            class="flex items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+            tabindex={-1}
+            onclick={(event) => {
+              event.stopPropagation();
+              openAgentSession(session.environmentId, session.threadId);
+            }}
+          >
+            <Icon name="bot" class="size-2.5" /><Copy id="sidebar.agent.chip" />
+          </button>
+        </Tooltip>
+      {/if}
+      {#if ui.writing.includes(entry.id)}
+        <Tooltip label={copyPlain("sidebar.writing_mark.title")} side="top">
+          <span class="flex items-center gap-0.5 rounded-sm bg-muted px-1 whitespace-nowrap">
+            <Icon name="pen-line" class="size-2.5" /><Copy id="sidebar.writing_mark.badge" />
+          </span>
+        </Tooltip>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -343,7 +456,13 @@
     </Tooltip>
   {:else if side.length}
     <span class="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground/70">
-      <Details list={side} strong={false} />
+      {#each side as d, i (i)}
+        <Tooltip label={d.title} disabled={!d.title} side="top">
+          <span class="text-3xs {d.warn ? 'text-warning' : ''}">
+            {d.text}
+          </span>
+        </Tooltip>
+      {/each}
     </span>
   {/if}
 {/snippet}

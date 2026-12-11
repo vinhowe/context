@@ -6,7 +6,7 @@
   // both `mark` and `capsule` so the bullet axis (`x = 6px`) and text axis (`x = 16px`) stay locked
   // while giving the bullet balanced left breathing room; dissolves into the row highlight when `selected`.
   import type { Snippet } from "svelte";
-  import { INDENT } from "./indent";
+  import { INDENT } from "./outline";
 
   const {
     depth = 0,

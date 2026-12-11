@@ -5,7 +5,7 @@
 // one atomic undo and exit VISUAL, and single-row keys stay in VISUAL without mutating 1 row.
 import { endRange, splitOff, swapRangeEnd, toggleRange } from "./threadof";
 import { popOut } from "./popout";
-import { foldSection, jumpSection } from "./sectionkeys";
+import { foldSection, jumpSection, moveInThread } from "./outline-commands";
 import { writeSelected } from "./writewindow";
 import {
   openAgentForSelected,
@@ -30,14 +30,11 @@ import { visualStep } from "./range";
 import { halfPage, move, moveTo, outline } from "./selection.svelte";
 import { closeAll, closeFold, openAllVisible, openFold, toggleFold } from "./folding";
 import { fileSelected, moveSelected, openIn, openSwitcher } from "./pickers";
-import { moveToSpan } from "./spankeys";
+import { moveToSpan, putOnToday, removeSelected, startDone, toggleDoneSelected } from "./day-commands";
 import { closePane, glance, movePane, onlyPane, panes, previousPane, splitPane } from "./panes.svelte";
 import { goToOtherParent, goToRef, goToSelected, goUp, zoomSelected } from "./goto";
-import { jumpToPin, startPin } from "./pinkeys";
-import { putOnToday, removeSelected, startDone, toggleDoneSelected } from "./daykeys";
-import { moveInThread } from "./orderkeys";
+import { jumpToPin, startLead, startPin } from "./entry-commands";
 import { compose } from "./compose.svelte";
-import { startLead } from "./duekeys";
 import { closeOverlay, escape, flash, focusComposer, setLayout, toggleHelp, ui } from "./ui.svelte";
 import { used } from "./usage";
 import {
