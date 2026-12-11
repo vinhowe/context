@@ -2,8 +2,8 @@
 import { readImageFile, readPastedImage as readClipboardImage } from "@context/dev-review";
 import {
   attachmentName,
+  buildCreateIssueOp as buildCanonicalCreateIssueOp,
   isIssueBlocked,
-  newIssueId,
   newOpId,
   parseIssueOp,
   sha256Hex,
@@ -158,33 +158,23 @@ export interface CreateIssueInput {
   attachments?: IssueAttachment[];
 }
 
-function applyCreateOptionals(op: CreateIssueOp, input: CreateIssueInput, commit?: string): void {
-  const body = input.body?.trim();
-  if (body) op.body = body;
-  if (input.app) op.app = input.app;
-  if (commit) op.context = { commit };
-  if (input.blockedBy?.length) op.blockedBy = input.blockedBy;
-  if (input.attachments?.length) op.attachments = input.attachments;
-}
-
 export function buildCreateIssueOp(
   input: CreateIssueInput,
   meta: { actor: string; device: string; commit?: string | undefined },
 ): CreateIssueOp | null {
   const title = input.title.trim();
   if (!title) return null;
-  const op: CreateIssueOp = {
-    opId: newOpId(),
-    at: nowIso(),
+  return buildCanonicalCreateIssueOp({
     actor: meta.actor,
     device: meta.device,
-    issueId: newIssueId(),
-    type: "create",
     title,
+    body: input.body?.trim(),
     status: input.status ?? "open",
-  };
-  applyCreateOptionals(op, input, meta.commit);
-  return op;
+    app: input.app,
+    context: meta.commit ? { commit: meta.commit } : undefined,
+    blockedBy: input.blockedBy,
+    attachments: input.attachments,
+  });
 }
 
 export interface PromptImage {

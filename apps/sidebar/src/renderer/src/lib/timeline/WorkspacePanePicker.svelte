@@ -92,7 +92,7 @@
   function refreshOmnibox(typed: string, allowInline: boolean): void {
     const seq = ++querySeq;
     cancelSuggestTimer();
-    void browserStore.listHistory(typed, 20).then((rows) => {
+    void browserStore.api.listHistory(typed, 20).then((rows) => {
       if (seq !== querySeq) return;
       historyResults = rows;
       if (allowInline) {
@@ -118,7 +118,7 @@
     }
     suggestTimer = setTimeout(() => {
       suggestTimer = null;
-      void browserStore.suggestSearch(clean).then((list) => {
+      void browserStore.api.suggestSearch(clean).then((list) => {
         if (seq === querySeq) searchSuggestions = list;
       });
     }, 120);

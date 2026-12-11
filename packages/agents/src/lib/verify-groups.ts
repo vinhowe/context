@@ -5,19 +5,12 @@ import {
   type VerifyBuildStatus,
   type VerifyTargetStatus,
 } from "@context/issues/client";
-import type { Issue, IssueOp } from "@context/issues/core";
+import { isRecord, type Issue, type IssueOp } from "@context/issues/core";
 import type { IssueAppId } from "./issueApps";
+import type { AgentBuildInfo } from "./public-contracts";
 
 export type { VerifyBuildState, VerifyBuildStatus, VerifyTargetStatus };
-
-export interface BuildInfo {
-  readonly runningSha: string | null;
-  readonly stagedSha: string | null;
-  readonly subject?: string | undefined;
-  readonly builtAt?: string | undefined;
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export type BuildInfo = AgentBuildInfo;
 
 export function verifyTargetAppLabel(app: string): string {
   if (app === "sidebar") return "Desktop";
