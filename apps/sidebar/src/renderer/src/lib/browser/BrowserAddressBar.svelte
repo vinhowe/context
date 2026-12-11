@@ -241,7 +241,7 @@
 <form
   bind:this={formEl}
   data-no-drag
-  class="flex h-7 min-w-0 flex-1 items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30"
+  class="flex h-7 min-w-28 flex-1 items-center gap-0.5 rounded-control border border-border bg-muted/40 p-0.5 transition-colors focus-within:border-ring focus-within:bg-background focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30"
   onsubmit={(e) => {
     e.preventDefault();
     submitCurrent(false);

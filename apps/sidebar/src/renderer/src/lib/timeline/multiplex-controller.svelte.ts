@@ -122,12 +122,6 @@ export function surfaceFromRoute(deps: RouteFallbackDeps): PaneSurface | null {
   return null;
 }
 
-export function fallbackSurface(deps: RouteFallbackDeps): PaneSurface {
-  return (
-    surfaceFromRoute(deps) ?? (deps.activeTab ? { kind: "browser", tabUid: deps.activeTab.uid } : { kind: "picker" })
-  );
-}
-
 export function reconcileHydratedBrowserTab(
   timeline: TimelineStore,
   browserStore: BrowserStore,
@@ -140,7 +134,9 @@ export function reconcileHydratedBrowserTab(
     return;
   }
   if (surface?.kind === "picker" && !timeline.state.activeTaskId) {
-    timeline.syncBrowserActiveTab(hydratedTab.uid);
+    if (!timeline.state.tasks.some((t) => t.tabUids.includes(hydratedTab.uid))) {
+      timeline.syncBrowserActiveTab(hydratedTab.uid);
+    }
   }
 }
 
@@ -200,7 +196,7 @@ export interface WorkspaceActionsDeps {
   readonly canvasPalette: CanvasPaletteBridge;
   readonly ensureStage: () => void;
   readonly openBrowserRoute: () => void;
-  readonly getFallbackSurface: () => PaneSurface;
+  readonly resolveSurfaceTitle: (surface: PaneSurface) => string;
   readonly onCanvasBoardSelected: (boardId: string) => void;
 }
 
@@ -212,9 +208,11 @@ export interface WorkspaceSurfaceActions {
   readonly openAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
   readonly openCanvasBoard: (boardId: string, split?: boolean) => void;
   readonly splitWithSurface: (surface: PaneSurface) => void;
+  readonly associateSurface: (surface: PaneSurface, title?: string) => void;
   readonly runPaneCommand: (cmd: PaneCommand) => void;
   readonly toggleOutlinerSplit: (fallbackThreadId: string | null) => void;
   readonly syncBrowserTabForSurface: (surface: PaneSurface) => void;
+  readonly pruneSlots: () => void;
 }
 
 export interface NavTargetState {
@@ -308,32 +306,45 @@ function openBrowserTabInStage(deps: WorkspaceActionsDeps, id: number, split: bo
   const tab = deps.browserStore.snapshot.tabs.find((t) => t.id === id);
   deps.ensureStage();
   if (tab) {
-    deps.timeline.openSurface({ kind: "browser", tabUid: tab.uid }, split ? "split-right" : "focus-or-replace");
+    const surface: PaneSurface = { kind: "browser", tabUid: tab.uid };
+    linkSurfaceToTask(deps.timeline, surface, tab.title || tab.url);
+    deps.timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
   } else {
     deps.openBrowserRoute();
   }
   deps.browserStore.selectTab(id);
 }
 
+function selectTabByUid(browserStore: BrowserStore, uid: string): void {
+  const tab = browserStore.snapshot.tabs.find((t) => t.uid === uid);
+  if (tab) browserStore.selectTab(tab.id);
+}
+
+function runStageAction(deps: WorkspaceActionsDeps, fn: () => void): void {
+  deps.ensureStage();
+  if (!deps.timeline.activeLayout) deps.timeline.openSurface({ kind: "picker" });
+  fn();
+  pruneSlotsForLayout(deps.timeline, deps.slotRegistry);
+}
+
 export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): WorkspaceSurfaceActions {
   const { timeline, browserStore, slotRegistry } = deps;
   const prune = (): void => pruneSlotsForLayout(timeline, slotRegistry);
-  const ensureSeeded = (): void => {
-    if (!timeline.activeLayout) timeline.openSurface(deps.getFallbackSurface());
-  };
-  const selectUid = (uid: string): void => {
-    const tab = browserStore.snapshot.tabs.find((t) => t.uid === uid);
-    if (tab) browserStore.selectTab(tab.id);
-  };
+  const associate = (surface: PaneSurface, title?: string): void =>
+    linkSurfaceToTask(timeline, surface, title ?? deps.resolveSurfaceTitle(surface));
   const openNonBrowser = (surface: PaneSurface, split: boolean): void => {
     deps.ensureStage();
+    associate(surface);
     timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
     prune();
   };
   return {
     openBrowserTab: (id, split = false) => openBrowserTabInStage(deps, id, split),
     openNewBrowserTab: (url, targetPaneId) => openTabIntoPane(deps, url, targetPaneId),
-    reopenBrowserTab: () => (deps.ensureStage(), void browserStore.reopenTab()),
+    reopenBrowserTab: () => {
+      deps.ensureStage();
+      void browserStore.reopenTab();
+    },
     openOutlinerThread: (threadId, split = false) => {
       void outlinerStore.init().catch(() => undefined);
       openNonBrowser({ kind: "outliner", threadId }, split);
@@ -347,28 +358,22 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     },
     splitWithSurface: (surface) => {
       deps.ensureStage();
-      ensureSeeded();
+      if (!timeline.activeLayout) timeline.openSurface({ kind: "picker" });
+      associate(surface);
       timeline.openSurface(surface, "split-right");
-      if (surface.kind === "browser") selectUid(surface.tabUid);
+      if (surface.kind === "browser") selectTabByUid(browserStore, surface.tabUid);
       else prune();
     },
-    runPaneCommand: (cmd) => {
-      deps.ensureStage();
-      ensureSeeded();
-      executePaneCommand(cmd, timeline, browserStore);
-      prune();
-    },
-    toggleOutlinerSplit: (fallbackThreadId) => {
-      deps.ensureStage();
-      ensureSeeded();
-      timeline.toggleOutlinerSplit(fallbackThreadId);
-      prune();
-    },
+    associateSurface: associate,
+    runPaneCommand: (cmd) => runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore)),
+    toggleOutlinerSplit: (fallbackThreadId) =>
+      runStageAction(deps, () => timeline.toggleOutlinerSplit(fallbackThreadId)),
     syncBrowserTabForSurface: (surface) => {
       deps.ensureStage();
       prune();
-      if (surface.kind === "browser") selectUid(surface.tabUid);
+      if (surface.kind === "browser") selectTabByUid(browserStore, surface.tabUid);
     },
+    pruneSlots: prune,
   };
 }
 
@@ -411,8 +416,9 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     onNewBrowserTabForPane: deps.onNewBrowserTabForPane,
     onReopenBrowserTab: deps.onReopenBrowserTab,
     onCloseBrowserTab: deps.onCloseBrowserTab,
-    onPickSurfaceForPane: (paneId, surface, title) => {
-      timeline.replacePaneSurface(paneId, surface);
+    onPickSurfaceForPane: (paneId, surface, title, split = false) => {
+      if (split) timeline.openSurface(surface, "split-right");
+      else timeline.replacePaneSurface(paneId, surface);
       linkSurfaceToTask(timeline, surface, title);
       pruneSlotsForLayout(timeline, deps.slotRegistry);
       if (surface.kind === "browser") {

@@ -34,6 +34,7 @@ export interface ContextTimelineHostDeps {
   readonly createCanvasBoard: (title: string) => Promise<CanvasBoardOption | null>;
   readonly ensureStage: () => void;
   readonly syncBrowserTabForSurface: (surface: PaneSurface) => void;
+  readonly pruneSlots: () => void;
 }
 
 export interface ContextTimelineHost {
@@ -42,10 +43,13 @@ export interface ContextTimelineHost {
   readonly palette: TimelinePaletteBridge;
   readonly stepWorkspace: (delta: -1 | 1, currentWorkspaceKey: string | null) => boolean;
   readonly switchTaskAndRestore: (taskId: string) => void;
+  readonly pauseTaskAndRestore: () => void;
+  readonly deleteSessionAndSync: (sessionId: string) => void;
+  readonly deleteTaskAndSync: (taskId: string) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
-  readonly selectWorkspaceItem: (item: WorkspaceItem) => void;
+  readonly selectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
   readonly recordBrowserTabFocus: (id: number) => void;
   readonly recordAgentFocus: (environmentId: string, threadId: string) => void;
   readonly recordOutlinerFocus: (threadId: string) => void;
@@ -61,24 +65,43 @@ function buildLookup(deps: ContextTimelineHostDeps): WorkspaceLookup {
   };
 }
 
-function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem): void {
+function applyWorkspaceItem(deps: ContextTimelineHostDeps, item: WorkspaceItem, split = false): void {
   if (item.kind === "tab") {
-    deps.openBrowserTab(item.tabId);
+    deps.openBrowserTab(item.tabId, split);
   } else if (item.kind === "closed-tab") {
     deps.timeline.expectOpenUrlForTask(item.taskId, item.url);
     deps.openRawBrowserTab(item.url);
   } else if (item.kind === "agent") {
-    deps.openAgentThread(item.environmentId, item.threadId);
+    deps.openAgentThread(item.environmentId, item.threadId, split);
   } else if (item.kind === "canvas") {
-    deps.openCanvasBoard(item.boardId);
+    deps.openCanvasBoard(item.boardId, split);
   } else {
-    deps.openOutlinerThread(item.threadId);
+    deps.openOutlinerThread(item.threadId, split);
   }
+}
+
+function restoreUnassignedWorkspace(deps: ContextTimelineHostDeps): void {
+  deps.ensureStage();
+  const layout = deps.timeline.state.unassignedLayout;
+  if (layout) {
+    const focused = findPaneById(layout.root, layout.focusedPaneId);
+    if (focused) deps.syncBrowserTabForSurface(focused.surface);
+    else deps.pruneSlots();
+    return;
+  }
+  const firstUnassigned = deps.timeline.unassignedTabs(deps.getLiveTabs())[0];
+  deps.timeline.ensureActiveLayout(
+    firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
+  );
+  const focused = deps.timeline.focusedPane;
+  if (focused) deps.syncBrowserTabForSurface(focused.surface);
+  else deps.pruneSlots();
 }
 
 function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): void {
   deps.timeline.switchTask(taskId);
   deps.ensureStage();
+  deps.pruneSlots();
   const task = deps.timeline.state.tasks.find((t) => t.id === taskId);
   if (!task) return;
   if (task.layout) {
@@ -88,11 +111,15 @@ function restoreTaskWorkspace(deps: ContextTimelineHostDeps, taskId: string): vo
   }
   const target = restoreTargetForTask(task, buildLookup(deps));
   if (target) applyWorkspaceItem(deps, target);
-  else deps.timeline.openSurface({ kind: "picker" });
+  else {
+    deps.timeline.ensureActiveLayout({ kind: "picker" });
+    deps.pruneSlots();
+  }
 }
 
 function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThreadOption): void {
   const task = deps.timeline.promoteOutlinerThread({ threadId: thread.id, title: thread.title }, true);
+  deps.pruneSlots();
   if (task.layout) {
     const focused = findPaneById(task.layout.root, task.layout.focusedPaneId);
     if (focused) deps.syncBrowserTabForSurface(focused.surface);
@@ -101,11 +128,38 @@ function promoteOutlinerNode(deps: ContextTimelineHostDeps, thread: OutlinerThre
   deps.openOutlinerThread(thread.id);
 }
 
+function deleteSessionWithSync(deps: ContextTimelineHostDeps, sessionId: string): void {
+  const wasActive = deps.timeline.state.activeTaskId;
+  deps.timeline.deleteSession(sessionId);
+  if (wasActive !== deps.timeline.state.activeTaskId) restoreUnassignedWorkspace(deps);
+  else deps.pruneSlots();
+}
+
+function deleteTaskWithSync(deps: ContextTimelineHostDeps, taskId: string): void {
+  const wasActive = deps.timeline.state.activeTaskId;
+  deps.timeline.deleteTask(taskId);
+  if (wasActive !== deps.timeline.state.activeTaskId) restoreUnassignedWorkspace(deps);
+  else deps.pruneSlots();
+}
+
+async function createOutlinerNote(deps: ContextTimelineHostDeps, taskId: string, name: string): Promise<void> {
+  await outlinerStore.init();
+  const id = await createOutlinerThread(name);
+  deps.timeline.linkOutlinerThread(taskId, { threadId: id, title: name });
+  deps.openOutlinerThread(id, true);
+}
+
+async function createCanvasForTaskId(deps: ContextTimelineHostDeps, taskId: string, title: string): Promise<void> {
+  const created = await deps.createCanvasBoard(title);
+  if (!created) return;
+  deps.timeline.linkCanvasBoard(taskId, { boardId: created.id, title: created.title });
+  deps.openCanvasBoard(created.id, true);
+}
+
 /** Coordinates workspace restoration, multiplexer surface actions, and Cmd+T palette routing. */
 export function createContextTimelineHost(deps: ContextTimelineHostDeps): ContextTimelineHost {
   const { timeline } = deps;
   const mru = new TimelineMruController();
-  const selectWorkspaceItem = (item: WorkspaceItem): void => applyWorkspaceItem(deps, item);
   const switchTaskAndRestore = (taskId: string): void => restoreTaskWorkspace(deps, taskId);
   const promoteOutlinerTask = (thread: OutlinerThreadOption): void => promoteOutlinerNode(deps, thread);
 
@@ -117,26 +171,12 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     return mru.stepWorkspace(delta, active, items);
   };
 
-  const createOutlinerForTask = async (taskId: string, name: string): Promise<void> => {
-    await outlinerStore.init();
-    const id = await createOutlinerThread(name);
-    timeline.linkOutlinerThread(taskId, { threadId: id, title: name });
-    deps.openOutlinerThread(id, true);
-  };
-
-  const createCanvasForTask = async (taskId: string, title: string): Promise<void> => {
-    const created = await deps.createCanvasBoard(title);
-    if (!created) return;
-    timeline.linkCanvasBoard(taskId, { boardId: created.id, title: created.title });
-    deps.openCanvasBoard(created.id, true);
-  };
-
   const palette = createTimelinePaletteBridge({
     timeline,
     getOutlinerThreads: deps.getOutlinerThreads,
     onSwitchTask: switchTaskAndRestore,
     onPromoteOutlinerTask: promoteOutlinerTask,
-    onOpenOutlinerNote: (threadId) => deps.openOutlinerThread(threadId),
+    onOpenOutlinerNote: (threadId, split) => deps.openOutlinerThread(threadId, split),
     onOpenRawTab: deps.openRawBrowserTab,
   });
 
@@ -148,10 +188,16 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     palette,
     stepWorkspace,
     switchTaskAndRestore,
+    pauseTaskAndRestore: () => {
+      timeline.pauseTask();
+      restoreUnassignedWorkspace(deps);
+    },
+    deleteSessionAndSync: (sessionId) => deleteSessionWithSync(deps, sessionId),
+    deleteTaskAndSync: (taskId) => deleteTaskWithSync(deps, taskId),
     promoteOutlinerTask,
-    createOutlinerForTask,
-    createCanvasForTask,
-    selectWorkspaceItem,
+    createOutlinerForTask: (taskId, name) => createOutlinerNote(deps, taskId, name),
+    createCanvasForTask: (taskId, title) => createCanvasForTaskId(deps, taskId, title),
+    selectWorkspaceItem: (item, split = false) => applyWorkspaceItem(deps, item, split),
     recordBrowserTabFocus: (id) => {
       const tab = deps.getLiveTabs().find((t) => t.id === id);
       if (tab) timeline.recordItemFocus(tabWorkspaceKey(tab.uid));

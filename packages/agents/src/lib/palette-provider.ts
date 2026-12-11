@@ -50,6 +50,7 @@ export interface SurfacePaletteItem {
   readonly isCurrent?: boolean | undefined;
   readonly keywords?: string | undefined;
   readonly onLockDestination?: (() => void) | undefined;
+  readonly onSplit?: (() => void) | undefined;
   readonly run: () => void;
 }
 

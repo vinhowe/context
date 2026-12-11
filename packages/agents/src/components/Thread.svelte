@@ -113,8 +113,8 @@
   const requests = $derived(pendingRequests(detail));
   const cardRequests = $derived(derivePendingCardRequests(items));
   const error = $derived(Option.getOrUndefined(detail.error));
-  const cursor = $derived(nav.cursor("transcript"));
-  const active = $derived(nav.isActive("transcript"));
+  const cursor = $derived(paneActive ? nav.cursor("transcript") : null);
+  const active = $derived(paneActive && nav.isActive("transcript"));
   /** Collapsible items the reader has opened, by item id. */
   const expanded = new SvelteSet<string>();
   const rewindCtrl = new CheckpointRewindController();
@@ -409,7 +409,7 @@
   </div>
 </div>
 
-<Requests {environmentId} {threadId} {requests} {cardRequests} />
+<Requests {environmentId} {threadId} {requests} {cardRequests} {paneActive} />
 <QueuedMessages
   {queued}
   {runId}
@@ -426,6 +426,7 @@
   {workspaceRoot}
   provider={activeProvider}
   draftKey={threadId}
+  {paneActive}
   placeholder={copy(runId === null ? "agents.composer.message" : "agents.composer.running")}
   sendLabel={runId === null ? undefined : copy("agents.composer.queue_action")}
   sendKind={runId === null ? "send" : "queue"}

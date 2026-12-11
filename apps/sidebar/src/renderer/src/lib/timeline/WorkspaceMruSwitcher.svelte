@@ -19,7 +19,7 @@
     selectedIndex: number;
     currentKey: string | null;
     onHover: (index: number) => void;
-    onCommit: (item: WorkspaceItem) => void;
+    onCommit: (item: WorkspaceItem, split?: boolean) => void;
     onCancel: () => void;
   } = $props();
 </script>
@@ -69,7 +69,7 @@
             data-index={idx}
             class="flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground"
             onpointermove={() => onHover(idx)}
-            onclick={() => onCommit(item)}
+            onclick={(e: MouseEvent) => onCommit(item, e.shiftKey)}
           >
             <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
               {#if item.kind === "tab" || item.kind === "closed-tab"}
@@ -114,6 +114,10 @@
       <span class="flex items-center gap-1">
         <Kbd>Ctrl+Tab</Kbd><Kbd>Ctrl+J</Kbd><Kbd>Ctrl+K</Kbd>
         <Copy id="browser.timeline.mru_cycle" />
+      </span>
+      <span class="flex items-center gap-1">
+        <Kbd>Shift+Enter</Kbd>
+        <Copy id="browser.multiplex.split_action" />
       </span>
       <span class="ml-auto flex items-center gap-1">
         <Kbd>Esc</Kbd>

@@ -44,6 +44,9 @@
     onOpenCanvasBoard,
     onSplitSurface,
     onSwitchTask,
+    onPauseTask,
+    onDeleteSession,
+    onDeleteTask,
     onPromoteOutlinerTask,
   }: {
     timeline: TimelineStore;
@@ -65,6 +68,9 @@
     onOpenCanvasBoard: (boardId: string, split?: boolean) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onSwitchTask: (taskId: string) => void;
+    onPauseTask: () => void;
+    onDeleteSession: (sessionId: string) => void;
+    onDeleteTask: (taskId: string) => void;
     onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   } = $props();
 
@@ -112,12 +118,12 @@
   }
 
   function handleNewTabInTask(taskId: string): void {
-    if (timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+    if (timeline.state.activeTaskId !== taskId) onSwitchTask(taskId);
     onNewTab();
   }
 
   function openItemInTask(taskId: string, split: boolean, open: () => void): void {
-    if (!split && timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+    if (!split && timeline.state.activeTaskId !== taskId) onSwitchTask(taskId);
     open();
   }
 
@@ -180,15 +186,31 @@
   {#if inactiveTasks.length > 0}
     <div class="flex flex-wrap gap-1 px-2 pb-1.5">
       {#each inactiveTasks as task (task.id)}
-        <button
-          type="button"
-          tabindex={-1}
-          class="inline-flex h-5 max-w-full items-center gap-1 rounded-full border border-sidebar-border bg-background/70 px-1.5 text-2xs text-muted-foreground transition-colors hover:border-border hover:bg-sidebar-accent hover:text-foreground"
-          onclick={() => onSwitchTask(task.id)}
+        <span
+          class="group/chip inline-flex h-5 max-w-full items-center gap-0.5 rounded-full border border-sidebar-border bg-background/70 pl-1.5 pr-1 text-2xs text-muted-foreground transition-colors hover:border-border hover:bg-sidebar-accent hover:text-foreground"
         >
-          <span class={cn("size-1.5 shrink-0 rounded-full", taskDotClass(task.color))}></span>
-          <span class="truncate">{task.name}</span>
-        </button>
+          <button
+            type="button"
+            tabindex={-1}
+            class="inline-flex min-w-0 items-center gap-1 outline-none"
+            onclick={() => onSwitchTask(task.id)}
+          >
+            <span class={cn("size-1.5 shrink-0 rounded-full", taskDotClass(task.color))}></span>
+            <span class="truncate">{task.name}</span>
+          </button>
+          <button
+            type="button"
+            tabindex={-1}
+            aria-label={copyPlain("browser.timeline.delete_task")}
+            class="hidden size-3.5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive group-hover/chip:inline-flex"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onDeleteTask(task.id);
+            }}
+          >
+            <Icon name="x" class="size-2.5" />
+          </button>
+        </span>
       {/each}
     </div>
   {/if}
@@ -207,7 +229,9 @@
         tasksForCanvas={(boardId: string) => timeline.tasksForCanvas(boardId)}
         onToggleExpand={() => toggleSession(entry.session.id)}
         onResumeTask={() => onSwitchTask(entry.task.id)}
-        onPauseTask={() => timeline.pauseTask()}
+        {onPauseTask}
+        onDeleteSession={() => onDeleteSession(entry.session.id)}
+        onDeleteTask={() => onDeleteTask(entry.task.id)}
         onSelectTab={(tab: BrowserTabSummary, split: boolean) =>
           openItemInTask(entry.task.id, split, () => onSelectTab(tab.id, split))}
         onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>

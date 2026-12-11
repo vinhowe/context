@@ -48,6 +48,36 @@ export function describePaneSurface(surface: PaneSurface, info: PaneInfoLookup):
   return { icon: "layout-grid", title: "Pick a surface", subtitle: "" };
 }
 
+export interface SurfaceTitleLists {
+  readonly liveTabs: readonly BrowserTabSummary[];
+  readonly agentThreads: readonly AgentThreadSummary[];
+  readonly canvasBoards: readonly CanvasBoardOption[];
+  readonly outlinerThreads: readonly OutlinerThreadOption[];
+}
+
+function findAgentInfo(
+  list: readonly AgentThreadSummary[],
+  environmentId: string,
+  threadId: string,
+): AgentThreadSummary | null {
+  return list.find((a) => a.environmentId === environmentId && a.threadId === threadId) ?? null;
+}
+
+export function resolveSurfaceTitleFromLists(surface: PaneSurface, lists: SurfaceTitleLists): string {
+  if (surface.kind === "browser") {
+    return describeBrowser(lists.liveTabs.find((t) => t.uid === surface.tabUid) ?? null).title;
+  }
+  if (surface.kind === "agent") {
+    return describeAgent(surface.threadId, findAgentInfo(lists.agentThreads, surface.environmentId, surface.threadId))
+      .title;
+  }
+  if (surface.kind === "canvas")
+    return lists.canvasBoards.find((b) => b.id === surface.boardId)?.title ?? surface.boardId;
+  if (surface.kind === "outliner")
+    return lists.outlinerThreads.find((o) => o.id === surface.threadId)?.title ?? surface.threadId;
+  return "";
+}
+
 export function isSurfaceLinkedToTask(task: TimelineTask, surface: PaneSurface): boolean {
   if (surface.kind === "browser") return task.tabUids.includes(surface.tabUid);
   if (surface.kind === "agent") {
@@ -75,7 +105,7 @@ export interface WorkspaceStageContext {
   readonly onNewBrowserTabForPane: (paneId: string) => void;
   readonly onReopenBrowserTab: () => void;
   readonly onCloseBrowserTab: (id: number) => void;
-  readonly onPickSurfaceForPane: (paneId: string, surface: PaneSurface, title: string) => void;
+  readonly onPickSurfaceForPane: (paneId: string, surface: PaneSurface, title: string, split?: boolean) => void;
   readonly onLinkSurfaceToActiveTask: (surface: PaneSurface, title: string) => void;
   readonly onCreateOutlinerForPane: (paneId: string, name: string) => Promise<void>;
   readonly onCreateCanvasForPane: (paneId: string, title: string) => Promise<void>;

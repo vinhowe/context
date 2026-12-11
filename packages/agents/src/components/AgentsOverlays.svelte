@@ -16,6 +16,7 @@
     paletteProviders = [],
     paletteDestination,
     onSelectTarget,
+    onSplitTarget,
     onSelectAction,
   }: {
     targets: readonly SwitchTarget[];
@@ -25,6 +26,7 @@
     paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
     paletteDestination?: PaletteDestinationHost | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
+    onSplitTarget?: ((target: SwitchTarget) => void) | undefined;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
 </script>
@@ -40,6 +42,7 @@
     providers={paletteProviders}
     {paletteDestination}
     {onSelectTarget}
+    {onSplitTarget}
     {onSelectAction}
   />
 {:else if mruStore.mode === "mru"}

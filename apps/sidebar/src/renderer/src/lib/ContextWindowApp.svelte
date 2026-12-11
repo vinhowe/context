@@ -15,7 +15,6 @@
   } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
   import type { BuildInfo } from "$shared/ipc";
-  import { titleOf } from "$shared/model";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
   import { createBrowserPaletteProvider } from "./browser/palette";
@@ -40,10 +39,12 @@
     visibleSurfaceKeysForLayout,
   } from "./timeline/layout";
   import {
+    attachContextWindowListeners,
     createCanvasHostConfig,
     createLiveFramesBridge,
     httpBaseFromHub,
     linkEntryToAgentThread,
+    listVisibleOutlinerThreads,
     mergePendingUpdate,
   } from "./timeline/context-bridges";
   import {
@@ -54,7 +55,6 @@
     createHostCommandRouter,
     createWorkspaceSurfaceActions,
     emptyNavTargets,
-    fallbackSurface,
     isUtilityView,
     pruneSlotsForLayout,
     reconcileHydratedBrowserTab,
@@ -62,12 +62,11 @@
     type NavTargetState,
     type RouteFallbackDeps,
   } from "./timeline/multiplex-controller.svelte";
-  import { matchMultiplexKey } from "./timeline/multiplex-keys";
+  import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
   import { TimelineStore } from "./timeline/store.svelte";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
   import TimelineOverlays from "./timeline/TimelineOverlays.svelte";
-  import type { CanvasBoardOption, OutlinerThreadOption } from "./timeline/types";
   import WorkspaceStage from "./timeline/WorkspaceStage.svelte";
   import { track } from "./track";
 
@@ -94,7 +93,7 @@
   const canvasPalette = createCanvasPaletteBridge({
     copyStore,
     openQuickPalette: () => mruStore.toggleQuick(),
-    onOpenBoard: (boardId) => ws.openCanvasBoard(boardId),
+    onOpenBoard: (boardId, split) => ws.openCanvasBoard(boardId, split),
   });
 
   const activeLayout = $derived(timeline.activeLayout);
@@ -103,17 +102,8 @@
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
   const agentThreads = $derived(agentThreadSummaries());
 
-  const outlinerThreads = $derived.by<readonly OutlinerThreadOption[]>(() => {
-    track(outlinerStore.rev);
-    if (!outlinerStore.ready) return [];
-    const hidden = outlinerStore.model.privacy.scope(outlinerStore.model);
-    return outlinerStore.model
-      .threads()
-      .filter((t) => !hidden.has(t.id) && t.state !== "resolved")
-      .map((t) => ({ id: t.id, title: titleOf(t) }));
-  });
-
-  const canvasBoards = $derived.by<readonly CanvasBoardOption[]>(() => {
+  const outlinerThreads = $derived((track(outlinerStore.rev), listVisibleOutlinerThreads(outlinerStore)));
+  const canvasBoards = $derived.by(() => {
     const live = canvasPalette.getBoards();
     return live.length > 0 ? live : canvasBoardsStore.boards;
   });
@@ -149,7 +139,12 @@
     const hole = browserHole;
     untrack(() => {
       if (!isUtilityView(view) && !hasLayout) {
-        timeline.ensureActiveLayout(fallbackSurface(routeFallback));
+        const firstUnassigned = timeline.activeTask
+          ? undefined
+          : timeline.unassignedTabs(browserStore.snapshot.tabs)[0];
+        timeline.ensureActiveLayout(
+          firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
+        );
       }
       slotRegistry.setSuppressed(suppressed);
       slotRegistry.pruneToPanes(validIds);
@@ -200,6 +195,7 @@
     if (!surface) return;
     lastExternalRouteRev = rev;
     untrack(() => {
+      ws.associateSurface(surface);
       timeline.openSurface(surface);
       pruneSlotsForLayout(timeline, slotRegistry);
     });
@@ -216,7 +212,13 @@
     canvasPalette,
     ensureStage,
     openBrowserRoute: () => agentsRoute.openBrowser(),
-    getFallbackSurface: () => fallbackSurface(routeFallback),
+    resolveSurfaceTitle: (surface) =>
+      resolveSurfaceTitleFromLists(surface, {
+        liveTabs: browserStore.snapshot.tabs,
+        agentThreads,
+        canvasBoards,
+        outlinerThreads,
+      }),
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
   });
 
@@ -234,6 +236,7 @@
     createCanvasBoard: (title) => canvasBoardsStore.createBoard(title),
     ensureStage,
     syncBrowserTabForSurface: ws.syncBrowserTabForSurface,
+    pruneSlots: ws.pruneSlots,
   });
 
   const hostCommands = createHostCommandRouter({
@@ -248,22 +251,13 @@
     onPaneCommand: ws.runPaneCommand,
   });
 
-  function handleWindowKeydown(event: KeyboardEvent): void {
-    if (timelineHost.overlayOpen || mruStore.mode !== "closed") return;
-    const cmd = matchMultiplexKey(event, isMac);
-    if (!cmd) return;
-    event.preventDefault();
-    event.stopPropagation();
-    ws.runPaneCommand(cmd);
-  }
-
   const outlinerPalette = createOutlinerPaletteProvider({
     isActive: () => agentsRoute.current.view === "outliner" || timeline.focusedPane?.surface.kind === "outliner",
   });
   const browserPalette = createBrowserPaletteProvider({
     store: browserStore,
     isBrowserActive: () => agentsRoute.current.view === "browser" || timeline.focusedPane?.surface.kind === "browser",
-    onOpenTab: (id) => ws.openBrowserTab(id),
+    onOpenTab: (id, split) => ws.openBrowserTab(id, split),
     onNewTab: (url) => timelineHost.palette.openTabForCurrentDestination(url),
     onReopenTab: ws.reopenBrowserTab,
     onOpenExtensions: () => agentsRoute.openExtensions(),
@@ -337,12 +331,14 @@
       navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);
     });
     window.sidebar.contextReady();
-    const onWindowResize = () => slotRegistry.remeasureAll();
-    window.addEventListener("resize", onWindowResize);
-    window.addEventListener("keydown", handleWindowKeydown, true);
+    const stopListeners = attachContextWindowListeners({
+      isMac,
+      isOverlayOpen: () => timelineHost.overlayOpen || mruStore.mode !== "closed",
+      onPaneCommand: ws.runPaneCommand,
+      onResize: () => slotRegistry.remeasureAll(),
+    });
     return () => {
-      window.removeEventListener("resize", onWindowResize);
-      window.removeEventListener("keydown", handleWindowKeydown, true);
+      stopListeners();
       slotRegistry.clear();
       stopTimelineClock();
       disconnectBrowser();
@@ -371,6 +367,9 @@
     onOpenCanvasBoard={ws.openCanvasBoard}
     onSplitSurface={ws.splitWithSurface}
     onSwitchTask={timelineHost.switchTaskAndRestore}
+    onPauseTask={timelineHost.pauseTaskAndRestore}
+    onDeleteSession={timelineHost.deleteSessionAndSync}
+    onDeleteTask={timelineHost.deleteTaskAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
   />
 {/snippet}
@@ -400,6 +399,7 @@
       paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
       paletteDestination={timelineHost.palette.destinationHost}
       onMruStep={(delta) => timelineHost.stepWorkspace(delta, focusedSurfaceKey)}
+      onSplitThread={(envId, threadId) => ws.openAgentThread(envId, threadId, true)}
       onCaptureScreenshot={() => window.sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
       onRestartToUpdate={() => window.sidebar.restartToUpdate()}

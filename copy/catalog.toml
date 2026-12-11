@@ -4933,6 +4933,22 @@ template = "Open in another pane of this workspace."
 status = "draft"
 template = "Move here"
 
+[entries."browser.multiplex.open_action"]
+status = "draft"
+template = "open"
+
+[entries."browser.multiplex.split_action"]
+status = "draft"
+template = "split"
+
+[entries."browser.timeline.delete_session"]
+status = "draft"
+template = "Delete past session"
+
+[entries."browser.timeline.delete_task"]
+status = "draft"
+template = "Delete task"
+
 [entries."browser.chrome_import.open"]
 status = "draft"
 template = "Import from Chrome"

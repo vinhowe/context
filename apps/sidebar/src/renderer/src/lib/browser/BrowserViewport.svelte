@@ -89,15 +89,12 @@
   );
   const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
 
-  function measureSlotEntry(): PaneSlotEntry | null {
-    if (!paneVisible || !viewportEl || effectiveTabId === null) return null;
-    const r = viewportEl.getBoundingClientRect();
-    if (viewportWidth !== r.width) viewportWidth = r.width;
-    if (r.width <= 0 || r.height <= 0) return null;
+  function buildSlotEntry(r: DOMRect, tabId: number): PaneSlotEntry {
+    const uid = effectiveTab?.uid;
     return {
       slot: {
-        tabId: effectiveTabId,
-        ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+        tabId,
+        ...(uid ? { tabUid: uid } : {}),
         x: r.left,
         y: r.top,
         rightInset: Math.max(0, window.innerWidth - r.right),
@@ -109,6 +106,13 @@
       },
       shellOnTop,
     };
+  }
+
+  function measureSlotEntry(): PaneSlotEntry | null {
+    if (!paneVisible || !viewportEl?.isConnected || effectiveTabId === null) return null;
+    const r = viewportEl.getBoundingClientRect();
+    if (viewportWidth !== r.width) viewportWidth = r.width;
+    return r.width > 0 && r.height > 0 ? buildSlotEntry(r, effectiveTabId) : null;
   }
 
   function sendLayout(next: {

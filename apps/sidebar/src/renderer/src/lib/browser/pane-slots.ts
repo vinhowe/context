@@ -28,6 +28,7 @@ function slotKey(s: BrowserPaneSlot): string {
 export class BrowserPaneSlotRegistry {
   private readonly entries = new Map<string, PaneSlotEntry>();
   private readonly measurers = new Map<string, () => PaneSlotEntry | null>();
+  private allowedPaneIds: ReadonlySet<string> | null = null;
   private lastKey = "";
   private suppressed = false;
 
@@ -50,20 +51,23 @@ export class BrowserPaneSlotRegistry {
   }
 
   update(paneId: string, entry: PaneSlotEntry | null): void {
-    if (entry) this.entries.set(paneId, entry);
+    if (entry && this.isAllowed(paneId)) this.entries.set(paneId, entry);
     else this.entries.delete(paneId);
     this.flush();
   }
 
-  /** Evict any stale slot whose pane is no longer visible (guards against task/split reuse leaks). */
+  /** Evict any stale slot or measurer whose pane is no longer visible (guards against task/split reuse leaks). */
   pruneToPanes(validPaneIds: ReadonlySet<string>): void {
+    this.allowedPaneIds = validPaneIds;
     let changed = false;
     for (const id of [...this.entries.keys()]) {
       if (!validPaneIds.has(id)) {
         this.entries.delete(id);
-        this.measurers.delete(id);
         changed = true;
       }
+    }
+    for (const id of [...this.measurers.keys()]) {
+      if (!validPaneIds.has(id)) this.measurers.delete(id);
     }
     if (changed) this.flush();
   }
@@ -77,6 +81,7 @@ export class BrowserPaneSlotRegistry {
   }
 
   clear(): void {
+    this.allowedPaneIds = null;
     this.measurers.clear();
     if (this.entries.size === 0) {
       if (this.lastKey !== "hidden") {
@@ -89,7 +94,15 @@ export class BrowserPaneSlotRegistry {
     this.flush();
   }
 
+  private isAllowed(paneId: string): boolean {
+    return this.allowedPaneIds === null || this.allowedPaneIds.has(paneId);
+  }
+
   private applyMeasurement(paneId: string, measure: () => PaneSlotEntry | null): void {
+    if (!this.isAllowed(paneId)) {
+      this.entries.delete(paneId);
+      return;
+    }
     const entry = measure();
     if (entry) this.entries.set(paneId, entry);
     else this.entries.delete(paneId);

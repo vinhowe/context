@@ -47,6 +47,7 @@ export interface AgentsViewProps {
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
+  onSplitThread?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

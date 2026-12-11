@@ -21,7 +21,7 @@ export interface TimelinePaletteDeps {
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
   readonly onSwitchTask: (taskId: string) => void;
   readonly onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
-  readonly onOpenOutlinerNote: (threadId: string) => void;
+  readonly onOpenOutlinerNote: (threadId: string, split?: boolean) => void;
   readonly onOpenRawTab: (url?: string) => void;
 }
 
@@ -127,6 +127,7 @@ function buildNamedNodeItems(deps: TimelinePaletteDeps, lock: (target: LockedTar
       icon: "thread",
       keywords: `outliner thread node ${thread.title}`,
       onLockDestination: () => lock({ kind: "outliner", thread }),
+      onSplit: () => deps.onOpenOutlinerNote(thread.id, true),
       run: () => deps.onOpenOutlinerNote(thread.id),
     });
   }

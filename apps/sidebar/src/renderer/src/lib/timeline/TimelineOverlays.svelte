@@ -22,7 +22,7 @@
     liveTabs: readonly BrowserTabSummary[];
     currentWorkspaceKey: string | null;
     onSwitchTask: (taskId: string) => void;
-    onSelectWorkspaceItem: (item: WorkspaceItem) => void;
+    onSelectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
   } = $props();
 
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
@@ -88,7 +88,7 @@
     selectedIndex={mru.workspaceIndex}
     currentKey={currentWorkspaceKey}
     onHover={(idx: number) => mru.hoverWorkspace(idx)}
-    onCommit={(item: WorkspaceItem) => mru.commitWorkspace(onSelectWorkspaceItem, item)}
+    onCommit={(item: WorkspaceItem, split?: boolean) => mru.commitWorkspace(onSelectWorkspaceItem, item, split)}
     onCancel={() => mru.closeWorkspace()}
   />
 {/if}

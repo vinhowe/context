@@ -42,7 +42,7 @@
     canvasBoards: readonly CanvasBoardOption[];
     outlinerThreads: readonly OutlinerThreadOption[];
     canClose: boolean;
-    onPickSurface: (surface: PaneSurface, title: string) => void;
+    onPickSurface: (surface: PaneSurface, title: string, split?: boolean) => void;
     onNewBrowserTab: () => void;
     onCreateOutliner: (name: string) => Promise<void>;
     onCreateCanvas: (title: string) => Promise<void>;
@@ -138,7 +138,7 @@
     } else if (event.key === "Enter") {
       event.preventDefault();
       const chosen = filtered[clampedIndex];
-      if (chosen) onPickSurface(chosen.surface, chosen.title);
+      if (chosen) onPickSurface(chosen.surface, chosen.title, event.shiftKey);
     }
   }
   function createTitle(fallback: string): string {
@@ -222,7 +222,7 @@
               idx === clampedIndex ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
             )}
             onpointermove={() => (selectedIndex = idx)}
-            onclick={() => onPickSurface(choice.surface, choice.title)}
+            onclick={(e: MouseEvent) => onPickSurface(choice.surface, choice.title, e.shiftKey)}
           >
             <Icon name={choice.icon} class="size-3.5 shrink-0 text-muted-foreground" />
             <span class="flex min-w-0 flex-1 flex-col">
@@ -237,6 +237,16 @@
           </button>
         {/each}
       {/if}
+    </div>
+    <div class="flex items-center gap-3 px-1 text-3xs text-muted-foreground">
+      <span class="flex items-center gap-1">
+        <Kbd>Enter</Kbd>
+        <Copy id="browser.multiplex.open_action" />
+      </span>
+      <span class="flex items-center gap-1">
+        <Kbd>Shift+Enter</Kbd>
+        <Copy id="browser.multiplex.split_action" />
+      </span>
     </div>
   </div>
 </div>

@@ -63,6 +63,7 @@
     paletteProviders = [],
     paletteDestination,
     onMruStep,
+    onSplitThread,
     onCaptureScreenshot,
     onThreadCreated,
     onRestartToUpdate,
@@ -331,5 +332,11 @@
   {paletteProviders}
   {paletteDestination}
   onSelectTarget={actions.switchTarget}
+  onSplitTarget={onSplitThread
+    ? (target: SwitchTarget) => {
+        if (target.kind === "thread") onSplitThread(target.environmentId, target.threadId);
+        else actions.switchTarget(target);
+      }
+    : undefined}
   onSelectAction={handleQuickAction}
 />

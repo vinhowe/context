@@ -3,6 +3,7 @@ import {
   BOUNCE_COALESCE_MS,
   buildSessionFeed,
   createTask,
+  deleteSession,
   deleteTask,
   EMPTY_TIMELINE,
   formatClock,
@@ -15,6 +16,7 @@ import {
   reconcileLiveTabs,
   recordTaskItemFocus,
   renameTask,
+  setTaskLayout,
   switchTask,
   tasksForAgent,
   tasksForOutliner,
@@ -23,7 +25,9 @@ import {
   toggleOutlinerThread,
   toggleTabTask,
   unassignedTabs,
+  unlinkTab,
 } from "./model";
+import { listLeaves, singlePaneLayout, splitPane } from "./layout";
 import { buildSampleDay } from "./seed";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { LiveTabRef } from "./types";
@@ -243,5 +247,47 @@ describe("task timeline model", () => {
 
     const unassigned = orderUnassignedWorkspaceItems(state, [t1, t2], [], tabWorkspaceKey("u2"));
     expect(unassigned.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Howe"]);
+  });
+
+  it("prunes unlinked surfaces from task layout and deletes past sessions cleanly", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 120_000)!;
+    let state = switchTask(b.state, a.task.id, T0 + 240_000);
+    // Task A now has 2 sessions; Task B has 1 past session.
+    expect(state.sessions.filter((s) => s.taskId === a.task.id)).toHaveLength(2);
+    expect(state.sessions.filter((s) => s.taskId === b.task.id)).toHaveLength(1);
+
+    // Link tab + agent to Task A and show both in Task A's split layout.
+    state = linkTab(state, a.task.id, "u1");
+    state = toggleAgentThread(state, a.task.id, { environmentId: "local", threadId: "t1", title: "Chat 1" });
+    const split = splitPane(singlePaneLayout({ kind: "browser", tabUid: "u1" }, "p1"), "p1", "row", {
+      kind: "agent",
+      environmentId: "local",
+      threadId: "t1",
+    });
+    state = setTaskLayout(state, a.task.id, split);
+
+    // Unlinking the agent collapses Task A's layout back to the browser tab; unlinking the tab resets to picker.
+    state = toggleAgentThread(state, a.task.id, { environmentId: "local", threadId: "t1", title: "Chat 1" });
+    expect(listLeaves(state.tasks.find((t) => t.id === a.task.id)!.layout!.root).map((l) => l.surface)).toEqual([
+      { kind: "browser", tabUid: "u1" },
+    ]);
+    state = unlinkTab(state, a.task.id, "u1");
+    expect(listLeaves(state.tasks.find((t) => t.id === a.task.id)!.layout!.root).map((l) => l.surface)).toEqual([
+      { kind: "picker" },
+    ]);
+
+    // Deleting Task A's older session removes only that session while keeping Task A active.
+    const olderSessionA = state.sessions.find((s) => s.taskId === a.task.id && s.endAt !== null)!;
+    state = deleteSession(state, olderSessionA.id, T0 + 300_000);
+    expect(state.sessions.filter((s) => s.taskId === a.task.id)).toHaveLength(1);
+    expect(state.activeTaskId).toBe(a.task.id);
+
+    // Deleting Task B's sole past session removes Task B cleanly so no orphan task lingers.
+    const soleSessionB = state.sessions.find((s) => s.taskId === b.task.id)!;
+    state = deleteSession(state, soleSessionB.id, T0 + 310_000);
+    expect(state.tasks.some((t) => t.id === b.task.id)).toBe(false);
+    expect(state.sessions.some((s) => s.taskId === b.task.id)).toBe(false);
+    expect(state.activeTaskId).toBe(a.task.id);
   });
 });

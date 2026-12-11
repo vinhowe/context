@@ -9,11 +9,13 @@
   const {
     store,
     tab,
+    showExtensions = true,
     onSelectTab,
     onOpenExtensions,
   }: {
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
+    showExtensions?: boolean | undefined;
     onSelectTab?: ((id: number) => void) | undefined;
     onOpenExtensions: () => void;
   } = $props();
@@ -41,7 +43,7 @@
   }
 </script>
 
-<div class="flex min-w-0 flex-1 items-center gap-1.5 select-none" data-key-scope="shell">
+<div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden select-none" data-key-scope="shell">
   <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
     <Button
       variant="ghost"
@@ -65,7 +67,7 @@
       tabindex={-1}
       disabled={!active?.canGoForward}
       aria-label={copyPlain("browser.header.forward")}
-      class="text-muted-foreground"
+      class="hidden text-muted-foreground @[24rem]:inline-flex"
       onclick={(e: MouseEvent) => handleNavClick(e, 1, "forward")}
       oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoForward) return;
@@ -100,23 +102,25 @@
       tabindex={-1}
       data-no-drag
       aria-label={copyPlain("browser.header.reset_zoom")}
-      class="text-2xs text-muted-foreground tabular-nums"
+      class="shrink-0 text-2xs text-muted-foreground tabular-nums"
       onclick={() => store.zoom("reset")}
     >
       <span>{active.zoom}%</span>
     </Button>
   {/if}
 
-  <div class="flex shrink-0 items-center gap-1" data-no-drag>
-    <browser-action-list
-      class="ctx-browser-actions"
-      partition={BROWSER_PARTITION}
-      tab={activeTabId !== null && activeTabId > 0 ? activeTabId : undefined}
-      alignment="bottom right"
-    ></browser-action-list>
-  </div>
+  {#if showExtensions}
+    <div class="hidden max-w-56 shrink-0 items-center gap-1 overflow-hidden @[42rem]:flex" data-no-drag>
+      <browser-action-list
+        class="ctx-browser-actions"
+        partition={BROWSER_PARTITION}
+        tab={activeTabId !== null && activeTabId > 0 ? activeTabId : undefined}
+        alignment="bottom right"
+      ></browser-action-list>
+    </div>
 
-  <Separator orientation="vertical" />
+    <Separator orientation="vertical" class="hidden @[42rem]:block" />
+  {/if}
 
   <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
     <Button
@@ -125,7 +129,7 @@
       tabindex={-1}
       aria-pressed={store.findOpen}
       aria-label={copyPlain("browser.header.find")}
-      class={cn(!store.findOpen && "text-muted-foreground")}
+      class={cn("hidden @[28rem]:inline-flex", !store.findOpen && "text-muted-foreground")}
       onclick={() => store.toggleFind()}
     >
       <Icon name="search" />

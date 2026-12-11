@@ -75,6 +75,7 @@ export interface SurfacePaletteItem {
   readonly isCurrent?: boolean | undefined;
   readonly keywords?: string | undefined;
   readonly onLockDestination?: (() => void) | undefined;
+  readonly onSplit?: (() => void) | undefined;
   readonly run: () => void;
 }
 
@@ -127,6 +128,7 @@ export interface AgentsViewProps {
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
+  onSplitThread?: ((environmentId: string, threadId: string) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

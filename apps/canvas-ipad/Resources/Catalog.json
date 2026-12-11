@@ -1014,6 +1014,10 @@
     "status": "draft",
     "template": "No matching surfaces."
   },
+  "browser.multiplex.open_action": {
+    "status": "draft",
+    "template": "open"
+  },
   "browser.multiplex.open_in_split": {
     "status": "draft",
     "template": "Open in split"
@@ -1033,6 +1037,10 @@
   "browser.multiplex.single_instance_hint": {
     "status": "draft",
     "template": "Open in another pane of this workspace."
+  },
+  "browser.multiplex.split_action": {
+    "status": "draft",
+    "template": "split"
   },
   "browser.multiplex.split_down": {
     "status": "draft",
@@ -1285,6 +1293,14 @@
   "browser.timeline.current_badge": {
     "status": "draft",
     "template": "current"
+  },
+  "browser.timeline.delete_session": {
+    "status": "draft",
+    "template": "Delete past session"
+  },
+  "browser.timeline.delete_task": {
+    "status": "draft",
+    "template": "Delete task"
   },
   "browser.timeline.dismiss_closed": {
     "status": "draft",

@@ -13,7 +13,7 @@
     overlayBlocking,
     ctx,
   }: {
-    node: PaneNode;
+    node: PaneNode | undefined;
     focusedPaneId: string;
     paneCount: number;
     overlayBlocking: boolean;
@@ -24,7 +24,7 @@
   let dragging = $state(false);
 
   function startDrag(event: PointerEvent): void {
-    if (event.button !== 0 || node.kind !== "split" || !containerEl) return;
+    if (event.button !== 0 || node?.kind !== "split" || !containerEl) return;
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     dragging = true;
@@ -32,7 +32,7 @@
   }
 
   function moveDrag(event: PointerEvent): void {
-    if (!dragging || node.kind !== "split" || !containerEl) return;
+    if (!dragging || node?.kind !== "split" || !containerEl) return;
     const rect = containerEl.getBoundingClientRect();
     const ratio =
       node.axis === "row"
@@ -55,22 +55,34 @@
       if (dragging) ctx.onSplitDraggingChange(false);
     };
   });
+
+  const leafNode = $derived(node?.kind === "leaf" ? node : undefined);
+  const splitNode = $derived(node?.kind === "split" ? node : undefined);
+  const splitFirst = $derived(splitNode?.first);
+  const splitSecond = $derived(splitNode?.second);
 </script>
 
-{#if node.kind === "leaf"}
-  {#key node.id}
-    <WorkspacePane pane={node} focused={node.id === focusedPaneId} zoomed={false} {paneCount} {overlayBlocking} {ctx} />
+{#if leafNode}
+  {#key leafNode.id}
+    <WorkspacePane
+      pane={leafNode}
+      focused={leafNode.id === focusedPaneId}
+      zoomed={false}
+      {paneCount}
+      {overlayBlocking}
+      {ctx}
+    />
   {/key}
-{:else}
-  {@const isRow = node.axis === "row"}
+{:else if splitNode}
+  {@const isRow = splitNode.axis === "row"}
   <div
     bind:this={containerEl}
     class={cn("flex min-h-0 min-w-0 flex-1 overflow-hidden", isRow ? "flex-row" : "flex-col")}
-    data-workspace-split={node.id}
-    data-split-axis={node.axis}
+    data-workspace-split={splitNode.id}
+    data-split-axis={splitNode.axis}
   >
-    <div class="flex min-h-0 min-w-0" style={`flex: ${node.ratio} 1 0%;`}>
-      <WorkspaceSplitNode node={node.first} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
+    <div class="flex min-h-0 min-w-0 overflow-hidden" style={`flex: ${splitNode.ratio} 1 0%;`}>
+      <WorkspaceSplitNode node={splitFirst} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
     </div>
     <div
       role="separator"
@@ -87,8 +99,8 @@
       onpointercancel={endDrag}
       onlostpointercapture={endDrag}
     ></div>
-    <div class="flex min-h-0 min-w-0" style={`flex: ${1 - node.ratio} 1 0%;`}>
-      <WorkspaceSplitNode node={node.second} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
+    <div class="flex min-h-0 min-w-0 overflow-hidden" style={`flex: ${1 - splitNode.ratio} 1 0%;`}>
+      <WorkspaceSplitNode node={splitSecond} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
     </div>
   </div>
 {/if}

@@ -20,6 +20,7 @@ import {
 import {
   buildSessionFeed,
   createTask,
+  deleteSession,
   deleteTask,
   EMPTY_TIMELINE,
   findTaskByOutlinerThread,
@@ -319,11 +320,12 @@ export class TimelineStore {
   renameTask(taskId: string, name: string): void {
     this.commit(renameTask(this.state, taskId, name));
   }
-
   deleteTask(taskId: string): void {
     this.commit(deleteTask(this.state, taskId, Date.now()));
   }
-
+  deleteSession(sessionId: string): void {
+    this.commit(deleteSession(this.state, sessionId, Date.now()));
+  }
   switchTask(taskId: string): void {
     const now = Date.now();
     this.now = now;

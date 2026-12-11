@@ -227,6 +227,10 @@ export class BrowserViewHost {
       const slot = target.slot ?? layout;
       const full = computeTabBounds(slot, hostBounds, htmlFullscreen, target.slot !== undefined);
       const split = computeSplitBounds(full, target.devtoolsView !== null, slot.devtoolsWidth, htmlFullscreen);
+      if (split.page.width <= 0 || split.page.height <= 0) {
+        if (this.detachPage(win, target.view)) changed = true;
+        continue;
+      }
       if (this.mountOrResizePage(win, target.view, split.page)) changed = true;
       if (target.devtoolsView && split.devtools) {
         dtView = target.devtoolsView;
@@ -245,6 +249,12 @@ export class BrowserViewHost {
     this.attachedDevTools = null;
     this.topLayer = null;
     this.devToolsBounds = null;
+  }
+
+  private detachPage(win: BaseWindow, page: WebContentsView): boolean {
+    if (!this.attachedPages.delete(page)) return false;
+    win.contentView.removeChildView(page);
+    return true;
   }
 
   private detachRemovedPages(win: BaseWindow, desired: ReadonlySet<WebContentsView>): boolean {

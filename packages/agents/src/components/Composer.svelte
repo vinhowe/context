@@ -38,6 +38,7 @@
     sendKind = "send",
     alternate,
     disabled = false,
+    paneActive = true,
     initialText,
   }: {
     environmentId: EnvironmentId;
@@ -56,6 +57,7 @@
         }
       | undefined;
     disabled?: boolean | undefined;
+    paneActive?: boolean | undefined;
     initialText?: string | undefined;
   } = $props();
 
@@ -209,6 +211,7 @@
         onViewReady={(v: EditorView) => (editorView = v)}
         extraExtensions={editorExtensions}
         composer
+        {paneActive}
         initial={startText}
         {placeholder}
         onChange={change}

@@ -19,7 +19,7 @@
     overlayBlocking,
     ctx,
   }: {
-    pane: LeafPaneNode;
+    pane: LeafPaneNode | undefined;
     focused: boolean;
     zoomed: boolean;
     paneCount: number;
@@ -27,32 +27,44 @@
     ctx: WorkspaceStageContext;
   } = $props();
 
-  const surface = $derived(pane.surface);
+  // Guard against Svelte 5 transient teardown evaluations when a parent leaf splits or closes.
+  const paneId = $derived(pane?.kind === "leaf" ? pane.id : "");
+  const surface = $derived<PaneSurface | null>(pane?.kind === "leaf" ? pane.surface : null);
+  const agentRef = $derived(
+    surface?.kind === "agent" ? { environmentId: surface.environmentId, threadId: surface.threadId } : null,
+  );
+  const agentEnvId = $derived(agentRef?.environmentId ?? "");
+  const agentThreadId = $derived(agentRef?.threadId ?? "");
+  const canvasBoardId = $derived(surface?.kind === "canvas" ? surface.boardId : null);
   const multiPane = $derived(paneCount > 1);
-  const showHeader = $derived(multiPane || zoomed || surface.kind === "picker");
+  const showHeader = $derived(multiPane || zoomed || surface?.kind === "picker");
 
   const browserTab = $derived(
-    surface.kind === "browser" ? (ctx.browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid) ?? null) : null,
+    surface?.kind === "browser" ? (ctx.browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid) ?? null) : null,
   );
   const agentInfo = $derived(
-    surface.kind === "agent"
+    agentRef
       ? (ctx
           .getAgentThreads()
-          .find((a) => a.environmentId === surface.environmentId && a.threadId === surface.threadId) ?? null)
+          .find((a) => a.environmentId === agentRef.environmentId && a.threadId === agentRef.threadId) ?? null)
       : null,
   );
   const canvasInfo = $derived(
-    surface.kind === "canvas" ? (ctx.getCanvasBoards().find((b) => b.id === surface.boardId) ?? null) : null,
+    canvasBoardId ? (ctx.getCanvasBoards().find((b) => b.id === canvasBoardId) ?? null) : null,
   );
   const outlinerInfo = $derived(
-    surface.kind === "outliner" ? (ctx.getOutlinerThreads().find((o) => o.id === surface.threadId) ?? null) : null,
+    surface?.kind === "outliner" ? (ctx.getOutlinerThreads().find((o) => o.id === surface.threadId) ?? null) : null,
   );
 
-  const meta = $derived(describePaneSurface(surface, { browserTab, agentInfo, canvasInfo, outlinerInfo }));
+  const meta = $derived(
+    surface
+      ? describePaneSurface(surface, { browserTab, agentInfo, canvasInfo, outlinerInfo })
+      : { icon: "layout-grid" as const, title: "", subtitle: "" },
+  );
 
   const canLinkLabel = $derived.by<string | null>(() => {
     const task = ctx.timeline.activeTask;
-    if (!task || surface.kind === "picker") return null;
+    if (!task || !surface || surface.kind === "picker") return null;
     return isSurfaceLinkedToTask(task, surface) ? null : `+ ${task.name}`;
   });
 
@@ -62,7 +74,7 @@
 
   // invariant-ignore: no-unreasoned-effect -- forwards pane outliner threadId into EmbeddedOutliner when pane surface changes
   $effect(() => {
-    if (surface.kind !== "outliner") return;
+    if (surface?.kind !== "outliner") return;
     if (surface.threadId === lastOutlinerId) return;
     lastOutlinerId = surface.threadId;
     outlinerTarget = { id: surface.threadId, seq: ++outlinerNavSeq };
@@ -70,69 +82,71 @@
 
   // invariant-ignore: no-unreasoned-effect -- syncs Canvas active board when this pane owns the live EmbeddedCanvas
   $effect(() => {
-    if (surface.kind !== "canvas" || ctx.getPrimaryCanvasPaneId() !== pane.id) return;
-    if (ctx.canvasPalette.getActiveBoardId() !== surface.boardId) {
-      ctx.canvasPalette.selectBoard(surface.boardId);
+    if (!canvasBoardId || ctx.getPrimaryCanvasPaneId() !== paneId) return;
+    if (ctx.canvasPalette.getActiveBoardId() !== canvasBoardId) {
+      ctx.canvasPalette.selectBoard(canvasBoardId);
     }
   });
 
   function focusThisPane(): void {
-    ctx.timeline.focusPaneById(pane.id);
+    if (!paneId || !surface) return;
+    ctx.timeline.focusPaneById(paneId);
     if (surface.kind === "browser" && browserTab && ctx.browserStore.snapshot.activeTabId !== browserTab.id) {
       ctx.browserStore.selectTab(browserTab.id);
     }
   }
 
-  const isPrimaryCanvas = $derived(surface.kind === "canvas" && ctx.getPrimaryCanvasPaneId() === pane.id);
-  const isPrimaryOutliner = $derived(surface.kind === "outliner" && ctx.getPrimaryOutlinerPaneId() === pane.id);
-  const agentMachineKnown = $derived(
-    surface.kind === "agent" ? agentsMachines().some((m) => m.id === surface.environmentId) : false,
-  );
-  const isTransparent = $derived(surface.kind === "browser" && browserTab !== null && !browserTab.unloaded);
+  const isPrimaryCanvas = $derived(Boolean(canvasBoardId) && ctx.getPrimaryCanvasPaneId() === paneId);
+  const isPrimaryOutliner = $derived(surface?.kind === "outliner" && ctx.getPrimaryOutlinerPaneId() === paneId);
+  const agentMachineKnown = $derived(agentRef ? agentsMachines().some((m) => m.id === agentRef.environmentId) : false);
+  const isTransparent = $derived(surface?.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
 
-<div
-  role="region"
-  aria-label={meta.title}
-  class={cn(
-    "@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-    isTransparent ? "bg-transparent" : "bg-background",
-    multiPane && !zoomed && focused && "ring-1 ring-inset ring-ring/50",
-  )}
-  data-workspace-pane={pane.id}
-  data-pane-kind={surface.kind}
-  data-pane-focused={focused ? "true" : undefined}
-  onpointerdown={focusThisPane}
->
-  {#if showHeader}
-    <WorkspacePaneHeader
-      icon={meta.icon}
-      title={meta.title}
-      subtitle={meta.subtitle}
-      {focused}
-      {zoomed}
-      {paneCount}
-      {canLinkLabel}
-      onFocus={focusThisPane}
-      onLinkToWorkspace={() => ctx.onLinkSurfaceToActiveTask(surface, meta.title)}
-      onSwap={() => ctx.timeline.replacePaneSurface(pane.id, { kind: "picker" })}
-      onSplitRight={() => ctx.timeline.splitPaneById(pane.id, "row", { kind: "picker" })}
-      onSplitDown={() => ctx.timeline.splitPaneById(pane.id, "col", { kind: "picker" })}
-      onToggleZoom={() => ctx.timeline.togglePaneZoom(pane.id)}
-      onClose={() => ctx.timeline.closePaneById(pane.id)}
-    />
-  {/if}
+{#if surface && paneId}
+  <div
+    role="region"
+    aria-label={meta.title}
+    class={cn(
+      "@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+      isTransparent ? "bg-transparent" : "bg-background",
+      multiPane && !zoomed && focused && "ring-1 ring-inset ring-ring/50",
+    )}
+    data-workspace-pane={paneId}
+    data-pane-kind={surface.kind}
+    data-pane-focused={focused ? "true" : undefined}
+    onpointerdowncapture={focusThisPane}
+  >
+    {#if showHeader}
+      <WorkspacePaneHeader
+        icon={meta.icon}
+        title={meta.title}
+        subtitle={meta.subtitle}
+        {focused}
+        {zoomed}
+        {paneCount}
+        {canLinkLabel}
+        onFocus={focusThisPane}
+        onLinkToWorkspace={() => ctx.onLinkSurfaceToActiveTask(surface, meta.title)}
+        onSwap={() => ctx.timeline.replacePaneSurface(paneId, { kind: "picker" })}
+        onSplitRight={() => ctx.timeline.splitPaneById(paneId, "row", { kind: "picker" })}
+        onSplitDown={() => ctx.timeline.splitPaneById(paneId, "col", { kind: "picker" })}
+        onToggleZoom={() => ctx.timeline.togglePaneZoom(paneId)}
+        onClose={() => ctx.timeline.closePaneById(paneId)}
+      />
+    {/if}
 
-  {#if surface.kind === "browser"}
-    {#if focused || !multiPane}
-      <div class="flex h-(--topbar-height) shrink-0 items-center border-b border-border bg-background px-2">
+    {#if surface.kind === "browser"}
+      <div
+        class="flex h-(--topbar-height) min-w-0 shrink-0 items-center overflow-hidden border-b border-border bg-background px-2"
+      >
         <BrowserHeader
           store={ctx.browserStore}
           tab={browserTab}
+          showExtensions={focused || !multiPane}
           onSelectTab={(id: number) => {
             const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.id === id);
             if (chosen) {
-              ctx.onPickSurfaceForPane(pane.id, { kind: "browser", tabUid: chosen.uid }, chosen.title || chosen.url);
+              ctx.onPickSurfaceForPane(paneId, { kind: "browser", tabUid: chosen.uid }, chosen.title || chosen.url);
             } else {
               ctx.browserStore.selectTab(id);
             }
@@ -140,92 +154,93 @@
           onOpenExtensions={ctx.onOpenExtensions}
         />
       </div>
-    {/if}
-    <BrowserViewport
-      store={ctx.browserStore}
-      active={focused}
-      {overlayBlocking}
-      tabId={browserTab?.id ?? null}
-      paneId={pane.id}
-      slotRegistry={ctx.slotRegistry}
-      onNewTab={() => ctx.onNewBrowserTabForPane(pane.id)}
-      onReopenTab={ctx.onReopenBrowserTab}
-      onCloseActiveTab={() => {
-        if (browserTab) ctx.onCloseBrowserTab(browserTab.id);
-      }}
-    />
-  {:else if surface.kind === "agent"}
-    {#if agentMachineKnown}
-      {#key `${surface.environmentId}/${surface.threadId}`}
-        <div class="flex min-h-0 flex-1 flex-col bg-background">
-          <AgentThreadPane
-            environmentId={surface.environmentId}
-            threadId={surface.threadId}
-            paneActive={focused}
-            showTopbar={!showHeader}
-          />
-        </div>
-      {/key}
-    {:else}
-      <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
-        <p class="text-xs text-muted-foreground">
-          <Copy id="agents.app.machine_waiting" />
-        </p>
-      </div>
-    {/if}
-  {:else if surface.kind === "canvas"}
-    {#if isPrimaryCanvas && ctx.isStoreReady()}
-      <EmbeddedCanvas
+      <BrowserViewport
+        store={ctx.browserStore}
         active={focused}
-        hostConfig={ctx.getCanvasHostConfig(surface.boardId)}
-        onActiveChange={ctx.canvasPalette.setActive}
+        {overlayBlocking}
+        tabId={browserTab?.id ?? null}
+        {paneId}
+        slotRegistry={ctx.slotRegistry}
+        onNewTab={() => ctx.onNewBrowserTabForPane(paneId)}
+        onReopenTab={ctx.onReopenBrowserTab}
+        onCloseActiveTab={() => {
+          if (browserTab) ctx.onCloseBrowserTab(browserTab.id);
+        }}
       />
-    {:else}
-      <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
-        <div class="flex flex-col items-center gap-2">
-          <Icon name="pen" class="size-5 text-muted-foreground" />
-          <p class="text-xs font-medium text-foreground">{meta.title}</p>
-          <p class="text-2xs text-muted-foreground">
-            <Copy id="browser.multiplex.single_instance_hint" />
+    {:else if agentRef}
+      {#if agentMachineKnown}
+        {#key `${agentRef.environmentId}/${agentRef.threadId}`}
+          <div class="flex min-h-0 flex-1 flex-col bg-background">
+            <AgentThreadPane
+              environmentId={agentEnvId}
+              threadId={agentThreadId}
+              paneActive={focused}
+              showTopbar={!showHeader}
+            />
+          </div>
+        {/key}
+      {:else}
+        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+          <p class="text-xs text-muted-foreground">
+            <Copy id="agents.app.machine_waiting" />
           </p>
-          <Button variant="outline" size="sm" onclick={focusThisPane}>
-            <Copy id="browser.multiplex.focus_here" />
-          </Button>
         </div>
-      </div>
-    {/if}
-  {:else if surface.kind === "outliner"}
-    {#if isPrimaryOutliner}
-      <EmbeddedOutliner active={focused} compact={multiPane} autoFocus={focused} targetThread={outlinerTarget} />
+      {/if}
+    {:else if canvasBoardId}
+      {#if isPrimaryCanvas && ctx.isStoreReady()}
+        <EmbeddedCanvas
+          active={focused}
+          hostConfig={ctx.getCanvasHostConfig(canvasBoardId)}
+          onActiveChange={ctx.canvasPalette.setActive}
+        />
+      {:else}
+        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+          <div class="flex flex-col items-center gap-2">
+            <Icon name="pen" class="size-5 text-muted-foreground" />
+            <p class="text-xs font-medium text-foreground">{meta.title}</p>
+            <p class="text-2xs text-muted-foreground">
+              <Copy id="browser.multiplex.single_instance_hint" />
+            </p>
+            <Button variant="outline" size="sm" onclick={focusThisPane}>
+              <Copy id="browser.multiplex.focus_here" />
+            </Button>
+          </div>
+        </div>
+      {/if}
+    {:else if surface.kind === "outliner"}
+      {#if isPrimaryOutliner}
+        <EmbeddedOutliner active={focused} compact={multiPane} autoFocus={focused} targetThread={outlinerTarget} />
+      {:else}
+        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+          <div class="flex flex-col items-center gap-2">
+            <Icon name="list-tree" class="size-5 text-muted-foreground" />
+            <p class="text-xs font-medium text-foreground">{meta.title}</p>
+            <p class="text-2xs text-muted-foreground">
+              <Copy id="browser.multiplex.single_instance_hint" />
+            </p>
+            <Button variant="outline" size="sm" onclick={focusThisPane}>
+              <Copy id="browser.multiplex.focus_here" />
+            </Button>
+          </div>
+        </div>
+      {/if}
     {:else}
-      <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
-        <div class="flex flex-col items-center gap-2">
-          <Icon name="list-tree" class="size-5 text-muted-foreground" />
-          <p class="text-xs font-medium text-foreground">{meta.title}</p>
-          <p class="text-2xs text-muted-foreground">
-            <Copy id="browser.multiplex.single_instance_hint" />
-          </p>
-          <Button variant="outline" size="sm" onclick={focusThisPane}>
-            <Copy id="browser.multiplex.focus_here" />
-          </Button>
-        </div>
-      </div>
+      <WorkspacePanePicker
+        activeTask={ctx.timeline.activeTask}
+        liveTabs={ctx.browserStore.snapshot.tabs}
+        agentThreads={ctx.getAgentThreads()}
+        canvasBoards={ctx.getCanvasBoards()}
+        outlinerThreads={ctx.getOutlinerThreads()}
+        canClose={multiPane}
+        onPickSurface={(nextSurface: PaneSurface, title: string, split?: boolean) =>
+          ctx.onPickSurfaceForPane(paneId, nextSurface, title, split)}
+        onNewBrowserTab={() => ctx.onNewBrowserTabForPane(paneId)}
+        onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(paneId, name)}
+        onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(paneId, title)}
+        onCancel={() => {
+          if (multiPane) ctx.timeline.closePaneById(paneId);
+        }}
+      />
     {/if}
-  {:else}
-    <WorkspacePanePicker
-      activeTask={ctx.timeline.activeTask}
-      liveTabs={ctx.browserStore.snapshot.tabs}
-      agentThreads={ctx.getAgentThreads()}
-      canvasBoards={ctx.getCanvasBoards()}
-      outlinerThreads={ctx.getOutlinerThreads()}
-      canClose={multiPane}
-      onPickSurface={(nextSurface: PaneSurface, title: string) => ctx.onPickSurfaceForPane(pane.id, nextSurface, title)}
-      onNewBrowserTab={() => ctx.onNewBrowserTabForPane(pane.id)}
-      onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(pane.id, name)}
-      onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(pane.id, title)}
-      onCancel={() => {
-        if (multiPane) ctx.timeline.closePaneById(pane.id);
-      }}
-    />
-  {/if}
-</div>
+  </div>
+{/if}

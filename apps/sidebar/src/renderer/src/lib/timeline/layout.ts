@@ -203,8 +203,11 @@ export function openSurfaceInLayout(
   const key = paneSurfaceKey(surface);
   const existing = key ? findPaneBySurfaceKey(layout.root, key) : null;
   if (existing) return focusPane(layout, existing.id);
-  if (mode === "split-right") return splitPane(layout, layout.focusedPaneId, "row", surface);
-  if (mode === "split-down") return splitPane(layout, layout.focusedPaneId, "col", surface);
+  if (mode === "split-right" || mode === "split-down") {
+    const focused = findPaneById(layout.root, layout.focusedPaneId);
+    if (focused?.surface.kind === "picker") return setPaneSurface(layout, focused.id, surface);
+    return splitPane(layout, layout.focusedPaneId, mode === "split-right" ? "row" : "col", surface);
+  }
   return setPaneSurface(layout, replacementTargetPaneId(layout, surface.kind), surface);
 }
 
@@ -333,6 +336,25 @@ export function pruneDeadBrowserTabs(layout: WorkspaceLayout, liveTabUids: Reado
     return { ...leaf, surface: { kind: "picker" } };
   });
   return root === layout.root ? layout : { ...layout, root };
+}
+
+/** Remove all panes showing `surfaceKey` from `layout`, collapsing splits or resetting the last pane to a picker. */
+export function removeSurfaceFromLayout(
+  layout: WorkspaceLayout | undefined,
+  surfaceKey: string,
+): WorkspaceLayout | undefined {
+  if (!layout) return layout;
+  let next = layout;
+  for (
+    let match = findPaneBySurfaceKey(next.root, surfaceKey);
+    match;
+    match = findPaneBySurfaceKey(next.root, surfaceKey)
+  ) {
+    const closed = closePane(next, match.id);
+    if (!closed) return setPaneSurface(next, match.id, { kind: "picker" });
+    next = closed;
+  }
+  return next;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

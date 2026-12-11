@@ -7,7 +7,7 @@ export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com";
 export interface BrowserPaletteOptions {
   readonly store: BrowserStore;
   readonly isBrowserActive: () => boolean;
-  readonly onOpenTab: (id: number) => void;
+  readonly onOpenTab: (id: number, split?: boolean) => void;
   readonly onNewTab: (url?: string) => void;
   readonly onReopenTab: () => void;
   readonly onOpenExtensions: () => void;
@@ -98,6 +98,7 @@ function buildUrlQueryItems(opts: BrowserPaletteOptions, url: string, reason: st
       badge: "Open tab",
       icon: "globe",
       priority: "pin-top",
+      onSplit: () => opts.onOpenTab(existing.id, true),
       run: () => opts.onOpenTab(existing.id),
     });
   }
@@ -158,6 +159,7 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
         icon: "globe",
         isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabId === tab.id,
         keywords: `browser tab web ${tab.title} ${tab.url}`,
+        onSplit: () => opts.onOpenTab(tab.id, true),
         run: () => opts.onOpenTab(tab.id),
       })),
     getCommands: () => browserPaletteCommands(opts),

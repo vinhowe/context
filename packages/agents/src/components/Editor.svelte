@@ -14,7 +14,7 @@
   import { onMount } from "svelte";
 
   import { editorKeyAction, type EditorKeyAction } from "../keys/editorKeys";
-  import { nav, type EditorControls } from "../keys/nav.svelte";
+  import { nav, type EditorControls, type EditorHandle } from "../keys/nav.svelte";
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
   import { clipboardFiles, clipboardImageFile } from "../lib/editorHelpers";
   import { getLinkMeta } from "../lib/linkMeta";
@@ -32,6 +32,7 @@
     singleLine = false,
     markdown: markdownProp,
     composer = false,
+    paneActive = true,
     onChange,
     onSubmit,
     onAlternateSubmit,
@@ -50,6 +51,8 @@
     markdown?: boolean | undefined;
     /** Registers as the editor `i` goes to. */
     composer?: boolean;
+    /** Whether this editor's pane currently owns the keyboard (gates composer registration). */
+    paneActive?: boolean | undefined;
     onChange?: (text: string) => void;
     /** Resolves true once the text is used, which removes it from the editor. */
     onSubmit: (text: string) => boolean | Promise<boolean>;
@@ -72,6 +75,7 @@
 
   let host: HTMLDivElement;
   let view: EditorView | undefined;
+  let editorHandle = $state<EditorHandle | null>(null);
   let focused = false;
   let mode = "normal";
 
@@ -236,6 +240,12 @@
     ];
   }
 
+  // invariant-ignore: no-unreasoned-effect -- registers or unregisters this editor with the global nav composer singleton when pane focus changes
+  $effect(() => {
+    if (!composer || !paneActive || !editorHandle) return;
+    return nav.registerComposer(editorHandle);
+  });
+
   onMount(() => {
     view = new EditorView({
       parent: host,
@@ -252,11 +262,11 @@
     host.addEventListener("keydown", onKeydown, true);
     host.addEventListener("focusin", onFocusIn);
     host.addEventListener("focusout", onFocusOut);
-    const unregister = composer ? nav.registerComposer({ enter }) : undefined;
+    editorHandle = { enter };
     onViewReady?.(view);
     onready?.({ enter, submitNow: (alternate?: boolean) => void submit(alternate), setText, getText });
     return () => {
-      unregister?.();
+      editorHandle = null;
       host.removeEventListener("keydown", onKeydown, true);
       host.removeEventListener("focusin", onFocusIn);
       host.removeEventListener("focusout", onFocusOut);

@@ -1,8 +1,42 @@
 // Host bridges connecting the Context window shell to Canvas live frames, hub HTTP URLs, and outliner links.
 import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
 import type { BuildInfo } from "$shared/ipc";
-import type { Id } from "$shared/model";
+import { titleOf, type Id } from "$shared/model";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
+import type { store as OutlinerStore } from "../store.svelte";
+import { matchMultiplexKey, type PaneCommand } from "./multiplex-keys";
+import type { OutlinerThreadOption } from "./types";
+
+export function attachContextWindowListeners(opts: {
+  readonly isMac: boolean;
+  readonly isOverlayOpen: () => boolean;
+  readonly onPaneCommand: (cmd: PaneCommand) => void;
+  readonly onResize: () => void;
+}): () => void {
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (opts.isOverlayOpen()) return;
+    const cmd = matchMultiplexKey(event, opts.isMac);
+    if (!cmd) return;
+    event.preventDefault();
+    event.stopPropagation();
+    opts.onPaneCommand(cmd);
+  };
+  window.addEventListener("resize", opts.onResize);
+  window.addEventListener("keydown", onKeydown, true);
+  return () => {
+    window.removeEventListener("resize", opts.onResize);
+    window.removeEventListener("keydown", onKeydown, true);
+  };
+}
+
+export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore): readonly OutlinerThreadOption[] {
+  if (!outlinerStore.ready) return [];
+  const hidden = outlinerStore.model.privacy.scope(outlinerStore.model);
+  return outlinerStore.model
+    .threads()
+    .filter((t) => !hidden.has(t.id) && t.state !== "resolved")
+    .map((t) => ({ id: t.id, title: titleOf(t) }));
+}
 
 export function mergePendingUpdate(
   prev: BuildInfo | null,

@@ -1,4 +1,4 @@
-import { singlePaneLayout } from "./layout";
+import { removeSurfaceFromLayout, singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
 import { bumpKey } from "./workspace";
 import {
@@ -106,7 +106,35 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
   if (tasks.length === state.tasks.length) return state;
   const sessions = state.sessions.filter((s) => s.taskId !== taskId);
   const activeTaskId = state.activeTaskId === taskId ? null : state.activeTaskId;
-  return { ...state, tasks, sessions: activeTaskId ? sessions : closeOpenSessions(sessions, now), activeTaskId };
+  const taskMru = state.taskMru?.filter((id) => id !== taskId);
+  return {
+    ...state,
+    tasks,
+    sessions: activeTaskId ? sessions : closeOpenSessions(sessions, now),
+    activeTaskId,
+    ...(taskMru ? { taskMru } : {}),
+  };
+}
+
+/** Delete a single session instance; removes the parent task too if no sessions remain for it. */
+export function deleteSession(state: TimelineState, sessionId: string, now: number): TimelineState {
+  const target = state.sessions.find((s) => s.id === sessionId);
+  if (!target) return state;
+  const remaining = state.sessions.filter((s) => s.id !== sessionId);
+  if (!remaining.some((s) => s.taskId === target.taskId)) {
+    return deleteTask(state, target.taskId, now);
+  }
+  const wasActive = target.endAt === null && state.activeTaskId === target.taskId;
+  return {
+    ...state,
+    sessions: wasActive ? closeOpenSessions(remaining, now) : remaining,
+    activeTaskId: wasActive ? null : state.activeTaskId,
+  };
+}
+
+function pruneLayoutField(task: TimelineTask, surfaceKey: string): TimelineTask {
+  const layout = removeSurfaceFromLayout(task.layout, surfaceKey);
+  return layout === task.layout ? task : { ...task, ...(layout ? { layout } : {}) };
 }
 
 export function linkTab(state: TimelineState, taskId: string, uid: string): TimelineState {
@@ -115,7 +143,7 @@ export function linkTab(state: TimelineState, taskId: string, uid: string): Time
 
 export function unlinkTab(state: TimelineState, taskId: string, uid: string): TimelineState {
   return updateTask(state, taskId, (t) =>
-    t.tabUids.includes(uid) ? { ...t, tabUids: t.tabUids.filter((u) => u !== uid) } : t,
+    t.tabUids.includes(uid) ? pruneLayoutField({ ...t, tabUids: t.tabUids.filter((u) => u !== uid) }, `tab:${uid}`) : t,
   );
 }
 
@@ -200,7 +228,8 @@ export function toggleOutlinerThread(state: TimelineState, taskId: string, link:
     const outlinerThreads = exists
       ? t.outlinerThreads.filter((o) => o.threadId !== link.threadId)
       : [...t.outlinerThreads, link];
-    return { ...t, outlinerThreads };
+    const updated = { ...t, outlinerThreads };
+    return exists ? pruneLayoutField(updated, `outliner:${link.threadId}`) : updated;
   });
 }
 
@@ -211,7 +240,8 @@ export function toggleAgentThread(state: TimelineState, taskId: string, link: Ta
     const agentThreads = exists
       ? t.agentThreads.filter((a) => agentLinkKey(a.environmentId, a.threadId) !== targetKey)
       : [...t.agentThreads, link];
-    return { ...t, agentThreads };
+    const updated = { ...t, agentThreads };
+    return exists ? pruneLayoutField(updated, `agent:${targetKey}`) : updated;
   });
 }
 
@@ -234,7 +264,8 @@ export function toggleCanvasBoard(state: TimelineState, taskId: string, link: Ta
   return updateTask(state, taskId, (t) => {
     const exists = t.canvasBoards.some((c) => c.boardId === link.boardId);
     const canvasBoards = exists ? t.canvasBoards.filter((c) => c.boardId !== link.boardId) : [...t.canvasBoards, link];
-    return { ...t, canvasBoards };
+    const updated = { ...t, canvasBoards };
+    return exists ? pruneLayoutField(updated, `canvas:${link.boardId}`) : updated;
   });
 }
 

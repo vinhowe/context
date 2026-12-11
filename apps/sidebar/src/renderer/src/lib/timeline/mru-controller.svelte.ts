@@ -96,10 +96,14 @@ export class TimelineMruController {
     if (index >= 0 && index < this.workspaceItems.length) this.workspaceIndex = index;
   }
 
-  commitWorkspace(onCommit: (item: WorkspaceItem) => void, explicit?: WorkspaceItem): void {
+  commitWorkspace(
+    onCommit: (item: WorkspaceItem, split?: boolean) => void,
+    explicit?: WorkspaceItem,
+    split = false,
+  ): void {
     const chosen = explicit ?? this.workspaceItems[this.workspaceIndex];
     this.closeWorkspace();
-    if (chosen) onCommit(chosen);
+    if (chosen) onCommit(chosen, split);
   }
 
   closeWorkspace(): void {
@@ -109,14 +113,14 @@ export class TimelineMruController {
     this.workspaceIndex = 0;
   }
 
-  handleWorkspaceKeyDown(event: KeyboardEvent, onCommit: (item: WorkspaceItem) => void): boolean {
+  handleWorkspaceKeyDown(event: KeyboardEvent, onCommit: (item: WorkspaceItem, split?: boolean) => void): boolean {
     if (!this.workspaceOpen) return false;
     if (event.key === "Escape" || (event.ctrlKey && event.key.toLowerCase() === "c")) {
       this.closeWorkspace();
       return true;
     }
     if (event.key === "Enter") {
-      this.commitWorkspace(onCommit);
+      this.commitWorkspace(onCommit, undefined, event.shiftKey);
       return true;
     }
     const delta = workspaceMoveDelta(event);
@@ -125,9 +129,9 @@ export class TimelineMruController {
     return true;
   }
 
-  handleWorkspaceKeyUp(event: KeyboardEvent, onCommit: (item: WorkspaceItem) => void): boolean {
+  handleWorkspaceKeyUp(event: KeyboardEvent, onCommit: (item: WorkspaceItem, split?: boolean) => void): boolean {
     if (!this.workspaceOpen || event.key !== "Control") return false;
-    this.commitWorkspace(onCommit);
+    this.commitWorkspace(onCommit, undefined, false);
     return true;
   }
 }

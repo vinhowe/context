@@ -28,11 +28,13 @@
     threadId,
     requests,
     cardRequests = EMPTY_CARD_REQUESTS,
+    paneActive = true,
   }: {
     environmentId: EnvironmentId;
     threadId: ThreadId;
     requests: ReturnType<typeof pendingRequests>;
     cardRequests?: PendingCardRequests | undefined;
+    paneActive?: boolean | undefined;
   } = $props();
 
   type Approval = (typeof requests.approvals)[number];
@@ -75,8 +77,8 @@
       cardRequests.handoffs.length > 0 ||
       cardRequests.feedbacks.length > 0,
   );
-  const cursor = $derived(nav.cursor("requests"));
-  const active = $derived(nav.isActive("requests"));
+  const cursor = $derived(paneActive ? nav.cursor("requests") : null);
+  const active = $derived(paneActive && nav.isActive("requests"));
 
   const label =
     "flex h-7 items-center gap-1.5 border-b border-warning/30 px-3 text-3xs font-medium tracking-wider text-warning uppercase";
@@ -103,7 +105,7 @@
   }
 
   $effect(() => {
-    if (!hasCards) return;
+    if (!paneActive || !hasCards) return;
     return nav.register("requests", {
       transient: true,
       ids: () => entries.map((entry) => entry.id),

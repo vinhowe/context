@@ -40,6 +40,7 @@
     providers = [],
     paletteDestination,
     onSelectTarget,
+    onSplitTarget,
     onSelectAction,
   }: {
     targets: readonly SwitchTarget[];
@@ -49,6 +50,7 @@
     providers?: readonly SurfacePaletteProvider[] | undefined;
     paletteDestination?: PaletteDestinationHost | undefined;
     onSelectTarget: (target: SwitchTarget) => void;
+    onSplitTarget?: ((target: SwitchTarget) => void) | undefined;
     onSelectAction: (action: QuickActionId) => void;
   } = $props();
 
@@ -132,15 +134,35 @@
     nav.leaveEditor();
   }
 
-  function choose(index: number): void {
-    const entry = rows[index];
-    if (!entry) return;
-    if (entry.item.kind === "command" && entry.item.enabled === false) return;
+  function runItem(item: (typeof rows)[number]["item"], split: boolean): void {
+    if (item.kind === "surface_item") {
+      (split && item.onSplit ? item.onSplit : item.run)();
+      return;
+    }
+    if (item.kind === "command") return item.run();
+    if (item.kind === "action") return onSelectAction(item.actionId);
+    (split && onSplitTarget ? onSplitTarget : onSelectTarget)(item);
+  }
+
+  function choose(index: number, split = false): void {
+    const item = rows[index]?.item;
+    if (!item || (item.kind === "command" && item.enabled === false)) return;
     mruStore.close();
-    if (entry.item.kind === "command" || entry.item.kind === "surface_item") entry.item.run();
-    else if (entry.item.kind === "action") onSelectAction(entry.item.actionId);
-    else onSelectTarget(entry.item);
+    runItem(item, split);
     nav.leaveEditor();
+  }
+
+  function canSplitSelected(): boolean {
+    const item = rows[selected]?.item;
+    if (!item) return false;
+    return item.kind === "surface_item" ? Boolean(item.onSplit) : item.kind === "thread" && Boolean(onSplitTarget);
+  }
+
+  function trySplitShortcut(event: KeyboardEvent): boolean {
+    const isShiftEnter = event.key === "Enter" && event.shiftKey && !event.repeat;
+    if (!isShiftEnter || event.metaKey || event.ctrlKey || event.altKey || !canSplitSelected()) return false;
+    choose(selected, true);
+    return true;
   }
 
   function focusInput(caret: "start" | "end"): void {
@@ -230,7 +252,7 @@
 
   function onWindowKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || document.querySelector("[data-dev-shield]") !== null) return;
-    if (runDestinationShortcut(event)) {
+    if (runDestinationShortcut(event) || trySplitShortcut(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -384,7 +406,7 @@
         disabled && "cursor-not-allowed opacity-45",
       )}
       onpointermove={(event) => onRowPointerMove(event, idx)}
-      onclick={() => choose(idx)}
+      onclick={(event) => choose(idx, event.shiftKey)}
     >
       <SwitcherRow target={entry.item} positions={entry.positions} isCurrent={entry.item.key === currentKey} />
     </button>

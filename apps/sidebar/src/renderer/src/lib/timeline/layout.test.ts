@@ -7,6 +7,7 @@ import {
   openSurfaceInLayout,
   parseWorkspaceLayout,
   pruneDeadBrowserTabs,
+  removeSurfaceFromLayout,
   setSplitRatio,
   singlePaneLayout,
   splitPane,
@@ -108,5 +109,24 @@ describe("workspace multiplexer layout tree", () => {
     );
     expect(unzoomedToBrowser.focusedPaneId).toBe("p-browser");
     expect(unzoomedToBrowser.zoomedPaneId).toBeNull();
+  });
+
+  it("fills a focused picker on split and prunes unlinked surfaces cleanly", () => {
+    const empty = singlePaneLayout({ kind: "picker" }, "p-empty");
+    const filled = openSurfaceInLayout(empty, { kind: "agent", environmentId: "local", threadId: "t1" }, "split-right");
+    expect(listLeaves(filled.root)).toEqual([
+      { kind: "leaf", id: "p-empty", surface: { kind: "agent", environmentId: "local", threadId: "t1" } },
+    ]);
+
+    const two = openSurfaceInLayout(filled, { kind: "agent", environmentId: "local", threadId: "t2" }, "split-right");
+    expect(listLeaves(two.root)).toHaveLength(2);
+
+    const afterRemoveOne = removeSurfaceFromLayout(two, "agent:local/t2");
+    expect(listLeaves(afterRemoveOne!.root).map((l) => l.surface)).toEqual([
+      { kind: "agent", environmentId: "local", threadId: "t1" },
+    ]);
+
+    const afterRemoveLast = removeSurfaceFromLayout(afterRemoveOne, "agent:local/t1");
+    expect(listLeaves(afterRemoveLast!.root).map((l) => l.surface)).toEqual([{ kind: "picker" }]);
   });
 });

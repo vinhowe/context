@@ -144,6 +144,7 @@ function mergeArchivedThreads(
 }
 
 export function shellView(id: EnvironmentId): ShellView {
+  if (!id) return { status: "disconnected", projects: [], threads: [], archivedThreads: [] };
   const state = read(shell.stateValueAtom(id));
   const snapshot = Option.getOrUndefined(state.snapshot);
   const threads = snapshot?.threads ?? [];
@@ -183,6 +184,7 @@ function unpinThreadAtom(id: EnvironmentId, threadId: ThreadId): void {
 }
 
 export function threadState(id: EnvironmentId, threadId: ThreadId): EnvironmentThreadState {
+  if (!id || !threadId) return EMPTY_ENVIRONMENT_THREAD_STATE;
   const atom = threads.stateAtom(id, threadId);
   pinThreadAtom(id, threadId, atom);
   const result = read(atom);
@@ -223,6 +225,7 @@ export function queuedMessages(state: EnvironmentThreadState): readonly QueuedMe
 }
 
 export function providers(id: EnvironmentId): readonly ServerProvider[] {
+  if (!id) return [];
   return (read(server.providersValueAtom(id)) ?? []).filter(
     (provider) => provider.enabled && provider.installed && provider.models.length > 0,
   );

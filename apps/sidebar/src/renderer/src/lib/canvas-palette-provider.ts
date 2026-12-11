@@ -5,7 +5,7 @@ import type { CanvasPaletteHost, CanvasPaletteSource } from "@context/canvas-web
 export interface CanvasPaletteBridgeDeps {
   readonly copyStore: CopyStore;
   readonly openQuickPalette: () => void;
-  readonly onOpenBoard: (boardId: string) => void;
+  readonly onOpenBoard: (boardId: string, split?: boolean) => void;
 }
 
 export interface CanvasPaletteBridge {
@@ -48,7 +48,7 @@ function mapCanvasBoards(
   source: CanvasPaletteSource | null,
   copyStore: CopyStore,
   active: boolean,
-  openBoard: (boardId: string) => void,
+  openBoard: (boardId: string, split?: boolean) => void,
 ): SurfacePaletteItem[] {
   if (!source || source.isGuest()) return [];
   const activeBoardId = source.getActiveBoardId();
@@ -64,6 +64,7 @@ function mapCanvasBoards(
       icon: "board" as const,
       isCurrent: active && board.id === activeBoardId,
       keywords: `${board.id} ${board.tags.join(" ")} canvas board`,
+      onSplit: () => openBoard(board.id, true),
       run: () => openBoard(board.id),
     }));
 }
@@ -72,7 +73,7 @@ async function searchCanvasBoards(
   source: CanvasPaletteSource | null,
   copyStore: CopyStore,
   query: string,
-  opts: { signal: AbortSignal; openBoard: (boardId: string) => void },
+  opts: { signal: AbortSignal; openBoard: (boardId: string, split?: boolean) => void },
 ): Promise<SurfacePaletteItem[]> {
   if (!source || source.isGuest()) return [];
   const hits = await source.searchWorkspace(query, opts.signal);
@@ -85,6 +86,7 @@ async function searchCanvasBoards(
     badge,
     icon: "match" as const,
     keywords: `canvas board ${hit.board_id}`,
+    onSplit: () => opts.openBoard(hit.board_id, true),
     run: () => opts.openBoard(hit.board_id),
   }));
 }
@@ -94,8 +96,8 @@ export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): Canvas
   let source: CanvasPaletteSource | null = null;
   let active = false;
 
-  const openBoard = (boardId: string): void => {
-    deps.onOpenBoard(boardId);
+  const openBoard = (boardId: string, split = false): void => {
+    deps.onOpenBoard(boardId, split);
     source?.selectBoard(boardId);
   };
 

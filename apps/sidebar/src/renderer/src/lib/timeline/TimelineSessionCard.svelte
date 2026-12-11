@@ -32,6 +32,8 @@
     onToggleExpand,
     onResumeTask,
     onPauseTask,
+    onDeleteSession,
+    onDeleteTask,
     onSelectTab,
     onRemoveTabFromTask,
     onAssignTab,
@@ -59,6 +61,8 @@
     onToggleExpand: () => void;
     onResumeTask: () => void;
     onPauseTask: () => void;
+    onDeleteSession: () => void;
+    onDeleteTask: () => void;
     onSelectTab: (tab: BrowserTabSummary, split: boolean) => void;
     onRemoveTabFromTask: (tab: BrowserTabSummary, shared: boolean) => void;
     onAssignTab: (tab: BrowserTabSummary) => void;
@@ -150,6 +154,19 @@
         }}
       >
         <Icon name="play" class="size-3" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.timeline.delete_session")}
+        class="hidden text-muted-foreground hover:text-destructive group-hover:inline-flex"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onDeleteSession();
+        }}
+      >
+        <Icon name="trash" class="size-3" />
       </Button>
     {/if}
 
@@ -378,6 +395,16 @@
           >
             <Icon name="play" class="size-2.5" />
             <span><Copy id="browser.timeline.resume_task" /></span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.timeline.delete_task")}
+            class="text-muted-foreground hover:text-destructive"
+            onclick={onDeleteTask}
+          >
+            <Icon name="trash" class="size-2.5" />
           </Button>
         {/if}
       </div>
