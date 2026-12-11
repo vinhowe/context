@@ -269,6 +269,7 @@
         activeTask={ctx.timeline.activeTask}
         activeLayout={ctx.timeline.activeLayout}
         {paneId}
+        {focused}
         liveTabs={ctx.browserStore.snapshot.tabs}
         agentThreads={ctx.getAgentThreads()}
         canvasBoards={ctx.getCanvasBoards()}

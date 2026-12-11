@@ -2,8 +2,9 @@
   // Primary Context window (#context, main/context-window.ts): mounts the Context shell on the
   // same Electron process and LiveStore as the Sidebar strip, with a multi-pane workspace
   // multiplexer spanning embedded Chrome, Agent threads, Outliner, and native WebGPU Canvas.
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
+  import { hasBlockingModal } from "@context/ui/keys";
   import {
     agentsEnvironmentId,
     agentsLayout,
@@ -186,7 +187,15 @@
   }
 
   function focusAppRoot(): void {
-    document.querySelector<HTMLElement>("[data-app-root]")?.focus({ preventScroll: true });
+    const apply = (): void => {
+      if (hasBlockingModal()) return;
+      if (document.activeElement?.closest(".cm-editor")) return;
+      document.querySelector<HTMLElement>("[data-app-root]")?.focus({ preventScroll: true });
+    };
+    apply();
+    void tick().then(() => {
+      if (timeline.focusedPane?.surface.kind === "agent") apply();
+    });
   }
 
   function returnFocusToStage(): void {

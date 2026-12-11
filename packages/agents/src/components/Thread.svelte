@@ -287,11 +287,20 @@
         },
       },
     });
+    let cancelled = false;
     untrack(() => {
       nav.focus("transcript");
       nav.focusRootIfOutside(scroller?.parentElement ?? null);
     });
-    return stop;
+    // Also re-assert after DOM flush so overlays mounted later in the tree (e.g. Option+Tab MRU
+    // switcher) have unmounted and no longer trip `hasBlockingModal()`.
+    void tick().then(() => {
+      if (!cancelled) nav.focusRootIfOutside(scroller?.parentElement ?? null);
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
   });
 
   // Ctrl+C stops the turn only while one is running.
