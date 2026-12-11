@@ -121,6 +121,7 @@ export interface AgentsViewProps {
   initialExtensions?: number | null | undefined;
   sidebarNavExtra?: Snippet | undefined;
   sidebarBody?: Snippet | undefined;
+  onFocusSidebarBody?: (() => void) | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
   browserHeader?: Snippet | undefined;
@@ -145,6 +146,7 @@ export interface AgentsViewProps {
 }
 
 export const agentsLayout: {
+  readonly sidebarVisible: boolean;
   toggleSidebar(): void;
 };
 
@@ -185,3 +187,4 @@ export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
+export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;

@@ -419,6 +419,10 @@ export async function archiveThread(id: EnvironmentId, threadId: ThreadId) {
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }
 
+export async function archiveAgentThread(environmentId: string, threadId: string): Promise<void> {
+  await archiveThread(environmentId as EnvironmentId, threadId as ThreadId);
+}
+
 export async function unarchiveThread(id: EnvironmentId, threadId: ThreadId) {
   await dispatch(id, { type: "thread.unarchive", commandId: newCommandId(), threadId });
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));

@@ -4,6 +4,7 @@ export { layout as agentsLayout } from "./lib/layout.svelte";
 export { environmentId as agentsEnvironmentId, machines as agentsMachines } from "./lib/machines";
 export { mruStore } from "./lib/mru.svelte";
 export { route as agentsRoute } from "./lib/route.svelte";
+export { archiveAgentThread } from "./lib/t3";
 export { agentThreadSummaries, type AgentThreadSummary } from "./lib/threadSummaries";
 export type {
   ExternalQuickItem,

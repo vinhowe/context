@@ -170,6 +170,25 @@
     if (isUtilityView(agentsRoute.current.view)) agentsRoute.openBrowser();
   };
 
+  let sidebarFocusSeq = $state(0);
+
+  function focusTimelineSidebar(): void {
+    if (!agentsLayout.sidebarVisible) agentsLayout.toggleSidebar();
+    timeline.setSidebarMode("timeline");
+    sidebarFocusSeq += 1;
+  }
+
+  function returnFocusToStage(): void {
+    const surface = timeline.focusedPane?.surface;
+    if (surface?.kind === "browser") {
+      browserStore.selectTab(surface.tabUid);
+      return;
+    }
+    const stageEl = document.querySelector<HTMLElement>("[data-workspace-stage]");
+    const embedded = stageEl?.querySelector<HTMLElement>('[data-key-scope="exclusive"], [data-key-scope="shell"]');
+    (embedded ?? stageEl)?.focus();
+  }
+
   const ws = createWorkspaceSurfaceActions({
     timeline,
     browserStore,
@@ -186,6 +205,7 @@
     getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
     getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
+    onFocusSidebar: focusTimelineSidebar,
   });
 
   const timelineHost = createContextTimelineHost({
@@ -214,9 +234,16 @@
       mruStore.toggleQuick();
     },
     onToggleSidebar: () => agentsLayout.toggleSidebar(),
+    onFocusSidebar: focusTimelineSidebar,
     onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive, slotRegistry),
     onReopenTab: ws.reopenBrowserTab,
-    onPaneCommand: ws.runPaneCommand,
+    onPaneCommand: (cmd) => {
+      if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
+        returnFocusToStage();
+        return;
+      }
+      ws.runPaneCommand(cmd);
+    },
   });
 
   const outlinerPalette = createOutlinerPaletteProvider({
@@ -314,7 +341,13 @@
     const stopListeners = attachContextWindowListeners({
       isMac,
       isOverlayOpen: () => timelineHost.overlayOpen || mruStore.mode !== "closed",
-      onPaneCommand: ws.runPaneCommand,
+      onPaneCommand: (cmd) => {
+        if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
+          returnFocusToStage();
+          return;
+        }
+        ws.runPaneCommand(cmd);
+      },
       onResize: () => slotRegistry.remeasureAll(),
     });
     return () => {
@@ -336,9 +369,11 @@
     {outlinerThreads}
     {agentThreads}
     {canvasBoards}
+    focusSeq={sidebarFocusSeq}
     onSelectTab={ws.openBrowserTab}
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
     onReopenClosedTab={ws.reopenClosedTabForTask}
+    onRestoreClosedLink={timelineHost.restoreClosedLinkAndSync}
     onCloseTab={(uid: string) => browserStore.closeTab(uid)}
     onOpenExtensions={() => agentsRoute.openExtensions()}
     onOpenOutlinerThread={ws.openOutlinerThread}
@@ -353,7 +388,10 @@
     onDeleteTask={timelineHost.deleteTaskAndSync}
     onMoveSurface={timelineHost.moveSurfaceAndSync}
     onUnsplitGroup={timelineHost.unsplitGroupAndSync}
+    onFocusSplitGroup={timelineHost.focusSplitGroupAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
+    onPruneSlots={ws.pruneSlots}
+    onExitToStage={returnFocusToStage}
   />
 {/snippet}
 
@@ -373,6 +411,7 @@
       initialIssues={navTargets.issues}
       initialExtensions={navTargets.extensionsSeq}
       sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
+      onFocusSidebarBody={focusTimelineSidebar}
       stageActive={multiplexActive}
       stageTransparent={browserHole}
       {stageActiveSurface}

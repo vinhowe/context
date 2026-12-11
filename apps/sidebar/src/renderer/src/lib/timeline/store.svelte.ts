@@ -1,4 +1,5 @@
 import type { AgentThreadSummary } from "@context/agents";
+import type { BrowserTabSummary } from "$shared/browser-ipc";
 import {
   buildTaskCardEntries,
   isTabAllowedInActiveWorkspace,
@@ -29,10 +30,16 @@ import {
   upsertSplitGroup,
 } from "./splits";
 import {
+  closeSharedTabInTask,
+  closeTaskLink,
   createTask,
+  createTaskRelative,
   deleteTask,
+  dismissClosedItem,
   EMPTY_TIMELINE,
   findTaskByOutlinerThread,
+  focusSplitGroupInState,
+  joinTaskItemWithAboveInState,
   linkAgentThread,
   linkCanvasBoard,
   linkOutlinerThread,
@@ -43,10 +50,16 @@ import {
   reconcileLiveTabs,
   recordTaskItemFocus,
   removeClosedTab,
+  removeTaskItemFromSplitInState,
+  removeTaskItemHard,
+  renameSplitGroupInState,
   renameTask,
   reorderTaskItemInState,
+  reorderTasksInState,
+  restoreClosedLink,
   setTaskLayout,
   setUnassignedLayout,
+  stepTaskItemInState,
   switchTask,
   tasksForAgent,
   tasksForCanvas,
@@ -81,6 +94,9 @@ import type {
   TaskAgentLink,
   TaskCanvasLink,
   TaskCardEntry,
+  TaskClosedItem,
+  TaskClosedLink,
+  TaskLinkRef,
   TaskOutlinerLink,
   TaskTabSnapshot,
   TimelineState,
@@ -100,6 +116,8 @@ export class TimelineStore {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal reopen queue mutated inside syncLiveTabs; reactive would loop
   private pendingReopenByUrl = new Map<string, string[]>();
   private skipNextAutoCapture = 0;
+  private undoStack: TimelineState[] = [];
+  private redoStack: TimelineState[] = [];
 
   get activeTask(): TimelineTask | null {
     const id = this.state.activeTaskId;
@@ -145,11 +163,35 @@ export class TimelineStore {
     return () => clearInterval(timer);
   }
 
-  private commit(next: TimelineState): void {
+  private commit(next: TimelineState, recordUndo = false): void {
     const clean = sanitizeTimelineState(next);
     if (clean === this.state) return;
+    if (recordUndo) {
+      this.undoStack = [...this.undoStack.slice(-49), this.state];
+      this.redoStack = [];
+    }
     this.state = clean;
     saveTimelineState(clean);
+  }
+
+  undo(): boolean {
+    const prev = this.undoStack.at(-1);
+    if (!prev) return false;
+    this.undoStack = this.undoStack.slice(0, -1);
+    this.redoStack = [...this.redoStack.slice(-49), this.state];
+    this.state = sanitizeTimelineState(prev);
+    saveTimelineState(this.state);
+    return true;
+  }
+
+  redo(): boolean {
+    const next = this.redoStack.at(-1);
+    if (!next) return false;
+    this.redoStack = this.redoStack.slice(0, -1);
+    this.undoStack = [...this.undoStack.slice(-49), this.state];
+    this.state = sanitizeTimelineState(next);
+    saveTimelineState(this.state);
+    return true;
   }
 
   private commitActiveLayout(layout: WorkspaceLayout | undefined, splitGroups?: readonly WorkspaceLayout[]): void {
@@ -264,11 +306,13 @@ export class TimelineStore {
     if (key) this.recordItemFocus(key, leaf?.surface.kind === "outliner" ? leaf.surface.threadId : undefined);
   }
 
-  focusDirection(dir: PaneDirection): void {
+  focusDirection(dir: PaneDirection): boolean {
     const current = this.activeLayout;
-    if (!current) return;
+    if (!current) return false;
     const next = focusNeighbor(current, dir);
-    if (next !== current) this.focusPaneById(next.focusedPaneId);
+    if (next === current) return false;
+    this.focusPaneById(next.focusedPaneId);
+    return true;
   }
 
   cyclePaneFocus(delta: -1 | 1): void {
@@ -306,11 +350,20 @@ export class TimelineStore {
     return res.task;
   }
 
+  createTaskRelative(anchorTaskId: string, name: string, position: "before" | "after"): TimelineTask | null {
+    const now = Date.now();
+    const res = createTaskRelative(this.state, anchorTaskId, name, position, now);
+    if (!res) return null;
+    this.now = now;
+    this.commit(res.state, true);
+    return res.task;
+  }
+
   renameTask(taskId: string, name: string): void {
-    this.commit(renameTask(this.state, taskId, name));
+    this.commit(renameTask(this.state, taskId, name), true);
   }
   deleteTask(taskId: string): void {
-    this.commit(deleteTask(this.state, taskId, Date.now()));
+    this.commit(deleteTask(this.state, taskId, Date.now()), true);
   }
   switchTask(taskId: string): void {
     const now = Date.now();
@@ -396,15 +449,67 @@ export class TimelineStore {
   }
 
   moveSurfaceBetweenTasks(req: MoveSurfaceRequest): void {
-    this.commit(moveSurfaceBetweenTasks(this.state, req));
+    this.commit(moveSurfaceBetweenTasks(this.state, req), true);
   }
 
   unsplitGroup(taskId: string, memberKey: string): void {
-    this.commit(unsplitTaskGroupInState(this.state, taskId, memberKey));
+    this.commit(unsplitTaskGroupInState(this.state, taskId, memberKey), true);
   }
 
   reorderTaskItem(req: ReorderTaskItemRequest): void {
-    this.commit(reorderTaskItemInState(this.state, req));
+    this.commit(reorderTaskItemInState(this.state, req), true);
+  }
+
+  joinTaskItemWithAbove(taskId: string, itemKey: string, liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>): void {
+    this.commit(joinTaskItemWithAboveInState(this.state, taskId, itemKey, liveTabsByUid), true);
+  }
+
+  removeTaskItemFromSplit(taskId: string, itemKey: string, place: "before" | "after" = "after"): void {
+    this.commit(removeTaskItemFromSplitInState(this.state, taskId, itemKey, place), true);
+  }
+
+  renameSplitGroup(taskId: string, groupKey: string, label: string): void {
+    this.commit(renameSplitGroupInState(this.state, taskId, groupKey, label), true);
+  }
+
+  focusSplitGroup(taskId: string, groupKey: string): void {
+    this.commit(focusSplitGroupInState(this.state, taskId, groupKey));
+  }
+
+  reorderTasks(taskId: string, delta: -1 | 1): void {
+    this.commit(reorderTasksInState(this.state, taskId, delta, this.now), true);
+  }
+
+  stepTaskItem(
+    taskId: string,
+    targetKey: string,
+    delta: -1 | 1,
+    liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+    asSplitMember: boolean,
+  ): string {
+    const res = stepTaskItemInState(this.state, taskId, targetKey, delta, liveTabsByUid, asSplitMember, this.now);
+    this.commit(res.state, true);
+    return res.nextTaskId;
+  }
+
+  closeTaskLink(taskId: string, item: Exclude<TaskLinkRef, { kind: "browser" }>): void {
+    this.commit(closeTaskLink(this.state, taskId, item, Date.now()), true);
+  }
+
+  closeSharedTabInTask(taskId: string, tab: LiveTabRef): void {
+    this.commit(closeSharedTabInTask(this.state, taskId, tab, Date.now()), true);
+  }
+
+  restoreClosedLink(taskId: string, item: TaskClosedLink): void {
+    this.commit(restoreClosedLink(this.state, taskId, item), true);
+  }
+
+  dismissClosedItem(taskId: string, item: TaskClosedItem): void {
+    this.commit(dismissClosedItem(this.state, taskId, item), true);
+  }
+
+  removeTaskItemHard(taskId: string, item: TaskLinkRef, allTasks = false, tabUrl?: string): void {
+    this.commit(removeTaskItemHard(this.state, taskId, item, allTasks, tabUrl), true);
   }
 
   captureNewAgentThread(link: TaskAgentLink): void {

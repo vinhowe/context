@@ -15,6 +15,7 @@ import {
   type MoveSurfaceRequest,
   type OutlinerThreadOption,
   type PaneSurface,
+  type TaskClosedLink,
   type TimelineTask,
 } from "./types";
 import {
@@ -59,6 +60,8 @@ export interface ContextTimelineHost {
   readonly deleteTaskAndSync: (taskId: string) => void;
   readonly moveSurfaceAndSync: (req: MoveSurfaceRequest) => void;
   readonly unsplitGroupAndSync: (taskId: string, memberKey: string) => void;
+  readonly focusSplitGroupAndSync: (taskId: string, groupKey: string) => void;
+  readonly restoreClosedLinkAndSync: (taskId: string, item: TaskClosedLink, split?: boolean) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
@@ -222,6 +225,25 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     unsplitGroupAndSync: (taskId, memberKey) => {
       timeline.unsplitGroup(taskId, memberKey);
       deps.pruneSlots();
+    },
+    focusSplitGroupAndSync: (taskId, groupKey) => {
+      if (timeline.state.activeTaskId !== taskId) timeline.switchTask(taskId);
+      timeline.focusSplitGroup(taskId, groupKey);
+      deps.ensureStage();
+      deps.pruneSlots();
+      const focused = timeline.focusedPane;
+      if (focused) deps.syncBrowserTabForSurface(focused.surface);
+    },
+    restoreClosedLinkAndSync: (taskId, item, split = false) => {
+      if (!split && timeline.state.activeTaskId !== taskId) {
+        timeline.switchTask(taskId);
+        deps.pruneSlots();
+      }
+      const targetId = split ? (timeline.state.activeTaskId ?? taskId) : taskId;
+      timeline.restoreClosedLink(targetId, item);
+      if (item.kind === "agent") deps.openAgentThread(item.environmentId, item.threadId, split);
+      else if (item.kind === "canvas") deps.openCanvasBoard(item.boardId, split);
+      else deps.openOutlinerThread(item.threadId, split);
     },
     promoteOutlinerTask,
     createOutlinerForTask: (taskId, name) => createOutlinerNote(deps, taskId, name),

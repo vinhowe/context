@@ -4849,6 +4849,10 @@ template = "Resume"
 status = "draft"
 template = "Seed sample day"
 
+[entries."browser.timeline.split_view"]
+status = "draft"
+template = "Split view"
+
 [entries."browser.timeline.start_task"]
 status = "draft"
 template = "Start task"

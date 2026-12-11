@@ -161,6 +161,7 @@ export interface BrowserActionResult {
 export type BrowserHostCommand =
   | "open-command-bar"
   | "toggle-sidebar"
+  | "focus-sidebar"
   | "focus-address"
   | "toggle-find"
   | "find-next"

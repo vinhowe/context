@@ -11,6 +11,7 @@ export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
   readonly onOpenCommandBar: () => void;
   readonly onToggleSidebar: () => void;
+  readonly onFocusSidebar?: () => void;
   readonly onCloseActive: () => void;
   readonly onReopenTab: () => void;
   readonly onPaneCommand: (cmd: PaneCommand) => void;
@@ -57,6 +58,7 @@ export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<
   return {
     "open-command-bar": deps.onOpenCommandBar,
     "toggle-sidebar": deps.onToggleSidebar,
+    "focus-sidebar": () => (deps.onFocusSidebar ? deps.onFocusSidebar() : onPaneCommand("focus-sidebar")),
     "focus-address": () => browserStore.focusAddress(),
     "toggle-find": () => browserStore.toggleFind(true),
     "find-next": () => browserStore.findStep(true),

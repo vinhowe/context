@@ -5,6 +5,7 @@ import {
   TASK_COLORS,
   type TaskAgentLink,
   type TaskCanvasLink,
+  type TaskClosedLink,
   type TaskColorId,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
@@ -69,9 +70,45 @@ function parseCanvasLink(raw: unknown): TaskCanvasLink | null {
   return { boardId: raw.boardId, title: typeof raw.title === "string" ? raw.title : raw.boardId };
 }
 
+function parseClosedLink(raw: unknown): TaskClosedLink | null {
+  if (!isRecord(raw) || typeof raw.kind !== "string") return null;
+  const closedAt = typeof raw.closedAt === "number" ? raw.closedAt : 0;
+  if (raw.kind === "agent") {
+    if (typeof raw.environmentId !== "string" || typeof raw.threadId !== "string") return null;
+    if (!raw.environmentId || !raw.threadId) return null;
+    return {
+      kind: "agent",
+      environmentId: raw.environmentId,
+      threadId: raw.threadId,
+      title: typeof raw.title === "string" ? raw.title : raw.threadId,
+      closedAt,
+    };
+  }
+  if (raw.kind === "outliner") {
+    if (typeof raw.threadId !== "string" || !raw.threadId) return null;
+    return {
+      kind: "outliner",
+      threadId: raw.threadId,
+      title: typeof raw.title === "string" ? raw.title : raw.threadId,
+      closedAt,
+    };
+  }
+  if (raw.kind === "canvas") {
+    if (typeof raw.boardId !== "string" || !raw.boardId) return null;
+    return {
+      kind: "canvas",
+      boardId: raw.boardId,
+      title: typeof raw.title === "string" ? raw.title : raw.boardId,
+      closedAt,
+    };
+  }
+  return null;
+}
+
 function parseTaskExtras(
   raw: Record<string, unknown>,
-): Pick<TimelineTask, "itemMru" | "itemOrder" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
+): Pick<TimelineTask, "closedLinks" | "itemMru" | "itemOrder" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
+  const closedLinks = parseArray(raw.closedLinks, parseClosedLink);
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
   const itemOrder = parseArray(raw.itemOrder, (k) => (typeof k === "string" ? k : null));
   const lastOutlinerThreadId =
@@ -79,6 +116,7 @@ function parseTaskExtras(
   const layout = parseWorkspaceLayout(raw.layout);
   const splitGroups = parseArray(raw.splitGroups, (g) => parseWorkspaceLayout(g) ?? null);
   return {
+    ...(closedLinks.length > 0 ? { closedLinks } : {}),
     ...(itemMru.length > 0 ? { itemMru } : {}),
     ...(itemOrder.length > 0 ? { itemOrder } : {}),
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
@@ -122,6 +160,7 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const sessions = parseArray(raw.sessions, (s) => parseSession(s, taskIds));
   const activeTaskId = typeof raw.activeTaskId === "string" && taskIds.has(raw.activeTaskId) ? raw.activeTaskId : null;
   const taskMru = parseArray(raw.taskMru, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
+  const taskOrder = parseArray(raw.taskOrder, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
   const unassignedLayout = parseWorkspaceLayout(raw.unassignedLayout);
   return sanitizeTimelineState({
     version: 1,
@@ -129,6 +168,7 @@ export function parseTimelineState(raw: unknown): TimelineState {
     sessions,
     activeTaskId,
     ...(taskMru.length > 0 ? { taskMru } : {}),
+    ...(taskOrder.length > 0 ? { taskOrder } : {}),
     ...(unassignedLayout ? { unassignedLayout } : {}),
   });
 }

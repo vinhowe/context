@@ -96,23 +96,49 @@ function linkSurfaceToTask(timeline: TimelineStore, surface: PaneSurface, title:
   }
 }
 
-const PANE_COMMAND_ACTIONS: Readonly<Record<PaneCommand, (timeline: TimelineStore) => void>> = {
+const PANE_COMMAND_ACTIONS: Readonly<
+  Record<PaneCommand, (timeline: TimelineStore, onFocusSidebar?: () => void) => void>
+> = {
   "pane-split-right": (t) => t.splitFocused("row", { kind: "picker" }),
   "pane-split-down": (t) => t.splitFocused("col", { kind: "picker" }),
   "pane-close": (t) => {
     t.closeFocusedPane();
   },
   "pane-toggle-zoom": (t) => t.togglePaneZoom(),
-  "pane-focus-left": (t) => t.focusDirection("left"),
-  "pane-focus-right": (t) => t.focusDirection("right"),
-  "pane-focus-up": (t) => t.focusDirection("up"),
-  "pane-focus-down": (t) => t.focusDirection("down"),
+  "pane-focus-left": (t, onFocusSidebar) => {
+    if (!t.focusDirection("left")) onFocusSidebar?.();
+  },
+  "pane-focus-right": (t) => {
+    t.focusDirection("right");
+  },
+  "pane-focus-up": (t) => {
+    t.focusDirection("up");
+  },
+  "pane-focus-down": (t) => {
+    t.focusDirection("down");
+  },
   "pane-focus-prev": (t) => t.cyclePaneFocus(-1),
   "pane-focus-next": (t) => t.cyclePaneFocus(1),
+  "focus-sidebar": (_t, onFocusSidebar) => {
+    onFocusSidebar?.();
+  },
 };
 
-function executePaneCommand(cmd: PaneCommand, timeline: TimelineStore, browserStore: BrowserStore): void {
-  PANE_COMMAND_ACTIONS[cmd](timeline);
+function executePaneCommand(
+  cmd: PaneCommand,
+  timeline: TimelineStore,
+  browserStore: BrowserStore,
+  onFocusSidebar?: () => void,
+): void {
+  if (cmd === "focus-sidebar") {
+    onFocusSidebar?.();
+    return;
+  }
+  if (cmd === "pane-focus-left" && !timeline.focusDirection("left")) {
+    onFocusSidebar?.();
+    return;
+  }
+  PANE_COMMAND_ACTIONS[cmd](timeline, onFocusSidebar);
   const surface = timeline.focusedPane?.surface;
   if (surface?.kind === "browser") browserStore.selectTab(surface.tabUid);
 }
@@ -127,6 +153,7 @@ export interface WorkspaceActionsDeps {
   readonly getDefaultOutlinerThreadId: () => string | null;
   readonly getDefaultCanvasBoardId: () => string | null;
   readonly onCanvasBoardSelected: (boardId: string) => void;
+  readonly onFocusSidebar?: () => void;
 }
 
 export interface WorkspaceSurfaceActions {
@@ -388,7 +415,10 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     openCanvasBoard,
     openSurfaceIntent: (intent) => openSurfaceIntentInStage(deps, intent, openers),
     splitWithSurface: (surface) => splitSurfaceInStage(deps, surface),
-    runPaneCommand: (cmd) => runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore)),
+    runPaneCommand: (cmd) =>
+      cmd === "focus-sidebar"
+        ? deps.onFocusSidebar?.()
+        : runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore, deps.onFocusSidebar)),
     toggleOutlinerSplit: (fallbackId) =>
       runStageAction(deps, () => toggleOutlinerSplitPane(timeline, fallbackId, openOutlinerThread)),
     syncBrowserTabForSurface: (surface) => {

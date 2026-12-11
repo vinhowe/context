@@ -37,6 +37,7 @@
     activeSurface = null,
     navExtra,
     body,
+    onFocusBody,
     onOpenSurface,
     onOpenSettings,
     onExit,
@@ -48,6 +49,7 @@
     activeSurface?: AgentSurfaceIntent | null | undefined;
     navExtra?: Snippet | undefined;
     body?: Snippet | undefined;
+    onFocusBody?: (() => void) | undefined;
     onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
     onOpenSettings?: ((environmentId?: EnvironmentId) => void) | undefined;
     onExit?: (() => void) | undefined;
@@ -164,6 +166,9 @@
 
   $effect(() => {
     if (!layout.sidebarVisible) return;
+    if (body) {
+      return nav.register("sidebar", { ids: () => [] });
+    }
     return nav.register("sidebar", {
       ids: () => ids,
       reveal: (id) => {
@@ -189,6 +194,14 @@
       },
     });
   });
+  watch(
+    () => Boolean(body && layout.sidebarVisible && nav.isActive("sidebar")),
+    (shouldFocus) => {
+      if (!shouldFocus) return;
+      onFocusBody?.();
+      nav.focus("transcript");
+    },
+  );
   $effect(() => nav.registerGlobal("threadNext", (count) => step(count)));
   $effect(() => nav.registerGlobal("threadPrevious", (count) => step(-count)));
 

@@ -1,6 +1,20 @@
-import { listLeaves, removeSurfaceFromLayout, singlePaneLayout } from "./layout";
+import type { BrowserTabSummary } from "$shared/browser-ipc";
+import { buildTaskCardEntries } from "./isolation";
+import { listLeaves, paneSurfaceKey, removeSurfaceFromLayout, singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
-import { reorderTaskItem as reorderTaskItemInTask, unsplitTaskGroup as unsplitGroupInTask } from "./task-items";
+import {
+  buildTaskSidebarEntries,
+  closedItemKey,
+  focusSplitGroupInTask,
+  joinItemWithSiblingAbove,
+  removeItemFromSplitGroup,
+  renameSplitGroupInTask,
+  reorderTaskItem as reorderTaskItemInTask,
+  resolveTaskItemOrder,
+  sidebarItemLinkRef,
+  stepItemInTask,
+  unsplitTaskGroup as unsplitGroupInTask,
+} from "./task-items";
 import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
@@ -10,6 +24,8 @@ import {
   type ReorderTaskItemRequest,
   type TaskAgentLink,
   type TaskCanvasLink,
+  type TaskClosedItem,
+  type TaskClosedLink,
   type TaskColorId,
   type TaskLinkRef,
   type TaskOutlinerLink,
@@ -93,7 +109,12 @@ export function createTask(
     canvasBoards: [],
     layout: singlePaneLayout({ kind: "picker" }),
   };
-  const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
+  const taskOrder = state.taskOrder ? [task.id, ...state.taskOrder] : undefined;
+  const withTask: TimelineState = {
+    ...state,
+    tasks: [...state.tasks, task],
+    ...(taskOrder ? { taskOrder } : {}),
+  };
   return { state: switchTask(withTask, task.id, now), task };
 }
 
@@ -109,12 +130,15 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
   const sessions = state.sessions.filter((s) => s.taskId !== taskId);
   const activeTaskId = state.activeTaskId === taskId ? null : state.activeTaskId;
   const taskMru = state.taskMru?.filter((id) => id !== taskId);
+  const taskOrder = state.taskOrder?.filter((id) => id !== taskId);
+  const { taskMru: _m, taskOrder: _o, ...rest } = state;
   return {
-    ...state,
+    ...rest,
     tasks,
     sessions: activeTaskId ? sessions : closeOpenSessions(sessions, now),
     activeTaskId,
-    ...(taskMru ? { taskMru } : {}),
+    ...(taskMru && taskMru.length > 0 ? { taskMru } : {}),
+    ...(taskOrder && taskOrder.length > 0 ? { taskOrder } : {}),
   };
 }
 
@@ -342,6 +366,234 @@ export function reorderTaskItemInState(state: TimelineState, req: ReorderTaskIte
   return updateTask(state, req.taskId, (t) => reorderTaskItemInTask(t, req.dragKey, req.targetKey, req.position));
 }
 
+const MAX_CLOSED_LINKS_PER_TASK = 30;
+
+function recordClosedLink(task: TimelineTask, entry: TaskClosedLink): TimelineTask {
+  const key = closedItemKey(entry);
+  const existing = (task.closedLinks ?? []).filter((c) => closedItemKey(c) !== key);
+  return { ...task, closedLinks: [entry, ...existing].slice(0, MAX_CLOSED_LINKS_PER_TASK) };
+}
+
+function dropClosedLink(task: TimelineTask, key: string): TimelineTask {
+  const prev = task.closedLinks ?? [];
+  const next = prev.filter((c) => closedItemKey(c) !== key);
+  if (next.length === prev.length) return task;
+  const { closedLinks: _c, ...rest } = task;
+  return next.length > 0 ? { ...rest, closedLinks: next } : rest;
+}
+
+/** Soft `dd` on an agent/outliner/canvas link: remove from active task list & record in task's closed drawer. */
+export function closeTaskLink(
+  state: TimelineState,
+  taskId: string,
+  item: Exclude<TaskLinkRef, { kind: "browser" }>,
+  now: number,
+): TimelineState {
+  const unlinked = unlinkSurfaceRef(state, taskId, item);
+  const entry: TaskClosedLink =
+    item.kind === "agent"
+      ? { kind: "agent", environmentId: item.environmentId, threadId: item.threadId, title: item.title, closedAt: now }
+      : item.kind === "canvas"
+        ? { kind: "canvas", boardId: item.boardId, title: item.title, closedAt: now }
+        : { kind: "outliner", threadId: item.threadId, title: item.title, closedAt: now };
+  return updateTask(unlinked, taskId, (t) => recordClosedLink(t, entry));
+}
+
+/** Soft `dd` on a shared browser tab: unlink from `taskId` and tuck a closed snapshot without killing the live tab. */
+export function closeSharedTabInTask(
+  state: TimelineState,
+  taskId: string,
+  tab: LiveTabRef,
+  now: number,
+): TimelineState {
+  const snapshot: TaskTabSnapshot = {
+    uid: tab.uid,
+    url: tab.url,
+    title: tab.title || tab.url,
+    favicon: tab.favicon,
+    closedAt: now,
+  };
+  return updateTask(state, taskId, (t) => {
+    if (!t.tabUids.includes(tab.uid)) return t;
+    const isBlank = !tab.url || tab.url === "about:blank";
+    const next = isBlank
+      ? { ...t, tabUids: t.tabUids.filter((u) => u !== tab.uid) }
+      : recordClosedSnapshot(t, snapshot);
+    return pruneLayoutField(next, `tab:${tab.uid}`);
+  });
+}
+
+/** Restore a closed agent/outliner/canvas item back into its task's active list. */
+export function restoreClosedLink(state: TimelineState, taskId: string, item: TaskClosedLink): TimelineState {
+  const key = closedItemKey(item);
+  const linked = linkSurfaceRef(state, taskId, item);
+  return updateTask(linked, taskId, (t) => dropClosedLink(t, key));
+}
+
+/** Dismiss any closed item (tab snapshot or closed link) from `taskId`. */
+export function dismissClosedItem(state: TimelineState, taskId: string, item: TaskClosedItem): TimelineState {
+  if (item.kind === "tab") return removeClosedTab(state, taskId, item.url);
+  return updateTask(state, taskId, (t) => dropClosedLink(t, closedItemKey(item)));
+}
+
+/** Hard `D`: remove an item from `taskId` (or every task when `allTasks = true`) and purge any closed record. */
+export function removeTaskItemHard(
+  state: TimelineState,
+  taskId: string,
+  item: TaskLinkRef,
+  allTasks = false,
+  tabUrl?: string,
+): TimelineState {
+  const targets = allTasks ? state.tasks.map((t) => t.id) : [taskId];
+  let next = state;
+  for (const tid of targets) {
+    next = unlinkSurfaceRef(next, tid, item);
+    if (item.kind === "browser" && tabUrl) {
+      next = removeClosedTab(next, tid, tabUrl);
+    } else if (item.kind !== "browser") {
+      const key = closedItemKey({ ...item, closedAt: 0 });
+      next = updateTask(next, tid, (t) => dropClosedLink(t, key));
+    }
+  }
+  return next;
+}
+
+export function joinTaskItemWithAboveInState(
+  state: TimelineState,
+  taskId: string,
+  itemKey: string,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): TimelineState {
+  return updateTask(state, taskId, (t) => joinItemWithSiblingAbove(t, itemKey, liveTabsByUid).task);
+}
+
+export function removeTaskItemFromSplitInState(
+  state: TimelineState,
+  taskId: string,
+  itemKey: string,
+  place: "before" | "after" = "after",
+): TimelineState {
+  return updateTask(state, taskId, (t) => removeItemFromSplitGroup(t, itemKey, place));
+}
+
+export function renameSplitGroupInState(
+  state: TimelineState,
+  taskId: string,
+  groupKey: string,
+  label: string,
+): TimelineState {
+  return updateTask(state, taskId, (t) => renameSplitGroupInTask(t, groupKey, label));
+}
+
+export function focusSplitGroupInState(state: TimelineState, taskId: string, groupKey: string): TimelineState {
+  return updateTask(state, taskId, (t) => focusSplitGroupInTask(t, groupKey));
+}
+
+/** Vim `J`/`K` on a Task header: persist explicit `taskOrder` and step `taskId` up or down by 1. */
+export function reorderTasksInState(state: TimelineState, taskId: string, delta: -1 | 1, now: number): TimelineState {
+  const currentIds = buildTaskCardEntries(state, now).map((c) => c.task.id);
+  const idx = currentIds.indexOf(taskId);
+  const swapIdx = idx + delta;
+  if (idx < 0 || swapIdx < 0 || swapIdx >= currentIds.length) return state;
+  const nextOrder = [...currentIds];
+  const target = nextOrder[swapIdx];
+  if (!target) return state;
+  nextOrder[swapIdx] = taskId;
+  nextOrder[idx] = target;
+  return { ...state, taskOrder: nextOrder };
+}
+
+function prependKeysToTaskOrder(task: TimelineTask, keys: readonly string[], atEnd: boolean): TimelineTask {
+  const existing = resolveTaskItemOrder(task).filter((k) => !keys.includes(k));
+  const nextOrder = atEnd ? [...existing, ...keys] : [...keys, ...existing];
+  return { ...task, itemOrder: nextOrder };
+}
+
+/**
+ * Vim `J`/`K` on a depth-2 split member, depth-1 item, or depth-1 split group header:
+ * - Inside a split: swaps panes or pops out past the split boundary.
+ * - Within a task: reorders single item or whole split group.
+ * - Past top/bottom edge of a task: moves the item (or every member of the split group) into the
+ *   adjacent task (placing it at the bottom when moving up, or top when moving down).
+ */
+export function stepTaskItemInState(
+  state: TimelineState,
+  taskId: string,
+  targetKey: string,
+  delta: -1 | 1,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  asSplitMember: boolean,
+  now: number,
+): { readonly state: TimelineState; readonly nextTaskId: string } {
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task) return { state, nextTaskId: taskId };
+  const stepped = stepItemInTask(task, targetKey, delta, liveTabsByUid, asSplitMember);
+  if (!stepped.crossedTaskEdge) {
+    return { state: updateTask(state, taskId, () => stepped.task), nextTaskId: taskId };
+  }
+
+  const orderedIds = buildTaskCardEntries(state, now).map((c) => c.task.id);
+  const taskIdx = orderedIds.indexOf(taskId);
+  const adjacentTaskId = orderedIds[taskIdx + delta];
+  if (!adjacentTaskId) return { state, nextTaskId: taskId };
+
+  const entries = buildTaskSidebarEntries(task, liveTabsByUid);
+  const movingEntry = entries.find((e) => (e.kind === "single" ? e.item.key === targetKey : e.groupKey === targetKey));
+  if (!movingEntry) return { state, nextTaskId: taskId };
+
+  const items = movingEntry.kind === "single" ? [movingEntry.item] : movingEntry.items;
+  let next = state;
+  const movedKeys: string[] = [];
+  for (const item of items) {
+    movedKeys.push(item.key);
+    next = moveSurfaceBetweenTasks(next, {
+      item: sidebarItemLinkRef(item),
+      fromTaskId: taskId,
+      toTaskId: adjacentTaskId,
+    });
+  }
+  // Place at the bottom of the task above (delta = -1) or the top of the task below (delta = +1).
+  next = updateTask(next, adjacentTaskId, (t) => prependKeysToTaskOrder(t, movedKeys, delta === -1));
+  if (movingEntry.kind === "split-group") {
+    const movedSet = new Set(movedKeys);
+    const sourceLayouts = [task.layout, ...(task.splitGroups ?? [])];
+    const groupLayout = sourceLayouts.find(
+      (l) =>
+        l &&
+        listLeaves(l.root).length > 1 &&
+        listLeaves(l.root).some((leaf) => {
+          const k = paneSurfaceKey(leaf.surface);
+          return k !== null && movedSet.has(k);
+        }),
+    );
+    if (groupLayout) {
+      next = updateTask(next, adjacentTaskId, (t) => ({
+        ...t,
+        splitGroups: [groupLayout, ...(t.splitGroups ?? [])],
+      }));
+    }
+  }
+  return { state: next, nextTaskId: adjacentTaskId };
+}
+
+/** Create a new task positioned right before or after `anchorTaskId` in `taskOrder`. */
+export function createTaskRelative(
+  state: TimelineState,
+  anchorTaskId: string,
+  name: string,
+  position: "before" | "after",
+  now: number,
+): { state: TimelineState; task: TimelineTask } | null {
+  const currentIds = buildTaskCardEntries(state, now).map((c) => c.task.id);
+  const created = createTask(state, name, now);
+  if (!created) return null;
+  const idx = currentIds.indexOf(anchorTaskId);
+  if (idx < 0) return created;
+  const insertAt = position === "before" ? idx : idx + 1;
+  const taskOrder = [...currentIds.slice(0, insertAt), created.task.id, ...currentIds.slice(insertAt)];
+  return { state: { ...created.state, taskOrder }, task: created.task };
+}
+
 export function setTaskLayout(
   state: TimelineState,
   taskId: string,
@@ -415,7 +667,12 @@ export function promoteOutlinerToTask(
     lastOutlinerThreadId: link.threadId,
     layout: singlePaneLayout({ kind: "outliner", threadId: link.threadId }),
   };
-  const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
+  const taskOrder = state.taskOrder ? [task.id, ...state.taskOrder] : undefined;
+  const withTask: TimelineState = {
+    ...state,
+    tasks: [...state.tasks, task],
+    ...(taskOrder ? { taskOrder } : {}),
+  };
   return { state: activate ? switchTask(withTask, task.id, now) : withTask, task };
 }
 

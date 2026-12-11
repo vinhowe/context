@@ -1,8 +1,29 @@
-// Pure task sidebar item ordering, arbitrary drag-to-reorder within a task, and linked split-group projection.
+// Pure task sidebar item ordering, arbitrary drag-to-reorder within a task, unified closed items,
+// and linked split-group projection & tree mutations (Tab/S-Tab, J/K, rename, focus).
 import type { BrowserTabSummary } from "$shared/browser-ipc";
-import { findPaneById, listLeaves, paneSurfaceKey, singlePaneLayout } from "./layout";
+import {
+  findPaneById,
+  listLeaves,
+  paneSurfaceKey,
+  removeSurfaceFromLayout,
+  setLayoutLabel,
+  singlePaneLayout,
+  splitPane,
+  swapAdjacentLeaves,
+} from "./layout";
+import { upsertSplitGroup } from "./splits";
 import { resolveDisplayTitle } from "./titles";
-import type { TaskAgentLink, TaskCanvasLink, TaskOutlinerLink, TimelineTask, WorkspaceLayout } from "./types";
+import {
+  agentLinkKey,
+  type PaneSurface,
+  type TaskAgentLink,
+  type TaskCanvasLink,
+  type TaskClosedItem,
+  type TaskLinkRef,
+  type TaskOutlinerLink,
+  type TimelineTask,
+  type WorkspaceLayout,
+} from "./types";
 import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, tabWorkspaceKey } from "./workspace";
 
 export type TaskSidebarItem =
@@ -13,7 +34,43 @@ export type TaskSidebarItem =
 
 export type TaskSidebarEntry =
   | { readonly kind: "single"; readonly item: TaskSidebarItem }
-  | { readonly kind: "split-group"; readonly groupKey: string; readonly items: readonly TaskSidebarItem[] };
+  | {
+      readonly kind: "split-group";
+      readonly groupKey: string;
+      readonly label?: string;
+      readonly items: readonly TaskSidebarItem[];
+    };
+
+export function sidebarItemSurface(item: TaskSidebarItem): PaneSurface {
+  if (item.kind === "tab") return { kind: "browser", tabUid: item.tab.uid };
+  if (item.kind === "agent") {
+    return { kind: "agent", environmentId: item.link.environmentId, threadId: item.link.threadId };
+  }
+  if (item.kind === "canvas") return { kind: "canvas", boardId: item.link.boardId };
+  return { kind: "outliner", threadId: item.link.threadId };
+}
+
+export function sidebarItemLinkRef(item: TaskSidebarItem): TaskLinkRef {
+  if (item.kind === "tab") return { kind: "browser", tabUid: item.tab.uid };
+  if (item.kind === "agent") return { kind: "agent", ...item.link };
+  if (item.kind === "canvas") return { kind: "canvas", ...item.link };
+  return { kind: "outliner", ...item.link };
+}
+
+export function closedItemKey(item: TaskClosedItem): string {
+  if (item.kind === "tab") return `tab:${item.url}`;
+  if (item.kind === "agent") return `agent:${agentLinkKey(item.environmentId, item.threadId)}`;
+  if (item.kind === "canvas") return `canvas:${item.boardId}`;
+  return `outliner:${item.threadId}`;
+}
+
+/** Unified closed/put-away items for `task` (browser tab snapshots + put-away links), newest first. */
+export function listTaskClosedItems(task: TimelineTask): readonly TaskClosedItem[] {
+  const tabs: TaskClosedItem[] = task.closedTabs.map((t) => ({ kind: "tab", ...t }));
+  const links: readonly TaskClosedItem[] = task.closedLinks ?? [];
+  if (links.length === 0) return tabs;
+  return [...tabs, ...links].sort((a, b) => b.closedAt - a.closedAt);
+}
 
 function defaultItemKeys(task: TimelineTask): string[] {
   return [
@@ -25,7 +82,7 @@ function defaultItemKeys(task: TimelineTask): string[] {
 }
 
 /** Canonical ordered list of surface keys for `task` (persisted `itemOrder` + any newly linked items). */
-function resolveTaskItemOrder(task: TimelineTask): string[] {
+export function resolveTaskItemOrder(task: TimelineTask): string[] {
   const defaults = defaultItemKeys(task);
   const valid = new Set(defaults);
   const out: string[] = [];
@@ -43,8 +100,13 @@ function resolveTaskItemOrder(task: TimelineTask): string[] {
   return out;
 }
 
-function collectTaskSplitKeyGroups(task: TimelineTask): readonly (readonly string[])[] {
-  const groups: string[][] = [];
+interface CollectedSplitGroup {
+  readonly keys: readonly string[];
+  readonly layout: WorkspaceLayout;
+}
+
+function collectTaskSplitGroups(task: TimelineTask): readonly CollectedSplitGroup[] {
+  const groups: CollectedSplitGroup[] = [];
   const claimed = new Set<string>();
   const addLayout = (layout: WorkspaceLayout | undefined): void => {
     if (!layout) return;
@@ -55,7 +117,7 @@ function collectTaskSplitKeyGroups(task: TimelineTask): readonly (readonly strin
     }
     if (keys.length < 2) return;
     for (const k of keys) claimed.add(k);
-    groups.push(keys);
+    groups.push({ keys, layout });
   };
   addLayout(task.layout);
   for (const g of task.splitGroups ?? []) addLayout(g);
@@ -98,21 +160,21 @@ function buildItemLookup(
   return byKey;
 }
 
-function indexGroupMembers(groups: readonly (readonly string[])[]): Map<string, readonly string[]> {
-  const map = new Map<string, readonly string[]>();
+function indexGroupMembers(groups: readonly CollectedSplitGroup[]): Map<string, CollectedSplitGroup> {
+  const map = new Map<string, CollectedSplitGroup>();
   for (const group of groups) {
-    for (const k of group) map.set(k, group);
+    for (const k of group.keys) map.set(k, group);
   }
   return map;
 }
 
 function resolvePresentMembers(
-  group: readonly string[] | undefined,
+  group: CollectedSplitGroup | undefined,
   byKey: ReadonlyMap<string, TaskSidebarItem>,
 ): TaskSidebarItem[] {
   if (!group) return [];
   const out: TaskSidebarItem[] = [];
-  for (const k of group) {
+  for (const k of group.keys) {
     const item = byKey.get(k);
     if (item) out.push(item);
   }
@@ -129,17 +191,23 @@ export function buildTaskSidebarEntries(
   liveTitlesByKey?: ReadonlyMap<string, string>,
 ): readonly TaskSidebarEntry[] {
   const byKey = buildItemLookup(task, liveTabsByUid, liveTitlesByKey);
-  const groupByMember = indexGroupMembers(collectTaskSplitKeyGroups(task));
+  const groupByMember = indexGroupMembers(collectTaskSplitGroups(task));
   const emitted = new Set<string>();
   const entries: TaskSidebarEntry[] = [];
   for (const key of resolveTaskItemOrder(task)) {
     if (emitted.has(key)) continue;
     const item = byKey.get(key);
     if (!item) continue;
-    const members = resolvePresentMembers(groupByMember.get(key), byKey);
+    const group = groupByMember.get(key);
+    const members = resolvePresentMembers(group, byKey);
     if (members.length >= 2) {
       for (const m of members) emitted.add(m.key);
-      entries.push({ kind: "split-group", groupKey: members[0]?.key ?? key, items: members });
+      entries.push({
+        kind: "split-group",
+        groupKey: members[0]?.key ?? key,
+        ...(group?.layout.label ? { label: group.layout.label } : {}),
+        items: members,
+      });
     } else {
       emitted.add(key);
       entries.push({ kind: "single", item });
@@ -162,18 +230,29 @@ function collapseLayoutIfContaining(
   return focused ? singlePaneLayout(focused.surface, focused.id) : undefined;
 }
 
+function withLayouts(
+  task: TimelineTask,
+  layout: WorkspaceLayout | undefined,
+  splitGroups: readonly WorkspaceLayout[] | undefined,
+  itemOrder?: readonly string[],
+): TimelineTask {
+  const { layout: _l, splitGroups: _g, itemOrder: _o, ...rest } = task;
+  const nextOrder = itemOrder ?? task.itemOrder;
+  return {
+    ...rest,
+    ...(layout ? { layout } : {}),
+    ...(splitGroups && splitGroups.length > 0 ? { splitGroups } : {}),
+    ...(nextOrder && nextOrder.length > 0 ? { itemOrder: nextOrder } : {}),
+  };
+}
+
 /** Separate a split group back into independent items (collapsing `task.layout` to its focused pane if active). */
 export function unsplitTaskGroup(task: TimelineTask, memberKey: string): TimelineTask {
   const prevGroups = task.splitGroups ?? [];
   const nextGroups = prevGroups.filter((g) => !layoutContainsKey(g, memberKey));
   const nextLayout = collapseLayoutIfContaining(task.layout, memberKey);
   if (nextGroups.length === prevGroups.length && nextLayout === task.layout) return task;
-  const { layout: _l, splitGroups: _g, ...rest } = task;
-  return {
-    ...rest,
-    ...(nextLayout ? { layout: nextLayout } : {}),
-    ...(nextGroups.length > 0 ? { splitGroups: nextGroups } : {}),
-  };
+  return withLayouts(task, nextLayout, nextGroups);
 }
 
 function computeInsertIndex(
@@ -195,7 +274,7 @@ export function reorderTaskItem(
 ): TimelineTask {
   const order = resolveTaskItemOrder(task);
   if (dragKey === targetKey || !order.includes(dragKey) || !order.includes(targetKey)) return task;
-  const groups = collectTaskSplitKeyGroups(task);
+  const groups = collectTaskSplitGroups(task).map((g) => g.keys);
   const dragGroup = groups.find((g) => g.includes(dragKey));
   const targetGroup = groups.find((g) => g.includes(targetKey));
   if (dragGroup && dragGroup === targetGroup) return task;
@@ -206,4 +285,157 @@ export function reorderTaskItem(
   if (insertAt < 0) return task;
   const nextOrder = [...remaining.slice(0, insertAt), ...moving, ...remaining.slice(insertAt)];
   return nextOrder.every((k, i) => k === order[i]) ? task : { ...task, itemOrder: nextOrder };
+}
+
+/**
+ * Outliner `Tab` / `>>` on a depth-1 item: join the preceding sibling into a split view
+ * (wrapping a plain sibling + this item, or appending this item into a preceding split group).
+ */
+export function joinItemWithSiblingAbove(
+  task: TimelineTask,
+  itemKey: string,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): { readonly task: TimelineTask; readonly changed: boolean } {
+  const entries = buildTaskSidebarEntries(task, liveTabsByUid);
+  const idx = entries.findIndex((e) => e.kind === "single" && e.item.key === itemKey);
+  if (idx <= 0) return { task, changed: false };
+  const cur = entries[idx];
+  const prev = entries[idx - 1];
+  if (cur?.kind !== "single" || !prev) return { task, changed: false };
+
+  const curSurface = sidebarItemSurface(cur.item);
+  let nextSplit: WorkspaceLayout;
+  let anchorKeys: readonly string[];
+
+  if (prev.kind === "single") {
+    const base = singlePaneLayout(sidebarItemSurface(prev.item));
+    nextSplit = splitPane(base, base.focusedPaneId, "row", curSurface);
+    anchorKeys = [prev.item.key];
+  } else {
+    const existingLayout = collectTaskSplitGroups(task).find((g) => g.keys.includes(prev.groupKey))?.layout;
+    if (!existingLayout) return { task, changed: false };
+    const leaves = listLeaves(existingLayout.root);
+    const tail = leaves.at(-1);
+    if (!tail) return { task, changed: false };
+    nextSplit = splitPane(existingLayout, tail.id, "row", curSurface);
+    anchorKeys = prev.items.map((m) => m.key);
+  }
+
+  const touchesActive =
+    layoutContainsKey(task.layout, itemKey) || anchorKeys.some((k) => layoutContainsKey(task.layout, k));
+  const nextLayout = touchesActive ? nextSplit : task.layout;
+  const nextGroups = upsertSplitGroup(task.splitGroups ?? [], nextSplit);
+  const order = resolveTaskItemOrder(task).filter((k) => k !== itemKey);
+  const insertAt = computeInsertIndex(order, anchorKeys, "after");
+  const nextOrder =
+    insertAt >= 0 ? [...order.slice(0, insertAt), itemKey, ...order.slice(insertAt)] : [...order, itemKey];
+  return { task: withLayouts(task, nextLayout, nextGroups, nextOrder), changed: true };
+}
+
+/**
+ * Outliner `S-Tab` / `<<` on a depth-2 split member (or `J`/`K` popping out of a split edge):
+ * remove `itemKey` from its split view and place it right before or after the remaining members.
+ * Automatically dissolves the split if only one member remains.
+ */
+export function removeItemFromSplitGroup(
+  task: TimelineTask,
+  itemKey: string,
+  place: "before" | "after" = "after",
+): TimelineTask {
+  const group = collectTaskSplitGroups(task).find((g) => g.keys.includes(itemKey));
+  if (!group) return task;
+  const remainingMembers = group.keys.filter((k) => k !== itemKey);
+
+  const nextLayout =
+    task.layout && listLeaves(task.layout.root).length > 1 && layoutContainsKey(task.layout, itemKey)
+      ? removeSurfaceFromLayout(task.layout, itemKey)
+      : task.layout;
+  const nextGroups = (task.splitGroups ?? [])
+    .map((g) => (layoutContainsKey(g, itemKey) ? removeSurfaceFromLayout(g, itemKey) : g))
+    .filter((g): g is WorkspaceLayout => g !== undefined && listLeaves(g.root).length > 1);
+
+  const order = resolveTaskItemOrder(task).filter((k) => k !== itemKey);
+  const insertAt = computeInsertIndex(order, remainingMembers, place);
+  const nextOrder =
+    insertAt >= 0 ? [...order.slice(0, insertAt), itemKey, ...order.slice(insertAt)] : [...order, itemKey];
+  return withLayouts(task, nextLayout, nextGroups, nextOrder);
+}
+
+/** Rename a split view (`r`/`i` on a Split view header); empty string clears back to default "Split view". */
+export function renameSplitGroupInTask(task: TimelineTask, groupKey: string, label: string): TimelineTask {
+  const relabel = (layout: WorkspaceLayout | undefined): WorkspaceLayout | undefined =>
+    layout && listLeaves(layout.root).length > 1 && layoutContainsKey(layout, groupKey)
+      ? setLayoutLabel(layout, label)
+      : layout;
+  const nextLayout = relabel(task.layout);
+  const prevGroups = task.splitGroups ?? [];
+  const nextGroups = prevGroups.map((g) => relabel(g) ?? g);
+  const groupsChanged = nextGroups.some((g, i) => g !== prevGroups[i]);
+  if (nextLayout === task.layout && !groupsChanged) return task;
+  return withLayouts(task, nextLayout, nextGroups);
+}
+
+/** Restore/focus a split view as `task.layout` (`Enter` on a Split view header). */
+export function focusSplitGroupInTask(task: TimelineTask, groupKey: string): TimelineTask {
+  const match = collectTaskSplitGroups(task).find((g) => g.keys.includes(groupKey));
+  if (!match || match.layout === task.layout) return task;
+  const saved = task.layout ? upsertSplitGroup(task.splitGroups ?? [], task.layout) : (task.splitGroups ?? []);
+  return withLayouts(task, match.layout, upsertSplitGroup(saved, match.layout));
+}
+
+function swapKeysInOrder(order: readonly string[], keyA: string, keyB: string): string[] {
+  const idxA = order.indexOf(keyA);
+  const idxB = order.indexOf(keyB);
+  if (idxA < 0 || idxB < 0) return [...order];
+  const copy = [...order];
+  copy[idxA] = keyB;
+  copy[idxB] = keyA;
+  return copy;
+}
+
+/**
+ * Step `itemKey` up (`-1`) or down (`+1`) for vim `J`/`K`:
+ * - Inside a split view (`memberMode = true`): swaps with adjacent sibling leaf, or pops out past edge.
+ * - At task top level (`memberMode = false`): reorders single item or whole split group, returning
+ *   `crossedTaskEdge: true` when past the first/last entry so the caller can cross into the adjacent task.
+ */
+export function stepItemInTask(
+  task: TimelineTask,
+  targetKey: string,
+  delta: -1 | 1,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  asSplitMember: boolean,
+): { readonly task: TimelineTask; readonly crossedTaskEdge: boolean } {
+  const entries = buildTaskSidebarEntries(task, liveTabsByUid);
+  if (asSplitMember) {
+    const group = entries.find(
+      (e): e is Extract<TaskSidebarEntry, { kind: "split-group" }> =>
+        e.kind === "split-group" && e.items.some((m) => m.key === targetKey),
+    );
+    if (!group) return { task, crossedTaskEdge: false };
+    const idx = group.items.findIndex((m) => m.key === targetKey);
+    const swapItem = group.items[idx + delta];
+    if (!swapItem) {
+      return {
+        task: removeItemFromSplitGroup(task, targetKey, delta === -1 ? "before" : "after"),
+        crossedTaskEdge: false,
+      };
+    }
+    const swapLayout = (l: WorkspaceLayout | undefined): WorkspaceLayout | undefined =>
+      l && layoutContainsKey(l, targetKey) ? (swapAdjacentLeaves(l, targetKey, delta) ?? l) : l;
+    const nextLayout = swapLayout(task.layout);
+    const nextGroups = (task.splitGroups ?? []).map((g) => swapLayout(g) ?? g);
+    const nextOrder = swapKeysInOrder(resolveTaskItemOrder(task), targetKey, swapItem.key);
+    return { task: withLayouts(task, nextLayout, nextGroups, nextOrder), crossedTaskEdge: false };
+  }
+
+  const idx = entries.findIndex((e) => (e.kind === "single" ? e.item.key === targetKey : e.groupKey === targetKey));
+  if (idx < 0) return { task, crossedTaskEdge: false };
+  const targetEntry = entries[idx + delta];
+  if (!targetEntry) return { task, crossedTaskEdge: true };
+  const anchorKey = targetEntry.kind === "single" ? targetEntry.item.key : targetEntry.groupKey;
+  return {
+    task: reorderTaskItem(task, targetKey, anchorKey, delta === -1 ? "before" : "after"),
+    crossedTaskEdge: false,
+  };
 }

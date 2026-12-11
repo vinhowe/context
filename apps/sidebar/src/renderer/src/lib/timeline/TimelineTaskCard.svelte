@@ -2,10 +2,13 @@
   import { Copy } from "@context/dev-review";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import GutterMark from "../GutterMark.svelte";
+  import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
-  import { buildTaskSidebarEntries, type TaskSidebarItem } from "./task-items";
+  import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
+  import { buildTaskSidebarEntries, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
   import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
@@ -17,15 +20,24 @@
     type TaskAgentLink,
     type TaskCanvasLink,
     type TaskCardEntry,
+    type TaskClosedItem,
     type TaskLinkRef,
     type TaskOutlinerLink,
-    type TaskTabSnapshot,
     type TimelineTask,
   } from "./types";
 
   const {
     entry,
     expanded,
+    collapsedSplits,
+    closedExpanded,
+    cursorRowId = null,
+    sidebarFocused = false,
+    renamingRowId = null,
+    renameDraft = "",
+    onRenameDraftChange,
+    onCommitRename,
+    onCancelRename,
     liveTabsByUid,
     liveTitlesByKey,
     focusedSurfaceKey,
@@ -35,14 +47,17 @@
     tasksForAgent,
     tasksForCanvas,
     onToggleExpand,
+    onToggleSplitExpand,
+    onToggleClosedExpand,
     onActivateTask,
     onPauseTask,
     onDeleteTask,
+    onFocusSplitGroup,
     onSelectTab,
     onRemoveTabFromTask,
     onAssignTab,
-    onReopenSnapshot,
-    onDismissSnapshot,
+    onRestoreClosedItem,
+    onDismissClosedItem,
     onOpenOutliner,
     onUnlinkOutliner,
     onOpenAgent,
@@ -59,6 +74,15 @@
   }: {
     entry: TaskCardEntry;
     expanded: boolean;
+    collapsedSplits: ReadonlySet<string>;
+    closedExpanded: boolean;
+    cursorRowId?: string | null;
+    sidebarFocused?: boolean;
+    renamingRowId?: string | null;
+    renameDraft?: string;
+    onRenameDraftChange?: (value: string) => void;
+    onCommitRename?: () => void;
+    onCancelRename?: () => void;
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
     liveTitlesByKey: ReadonlyMap<string, string>;
     focusedSurfaceKey: string | null;
@@ -68,14 +92,17 @@
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
     tasksForCanvas: (boardId: string) => readonly TimelineTask[];
     onToggleExpand: () => void;
+    onToggleSplitExpand: (splitId: string) => void;
+    onToggleClosedExpand: () => void;
     onActivateTask: () => void;
     onPauseTask: () => void;
     onDeleteTask: () => void;
+    onFocusSplitGroup: (groupKey: string) => void;
     onSelectTab: (tab: BrowserTabSummary, split: boolean) => void;
     onRemoveTabFromTask: (tab: BrowserTabSummary, shared: boolean) => void;
     onAssignTab: (tab: BrowserTabSummary) => void;
-    onReopenSnapshot: (snap: TaskTabSnapshot, split: boolean) => void;
-    onDismissSnapshot: (url: string) => void;
+    onRestoreClosedItem: (item: TaskClosedItem, split: boolean) => void;
+    onDismissClosedItem: (item: TaskClosedItem) => void;
     onOpenOutliner: (link: TaskOutlinerLink, split: boolean) => void;
     onUnlinkOutliner: (link: TaskOutlinerLink) => void;
     onOpenAgent: (link: TaskAgentLink, split: boolean) => void;
@@ -93,11 +120,12 @@
 
   const dropOver = $derived(drag.isOver(entry.task.id));
   const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
+  const closedItems = $derived(listTaskClosedItems(entry.task));
   const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
   const itemCount = $derived(
     liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,
   );
-  const hasItems = $derived(itemCount > 0 || entry.task.closedTabs.length > 0);
+  const hasItems = $derived(itemCount > 0 || closedItems.length > 0);
   const hasFocusedChild = $derived(
     focusedSurfaceKey !== null &&
       sidebarEntries.some((itemEntry) =>
@@ -105,6 +133,13 @@
           ? itemEntry.item.key === focusedSurfaceKey
           : itemEntry.items.some((m) => m.key === focusedSurfaceKey),
       ),
+  );
+  const tRowId = $derived(taskRowId(entry.task.id));
+  const taskRowSelected = $derived(
+    sidebarFocused ? cursorRowId === tRowId : entry.active && (!expanded || !hasFocusedChild),
+  );
+  const taskRowMuted = $derived(
+    sidebarFocused && cursorRowId !== tRowId && entry.active && (!expanded || !hasFocusedChild),
   );
   const dotTone = $derived(
     entry.active
@@ -120,6 +155,11 @@
         ),
   );
 
+  function autofocusInput(node: HTMLInputElement): void {
+    node.focus();
+    node.select();
+  }
+
   function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
     drag.begin(
       event,
@@ -131,16 +171,40 @@
   function isRowDragging(surfaceKey: string): boolean {
     return drag.dragging && drag.active?.key === `${entry.task.id}:${surfaceKey}`;
   }
+
+  function itemSelection(surfaceKey: string): { selected: boolean; mutedSelected: boolean } {
+    const rId = itemRowId(entry.task.id, surfaceKey);
+    const isStageFocused = entry.active && focusedSurfaceKey === surfaceKey;
+    const isStageVisible = entry.active && visibleSurfaceKeys.has(surfaceKey);
+    if (sidebarFocused) {
+      return {
+        selected: cursorRowId === rId,
+        mutedSelected: cursorRowId !== rId && (isStageFocused || isStageVisible),
+      };
+    }
+    return {
+      selected: isStageFocused,
+      mutedSelected: !isStageFocused && isStageVisible,
+    };
+  }
 </script>
 
-{#snippet renderSidebarItem(item: TaskSidebarItem, groupKey: string | null, dropLine: "before" | "after" | null)}
-  {@const indent = groupKey === null}
+{#snippet renderSidebarItem(
+  item: TaskSidebarItem,
+  depth: 1 | 2,
+  groupKey: string | null,
+  dropLine: "before" | "after" | null,
+)}
+  {@const rId = itemRowId(entry.task.id, item.key)}
+  {@const sel = itemSelection(item.key)}
   {#if item.kind === "outliner"}
     <TimelineItemRow
+      rowId={rId}
+      {depth}
       title={item.link.title}
-      {indent}
-      selected={focusedSurfaceKey === item.key}
-      visible={visibleSurfaceKeys.has(item.key)}
+      selected={sel.selected}
+      mutedSelected={sel.mutedSelected}
+      visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
       otherTasks={tasksForOutliner(item.link.threadId).filter((t) => t.id !== entry.task.id)}
@@ -155,10 +219,12 @@
     </TimelineItemRow>
   {:else if item.kind === "agent"}
     <TimelineItemRow
+      rowId={rId}
+      {depth}
       title={item.link.title}
-      {indent}
-      selected={focusedSurfaceKey === item.key}
-      visible={visibleSurfaceKeys.has(item.key)}
+      selected={sel.selected}
+      mutedSelected={sel.mutedSelected}
+      visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
       otherTasks={tasksForAgent(item.link.environmentId, item.link.threadId).filter((t) => t.id !== entry.task.id)}
@@ -174,10 +240,12 @@
     </TimelineItemRow>
   {:else if item.kind === "canvas"}
     <TimelineItemRow
+      rowId={rId}
+      {depth}
       title={item.link.title}
-      {indent}
-      selected={focusedSurfaceKey === item.key}
-      visible={visibleSurfaceKeys.has(item.key)}
+      selected={sel.selected}
+      mutedSelected={sel.mutedSelected}
+      visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
       otherTasks={tasksForCanvas(item.link.boardId).filter((t) => t.id !== entry.task.id)}
@@ -195,10 +263,12 @@
     {@const owners = tasksForTab(tab.uid)}
     {@const shared = owners.length > 1}
     <TimelineItemRow
+      rowId={rId}
+      {depth}
       title={tab.title || tab.url}
-      {indent}
-      selected={focusedSurfaceKey === item.key}
-      visible={visibleSurfaceKeys.has(item.key)}
+      selected={sel.selected}
+      mutedSelected={sel.mutedSelected}
+      visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
       otherTasks={owners.filter((t) => t.id !== entry.task.id)}
@@ -247,34 +317,63 @@
   data-drop-label={entry.task.name}
 >
   <div
+    data-sidebar-row={tRowId}
     class={cn(
-      "group flex items-center gap-1 rounded-control px-1.5 py-0.5 leading-4 transition-colors",
-      entry.active && (!expanded || !hasFocusedChild) && "surface-row-selected",
+      "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
+      taskRowSelected ? "surface-row-selected" : taskRowMuted ? "surface-row-selected-muted" : "",
     )}
   >
-    <button
-      type="button"
-      tabindex={-1}
-      class="flex min-w-0 flex-1 items-center gap-1 text-left outline-none"
-      onclick={onActivateTask}
-    >
-      <span class="flex w-3 shrink-0 items-center justify-center">
-        <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
-      </span>
-      <span
-        class={cn(
-          "min-w-0 flex-1 truncate text-xs",
-          entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
-        )}
-      >
-        {entry.task.name}
-      </span>
-      {#if !expanded && itemCount > 0}
-        <span class="shrink-0 text-3xs font-normal text-muted-foreground/70 tabular-nums">{itemCount}</span>
+    <GutterRow depth={0} selected={taskRowSelected || taskRowMuted}>
+      {#snippet mark()}
+        <GutterMark font="font-sans">
+          <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
+        </GutterMark>
+      {/snippet}
+      {#if renamingRowId === tRowId}
+        <input
+          type="text"
+          value={renameDraft}
+          use:autofocusInput
+          aria-label={entry.task.name}
+          class="w-full rounded-xs bg-background px-1 font-sans font-medium tracking-tight text-foreground outline-none ring-1 ring-ring"
+          oninput={(e) => onRenameDraftChange?.(e.currentTarget.value)}
+          onkeydown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onCommitRename?.();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              onCancelRename?.();
+            }
+          }}
+          onblur={() => onCommitRename?.()}
+        />
+      {:else}
+        <button
+          type="button"
+          tabindex={-1}
+          class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
+          onclick={onActivateTask}
+        >
+          <span
+            class={cn(
+              "min-w-0 truncate font-sans tracking-tight",
+              entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
+            )}
+          >
+            {entry.task.name}
+          </span>
+          {#if !expanded && itemCount > 0}
+            <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+              {itemCount}
+            </span>
+          {/if}
+        </button>
       {/if}
-    </button>
+    </GutterRow>
 
-    <div class="hidden shrink-0 items-center group-hover:flex">
+    <div class="hidden shrink-0 items-center self-center group-hover:flex">
       <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
         <Button
           variant="ghost"
@@ -354,64 +453,156 @@
     </div>
 
     {#if entry.active}
-      <span class="shrink-0 text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
+      <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         <Copy id="browser.timeline.now_badge" />
       </span>
     {:else if entry.durationMs > 0}
-      <span class="shrink-0 text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
+      <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         {formatDuration(entry.durationMs)}
       </span>
     {/if}
   </div>
 
   {#if expanded && (hasItems || entry.active)}
-    <div class="relative flex flex-col">
-      <span
-        aria-hidden="true"
-        class="surface-indent-rail pointer-events-none absolute top-0.5 bottom-0.5 z-10 w-px"
-        style:left="11.5px"
-      ></span>
-      {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
-        {#if itemEntry.kind === "single"}
-          <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
-            {@render renderSidebarItem(itemEntry.item, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
-          </div>
-        {:else}
-          {@const groupVisible = itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
-          {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
-          <div
-            data-reorder-task={entry.task.id}
-            data-reorder-key={itemEntry.groupKey}
-            data-split-group={itemEntry.groupKey}
-            class={cn(
-              "relative my-0.5 ml-4 flex flex-col rounded-control border p-px transition-colors",
-              groupVisible
-                ? "surface-row-selected-muted border-ring/45"
-                : "border-sidebar-border/70 hover:border-border",
-            )}
-          >
-            {#if groupDropLine === "before"}
-              <span class="pointer-events-none absolute inset-x-1 -top-0.5 h-0.5 rounded-full bg-ring"></span>
-            {:else if groupDropLine === "after"}
-              <span class="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-ring"></span>
+    {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
+      {#if itemEntry.kind === "single"}
+        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
+          {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
+        </div>
+      {:else}
+        {@const sId = splitRowId(entry.task.id, itemEntry.groupKey)}
+        {@const splitExpanded = !collapsedSplits.has(sId)}
+        {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
+        {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
+        {@const splitSelected = sidebarFocused && cursorRowId === sId}
+        {@const splitMuted = !splitSelected && groupVisible && !splitExpanded}
+        <div
+          data-reorder-task={entry.task.id}
+          data-reorder-key={itemEntry.groupKey}
+          data-split-group={itemEntry.groupKey}
+          data-sidebar-row={sId}
+          class={cn(
+            "group/split relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
+            splitSelected
+              ? "surface-row-selected font-medium text-foreground"
+              : splitMuted
+                ? "surface-row-selected-muted text-foreground"
+                : groupVisible
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {#if groupDropLine === "before"}
+            <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
+          {:else if groupDropLine === "after"}
+            <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
+          {/if}
+          <GutterRow depth={1} selected={splitSelected || splitMuted}>
+            {#snippet mark()}
+              <GutterMark font="font-sans">
+                <Icon
+                  name="distribute-h"
+                  class={cn("size-3 shrink-0", groupVisible ? "text-foreground" : "text-muted-foreground")}
+                />
+              </GutterMark>
+            {/snippet}
+            {#if renamingRowId === sId}
+              <input
+                type="text"
+                value={renameDraft}
+                use:autofocusInput
+                aria-label={copyPlain("browser.timeline.split_view")}
+                class="w-full rounded-xs bg-background px-1 font-sans tracking-tight text-foreground outline-none ring-1 ring-ring"
+                oninput={(e) => onRenameDraftChange?.(e.currentTarget.value)}
+                onkeydown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    onCommitRename?.();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    onCancelRename?.();
+                  }
+                }}
+                onblur={() => onCommitRename?.()}
+              />
+            {:else}
+              <button
+                type="button"
+                tabindex={-1}
+                class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
+                onclick={() => onFocusSplitGroup(itemEntry.groupKey)}
+              >
+                <span class="min-w-0 truncate font-sans tracking-tight">
+                  {#if itemEntry.label}{itemEntry.label}{:else}<Copy id="browser.timeline.split_view" />{/if}
+                </span>
+                {#if !splitExpanded}
+                  <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+                    {itemEntry.items.length}
+                  </span>
+                {/if}
+              </button>
             {/if}
-            {#each itemEntry.items as member, idx (member.key)}
-              {#if idx > 0}
-                <div class="mx-1.5 border-t border-sidebar-border/50"></div>
-              {/if}
-              {@render renderSidebarItem(member, itemEntry.groupKey, null)}
-            {/each}
-          </div>
+          </GutterRow>
+          <span data-row-action class="hidden shrink-0 items-center self-center group-hover/split:flex">
+            <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={copyPlain("browser.multiplex.separate_split")}
+                class="size-4 text-muted-foreground hover:text-foreground"
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  onUnsplitGroup(itemEntry.groupKey);
+                }}
+              >
+                <Icon name="ungroup" class="size-2.5" />
+              </Button>
+            </Tooltip>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+              class="size-4 text-muted-foreground hover:text-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onToggleSplitExpand(sId);
+              }}
+            >
+              <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+            </Button>
+          </span>
+        </div>
+        {#if splitExpanded}
+          {#each itemEntry.items as member (member.key)}
+            {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
+          {/each}
         {/if}
-      {/each}
-
-      <TimelineClosedTabs closedTabs={entry.task.closedTabs} {onReopenSnapshot} {onDismissSnapshot} />
-
-      {#if entry.active && itemCount === 0 && entry.task.closedTabs.length === 0}
-        <p class="px-1.5 py-0.5 text-2xs leading-4 text-muted-foreground">
-          <span class="block pl-4"><Copy id="browser.timeline.empty_task" /></span>
-        </p>
       {/if}
-    </div>
+    {/each}
+
+    <TimelineClosedTabs
+      taskId={entry.task.id}
+      {closedItems}
+      expanded={closedExpanded}
+      {cursorRowId}
+      {sidebarFocused}
+      onToggle={onToggleClosedExpand}
+      onRestoreItem={onRestoreClosedItem}
+      onDismissItem={onDismissClosedItem}
+    />
+
+    {#if entry.active && itemCount === 0 && closedItems.length === 0}
+      <div class="px-1.5 py-0.5 text-muted-foreground">
+        <GutterRow depth={1}>
+          {#snippet mark()}
+            <GutterMark font="font-sans" ariaHidden><span class="size-1"></span></GutterMark>
+          {/snippet}
+          <span class="font-sans text-2xs"><Copy id="browser.timeline.empty_task" /></span>
+        </GutterRow>
+      </div>
+    {/if}
   {/if}
 </div>

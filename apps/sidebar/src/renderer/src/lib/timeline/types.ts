@@ -9,6 +9,19 @@ export interface TaskTabSnapshot {
   readonly closedAt: number;
 }
 
+export type TaskClosedLink =
+  | {
+      readonly kind: "agent";
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly title: string;
+      readonly closedAt: number;
+    }
+  | { readonly kind: "outliner"; readonly threadId: string; readonly title: string; readonly closedAt: number }
+  | { readonly kind: "canvas"; readonly boardId: string; readonly title: string; readonly closedAt: number };
+
+export type TaskClosedItem = ({ readonly kind: "tab" } & TaskTabSnapshot) | TaskClosedLink;
+
 export interface TaskOutlinerLink {
   readonly threadId: string;
   readonly title: string;
@@ -56,6 +69,7 @@ export interface WorkspaceLayout {
   readonly root: PaneNode;
   readonly focusedPaneId: string;
   readonly zoomedPaneId: string | null;
+  readonly label?: string;
 }
 
 export type TaskLinkRef =
@@ -85,6 +99,7 @@ export interface TimelineTask {
   readonly createdAt: number;
   readonly tabUids: readonly string[];
   readonly closedTabs: readonly TaskTabSnapshot[];
+  readonly closedLinks?: readonly TaskClosedLink[];
   readonly outlinerThreads: readonly TaskOutlinerLink[];
   readonly agentThreads: readonly TaskAgentLink[];
   readonly canvasBoards: readonly TaskCanvasLink[];
@@ -108,6 +123,7 @@ export interface TimelineState {
   readonly sessions: readonly WorkSession[];
   readonly activeTaskId: string | null;
   readonly taskMru?: readonly string[];
+  readonly taskOrder?: readonly string[];
   readonly unassignedLayout?: WorkspaceLayout;
 }
 
