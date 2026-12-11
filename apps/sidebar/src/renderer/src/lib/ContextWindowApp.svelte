@@ -344,6 +344,7 @@
     onPauseTask={timelineHost.pauseTaskAndRestore}
     onDeleteSession={timelineHost.deleteSessionAndSync}
     onDeleteTask={timelineHost.deleteTaskAndSync}
+    onMoveSurface={timelineHost.moveSurfaceAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
   />
 {/snippet}

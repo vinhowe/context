@@ -5,10 +5,12 @@ import {
   agentLinkKey,
   nextTaskColor,
   type LiveTabRef,
+  type MoveSurfaceRequest,
   type SessionFeedEntry,
   type TaskAgentLink,
   type TaskCanvasLink,
   type TaskColorId,
+  type TaskLinkRef,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
   type TimelineState,
@@ -274,6 +276,61 @@ export function linkCanvasBoard(state: TimelineState, taskId: string, link: Task
     if (t.canvasBoards.some((c) => c.boardId === link.boardId)) return t;
     return { ...t, canvasBoards: [...t.canvasBoards, link] };
   });
+}
+
+function linkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+  if (item.kind === "browser") return linkTab(state, taskId, item.tabUid);
+  if (item.kind === "agent") {
+    return linkAgentThread(state, taskId, {
+      environmentId: item.environmentId,
+      threadId: item.threadId,
+      title: item.title,
+    });
+  }
+  if (item.kind === "canvas") return linkCanvasBoard(state, taskId, { boardId: item.boardId, title: item.title });
+  return linkOutlinerThread(state, taskId, { threadId: item.threadId, title: item.title });
+}
+
+function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+  if (item.kind === "browser") return unlinkTab(state, taskId, item.tabUid);
+  if (item.kind === "agent") {
+    const key = agentLinkKey(item.environmentId, item.threadId);
+    return updateTask(state, taskId, (t) => {
+      if (!t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key)) return t;
+      return pruneLayoutField(
+        { ...t, agentThreads: t.agentThreads.filter((a) => agentLinkKey(a.environmentId, a.threadId) !== key) },
+        `agent:${key}`,
+      );
+    });
+  }
+  if (item.kind === "canvas") {
+    return updateTask(state, taskId, (t) => {
+      if (!t.canvasBoards.some((c) => c.boardId === item.boardId)) return t;
+      return pruneLayoutField(
+        { ...t, canvasBoards: t.canvasBoards.filter((c) => c.boardId !== item.boardId) },
+        `canvas:${item.boardId}`,
+      );
+    });
+  }
+  return updateTask(state, taskId, (t) => {
+    if (!t.outlinerThreads.some((o) => o.threadId === item.threadId)) return t;
+    return pruneLayoutField(
+      { ...t, outlinerThreads: t.outlinerThreads.filter((o) => o.threadId !== item.threadId) },
+      `outliner:${item.threadId}`,
+    );
+  });
+}
+
+/** Move (or Option-copy) any task surface between tasks or Unassigned, pruning layout from the source workspace on move. */
+export function moveSurfaceBetweenTasks(state: TimelineState, req: MoveSurfaceRequest): TimelineState {
+  if (req.fromTaskId === req.toTaskId) return state;
+  let next = req.toTaskId ? linkSurfaceRef(state, req.toTaskId, req.item) : state;
+  if (req.copy) return next;
+  if (req.fromTaskId) return unlinkSurfaceRef(next, req.fromTaskId, req.item);
+  if (req.item.kind === "browser" && next.unassignedLayout) {
+    next = setUnassignedLayout(next, removeSurfaceFromLayout(next.unassignedLayout, `tab:${req.item.tabUid}`));
+  }
+  return next;
 }
 
 export function setTaskLayout(

@@ -15,6 +15,8 @@
     onOpen,
     onSplit,
     onRemove,
+    onDragStart,
+    onDragEnd,
   }: {
     title: string;
     selected?: boolean;
@@ -26,12 +28,19 @@
     onOpen: (event: MouseEvent) => void;
     onSplit: () => void;
     onRemove: () => void;
+    onDragStart?: (event: DragEvent) => void;
+    onDragEnd?: () => void;
   } = $props();
 </script>
 
 <div
+  role="listitem"
+  draggable={Boolean(onDragStart)}
+  ondragstart={onDragStart}
+  ondragend={onDragEnd}
   class={cn(
     "group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs transition-colors",
+    onDragStart && "cursor-grab active:cursor-grabbing",
     selected
       ? "bg-secondary font-medium text-secondary-foreground"
       : visible

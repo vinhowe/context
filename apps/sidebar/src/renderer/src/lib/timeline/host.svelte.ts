@@ -7,7 +7,13 @@ import { findPaneById } from "./layout";
 import { TimelineMruController } from "./mru-controller.svelte";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
 import type { TimelineStore } from "./store.svelte";
-import { agentLinkKey, type CanvasBoardOption, type OutlinerThreadOption, type PaneSurface } from "./types";
+import {
+  agentLinkKey,
+  type CanvasBoardOption,
+  type MoveSurfaceRequest,
+  type OutlinerThreadOption,
+  type PaneSurface,
+} from "./types";
 import {
   agentWorkspaceKey,
   canvasWorkspaceKey,
@@ -46,6 +52,7 @@ export interface ContextTimelineHost {
   readonly pauseTaskAndRestore: () => void;
   readonly deleteSessionAndSync: (sessionId: string) => void;
   readonly deleteTaskAndSync: (taskId: string) => void;
+  readonly moveSurfaceAndSync: (req: MoveSurfaceRequest) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
@@ -194,6 +201,10 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     },
     deleteSessionAndSync: (sessionId) => deleteSessionWithSync(deps, sessionId),
     deleteTaskAndSync: (taskId) => deleteTaskWithSync(deps, taskId),
+    moveSurfaceAndSync: (req) => {
+      timeline.moveSurfaceBetweenTasks(req);
+      deps.pruneSlots();
+    },
     promoteOutlinerTask,
     createOutlinerForTask: (taskId, name) => createOutlinerNote(deps, taskId, name),
     createCanvasForTask: (taskId, title) => createCanvasForTaskId(deps, taskId, title),

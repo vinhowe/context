@@ -3,16 +3,19 @@
   import { Badge, Button, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
+  import type { TaskDragController } from "./drag.svelte";
   import { formatClock, formatDuration } from "./model";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
     agentLinkKey,
     taskDotClass,
     taskRailClass,
+    type MoveSurfaceRequest,
     type PaneSurface,
     type SessionFeedEntry,
     type TaskAgentLink,
     type TaskCanvasLink,
+    type TaskLinkRef,
     type TaskOutlinerLink,
     type TaskTabSnapshot,
     type TimelineTask,
@@ -48,6 +51,8 @@
     onSplitSurface,
     onOpenLinkPicker,
     onNewTabInTask,
+    drag,
+    onMoveSurface,
   }: {
     entry: SessionFeedEntry;
     expanded: boolean;
@@ -77,9 +82,17 @@
     onSplitSurface: (surface: PaneSurface) => void;
     onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas") => void;
     onNewTabInTask: () => void;
+    drag: TaskDragController;
+    onMoveSurface: (req: MoveSurfaceRequest) => void;
   } = $props();
 
   let showClosed = $state(false);
+  const dropKey = $derived(`session:${entry.session.id}`);
+  const dropOver = $derived(drag.overKey === dropKey);
+
+  function startDrag(event: DragEvent, item: TaskLinkRef, label: string): void {
+    drag.start(event, { item, fromTaskId: entry.task.id, label });
+  }
 
   const liveTabs = $derived(
     entry.task.tabUids.map((uid) => liveTabsByUid.get(uid)).filter((t): t is BrowserTabSummary => t !== undefined),
@@ -103,11 +116,20 @@
 {/if}
 
 <div
+  role="region"
+  aria-label={entry.task.name}
   class={cn(
     "rounded-control border transition-colors",
-    entry.active ? "border-border bg-sidebar-accent/45" : "border-transparent hover:border-border/60",
+    dropOver
+      ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
+      : entry.active
+        ? "border-border bg-sidebar-accent/45"
+        : "border-transparent hover:border-border/60",
   )}
   data-timeline-session={entry.session.id}
+  ondragover={(e: DragEvent) => drag.dragOver(e, dropKey, entry.task.id)}
+  ondragleave={(e: DragEvent) => drag.dragLeave(e, dropKey)}
+  ondrop={(e: DragEvent) => drag.drop(e, entry.task.id, onMoveSurface)}
 >
   <div class="group flex items-center gap-1 px-1.5 py-1">
     <button
@@ -221,6 +243,8 @@
           onOpen={(e: MouseEvent) => onOpenOutliner(outliner, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "outliner", threadId: outliner.threadId })}
           onRemove={() => onUnlinkOutliner(outliner)}
+          onDragStart={(e: DragEvent) => startDrag(e, { kind: "outliner", ...outliner }, outliner.title)}
+          onDragEnd={() => drag.clear()}
         >
           {#snippet leading()}<Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -238,6 +262,8 @@
           onSplit={() =>
             onSplitSurface({ kind: "agent", environmentId: agent.environmentId, threadId: agent.threadId })}
           onRemove={() => onUnlinkAgent(agent)}
+          onDragStart={(e: DragEvent) => startDrag(e, { kind: "agent", ...agent }, agent.title)}
+          onDragEnd={() => drag.clear()}
         >
           {#snippet leading()}<Icon name="bot" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -254,6 +280,8 @@
           onOpen={(e: MouseEvent) => onOpenCanvas(board, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "canvas", boardId: board.boardId })}
           onRemove={() => onUnlinkCanvas(board)}
+          onDragStart={(e: DragEvent) => startDrag(e, { kind: "canvas", ...board }, board.title)}
+          onDragEnd={() => drag.clear()}
         >
           {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
         </TimelineItemRow>
@@ -272,6 +300,8 @@
           onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
           onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
           onRemove={() => onRemoveTabFromTask(tab, shared)}
+          onDragStart={(e: DragEvent) => startDrag(e, { kind: "browser", tabUid: tab.uid }, tab.title || tab.url)}
+          onDragEnd={() => drag.clear()}
         >
           {#snippet leading()}
             {#if tab.loading}
@@ -280,7 +310,7 @@
                 class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
               />
             {:else if tab.favicon}
-              <img src={tab.favicon} alt="" class="size-3 shrink-0 rounded-xs object-contain" />
+              <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
             {:else}
               <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
             {/if}

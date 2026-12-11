@@ -10,6 +10,7 @@ import {
   formatDuration,
   IDLE_GAP_THRESHOLD_MS,
   linkTab,
+  moveSurfaceBetweenTasks,
   parseTimelineState,
   pauseTask,
   promoteOutlinerToTask,
@@ -17,8 +18,10 @@ import {
   recordTaskItemFocus,
   renameTask,
   setTaskLayout,
+  setUnassignedLayout,
   switchTask,
   tasksForAgent,
+  tasksForCanvas,
   tasksForOutliner,
   tasksForTab,
   toggleAgentThread,
@@ -289,5 +292,74 @@ describe("task timeline model", () => {
     expect(state.tasks.some((t) => t.id === b.task.id)).toBe(false);
     expect(state.sessions.some((s) => s.taskId === b.task.id)).toBe(false);
     expect(state.activeTaskId).toBe(a.task.id);
+  });
+
+  it("moves and Option-copies surfaces between tasks and Unassigned while pruning source layouts", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 120_000)!;
+    let state = toggleAgentThread(b.state, a.task.id, { environmentId: "local", threadId: "chat-1", title: "Chat 1" });
+    state = linkTab(state, a.task.id, "u1");
+    state = setTaskLayout(
+      state,
+      a.task.id,
+      splitPane(singlePaneLayout({ kind: "browser", tabUid: "u1" }, "p1"), "p1", "row", {
+        kind: "agent",
+        environmentId: "local",
+        threadId: "chat-1",
+      }),
+    );
+
+    // Dropping onto the same task is a no-op.
+    const same = moveSurfaceBetweenTasks(state, {
+      item: { kind: "agent", environmentId: "local", threadId: "chat-1", title: "Chat 1" },
+      fromTaskId: a.task.id,
+      toTaskId: a.task.id,
+    });
+    expect(same).toBe(state);
+
+    // Option-copy links the chat to Task B while keeping it in Task A and Task A's layout.
+    const copied = moveSurfaceBetweenTasks(state, {
+      item: { kind: "agent", environmentId: "local", threadId: "chat-1", title: "Chat 1" },
+      fromTaskId: a.task.id,
+      toTaskId: b.task.id,
+      copy: true,
+    });
+    expect(tasksForAgent(copied, "local", "chat-1").map((t) => t.id)).toEqual([a.task.id, b.task.id]);
+    expect(listLeaves(copied.tasks.find((t) => t.id === a.task.id)!.layout!.root)).toHaveLength(2);
+
+    // Normal move links to Task B, unlinks from Task A, and prunes it from Task A's layout.
+    const moved = moveSurfaceBetweenTasks(state, {
+      item: { kind: "agent", environmentId: "local", threadId: "chat-1", title: "Chat 1" },
+      fromTaskId: a.task.id,
+      toTaskId: b.task.id,
+    });
+    expect(tasksForAgent(moved, "local", "chat-1").map((t) => t.id)).toEqual([b.task.id]);
+    expect(listLeaves(moved.tasks.find((t) => t.id === a.task.id)!.layout!.root).map((l) => l.surface)).toEqual([
+      { kind: "browser", tabUid: "u1" },
+    ]);
+
+    // Moving an unassigned tab into Task B links it to B and prunes unassignedLayout.
+    let withUnassigned = setUnassignedLayout(moved, singlePaneLayout({ kind: "browser", tabUid: "u2" }, "pu1"));
+    withUnassigned = moveSurfaceBetweenTasks(withUnassigned, {
+      item: { kind: "browser", tabUid: "u2" },
+      fromTaskId: null,
+      toTaskId: b.task.id,
+    });
+    expect(tasksForTab(withUnassigned, "u2").map((t) => t.id)).toEqual([b.task.id]);
+    expect(listLeaves(withUnassigned.unassignedLayout!.root).map((l) => l.surface)).toEqual([{ kind: "picker" }]);
+
+    // Moving a canvas or tab to Unassigned (toTaskId: null) unlinks it from the source task.
+    let withCanvas = moveSurfaceBetweenTasks(withUnassigned, {
+      item: { kind: "canvas", boardId: "b1", title: "Board 1" },
+      fromTaskId: null,
+      toTaskId: a.task.id,
+    });
+    expect(tasksForCanvas(withCanvas, "b1").map((t) => t.id)).toEqual([a.task.id]);
+    withCanvas = moveSurfaceBetweenTasks(withCanvas, {
+      item: { kind: "canvas", boardId: "b1", title: "Board 1" },
+      fromTaskId: a.task.id,
+      toTaskId: null,
+    });
+    expect(tasksForCanvas(withCanvas, "b1")).toEqual([]);
   });
 });

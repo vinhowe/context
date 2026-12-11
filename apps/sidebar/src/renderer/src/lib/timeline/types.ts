@@ -58,6 +58,19 @@ export interface WorkspaceLayout {
   readonly zoomedPaneId: string | null;
 }
 
+export type TaskLinkRef =
+  | { readonly kind: "browser"; readonly tabUid: string }
+  | { readonly kind: "agent"; readonly environmentId: string; readonly threadId: string; readonly title: string }
+  | { readonly kind: "canvas"; readonly boardId: string; readonly title: string }
+  | { readonly kind: "outliner"; readonly threadId: string; readonly title: string };
+
+export interface MoveSurfaceRequest {
+  readonly item: TaskLinkRef;
+  readonly fromTaskId: string | null;
+  readonly toTaskId: string | null;
+  readonly copy?: boolean;
+}
+
 export interface TimelineTask {
   readonly id: string;
   readonly name: string;

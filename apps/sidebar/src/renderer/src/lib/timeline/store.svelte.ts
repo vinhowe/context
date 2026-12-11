@@ -29,6 +29,7 @@ import {
   linkCanvasBoard,
   linkOutlinerThread,
   linkTab,
+  moveSurfaceBetweenTasks,
   parseTimelineState,
   pauseTask,
   promoteOutlinerToTask,
@@ -55,6 +56,7 @@ import { orderTasksMru } from "./workspace";
 import type {
   LeafPaneNode,
   LiveTabRef,
+  MoveSurfaceRequest,
   OutlinerThreadOption,
   PaneAxis,
   PaneDirection,
@@ -415,6 +417,10 @@ export class TimelineStore {
 
   linkCanvasBoard(taskId: string, link: TaskCanvasLink): void {
     this.commit(linkCanvasBoard(this.state, taskId, link));
+  }
+
+  moveSurfaceBetweenTasks(req: MoveSurfaceRequest): void {
+    this.commit(moveSurfaceBetweenTasks(this.state, req));
   }
 
   captureNewAgentThread(link: TaskAgentLink): void {

@@ -6,6 +6,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { copyPlain, draftPlaceholder } from "../copy";
   import type { BrowserStore } from "../browser/browser.svelte";
+  import { TaskDragController } from "./drag.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
@@ -14,6 +15,7 @@
   import {
     taskDotClass,
     type CanvasBoardOption,
+    type MoveSurfaceRequest,
     type OutlinerThreadOption,
     type PaneSurface,
     type TaskAgentLink,
@@ -47,6 +49,7 @@
     onPauseTask,
     onDeleteSession,
     onDeleteTask,
+    onMoveSurface,
     onPromoteOutlinerTask,
   }: {
     timeline: TimelineStore;
@@ -71,9 +74,11 @@
     onPauseTask: () => void;
     onDeleteSession: (sessionId: string) => void;
     onDeleteTask: (taskId: string) => void;
+    onMoveSurface: (req: MoveSurfaceRequest) => void;
     onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   } = $props();
 
+  const drag = new TaskDragController();
   let newTaskName = $state("");
   let unassignedOpen = $state(true);
   let linkPickerTarget = $state<{
@@ -186,8 +191,19 @@
   {#if inactiveTasks.length > 0}
     <div class="flex flex-wrap gap-1 px-2 pb-1.5">
       {#each inactiveTasks as task (task.id)}
+        {@const chipKey = `chip:${task.id}`}
         <span
-          class="group/chip inline-flex h-5 max-w-full items-center gap-0.5 rounded-full border border-sidebar-border bg-background/70 pl-1.5 pr-1 text-2xs text-muted-foreground transition-colors hover:border-border hover:bg-sidebar-accent hover:text-foreground"
+          role="group"
+          aria-label={task.name}
+          class={cn(
+            "group/chip inline-flex h-5 max-w-full items-center gap-0.5 rounded-full border pl-1.5 pr-1 text-2xs transition-colors",
+            drag.overKey === chipKey
+              ? "border-ring bg-sidebar-accent text-foreground ring-2 ring-ring/40"
+              : "border-sidebar-border bg-background/70 text-muted-foreground hover:border-border hover:bg-sidebar-accent hover:text-foreground",
+          )}
+          ondragover={(e: DragEvent) => drag.dragOver(e, chipKey, task.id)}
+          ondragleave={(e: DragEvent) => drag.dragLeave(e, chipKey)}
+          ondrop={(e: DragEvent) => drag.drop(e, task.id, onMoveSurface)}
         >
           <button
             type="button"
@@ -252,6 +268,8 @@
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
+        {drag}
+        {onMoveSurface}
       />
     {:else}
       <div
@@ -273,8 +291,18 @@
       </div>
     {/each}
 
-    {#if unassigned.length > 0}
-      <div class="mt-1 border-t border-sidebar-border pt-1.5">
+    {#if unassigned.length > 0 || drag.canDropOn(null)}
+      <div
+        role="region"
+        aria-label={copyPlain("browser.timeline.unassigned")}
+        class={cn(
+          "mt-1 rounded-control border-t border-sidebar-border pt-1.5 transition-colors",
+          drag.overKey === "unassigned" && "bg-sidebar-accent/70 ring-2 ring-ring/40",
+        )}
+        ondragover={(e: DragEvent) => drag.dragOver(e, "unassigned", null)}
+        ondragleave={(e: DragEvent) => drag.dragLeave(e, "unassigned")}
+        ondrop={(e: DragEvent) => drag.drop(e, null, onMoveSurface)}
+      >
         <button
           type="button"
           tabindex={-1}
@@ -298,6 +326,13 @@
                 onOpen={(e: MouseEvent) => onSelectTab(tab.uid, e.shiftKey)}
                 onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
                 onRemove={() => onCloseTab(tab.uid)}
+                onDragStart={(e: DragEvent) =>
+                  drag.start(e, {
+                    item: { kind: "browser", tabUid: tab.uid },
+                    fromTaskId: null,
+                    label: tab.title || tab.url,
+                  })}
+                onDragEnd={() => drag.clear()}
               >
                 {#snippet leading()}
                   {#if tab.loading}
@@ -306,7 +341,7 @@
                       class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
                     />
                   {:else if tab.favicon}
-                    <img src={tab.favicon} alt="" class="size-3 shrink-0 rounded-xs object-contain" />
+                    <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
                   {:else}
                     <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
                   {/if}
