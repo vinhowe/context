@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PdfDocumentLike, PdfJsModuleLike, PdfRenderTaskLike } from "./pdf-helpers.ts";
-import { computeBucketTargetSize, PdfRasterizer } from "./pdf-rasterizer.ts";
+import {
+  computeBucketTargetSize,
+  type PdfDocumentLike,
+  type PdfJsModuleLike,
+  PdfRasterizer,
+  type PdfRenderTaskLike,
+} from "./pdf-rasterizer.ts";
 
 interface MockPdfHarness {
   loadPdfJs: () => Promise<PdfJsModuleLike>;

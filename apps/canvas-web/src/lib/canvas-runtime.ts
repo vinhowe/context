@@ -31,8 +31,7 @@ import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type Too
 import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
-import { attachMediaDropPaste } from "#lib/media/media-import";
-import { resetMediaImportUi } from "#lib/media/media-import-ui";
+import { attachMediaDropPaste, resetMediaImportUi } from "#lib/media/media-import";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
 import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { attachViewportPresenceTracker } from "#lib/presence-pointer";

@@ -89,8 +89,8 @@ export function createBoardSessionManager() {
 `,
   "#lib/media/pdf-rasterizer": "export class PdfRasterizer { dispose() {} }",
   "#lib/media/blob-cache": "export class BlobCache { dispose() {} }",
-  "#lib/media/media-import": "export function attachMediaDropPaste() { return () => undefined; }",
-  "#lib/media/media-import-ui": "export function resetMediaImportUi() {}",
+  "#lib/media/media-import":
+    "export function attachMediaDropPaste() { return () => undefined; } export function resetMediaImportUi() {}",
 };
 
 (globalThis as Record<string, unknown>).__mockWasmHooks = {

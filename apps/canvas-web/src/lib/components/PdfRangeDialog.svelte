@@ -3,8 +3,7 @@
   import { tick } from "svelte";
   import CanvasModalDialog from "#lib/components/CanvasModalDialog.svelte";
   import { Button } from "@context/ui";
-  import { parsePdfPageRange } from "#lib/media/media-import-helpers";
-  import type { PdfRangePromptState } from "#lib/media/media-import-ui";
+  import { parsePdfPageRange, type PdfRangePromptState } from "#lib/media/media-import";
 
   interface Props {
     prompt: PdfRangePromptState | null;

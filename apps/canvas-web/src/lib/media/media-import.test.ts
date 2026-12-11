@@ -2,24 +2,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { CanvasBridge } from "../wasm/bridge.ts";
 import { BlobCache, computeSha256Hex, MAX_BLOB_BYTES } from "./blob-cache.ts";
-import { importMediaFiles, type MediaImportContext } from "./media-import.ts";
-import {
-  clampMediaWorldSize,
-  clampPdfPageSize,
-  type MediaCreateItem,
-  parsePdfPageRange,
-} from "./media-import-helpers.ts";
 import {
   cancelPdfRange,
+  clampMediaWorldSize,
+  clampPdfPageSize,
   confirmPdfRange,
   dismissMediaNotice,
+  importMediaFiles,
+  type MediaCreateItem,
+  type MediaImportContext,
   type MediaImportUiState,
   type MediaNoticeId,
+  parsePdfPageRange,
   promptPdfRange,
   resetMediaImportUi,
   showMediaNotice,
   subscribeMediaImportUi,
-} from "./media-import-ui.ts";
+} from "./media-import.ts";
 import type { PdfInspectionResult, PdfRasterizer } from "./pdf-rasterizer.ts";
 
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);

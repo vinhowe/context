@@ -28,7 +28,7 @@
     dismissMediaNotice,
     type MediaImportUiState,
     subscribeMediaImportUi,
-  } from "#lib/media/media-import-ui";
+  } from "#lib/media/media-import";
 
   const { session }: { session: CanvasSessionController } = $props();
   const copyStore = getCopyStore();
