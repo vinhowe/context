@@ -5,10 +5,10 @@ import { buildOmniboxItems, cleanDisplayUrl, computeInlineCompletion, highlightT
 const NOW = Date.UTC(2026, 6, 1, 12, 0, 0);
 
 function makeTab(
-  overrides: Partial<BrowserTabSummary> & { id: number; url: string; title: string },
+  overrides: Partial<BrowserTabSummary> & { uid: string; url: string; title: string },
 ): BrowserTabSummary {
   return {
-    uid: `tab-${overrides.id}`,
+    webContentsId: 1,
     loading: false,
     unloaded: false,
     audible: false,
@@ -37,10 +37,10 @@ describe("omnibox ranking & inline completion", () => {
   it("ranks frecency history, open tabs, and Google suggestions without duplicates", () => {
     const items = buildOmniboxItems({
       query: "git",
-      activeTabId: 1,
+      activeTabUid: "tab-1",
       tabs: [
-        makeTab({ id: 1, url: "https://example.com", title: "Active" }),
-        makeTab({ id: 2, url: "https://github.com/org/repo", title: "Repo", pinned: true }),
+        makeTab({ uid: "tab-1", url: "https://example.com", title: "Active" }),
+        makeTab({ uid: "tab-2", url: "https://github.com/org/repo", title: "Repo", pinned: true }),
       ],
       history: [
         { url: "https://github.com/org/repo", title: "Repo", visitCount: 50, lastVisitedAt: NOW - 1000 },

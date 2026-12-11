@@ -22,7 +22,6 @@ import { isCloseTabInput, isCloseWindowInput, matchBrowserInput, type BrowserInp
 const ERR_ABORTED = -3;
 
 export interface ManagedTab {
-  id: number;
   readonly uid: string;
   view: WebContentsView | null;
   wc: WebContents | null;
@@ -67,8 +66,8 @@ export function summarizeTab(
   const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
   if (!wc) {
     return {
-      id: tab.id,
       uid: tab.uid,
+      webContentsId: null,
       title: tab.title || tab.url || "New Tab",
       url: tab.url,
       loading: false,
@@ -87,8 +86,8 @@ export function summarizeTab(
   }
   const url = wc.getURL() || tab.url;
   return {
-    id: tab.id,
     uid: tab.uid,
+    webContentsId: wc.id,
     title: wc.getTitle() || url || "New Tab",
     url,
     loading: wc.isLoading(),
@@ -298,9 +297,9 @@ export function disposeDevToolsView(view: WebContentsView | null | undefined): v
   if (!wc.isDestroyed()) wc.close();
 }
 
-export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number | null): SavedBrowserSession {
+export function exportTabsSession(tabs: Iterable<ManagedTab>, activeUid: string | null): SavedBrowserSession {
   const list = [...tabs];
-  const activeIndex = list.findIndex((t) => t.id === activeId);
+  const activeIndex = list.findIndex((t) => t.uid === activeUid);
   const records: SavedTabRecord[] = list.map((t) => ({
     uid: t.uid,
     url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
@@ -314,7 +313,7 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
 export function buildTabContextTarget(tab: ManagedTab): TabContextTarget {
   const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
   return {
-    id: tab.id,
+    uid: tab.uid,
     url: wc ? wc.getURL() || tab.url : tab.url,
     unloaded: !wc,
     muted: wc ? wc.isAudioMuted() : false,
@@ -333,19 +332,13 @@ function collectExistingTabUrls(tabs: Iterable<ManagedTab>): Set<string> {
   return existing;
 }
 
-export function restoreLazyTabs(
-  tabs: Map<number, ManagedTab>,
-  saved: SavedBrowserSession,
-  nextVirtualId: () => number,
-): number | null {
-  let chosenId: number | null = null;
+export function restoreLazyTabs(tabs: Map<string, ManagedTab>, saved: SavedBrowserSession): string | null {
+  let chosenUid: string | null = null;
   for (let i = 0; i < saved.tabs.length; i++) {
     const rec = saved.tabs[i];
     if (!rec) continue;
-    const id = nextVirtualId();
-    const uid = rec.uid && rec.uid.length > 0 ? rec.uid : randomUUID();
-    tabs.set(id, {
-      id,
+    const uid = rec.uid && rec.uid.length > 0 && !tabs.has(rec.uid) ? rec.uid : randomUUID();
+    tabs.set(uid, {
       uid,
       view: null,
       wc: null,
@@ -354,29 +347,17 @@ export function restoreLazyTabs(
       favicon: rec.favicon,
       ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
     });
-    if (i === saved.activeIndex) chosenId = id;
+    if (i === saved.activeIndex) chosenUid = uid;
   }
-  return chosenId;
+  return chosenUid;
 }
 
-export function reorderPinnedTabsFirst(tabs: Map<number, ManagedTab>): void {
+export function reorderPinnedTabsFirst(tabs: Map<string, ManagedTab>): void {
   const entries = [...tabs.entries()];
   const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
   const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
   tabs.clear();
   for (const [k, v] of [...pinned, ...unpinned]) tabs.set(k, v);
-}
-
-export function findManagedTabByRef(
-  tabs: ReadonlyMap<number, ManagedTab>,
-  ref: { readonly tabId: number; readonly tabUid?: string },
-): ManagedTab | undefined {
-  if (ref.tabUid) {
-    for (const tab of tabs.values()) {
-      if (tab.uid === ref.tabUid) return tab;
-    }
-  }
-  return tabs.get(ref.tabId);
 }
 
 export function listCaptureableTabs(
@@ -385,17 +366,16 @@ export function listCaptureableTabs(
   const out: { id: number; title: string; url: string; wc: WebContents }[] = [];
   for (const tab of tabs) {
     if (!tab.wc || tab.wc.isDestroyed()) continue;
-    out.push({ id: tab.id, title: tab.wc.getTitle() || tab.wc.getURL() || "Tab", url: tab.wc.getURL(), wc: tab.wc });
+    out.push({ id: tab.wc.id, title: tab.wc.getTitle() || tab.wc.getURL() || "Tab", url: tab.wc.getURL(), wc: tab.wc });
   }
   return out;
 }
 
 /** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */
 export function appendBookmarkTabs(
-  tabs: Map<number, ManagedTab>,
+  tabs: Map<string, ManagedTab>,
   items: readonly ChromeImportBookmark[],
   mode: "pin" | "tabs",
-  nextVirtualId: () => number,
 ): { imported: number; skipped: number } {
   const existing = collectExistingTabUrls(tabs.values());
   let imported = 0;
@@ -407,10 +387,9 @@ export function appendBookmarkTabs(
       continue;
     }
     existing.add(normalized);
-    const id = nextVirtualId();
-    tabs.set(id, {
-      id,
-      uid: randomUUID(),
+    const uid = randomUUID();
+    tabs.set(uid, {
+      uid,
       view: null,
       wc: null,
       url: normalized,

@@ -90,7 +90,6 @@ export interface TimelineState {
 }
 
 export interface LiveTabRef {
-  readonly id: number;
   readonly uid: string;
   readonly url: string;
   readonly title: string;

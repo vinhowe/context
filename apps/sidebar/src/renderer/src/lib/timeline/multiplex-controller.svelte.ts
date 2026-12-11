@@ -50,9 +50,7 @@ export function closeActiveWorkspaceItem(
   if (!multiplexActive) return;
   const focused = timeline.focusedPane;
   if (focused?.surface.kind === "browser") {
-    const tabUid = focused.surface.tabUid;
-    const tab = browserStore.snapshot.tabs.find((t) => t.uid === tabUid);
-    if (tab) browserStore.closeTab(tab.id);
+    browserStore.closeTab(focused.surface.tabUid);
     return;
   }
   if (timeline.isMultiPane) {
@@ -136,7 +134,7 @@ export function reconcileHydratedBrowserTab(
   const surface = timeline.focusedPane?.surface;
   if (surface?.kind === "browser") {
     const persisted = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
-    if (persisted && persisted.id !== hydratedTab.id) browserStore.selectTab(persisted.id);
+    if (persisted && persisted.uid !== hydratedTab.uid) browserStore.selectTab(persisted.uid);
     return;
   }
   if (surface?.kind === "picker" && !timeline.state.activeTaskId) {
@@ -188,9 +186,7 @@ const PANE_COMMAND_ACTIONS: Readonly<Record<PaneCommand, (timeline: TimelineStor
 function executePaneCommand(cmd: PaneCommand, timeline: TimelineStore, browserStore: BrowserStore): void {
   PANE_COMMAND_ACTIONS[cmd](timeline);
   const surface = timeline.focusedPane?.surface;
-  if (surface?.kind !== "browser") return;
-  const tab = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
-  if (tab) browserStore.selectTab(tab.id);
+  if (surface?.kind === "browser") browserStore.selectTab(surface.tabUid);
 }
 
 export interface WorkspaceActionsDeps {
@@ -199,13 +195,12 @@ export interface WorkspaceActionsDeps {
   readonly slotRegistry: BrowserPaneSlotRegistry;
   readonly canvasPalette: CanvasPaletteBridge;
   readonly ensureStage: () => void;
-  readonly openBrowserRoute: () => void;
   readonly getFallbackSurface: () => PaneSurface;
   readonly onCanvasBoardSelected: (boardId: string) => void;
 }
 
 export interface WorkspaceSurfaceActions {
-  readonly openBrowserTab: (id: number, split?: boolean) => void;
+  readonly openBrowserTab: (uid: string, split?: boolean) => void;
   readonly openNewBrowserTab: (url?: string, targetPaneId?: string) => void;
   readonly reopenBrowserTab: () => void;
   readonly openOutlinerThread: (threadId: string, split?: boolean) => void;
@@ -290,29 +285,18 @@ export function applyContextOpenTarget(
 
 function openTabIntoPane(deps: WorkspaceActionsDeps, url: string | undefined, targetPaneId: string | undefined): void {
   deps.ensureStage();
-  void deps.browserStore.openTab(url).then(async (newId) => {
-    if (newId === null) return;
-    let tab = deps.browserStore.snapshot.tabs.find((t) => t.id === newId);
-    if (!tab) {
-      const fresh = await deps.browserStore.refreshState();
-      tab = fresh.tabs.find((t) => t.id === newId);
-    }
-    if (!tab) return;
-    const surf: PaneSurface = { kind: "browser", tabUid: tab.uid };
+  void deps.browserStore.openTab(url).then((newUid) => {
+    if (newUid === null) return;
+    const surf: PaneSurface = { kind: "browser", tabUid: newUid };
     if (targetPaneId) deps.timeline.replacePaneSurface(targetPaneId, surf);
     else deps.timeline.openSurface(surf);
   });
 }
 
-function openBrowserTabInStage(deps: WorkspaceActionsDeps, id: number, split: boolean): void {
-  const tab = deps.browserStore.snapshot.tabs.find((t) => t.id === id);
+function openBrowserTabInStage(deps: WorkspaceActionsDeps, uid: string, split: boolean): void {
   deps.ensureStage();
-  if (tab) {
-    deps.timeline.openSurface({ kind: "browser", tabUid: tab.uid }, split ? "split-right" : "focus-or-replace");
-  } else {
-    deps.openBrowserRoute();
-  }
-  deps.browserStore.selectTab(id);
+  deps.timeline.openSurface({ kind: "browser", tabUid: uid }, split ? "split-right" : "focus-or-replace");
+  deps.browserStore.selectTab(uid);
 }
 
 export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): WorkspaceSurfaceActions {
@@ -321,17 +305,13 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
   const ensureSeeded = (): void => {
     if (!timeline.activeLayout) timeline.openSurface(deps.getFallbackSurface());
   };
-  const selectUid = (uid: string): void => {
-    const tab = browserStore.snapshot.tabs.find((t) => t.uid === uid);
-    if (tab) browserStore.selectTab(tab.id);
-  };
   const openNonBrowser = (surface: PaneSurface, split: boolean): void => {
     deps.ensureStage();
     timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
     prune();
   };
   return {
-    openBrowserTab: (id, split = false) => openBrowserTabInStage(deps, id, split),
+    openBrowserTab: (uid, split = false) => openBrowserTabInStage(deps, uid, split),
     openNewBrowserTab: (url, targetPaneId) => openTabIntoPane(deps, url, targetPaneId),
     reopenBrowserTab: () => (deps.ensureStage(), void browserStore.reopenTab()),
     openOutlinerThread: (threadId, split = false) => {
@@ -349,7 +329,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
       deps.ensureStage();
       ensureSeeded();
       timeline.openSurface(surface, "split-right");
-      if (surface.kind === "browser") selectUid(surface.tabUid);
+      if (surface.kind === "browser") browserStore.selectTab(surface.tabUid);
       else prune();
     },
     runPaneCommand: (cmd) => {
@@ -367,7 +347,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     syncBrowserTabForSurface: (surface) => {
       deps.ensureStage();
       prune();
-      if (surface.kind === "browser") selectUid(surface.tabUid);
+      if (surface.kind === "browser") browserStore.selectTab(surface.tabUid);
     },
   };
 }
@@ -389,7 +369,7 @@ export interface StageContextDeps {
   readonly onOpenExtensions: () => void;
   readonly onNewBrowserTabForPane: (paneId: string) => void;
   readonly onReopenBrowserTab: () => void;
-  readonly onCloseBrowserTab: (id: number) => void;
+  readonly onCloseBrowserTab: (uid: string) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
 }
 
@@ -416,8 +396,7 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
       linkSurfaceToTask(timeline, surface, title);
       pruneSlotsForLayout(timeline, deps.slotRegistry);
       if (surface.kind === "browser") {
-        const tab = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
-        if (tab) browserStore.selectTab(tab.id);
+        browserStore.selectTab(surface.tabUid);
       } else if (surface.kind === "canvas") {
         deps.onSelectCanvasBoard(surface.boardId);
       }

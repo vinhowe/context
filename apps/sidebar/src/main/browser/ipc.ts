@@ -61,28 +61,28 @@ function buildTabHandlers(b: BrowserManager): { [K in TabChannel]: BrowserHandle
   return {
     "browser:state": () => (b.ensureHost(), b.snapshot()),
     "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true)),
-    "browser:select-tab": (id) => {
-      if (typeof id === "number") b.pool.select(id);
+    "browser:select-tab": (uid) => {
+      if (typeof uid === "string") b.pool.select(uid);
     },
-    "browser:close-tab": (id) => {
-      if (typeof id === "number") b.pool.close(id);
+    "browser:close-tab": (uid) => {
+      if (typeof uid === "string") b.pool.close(uid);
     },
     "browser:reopen-tab": () => b.reopenClosedTab(),
-    "browser:discard-tab": (id) => {
-      if (typeof id === "number") b.pool.discard(id);
+    "browser:discard-tab": (uid) => {
+      if (typeof uid === "string") b.pool.discard(uid);
     },
-    "browser:toggle-mute": (id) => {
-      if (typeof id === "number") b.pool.toggleMute(id);
+    "browser:toggle-mute": (uid) => {
+      if (typeof uid === "string") b.pool.toggleMute(uid);
     },
-    "browser:toggle-pin-tab": (id) => {
-      if (typeof id === "number") b.pool.togglePin(id);
+    "browser:toggle-pin-tab": (uid) => {
+      if (typeof uid === "string") b.pool.togglePin(uid);
     },
-    "browser:reset-pinned-tab": (id) => {
-      if (typeof id === "number") b.pool.resetPinnedUrl(id);
+    "browser:reset-pinned-tab": (uid) => {
+      if (typeof uid === "string") b.pool.resetPinnedUrl(uid);
     },
-    "browser:duplicate-tab": (id) => (typeof id === "number" ? b.duplicateTab(id) : null),
-    "browser:tab-menu": (id) => {
-      if (typeof id === "number") b.showTabMenu(id);
+    "browser:duplicate-tab": (uid) => (typeof uid === "string" ? b.duplicateTab(uid) : null),
+    "browser:tab-menu": (uid) => {
+      if (typeof uid === "string") b.showTabMenu(uid);
     },
     "browser:history-menu": (dir) => b.showHistoryMenu(dir),
     "browser:selection-text": () => b.selectionText(),

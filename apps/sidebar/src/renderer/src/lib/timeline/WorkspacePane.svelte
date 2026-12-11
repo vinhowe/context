@@ -78,8 +78,8 @@
 
   function focusThisPane(): void {
     ctx.timeline.focusPaneById(pane.id);
-    if (surface.kind === "browser" && browserTab && ctx.browserStore.snapshot.activeTabId !== browserTab.id) {
-      ctx.browserStore.selectTab(browserTab.id);
+    if (surface.kind === "browser" && ctx.browserStore.snapshot.activeTabUid !== surface.tabUid) {
+      ctx.browserStore.selectTab(surface.tabUid);
     }
   }
 
@@ -129,13 +129,13 @@
         <BrowserHeader
           store={ctx.browserStore}
           tab={browserTab}
-          onSelectTab={(id: number) => {
-            const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.id === id);
-            if (chosen) {
-              ctx.onPickSurfaceForPane(pane.id, { kind: "browser", tabUid: chosen.uid }, chosen.title || chosen.url);
-            } else {
-              ctx.browserStore.selectTab(id);
-            }
+          onSelectTab={(uid: string) => {
+            const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.uid === uid);
+            ctx.onPickSurfaceForPane(
+              pane.id,
+              { kind: "browser", tabUid: uid },
+              chosen ? chosen.title || chosen.url : "",
+            );
           }}
           onOpenExtensions={ctx.onOpenExtensions}
         />
@@ -145,14 +145,12 @@
       store={ctx.browserStore}
       active={focused}
       {overlayBlocking}
-      tabId={browserTab?.id ?? null}
+      tabUid={surface.tabUid}
       paneId={pane.id}
       slotRegistry={ctx.slotRegistry}
       onNewTab={() => ctx.onNewBrowserTabForPane(pane.id)}
       onReopenTab={ctx.onReopenBrowserTab}
-      onCloseActiveTab={() => {
-        if (browserTab) ctx.onCloseBrowserTab(browserTab.id);
-      }}
+      onCloseActiveTab={() => ctx.onCloseBrowserTab(surface.tabUid)}
     />
   {:else if surface.kind === "agent"}
     {#if agentMachineKnown}

@@ -242,7 +242,7 @@ export class BrowserManager {
   snapshot(): BrowserStateSnapshot {
     return {
       tabs: this.pool.summaries(),
-      activeTabId: this.pool.activeTabId,
+      activeTabUid: this.pool.activeTabUid,
       canReopenClosed: this.sessionStore.canReopenClosed,
       downloads: this.downloads.list(),
       extensions: this.extensions.listExtensions(),
@@ -253,19 +253,19 @@ export class BrowserManager {
     };
   }
 
-  async createTab(url = DEFAULT_BROWSER_URL, active = true): Promise<number | null> {
+  async createTab(url = DEFAULT_BROWSER_URL, active = true): Promise<string | null> {
     await this.ensureReady();
     const win = this.ensureHost();
     if (!win) return null;
-    return this.pool.create(win, url, active).id;
+    return this.pool.create(win, url, active).uid;
   }
 
-  async reopenClosedTab(): Promise<number | null> {
+  async reopenClosedTab(): Promise<string | null> {
     const last = this.sessionStore.popClosed();
     if (!last) return null;
-    const id = await this.createTab(last.url, true);
+    const uid = await this.createTab(last.url, true);
     this.pushTabs();
-    return id;
+    return uid;
   }
 
   navigate(input: string): void {
@@ -296,24 +296,24 @@ export class BrowserManager {
     return true;
   }
 
-  async duplicateTab(id: number): Promise<number | null> {
-    const target = this.pool.tabContextTarget(id);
+  async duplicateTab(uid: string): Promise<string | null> {
+    const target = this.pool.tabContextTarget(uid);
     return target ? this.createTab(target.url, true) : null;
   }
 
-  showTabMenu(id: number): void {
+  showTabMenu(uid: string): void {
     const host = this.ensureHost();
-    const target = this.pool.tabContextTarget(id);
+    const target = this.pool.tabContextTarget(uid);
     if (!host || !target) return;
     buildTabContextMenu(target, this.pool.count, {
-      reload: () => this.pool.reloadTab(id),
-      duplicate: () => void this.duplicateTab(id),
-      togglePin: () => this.pool.togglePin(id),
-      resetPinnedUrl: () => this.pool.resetPinnedUrl(id),
-      toggleMute: () => this.pool.toggleMute(id),
-      discard: () => this.pool.discard(id),
-      close: () => this.pool.close(id),
-      closeOthers: () => this.pool.closeOthers(id),
+      reload: () => this.pool.reloadTab(uid),
+      duplicate: () => void this.duplicateTab(uid),
+      togglePin: () => this.pool.togglePin(uid),
+      resetPinnedUrl: () => this.pool.resetPinnedUrl(uid),
+      toggleMute: () => this.pool.toggleMute(uid),
+      discard: () => this.pool.discard(uid),
+      close: () => this.pool.close(uid),
+      closeOthers: () => this.pool.closeOthers(uid),
     }).popup({ window: host });
   }
 
@@ -379,7 +379,7 @@ export class BrowserManager {
   private pushTabs(): void {
     this.push("browser:tabs", {
       tabs: this.pool.summaries(),
-      activeTabId: this.pool.activeTabId,
+      activeTabUid: this.pool.activeTabUid,
       canReopenClosed: this.sessionStore.canReopenClosed,
     });
   }
@@ -401,7 +401,7 @@ export class BrowserManager {
     this.overlays.openHistory();
   }
 
-  openNavOffset(offset: -1 | 0 | 1): Promise<number | null> {
+  openNavOffset(offset: -1 | 0 | 1): Promise<string | null> {
     const url = historyUrlAtOffset(this.pool.activeWebContents(), offset);
     return url ? this.createTab(url, true) : Promise.resolve(null);
   }

@@ -30,8 +30,8 @@ export function clampDevToolsWidth(viewportWidth: number, requestedWidth?: numbe
 }
 
 export interface BrowserTabSummary {
-  readonly id: number;
   readonly uid: string;
+  readonly webContentsId: number | null;
   readonly title: string;
   readonly url: string;
   readonly loading: boolean;
@@ -111,13 +111,13 @@ export interface BrowserExtensionLogEntry {
 
 interface BrowserTabsPayload {
   readonly tabs: readonly BrowserTabSummary[];
-  readonly activeTabId: number | null;
+  readonly activeTabUid: string | null;
   readonly canReopenClosed: boolean;
 }
 
 export interface BrowserStateSnapshot {
   readonly tabs: readonly BrowserTabSummary[];
-  readonly activeTabId: number | null;
+  readonly activeTabUid: string | null;
   readonly canReopenClosed: boolean;
   readonly downloads: readonly BrowserDownloadSummary[];
   readonly extensions: readonly BrowserExtensionInfo[];
@@ -128,8 +128,7 @@ export interface BrowserStateSnapshot {
 }
 
 export interface BrowserPaneSlot {
-  readonly tabId: number;
-  readonly tabUid?: string;
+  readonly tabUid: string;
   readonly x: number;
   readonly y: number;
   readonly rightInset: number;
@@ -186,16 +185,16 @@ export type BrowserHostCommand =
 
 export interface BrowserRequests {
   "browser:state": { args: []; result: BrowserStateSnapshot };
-  "browser:new-tab": { args: [url?: string]; result: number | null };
-  "browser:select-tab": { args: [id: number]; result: undefined };
-  "browser:close-tab": { args: [id: number]; result: undefined };
-  "browser:reopen-tab": { args: []; result: number | null };
-  "browser:discard-tab": { args: [id: number]; result: undefined };
-  "browser:toggle-mute": { args: [id: number]; result: undefined };
-  "browser:toggle-pin-tab": { args: [id: number]; result: undefined };
-  "browser:reset-pinned-tab": { args: [id: number]; result: undefined };
-  "browser:duplicate-tab": { args: [id: number]; result: number | null };
-  "browser:tab-menu": { args: [id: number]; result: undefined };
+  "browser:new-tab": { args: [url?: string]; result: string | null };
+  "browser:select-tab": { args: [uid: string]; result: undefined };
+  "browser:close-tab": { args: [uid: string]; result: undefined };
+  "browser:reopen-tab": { args: []; result: string | null };
+  "browser:discard-tab": { args: [uid: string]; result: undefined };
+  "browser:toggle-mute": { args: [uid: string]; result: undefined };
+  "browser:toggle-pin-tab": { args: [uid: string]; result: undefined };
+  "browser:reset-pinned-tab": { args: [uid: string]; result: undefined };
+  "browser:duplicate-tab": { args: [uid: string]; result: string | null };
+  "browser:tab-menu": { args: [uid: string]; result: undefined };
   "browser:history-menu": { args: [direction: "back" | "forward"]; result: undefined };
   "browser:selection-text": { args: []; result: string };
   "browser:step-tab": { args: [delta: -1 | 1]; result: undefined };
@@ -234,7 +233,7 @@ export interface BrowserRequests {
   "browser:history-delete": { args: [url: string]; result: undefined };
   "browser:history-clear": { args: [sinceMs: number]; result: undefined };
   "browser:open-history": { args: []; result: undefined };
-  "browser:open-nav-offset": { args: [offset: -1 | 0 | 1]; result: number | null };
+  "browser:open-nav-offset": { args: [offset: -1 | 0 | 1]; result: string | null };
   "browser:view-source": { args: []; result: undefined };
   "browser:suggest": { args: [query: string]; result: readonly string[] };
   "browser:chrome-profiles": { args: []; result: readonly ChromeProfileSummary[] };
