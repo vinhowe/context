@@ -27,7 +27,6 @@ import {
   attachHostWindowListeners,
   executeBrowserInputAction,
   historyUrlAtOffset,
-  savePageWithDialog,
 } from "./actions.js";
 import { runChromeImport } from "./chrome-import.js";
 import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
@@ -35,12 +34,12 @@ import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js"
 import { isDefaultWebBrowser } from "./default-browser.js";
 import { confirmBeforeUnloadTabs, installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
-import { BrowserExtensionHost } from "./extensions.js";
 import {
+  BrowserExtensionHost,
   registerExtensionApiShims,
   registerExtensionBrowserSync,
   registerGoogleAuthUaPreload,
-} from "./extensions-watch.js";
+} from "./extensions.js";
 import { chromeUserAgent, DEFAULT_BROWSER_URL, normalizeBrowserUrl, sanitizeBrowserRequestHeaders } from "./helpers.js";
 import { BrowserHistoryStore } from "./history-store.js";
 import { installDisplayMediaPicker } from "./media.js";
@@ -151,8 +150,6 @@ export class BrowserManager {
         this.downloads.requestSaveAs(url);
         wc.downloadURL(url);
       },
-      onSavePage: () => void savePageWithDialog(this.ensureHost(), this.pool.activeWebContents()),
-      onPrintPage: () => this.pool.activeWebContents()?.print(),
       onInputAction: (action) => executeBrowserInputAction(action, this),
       onVisit: (url, title, titleOnly) => {
         if (titleOnly) this.history.updateTitle(url, title);

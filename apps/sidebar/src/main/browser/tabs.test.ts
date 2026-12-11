@@ -1,6 +1,6 @@
 import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createThemeBus,
   FakeBaseWindow,
@@ -11,6 +11,7 @@ import {
 import type { BrowserTabEvent, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 
 const themeBus = createThemeBus(true);
+const confirmExternalOpenMock = vi.fn(() => Promise.resolve());
 
 vi.mock("electron", () => ({
   nativeTheme: themeBus,
@@ -18,11 +19,20 @@ vi.mock("electron", () => ({
 }));
 
 vi.mock("./dialogs.js", () => ({
-  confirmExternalOpen: () => Promise.resolve(),
+  confirmExternalOpen: confirmExternalOpenMock,
   wireBeforeUnload: () => undefined,
 }));
 
-const { BrowserTabPool } = await import("./tabs.js");
+const {
+  BROWSER_PAGE_BACKGROUND,
+  BrowserTabPool,
+  createDockedDevToolsView,
+  createTabView,
+  exportTabsSession,
+  summarizeTab,
+} = await import("./tabs.js");
+
+const FAKE_SESSION = {} as unknown as Session;
 
 function makeFakeHost() {
   const win = new FakeBaseWindow({}, { bounds: { x: 0, y: 0, width: 1200, height: 800 } });
@@ -70,7 +80,7 @@ function makeHarness(reentrantExtensions = false) {
   let extRef: ElectronChromeExtensions | null = null;
 
   const pool = new BrowserTabPool({
-    browserSession: {} as unknown as Session,
+    browserSession: FAKE_SESSION,
     getHost: () => win,
     getShellView: () => shellView,
     getExtensions: () => extRef,
@@ -79,12 +89,6 @@ function makeHarness(reentrantExtensions = false) {
       tabsChangedCount += 1;
     },
     onTabEvent: (ev) => tabEvents.push(ev),
-    onTabClosed: () => undefined,
-    onFindResult: () => undefined,
-    onSaveUrlAs: () => undefined,
-    onSavePage: () => undefined,
-    onPrintPage: () => undefined,
-    onInputAction: () => undefined,
   });
 
   if (reentrantExtensions) {
@@ -114,6 +118,13 @@ describe("BrowserTabPool state machine & async IPC races", () => {
   beforeEach(() => {
     FakeWebContentsView.instances = [];
     resetWcIds(100);
+    themeBus.shouldUseDarkColors = true;
+    themeBus.removeAllListeners();
+    confirmExternalOpenMock.mockClear();
+  });
+
+  afterEach(() => {
+    themeBus.removeAllListeners();
   });
 
   it("never oscillates when a stale setLayout for the previous tab races renderer createTab", () => {
@@ -286,5 +297,114 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     tabWc.focused = 0;
     h.pool.setLayout(visibleLayoutFor(a.uid));
     expect(tabWc.focused).toBeGreaterThan(0);
+  });
+
+  it("sets a white #ffffff backing color for web page tabs in both dark and light modes", () => {
+    themeBus.shouldUseDarkColors = true;
+    createTabView(FAKE_SESSION);
+    const darkTab = FakeWebContentsView.instances[0];
+    expect(darkTab?.backgroundHistory).toEqual([BROWSER_PAGE_BACKGROUND]);
+    expect(BROWSER_PAGE_BACKGROUND).toBe("#ffffff");
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    createTabView(FAKE_SESSION);
+    const lightTab = FakeWebContentsView.instances[1];
+    expect(lightTab?.backgroundHistory).toEqual(["#ffffff"]);
+    expect(darkTab?.backgroundHistory).toEqual(["#ffffff"]);
+    expect(themeBus.listenerCount("updated")).toBe(0);
+  });
+
+  it("keeps docked DevTools theme-matched and cleans up its nativeTheme listener on destroy", () => {
+    themeBus.shouldUseDarkColors = true;
+    createDockedDevToolsView(() => undefined);
+    const dt = FakeWebContentsView.instances[0];
+    expect(dt?.backgroundHistory).toEqual(["#171717"]);
+    expect(themeBus.listenerCount("updated")).toBe(1);
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa"]);
+
+    themeBus.shouldUseDarkColors = true;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa", "#171717"]);
+
+    if (dt) {
+      dt.webContents.destroyed = true;
+      dt.webContents.emit("destroyed");
+    }
+    expect(themeBus.listenerCount("updated")).toBe(0);
+
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    expect(dt?.backgroundHistory).toEqual(["#171717", "#fafafa", "#171717"]);
+  });
+
+  it("summarizes and exports pinnedUrl for pinned tabs", () => {
+    const pinnedTab = {
+      uid: "tab-pinned",
+      view: null,
+      wc: null,
+      url: "https://mail.google.com/mail/u/0/#inbox",
+      title: "Gmail",
+      favicon: "",
+      pinnedUrl: "https://mail.google.com/mail/u/0/",
+    };
+    const regularTab = {
+      uid: "tab-regular",
+      view: null,
+      wc: null,
+      url: "https://github.com/",
+      title: "GitHub",
+      favicon: "",
+    };
+    expect(summarizeTab(pinnedTab, () => "secure")).toMatchObject({
+      pinned: true,
+      pinnedUrl: "https://mail.google.com/mail/u/0/",
+    });
+    expect(summarizeTab(regularTab, () => "secure").pinned).toBe(false);
+    expect(exportTabsSession([pinnedTab, regularTab], "tab-pinned")).toEqual({
+      tabs: [
+        {
+          uid: "tab-pinned",
+          url: "https://mail.google.com/mail/u/0/#inbox",
+          title: "Gmail",
+          favicon: "",
+          pinnedUrl: "https://mail.google.com/mail/u/0/",
+        },
+        { uid: "tab-regular", url: "https://github.com/", title: "GitHub", favicon: "" },
+      ],
+      activeIndex: 0,
+    });
+  });
+
+  it("never calls setUserAgent on Google SSO redirects and intercepts external scheme redirects", () => {
+    const h = makeHarness();
+    const { wc } = h.pool.create(h.win, "https://slack.com/signin", true, false);
+    const setUserAgent = vi.fn();
+    Object.assign(wc, { setUserAgent });
+
+    const googleRedirect = { preventDefault: vi.fn() };
+    (wc as unknown as { emit: (ev: string, ...args: unknown[]) => void }).emit(
+      "will-redirect",
+      googleRedirect,
+      "https://accounts.google.com/o/oauth2/v2/auth",
+      false,
+      true,
+    );
+    expect(googleRedirect.preventDefault).not.toHaveBeenCalled();
+    expect(setUserAgent).not.toHaveBeenCalled();
+
+    const slackRedirect = { preventDefault: vi.fn() };
+    (wc as unknown as { emit: (ev: string, ...args: unknown[]) => void }).emit(
+      "will-redirect",
+      slackRedirect,
+      "slack://T123/magic-login",
+      false,
+      true,
+    );
+    expect(slackRedirect.preventDefault).toHaveBeenCalledTimes(1);
+    expect(confirmExternalOpenMock).toHaveBeenCalledWith(h.win, "slack://T123/magic-login");
   });
 });

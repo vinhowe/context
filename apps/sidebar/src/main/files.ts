@@ -30,3 +30,44 @@ export function writeJson(
     opts?.onError?.(err);
   }
 }
+
+export class DebouncedJsonStore<T> {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly path: string,
+    private readonly opts: {
+      readonly fallback: T;
+      readonly parse?: (raw: unknown) => T;
+      readonly serialize: () => unknown;
+      readonly debounceMs?: number;
+      readonly pretty?: boolean;
+    },
+  ) {}
+
+  load(): T {
+    return readJson(this.path, this.opts.fallback, this.opts.parse);
+  }
+
+  schedule(): void {
+    const delay = this.opts.debounceMs ?? 0;
+    if (delay <= 0) {
+      this.flush();
+      return;
+    }
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.flush();
+    }, delay);
+    this.timer.unref();
+  }
+
+  flush(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    writeJson(this.path, this.opts.serialize(), this.opts.pretty ? { pretty: true } : undefined);
+  }
+}

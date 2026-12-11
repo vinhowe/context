@@ -7,7 +7,7 @@ import type {
   BrowserPermissionPrompt,
   BrowserSiteInfo,
 } from "../../shared/browser-overlay.js";
-import { readJson, writeJson } from "../files.js";
+import { DebouncedJsonStore } from "../files.js";
 
 const FILE_NAME = "browser-permissions.json";
 
@@ -88,15 +88,40 @@ type PromptFn = (
   prompt: Omit<BrowserPermissionPrompt, "requestId">,
 ) => Promise<{ decision: BrowserPermissionDecision; remember: boolean }>;
 
+type PermissionGrants = Map<string, Map<BrowserPermissionKind, BrowserPermissionDecision>>;
+
+function parseGrants(raw: unknown): PermissionGrants {
+  const grants: PermissionGrants = new Map();
+  if (typeof raw !== "object" || raw === null) return grants;
+  for (const [origin, perms] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof perms !== "object" || perms === null) continue;
+    const map = new Map<BrowserPermissionKind, BrowserPermissionDecision>();
+    for (const [k, v] of Object.entries(perms as Record<string, unknown>)) {
+      if (isManagedPermission(k) && (v === "allow" || v === "block")) map.set(k, v);
+    }
+    if (map.size > 0) grants.set(origin, map);
+  }
+  return grants;
+}
+
 /** Persisted per-origin permission store plus in-session self-signed certificate overrides. */
 export class BrowserPermissionStore {
-  private readonly grants = new Map<string, Map<BrowserPermissionKind, BrowserPermissionDecision>>();
+  private readonly grants: PermissionGrants;
   private readonly certOverrides = new Set<string>();
-  private readonly file: string;
+  private readonly store: DebouncedJsonStore<PermissionGrants>;
 
   constructor(userDataDir: string) {
-    this.file = join(userDataDir, FILE_NAME);
-    this.load();
+    this.store = new DebouncedJsonStore<PermissionGrants>(join(userDataDir, FILE_NAME), {
+      fallback: new Map(),
+      parse: parseGrants,
+      serialize: () => {
+        const out: Record<string, Record<string, BrowserPermissionDecision>> = {};
+        for (const [origin, map] of this.grants) out[origin] = Object.fromEntries(map.entries());
+        return out;
+      },
+      pretty: true,
+    });
+    this.grants = this.store.load();
   }
 
   getDecision(origin: string, permission: BrowserPermissionKind): BrowserPermissionDecision | null {
@@ -112,7 +137,7 @@ export class BrowserPermissionStore {
       map.set(permission, decision);
       this.grants.set(origin, map);
     }
-    this.save();
+    this.store.schedule();
   }
 
   listForOrigin(origin: string): BrowserPermissionEntry[] {
@@ -218,31 +243,5 @@ export class BrowserPermissionStore {
     if (remember) this.setDecision(origin, permission, decision);
     if (decision !== "allow") return false;
     return permission === "media" ? askMacMediaAccess(mediaTypes ?? ["video"]) : true;
-  }
-
-  private parseOriginGrants(perms: unknown): Map<BrowserPermissionKind, BrowserPermissionDecision> {
-    const map = new Map<BrowserPermissionKind, BrowserPermissionDecision>();
-    if (typeof perms !== "object" || perms === null) return map;
-    for (const [k, v] of Object.entries(perms as Record<string, unknown>)) {
-      if (isManagedPermission(k) && (v === "allow" || v === "block")) map.set(k, v);
-    }
-    return map;
-  }
-
-  private load(): void {
-    const parsed = readJson<unknown>(this.file, null);
-    if (typeof parsed !== "object" || parsed === null) return;
-    for (const [origin, perms] of Object.entries(parsed as Record<string, unknown>)) {
-      const map = this.parseOriginGrants(perms);
-      if (map.size > 0) this.grants.set(origin, map);
-    }
-  }
-
-  private save(): void {
-    const out: Record<string, Record<string, BrowserPermissionDecision>> = {};
-    for (const [origin, map] of this.grants) {
-      out[origin] = Object.fromEntries(map.entries());
-    }
-    writeJson(this.file, out, { pretty: true });
   }
 }
