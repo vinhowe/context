@@ -1,12 +1,12 @@
 import { CanvasGestureArbiter } from "#lib/canvas-gesture-arbiter";
 import { resolveViewportDims } from "#lib/canvas-perf";
-import { buildWidgetActions } from "#lib/canvas-projection";
+import type { CanvasSessionController } from "#lib/canvas-session.svelte";
+import { observeElementRect } from "#lib/dom-observers";
 import { captureHtmlSnapshotDataUrl } from "#lib/gpu/html-snapshot-capture";
 import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "#lib/gpu/live-drawable-slice";
 import type { SurfaceRenderer } from "#lib/gpu/types";
-import type { LiveFrameCoordinator } from "#lib/live-frame-controller";
-import { type CanvasBridge, canvasCall, canvasCallVoid } from "#lib/wasm/bridge";
+import { canvasCall, canvasCallVoid } from "#lib/wasm/bridge";
 import type { VisibleWidget } from "#lib/wasm/widget-types";
 import {
   createWidgetController,
@@ -62,35 +62,16 @@ function blurActiveWidgetElement(exceptNodeId?: string): void {
   if (widgetId && widgetId !== exceptNodeId) activeEl.blur();
 }
 
-export interface WidgetBindingSession {
-  readonly bridge: CanvasBridge | null;
-  readonly canvasEl: HTMLCanvasElement | undefined;
-  readonly viewportSize: { width: number; height: number } | undefined;
-  readonly renderer: SurfaceRenderer | null;
-  readonly liveFrameCoord: LiveFrameCoordinator | null;
-  readonly active: boolean;
-  readonly bootSession: { readonly readOnly: boolean };
-  readonly toolMode: string;
-  readonly cameraMoving: boolean;
-  readonly canvasPointerDown: boolean;
-  readonly isDrawingInk: boolean;
-  readonly view: { readonly selectionOverlay: { readonly selected_ids: readonly string[] } };
-  widgetView: WidgetViewState;
-  readonly onCanvasPointerActive: (down: boolean) => void;
-  readonly refreshAndDirty: () => void;
-  readonly commitAndDirty: () => void;
-}
-
-function isSelectReady(s: WidgetBindingSession): boolean {
+function isSelectReady(s: CanvasSessionController): boolean {
   return !s.bootSession.readOnly && s.toolMode === "select";
 }
 
-function isCaptureBusy(s: WidgetBindingSession): boolean {
+function isCaptureBusy(s: CanvasSessionController): boolean {
   return s.cameraMoving || s.canvasPointerDown || s.isDrawingInk;
 }
 
 function createSelectedWidgetTapActivator(
-  s: WidgetBindingSession,
+  s: CanvasSessionController,
   getWidgetView: () => WidgetViewState,
   onActivate: (sx: number, sy: number) => boolean,
   arbiter: CanvasGestureArbiter,
@@ -161,31 +142,6 @@ export interface CanvasWidgetBindings {
   readWidgetHtml: (id: string) => string | null;
 }
 
-function createCanvasOriginReader(getCanvasEl: () => HTMLCanvasElement | undefined) {
-  let cachedEl: HTMLCanvasElement | undefined;
-  let cachedOrigin: { left: number; top: number } | null = null;
-  let obs: ResizeObserver | null = null;
-  const invalidate = (): void => {
-    cachedOrigin = null;
-  };
-  return (): { left: number; top: number } | null => {
-    const el = getCanvasEl();
-    if (!el) return null;
-    if (el !== cachedEl) {
-      obs?.disconnect();
-      cachedEl = el;
-      cachedOrigin = null;
-      obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
-      obs?.observe(el);
-    }
-    if (!cachedOrigin) {
-      const r = el.getBoundingClientRect();
-      cachedOrigin = { left: r.left, top: r.top };
-    }
-    return cachedOrigin;
-  };
-}
-
 function forwardWidgetWheel(
   canvasEl: HTMLCanvasElement | undefined,
   origin: { left: number; top: number } | null,
@@ -210,8 +166,19 @@ function forwardWidgetWheel(
   );
 }
 
+function commitWidgetState(s: CanvasSessionController, id: string, json: string, summary?: string | null): boolean {
+  return s.bridge
+    ? canvasCall<boolean>(
+        s.bridge.canvas,
+        "update_widget_state",
+        { node_id: id, state_json: json, summary: summary ?? null },
+        false,
+      )
+    : false;
+}
+
 function buildBoundWidgetController(
-  s: WidgetBindingSession,
+  s: CanvasSessionController,
   onViewChange: (next: WidgetViewState) => void,
 ): WidgetController {
   return createWidgetController({
@@ -227,15 +194,7 @@ function buildBoundWidgetController(
     endWidgetInteraction: () => {
       if (s.bridge) canvasCallVoid(s.bridge.canvas, "end_widget_interaction");
     },
-    updateWidgetState: (id, json, summary) =>
-      s.bridge
-        ? canvasCall<boolean>(
-            s.bridge.canvas,
-            "update_widget_state",
-            { node_id: id, state_json: json, summary: summary ?? null },
-            false,
-          )
-        : false,
+    updateWidgetState: (id, json, summary) => commitWidgetState(s, id, json, summary),
     updateWidgetRuntime: (commit) => s.bridge?.updateWidgetRuntime(commit) ?? false,
     isReadOnly: () => s.bootSession.readOnly || !s.active,
     captureLiveSnapshot: (nodeId) => s.renderer?.captureLiveWidgetSnapshot?.(nodeId) ?? null,
@@ -251,7 +210,7 @@ function buildBoundWidgetController(
 }
 
 function buildLiveCanvasHost(
-  s: WidgetBindingSession,
+  s: CanvasSessionController,
   onInteracted: (nodeId: string) => void,
   readOrigin: () => { left: number; top: number } | null,
 ): LiveHtmlInCanvasHost {
@@ -294,10 +253,19 @@ function buildLiveCanvasHost(
 }
 
 /** Bind widget session controller, raster capture, tap activation, and live-frame sync for `CanvasApp`. */
-export function createCanvasWidgetBindings(s: WidgetBindingSession): CanvasWidgetBindings {
+export function createCanvasWidgetBindings(s: CanvasSessionController): CanvasWidgetBindings {
   let latestView: WidgetViewState = EMPTY_WIDGET_VIEW;
   let overlayCanvas: HTMLCanvasElement | null = null;
-  const readOrigin = createCanvasOriginReader(() => s.canvasEl);
+  let trackedRect: { el: HTMLCanvasElement; obs: ReturnType<typeof observeElementRect> } | null = null;
+  const readOrigin = (): { left: number; top: number } | null => {
+    const el = s.canvasEl;
+    if (!el) return null;
+    if (trackedRect?.el !== el) {
+      trackedRect?.obs.dispose();
+      trackedRect = { el, obs: observeElementRect(el) };
+    }
+    return trackedRect.obs.read();
+  };
   const widgetCtrl = buildBoundWidgetController(s, (next) => {
     latestView = next;
     s.widgetView = next;
@@ -319,11 +287,21 @@ export function createCanvasWidgetBindings(s: WidgetBindingSession): CanvasWidge
   );
   return {
     widgetCtrl,
-    widgetActions: buildWidgetActions(widgetCtrl),
+    widgetActions: {
+      onMessage: (id, raw) => widgetCtrl.handleSandboxMessage(id, raw),
+      onTimeout: (id) => widgetCtrl.handleTimeout(id),
+      onDone: () => widgetCtrl.deactivate(),
+    },
     widgetTap,
     onWidgetWheel: (widget, wheel) => forwardWidgetWheel(s.canvasEl, readOrigin(), widget, wheel),
     liveCanvasHost: buildLiveCanvasHost(s, handleWidgetInteracted, readOrigin),
-    attachGestureRoot: (el) => arbiter.attachRoot(el),
+    attachGestureRoot: (el) => {
+      if (!el) {
+        trackedRect?.obs.dispose();
+        trackedRect = null;
+      }
+      arbiter.attachRoot(el);
+    },
     resetGestures: () => arbiter.reset(),
     setOverlayCanvas: (el) => {
       overlayCanvas = el;
@@ -331,17 +309,7 @@ export function createCanvasWidgetBindings(s: WidgetBindingSession): CanvasWidge
     },
     syncOverlayCanvas: (r) => r?.setOverlayCanvas?.(overlayCanvas),
     updateWidgetState: (id, json, sum) => {
-      if (
-        s.bridge &&
-        canvasCall<boolean>(
-          s.bridge.canvas,
-          "update_widget_state",
-          { node_id: id, state_json: json, summary: sum ?? null },
-          false,
-        )
-      ) {
-        s.commitAndDirty();
-      }
+      if (commitWidgetState(s, id, json, sum)) s.commitAndDirty();
     },
     resizeWidgetNode: (id, width, height) => {
       if (s.bridge && canvasCall<boolean>(s.bridge.canvas, "resize_node", { node_id: id, width, height }, false)) {

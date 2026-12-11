@@ -77,7 +77,6 @@ export type {
   VisibleConnector,
   VisibleSection,
 } from "#lib/wasm/types";
-export { EMPTY_SELECTION_OVERLAY } from "#lib/wasm/types";
 
 export interface CanvasBridge {
   readonly canvas: WasmCanvas;

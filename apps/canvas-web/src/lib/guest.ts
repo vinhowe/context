@@ -1,4 +1,4 @@
-import { readBoardIdFromUrl } from "./board-session-url.ts";
+import { readBoardIdFromUrl } from "./board-session.ts";
 import { canvasApiUrl, getCanvasHostConfig } from "./host-config.ts";
 
 export type ShareRole = "view" | "edit";

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CanvasFrameProfiler, createCameraProjectionScheduler } from "./canvas-perf.ts";
-import type { CanvasOverlaySnapshot } from "./canvas-projection.ts";
+import { CanvasFrameProfiler, type CanvasOverlaySnapshot, createCameraProjectionScheduler } from "./canvas-perf.ts";
 import { computeMipLevelCount, GpuMipmapGenerator } from "./gpu/mipmap.ts";
 import { createFakeGpuDevice } from "./gpu/test-harness.ts";
 import { createPipeline } from "./gpu/webgpu-helpers.ts";

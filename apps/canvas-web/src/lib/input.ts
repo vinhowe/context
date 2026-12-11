@@ -5,7 +5,7 @@
 // - Unified pointer forwarding (getCoalescedEvents) straight into Rust's tool router
 // - Delegates keyboard chords & spring-loaded holds to the central Rust Keymap
 
-import { createCanvasRectCache } from "#lib/canvas-perf";
+import { observeElementRect } from "#lib/dom-observers";
 import {
   encodeKeyMods,
   encodePointerMods,
@@ -66,7 +66,7 @@ export class CanvasInputController {
   private lastTickMs = 0;
   private sampleScratch = new Float64Array(64);
   private ac: AbortController | null = null;
-  private rectCache: ReturnType<typeof createCanvasRectCache> | null = null;
+  private rectCache: ReturnType<typeof observeElementRect> | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -79,7 +79,7 @@ export class CanvasInputController {
     this.ac = ac;
     const { signal } = ac;
     const nonPassive = { passive: false, signal };
-    this.rectCache = createCanvasRectCache(this.canvas, signal);
+    this.rectCache = observeElementRect(this.canvas, signal);
 
     const onWheel = (e: WheelEvent): void => this.handleWheel(e);
     const onTouchStart = (e: TouchEvent): void => this.handleTouchStart(e);

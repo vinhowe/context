@@ -1,3 +1,4 @@
+import { observeDarkTheme } from "#lib/dom-observers";
 import type { ToolbarMeshPack } from "#lib/gpu/toolbar-3d-mesh";
 import { disposeToolbarGpuState, watchToolbarGpuRecovery } from "#lib/gpu/toolbar-3d-setup";
 import type { ToolbarGpuState } from "#lib/gpu/toolbar-3d-types";
@@ -92,8 +93,7 @@ export class Chrome3DSurfaceHost {
   private msaa: MsaaTargets | null = null;
   private readonly recovery: { dispose: () => void };
   private readonly resizeObserver: ResizeObserver;
-  private readonly themeObserver: MutationObserver;
-  private readonly mediaDark: MediaQueryList | null;
+  private readonly stopTheme: () => void;
   private readonly maxDtSec: number;
   private rafId: number | null = null;
   private lastTs = 0;
@@ -114,14 +114,7 @@ export class Chrome3DSurfaceHost {
     });
     this.resizeObserver = new ResizeObserver(() => opts.onResize());
     this.resizeObserver.observe(opts.resizeTarget);
-    this.themeObserver = new MutationObserver(() => opts.onThemeChange());
-    this.themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme"],
-    });
-    this.mediaDark =
-      typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(prefers-color-scheme: dark)") : null;
-    this.mediaDark?.addEventListener("change", this.handleThemeChange);
+    this.stopTheme = observeDarkTheme(() => opts.onThemeChange(), { watchRootAttributes: true }).dispose;
   }
 
   wake(): void {
@@ -143,13 +136,10 @@ export class Chrome3DSurfaceHost {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
     this.resizeObserver.disconnect();
-    this.themeObserver.disconnect();
-    this.mediaDark?.removeEventListener("change", this.handleThemeChange);
+    this.stopTheme();
     this.recovery.dispose();
     this.releaseGpuResources();
   }
-
-  private readonly handleThemeChange = (): void => this.opts.onThemeChange();
 
   private readonly tick = (now: number): void => {
     this.rafId = null;

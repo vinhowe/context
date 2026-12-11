@@ -1,4 +1,4 @@
-import { pickFallbackBoard } from "./board-session-url.ts";
+import { pickFallbackBoard } from "./board-session.ts";
 import { type BoardSummary, updateBoard } from "./boards-api.ts";
 import type { ActionDescriptor } from "./wasm/types.ts";
 

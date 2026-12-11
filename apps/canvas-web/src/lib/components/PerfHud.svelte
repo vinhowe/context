@@ -3,6 +3,7 @@
   import { Button, FloatingBar, Icon, Tooltip } from "@context/ui";
   import { onMount } from "svelte";
   import type { StressPresetId } from "#lib/dev-stress-board";
+  import { isDarkTheme } from "#lib/dom-observers";
   import { getCanvasHostConfig } from "#lib/host-config";
   import { drawPerfSparkline, isPerfHudDevEnvironment, readPerfHudEnabled, writePerfHudEnabled } from "#lib/perf-hud";
   import type { PerfHitchRecord } from "#lib/perf-telemetry";
@@ -52,11 +53,6 @@
     return next;
   }
 
-  function detectDark(): boolean {
-    if (typeof document !== "undefined" && document.documentElement.classList.contains("dark")) return true;
-    return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-
   function drawSpark(samples: readonly number[], budget: number): void {
     const ctx = sparkCanvas?.getContext("2d");
     if (!ctx) return;
@@ -65,7 +61,7 @@
       height: GRAPH_H,
       dpr: window.devicePixelRatio || 1,
       samples,
-      isDark: detectDark(),
+      isDark: isDarkTheme(),
       budgetMs: budget,
     });
   }

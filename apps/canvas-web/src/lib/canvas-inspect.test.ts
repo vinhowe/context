@@ -71,14 +71,16 @@ export default async function init() {
   return { memory: new WebAssembly.Memory({ initial: 1 }) };
 }
 `,
-  "#lib/canvas-helpers": `
-export function buildInputController() {
-  return { attach() {}, detach() {}, resetForBoardSwitch() {} };
+  "#lib/gpu/webgpu-renderer": "export async function createWebGpuRenderer() { return null; }",
+  "#lib/sync": "export class CanvasSyncTransport { start() {} flushOutbox() {} sendPresence() {} dispose() {} }",
+  "#lib/input": `
+export class CanvasInputController {
+  attach() {}
+  detach() {}
+  resetForBoardSwitch() {}
+  flushFrame() { return false; }
+  hasPendingFrame() { return false; }
 }
-export function createBrowserBoardDeps() { return {}; }
-export function stepCanvasFrame() { return { dirty: false, presenceActive: false }; }
-export function watchPrimaryPointerModality() { return () => undefined; }
-export function parseToolMode(v) { return v; }
 `,
   "#lib/board-session": `
 export function createBoardSessionManager() {
@@ -124,7 +126,7 @@ registerHooks({
 });
 
 const { createCanvasBridge } = await import("./wasm/bridge.ts");
-const { readOverlaySnapshot, syncInlineEdit } = await import("./canvas-projection.ts");
+const { readOverlaySnapshot, syncInlineEdit } = await import("./canvas-perf.ts");
 
 function installFakeBrowserGlobals(devicePixelRatio: number): () => void {
   const prevWin = (globalThis as { window?: unknown }).window;

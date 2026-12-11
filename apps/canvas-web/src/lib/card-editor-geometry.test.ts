@@ -116,9 +116,9 @@ void describe("CardEditorOverlay live pose tracking", () => {
     assert.ok(compiled.includes("editorBoxStyle("));
 
     // Verify scene-motion presence ticks refresh overlay projection including editSession.
-    const helpers = readFileSync(resolve(import.meta.dirname, "canvas-helpers.ts"), "utf8");
-    const projection = readFileSync(resolve(import.meta.dirname, "canvas-projection.ts"), "utf8");
-    assert.match(helpers, /if \(\(step & 2\) !== 0[^)]*\) session\.refreshOverlayProjection\(\);/);
-    assert.ok(projection.includes("editSession: bridge.readActiveEditSession()"));
+    const runtime = readFileSync(resolve(import.meta.dirname, "canvas-runtime.ts"), "utf8");
+    const perf = readFileSync(resolve(import.meta.dirname, "canvas-perf.ts"), "utf8");
+    assert.match(runtime, /if \(\(step & 2\) !== 0[^)]*\) session\.refreshOverlayProjection\(\);/);
+    assert.ok(perf.includes("editSession: bridge.readActiveEditSession()"));
   });
 });

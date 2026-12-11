@@ -1,8 +1,18 @@
-import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
 import type { RendererDiagnostics, SurfaceRenderer } from "#lib/gpu/types";
 import type { ResolvedBootSession } from "#lib/guest";
 import type { ToolMode } from "#lib/input";
-import type { CanvasBridge, CanvasViewportInspection } from "#lib/wasm/bridge";
+import type {
+  CanvasBridge,
+  CanvasViewportInspection,
+  EditSessionView,
+  PeerCursor,
+  SelectionOverlayView,
+  SemanticNode,
+  VisibleConnector,
+  VisibleSection,
+} from "#lib/wasm/bridge";
+import { canvasCallVoid } from "./wasm/client-delegates.ts";
+import { EMPTY_SELECTION_OVERLAY } from "./wasm/types.ts";
 import { CanvasFrameProfiler, type CanvasPerfHandle } from "./perf-profiler.ts";
 import {
   createPerfBeaconFlusher,
@@ -14,6 +24,65 @@ import {
 } from "./perf-telemetry.ts";
 
 export { CanvasFrameProfiler };
+
+export interface CanvasOverlaySnapshot {
+  remotePeers: PeerCursor[];
+  visibleSections: VisibleSection[];
+  visibleConnectors: VisibleConnector[];
+  selectionOverlay: SelectionOverlayView;
+  editSession: EditSessionView | null;
+  semanticNodes: SemanticNode[];
+}
+
+export const EMPTY_OVERLAY_SNAPSHOT: CanvasOverlaySnapshot = {
+  remotePeers: [],
+  visibleSections: [],
+  visibleConnectors: [],
+  selectionOverlay: EMPTY_SELECTION_OVERLAY,
+  editSession: null,
+  semanticNodes: [],
+};
+
+export type InlineEditKind = "section" | "connector" | "widget";
+
+/** Read screen-projected overlay slices from WASM, preserving existing semantic nodes. */
+export function readOverlaySnapshot(
+  bridge: CanvasBridge,
+  canvasEl: HTMLCanvasElement,
+  semanticNodes: SemanticNode[],
+  viewportSize?: { width: number; height: number },
+): CanvasOverlaySnapshot {
+  const { w, h } = resolveViewportDims(canvasEl, viewportSize);
+  bridge.hydrateVisibleLinkFavicons?.(w, h);
+  return {
+    remotePeers: bridge.readRemotePeers(),
+    visibleSections: bridge.readVisibleSections(w, h),
+    visibleConnectors: bridge.readVisibleConnectors(w, h),
+    selectionOverlay: bridge.readSelectionOverlay(),
+    editSession: bridge.readActiveEditSession(),
+    semanticNodes,
+  };
+}
+
+/** Sync active section/connector/widget inline-edit target to WASM and optionally mark dirty. */
+export function syncInlineEdit(
+  bridge: CanvasBridge | null,
+  kind: InlineEditKind,
+  id: string | null,
+  markDirty?: () => void,
+): string | null {
+  if (bridge) {
+    const op =
+      kind === "section"
+        ? "set_editing_section"
+        : kind === "connector"
+          ? "set_editing_connector"
+          : "set_editing_widget";
+    canvasCallVoid(bridge.canvas, op, { node_id: id });
+  }
+  markDirty?.();
+  return id;
+}
 
 export interface CanvasEditState {
   isEditingAny: boolean;
@@ -169,51 +238,6 @@ export function resolveViewportDims(
   const w = viewportSize && viewportSize.width > 0 ? viewportSize.width : canvasEl.clientWidth;
   const h = viewportSize && viewportSize.height > 0 ? viewportSize.height : canvasEl.clientHeight;
   return { w, h };
-}
-
-/** Observe a canvas element's CSS dimensions without triggering layout reads in the RAF render loop. */
-export function observeCanvasViewportSize(el: HTMLCanvasElement): {
-  size: { width: number; height: number };
-  dispose: () => void;
-} {
-  const size = { width: el.clientWidth, height: el.clientHeight };
-  const sync = (): void => {
-    size.width = el.clientWidth;
-    size.height = el.clientHeight;
-  };
-  const obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
-  obs?.observe(el);
-  return { size, dispose: () => obs?.disconnect() };
-}
-
-/** Cache a canvas element's `left`/`top` bounding rect via `ResizeObserver` + scroll/resize invalidation. */
-export function createCanvasRectCache(
-  el: HTMLCanvasElement,
-  signal: AbortSignal,
-): {
-  read: () => { left: number; top: number };
-  dispose: () => void;
-} {
-  let cached: { left: number; top: number } | null = null;
-  const invalidate = (): void => {
-    cached = null;
-  };
-  const obs = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
-  obs?.observe(el);
-  window.addEventListener("resize", invalidate, { passive: true, signal });
-  window.addEventListener("scroll", invalidate, { passive: true, capture: true, signal });
-  return {
-    read: () => {
-      if (cached) return cached;
-      const r = el.getBoundingClientRect();
-      cached = { left: r.left, top: r.top };
-      return cached;
-    },
-    dispose: () => {
-      obs?.disconnect();
-      cached = null;
-    },
-  };
 }
 
 /** Read only active editing overlays during camera motion (zero unused WASM JSON round-trips). */

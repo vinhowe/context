@@ -34,18 +34,18 @@
   }
 
   const editingSection = $derived(
-    session.inlineEdit.sectionId
-      ? (session.view.visibleSections.find((s) => s.node_id === session.inlineEdit.sectionId) ?? null)
+    session.editingSectionId
+      ? (session.view.visibleSections.find((s) => s.node_id === session.editingSectionId) ?? null)
       : null,
   );
   const editingConnector = $derived(
-    session.inlineEdit.connectorId
-      ? (session.view.visibleConnectors.find((c) => c.node_id === session.inlineEdit.connectorId) ?? null)
+    session.editingConnectorId
+      ? (session.view.visibleConnectors.find((c) => c.node_id === session.editingConnectorId) ?? null)
       : null,
   );
   const editingWidget = $derived(
-    session.inlineEdit.widgetId
-      ? (session.widgetView.widgets.find((w) => w.node_id === session.inlineEdit.widgetId) ?? null)
+    session.editingWidgetId
+      ? (session.widgetView.widgets.find((w) => w.node_id === session.editingWidgetId) ?? null)
       : null,
   );
   const widgetMeta = $derived(editingWidget ? resolveWidgetTitle(editingWidget) : null);
@@ -53,13 +53,13 @@
   function commitSection(value: string): void {
     const current = editingSection;
     if (!current) return;
-    session.inlineEdit.commit("section", current.node_id, value);
+    session.commitInlineEdit("section", current.node_id, value);
   }
 
   function commitConnector(value: string): void {
     const current = editingConnector;
     if (!current) return;
-    session.inlineEdit.commit("connector", current.node_id, value);
+    session.commitInlineEdit("connector", current.node_id, value);
   }
 
   function commitWidget(value: string): void {
@@ -68,10 +68,10 @@
     if (!current || !meta) return;
     const trimmed = value.trim();
     if (!meta.hasCustomTitle && trimmed === meta.initialTitle) {
-      session.inlineEdit.set("widget", null);
+      session.setInlineEdit("widget", null);
       return;
     }
-    session.inlineEdit.commit("widget", current.node_id, trimmed);
+    session.commitInlineEdit("widget", current.node_id, trimmed);
   }
 </script>
 
@@ -92,7 +92,7 @@
           vimMode={session.toolPrefs.vim_mode}
           onVimSubModeChange={session.setVimSubMode}
           onCommit={commitSection}
-          onCancel={() => session.inlineEdit.set("section", null)}
+          onCancel={() => session.setInlineEdit("section", null)}
           class="pointer-events-auto h-full min-w-28 rounded-control border border-foreground bg-surface px-2 font-sans font-medium text-foreground shadow-sm outline-none"
           style="font-size: {Math.max(10, 12 * editingSection.zoom)}px"
         />
@@ -117,7 +117,7 @@
           vimMode={session.toolPrefs.vim_mode}
           onVimSubModeChange={session.setVimSubMode}
           onCommit={commitConnector}
-          onCancel={() => session.inlineEdit.set("connector", null)}
+          onCancel={() => session.setInlineEdit("connector", null)}
           class="pointer-events-auto h-6 min-w-21 rounded-control border border-foreground bg-surface px-2 text-center font-sans font-medium text-foreground shadow-sm outline-none placeholder:text-muted-foreground"
           style="font-size: {Math.max(10, 12 * editingConnector.zoom)}px"
         />
@@ -142,7 +142,7 @@
           vimMode={session.toolPrefs.vim_mode}
           onVimSubModeChange={session.setVimSubMode}
           onCommit={commitWidget}
-          onCancel={() => session.inlineEdit.set("widget", null)}
+          onCancel={() => session.setInlineEdit("widget", null)}
           class="pointer-events-auto h-full min-w-28 rounded-control border border-foreground bg-surface px-2 font-sans text-2xs font-medium text-foreground shadow-sm outline-none [field-sizing:content]"
           style="max-width: {Math.max(110, Math.min(editingWidget.screen_width, 280))}px"
         />

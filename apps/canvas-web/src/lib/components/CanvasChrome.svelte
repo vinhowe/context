@@ -16,6 +16,7 @@
   import GuestAgentDialog from "#lib/components/GuestAgentDialog.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
   import PerfHud from "#lib/components/PerfHud.svelte";
+  import { observeDarkTheme } from "#lib/dom-observers";
   import { boardIdForStressPreset, getStressPresetForBoardId, type StressPresetId } from "#lib/dev-stress-board";
   import SelectionBar from "#lib/components/SelectionBar.svelte";
   import ShareDialog from "#lib/components/ShareDialog.svelte";
@@ -40,15 +41,8 @@
   let isDark = $state(false);
   const fatalError = $derived(session.bootSession.guestError ?? session.meta.gpuError);
 
-  // invariant-ignore: no-unreasoned-effect -- subscribes to external window.matchMedia prefers-color-scheme listener
-  $effect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    isDark = mq.matches;
-    const onChange = (e: MediaQueryListEvent) => (isDark = e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  });
+  // invariant-ignore: no-unreasoned-effect -- subscribes to external prefers-color-scheme listener
+  $effect(() => observeDarkTheme((dark) => (isDark = dark), { immediate: true }).dispose);
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
   $effect(() => {
     if (session.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
@@ -86,9 +80,9 @@
       readOnly={session.bootSession.readOnly}
       mcpAllowed={session.bootSession.mcpAllowed}
       currentBoardTitle={session.meta.title}
-      onOpenBoardSwitcher={session.openSwitcher}
-      onOpenPalette={session.openPalette}
-      onOpenShare={session.openShare}
+      onOpenBoardSwitcher={() => (session.switcherOpen = true)}
+      onOpenPalette={() => session.togglePalette(true)}
+      onOpenShare={() => (session.shareOpen = true)}
       onOpenAgentConnect={() => (agentConnectOpen = true)}
       onRunAction={session.runAction}
     />
@@ -106,7 +100,7 @@
     activeBoardId={session.bootSession.boardId}
     isActiveBoardArchived={Boolean(session.activeBoard?.archived)}
     mediaNoticeCopyId={mediaUi.noticeCopyId}
-    onDismissDeleted={session.dismissDeletedNotice}
+    onDismissDeleted={() => (session.meta = { ...session.meta, deletedNotice: null })}
     onUndoArchive={() => void session.archiveCtrl.undo()}
     onDismissArchive={session.archiveCtrl.dismiss}
     onRestoreActiveBoard={() => void session.archiveCtrl.toggleActiveBoard()}
@@ -173,7 +167,7 @@
         linkUnfurlStyle={session.isEditingAny ? null : selectionOverlay.active_link_unfurl_style}
         colorPresets={session.toolPrefs.color_presets}
         styleActions={session.styleActions}
-        onEditConnectorLabel={session.editConnectorLabelAction}
+        onEditConnectorLabel={() => session.runAction("connector.edit_label")}
         onRunAction={session.runAction}
       />
     {/if}
@@ -195,7 +189,11 @@
 {/if}
 
 {#if !session.bootSession.readOnly}
-  <CanvasContextMenu menu={session.contextMenu} onRun={session.runMenuAction} onClose={session.closeContextMenu} />
+  <CanvasContextMenu
+    menu={session.contextMenu}
+    onRun={(id: string) => session.runAction(id, "menu")}
+    onClose={session.closeContextMenu}
+  />
 {/if}
 
 <CommandPalette
@@ -204,9 +202,9 @@
   boards={session.meta.boards}
   activeBoardId={session.bootSession.boardId}
   search={session.searchPaletteActions}
-  onRun={session.runPaletteAction}
+  onRun={(id: string) => session.runAction(id, "palette")}
   onSelectBoard={session.selectBoard}
-  onClose={session.closePalette}
+  onClose={() => session.togglePalette(false)}
 />
 
 {#if !session.bootSession.isGuest}
@@ -222,9 +220,13 @@
     onDismissArchiveNotice={session.archiveCtrl.dismiss}
     onDeletedActiveBoard={session.handleDeletedActiveBoard}
     onRefreshMetadata={session.refreshMetadata}
-    onClose={session.closeSwitcher}
+    onClose={() => (session.switcherOpen = false)}
   />
-  <ShareDialog open={session.shareOpen} boardId={session.bootSession.boardId} onClose={session.closeShare} />
+  <ShareDialog
+    open={session.shareOpen}
+    boardId={session.bootSession.boardId}
+    onClose={() => (session.shareOpen = false)}
+  />
 {:else if session.bootSession.mcpAllowed}
   <GuestAgentDialog open={agentConnectOpen} onClose={() => (agentConnectOpen = false)} />
 {/if}
