@@ -69,6 +69,11 @@ pub struct SpringAxis {
 }
 
 impl SpringAxis {
+    #[must_use]
+    pub const fn settled(v: f32) -> Self {
+        Self { v, vel: 0.0 }
+    }
+
     pub(crate) fn step(&mut self, target: f32, p: SpringParams, dt: f32) -> bool {
         let a = (target - self.v) * p.k - self.vel * p.d;
         self.vel += a * dt;
@@ -105,17 +110,11 @@ impl Default for ToolbarIconSpring {
             lift: SpringAxis::default(),
             press: SpringAxis::default(),
             y_off: SpringAxis::default(),
-            scale: SpringAxis { v: 0.96, vel: 0.0 },
-            sh_lx: SpringAxis {
-                v: FIX_SH_LX,
-                vel: 0.0,
-            },
-            sh_ly: SpringAxis {
-                v: FIX_SH_LY,
-                vel: 0.0,
-            },
+            scale: SpringAxis::settled(0.96),
+            sh_lx: SpringAxis::settled(FIX_SH_LX),
+            sh_ly: SpringAxis::settled(FIX_SH_LY),
             inv: SpringAxis::default(),
-            awake: SpringAxis { v: 0.35, vel: 0.0 },
+            awake: SpringAxis::settled(0.35),
             pressed: false,
         }
     }
@@ -216,35 +215,14 @@ fn snap_reduce_motion(
 ) {
     spring.rx = SpringAxis::default();
     spring.ry = SpringAxis::default();
-    spring.lift = SpringAxis {
-        v: lift_target,
-        vel: 0.0,
-    };
-    spring.press = SpringAxis {
-        v: if spring.pressed { 0.5 } else { 0.0 },
-        vel: 0.0,
-    };
+    spring.lift = SpringAxis::settled(lift_target);
+    spring.press = SpringAxis::settled(if spring.pressed { 0.5 } else { 0.0 });
     spring.y_off = SpringAxis::default();
-    spring.scale = SpringAxis {
-        v: target_scale,
-        vel: 0.0,
-    };
-    spring.sh_lx = SpringAxis {
-        v: FIX_SH_LX,
-        vel: 0.0,
-    };
-    spring.sh_ly = SpringAxis {
-        v: FIX_SH_LY,
-        vel: 0.0,
-    };
-    spring.inv = SpringAxis {
-        v: if is_act { 1.0 } else { 0.0 },
-        vel: 0.0,
-    };
-    spring.awake = SpringAxis {
-        v: target_awake,
-        vel: 0.0,
-    };
+    spring.scale = SpringAxis::settled(target_scale);
+    spring.sh_lx = SpringAxis::settled(FIX_SH_LX);
+    spring.sh_ly = SpringAxis::settled(FIX_SH_LY);
+    spring.inv = SpringAxis::settled(if is_act { 1.0 } else { 0.0 });
+    spring.awake = SpringAxis::settled(target_awake);
 }
 
 #[expect(
