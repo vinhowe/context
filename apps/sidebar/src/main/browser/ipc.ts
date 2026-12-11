@@ -60,7 +60,7 @@ type TabChannel = Exclude<keyof BrowserRequests, ExtReadyChannel | PageChannel>;
 function buildTabHandlers(b: BrowserManager): { [K in TabChannel]: BrowserHandler<K> } {
   return {
     "browser:state": () => (b.ensureHost(), b.snapshot()),
-    "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true)),
+    "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true, false)),
     "browser:select-tab": (uid) => {
       if (typeof uid === "string") b.pool.select(uid);
     },

@@ -4,6 +4,7 @@ import type {
   BrowserHostCommand,
   BrowserRequests,
   BrowserStateSnapshot,
+  BrowserTabEvent,
   BrowserTabSummary,
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
@@ -87,13 +88,22 @@ export class BrowserStore {
     return this.snapshot.downloads.filter((d) => d.status === "progressing" || d.status === "paused").length;
   }
 
-  connect(onHostCommand?: (cmd: BrowserHostCommand) => void): () => void {
+  connect(opts?: {
+    readonly onHostCommand?: (cmd: BrowserHostCommand) => void;
+    readonly onTabEvent?: (event: BrowserTabEvent) => void;
+    readonly onHydrated?: (snapshot: BrowserStateSnapshot) => void;
+  }): () => void {
     if (this.connected) return () => undefined;
     this.connected = true;
     const api = browserApi();
+    const markHydrated = () => {
+      if (this.hydrated) return;
+      this.hydrated = true;
+      opts?.onHydrated?.(this.snapshot);
+    };
     void api.getState().then((next) => {
       this.snapshot = next;
-      this.hydrated = true;
+      markHydrated();
     });
     void api.getOverlayState().then((spec) => (this.overlay = spec));
     this.unsubs = [
@@ -104,8 +114,9 @@ export class BrowserStore {
           activeTabUid: payload.activeTabUid,
           canReopenClosed: payload.canReopenClosed,
         };
-        this.hydrated = true;
+        markHydrated();
       }),
+      ...(opts?.onTabEvent ? [api.onTabEvent(opts.onTabEvent)] : []),
       api.onDownloads((downloads) => (this.snapshot = { ...this.snapshot, downloads })),
       api.onExtensions((extensions) => (this.snapshot = { ...this.snapshot, extensions })),
       api.onExtLogs((extensionLogs) => (this.snapshot = { ...this.snapshot, extensionLogs })),
@@ -116,7 +127,7 @@ export class BrowserStore {
       }),
       api.onFindResult((res) => this.patchActiveFind({ result: res })),
       api.onOverlayState((spec) => (this.overlay = spec)),
-      ...(onHostCommand ? [api.onHostCommand(onHostCommand)] : []),
+      ...(opts?.onHostCommand ? [api.onHostCommand(opts.onHostCommand)] : []),
     ];
     return () => {
       if (this.copiedTimer) clearTimeout(this.copiedTimer);

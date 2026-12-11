@@ -246,8 +246,14 @@ export interface BrowserCommands {
   "browser:layout": [layout: BrowserViewportLayout];
 }
 
+export type BrowserTabEvent =
+  | { readonly kind: "created"; readonly uid: string; readonly active: boolean; readonly url: string }
+  | { readonly kind: "activated"; readonly uid: string }
+  | { readonly kind: "closed"; readonly uid: string; readonly nextUid: string | null };
+
 export interface BrowserPushes {
   "browser:tabs": BrowserTabsPayload;
+  "browser:tab-event": BrowserTabEvent;
   "browser:downloads": readonly BrowserDownloadSummary[];
   "browser:extensions": readonly BrowserExtensionInfo[];
   "browser:ext-logs": readonly BrowserExtensionLogEntry[];

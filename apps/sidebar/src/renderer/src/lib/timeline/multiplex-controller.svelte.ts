@@ -2,7 +2,7 @@
 // PaneSurfaces, links surfaces to the active task, and builds WorkspaceStageContext.
 import type { AgentIssuesTarget, AgentThreadRef, AgentThreadSummary } from "@context/agents";
 import type { CanvasHostConfig } from "@context/canvas-web/host";
-import type { BrowserHostCommand, BrowserTabSummary } from "$shared/browser-ipc";
+import type { BrowserHostCommand, BrowserStateSnapshot, BrowserTabEvent, BrowserTabSummary } from "$shared/browser-ipc";
 import type { ContextOpenTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
@@ -126,20 +126,45 @@ export function fallbackSurface(deps: RouteFallbackDeps): PaneSurface {
   );
 }
 
-export function reconcileHydratedBrowserTab(
+export function reconcileHydratedBrowserState(
   timeline: TimelineStore,
   browserStore: BrowserStore,
-  hydratedTab: BrowserTabSummary,
+  snapshot: BrowserStateSnapshot,
 ): void {
+  timeline.syncLiveTabs(snapshot.tabs);
+  const hydratedUid = snapshot.activeTabUid;
   const surface = timeline.focusedPane?.surface;
   if (surface?.kind === "browser") {
-    const persisted = browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid);
-    if (persisted && persisted.uid !== hydratedTab.uid) browserStore.selectTab(persisted.uid);
+    const persisted = snapshot.tabs.find((t) => t.uid === surface.tabUid);
+    if (persisted && persisted.uid !== hydratedUid) browserStore.selectTab(persisted.uid);
     return;
   }
-  if (surface?.kind === "picker" && !timeline.state.activeTaskId) {
-    timeline.syncBrowserActiveTab(hydratedTab.uid);
+  if (hydratedUid && surface?.kind === "picker" && !timeline.state.activeTaskId) {
+    timeline.syncBrowserActiveTab(hydratedUid);
   }
+}
+
+export interface BrowserTabEventHandlerDeps {
+  readonly timeline: TimelineStore;
+  readonly slotRegistry: BrowserPaneSlotRegistry;
+  readonly isStageActive: () => boolean;
+  readonly ensureStage: () => void;
+}
+
+/** Apply a discrete main-originated browser tab event directly to the workspace stage (no feedback loops). */
+export function handleBrowserTabEvent(event: BrowserTabEvent, deps: BrowserTabEventHandlerDeps): void {
+  if (event.kind === "created") {
+    if (!event.active) return;
+    deps.ensureStage();
+    deps.timeline.openSurface({ kind: "browser", tabUid: event.uid });
+    return;
+  }
+  if (event.kind === "activated") {
+    if (deps.isStageActive()) deps.timeline.syncBrowserActiveTab(event.uid);
+    return;
+  }
+  deps.timeline.handleBrowserTabClosed(event.uid, event.nextUid);
+  pruneSlotsForLayout(deps.timeline, deps.slotRegistry);
 }
 
 export function computeFocusedSurfaceKey(

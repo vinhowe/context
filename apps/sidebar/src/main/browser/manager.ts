@@ -145,6 +145,7 @@ export class BrowserManager {
       getExtensions: () => this.chromeExtensions,
       securityFor: (url) => this.permissions.securityFor(url),
       onTabsChanged: () => this.handleTabsChanged(),
+      onTabEvent: (event) => this.push("browser:tab-event", event),
       onTabClosed: (closed) => this.sessionStore.recordClosed(closed),
       onFindResult: (res) => this.push("browser:find-result", res),
       onSaveUrlAs: (wc, url) => {
@@ -253,11 +254,11 @@ export class BrowserManager {
     };
   }
 
-  async createTab(url = DEFAULT_BROWSER_URL, active = true): Promise<string | null> {
+  async createTab(url = DEFAULT_BROWSER_URL, active = true, emitEvent = true): Promise<string | null> {
     await this.ensureReady();
     const win = this.ensureHost();
     if (!win) return null;
-    return this.pool.create(win, url, active).uid;
+    return this.pool.create(win, url, active, emitEvent).uid;
   }
 
   async reopenClosedTab(): Promise<string | null> {

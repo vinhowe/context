@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import type { BrowserFindResult, BrowserTabSummary, BrowserViewportLayout } from "../../shared/browser-ipc.js";
+import type {
+  BrowserFindResult,
+  BrowserTabEvent,
+  BrowserTabSummary,
+  BrowserViewportLayout,
+} from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
 import type { TabContextTarget } from "./context-menu.js";
@@ -33,6 +38,7 @@ export interface TabPoolDeps {
   readonly getExtensions: () => ElectronChromeExtensions | null;
   readonly securityFor: (url: string) => BrowserSiteInfo["security"];
   readonly onTabsChanged: () => void;
+  readonly onTabEvent?: (event: BrowserTabEvent) => void;
   readonly onTabClosed: (closed: SavedTabRecord) => void;
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onSaveUrlAs: (wc: WebContents, url: string) => void;
@@ -98,7 +104,7 @@ export class BrowserTabPool {
     this.deps.onTabsChanged();
   }
 
-  create(win: BaseWindow, url: string, active: boolean): { uid: string; wc: WebContents } {
+  create(win: BaseWindow, url: string, active: boolean, emitEvent = true): { uid: string; wc: WebContents } {
     this.attachHost(win);
     const normalized = normalizeBrowserUrl(url);
     const { view, wc } = createTabView(this.deps.browserSession);
@@ -114,6 +120,9 @@ export class BrowserTabPool {
     void wc.loadURL(normalized).catch(() => undefined);
     this.syncMountedView();
     this.deps.onTabsChanged();
+    if (emitEvent) {
+      this.deps.onTabEvent?.({ kind: "created", uid: tab.uid, active: this.activeUid === tab.uid, url: normalized });
+    }
     return { uid: tab.uid, wc };
   }
 
@@ -147,7 +156,7 @@ export class BrowserTabPool {
     return null;
   }
 
-  select(uid: string): void {
+  select(uid: string, emitEvent = false): void {
     const tab = this.tabs.get(uid);
     if (!tab) return;
     this.materializeIfNeeded(tab);
@@ -158,6 +167,7 @@ export class BrowserTabPool {
     this.syncSingleSlotLayout(tab);
     this.syncMountedView();
     this.deps.onTabsChanged();
+    if (emitEvent) this.deps.onTabEvent?.({ kind: "activated", uid: tab.uid });
   }
 
   /** Reentrancy-safe entry point for `electron-chrome-extensions` `selectTab` callbacks. */
@@ -165,7 +175,7 @@ export class BrowserTabPool {
     if (this.notifyingExtensions) return;
     const uid = this.findUidByWebContentsId(wcId);
     if (!uid || this.activeUid === uid) return;
-    this.select(uid);
+    this.select(uid, true);
   }
 
   /** Reentrancy-safe entry point for `electron-chrome-extensions` `removeTab` callbacks. */
@@ -182,7 +192,7 @@ export class BrowserTabPool {
     const idx = uids.indexOf(this.activeUid);
     if (idx < 0) return;
     const nextUid = uids[(idx + delta + uids.length) % uids.length];
-    if (nextUid !== undefined) this.select(nextUid);
+    if (nextUid !== undefined) this.select(nextUid, true);
   }
 
   jumpToIndex(index: number): void {
@@ -190,7 +200,7 @@ export class BrowserTabPool {
     if (uids.length === 0) return;
     const targetIdx = index >= 8 ? uids.length - 1 : index;
     const uid = uids[targetIdx];
-    if (uid !== undefined) this.select(uid);
+    if (uid !== undefined) this.select(uid, true);
   }
 
   close(uid: string): void {
@@ -420,6 +430,7 @@ export class BrowserTabPool {
         this.activeUid = target.uid;
         this.notifyExtensionSelected(target);
         this.deps.onTabsChanged();
+        this.deps.onTabEvent?.({ kind: "activated", uid: target.uid });
       },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
@@ -452,11 +463,12 @@ export class BrowserTabPool {
     if (this.activeUid === tab.uid) {
       this.activeUid = null;
       const fallback = uids[idx + 1] ?? uids[idx - 1];
-      if (fallback !== undefined) this.select(fallback);
+      if (fallback !== undefined) this.select(fallback, false);
     }
     this.syncMountedView();
     if (this.layout.visible && !this.layout.shellOnTop) this.activeWebContents()?.focus();
     this.deps.onTabsChanged();
+    this.deps.onTabEvent?.({ kind: "closed", uid: tab.uid, nextUid: this.activeUid });
   }
 
   private closePinnedTab(tab: ManagedTab): void {
@@ -467,13 +479,18 @@ export class BrowserTabPool {
       this.discard(tab.uid);
     }
     tab.url = pinnedUrl;
+    let activatedUid: string | null = null;
     if (wasActive) {
       const other =
         [...this.tabs.values()].find((t) => t !== tab && !t.pinnedUrl) ??
         [...this.tabs.values()].find((t) => t !== tab);
-      if (other) this.select(other.uid);
+      if (other) {
+        this.select(other.uid, false);
+        activatedUid = other.uid;
+      }
     }
     this.deps.onTabsChanged();
+    if (activatedUid) this.deps.onTabEvent?.({ kind: "activated", uid: activatedUid });
   }
 
   private syncMountedView(): void {

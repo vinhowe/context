@@ -55,9 +55,10 @@
     createWorkspaceSurfaceActions,
     emptyNavTargets,
     fallbackSurface,
+    handleBrowserTabEvent,
     isUtilityView,
     pruneSlotsForLayout,
-    reconcileHydratedBrowserTab,
+    reconcileHydratedBrowserState,
     surfaceFromRoute,
     type NavTargetState,
     type RouteFallbackDeps,
@@ -164,26 +165,6 @@
     if (!browserStore.hydrated) return;
     const tabs = browserStore.snapshot.tabs;
     untrack(() => timeline.syncLiveTabs(tabs));
-  });
-
-  let hydratedActiveTab = false;
-  let lastSeenActiveTabUid: string | null = null;
-  // invariant-ignore: no-unreasoned-effect -- reflects browser-initiated tab switches (Cmd+Opt+Arrows, Cmd+1..9, new/closed tab, direct WebContentsView focus) into the active browser pane
-  $effect(() => {
-    const uid = browserStore.snapshot.activeTabUid;
-    if (uid === lastSeenActiveTabUid) return;
-    lastSeenActiveTabUid = uid;
-    const tab = uid !== null ? browserStore.snapshot.tabs.find((t) => t.uid === uid) : undefined;
-    if (!tab) return;
-    const stageOn = multiplexActive;
-    untrack(() => {
-      if (!hydratedActiveTab) {
-        hydratedActiveTab = true;
-        reconcileHydratedBrowserTab(timeline, browserStore, tab);
-        return;
-      }
-      if (stageOn) timeline.syncBrowserActiveTab(tab.uid);
-    });
   });
 
   let lastExternalRouteRev = agentsRoute.rev;
@@ -318,7 +299,17 @@
   }
 
   onMount(() => {
-    const disconnectBrowser = browserStore.connect((cmd) => hostCommands[cmd]());
+    const disconnectBrowser = browserStore.connect({
+      onHostCommand: (cmd) => hostCommands[cmd](),
+      onHydrated: (snap) => reconcileHydratedBrowserState(timeline, browserStore, snap),
+      onTabEvent: (event) =>
+        handleBrowserTabEvent(event, {
+          timeline,
+          slotRegistry,
+          isStageActive: () => multiplexActive,
+          ensureStage,
+        }),
+    });
     const stopTimelineClock = timeline.startClock();
     void outlinerStore.init().catch(() => undefined);
     canvasBoardsStore.ensureLoaded();
