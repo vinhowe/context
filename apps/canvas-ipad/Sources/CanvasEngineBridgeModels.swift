@@ -1,8 +1,47 @@
 import Foundation
-import GameController
-import Observation
 import SwiftUI
 import UIKit
+
+struct ActiveAgentTurnState: Equatable, Sendable {
+  let turnId: String
+  var opCount: Int
+  var undoing: Bool = false
+}
+
+/// Pure-Swift copy of a `CanvasFrameView` slice for unit testing `DrawOp` and Slug buffers
+/// via `@testable import CanvasIPad` without re-importing `CanvasBridgingHeader.h`.
+struct CanvasFrameSnapshot: Sendable {
+  let originX: Double
+  let originY: Double
+  let zoom: Double
+  let drawOps: [Float]
+  let rects: [Float]
+  let ink: [Float]
+  let glyphs: [Float]
+  let slugCurves: [Float]
+  let slugBands: [UInt32]
+  let slugEpoch: UInt64
+  let imageQuads: [Float]
+  let imageAssetsEpoch: UInt64
+  let nodeCount: Int
+  let canUndo: Bool
+  let canRedo: Bool
+}
+
+extension PerfHudSnapshot {
+  static let empty = PerfHudSnapshot(
+    samples: [],
+    refreshHz: 120,
+    budgetMs: 8.33,
+    hitchMsPerSec: 0.0,
+    worst1sHitchMsPerSec: 0.0,
+    p95InputMs: 0.0,
+    lastGpuMs: 0.0,
+    peakFrameMs: 0.0,
+    stutterCount: 0,
+    recentHitches: []
+  )
+}
 
 enum CanvasToolMode: UInt8, Sendable {
   case select = 0
@@ -273,6 +312,20 @@ enum CanvasMediaLockState: Equatable, Sendable {
   case unlocked
   case locked
   case mixed
+
+  var boolValue: Bool? {
+    switch self {
+    case .locked: true
+    case .unlocked: false
+    case .none, .mixed: nil
+    }
+  }
+
+  static func resolve(available: Bool, locked: Bool?) -> CanvasMediaLockState {
+    guard available else { return .none }
+    guard let locked else { return .mixed }
+    return locked ? .locked : .unlocked
+  }
 }
 
 enum CanvasMediaSourceSpec: Encodable, Sendable {
@@ -338,4 +391,59 @@ struct WidgetRefreshKey: Equatable, Sendable {
   let hasActiveWidget: Bool
 }
 
+private struct FaviconApiResponse: Decodable {
+  let host: String
+  let sha256: String?
+  let mime: String?
+}
 
+struct ResolvedFavicon: Sendable {
+  let sha256: String
+  let mime: String
+}
+
+/// Session-scoped site-direct favicon cache fetching `GET /api/favicon?host=<host>` once per host.
+actor CanvasFaviconLoader {
+  static let shared = CanvasFaviconLoader()
+
+  private var resolved: [String: ResolvedFavicon?] = [:]
+  private var inFlight: Set<String> = []
+
+  func cached(for host: String) -> (found: Bool, value: ResolvedFavicon?) {
+    if let entry = resolved[host] {
+      return (true, entry)
+    }
+    return (false, nil)
+  }
+
+  func fetchIfNeeded(host: String) async -> ResolvedFavicon? {
+    if let entry = resolved[host] { return entry }
+    if inFlight.contains(host) { return nil }
+    inFlight.insert(host)
+    defer { inFlight.remove(host) }
+
+    let base = CanvasSyncClient.httpBaseString().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard let encoded = host.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+      let url = URL(string: "\(base)/api/favicon?host=\(encoded)")
+    else {
+      resolved[host] = nil
+      return nil
+    }
+    do {
+      let (data, resp) = try await URLSession.shared.data(from: url)
+      guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+        let decoded = try? JSONDecoder().decode(FaviconApiResponse.self, from: data),
+        let sha = decoded.sha256, sha.count == 64,
+        let mime = decoded.mime
+      else {
+        resolved[host] = nil
+        return nil
+      }
+      let entry = ResolvedFavicon(sha256: sha, mime: mime)
+      resolved[host] = entry
+      return entry
+    } catch {
+      return nil
+    }
+  }
+}

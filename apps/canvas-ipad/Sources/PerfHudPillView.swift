@@ -104,10 +104,11 @@ struct PerfHudPillView: View {
   }
 
   private var hitchPopover: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    let hud = bridge.perfHud
+    return VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        Text("\(bridge.refreshHz)Hz")
-        Text("\(String(format: "%.1f", bridge.hitchMsPerSec)) ms/s")
+        Text("\(hud.refreshHz)Hz")
+        Text("\(String(format: "%.1f", hud.hitchMsPerSec)) ms/s")
         Spacer()
       }
       .font(.footnote.weight(.semibold).monospacedDigit())
@@ -115,9 +116,9 @@ struct PerfHudPillView: View {
       Text(
         String(
           format: "1s peak %.0fms/s, in P95 %.1fms, GPU %.1fms",
-          bridge.worst1sHitchMsPerSec,
-          bridge.p95InputMs,
-          bridge.lastGpuMs
+          hud.worst1sHitchMsPerSec,
+          hud.p95InputMs,
+          hud.lastGpuMs
         )
       )
       .font(.caption2.monospacedDigit())
@@ -155,14 +156,14 @@ struct PerfHudPillView: View {
 
       Divider()
 
-      if bridge.recentHitches.isEmpty {
-        Text("No hitches over \(String(format: "%.1f", bridge.budgetMs))ms budget.")
+      if hud.recentHitches.isEmpty {
+        Text("No hitches over \(String(format: "%.1f", hud.budgetMs))ms budget.")
           .font(.caption)
           .foregroundStyle(.secondary)
       } else {
         ScrollView {
           VStack(alignment: .leading, spacing: 6) {
-            ForEach(bridge.recentHitches) { h in
+            ForEach(hud.recentHitches) { h in
               VStack(alignment: .leading, spacing: 2) {
                 HStack {
                   Text(h.gesture)
@@ -236,9 +237,10 @@ struct PerfHudPillView: View {
   }
 
   private var peakReadout: some View {
-    let hitchRate = bridge.hitchMsPerSec
-    let peak = bridge.peakFrameMs
-    let stutters = bridge.stutterCount
+    let hud = bridge.perfHud
+    let hitchRate = hud.hitchMsPerSec
+    let peak = hud.peakFrameMs
+    let stutters = hud.stutterCount
     return HStack(spacing: 2) {
       if hitchRate > 0 {
         Text(String(format: "%.0fms/s", hitchRate))
@@ -254,10 +256,11 @@ struct PerfHudPillView: View {
   }
 
   private var sparkline: some View {
-    let samples = bridge.frameGapsMs
+    let hud = bridge.perfHud
+    let samples = hud.samples
     let slots = graphBars
     let ceilMs = graphCeilMs
-    let budget = bridge.budgetMs
+    let budget = hud.budgetMs
     let redAt = budget <= 9.5 ? 14.0 : 16.7
     let warnAt = budget <= 9.5 ? (budget + 1.5) : 10.0
     return Canvas { context, size in
