@@ -272,7 +272,9 @@
       host.removeEventListener("focusout", onFocusOut);
       if (focused) {
         nav.editorMode = null;
-        nav.editorLost();
+        // Transient editors (e.g. an approval/question card that closed mid-sentence) hold plain keys
+        // until Esc. Composers unmount on deliberate thread/pane switches and must never deadlock `i`.
+        if (!composer) nav.editorLost();
       }
       view?.destroy();
       view = undefined;

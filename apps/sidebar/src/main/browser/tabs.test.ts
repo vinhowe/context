@@ -163,6 +163,7 @@ function makeHarness(reentrantExtensions = false) {
   return {
     pool,
     win,
+    shellView: shellView as unknown as FakeWebContentsView,
     children,
     tabEvents,
     tabsChangedCount: () => tabsChangedCount,
@@ -311,5 +312,43 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     h.pool.setLayout(visibleLayoutFor(a.uid));
     expect(h.children).toHaveLength(1);
     expect(h.children[0]?.webContents.id).toBe(a.wc.id);
+  });
+
+  it("returns OS focus to shellWebContents when leaving a browser tab for an agent pane, overlay, or inactive split", () => {
+    const h = makeHarness();
+    const a = h.pool.create(h.win, "https://example.com/", true, false);
+    const tabWc = a.wc as unknown as FakeWebContents;
+
+    // Activating browser tab focuses its WebContents.
+    h.pool.setLayout(visibleLayoutFor(a.uid));
+    expect(tabWc.focused).toBe(true);
+
+    // Leaving Browser -> Agent (hiddenLayout) returns OS focus to shell.
+    h.shellView.webContents.focused = false;
+    h.pool.setLayout(hiddenLayout());
+    expect(h.shellView.webContents.focused).toBe(true);
+
+    // Returning to Browser focuses tab again; focusing a sibling Agent pane in a split returns focus to shell.
+    tabWc.focused = false;
+    h.pool.setLayout(visibleLayoutFor(a.uid));
+    expect(tabWc.focused).toBe(true);
+
+    h.shellView.webContents.focused = false;
+    const base = visibleLayoutFor(a.uid);
+    h.pool.setLayout({
+      ...base,
+      slots: base.slots?.map((s) => ({ ...s, active: false })),
+    });
+    expect(h.shellView.webContents.focused).toBe(true);
+
+    // Raising shellOnTop (e.g. Option+Tab switcher) also returns focus to shell, and lowering restores the tab.
+    h.pool.setLayout(visibleLayoutFor(a.uid));
+    h.shellView.webContents.focused = false;
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: true });
+    expect(h.shellView.webContents.focused).toBe(true);
+
+    tabWc.focused = false;
+    h.pool.setLayout(visibleLayoutFor(a.uid));
+    expect(tabWc.focused).toBe(true);
   });
 });

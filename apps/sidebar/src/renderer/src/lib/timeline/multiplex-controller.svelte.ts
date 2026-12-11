@@ -118,6 +118,7 @@ function executePaneCommand(
   timeline: TimelineStore,
   browserStore: BrowserStore,
   onFocusSidebar?: () => void,
+  onFocusAgentStage?: () => void,
 ): void {
   if (cmd === "focus-sidebar") {
     onFocusSidebar?.();
@@ -130,6 +131,7 @@ function executePaneCommand(
   PANE_COMMAND_ACTIONS[cmd](timeline, onFocusSidebar);
   const surface = timeline.focusedPane?.surface;
   if (surface?.kind === "browser") browserStore.selectTab(surface.tabUid);
+  else if (surface?.kind === "agent") onFocusAgentStage?.();
 }
 
 export interface WorkspaceActionsDeps {
@@ -145,6 +147,7 @@ export interface WorkspaceActionsDeps {
   readonly getTerminals?: () => readonly AgentTerminalSummary[];
   readonly onCanvasBoardSelected: (boardId: string) => void;
   readonly onFocusSidebar?: () => void;
+  readonly onFocusAgentStage?: () => void;
 }
 
 export interface WorkspaceSurfaceActions {
@@ -426,8 +429,15 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     deps.canvasPalette.selectBoard(boardId);
     openNonBrowser({ kind: "canvas", boardId }, split, workspaceId);
   };
-  const openAgentThread = (environmentId: string, threadId: string, split = false, workspaceId?: string | null): void =>
+  const openAgentThread = (
+    environmentId: string,
+    threadId: string,
+    split = false,
+    workspaceId?: string | null,
+  ): void => {
     openNonBrowser({ kind: "agent", environmentId, threadId }, split, workspaceId);
+    deps.onFocusAgentStage?.();
+  };
   const openTerminal: WorkspaceSurfaceActions["openTerminal"] = (ref, split = false, workspaceId) =>
     openNonBrowser({ kind: "terminal", ...ref }, split, workspaceId);
   const openers = { openAgent: openAgentThread, openOutliner: openOutlinerThread, openCanvas: openCanvasBoard };
@@ -448,13 +458,16 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     runPaneCommand: (cmd) =>
       cmd === "focus-sidebar"
         ? deps.onFocusSidebar?.()
-        : runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore, deps.onFocusSidebar)),
+        : runStageAction(deps, () =>
+            executePaneCommand(cmd, timeline, browserStore, deps.onFocusSidebar, deps.onFocusAgentStage),
+          ),
     toggleOutlinerSplit: (fallbackId) =>
       runStageAction(deps, () => toggleOutlinerSplitPane(timeline, fallbackId, openOutlinerThread)),
     syncBrowserTabForSurface: (surface) => {
       deps.ensureStage();
       prune();
       if (surface.kind === "browser") browserStore.selectTab(surface.tabUid);
+      else if (surface.kind === "agent") deps.onFocusAgentStage?.();
     },
     pruneSlots: prune,
   };

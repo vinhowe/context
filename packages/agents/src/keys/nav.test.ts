@@ -76,6 +76,31 @@ describe("Nav", () => {
     expect(nav.region).toBe("transcript");
   });
 
+  it("never falls back passively into an external onActivate region during thread or route swaps", () => {
+    const nav = new Nav();
+    let activations = 0;
+    nav.register("sidebar", { ids: () => [], onActivate: () => (activations += 1) });
+    const unregisterTranscript = nav.register("transcript", { ids: () => ["t1"] });
+    nav.focus("transcript");
+    expect(nav.region).toBe("transcript");
+
+    // Unmounting transcript during a thread switch or `gn` -> NewThread must not activate external sidebar.
+    unregisterTranscript();
+    expect(nav.region).toBeNull();
+    expect(activations).toBe(0);
+
+    // Registering NewThread's form after `nav.focus("form")` keeps focus cleanly in form.
+    nav.focus("form");
+    nav.register("form", { ids: () => ["project"] });
+    expect(nav.region).toBe("form");
+    expect(activations).toBe(0);
+
+    // Deliberate regionPrevious (`H`) or `nav.focus("sidebar")` activates the external sidebar without clobbering `form`.
+    nav.run("regionPrevious", 1);
+    expect(activations).toBe(1);
+    expect(nav.region).toBe("form");
+  });
+
   it("starts a new transcript at its end and follows it", () => {
     const nav = new Nav();
     const items = { ids: ["1", "2"] };

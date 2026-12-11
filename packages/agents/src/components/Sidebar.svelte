@@ -167,7 +167,7 @@
   $effect(() => {
     if (!layout.sidebarVisible) return;
     if (body) {
-      return nav.register("sidebar", { ids: () => [] });
+      return nav.register("sidebar", { ids: () => [], onActivate: () => onFocusBody?.() });
     }
     return nav.register("sidebar", {
       ids: () => ids,
@@ -194,14 +194,6 @@
       },
     });
   });
-  watch(
-    () => Boolean(body && layout.sidebarVisible && nav.isActive("sidebar")),
-    (shouldFocus) => {
-      if (!shouldFocus) return;
-      onFocusBody?.();
-      nav.focus("transcript");
-    },
-  );
   $effect(() => nav.registerGlobal("threadNext", (count) => step(count)));
   $effect(() => nav.registerGlobal("threadPrevious", (count) => step(-count)));
 

@@ -16,8 +16,12 @@ export interface ViewNavHooks {
 
 function openRegion(action: () => void, region?: "form" | "issues" | "providers" | "transcript"): void {
   layout.closeDrawer();
+  nav.held = false;
   action();
-  if (region) nav.focus(region);
+  if (region) {
+    nav.focus(region);
+    nav.focusRootIfOutside();
+  }
 }
 
 export function createViewActions(h: ViewNavHooks) {

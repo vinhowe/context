@@ -177,19 +177,23 @@
     untrack(() => applyInitialTarget(target));
   });
 
-  // Mount embedded surfaces lazily on first visit and restore root focus when leaving them.
+  // Mount embedded surfaces lazily on first visit and restore root focus when entering a native view.
   $effect(() => {
     if (outlinerActive) outlinerMounted = true;
     if (canvasActive) canvasMounted = true;
     if (browserActive) browserMounted = true;
+    const view = route.current.view;
+    const nativeView = view === "new" || view === "thread" || view === "issues" || view === "providers";
     if (
+      nativeView &&
       !outlinerActive &&
       !canvasActive &&
       !browserActive &&
       !extensionsActive &&
-      isInsideEmbeddedKeyScope(document.activeElement)
+      !customStageActive &&
+      (document.activeElement === document.body || isInsideEmbeddedKeyScope(document.activeElement))
     ) {
-      nav.focusRoot();
+      nav.focusRootIfOutside();
     }
   });
 

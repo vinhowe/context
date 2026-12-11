@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Option from "effect/Option";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import { nav } from "../keys/nav.svelte";
@@ -246,7 +246,7 @@
 
   $effect(() => {
     if (!paneActive) return;
-    return nav.register("transcript", {
+    const stop = nav.register("transcript", {
       ids: () => ids,
       follow: true,
       reveal: (id) => {
@@ -287,6 +287,11 @@
         },
       },
     });
+    untrack(() => {
+      nav.focus("transcript");
+      nav.focusRootIfOutside(scroller?.parentElement ?? null);
+    });
+    return stop;
   });
 
   // Ctrl+C stops the turn only while one is running.

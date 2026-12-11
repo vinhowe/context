@@ -8,10 +8,9 @@ import { copy, plain, type Text } from "../lib/copy";
 import { SvelteMap } from "svelte/reactivity";
 
 import * as Cursor from "./cursor";
-import { fuzzyFilter, type FuzzyMatch } from "@context/ui/keys";
+import { EMPTY, fuzzyFilter, hasBlockingModal, type FuzzyMatch, type Pending } from "@context/ui/keys";
 import type { Action, GlobalAction, ListAction, Region, RegionAction } from "./keymap";
 import { pickerStep, type Picker, type PickerItem, type PickerSpec } from "./picker";
-import { EMPTY, type Pending } from "@context/ui/keys";
 
 export interface RegionSpec {
   /** The entries in screen order. Read inside the getter so the cursor tracks changes. */
@@ -26,6 +25,11 @@ export interface RegionSpec {
    * back to, so the next one to appear cannot take the keyboard.
    */
   readonly transient?: boolean;
+  /**
+   * Host-owned external region (e.g. a custom sidebar tree with its own key scope). Excluded from
+   * passive FALLBACK when another view unmounts; activated only by explicit `focus()` / `H` / `L`.
+   */
+  readonly onActivate?: () => void;
 }
 
 export interface EditorHandle {
@@ -85,10 +89,16 @@ export class Nav {
    */
   held = $state(false);
 
-  /** The region keys go to: the one asked for, or the nearest one on screen. */
+  /** The region keys go to: the one asked for, or the nearest non-external one on screen. */
   get region(): Region | null {
-    if (this.#regions.has(this.#requested)) return this.#requested;
-    return FALLBACK.find((region) => this.#regions.has(region)) ?? null;
+    const requested = this.#regions.get(this.#requested);
+    if (requested && !requested.onActivate) return this.#requested;
+    return (
+      FALLBACK.find((region) => {
+        const spec = this.#regions.get(region);
+        return spec !== undefined && !spec.onActivate;
+      }) ?? null
+    );
   }
 
   get regions(): Region[] {
@@ -185,6 +195,11 @@ export class Nav {
   }
 
   focus(region: Region) {
+    const spec = this.#regions.get(region);
+    if (spec?.onActivate) {
+      spec.onActivate();
+      return;
+    }
     this.#requested = region;
     this.#pin(region);
   }
@@ -210,6 +225,18 @@ export class Nav {
 
   /** Explicitly moves focus to the app root (e.g. clicking the sidebar while Canvas is open). */
   focusRoot() {
+    this.#root?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Moves DOM focus to the app root unless focus already sits inside `container` (e.g. an editor
+   * just clicked inside the destination view) or a blocking modal is open. Clears stale `held`.
+   */
+  focusRootIfOutside(container?: Node | null) {
+    if (typeof document === "undefined" || hasBlockingModal()) return;
+    this.held = false;
+    const active = document.activeElement;
+    if (container && active && container.contains(active)) return;
     this.#root?.focus({ preventScroll: true });
   }
 

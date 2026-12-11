@@ -182,15 +182,26 @@
     sidebarFocusSeq += 1;
   }
 
+  function focusAppRoot(): void {
+    document.querySelector<HTMLElement>("[data-app-root]")?.focus({ preventScroll: true });
+  }
+
   function returnFocusToStage(): void {
     const surface = timeline.focusedPane?.surface;
     if (surface?.kind === "browser") {
       browserStore.selectTab(surface.tabUid);
       return;
     }
-    const stageEl = document.querySelector<HTMLElement>("[data-workspace-stage]");
-    const embedded = stageEl?.querySelector<HTMLElement>('[data-key-scope="exclusive"], [data-key-scope="shell"]');
-    (embedded ?? stageEl)?.focus();
+    if (surface?.kind === "agent") {
+      focusAppRoot();
+      return;
+    }
+    const paneEl = document.querySelector<HTMLElement>('[data-workspace-stage] [data-pane-focused="true"]');
+    const target =
+      paneEl?.querySelector<HTMLElement>(
+        '[data-key-scope="exclusive"], [data-key-scope="shell"], textarea, input, [tabindex="-1"]',
+      ) ?? paneEl;
+    target?.focus({ preventScroll: true });
   }
 
   const ws = createWorkspaceSurfaceActions({
@@ -213,6 +224,7 @@
     getTerminals: () => terminals,
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
     onFocusSidebar: focusTimelineSidebar,
+    onFocusAgentStage: focusAppRoot,
   });
 
   const timelineHost = createContextTimelineHost({

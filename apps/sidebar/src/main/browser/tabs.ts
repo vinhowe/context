@@ -166,6 +166,7 @@ export class BrowserTabPool {
     if (changed) this.notifyExtensionSelected(tab);
     this.syncSingleSlotLayout(tab);
     this.syncMountedView();
+    if (this.activeBrowserFocusTarget(this.layout) === tab.uid) this.focusTabByUid(tab.uid);
     this.deps.onTabsChanged();
     if (emitEvent) this.deps.onTabEvent?.({ kind: "activated", uid: tab.uid });
   }
@@ -322,16 +323,47 @@ export class BrowserTabPool {
     return becameVisible && this.activeUid !== null ? [this.activeUid] : [];
   }
 
+  private activeBrowserFocusTarget(layout: BrowserViewportLayout): string | null {
+    if (!layout.visible || layout.shellOnTop) return null;
+    if (layout.slots && layout.slots.length > 0) {
+      return layout.slots.find((s) => s.active)?.tabUid ?? null;
+    }
+    return this.activeUid;
+  }
+
+  private canFocusHost(): boolean {
+    const host = this.deps.getHost();
+    if (!host || host.isDestroyed()) return false;
+    return typeof host.isFocused === "function" ? host.isFocused() : true;
+  }
+
+  private focusTabByUid(uid: string): void {
+    if (!this.canFocusHost()) return;
+    const tab = this.tabs.get(uid);
+    if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.focus();
+  }
+
+  private focusShell(): void {
+    if (!this.canFocusHost()) return;
+    const shellWc = this.deps.getShellView()?.webContents;
+    if (shellWc && !shellWc.isDestroyed()) shellWc.focus();
+  }
+
   setLayout(next: BrowserViewportLayout): void {
     const becameVisible = !this.layout.visible && next.visible;
-    const shellLowered = Boolean(this.layout.shellOnTop) && !next.shellOnTop && next.visible;
+    const prevFocusTarget = this.activeBrowserFocusTarget(this.layout);
     this.layout = next;
     // Never mutate `activeUid` from layout geometry (otherwise stale in-flight layouts oscillate with `browser:tabs`).
     if (this.materializeTabs(this.layoutTabUidsToMaterialize(next, becameVisible))) {
       this.deps.onTabsChanged();
     }
     this.syncMountedView();
-    if (shellLowered) this.activeWebContents()?.focus();
+    const nextFocusTarget = this.activeBrowserFocusTarget(next);
+    if (nextFocusTarget !== null && nextFocusTarget !== prevFocusTarget) {
+      this.focusTabByUid(nextFocusTarget);
+    } else if (prevFocusTarget !== null && nextFocusTarget === null) {
+      this.focusShell();
+    }
   }
 
   setZoom(delta: "in" | "out" | "reset"): void {
@@ -466,7 +498,8 @@ export class BrowserTabPool {
       if (fallback !== undefined) this.select(fallback, false);
     }
     this.syncMountedView();
-    if (this.layout.visible && !this.layout.shellOnTop) this.activeWebContents()?.focus();
+    const focusUid = this.activeBrowserFocusTarget(this.layout);
+    if (focusUid) this.focusTabByUid(focusUid);
     this.deps.onTabsChanged();
     this.deps.onTabEvent?.({ kind: "closed", uid: tab.uid, nextUid: this.activeUid });
   }
