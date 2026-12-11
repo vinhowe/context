@@ -214,6 +214,7 @@
     },
     onToggleSidebar: () => agentsLayout.toggleSidebar(),
     onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive, slotRegistry),
+    onReopenTab: ws.reopenBrowserTab,
     onPaneCommand: ws.runPaneCommand,
   });
 
@@ -262,8 +263,6 @@
     },
     onOpenExtensions: () => agentsRoute.openExtensions(),
     onNewBrowserTabForPane: (paneId, url, split) => ws.openNewBrowserTab(url, paneId, split),
-    onReopenBrowserTab: ws.reopenBrowserTab,
-    onCloseBrowserTab: (uid) => browserStore.closeTab(uid),
     onSplitDraggingChange: (dragging) => (splitDragging = dragging),
   });
 
@@ -425,11 +424,6 @@
           paneId="__fallback_browser__"
           {slotRegistry}
           onNewTab={() => ws.openNewBrowserTab()}
-          onReopenTab={ws.reopenBrowserTab}
-          onCloseActiveTab={() => {
-            const uid = browserStore.snapshot.activeTabUid;
-            if (uid !== null) browserStore.closeTab(uid);
-          }}
         />
       {/snippet}
       {#snippet extensionsHeader()}

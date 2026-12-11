@@ -171,7 +171,6 @@ export interface BrowserInputHandlers {
   readonly ensureHost: () => BaseWindow | null;
   readonly sendHostCommand: (command: BrowserHostCommand, focusHost: boolean) => void;
   readonly togglePin: () => void;
-  readonly reopenClosedTab: () => Promise<string | null>;
   readonly copyActiveUrl: () => Promise<boolean>;
   readonly viewSource: () => void;
   readonly openHistory: () => void;
@@ -186,13 +185,9 @@ type ActionDispatch = {
 
 const ACTION_DISPATCH: ActionDispatch = {
   host: (a, h) => (a.command === "toggle-pin" ? h.togglePin() : h.sendHostCommand(a.command, a.focusHost)),
-  "close-tab": (_a, h) => {
-    if (h.pool.activeTabUid !== null) h.pool.close(h.pool.activeTabUid);
-  },
   "toggle-pin-tab": (_a, h) => {
     if (h.pool.activeTabUid !== null) h.pool.togglePin(h.pool.activeTabUid);
   },
-  "reopen-tab": (_a, h) => void h.reopenClosedTab(),
   "save-page": (_a, h) => void savePageWithDialog(h.ensureHost(), h.pool.activeWebContents()),
   "copy-url": (_a, h) => void h.copyActiveUrl(),
   reload: (a, h) => applyNavAction(h.pool.activeWebContents(), a.ignoreCache ? "reload-hard" : "reload"),

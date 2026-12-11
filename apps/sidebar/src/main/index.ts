@@ -196,7 +196,6 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
       sidebar.watchWindow(win);
       native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
     },
-    onBeforeInput: (e, input) => browserManager?.handleShellBeforeInput(e, input) ?? false,
   });
   contextWin = context;
   agentsBackend = new AgentsBackend({
@@ -216,6 +215,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
   installAppMenu({
     getContextWindow: () => context.baseWindow(),
     onCloseActiveInContext: () => browserManager?.sendHostCommand("close-active", false),
+    onReopenTabInContext: () => browserManager?.sendHostCommand("reopen-tab", false),
   });
   return { writing, context };
 }

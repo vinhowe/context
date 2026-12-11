@@ -14,9 +14,7 @@ export interface BrowserShortcutInput {
 
 export type BrowserInputAction =
   | { readonly kind: "host"; readonly command: BrowserHostCommand; readonly focusHost: boolean }
-  | { readonly kind: "close-tab" }
   | { readonly kind: "toggle-pin-tab" }
-  | { readonly kind: "reopen-tab" }
   | { readonly kind: "save-page" }
   | { readonly kind: "copy-url" }
   | { readonly kind: "reload"; readonly ignoreCache: boolean }
@@ -47,7 +45,6 @@ const ALT_MAP: Readonly<Record<string, BrowserInputAction>> = {
 };
 
 const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
-  t: { kind: "reopen-tab" },
   s: { kind: "save-page" },
   c: { kind: "copy-url" },
   r: { kind: "reload", ignoreCache: true },
@@ -69,7 +66,6 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   s: { kind: "host", command: "toggle-sidebar", focusHost: false },
   l: { kind: "host", command: "focus-address", focusHost: true },
   d: { kind: "toggle-pin-tab" },
-  w: { kind: "close-tab" },
   r: { kind: "reload", ignoreCache: false },
   "\\": { kind: "host", command: "pane-split-right", focusHost: true },
   "[": { kind: "nav", action: "back" },

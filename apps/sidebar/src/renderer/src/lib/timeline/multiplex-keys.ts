@@ -46,9 +46,14 @@ function matchPrimary(event: KeyboardEvent): PaneCommand | null {
   return event.shiftKey ? lookup(PRIMARY_SHIFT_MAP, event) : lookup(PRIMARY_PLAIN_MAP, event);
 }
 
+function matchCtrlAlt(event: KeyboardEvent): PaneCommand | null {
+  return event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey ? lookup(CTRL_ALT_MAP, event) : null;
+}
+
 export function matchMultiplexKey(event: KeyboardEvent, isMac: boolean): PaneCommand | null {
   if (event.repeat) return null;
-  if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey) return lookup(CTRL_ALT_MAP, event);
+  const dir = matchCtrlAlt(event);
+  if (dir) return dir;
   const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
   return primary ? matchPrimary(event) : null;
 }

@@ -38,8 +38,6 @@
     paneId,
     slotRegistry,
     onNewTab,
-    onReopenTab,
-    onCloseActiveTab,
   }: {
     store: BrowserStore;
     active: boolean;
@@ -48,8 +46,6 @@
     paneId?: string | undefined;
     slotRegistry?: BrowserPaneSlotRegistry | undefined;
     onNewTab: () => void;
-    onReopenTab: () => void;
-    onCloseActiveTab: () => void;
   } = $props();
 
   let viewportEl = $state<HTMLDivElement | null>(null);
@@ -263,7 +259,7 @@
 
   function handleShortcut(event: KeyboardEvent): void {
     if (!active || shellOnTop) return;
-    handleBrowserShortcut(event, { store, onReopenTab, onCloseActiveTab });
+    handleBrowserShortcut(event, { store });
   }
 </script>
 

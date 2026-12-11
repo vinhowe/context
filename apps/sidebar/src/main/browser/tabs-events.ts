@@ -17,7 +17,7 @@ import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
 import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow, normalizeBrowserUrl } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
-import { isCloseTabInput, isCloseWindowInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
+import { matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
 const ERR_ABORTED = -3;
 
@@ -226,18 +226,10 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   });
   wc.on("devtools-closed", () => cb.onDevToolsClosed(tab));
   wc.on("before-input-event", (event, input) => {
-    if (isCloseWindowInput(input)) {
-      event.preventDefault();
-      if (!input.isAutoRepeat) cb.getHost()?.close();
-      return;
-    }
     const action = matchBrowserInput(input);
-    if (action) {
-      if (action.kind !== "nav-if-not-editable" && action.kind !== "stop-load") event.preventDefault();
-      cb.onInputAction(action);
-      return;
-    }
-    if (isCloseTabInput(input)) event.preventDefault();
+    if (!action) return;
+    if (action.kind !== "nav-if-not-editable" && action.kind !== "stop-load") event.preventDefault();
+    cb.onInputAction(action);
   });
   wc.on("focus", () => cb.onTabFocused?.(tab));
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
@@ -283,9 +275,7 @@ export function createDockedDevToolsView(onInputAction: (action: BrowserInputAct
     if (action && shouldForwardDevToolsAction(action)) {
       event.preventDefault();
       onInputAction(action);
-      return;
     }
-    if (isCloseTabInput(input)) event.preventDefault();
   });
   return view;
 }

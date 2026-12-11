@@ -4,8 +4,6 @@ import type { BrowserStore } from "./browser.svelte";
 
 export interface BrowserShortcutHandlers {
   readonly store: BrowserStore;
-  readonly onReopenTab: () => void;
-  readonly onCloseActiveTab: () => void;
 }
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
@@ -31,13 +29,11 @@ const ACTION_HANDLERS: {
     h: BrowserShortcutHandlers,
   ) => boolean;
 } = {
-  "close-tab": (_a, h) => (h.onCloseActiveTab(), true),
   "toggle-pin-tab": (_a, h) => {
     const uid = h.store.snapshot.activeTabUid;
     if (uid !== null) h.store.togglePinTab(uid);
     return true;
   },
-  "reopen-tab": (_a, h) => (h.onReopenTab(), true),
   "save-page": (_a, h) => (void h.store.savePage(), true),
   "copy-url": (_a, h) => (h.store.copyUrl(), true),
   reload: (a, h) => (h.store.nav(a.ignoreCache ? "reload-hard" : "reload"), true),

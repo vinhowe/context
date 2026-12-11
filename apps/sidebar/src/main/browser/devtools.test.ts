@@ -39,9 +39,8 @@ describe("computeSplitBounds", () => {
 });
 
 describe("shouldForwardDevToolsAction", () => {
-  it("forwards DevTools toggle, Cmd+W tab close, and window-level host chords only", () => {
+  it("forwards DevTools toggle and window-level host chords only", () => {
     expect(shouldForwardDevToolsAction({ kind: "devtools" })).toBe(true);
-    expect(shouldForwardDevToolsAction({ kind: "close-tab" })).toBe(true);
     expect(shouldForwardDevToolsAction({ kind: "host", command: "open-command-bar", focusHost: true })).toBe(true);
     expect(shouldForwardDevToolsAction({ kind: "host", command: "toggle-sidebar", focusHost: false })).toBe(true);
     expect(shouldForwardDevToolsAction({ kind: "host", command: "toggle-find", focusHost: true })).toBe(false);

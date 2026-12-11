@@ -12,6 +12,7 @@ export interface HostCommandDeps {
   readonly onOpenCommandBar: () => void;
   readonly onToggleSidebar: () => void;
   readonly onCloseActive: () => void;
+  readonly onReopenTab: () => void;
   readonly onPaneCommand: (cmd: PaneCommand) => void;
 }
 
@@ -68,6 +69,7 @@ export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<
     "mru-prev": () => dispatchMruKey(true),
     "toggle-pin": () => undefined,
     "close-active": deps.onCloseActive,
+    "reopen-tab": deps.onReopenTab,
     "pane-split-right": () => onPaneCommand("pane-split-right"),
     "pane-split-down": () => onPaneCommand("pane-split-down"),
     "pane-close": () => onPaneCommand("pane-close"),

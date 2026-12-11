@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCloseTabInput, isCloseWindowInput, matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
+import { matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
 
 function key(overrides: Partial<BrowserInputKey> & { key: string }): BrowserInputKey {
   return {
@@ -85,12 +85,16 @@ describe("matchBrowserInput", () => {
     expect(matchBrowserInput(key({ key: "b", control: true }), "linux")).toBeNull();
   });
 
+  it("leaves app-menu-owned Cmd+W, Cmd+Shift+W, and Cmd+Shift+T unmatched so they never double-fire", () => {
+    expect(matchBrowserInput(key({ key: "w", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "W", code: "KeyW", meta: true, shift: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "T", code: "KeyT", meta: true, shift: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "w", control: true }), "linux")).toBeNull();
+    expect(matchBrowserInput(key({ key: "T", code: "KeyT", control: true, shift: true }), "linux")).toBeNull();
+  });
+
   it("routes Arc tab, navigation, zoom, save, copy-url, print, and DevTools chords", () => {
-    expect(matchBrowserInput(key({ key: "w", meta: true }), "darwin")).toEqual({ kind: "close-tab" });
     expect(matchBrowserInput(key({ key: "d", meta: true }), "darwin")).toEqual({ kind: "toggle-pin-tab" });
-    expect(matchBrowserInput(key({ key: "T", code: "KeyT", meta: true, shift: true }), "darwin")).toEqual({
-      kind: "reopen-tab",
-    });
     expect(matchBrowserInput(key({ key: "S", code: "KeyS", meta: true, shift: true }), "darwin")).toEqual({
       kind: "save-page",
     });
@@ -163,26 +167,10 @@ describe("matchBrowserInput", () => {
       command: "open-command-bar",
       focusHost: true,
     });
-    expect(matchBrowserInput(key({ key: "w", meta: true, isAutoRepeat: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "r", meta: true, isAutoRepeat: true }), "darwin")).toBeNull();
     expect(matchBrowserInput(key({ key: "=", meta: true, isAutoRepeat: true }), "darwin")).toEqual({
       kind: "zoom",
       delta: "in",
     });
-  });
-
-  it("matches Cmd+W / Ctrl+W including auto-repeat so OS File->Close never closes the window", () => {
-    expect(isCloseTabInput(key({ key: "w", meta: true }), "darwin")).toBe(true);
-    expect(isCloseTabInput(key({ key: "W", meta: true, isAutoRepeat: true }), "darwin")).toBe(true);
-    expect(isCloseTabInput(key({ key: "w", meta: true, shift: true }), "darwin")).toBe(false);
-    expect(isCloseTabInput(key({ key: "w", control: true }), "darwin")).toBe(false);
-    expect(isCloseTabInput(key({ key: "w", control: true, isAutoRepeat: true }), "linux")).toBe(true);
-    expect(isCloseTabInput(key({ type: "keyUp", key: "w", meta: true }), "darwin")).toBe(false);
-  });
-
-  it("matches Cmd+Shift+W / Ctrl+Shift+W as the explicit VS Code Close Window chord", () => {
-    expect(isCloseWindowInput(key({ key: "W", meta: true, shift: true }), "darwin")).toBe(true);
-    expect(isCloseWindowInput(key({ key: "w", meta: true }), "darwin")).toBe(false);
-    expect(isCloseWindowInput(key({ key: "W", control: true, shift: true }), "linux")).toBe(true);
-    expect(isCloseWindowInput(key({ type: "keyUp", key: "W", meta: true, shift: true }), "darwin")).toBe(false);
   });
 });

@@ -16,7 +16,6 @@ import {
 import { join } from "node:path";
 import type { ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
-import { isCloseWindowInput } from "./browser/shortcuts.js";
 import { guardWidgetSubframeNavigations } from "./pages.js";
 import { SessionStore } from "./session.js";
 
@@ -270,11 +269,6 @@ export class ContextWindow {
       if (!win.isDestroyed() && this.win === win) this.onReadyToShow(win);
     });
     wc.on("before-input-event", (e, input) => {
-      if (isCloseWindowInput(input)) {
-        e.preventDefault();
-        if (!input.isAutoRepeat && !win.isDestroyed()) win.close();
-        return;
-      }
       if (this.o.onBeforeInput?.(e, input)) return;
       if (isTogglePinInput(input)) {
         e.preventDefault();

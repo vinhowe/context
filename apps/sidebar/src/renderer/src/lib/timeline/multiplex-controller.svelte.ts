@@ -288,6 +288,15 @@ function reopenClosedSnapshot(deps: WorkspaceActionsDeps, taskId: string, snap: 
   openTabIntoPane(deps, snap.url, undefined, split);
 }
 
+async function reopenBrowserTabInStage(deps: WorkspaceActionsDeps): Promise<void> {
+  deps.ensureStage();
+  const reopened = await deps.browserStore.reopenTab();
+  if (reopened !== null) return;
+  const task = deps.timeline.activeTask;
+  const snap = task?.closedTabs[0];
+  if (task && snap) reopenClosedSnapshot(deps, task.id, snap, false);
+}
+
 function openSurfaceIntentInStage(
   deps: WorkspaceActionsDeps,
   intent: AgentSurfaceIntent,
@@ -367,10 +376,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     openActiveBrowser: () => openActiveBrowserInStage(deps),
     openNewBrowserTab: (url, targetPaneId, split = false) => openTabIntoPane(deps, url, targetPaneId, split),
     openUnassignedBrowserTab: (url) => openUnassignedTab(deps, url),
-    reopenBrowserTab: () => {
-      deps.ensureStage();
-      void browserStore.reopenTab();
-    },
+    reopenBrowserTab: () => void reopenBrowserTabInStage(deps),
     reopenClosedTabForTask: (taskId, snap, split = false) => reopenClosedSnapshot(deps, taskId, snap, split),
     openOutlinerThread,
     openAgentThread,
@@ -405,8 +411,6 @@ export interface StageContextDeps {
   readonly onSelectCanvasBoard: (boardId: string) => void;
   readonly onOpenExtensions: () => void;
   readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
-  readonly onReopenBrowserTab: () => void;
-  readonly onCloseBrowserTab: (uid: string) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
 }
 
@@ -426,8 +430,6 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     getPrimaryOutlinerPaneId: deps.getPrimaryOutlinerPaneId,
     onOpenExtensions: deps.onOpenExtensions,
     onNewBrowserTabForPane: deps.onNewBrowserTabForPane,
-    onReopenBrowserTab: deps.onReopenBrowserTab,
-    onCloseBrowserTab: deps.onCloseBrowserTab,
     onPickSurfaceForPane: (paneId, surface, title, split = false) => {
       linkSurfaceToTask(timeline, surface, title);
       if (split) timeline.openSurface(surface, "split-right");

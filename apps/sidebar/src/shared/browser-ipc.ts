@@ -172,6 +172,7 @@ export type BrowserHostCommand =
   | "mru-prev"
   | "toggle-pin"
   | "close-active"
+  | "reopen-tab"
   | "pane-split-right"
   | "pane-split-down"
   | "pane-close"

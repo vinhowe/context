@@ -162,8 +162,6 @@
         {paneId}
         slotRegistry={ctx.slotRegistry}
         onNewTab={() => ctx.onNewBrowserTabForPane(paneId)}
-        onReopenTab={ctx.onReopenBrowserTab}
-        onCloseActiveTab={() => ctx.onCloseBrowserTab(surface.tabUid)}
       />
     {:else if agentRef}
       {#if agentMachineKnown}

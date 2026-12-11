@@ -47,7 +47,6 @@ import { installDisplayMediaPicker } from "./media.js";
 import { BrowserOverlayHost } from "./overlay.js";
 import { BrowserPermissionStore } from "./permissions.js";
 import { BrowserSessionStore } from "./session-store.js";
-import { isCloseTabInput } from "./shortcuts.js";
 import { BrowserStatusBubble } from "./status-bubble.js";
 import { BrowserTabPool } from "./tabs.js";
 import { BrowserZoomStore } from "./zoom-store.js";
@@ -437,13 +436,5 @@ export class BrowserManager {
   openChromeImport(): void {
     this.ensureHost();
     this.overlays.openChromeImport();
-  }
-
-  /** Intercept Cmd+W in the Context shell so it only closes tabs/panes (Cmd+Shift+W closes the window). */
-  handleShellBeforeInput(event: Electron.Event, input: Electron.Input): boolean {
-    if (!isCloseTabInput(input)) return false;
-    event.preventDefault();
-    if (!input.isAutoRepeat) this.push("browser:host-command", "close-active");
-    return true;
   }
 }

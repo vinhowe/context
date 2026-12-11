@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserStore } from "../browser/browser.svelte";
 import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
-import { closeActiveWorkspaceItem, handleBrowserTabEvent } from "./browser-bridge";
+import { closeActiveWorkspaceItem, createHostCommandRouter, handleBrowserTabEvent } from "./browser-bridge";
 import { pruneDeadBrowserTabs, replaceClosedBrowserTab, singlePaneLayout, splitPane } from "./layout";
 import type { TimelineStore } from "./store.svelte";
 import type { WorkspaceLayout } from "./types";
@@ -155,5 +155,22 @@ describe("browser-bridge & workspace layout tab event handling", () => {
     closeActiveWorkspaceItem(agentOnly.timeline, browserStore, true, slotRegistry);
     expect(agentOnly.closedPaneCount()).toBe(1);
     expect(pruneToPanes).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes host commands for close-active and reopen-tab to the workspace handlers", () => {
+    const onCloseActive = vi.fn();
+    const onReopenTab = vi.fn();
+    const router = createHostCommandRouter({
+      browserStore: {} as unknown as BrowserStore,
+      onOpenCommandBar: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onCloseActive,
+      onReopenTab,
+      onPaneCommand: vi.fn(),
+    });
+    router["close-active"]();
+    router["reopen-tab"]();
+    expect(onCloseActive).toHaveBeenCalledTimes(1);
+    expect(onReopenTab).toHaveBeenCalledTimes(1);
   });
 });
