@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { type Model, type Draft } from "$shared/model";
+import { createClock } from "$tests/test-helpers";
 import { dueSoon } from "./duesoon";
-import { localModel } from "$shared/model";
 
-const AT = "2026-10-13T18:00:00.000Z";
 const TODAY = "2026-10-13"; // a Tuesday
-
-function log(...drafts: Draft[]): Model {
-  const m = localModel();
-  for (const d of drafts) m.apply({ id: newId(), at: AT, actor: "you", device: "t", ...d });
-  return m;
-}
+const { makeModel: log } = createClock("2026-10-13T18:00:00.000Z", 0, "t");
 const ids = (rows: { entry: { id: string }; due: string }[]) => rows.map((r) => [r.entry.id, r.due]);
 
 describe("what's due before it asks", () => {

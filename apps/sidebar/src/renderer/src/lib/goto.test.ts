@@ -1,146 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/model";
+import { createDraft as note, fileDraft as file } from "$tests/test-helpers";
+import { makeRow } from "$tests/test-outliner-harness";
 import type { Draft, Id, Model } from "$shared/model";
 import { otherParentsOf } from "./crossposts";
 import type { Row } from "./outline";
-import type { Switch } from "./ui.svelte";
 
-type Overlay = ({ kind: "switcher"; back: "root" | "composer" } & Switch) | null;
-
-const state = vi.hoisted(() => ({
-  model: null as unknown as Model,
-  seq: 0,
-  currentId: null as Id | null,
-  selectedEntry: null as Id | null,
-  selRow: undefined as Row | undefined,
-  overlay: null as Overlay,
-  flashed: [] as { text: string; tone?: string }[],
-  focused: 0,
-  used: [] as string[],
-  linksFolded: true,
-  shut: [] as string[],
-}));
-
-vi.mock("svelte", () => ({
-  tick: () => Promise.resolve(),
-}));
-
-vi.mock("./store.svelte", () => ({
-  store: {
-    get model() {
-      return state.model;
-    },
-  },
-}));
-
-vi.mock("./view.svelte", () => ({
-  view: {
-    get current() {
-      return state.currentId ? state.model.get(state.currentId) : undefined;
-    },
-    get threads() {
-      return state.model.threads();
-    },
-    get inThread() {
-      return state.currentId ? state.model.get(state.currentId) : undefined;
-    },
-    parents: [],
-    stack: [],
-    pins: false,
-    over: null,
-    looking: null,
-  },
-  switchTo(id: Id) {
-    state.currentId = id;
-    state.linksFolded = true;
-    // Simulate Outline.svelte arriving at the tail of the new thread before selectEntry runs.
-    const members = state.model.members(id);
-    state.selectedEntry = members.at(-1)?.id ?? null;
-  },
-  leave() {
-    state.currentId = null;
-  },
-  createAndGo: vi.fn(),
-}));
-
-vi.mock("./sections.svelte", () => ({
-  folds: {
-    set(section: string, fold: boolean) {
-      if (section === "links") state.linksFolded = fold;
-    },
-  },
-}));
-
-vi.mock("./selection.svelte", () => ({
-  outline: {
-    get selRow() {
-      return state.selRow;
-    },
-    get shut() {
-      return state.shut;
-    },
-    set shut(v: string[]) {
-      state.shut = v;
-    },
-    rows: [],
-    selectedKey: null,
-    found: undefined,
-  },
-  selectEntry(id: Id) {
-    state.selectedEntry = id;
-  },
-}));
-
-vi.mock("./ui.svelte", () => ({
-  ui: {
-    get overlay() {
-      return state.overlay;
-    },
-    set overlay(v: Overlay) {
-      state.overlay = v;
-    },
-  },
-  flash(text: string, tone?: string) {
-    state.flashed.push({ text, tone });
-  },
-  focusRoot() {
-    state.focused += 1;
-  },
-  closeOverlay() {
-    state.overlay = null;
-    state.focused += 1;
-  },
-}));
-
-vi.mock("./usage", () => ({
-  used(feature: string) {
-    state.used.push(feature);
-  },
-}));
-
-vi.mock("./copy", () => ({
-  copyPlain: (id: string) => id,
-  copyRef: (id: string, params?: Record<string, string | number>, variant?: string) => ({
-    copy: id,
-    ...(params ? { params } : {}),
-    ...(variant ? { variant } : {}),
+const h = await vi.hoisted(async () =>
+  (await import("$tests/test-outliner-harness")).createOutlinerHarness({
+    today: "2026-11-21",
+    at: "2026-11-21T10:00:00.000Z",
   }),
-}));
+);
+const { state } = h;
 
-vi.mock("./actions", () => ({
-  newThread: vi.fn(),
-  fileInto: vi.fn(),
-}));
-
-vi.mock("./changes", () => ({
-  moveEntryTo: vi.fn(),
-}));
-
-vi.mock("./compose.svelte", () => ({
-  addDest: vi.fn(),
-  compose: { dests: [] },
-}));
-
+vi.mock("svelte", () => ({ tick: () => Promise.resolve() }));
+vi.mock("./store.svelte", () => h.mocks.store);
+vi.mock("./view.svelte", () => h.mocks.view);
+vi.mock("./sections.svelte", () => h.mocks.sections);
+vi.mock("./selection.svelte", () => h.mocks.selection);
+vi.mock("./ui.svelte", () => h.mocks.ui);
+vi.mock("./usage", () => h.mocks.usage);
+vi.mock("./copy", () => h.mocks.copy);
+vi.mock("./actions", () => ({ newThread: vi.fn(), fileInto: vi.fn() }));
+vi.mock("./changes", () => ({ moveEntryTo: vi.fn() }));
+vi.mock("./compose.svelte", () => ({ addDest: vi.fn(), compose: { dests: [] } }));
 vi.mock("./parents", () => ({
   inAll: vi.fn(),
   inItemsFor: vi.fn(),
@@ -160,42 +43,17 @@ function apply(m: Model, ...drafts: Draft[]): void {
 }
 
 const thread = (id: Id, title: string): Draft[] => [
-  { type: "create", data: { entry: id, text: title } },
+  note(id, title),
   { type: "title", data: { entry: id, title } },
   { type: "open", data: { entry: id } },
 ];
-const note = (id: Id, text: string): Draft => ({ type: "create", data: { entry: id, text } });
-const file = (entry: Id, parent: Id): Draft => ({ type: "file", data: { entry, thread: parent } });
 
-function rowOf(m: Model, entryId: Id, context: Id | null, section: Row["section"] = null): Row {
-  const entry = m.get(entryId);
-  if (!entry) throw new Error(`missing entry ${entryId}`);
-  return {
-    key: `${context ?? ""}/${entryId}`,
-    entry,
-    depth: 0,
-    visualDepth: 0,
-    context,
-    thread: false,
-    expanded: false,
-    section,
-  };
-}
+const rowOf = (m: Model, entryId: Id, context: Id | null, section: Row["section"] = null): Row =>
+  makeRow(m, entryId, context, { key: `${context ?? ""}/${entryId}`, section });
 
 function reset(): Model {
-  const m = localModel();
-  state.model = m;
-  state.seq = 0;
-  state.currentId = null;
-  state.selectedEntry = null;
-  state.selRow = undefined;
-  state.overlay = null;
-  state.flashed = [];
-  state.focused = 0;
-  state.used = [];
-  state.linksFolded = true;
-  state.shut = [];
-  return m;
+  h.reset();
+  return state.model;
 }
 
 describe("otherParentsOf", () => {

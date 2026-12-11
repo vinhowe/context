@@ -1,23 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { createClock, ids } from "$tests/test-helpers";
 import type { Draft } from "./events";
-import { type Model } from "./model";
+import { localModel, type Model } from "./model";
 import type { Task } from "./tasks";
 import { inverseOf, isUndoable } from "./undo";
-import { localModel } from "$shared/model";
 
 const spanMs = (t: Task): number => t.spans.reduce((ms, s) => ms + s.to - s.from, 0);
 const currentIds = (m: Model): string[] => m.tasks.asNow("now").flatMap((d) => (d.data.task ? [d.data.task] : []));
-
-let n = 0;
-function apply(m: Model, ...drafts: Draft[]): string[] {
-  return drafts.map((d) => {
-    const id = `E${String(n++).padStart(4, "0")}`;
-    m.apply({ id, at: new Date(Date.UTC(2026, 9, 8, 12, n)).toISOString(), actor: "you", device: "t", ...d });
-    return id;
-  });
-}
+const { applyIds: apply } = createClock("2026-10-08T12:00:00Z", 60_000, "t");
 const start = (color = 0, from: string | null = null): Draft => ({ type: "task", data: { color, from } });
-const ids = (ts: Task[]) => ts.map((t) => t.id);
 
 describe("the pedals' tasks", () => {
   it("F13 makes a task current; F16 twice leaves tasks altogether", () => {

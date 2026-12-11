@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "./ids";
-import { type Model, type Draft } from "./model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, type Model } from "./model";
 import { agoWords, byName, nameContext, sharedNames } from "./names";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-12T15:00:00.000Z");
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 60_000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const clock = createClock("2026-10-12T15:00:00.000Z", 60_000);
+const { apply } = clock;
 const thread = (m: Model, entry: string, text: string, parent?: string): void => {
   apply(m, { type: "create", data: { entry, text } }, { type: "open", data: { entry } });
   if (parent) apply(m, { type: "file", data: { entry, thread: parent } });
@@ -35,7 +29,7 @@ describe("names find, ids identify", () => {
     thread(m, "home", "Home");
     thread(m, "g1", "Groceries", "home");
     thread(m, "g2", "Groceries");
-    const now = clock + 3 * 86_400_000;
+    const now = clock.ms + 3 * 86_400_000;
     expect(nameContext(m, m.get("g1") ?? fail(), now)).toBe("in Home, 3 days ago");
     expect(nameContext(m, m.get("g2") ?? fail(), now)).toBe("3 days ago");
     thread(m, "work", "Work");

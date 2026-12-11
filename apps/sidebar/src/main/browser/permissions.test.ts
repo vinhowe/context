@@ -1,24 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 
 vi.mock("electron", () => ({
   systemPreferences: { askForMediaAccess: vi.fn().mockResolvedValue(true) },
 }));
 
 const { BrowserPermissionStore, originOfUrl, permissionDetail } = await import("./permissions.js");
-
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "browser-perms-"));
-  temps.push(dir);
-  return dir;
-}
+const makeDir = useTempDirs("browser-perms-");
 
 describe("BrowserPermissionStore", () => {
   it("persists per-origin allow/block decisions and resets cleanly", () => {

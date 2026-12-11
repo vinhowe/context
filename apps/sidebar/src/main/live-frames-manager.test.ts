@@ -1,46 +1,6 @@
-import { EventEmitter } from "node:events";
 import type { WebContents } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-interface FakeOffscreenWc extends EventEmitter {
-  debugger: { isAttached: () => boolean; detach: () => void };
-  setZoomMode: (mode: string) => void;
-  setFrameRate: (fps: number) => void;
-  getTitle: () => string;
-  loadURL: (url: string) => Promise<void>;
-  reload: () => void;
-}
-
-class FakeBrowserWindow extends EventEmitter {
-  static instances: FakeBrowserWindow[] = [];
-  static nextLoadImpl: ((url: string) => Promise<void>) | null = null;
-  destroyed = false;
-  readonly webContents: FakeOffscreenWc;
-
-  constructor() {
-    super();
-    this.webContents = Object.assign(new EventEmitter(), {
-      debugger: { isAttached: () => false, detach: () => undefined },
-      setZoomMode: () => undefined,
-      setFrameRate: () => undefined,
-      getTitle: () => "App",
-      loadURL: (url: string) =>
-        FakeBrowserWindow.nextLoadImpl ? FakeBrowserWindow.nextLoadImpl(url) : Promise.resolve(),
-      reload: () => undefined,
-    });
-    FakeBrowserWindow.instances.push(this);
-  }
-
-  isDestroyed(): boolean {
-    return this.destroyed;
-  }
-
-  destroy(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    this.emit("closed");
-  }
-}
+import { FakeBrowserWindow, FakeWebContents } from "$tests/test-electron-fakes";
 
 const sharedTextureMock = {
   importSharedTexture: vi.fn(),
@@ -55,18 +15,8 @@ vi.mock("electron", () => ({
 const { LiveFrameManager } = await import("./live-frames.js");
 
 function makeOwner() {
-  const sent: { channel: string; payload: unknown }[] = [];
-  const owner = Object.assign(new EventEmitter(), {
-    destroyed: false,
-    mainFrame: {},
-    isDestroyed() {
-      return this.destroyed;
-    },
-    send(channel: string, payload: unknown) {
-      sent.push({ channel, payload });
-    },
-  });
-  return { owner, sent };
+  const owner = new FakeWebContents();
+  return { owner, sent: owner.sent };
 }
 
 describe("LiveFrameManager lifecycle and resource safety", () => {

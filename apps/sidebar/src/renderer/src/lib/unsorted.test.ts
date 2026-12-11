@@ -1,19 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { type Model, stanceOf, type Draft } from "$shared/model";
+import { createClock, createDraft, fileDraft } from "$tests/test-helpers";
+import { localModel, stanceOf, type Draft } from "$shared/model";
 import { unsortedOf } from "./unsorted";
-import { localModel } from "$shared/model";
 
-let clock = new Date(2026, 9, 9, 9).getTime();
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 60_000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const clock = createClock(new Date(2026, 9, 9, 9).getTime(), 60_000);
+const { apply } = clock;
 const create = (entry: string, ...threads: string[]): Draft[] => [
-  { type: "create", data: { entry, text: entry } },
-  ...threads.map((thread): Draft => ({ type: "file", data: { entry, thread } })),
+  createDraft(entry),
+  ...threads.map((thread) => fileDraft(entry, thread)),
 ];
 const DAY = 86_400_000;
 
@@ -21,11 +15,11 @@ describe("Unsorted", () => {
   it("is what's in no thread from the last week: the hot first (4 and 5, or pinned overall), then the newest", () => {
     const m = localModel();
     apply(m, ...create("old"));
-    clock += 8 * DAY;
+    clock.set(clock.ms + 8 * DAY);
     apply(m, ...create("t"), ...create("filed", "t"), ...create("a"), ...create("b"), ...create("c"));
     apply(m, { type: "feel", data: { entry: "a", stance: 5 } }, { type: "feel", data: { entry: "b", stance: 2 } });
     apply(m, { type: "pin", data: { entry: "c", thread: null, until: null } });
-    expect(unsortedOf(m, clock).map((e) => e.id)).toEqual(["a", "c", "b"]);
+    expect(unsortedOf(m, clock.ms).map((e) => e.id)).toEqual(["a", "c", "b"]);
   });
 });
 

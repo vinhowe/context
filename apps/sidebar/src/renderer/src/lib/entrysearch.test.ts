@@ -1,21 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { type Model, type Draft } from "$shared/model";
+import { createClock, createDraft, fileDraft } from "$tests/test-helpers";
+import type { Draft, Model } from "$shared/model";
 import { searchEntries } from "./entrysearch";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-14T12:00:00.000Z");
-function log(...drafts: Draft[]): Model {
-  const m = localModel();
-  for (const d of drafts) {
-    clock += 60_000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
-  }
-  return m;
-}
+const { makeModel: log } = createClock("2026-10-14T12:00:00.000Z", 60_000, "t");
 const entry = (id: string, text: string, thread?: string): Draft[] => [
-  { type: "create", data: { entry: id, text } },
-  ...(thread ? [{ type: "file", data: { entry: id, thread } } as Draft] : []),
+  createDraft(id, text),
+  ...(thread ? [fileDraft(id, thread)] : []),
 ];
 const ids = (m: Model, q: string, here?: string) =>
   searchEntries(m, q, { ...(here ? { here } : {}), hidden: new Set() }).map((f) => f.entry.id);

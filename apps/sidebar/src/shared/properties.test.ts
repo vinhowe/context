@@ -3,11 +3,11 @@
 // back exactly what was there.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Model, stanceOf, type Draft, type Ev, type Stance } from "./model";
+import { stampBatch } from "$tests/test-helpers";
+import { localModel, stanceOf, type Draft, type Ev, type Model, type Stance } from "./model";
 import { pinsAll } from "./pins";
 import { suggestions } from "./plan";
 import { inverseOf } from "./undo";
-import { localModel } from "$shared/model";
 
 // 100 random histories per property by default (milliseconds); FC_RUNS=20000 searches deeper.
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
@@ -86,15 +86,8 @@ const anything: fc.Arbitrary<Draft> = fc.oneof(
 const T0 = Date.parse("2026-10-03T09:00:00Z");
 const creates: Draft[] = IDS.map((entry) => ({ type: "create", data: { entry, text: entry.toUpperCase() } }));
 
-function stamp(drafts: Draft[], device: string, seconds: number[]): Ev[] {
-  return drafts.map((d, i) => ({
-    id: `${device}${String(i).padStart(4, "0")}`,
-    at: new Date(T0 + (seconds[i] ?? 0) * 1000).toISOString(),
-    actor: "you",
-    device,
-    ...d,
-  }));
-}
+const stamp = (drafts: Draft[], device: string, seconds: number[]): Ev[] =>
+  stampBatch(drafts, { device, baseMs: T0, offsets: seconds });
 
 const byEntry = (a: { entry: string }, b: { entry: string }) => (a.entry < b.entry ? -1 : 1);
 

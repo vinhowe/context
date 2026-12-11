@@ -1,24 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
+import { createClock, createDraft, fileDraft } from "$tests/test-helpers";
 import { weekOf } from "$shared/weeks";
-import { type Model, type Draft } from "$shared/model";
+import { localModel, type Draft, type Model } from "$shared/model";
 import { areasIn } from "./areas";
 import { largestThreads, liveEntryCount, logOf, threadsTop, type DayAt } from "./today";
-import { localModel } from "$shared/model";
 
 const FRI = "2026-10-02";
 const SAT = "2026-10-03";
-let clock = 0;
-const at = (d: number, h: number, min = 0) => (clock = new Date(2026, 9, d, h, min).getTime());
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 1000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const clock = createClock(0);
+const at = (d: number, h: number, min = 0) => clock.set(new Date(2026, 9, d, h, min).getTime());
+const { apply } = clock;
 const create = (entry: string, thread?: string): Draft[] => [
-  { type: "create", data: { entry, text: entry } },
-  ...(thread ? [{ type: "file", data: { entry, thread } } as Draft] : []),
+  createDraft(entry),
+  ...(thread ? [fileDraft(entry, thread)] : []),
 ];
 const commit = (entry: string, day: string, aim?: string): Draft => ({
   type: "commit",

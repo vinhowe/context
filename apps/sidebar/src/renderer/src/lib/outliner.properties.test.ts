@@ -3,135 +3,23 @@
 // over both targeted regressions and random fast-check command sequences.
 import fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/model";
-import type { Draft, Entry, Id, Model } from "$shared/model";
-import { inThreadOrder } from "$shared/threadorder";
-import { groupOutline, newRowPreview, otherParentsOf, sameParents } from "./crossposts";
-import { buildRows, isGroup, isRow, type GroupLine, type Line, type Row, type Section } from "./outline";
+import type { Draft, Entry, Id } from "$shared/model";
+import { newRowPreview, otherParentsOf, sameParents } from "./crossposts";
+import { isGroup, isRow, type GroupLine, type Line, type Row } from "./outline";
 import type { NewRow } from "./ui.svelte";
 
-const state = vi.hoisted(() => ({
-  today: "2026-12-01",
-  at: "2026-12-01T15:00:00.000Z",
-  model: null as unknown as Model,
-  seq: 0,
-  current: undefined as Entry | undefined,
-  outline: {
-    expanded: [] as string[],
-    shut: [] as string[],
-    selectedKey: null as string | null,
-    moving: null as { from: string; to: string; near: string } | null,
-    logged: true,
-    found: undefined,
-  },
-  ui: { editing: null as NewRow | null, vimMode: "insert" },
-}));
+const h = await vi.hoisted(async () =>
+  (await import("$tests/test-outliner-harness")).createOutlinerHarness({ today: "2026-12-01" }),
+);
+const { state, computeRows, applyDrafts } = h;
 
-function computeRows(): Line[] {
-  const raw = buildRows(
-    {
-      members: (thread: Id) => state.model.members(thread),
-      inOrder: (thread: Id, entries: readonly Entry[]) => inThreadOrder(state.model, thread, entries),
-    },
-    state.current,
-    [],
-    { expanded: state.outline.expanded, shut: state.outline.shut },
-  );
-  return groupOutline(raw, { model: state.model, shut: state.outline.shut, atGlance: false });
-}
-
-function selIndexOf(rows: readonly Line[]): number {
-  if (!rows.length) return -1;
-  const i = state.outline.selectedKey ? rows.findIndex((r) => r.key === state.outline.selectedKey) : -1;
-  return i >= 0 ? i : rows.length - 1;
-}
-
-const nextAt = (): string => new Date(Date.parse(state.at) + ++state.seq * 1000).toISOString();
-
-function applyDrafts(drafts: readonly Draft[]): Id[] {
-  return drafts.map((d) => {
-    const at = nextAt();
-    const id = `EV${String(state.seq)}`;
-    state.model.apply({ id, at, actor: "you", device: "test", ...d });
-    return id;
-  });
-}
-
-vi.mock("./store.svelte", () => ({
-  store: {
-    get model() {
-      return state.model;
-    },
-    append: applyDrafts,
-  },
-}));
-
-vi.mock("./sections.svelte", () => ({
-  folds: { folded: [] as Section[], has: () => false, set: () => {} },
-}));
-
-vi.mock("./view.svelte", () => ({
-  view: {
-    get current() {
-      return state.current;
-    },
-    get id() {
-      return state.current?.id ?? null;
-    },
-    atGlance: false,
-    over: null,
-    span: "day" as const,
-    date: state.today,
-    today: state.today,
-    seen: {
-      members: (thread: Id) => state.model.members(thread),
-      inOrder: (thread: Id, entries: readonly Entry[]) => inThreadOrder(state.model, thread, entries),
-    },
-  },
-}));
-
-vi.mock("./selection.svelte", () => ({
-  outline: Object.defineProperties(state.outline, {
-    view: { get: () => ({ current: state.current }) },
-    rows: { get: computeRows },
-    allRows: { get: computeRows },
-    selIndex: { get: () => selIndexOf(computeRows()) },
-    selLine: { get: () => computeRows()[selIndexOf(computeRows())] },
-    selRow: {
-      get: () => {
-        const l = computeRows()[selIndexOf(computeRows())];
-        return isRow(l) ? l : undefined;
-      },
-    },
-    selectedRoots: {
-      get: () => {
-        const l = computeRows()[selIndexOf(computeRows())];
-        return isRow(l) ? [l] : [];
-      },
-    },
-  }),
-  move: (delta: number) => {
-    const rows = computeRows();
-    const next = rows[Math.max(0, Math.min(rows.length - 1, selIndexOf(rows) + delta))];
-    if (next) state.outline.selectedKey = next.key;
-  },
-}));
-
-vi.mock("./history", () => ({
-  perform: (_label: string, drafts: Draft[]) => {
-    applyDrafts(drafts);
-    return Promise.resolve();
-  },
-}));
-
-vi.mock("./ui.svelte", () => ({ ui: state.ui, flash: () => {}, focusComposer: () => {}, focusRoot: () => {} }));
-
-vi.mock("./edit", () => ({
-  editableFrom: () => undefined,
-  editInto: () => {},
-  handoff: () => {},
-  saveEdit: async () => {},
-}));
+vi.mock("./store.svelte", () => h.mocks.store);
+vi.mock("./sections.svelte", () => h.mocks.sections);
+vi.mock("./view.svelte", () => h.mocks.view);
+vi.mock("./selection.svelte", () => h.mocks.selection);
+vi.mock("./history", () => h.mocks.history);
+vi.mock("./ui.svelte", () => h.mocks.ui);
+vi.mock("./edit", () => h.mocks.edit);
 
 import { closeAll, closeFold, openAllVisible, openFold } from "./folding";
 import { indent, outdent } from "./nesting";
@@ -142,13 +30,7 @@ function apply(...drafts: Draft[]): void {
 }
 
 function seedTodayWithParents(): void {
-  state.model = localModel();
-  state.seq = 0;
-  state.outline.expanded = [];
-  state.outline.shut = [];
-  state.outline.selectedKey = null;
-  state.outline.moving = null;
-  state.ui.editing = null;
+  h.reset();
   apply(
     { type: "create", data: { entry: "day", text: "Today" } },
     { type: "buffer", data: { thread: "day", span: "day", of: state.today } },

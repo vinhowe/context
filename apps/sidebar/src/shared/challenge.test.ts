@@ -1,20 +1,12 @@
 // Challenges and their answers (challenge.ts, report.ts; answering one: daythreads.test.ts): the
 // rules the phone keeps too.
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft } from "./model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, type Draft, type Model } from "./model";
 import { reportDrafts, tally } from "./report";
 import { inverseOf } from "./undo";
-import { newId } from "./ids";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-11-05T15:00:00Z");
-function apply(m: Model, ...drafts: Draft[]): Model {
-  for (const d of drafts) {
-    clock += 1000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "mac", ...d });
-  }
-  return m;
-}
+const { apply, makeModel } = createClock("2026-11-05T15:00:00Z", 1000, "mac");
 const DAY = "2026-11-05";
 const AT = "2026-11-05T20:00:00.000Z";
 const predict = (words: string): Draft => ({ type: "predict", data: { entry: "a", words } });
@@ -23,7 +15,7 @@ const say = (words: string, day = DAY, matched?: "yes" | "partly" | "no"): Draft
   data: { entry: "a", day, words, ...(matched ? { matched } : {}) },
 });
 const challenge = (): Model =>
-  apply(localModel(), { type: "create", data: { entry: "a", text: "walk before work" } }, predict("calmer"));
+  makeModel({ type: "create", data: { entry: "a", text: "walk before work" } }, predict("calmer"));
 const answers = (m: Model) => m.reports.of("a").map((r) => [r.day, r.words, r.matched, r.predicted]);
 
 describe("a prediction", () => {

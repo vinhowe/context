@@ -8,6 +8,7 @@
     "paths": {
       "$lib/*": ["./src/renderer/src/lib/*"],
       "$shared/*": ["./src/shared/*"],
+      "$tests/*": ["./tests/*"],
       "$ghostty/*": ["../../vendor/t3code/apps/web/src/terminal/ghostty/*"],
       "@t3tools/shared/keybindings": ["../../vendor/t3code/packages/shared/src/keybindings.ts"],
       "$canvas-wasm": ["../../crates/canvas-wasm/pkg/canvas_wasm.js"],

@@ -5,8 +5,8 @@
 // - The plans' days by entry are the days the plans have, the other way round.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft, type Ev, type Id } from "./model";
-import { localModel, modelOf } from "$shared/model";
+import { ids, stampBatch } from "$tests/test-helpers";
+import { localModel, modelOf, type Draft, type Ev, type Model } from "./model";
 
 fc.configureGlobal({ numRuns: Number(process.env.FC_RUNS ?? 100) });
 
@@ -38,14 +38,8 @@ const change: fc.Arbitrary<Draft> = fc.oneof(
 
 const creates: Draft[] = IDS.map((entry) => ({ type: "create", data: { entry, text: entry } }));
 
-/** Events from one device, `step` apart (minutes). */
-function stamp(drafts: Draft[], device: string, steps: number[]): Ev[] {
-  let t = T0;
-  return drafts.map((d, i) => {
-    t += (steps[i] ?? 0) * 60_000;
-    return { id: `${device}${String(i).padStart(4, "0")}`, at: new Date(t).toISOString(), actor: "you", device, ...d };
-  });
-}
+const stamp = (drafts: Draft[], device: string, steps: number[]): Ev[] =>
+  stampBatch(drafts, { device, baseMs: T0, offsets: steps, cumulative: true, unitMs: 60_000 });
 
 const stream = (device: string, of: fc.Arbitrary<Draft>) =>
   fc
@@ -55,8 +49,6 @@ const stream = (device: string, of: fc.Arbitrary<Draft>) =>
         .array(fc.integer({ min: 0, max: 400 }), { minLength: ds.length, maxLength: ds.length })
         .map((s) => stamp(ds, device, s)),
     );
-
-const ids = (list: readonly { id: Id }[]) => list.map((e) => e.id);
 
 function lists(m: Model) {
   const all = [...IDS, "e", "f"];

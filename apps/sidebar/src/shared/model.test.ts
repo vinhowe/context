@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type Model, bodyOf, isThread, stanceOf, titleOf, withTitle, type Draft, type Ev } from "./model";
+import { createClock } from "$tests/test-helpers";
 import { newId } from "./ids";
-import { localModel } from "$shared/model";
+import { bodyOf, isThread, localModel, stanceOf, titleOf, withTitle, type Ev } from "./model";
 
-let clock = Date.parse("2026-10-02T09:00:00Z");
-function stamp(d: Draft): Ev {
-  clock += 1000;
-  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
-}
-function run(...drafts: Draft[]): Model {
-  const m = localModel();
-  for (const d of drafts) m.apply(stamp(d));
-  return m;
-}
+const { stamp, makeModel: run } = createClock("2026-10-02T09:00:00Z");
 
 describe("Model", () => {
   it("a thread is an entry with members or an open state", () => {

@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { createCipheriv, createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CookiesSetDetails, Session } from "electron";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import {
   chromeTimeToUnixSeconds,
   decryptChromeCookieValue,
@@ -22,16 +22,7 @@ import {
 import { BrowserHistoryStore } from "./history-store.js";
 import { BrowserPermissionStore } from "./permissions.js";
 
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function makeDir(prefix = "chrome-import-"): string {
-  const dir = mkdtempSync(join(tmpdir(), prefix));
-  temps.push(dir);
-  return dir;
-}
+const makeDir = useTempDirs("chrome-import-");
 
 function encryptChromeV10Cookie(plain: string, key: Buffer, hostKey: string, metaVersion: number): string {
   const payload =

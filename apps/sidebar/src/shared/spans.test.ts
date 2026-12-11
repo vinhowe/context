@@ -1,23 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "./ids";
-import { type Model, type Draft, type Ev } from "./model";
+import { apply as run, createDraft as create } from "$tests/test-helpers";
+import { localModel, type Model } from "./model";
 import { inverseOf } from "./undo";
 import { isOn, moveDrafts } from "./spans";
 import { bufferOf, queueOf } from "./buffers";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-11-18T15:00:00Z");
-const stamp = (d: Draft): Ev => {
-  clock += 1000;
-  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
-};
-const run = (m: Model, ...drafts: Draft[]): Model => {
-  for (const d of drafts) m.apply(stamp(d));
-  return m;
-};
 const DAY = "2026-11-18"; // (day threads from 2026-11-17: daythreads.ts)
 const NOW = new Date("2026-11-18T15:00:00Z");
-const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
 const where = (m: Model, entry: string) => (["day", "week", "month"] as const).filter((s) => isOn(m, entry, s, DAY));
 const move = (m: Model, entry: string, to: "day" | "week" | "month", from?: "day" | "week" | "month") =>
   moveDrafts(m, { entry, to, from }, { day: DAY, now: NOW });

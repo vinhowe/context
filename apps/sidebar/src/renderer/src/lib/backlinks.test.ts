@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { localModel, type Draft, type Model } from "$shared/model";
+import { createClock } from "$tests/test-helpers";
 import { linksOf } from "./backlinks";
 
-let clock = Date.parse("2026-12-01T12:00:00.000Z");
-function build(...drafts: Draft[]): Model {
-  const m = localModel();
-  for (const d of drafts) {
-    clock += 60_000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
-  }
-  return m;
-}
+const { makeModel: build } = createClock("2026-12-01T12:00:00.000Z", 60_000, "t");
 
 describe("linksOf (Linked from)", () => {
   it("returns unfiled backlinks newest first and excludes entries already filed in the thread", () => {

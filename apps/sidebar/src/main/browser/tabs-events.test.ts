@@ -1,36 +1,9 @@
 import { EventEmitter } from "node:events";
 import type { Session } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createThemeBus, FakeWebContentsView } from "$tests/test-electron-fakes";
 
-interface FakeWebContents extends EventEmitter {
-  destroyed: boolean;
-  isDestroyed: () => boolean;
-}
-
-class FakeWebContentsView {
-  static instances: FakeWebContentsView[] = [];
-  readonly options: Record<string, unknown>;
-  readonly webContents: FakeWebContents;
-  readonly backgroundHistory: string[] = [];
-
-  constructor(options: Record<string, unknown>) {
-    this.options = options;
-    this.webContents = Object.assign(new EventEmitter(), {
-      destroyed: false,
-      isDestroyed() {
-        return this.destroyed;
-      },
-    });
-    FakeWebContentsView.instances.push(this);
-  }
-
-  setBackgroundColor(color: string): void {
-    this.backgroundHistory.push(color);
-  }
-}
-
-const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
-
+const themeBus = createThemeBus(true);
 const confirmExternalOpenMock = vi.fn(() => Promise.resolve());
 
 vi.mock("electron", () => ({

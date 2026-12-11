@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import {
   ExtensionLogStore,
   extensionIdFromUrl,
@@ -14,14 +14,11 @@ import {
 } from "./extensions-store.js";
 
 describe("browser extensions-store helpers", () => {
+  const makeDir = useTempDirs("ctx-ext-store-");
   let dir = "";
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "ctx-ext-store-"));
-  });
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    dir = makeDir();
   });
 
   it("extracts Chrome extension IDs from raw IDs and Web Store URLs", () => {

@@ -1,19 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { BrowserSessionStore, loadSavedSession, saveBrowserSession } from "./session-store.js";
 
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "browser-session-"));
-  temps.push(dir);
-  return dir;
-}
+const makeDir = useTempDirs("browser-session-");
 
 describe("BrowserSessionStore", () => {
   it("persists and restores open tabs, pinned URLs, and active index", () => {

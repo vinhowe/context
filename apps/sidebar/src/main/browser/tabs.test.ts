@@ -1,69 +1,16 @@
-import { EventEmitter } from "node:events";
-import type { BaseWindow, Rectangle, Session, WebContents, WebContentsView } from "electron";
+import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createThemeBus,
+  FakeBaseWindow,
+  type FakeWebContents,
+  FakeWebContentsView,
+  resetWcIds,
+} from "$tests/test-electron-fakes";
 import type { BrowserTabEvent, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 
-let nextWcId = 100;
-
-class FakeWebContents extends EventEmitter {
-  readonly id: number;
-  destroyed = false;
-  url = "about:blank";
-  title = "";
-  muted = false;
-  focused = false;
-  readonly navigationHistory = { canGoBack: () => false, canGoForward: () => false };
-
-  constructor() {
-    super();
-    this.id = nextWcId++;
-  }
-
-  isDestroyed = (): boolean => this.destroyed;
-  getURL = (): string => this.url;
-  getTitle = (): string => this.title;
-  isLoading = (): boolean => false;
-  isCurrentlyAudible = (): boolean => false;
-  isAudioMuted = (): boolean => this.muted;
-  setAudioMuted = (muted: boolean): void => {
-    this.muted = muted;
-  };
-  isDevToolsOpened = (): boolean => false;
-  getZoomFactor = (): number => 1;
-  setZoomFactor = (): void => undefined;
-  setVisualZoomLevelLimits = (): Promise<void> => Promise.resolve();
-  setWindowOpenHandler = (): void => undefined;
-  focus = (): void => {
-    this.focused = true;
-  };
-  loadURL = (url: string): Promise<void> => {
-    this.url = url;
-    return Promise.resolve();
-  };
-  close = (): void => {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    this.emit("destroyed");
-  };
-}
-
-class FakeWebContentsView {
-  static instances: FakeWebContentsView[] = [];
-  readonly webContents = new FakeWebContents();
-  bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
-
-  constructor() {
-    FakeWebContentsView.instances.push(this);
-  }
-
-  setBackgroundColor = (): void => undefined;
-  setBounds = (rect: Rectangle): void => {
-    this.bounds = rect;
-  };
-}
-
-const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+const themeBus = createThemeBus(true);
 
 vi.mock("electron", () => ({
   nativeTheme: themeBus,
@@ -78,23 +25,12 @@ vi.mock("./dialogs.js", () => ({
 const { BrowserTabPool } = await import("./tabs.js");
 
 function makeFakeHost() {
-  const children: WebContentsView[] = [];
-  const win = Object.assign(new EventEmitter(), {
-    isDestroyed: () => false,
-    getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
-    contentView: {
-      addChildView: (view: WebContentsView) => {
-        const idx = children.indexOf(view);
-        if (idx >= 0) children.splice(idx, 1);
-        children.push(view);
-      },
-      removeChildView: (view: WebContentsView) => {
-        const idx = children.indexOf(view);
-        if (idx >= 0) children.splice(idx, 1);
-      },
-    },
-  });
-  return { win: win as unknown as BaseWindow, children };
+  const win = new FakeBaseWindow({}, { bounds: { x: 0, y: 0, width: 1200, height: 800 } });
+  win.focused = true;
+  return {
+    win: win as unknown as BaseWindow,
+    children: win.contentView.children as unknown as WebContentsView[],
+  };
 }
 
 function visibleLayoutFor(tabUid: string): BrowserViewportLayout {
@@ -177,7 +113,7 @@ function makeHarness(reentrantExtensions = false) {
 describe("BrowserTabPool state machine & async IPC races", () => {
   beforeEach(() => {
     FakeWebContentsView.instances = [];
-    nextWcId = 100;
+    resetWcIds(100);
   });
 
   it("never oscillates when a stale setLayout for the previous tab races renderer createTab", () => {
@@ -321,34 +257,34 @@ describe("BrowserTabPool state machine & async IPC races", () => {
 
     // Activating browser tab focuses its WebContents.
     h.pool.setLayout(visibleLayoutFor(a.uid));
-    expect(tabWc.focused).toBe(true);
+    expect(tabWc.focused).toBeGreaterThan(0);
 
     // Leaving Browser -> Agent (hiddenLayout) returns OS focus to shell.
-    h.shellView.webContents.focused = false;
+    h.shellView.webContents.focused = 0;
     h.pool.setLayout(hiddenLayout());
-    expect(h.shellView.webContents.focused).toBe(true);
+    expect(h.shellView.webContents.focused).toBeGreaterThan(0);
 
     // Returning to Browser focuses tab again; focusing a sibling Agent pane in a split returns focus to shell.
-    tabWc.focused = false;
+    tabWc.focused = 0;
     h.pool.setLayout(visibleLayoutFor(a.uid));
-    expect(tabWc.focused).toBe(true);
+    expect(tabWc.focused).toBeGreaterThan(0);
 
-    h.shellView.webContents.focused = false;
+    h.shellView.webContents.focused = 0;
     const base = visibleLayoutFor(a.uid);
     h.pool.setLayout({
       ...base,
       slots: base.slots?.map((s) => ({ ...s, active: false })),
     });
-    expect(h.shellView.webContents.focused).toBe(true);
+    expect(h.shellView.webContents.focused).toBeGreaterThan(0);
 
     // Raising shellOnTop (e.g. Option+Tab switcher) also returns focus to shell, and lowering restores the tab.
     h.pool.setLayout(visibleLayoutFor(a.uid));
-    h.shellView.webContents.focused = false;
+    h.shellView.webContents.focused = 0;
     h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: true });
-    expect(h.shellView.webContents.focused).toBe(true);
+    expect(h.shellView.webContents.focused).toBeGreaterThan(0);
 
-    tabWc.focused = false;
+    tabWc.focused = 0;
     h.pool.setLayout(visibleLayoutFor(a.uid));
-    expect(tabWc.focused).toBe(true);
+    expect(tabWc.focused).toBeGreaterThan(0);
   });
 });

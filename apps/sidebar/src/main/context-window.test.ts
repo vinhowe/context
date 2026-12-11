@@ -1,204 +1,10 @@
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type PermissionRequestHandler = (contents: unknown, permission: string, callback: (granted: boolean) => void) => void;
-
-interface FakeWebContents extends EventEmitter {
-  sent: { channel: string; payload: unknown }[];
-  throttled: boolean;
-  focused: number;
-  destroyed: boolean;
-  loadedUrl: string;
-  windowOpenHandler: ((details: { url: string }) => { action: string }) | null;
-  permissionRequestHandler: PermissionRequestHandler | null;
-  replacedMisspellings: string[];
-  copiedImageCoords: { x: number; y: number }[];
-  session: {
-    setPermissionRequestHandler: (handler: PermissionRequestHandler) => void;
-  };
-  isDestroyed: () => boolean;
-  send: (channel: string, payload: unknown) => void;
-  focus: () => void;
-  replaceMisspelling: (word: string) => void;
-  copyImageAt: (x: number, y: number) => void;
-  setBackgroundThrottling: (allowed: boolean) => void;
-  setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => void;
-  loadURL: (url: string) => Promise<void>;
-}
-
-class FakeWebContentsView {
-  readonly webContents: FakeWebContents;
-  backgroundColor = "";
-  bounds = { x: 0, y: 0, width: 0, height: 0 };
-
-  constructor() {
-    const wc: FakeWebContents = Object.assign(new EventEmitter(), {
-      sent: [] as { channel: string; payload: unknown }[],
-      throttled: false,
-      focused: 0,
-      destroyed: false,
-      loadedUrl: "",
-      windowOpenHandler: null as ((details: { url: string }) => { action: string }) | null,
-      permissionRequestHandler: null as PermissionRequestHandler | null,
-      replacedMisspellings: [] as string[],
-      copiedImageCoords: [] as { x: number; y: number }[],
-      session: {
-        setPermissionRequestHandler(handler: PermissionRequestHandler) {
-          wc.permissionRequestHandler = handler;
-        },
-      },
-      isDestroyed() {
-        return this.destroyed;
-      },
-      send(channel: string, payload: unknown) {
-        this.sent.push({ channel, payload });
-      },
-      focus() {
-        this.focused++;
-      },
-      replaceMisspelling(word: string) {
-        this.replacedMisspellings.push(word);
-      },
-      copyImageAt(x: number, y: number) {
-        this.copiedImageCoords.push({ x, y });
-      },
-      setBackgroundThrottling(allowed: boolean) {
-        this.throttled = allowed;
-      },
-      setWindowOpenHandler(handler: (details: { url: string }) => { action: string }) {
-        this.windowOpenHandler = handler;
-      },
-      loadURL(url: string) {
-        this.loadedUrl = url;
-        return Promise.resolve();
-      },
-    });
-    this.webContents = wc;
-  }
-
-  setBackgroundColor(color: string): void {
-    this.backgroundColor = color;
-  }
-
-  setBounds(bounds: { x: number; y: number; width: number; height: number }): void {
-    this.bounds = bounds;
-  }
-}
-
-class FakeBaseWindow extends EventEmitter {
-  static instances: FakeBaseWindow[] = [];
-  readonly options: Record<string, unknown>;
-  readonly contentView = {
-    children: [] as FakeWebContentsView[],
-    addChildView(view: FakeWebContentsView) {
-      const idx = this.children.indexOf(view);
-      if (idx >= 0) this.children.splice(idx, 1);
-      this.children.push(view);
-    },
-  };
-  visible = false;
-  focused = false;
-  minimized = false;
-  destroyed = false;
-  showCount = 0;
-  showInactiveCount = 0;
-  focusCount = 0;
-  restoreCount = 0;
-
-  constructor(options: Record<string, unknown>) {
-    super();
-    this.options = options;
-    FakeBaseWindow.instances.push(this);
-  }
-
-  get webContents(): FakeWebContents {
-    const first = this.contentView.children[0];
-    if (!first) throw new Error("No shell view attached");
-    return first.webContents;
-  }
-
-  get loadedUrl(): string {
-    return this.webContents.loadedUrl;
-  }
-
-  emitReady(): void {
-    this.webContents.emit("did-finish-load");
-  }
-
-  isDestroyed(): boolean {
-    return this.destroyed;
-  }
-
-  isVisible(): boolean {
-    return this.visible;
-  }
-
-  isFocused(): boolean {
-    return this.focused;
-  }
-
-  isMinimized(): boolean {
-    return this.minimized;
-  }
-
-  restore(): void {
-    this.minimized = false;
-    this.restoreCount++;
-    this.emit("restore");
-  }
-
-  show(): void {
-    this.visible = true;
-    this.showCount++;
-    this.emit("show");
-  }
-
-  showInactive(): void {
-    this.visible = true;
-    this.showInactiveCount++;
-    this.emit("show");
-  }
-
-  hide(): void {
-    this.visible = false;
-    this.focused = false;
-    this.emit("hide");
-  }
-
-  focus(): void {
-    this.focused = true;
-    this.focusCount++;
-    this.emit("focus");
-  }
-
-  blur(): void {
-    this.focused = false;
-    this.emit("blur");
-  }
-
-  setAlwaysOnTop(): void {
-    // no-op
-  }
-
-  setBackgroundColor(): void {
-    // no-op
-  }
-
-  getBounds() {
-    return { x: 0, y: 0, width: 1120, height: 760 };
-  }
-
-  getContentBounds() {
-    return { x: 0, y: 0, width: 1120, height: 760 };
-  }
-}
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createThemeBus, FakeBaseWindow, FakeWebContentsView, useTempDirs } from "$tests/test-electron-fakes";
 
 const ipcBus = new EventEmitter();
 const appBus = Object.assign(new EventEmitter(), { focus: vi.fn() });
-const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+const themeBus = createThemeBus(true);
 const openExternalMock = vi.fn(() => Promise.resolve());
 const clipboardWriteTextMock = vi.fn();
 const menuPopups: { template: Electron.MenuItemConstructorOptions[]; options: unknown }[] = [];
@@ -223,10 +29,11 @@ const { ContextWindow } = await import("./context-window");
 const { flushAllSessions } = await import("./session");
 
 describe("ContextWindow pre-warm and readiness lifecycle", () => {
+  const makeDir = useTempDirs("context-win-");
   let dir = "";
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "context-win-"));
+    dir = makeDir();
     FakeBaseWindow.instances = [];
     ipcBus.removeAllListeners();
     appBus.removeAllListeners();
@@ -236,10 +43,6 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     clipboardWriteTextMock.mockClear();
     buildFromTemplateMock.mockClear();
     menuPopups.length = 0;
-  });
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
   });
 
   function makeContextWindow() {

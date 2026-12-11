@@ -1,33 +1,8 @@
+import type { BaseWindow } from "electron";
 import { describe, expect, it } from "vitest";
-import type { BaseWindow, Rectangle, WebContentsView } from "electron";
+import { makeLoggedHost as fakeWindow, makeLoggedView as fakeView } from "$tests/test-electron-fakes";
 import type { BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import { BrowserViewHost, resolveMountableTargets } from "./view-host.js";
-
-function fakeView(name: string, log: string[]): WebContentsView {
-  return {
-    name,
-    setBounds: (rect: Rectangle) => {
-      log.push(`bounds:${name}:${rect.x},${rect.y},${rect.width}x${rect.height}`);
-    },
-  } as unknown as WebContentsView;
-}
-
-function fakeWindow(log: string[], size = { width: 1200, height: 800 }): BaseWindow {
-  return {
-    isDestroyed: () => false,
-    on: () => undefined,
-    removeListener: () => undefined,
-    getContentBounds: () => ({ x: 0, y: 0, ...size }),
-    contentView: {
-      addChildView: (view: { name?: string }) => {
-        log.push(`add:${view.name ?? "unknown"}`);
-      },
-      removeChildView: (view: { name?: string }) => {
-        log.push(`remove:${view.name ?? "unknown"}`);
-      },
-    },
-  } as unknown as BaseWindow;
-}
 
 const VISIBLE_LAYOUT: BrowserViewportLayout = {
   x: 240,
