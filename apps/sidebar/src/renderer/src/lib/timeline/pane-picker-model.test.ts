@@ -104,4 +104,54 @@ describe("pane-picker omnibox model", () => {
     expect(res.choices.some((c) => c.kind === "search" && c.query === "auth")).toBe(true);
     expect(res.choices.some((c) => c.kind === "search" && c.query === "auth0 docs")).toBe(true);
   });
+
+  it("surfaces default and alternate terminal launch targets when searching for terminal", () => {
+    const res = buildPanePickerModel({
+      query: "term",
+      activeTask: null,
+      liveTabs: [],
+      agentThreads: [],
+      canvasBoards: [],
+      outlinerThreads: [],
+      terminalTargets: [
+        {
+          key: "agent:env-neutron/t2",
+          environmentId: "env-neutron",
+          threadId: "t2",
+          cwd: "/home/vin/wt",
+          machineLabel: "neutron",
+          shortLabel: "neutron, t3/term",
+          sourceLabel: "Terminal work",
+          detail: "neutron, Terminal work, ~/wt",
+          kind: "agent",
+        },
+        {
+          key: "machine:env-local",
+          environmentId: "env-local",
+          threadId: "task:1",
+          cwd: "/Users/vin/dev",
+          machineLabel: "Local",
+          shortLabel: "Local",
+          sourceLabel: "Local",
+          detail: "Local, ~/dev",
+          kind: "machine",
+        },
+      ],
+      history: [],
+      searchSuggestions: [],
+      nowMs: NOW,
+    });
+    expect(res.choices[0]).toMatchObject({
+      kind: "create-terminal",
+      title: "New terminal",
+      subtitle: "neutron, Terminal work, ~/wt",
+      isDefault: true,
+    });
+    expect(res.choices[1]).toMatchObject({
+      kind: "create-terminal",
+      title: "New terminal on Local",
+      subtitle: "Local, ~/dev",
+      isDefault: false,
+    });
+  });
 });

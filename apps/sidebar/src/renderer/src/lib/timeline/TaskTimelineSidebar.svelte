@@ -13,6 +13,7 @@
   import TimelineUnassignedSection from "./TimelineUnassignedSection.svelte";
   import { buildLiveTitleMap } from "./titles";
   import type { TimelineStore } from "./store.svelte";
+  import type { TerminalLaunchTarget } from "./terminal-actions";
   import type {
     CanvasBoardOption,
     MoveSurfaceRequest,
@@ -75,7 +76,7 @@
     onOpenOutlinerThread: (threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
     onCreateCanvasBoard: (taskId: string, title: string) => Promise<void>;
-    onCreateTerminal: (taskId: string, environmentId?: string) => Promise<void>;
+    onCreateTerminal: (taskId: string, target?: TerminalLaunchTarget) => Promise<void>;
     onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onOpenCanvasBoard: (boardId: string, split?: boolean, workspaceId?: string | null) => void;
     onOpenTerminal: (
@@ -383,7 +384,7 @@
       })}
     onCreateOutlinerThread={(name: string) => onCreateOutlinerThread(linkPickerTask.id, name)}
     onCreateCanvasBoard={(title: string) => onCreateCanvasBoard(linkPickerTask.id, title)}
-    onCreateTerminal={() => onCreateTerminal(linkPickerTask.id)}
+    onCreateTerminal={(target?: TerminalLaunchTarget) => onCreateTerminal(linkPickerTask.id, target)}
     onOpenNewTab={() => handleNewTabInTask(linkPickerTask.id)}
     onClose={() => (linkPickerTarget = null)}
   />

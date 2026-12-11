@@ -10,6 +10,9 @@ export interface AgentThreadSummary {
   readonly projectName: string;
   readonly machineLabel: string;
   readonly archived: boolean;
+  readonly cwd?: string | undefined;
+  readonly worktreePath?: string | null | undefined;
+  readonly branch?: string | null | undefined;
 }
 
 /** Reactive flat list of active (non-archived) agent threads across connected machines. */
@@ -28,6 +31,9 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           projectName: group.project.title,
           machineLabel: machine.label,
           archived: entry.archived,
+          cwd: entry.thread.worktreePath ?? group.project.workspaceRoot,
+          worktreePath: entry.thread.worktreePath,
+          branch: entry.thread.branch,
         });
       }
     }

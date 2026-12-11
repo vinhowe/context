@@ -139,7 +139,10 @@
       (split && item.onSplit ? item.onSplit : item.run)();
       return;
     }
-    if (item.kind === "command") return item.run();
+    if (item.kind === "command") {
+      (split && item.onSplit ? item.onSplit : item.run)();
+      return;
+    }
     if (item.kind === "action") return onSelectAction(item.actionId);
     (split && onSplitTarget ? onSplitTarget : onSelectTarget)(item);
   }
@@ -155,7 +158,8 @@
   function canSplitSelected(): boolean {
     const item = rows[selected]?.item;
     if (!item) return false;
-    return item.kind === "surface_item" ? Boolean(item.onSplit) : item.kind === "thread" && Boolean(onSplitTarget);
+    if (item.kind === "surface_item" || item.kind === "command") return Boolean(item.onSplit);
+    return item.kind === "thread" && Boolean(onSplitTarget);
   }
 
   function trySplitShortcut(event: KeyboardEvent): boolean {

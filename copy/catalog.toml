@@ -6316,6 +6316,14 @@ template = "Session exited"
 status = "draft"
 template = "Terminal"
 
+[entries."browser.multiplex.default_target"]
+status = "draft"
+template = "Default"
+
+[entries."browser.multiplex.choose_terminal_target"]
+status = "draft"
+template = "Choose terminal target"
+
 [entries."browser.timeline.kind_terminals"]
 status = "draft"
 template = "Terminals"

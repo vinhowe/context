@@ -70,10 +70,15 @@
       <Icon name="check" class="size-3.5 text-foreground" strokeWidth={2.25} />
     {/if}
   </span>
-  <span class="min-w-0 flex-1 truncate font-medium text-foreground">
-    {@render titleRuns()}
-    {#if target.enabled === false && target.disabledReason}
-      <span class="ml-1.5 text-2xs font-normal text-muted-foreground">{target.disabledReason}</span>
+  <span class="flex min-w-0 flex-1 flex-col truncate">
+    <span class="truncate font-medium text-foreground">
+      {@render titleRuns()}
+      {#if target.enabled === false && target.disabledReason}
+        <span class="ml-1.5 text-2xs font-normal text-muted-foreground">{target.disabledReason}</span>
+      {/if}
+    </span>
+    {#if target.subtitle}
+      <span class="truncate text-2xs text-muted-foreground">{target.subtitle}</span>
     {/if}
   </span>
   {#if target.category}
@@ -92,6 +97,8 @@
       <Icon name="plus" class="size-3.5" />
     {:else if target.icon === "search"}
       <Icon name="search" class="size-3.5" />
+    {:else if target.icon === "terminal"}
+      <Icon name="terminal" class="size-3.5" />
     {:else}
       <Icon name={target.icon === "match" ? "file-search" : "layers"} class="size-3.5" />
     {/if}

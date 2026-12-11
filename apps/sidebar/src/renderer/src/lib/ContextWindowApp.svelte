@@ -67,6 +67,7 @@
   } from "./timeline/multiplex-controller.svelte";
   import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
   import { TimelineStore } from "./timeline/store.svelte";
+  import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
   import { buildLiveTitleMap } from "./timeline/titles";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
@@ -189,6 +190,8 @@
       }),
     getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
     getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
+    getAgentThreads: () => agentThreads,
+    getTerminals: () => terminals,
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
   });
 
@@ -238,8 +241,16 @@
     getDestinationLabel: () => timelineHost.palette.getDestinationLabel(),
   });
   const terminalPalette = createTerminalPaletteProvider({
-    isActive: () => timeline.focusedPane?.surface.kind === "terminal",
+    isActive: () => true,
+    isTerminalFocused: () => timeline.focusedPane?.surface.kind === "terminal",
     getTerminals: () => terminals,
+    getLaunchPlan: () =>
+      getWorkspaceTerminalLaunchPlan({
+        task: timeline.activeTask,
+        layout: activeLayout,
+        agentThreads,
+        terminals,
+      }),
     onOpenTerminal: ws.openTerminal,
     onCreateTerminal: ws.createNewTerminal,
   });

@@ -1,6 +1,6 @@
 // Cohesive workspace multiplexer controller: maps Agents surface intents to PaneSurfaces,
 // links surfaces to the active task, and builds WorkspaceStageContext.
-import type { AgentIssuesTarget, AgentSurfaceIntent } from "@context/agents";
+import type { AgentIssuesTarget, AgentSurfaceIntent, AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { ContextOpenTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
@@ -13,7 +13,7 @@ import { preferredBrowserTabForActiveWorkspace, resolveTargetWorkspaceForSurface
 import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import { buildWorkspaceStageContext, linkSurfaceToActiveTask } from "./stage-context";
-import { createWorkspaceTerminal } from "./terminal-actions";
+import { createWorkspaceTerminal, type TerminalLaunchTarget } from "./terminal-actions";
 import type { TimelineStore } from "./store.svelte";
 import type { PaneSurface, TaskTabSnapshot, WorkspaceLayout } from "./types";
 
@@ -115,6 +115,8 @@ export interface WorkspaceActionsDeps {
   readonly resolveSurfaceTitle: (surface: PaneSurface) => string;
   readonly getDefaultOutlinerThreadId: () => string | null;
   readonly getDefaultCanvasBoardId: () => string | null;
+  readonly getAgentThreads?: () => readonly AgentThreadSummary[];
+  readonly getTerminals?: () => readonly AgentTerminalSummary[];
   readonly onCanvasBoardSelected: (boardId: string) => void;
 }
 
@@ -143,7 +145,11 @@ export interface WorkspaceSurfaceActions {
     split?: boolean,
     workspaceId?: string | null,
   ) => void;
-  readonly createNewTerminal: (opts?: { readonly environmentId?: string; readonly split?: boolean }) => Promise<void>;
+  readonly createNewTerminal: (opts?: {
+    readonly target?: TerminalLaunchTarget;
+    readonly environmentId?: string;
+    readonly split?: boolean;
+  }) => Promise<void>;
   readonly openSurfaceIntent: (intent: AgentSurfaceIntent) => void;
   readonly splitWithSurface: (surface: PaneSurface) => void;
   readonly runPaneCommand: (cmd: PaneCommand) => void;
@@ -353,12 +359,19 @@ function toggleOutlinerSplitPane(
 }
 
 async function openNewTerminalInStage(
-  timeline: TimelineStore,
+  deps: WorkspaceActionsDeps,
   openTerminal: WorkspaceSurfaceActions["openTerminal"],
-  opts?: { readonly environmentId?: string; readonly split?: boolean },
+  opts?: { readonly target?: TerminalLaunchTarget; readonly environmentId?: string; readonly split?: boolean },
 ): Promise<void> {
-  const task = timeline.activeTask;
-  const opened = await createWorkspaceTerminal({ task, environmentId: opts?.environmentId });
+  const task = deps.timeline.activeTask;
+  const opened = await createWorkspaceTerminal({
+    task,
+    layout: deps.timeline.activeLayout,
+    target: opts?.target,
+    environmentId: opts?.environmentId,
+    agentThreads: deps.getAgentThreads?.(),
+    terminals: deps.getTerminals?.(),
+  });
   if (!opened) return;
   openTerminal(
     { environmentId: opened.environmentId, threadId: opened.threadId, terminalId: opened.terminalId, cwd: opened.cwd },
@@ -402,7 +415,7 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     openAgentThread,
     openCanvasBoard,
     openTerminal,
-    createNewTerminal: (opts) => openNewTerminalInStage(timeline, openTerminal, opts),
+    createNewTerminal: (opts) => openNewTerminalInStage(deps, openTerminal, opts),
     openSurfaceIntent: (intent) => openSurfaceIntentInStage(deps, intent, openers),
     splitWithSurface: (surface) => splitSurfaceInStage(deps, surface),
     runPaneCommand: (cmd) => runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore)),

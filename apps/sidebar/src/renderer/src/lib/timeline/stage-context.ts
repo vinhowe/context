@@ -9,7 +9,7 @@ import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
 import { pruneSlotsForLayout } from "./browser-bridge";
 import type { TimelineStore } from "./store.svelte";
-import { createWorkspaceTerminal } from "./terminal-actions";
+import { createWorkspaceTerminal, type TerminalLaunchTarget } from "./terminal-actions";
 import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
@@ -150,7 +150,7 @@ export interface WorkspaceStageContext {
   readonly onLinkSurfaceToActiveTask: (surface: PaneSurface, title: string) => void;
   readonly onCreateOutlinerForPane: (paneId: string, name: string) => Promise<void>;
   readonly onCreateCanvasForPane: (paneId: string, title: string) => Promise<void>;
-  readonly onCreateTerminalForPane: (paneId: string, environmentId?: string) => Promise<void>;
+  readonly onCreateTerminalForPane: (paneId: string, target?: TerminalLaunchTarget) => Promise<void>;
   readonly onOpenTerminalUrl: (url: string) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
 }
@@ -222,9 +222,21 @@ async function createCanvasInPane(
   }
 }
 
-async function createTerminalInPane(timeline: TimelineStore, paneId: string, environmentId?: string): Promise<void> {
+async function createTerminalInPane(
+  deps: StageContextDeps,
+  paneId: string,
+  target?: TerminalLaunchTarget,
+): Promise<void> {
+  const { timeline } = deps;
   const targetTaskId = timeline.state.activeTaskId;
-  const opened = await createWorkspaceTerminal({ task: timeline.activeTask, environmentId });
+  const opened = await createWorkspaceTerminal({
+    task: timeline.activeTask,
+    layout: timeline.activeLayout,
+    paneId,
+    target,
+    agentThreads: deps.getAgentThreads(),
+    terminals: deps.getTerminals(),
+  });
   if (!opened) return;
   if (targetTaskId) timeline.linkTerminal(targetTaskId, opened);
   if (timeline.state.activeTaskId === targetTaskId) {
@@ -267,7 +279,7 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     onLinkSurfaceToActiveTask: (surface, title) => linkSurfaceToActiveTask(timeline, surface, title),
     onCreateOutlinerForPane: (paneId, name) => createOutlinerInPane(timeline, paneId, name),
     onCreateCanvasForPane: (paneId, title) => createCanvasInPane(timeline, canvasBoardsStore, paneId, title),
-    onCreateTerminalForPane: (paneId, envId) => createTerminalInPane(timeline, paneId, envId),
+    onCreateTerminalForPane: (paneId, target) => createTerminalInPane(deps, paneId, target),
     onSplitDraggingChange: deps.onSplitDraggingChange,
   };
 }

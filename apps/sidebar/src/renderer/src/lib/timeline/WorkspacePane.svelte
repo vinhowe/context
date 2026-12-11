@@ -7,6 +7,7 @@
   import EmbeddedCanvas from "../EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "../EmbeddedOutliner.svelte";
   import { describePaneSurface, isSurfaceLinkedToTask, type WorkspaceStageContext } from "./stage-context";
+  import type { TerminalLaunchTarget } from "./terminal-actions";
   import type { LeafPaneNode, PaneSurface } from "./types";
   import WorkspacePaneHeader from "./WorkspacePaneHeader.svelte";
   import WorkspacePanePicker from "./WorkspacePanePicker.svelte";
@@ -266,6 +267,8 @@
       <WorkspacePanePicker
         browserStore={ctx.browserStore}
         activeTask={ctx.timeline.activeTask}
+        activeLayout={ctx.timeline.activeLayout}
+        {paneId}
         liveTabs={ctx.browserStore.snapshot.tabs}
         agentThreads={ctx.getAgentThreads()}
         canvasBoards={ctx.getCanvasBoards()}
@@ -277,7 +280,7 @@
         onOpenUrl={(url?: string, split?: boolean) => ctx.onNewBrowserTabForPane(paneId, url, split)}
         onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(paneId, name)}
         onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(paneId, title)}
-        onCreateTerminal={(envId?: string) => ctx.onCreateTerminalForPane(paneId, envId)}
+        onCreateTerminal={(target?: TerminalLaunchTarget) => ctx.onCreateTerminalForPane(paneId, target)}
         onCancel={() => {
           if (multiPane) ctx.timeline.closePaneById(paneId);
         }}

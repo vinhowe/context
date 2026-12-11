@@ -9,7 +9,7 @@ import { findPaneById } from "./layout";
 import { TimelineMruController } from "./mru-controller.svelte";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
 import type { TimelineStore } from "./store.svelte";
-import { createWorkspaceTerminal } from "./terminal-actions";
+import { createWorkspaceTerminal, type TerminalLaunchTarget } from "./terminal-actions";
 import {
   agentLinkKey,
   terminalLinkKey,
@@ -75,7 +75,7 @@ export interface ContextTimelineHost {
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
-  readonly createTerminalForTask: (taskId: string, environmentId?: string) => Promise<void>;
+  readonly createTerminalForTask: (taskId: string, target?: TerminalLaunchTarget) => Promise<void>;
   readonly selectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
   readonly recordBrowserTabFocus: (uid: string) => void;
   readonly recordAgentFocus: (environmentId: string, threadId: string) => void;
@@ -201,10 +201,16 @@ async function createCanvasForTaskId(deps: ContextTimelineHostDeps, taskId: stri
 async function createTerminalForTaskId(
   deps: ContextTimelineHostDeps,
   taskId: string,
-  environmentId?: string,
+  target?: TerminalLaunchTarget,
 ): Promise<void> {
   const task = deps.timeline.state.tasks.find((t) => t.id === taskId) ?? null;
-  const opened = await createWorkspaceTerminal({ task, environmentId });
+  const opened = await createWorkspaceTerminal({
+    task,
+    layout: task?.layout,
+    target,
+    agentThreads: deps.getAgentThreads(),
+    terminals: deps.getTerminals(),
+  });
   if (!opened) return;
   deps.timeline.linkTerminal(taskId, opened);
   deps.openTerminal(
@@ -269,7 +275,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     promoteOutlinerTask,
     createOutlinerForTask: (taskId, name) => createOutlinerNote(deps, taskId, name),
     createCanvasForTask: (taskId, title) => createCanvasForTaskId(deps, taskId, title),
-    createTerminalForTask: (taskId, envId) => createTerminalForTaskId(deps, taskId, envId),
+    createTerminalForTask: (taskId, target) => createTerminalForTaskId(deps, taskId, target),
     selectWorkspaceItem: (item, split = false) => applyWorkspaceItem(deps, item, split),
     recordBrowserTabFocus: (uid) => timeline.recordItemFocus(tabWorkspaceKey(uid)),
     recordAgentFocus: (environmentId, threadId) => timeline.recordItemFocus(agentWorkspaceKey(environmentId, threadId)),

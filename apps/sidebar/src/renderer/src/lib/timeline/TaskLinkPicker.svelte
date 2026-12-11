@@ -4,6 +4,7 @@
   import { Button, FloatingSurface, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
+  import { getWorkspaceTerminalLaunchPlan, type TerminalLaunchTarget } from "./terminal-actions";
   import {
     agentLinkKey,
     terminalLinkKey,
@@ -47,7 +48,7 @@
     onToggleTerminal?: (terminal: AgentTerminalSummary) => void;
     onCreateOutlinerThread: (name: string) => Promise<void>;
     onCreateCanvasBoard: (title: string) => Promise<void>;
-    onCreateTerminal?: () => Promise<void>;
+    onCreateTerminal?: (target?: TerminalLaunchTarget) => Promise<void>;
     onOpenNewTab: () => void;
     onClose: () => void;
   } = $props();
@@ -55,7 +56,16 @@
   let activeTab = $state<PickerTab>("outliner");
   let query = $state("");
   let creating = $state(false);
+  let showTerminalTargets = $state(false);
   let inputEl = $state<HTMLInputElement | null>(null);
+
+  const terminalPlan = $derived(
+    getWorkspaceTerminalLaunchPlan({
+      task,
+      agentThreads,
+      terminals,
+    }),
+  );
 
   // invariant-ignore: no-unreasoned-effect -- initializes tab and focuses search input when picker mounts
   $effect(() => {
@@ -315,17 +325,65 @@
         {/each}
       {:else if activeTab === "terminals"}
         {#if onCreateTerminal}
-          <button
-            type="button"
-            class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onclick={() => {
-              void onCreateTerminal();
-              onClose();
-            }}
-          >
-            <Icon name="plus" class="size-3.5 shrink-0" />
-            <span><Copy id="browser.timeline.open_terminal_in_task" /></span>
-          </button>
+          {@const defTarget = terminalPlan.defaultTarget}
+          <div class="flex items-center gap-0.5">
+            <button
+              type="button"
+              class="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              onclick={() => {
+                void onCreateTerminal(defTarget ?? undefined);
+                onClose();
+              }}
+            >
+              <Icon name="plus" class="size-3.5 shrink-0" />
+              <span class="shrink-0"><Copy id="browser.timeline.open_terminal_in_task" /></span>
+              {#if defTarget}
+                <span class="min-w-0 flex-1 truncate text-right text-2xs text-muted-foreground">
+                  {defTarget.shortLabel}
+                </span>
+              {/if}
+            </button>
+            {#if terminalPlan.targets.length > 1}
+              <Button
+                variant={showTerminalTargets ? "secondary" : "ghost"}
+                size="icon-xs"
+                class="h-7 w-7 shrink-0"
+                aria-label={copyPlain("browser.multiplex.choose_terminal_target")}
+                aria-expanded={showTerminalTargets}
+                onclick={() => (showTerminalTargets = !showTerminalTargets)}
+              >
+                <Icon name={showTerminalTargets ? "chevron-up" : "chevron-down"} class="size-3" />
+              </Button>
+            {/if}
+          </div>
+          {#if showTerminalTargets && terminalPlan.targets.length > 1}
+            <div class="mb-1 flex flex-col gap-0.5 rounded-control border border-border/70 bg-background/70 p-1">
+              {#each terminalPlan.targets as target, idx (target.key)}
+                <button
+                  type="button"
+                  class="flex h-6 items-center gap-1.5 rounded-control px-1.5 text-left text-xs transition-colors hover:bg-accent"
+                  onclick={() => {
+                    void onCreateTerminal(target);
+                    onClose();
+                  }}
+                >
+                  <Icon
+                    name={target.kind === "agent" ? "bot" : "terminal"}
+                    class="size-3 shrink-0 text-muted-foreground"
+                  />
+                  <span class="min-w-0 flex-1 truncate text-foreground">
+                    {target.kind === "machine" ? target.machineLabel : target.sourceLabel}
+                  </span>
+                  <span class="max-w-28 shrink-0 truncate text-2xs text-muted-foreground">{target.shortLabel}</span>
+                  {#if idx === 0}
+                    <span class="shrink-0 rounded-control bg-secondary px-1 py-0.5 text-3xs text-secondary-foreground">
+                      <Copy id="browser.multiplex.default_target" />
+                    </span>
+                  {/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
         {/if}
         {#each filteredTerminals as term (term.key)}
           {@const checked = linkedTerminalKeys.has(term.key)}

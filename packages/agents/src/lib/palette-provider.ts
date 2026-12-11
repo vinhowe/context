@@ -11,6 +11,7 @@ export interface SurfacePaletteCommand {
   readonly kind: "command";
   readonly key: string;
   readonly title: string;
+  readonly subtitle?: string | undefined;
   readonly surface: string;
   readonly category?: string | undefined;
   readonly shortcut?: string | undefined;
@@ -18,6 +19,7 @@ export interface SurfacePaletteCommand {
   readonly enabled?: boolean | undefined;
   readonly disabledReason?: string | undefined;
   readonly check?: PaletteCheckState | null | undefined;
+  readonly onSplit?: (() => void) | undefined;
   readonly run: () => void;
 }
 
@@ -43,7 +45,7 @@ export interface SurfacePaletteItem {
   readonly subtitle?: string | undefined;
   readonly badge?: string | undefined;
   readonly shortcut?: string | undefined;
-  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | undefined;
+  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | "terminal" | undefined;
   readonly dotClass?: string | undefined;
   readonly priority?: "pin-top" | "fallback" | undefined;
   readonly usesDestination?: boolean | undefined;
@@ -119,7 +121,7 @@ export function browseProviderRows(providers: readonly SurfacePaletteProvider[])
 
 function scoreCommand(item: SurfacePaletteCommand, query: string): ScoredExternalItem | null {
   const titleMatch = fuzzyMatch(item.title, query);
-  const meta = `${item.title} ${item.category ?? ""} ${item.surface} ${item.keywords ?? ""}`;
+  const meta = `${item.title} ${item.subtitle ?? ""} ${item.category ?? ""} ${item.surface} ${item.keywords ?? ""}`;
   const base = titleMatch ?? fuzzyMatch(meta, query);
   if (!base) return null;
   const bonus = item.enabled === false ? -3 : 1.2;

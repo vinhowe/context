@@ -10,11 +10,14 @@
   import type { BrowserStore } from "../browser/browser.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { buildPanePickerModel, type PanePickerChoice } from "./pane-picker-model";
-  import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface, TimelineTask } from "./types";
+  import { getWorkspaceTerminalLaunchPlan, type TerminalLaunchTarget } from "./terminal-actions";
+  import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface, TimelineTask, WorkspaceLayout } from "./types";
 
   const {
     browserStore,
     activeTask,
+    activeLayout,
+    paneId,
     liveTabs,
     agentThreads,
     canvasBoards,
@@ -30,6 +33,8 @@
   }: {
     browserStore: BrowserStore;
     activeTask: TimelineTask | null;
+    activeLayout?: WorkspaceLayout | undefined;
+    paneId?: string | undefined;
     liveTabs: readonly BrowserTabSummary[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
@@ -40,19 +45,30 @@
     onOpenUrl: (url?: string, split?: boolean) => void;
     onCreateOutliner: (name: string) => Promise<void>;
     onCreateCanvas: (title: string) => Promise<void>;
-    onCreateTerminal?: (environmentId?: string) => Promise<void>;
+    onCreateTerminal?: (target?: TerminalLaunchTarget) => Promise<void>;
     onCancel: () => void;
   } = $props();
 
   let draftQuery = $state("");
   let typedPrefix = $state("");
   let selectedIndex = $state(0);
+  let showTerminalTargets = $state(false);
   let inputEl = $state<HTMLInputElement | null>(null);
   let historyResults = $state.raw<readonly BrowserHistoryEntry[]>([]);
   let searchSuggestions = $state.raw<readonly string[]>([]);
   let inlineCompletion = $state<InlineCompletion | null>(null);
   let querySeq = 0;
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const terminalPlan = $derived(
+    getWorkspaceTerminalLaunchPlan({
+      task: activeTask,
+      layout: activeLayout,
+      paneId,
+      agentThreads,
+      terminals,
+    }),
+  );
 
   function cancelSuggestTimer(): void {
     if (!suggestTimer) return;
@@ -86,6 +102,7 @@
           canvasBoards,
           outlinerThreads,
           terminals,
+          terminalTargets: terminalPlan.targets,
           history: rows,
           searchSuggestions,
         });
@@ -124,6 +141,7 @@
       canvasBoards,
       outlinerThreads,
       terminals,
+      terminalTargets: terminalPlan.targets,
       history: historyResults,
       searchSuggestions,
     }),
@@ -142,6 +160,10 @@
     cancelSuggestTimer();
     if (choice.kind === "surface") {
       onPickSurface(choice.surface, choice.title, split);
+      return;
+    }
+    if (choice.kind === "create-terminal") {
+      void onCreateTerminal?.(choice.target);
       return;
     }
     const target = choice.kind === "search" ? normalizeBrowserUrl(choice.query) : choice.url;
@@ -266,12 +288,62 @@
         <span><Copy id="browser.multiplex.new_canvas" /></span>
       </Button>
       {#if onCreateTerminal}
-        <Button variant="outline" size="sm" class="h-6 px-2 text-2xs" onclick={() => void onCreateTerminal()}>
-          <Icon name="terminal" class="size-3" />
-          <span><Copy id="browser.multiplex.new_terminal" /></span>
-        </Button>
+        {@const defTarget = terminalPlan.defaultTarget}
+        <div class="inline-flex max-w-full items-center gap-0.5">
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-6 max-w-52 px-2 text-2xs"
+            onclick={() => void onCreateTerminal(defTarget ?? undefined)}
+          >
+            <Icon name="terminal" class="size-3 shrink-0" />
+            <span class="shrink-0"><Copy id="browser.multiplex.new_terminal" /></span>
+            {#if defTarget}
+              <span class="min-w-0 truncate font-normal text-muted-foreground">{defTarget.shortLabel}</span>
+            {/if}
+          </Button>
+          {#if terminalPlan.targets.length > 1}
+            <Button
+              variant={showTerminalTargets ? "secondary" : "outline"}
+              size="icon-xs"
+              class="h-6 w-6"
+              aria-label={copyPlain("browser.multiplex.choose_terminal_target")}
+              aria-expanded={showTerminalTargets}
+              onclick={() => (showTerminalTargets = !showTerminalTargets)}
+            >
+              <Icon name={showTerminalTargets ? "chevron-up" : "chevron-down"} class="size-3" />
+            </Button>
+          {/if}
+        </div>
       {/if}
     </div>
+
+    {#if showTerminalTargets && onCreateTerminal && terminalPlan.targets.length > 1}
+      <div class="flex flex-col gap-0.5 rounded-control border border-border/70 bg-surface p-1">
+        {#each terminalPlan.targets as target, idx (target.key)}
+          <button
+            type="button"
+            tabindex={-1}
+            class="flex w-full items-center gap-2 rounded-control px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
+            onclick={() => {
+              showTerminalTargets = false;
+              void onCreateTerminal(target);
+            }}
+          >
+            <Icon name={target.kind === "agent" ? "bot" : "terminal"} class="size-3 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate font-medium text-foreground">
+              {target.kind === "machine" ? target.machineLabel : target.sourceLabel}
+            </span>
+            <span class="max-w-44 shrink-0 truncate text-2xs text-muted-foreground">{target.detail}</span>
+            {#if idx === 0}
+              <span class="shrink-0 rounded-control bg-secondary px-1.5 py-0.5 text-3xs text-secondary-foreground">
+                <Copy id="browser.multiplex.default_target" />
+              </span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+    {/if}
 
     <div
       class="flex items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30"
@@ -342,6 +414,10 @@
             {#if choice.kind === "surface" && choice.inWorkspace}
               <span class="shrink-0 rounded-control bg-secondary px-1.5 py-0.5 text-3xs text-secondary-foreground">
                 <Copy id="browser.multiplex.in_workspace" />
+              </span>
+            {:else if choice.kind === "create-terminal" && choice.isDefault}
+              <span class="shrink-0 rounded-control bg-secondary px-1.5 py-0.5 text-3xs text-secondary-foreground">
+                <Copy id="browser.multiplex.default_target" />
               </span>
             {:else if choice.kind === "surface" && choice.badge}
               <Badge variant="outline" size="xs">
