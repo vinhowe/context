@@ -71,206 +71,99 @@ const fn samp(group: u32, binding: u32, slot: u8) -> BindingSpec {
     }
 }
 
+macro_rules! shader_spec {
+    // Conventional `<name>_vs` + `<name>_fs` pair.
+    ($name:literal, $metal:literal, vs: [$($vs:expr),* $(,)?], fs: [$($fs:expr),* $(,)?]) => {
+        shader_spec!(
+            $name,
+            $metal,
+            [
+                (concat!($name, "_vs"), [$($vs),*]),
+                (concat!($name, "_fs"), [$($fs),*]),
+            ]
+        )
+    };
+    // General multi-entry-point form (e.g., toolbar shaders with compute / shadow passes).
+    ($name:literal, $metal:literal, [$(($ep:expr, [$($b:expr),* $(,)?])),* $(,)?]) => {
+        ShaderSpec {
+            name: $name,
+            wgsl_source: include_str!(concat!("../wgsl/", $name, ".wgsl")),
+            metal: Some(MetalTarget {
+                file_name: concat!("Generated", $metal, "Shader.metal"),
+                entry_points: &[$(
+                    EntryPointBindings {
+                        entry_point: $ep,
+                        bindings: &[$($b),*],
+                    }
+                ),*],
+            }),
+        }
+    };
+}
+
 pub const SHADER_SPECS: &[ShaderSpec] = &[
-    ShaderSpec {
-        name: "grid",
-        wgsl_source: include_str!("../wgsl/grid.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedGridShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "grid_vs",
-                    bindings: &[buf(0, 0, 0)],
-                },
-                EntryPointBindings {
-                    entry_point: "grid_fs",
-                    bindings: &[buf(0, 0, 0)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "rect",
-        wgsl_source: include_str!("../wgsl/rect.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedRectShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "rect_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "rect_fs",
-                    bindings: &[],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "ink",
-        wgsl_source: include_str!("../wgsl/ink.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedInkShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "ink_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "ink_fs",
-                    bindings: &[],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "ink_atlas",
-        wgsl_source: include_str!("../wgsl/ink_atlas.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedInkAtlasShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "ink_atlas_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1), buf(0, 2, 2)],
-                },
-                EntryPointBindings {
-                    entry_point: "ink_atlas_fs",
-                    bindings: &[],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "reticle",
-        wgsl_source: include_str!("../wgsl/reticle.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedReticleShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "reticle_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "reticle_fs",
-                    bindings: &[],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "composite",
-        wgsl_source: include_str!("../wgsl/composite.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedCompositeShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "composite_vs",
-                    bindings: &[buf(0, 0, 0)],
-                },
-                EntryPointBindings {
-                    entry_point: "composite_fs",
-                    bindings: &[tex(0, 1, 0), samp(0, 2, 0)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "tile_composite",
-        wgsl_source: include_str!("../wgsl/tile_composite.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedTileCompositeShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "tile_composite_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "tile_composite_fs",
-                    bindings: &[tex(0, 2, 0), samp(0, 3, 0)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "slug",
-        wgsl_source: include_str!("../wgsl/slug.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedSlugShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "slug_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "slug_fs",
-                    bindings: &[buf(0, 2, 1), buf(0, 3, 2)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "image",
-        wgsl_source: include_str!("../wgsl/image.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedImageShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "image_vs",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "image_fs",
-                    bindings: &[buf(0, 0, 0), buf(0, 2, 1), tex(1, 0, 0), samp(1, 1, 0)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "toolbar_3d_bake",
-        wgsl_source: include_str!("../wgsl/toolbar_3d_bake.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedToolbar3DBakeShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "vs_toolbar_bake",
-                    bindings: &[buf(0, 2, 2)],
-                },
-                EntryPointBindings {
-                    entry_point: "fs_toolbar_bake_shadow",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1), buf(0, 2, 2)],
-                },
-                EntryPointBindings {
-                    entry_point: "cs_toolbar_bake_verts",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1), buf(1, 0, 2), buf(1, 1, 3)],
-                },
-            ],
-        }),
-    },
-    ShaderSpec {
-        name: "toolbar_3d_mesh",
-        wgsl_source: include_str!("../wgsl/toolbar_3d_mesh.wgsl"),
-        metal: Some(MetalTarget {
-            file_name: "GeneratedToolbar3DMeshShader.metal",
-            entry_points: &[
-                EntryPointBindings {
-                    entry_point: "vs_toolbar_shadow",
-                    bindings: &[buf(0, 0, 0)],
-                },
-                EntryPointBindings {
-                    entry_point: "fs_toolbar_shadow",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1), tex(0, 2, 0), samp(0, 3, 0)],
-                },
-                EntryPointBindings {
-                    entry_point: "vs_toolbar_mesh",
-                    bindings: &[buf(0, 4, 0), buf(0, 0, 1)],
-                },
-                EntryPointBindings {
-                    entry_point: "fs_toolbar_mesh",
-                    bindings: &[buf(0, 0, 0), buf(0, 1, 1)],
-                },
-            ],
-        }),
-    },
+    shader_spec!("grid", "Grid", vs: [buf(0, 0, 0)], fs: [buf(0, 0, 0)]),
+    shader_spec!("rect", "Rect", vs: [buf(0, 0, 0), buf(0, 1, 1)], fs: []),
+    shader_spec!("ink", "Ink", vs: [buf(0, 0, 0), buf(0, 1, 1)], fs: []),
+    shader_spec!(
+        "ink_atlas",
+        "InkAtlas",
+        vs: [buf(0, 0, 0), buf(0, 1, 1), buf(0, 2, 2)],
+        fs: []
+    ),
+    shader_spec!("reticle", "Reticle", vs: [buf(0, 0, 0), buf(0, 1, 1)], fs: []),
+    shader_spec!(
+        "composite",
+        "Composite",
+        vs: [buf(0, 0, 0)],
+        fs: [tex(0, 1, 0), samp(0, 2, 0)]
+    ),
+    shader_spec!(
+        "tile_composite",
+        "TileComposite",
+        vs: [buf(0, 0, 0), buf(0, 1, 1)],
+        fs: [tex(0, 2, 0), samp(0, 3, 0)]
+    ),
+    shader_spec!(
+        "slug",
+        "Slug",
+        vs: [buf(0, 0, 0), buf(0, 1, 1)],
+        fs: [buf(0, 2, 1), buf(0, 3, 2)]
+    ),
+    shader_spec!(
+        "image",
+        "Image",
+        vs: [buf(0, 0, 0), buf(0, 1, 1)],
+        fs: [buf(0, 0, 0), buf(0, 2, 1), tex(1, 0, 0), samp(1, 1, 0)]
+    ),
+    shader_spec!(
+        "toolbar_3d_bake",
+        "Toolbar3DBake",
+        [
+            ("vs_toolbar_bake", [buf(0, 2, 2)]),
+            (
+                "fs_toolbar_bake_shadow",
+                [buf(0, 0, 0), buf(0, 1, 1), buf(0, 2, 2)]
+            ),
+            (
+                "cs_toolbar_bake_verts",
+                [buf(0, 0, 0), buf(0, 1, 1), buf(1, 0, 2), buf(1, 1, 3)]
+            ),
+        ]
+    ),
+    shader_spec!(
+        "toolbar_3d_mesh",
+        "Toolbar3DMesh",
+        [
+            ("vs_toolbar_shadow", [buf(0, 0, 0)]),
+            (
+                "fs_toolbar_shadow",
+                [buf(0, 0, 0), buf(0, 1, 1), tex(0, 2, 0), samp(0, 3, 0)]
+            ),
+            ("vs_toolbar_mesh", [buf(0, 4, 0), buf(0, 0, 1)]),
+            ("fs_toolbar_mesh", [buf(0, 0, 0), buf(0, 1, 1)]),
+        ]
+    ),
 ];
 
 /// Build Naga's `EntryPointResourceMap` for a `MetalTarget`.
