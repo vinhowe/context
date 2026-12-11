@@ -1,11 +1,10 @@
-import type { Issue } from "@context/issues/core";
-import { captureWithoutOverlays, formatPinsForAgent } from "./feedback-helpers.ts";
+import type { CopyEntry, Issue } from "@context/issues/core";
 import type { InspectedTarget } from "./inspect";
-import { quickDraft } from "./quick-draft.svelte.ts";
+import { createPendingShotsState, PendingShotsController } from "./pending-shots.ts";
 import type { NormBox } from "./shot-annotate.ts";
-import type { CopyEntry } from "./toml.js";
 import {
   createHttpReviewTransport,
+  issueIntent,
   type FeedbackIntent,
   type ReviewBuildSummary,
   type ReviewCaptureRect,
@@ -25,6 +24,62 @@ import {
 } from "./video-recorder.ts";
 
 export type { FeedbackIntent } from "./transport.ts";
+
+/** Create a Svelte 5 reactive `PendingShotsController` backed by `$state`. */
+export function createReactiveShots(): PendingShotsController {
+  const state = $state(createPendingShotsState());
+  return new PendingShotsController(state);
+}
+
+class QuickDraftStore extends PendingShotsController {
+  note = $state("");
+  later = $state(false);
+  reopenOnCancel = $state(false);
+
+  constructor() {
+    const state = $state(createPendingShotsState());
+    super(state);
+  }
+
+  override reset(): void {
+    this.note = "";
+    this.later = false;
+    this.reopenOnCancel = false;
+    super.reset();
+  }
+}
+
+export const quickDraft = new QuickDraftStore();
+
+async function captureWithoutOverlays(
+  transport: ReviewTransport,
+  rect?: ReviewCaptureRect,
+): Promise<ReviewImageInput | null> {
+  if (typeof transport.captureScreenshot !== "function") return null;
+  const overlays = [...document.querySelectorAll<HTMLElement>("[data-dev-overlay]")];
+  const prev = overlays.map((el) => el.style.visibility);
+  for (const el of overlays) el.style.visibility = "hidden";
+  try {
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    return (await transport.captureScreenshot(rect)) ?? null;
+  } finally {
+    for (const [i, el] of overlays.entries()) el.style.visibility = prev[i] ?? "";
+  }
+}
+
+function formatPinsForAgent(open: readonly Issue[]): string {
+  if (open.length === 0) return "No open UI feedback items.";
+  const lines = [`Address these open issues (see \`pnpm issue ready\`):`, ""];
+  for (const [i, pin] of open.entries()) {
+    const tag = pin.app ? `[${pin.app}] ` : "";
+    const loc = pin.context?.svelteLoc ? ` (${pin.context.svelteLoc})` : "";
+    const copy = pin.context?.copyId ? ` [copy: ${pin.context.copyId}]` : "";
+    const target = pin.context?.selector ? `, target \`${pin.context.selector}\` ("${pin.context.text ?? ""}")` : "";
+    const intent = issueIntent(pin).toUpperCase();
+    lines.push(`${String(i + 1)}. ${tag}${pin.id} **${intent}**${loc}${copy}: ${pin.title}${target}`);
+  }
+  return lines.join("\n");
+}
 
 type CaptureMode = "screenshot" | "video";
 

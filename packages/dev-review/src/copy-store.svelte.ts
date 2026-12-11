@@ -1,5 +1,5 @@
 import { getContext, setContext } from "svelte";
-import type { CopyCatalog, CopyEntry, CopyStatus } from "./toml.js";
+import type { CopyCatalog, CopyEntry, CopyStatus } from "@context/issues/core";
 import type { ReviewTransport } from "./transport.ts";
 
 const COPY_STORE_KEY = Symbol("context-copy-store");

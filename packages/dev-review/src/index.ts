@@ -34,4 +34,4 @@ export {
   type ReviewTransport,
   type ReviewVideoSource,
 } from "./transport.ts";
-export type { CopyCatalog, CopyEntry, CopyStatus } from "./toml.js";
+export type { CopyCatalog, CopyEntry, CopyStatus } from "@context/issues/core";

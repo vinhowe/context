@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { currentGitBranch, currentGitCommit, IssueStore, resolveIssuesDir } from "@context/issues";
-import { parseCatalogToml, serializeCatalogToml } from "./toml.js";
+import { parseCatalogToml, serializeCatalogToml } from "@context/issues/core";
 import {
   appendCopyToStore,
   appendPinToStore,
