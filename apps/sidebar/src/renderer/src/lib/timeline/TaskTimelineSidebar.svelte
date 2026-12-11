@@ -198,7 +198,7 @@
     </div>
   {/if}
 
-  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 pb-2">
+  <div class="scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-2">
     {#each timeline.taskCards as entry (entry.task.id)}
       <TimelineTaskCard
         {entry}

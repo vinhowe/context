@@ -1423,8 +1423,8 @@
     "template": "Create a task first."
   },
   "browser.timeline.now_badge": {
-    "status": "draft",
-    "template": "NOW"
+    "status": "approved",
+    "template": "now"
   },
   "browser.timeline.open_tab_in_task": {
     "status": "draft",

@@ -36,6 +36,9 @@
 
   let open = $state(true);
   const dropOver = $derived(drag.isOver(null));
+  const hasFocusedChild = $derived(
+    focusedSurfaceKey !== null && tabs.some((tab) => tabWorkspaceKey(tab.uid) === focusedSurfaceKey),
+  );
 </script>
 
 {#if tabs.length > 0 || drag.canDropOn(null)}
@@ -45,45 +48,56 @@
     data-drop-workspace={UNASSIGNED_DROP_ID}
     data-drop-label={copyPlain("browser.timeline.unassigned")}
     class={cn(
-      "mt-1 rounded-control border px-1 py-1 transition-colors",
-      dropOver
-        ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
-        : active
-          ? "border-border bg-sidebar-accent/45"
-          : "border-transparent border-t-sidebar-border",
+      "mt-1 border-t border-sidebar-border/60 pt-1 transition-colors",
+      dropOver && "rounded-control border-transparent bg-sidebar-accent/60 ring-2 ring-ring/40",
     )}
   >
-    <div class="flex items-center gap-1 px-0.5">
+    <div
+      class={cn(
+        "group flex items-center gap-1 rounded-control px-1.5 py-0.5 leading-4 transition-colors",
+        active && (!open || !hasFocusedChild) && "surface-row-selected",
+      )}
+    >
       <button
         type="button"
         tabindex={-1}
         class={cn(
-          "flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-2xs font-medium transition-colors outline-none",
-          active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          "flex min-w-0 flex-1 items-center gap-1 text-left text-xs transition-colors outline-none",
+          active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
         )}
         onclick={onPauseTask}
       >
-        <Icon name="inbox" class="size-3 shrink-0" />
+        <span class="flex w-3 shrink-0 items-center justify-center">
+          <Icon name="inbox" class="size-3 shrink-0" />
+        </span>
         <span class="min-w-0 flex-1 truncate"><Copy id="browser.timeline.unassigned" /></span>
-        <span class="tabular-nums">{tabs.length}</span>
+        <span class="shrink-0 text-3xs font-normal text-muted-foreground/70 tabular-nums group-hover:hidden">
+          {tabs.length}
+        </span>
       </button>
       <Button
         variant="ghost"
         size="icon-xs"
         tabindex={-1}
         aria-label={copyPlain(open ? "browser.timeline.collapse" : "browser.timeline.expand")}
-        class="text-muted-foreground"
+        class="hidden size-4 text-muted-foreground hover:text-foreground group-hover:inline-flex"
         onclick={() => (open = !open)}
       >
-        <Icon name={open ? "chevron-down" : "chevron-right"} class="size-3" />
+        <Icon name={open ? "chevron-down" : "chevron-right"} class="size-2.5" />
       </Button>
     </div>
     {#if open && tabs.length > 0}
-      <div class="mt-0.5 flex flex-col gap-0.5">
+      <div class="relative flex flex-col">
+        <span
+          aria-hidden="true"
+          class="surface-indent-rail pointer-events-none absolute top-0.5 bottom-0.5 z-10 w-px"
+          style:left="11.5px"
+        ></span>
         {#each tabs as tab (tab.uid)}
           {@const key = tabWorkspaceKey(tab.uid)}
           <TimelineItemRow
             title={tab.title || tab.url}
+            indent
             selected={focusedSurfaceKey === key}
             visible={visibleSurfaceKeys.has(key)}
             dragging={drag.dragging && drag.active?.key === `unassigned:${key}`}
@@ -122,7 +136,7 @@
                 size="icon-xs"
                 tabindex={-1}
                 aria-label={copyPlain("browser.timeline.assign_tasks")}
-                class="opacity-0 transition-opacity group-hover/row:opacity-100"
+                class="size-4 text-muted-foreground hover:text-foreground"
                 onclick={(e: MouseEvent) => {
                   e.stopPropagation();
                   onAssignTab(tab);
