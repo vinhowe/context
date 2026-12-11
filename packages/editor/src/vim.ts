@@ -1,10 +1,16 @@
 import { EditorSelection, type Extension } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Vim, vim, type CodeMirrorV, type MotionArgs, type Pos, type vimState } from "@replit/codemirror-vim";
+import { vimCharRarity, type VimCharRarityOptions } from "./vimCharRarity.ts";
 
 export interface VimExtensionOptions {
   /** Show the CodeMirror Vim status bar (defaults to `@replit/codemirror-vim`'s default). */
   readonly status?: boolean | undefined;
+  /**
+   * Highlight directional character rarity on pending `f`/`F`/`t`/`T` motions (default `true`).
+   * Pass `false` to disable or an options object to customize triggers.
+   */
+  readonly charRarity?: boolean | VimCharRarityOptions | undefined;
 }
 
 type VerticalMotionFn = (
@@ -75,11 +81,15 @@ function installWrappedLineMotions(): void {
 }
 
 /**
- * Shared CodeMirror 6 Vim extension configured with count-aware wrapped-line vertical motions.
+ * Shared CodeMirror 6 Vim extension configured with count-aware wrapped-line vertical motions
+ * and instant directional character-rarity highlights for `f`/`F`/`t`/`T`.
  */
 export function createVimExtension(options?: VimExtensionOptions): Extension {
   installWrappedLineMotions();
-  return options?.status === undefined ? vim() : vim({ status: options.status });
+  const base = options?.status === undefined ? vim() : vim({ status: options.status });
+  const rarity = options?.charRarity;
+  if (rarity === false) return base;
+  return [base, vimCharRarity(typeof rarity === "object" ? rarity : undefined)];
 }
 
 /**
