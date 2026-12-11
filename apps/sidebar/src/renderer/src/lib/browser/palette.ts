@@ -27,7 +27,7 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
             "browser:toggle-pin-tab",
             active.pinned ? "Unpin current URL" : "Pin current URL",
             "pin unpin favorite bookmark tab url",
-            () => opts.store.togglePinTab(active.uid),
+            () => void opts.store.api.togglePinTab(active.uid),
           ),
         ]
       : []),
@@ -42,7 +42,7 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
     ),
     browserCommand("browser:load-unpacked", "Load unpacked Chrome extension", "extension manifest unpacked dev", () => {
       opts.onOpenExtensions();
-      void opts.store.loadUnpacked();
+      void opts.store.runAction(opts.store.api.extLoadUnpacked(), true);
     }),
     browserCommand("browser:web-store", "Open Chrome Web Store", "install extension webstore", () =>
       opts.onNewTab(CHROME_WEB_STORE_URL),
@@ -51,10 +51,13 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
       "browser:import-chrome",
       "Import from Chrome",
       "chrome import cookies extensions bookmarks history permissions migrate profile",
-      () => opts.store.openChromeImport(),
+      () => void opts.store.api.openChromeImport(),
     ),
-    browserCommand("browser:history", "Browser History", "history visited urls recent pages", () =>
-      opts.store.openHistory(),
+    browserCommand(
+      "browser:history",
+      "Browser History",
+      "history visited urls recent pages",
+      () => void opts.store.api.openHistory(),
     ),
     {
       kind: "command" as const,
@@ -138,7 +141,7 @@ async function searchBrowserPalette(query: string, opts: BrowserPaletteOptions):
   const trimmed = query.trim();
   if (!trimmed) return [];
   const openUrls = new Set(opts.store.snapshot.tabs.map((t) => t.url));
-  const history = await opts.store.searchHistory(trimmed, 6).catch(() => []);
+  const history = await opts.store.api.searchHistory(trimmed, 6).catch(() => []);
   const historyItems: SurfacePaletteItem[] = history
     .filter((entry) => !openUrls.has(entry.url))
     .map((entry) => ({

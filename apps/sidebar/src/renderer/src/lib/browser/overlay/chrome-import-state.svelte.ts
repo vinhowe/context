@@ -147,7 +147,7 @@ export class ChromeImportController {
     this.loading = true;
     this.loadError = null;
     try {
-      const list = await this.getStore().listChromeProfiles();
+      const list = await this.getStore().api.chromeProfiles();
       this.profiles = list;
       const first = list[0]?.id ?? null;
       if (first) await this.selectProfile(first);
@@ -166,7 +166,7 @@ export class ChromeImportController {
     this.loading = true;
     this.loadError = null;
     try {
-      const next = await this.getStore().previewChromeProfile(profileId);
+      const next = await this.getStore().api.chromePreview(profileId);
       if (seq !== this.loadSeq) return;
       this.preview = next;
       if (next) this.applyDefaultSelection(next);
@@ -230,7 +230,7 @@ export class ChromeImportController {
     this.importing = true;
     this.importError = null;
     try {
-      this.report = await this.getStore().importFromChrome(req);
+      this.report = await this.getStore().api.chromeImport(req);
     } catch (err) {
       this.importError = err instanceof Error ? err.message : String(err);
     } finally {

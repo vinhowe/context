@@ -13,6 +13,8 @@ import {
   type AgentsDesktopBackend,
   type AgentsPasswordPromptRequest,
 } from "@context/agents/desktop";
+import type { DesktopBridgeRequests } from "$shared/ipc";
+import { registerIpcHandlers, type IpcHandlerMap } from "./ipc.js";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -121,51 +123,50 @@ export class AgentsBackend {
     ipcMain.on("agents-bridge:local-bootstraps", (e) => {
       e.returnValue = this.backend ? this.backend.getLocalEnvironmentBootstraps() : [];
     });
-    ipcMain.handle("agents-bridge:local-token", () => this.requireBackend().getLocalEnvironmentBearerToken());
-    ipcMain.handle("agents-bridge:catalog-get", () => this.catalog.read());
-    ipcMain.handle("agents-bridge:catalog-set", (_e, raw: unknown) =>
-      typeof raw === "string" ? this.catalog.write(raw) : false,
-    );
-    ipcMain.handle("agents-bridge:ssh-discover", () => this.requireBackend().discoverSshHosts());
-    ipcMain.handle("agents-bridge:ssh-resolve", (_e, alias: unknown) => {
-      if (typeof alias !== "string") throw new Error("SSH alias must be a string.");
-      return this.requireBackend().resolveSshHost(alias);
-    });
-    ipcMain.handle("agents-bridge:ssh-ensure", (_e, target: unknown, opts: unknown) => {
-      const issuePairingToken =
-        typeof opts === "object" &&
-        opts !== null &&
-        "issuePairingToken" in opts &&
-        typeof opts.issuePairingToken === "boolean"
-          ? opts.issuePairingToken
-          : undefined;
-      return this.requireBackend().ensureSshEnvironment(
-        target,
-        issuePairingToken === undefined ? undefined : { issuePairingToken },
-      );
-    });
-    ipcMain.handle("agents-bridge:ssh-disconnect", (_e, target: unknown) =>
-      this.requireBackend().disconnectSshEnvironment(target),
-    );
-    ipcMain.handle("agents-bridge:ssh-descriptor", (_e, httpBaseUrl: unknown) => {
-      if (typeof httpBaseUrl !== "string") throw new Error("httpBaseUrl must be a string.");
-      return this.requireBackend().fetchSshEnvironmentDescriptor(httpBaseUrl);
-    });
-    ipcMain.handle("agents-bridge:ssh-bootstrap", (_e, httpBaseUrl: unknown, credential: unknown) => {
-      if (typeof httpBaseUrl !== "string" || typeof credential !== "string") {
-        throw new Error("httpBaseUrl and credential must be strings.");
-      }
-      return this.requireBackend().bootstrapSshBearerSession(httpBaseUrl, credential);
-    });
-    ipcMain.handle("agents-bridge:ssh-session", (_e, httpBaseUrl: unknown, bearerToken: unknown) => {
-      if (typeof httpBaseUrl !== "string" || typeof bearerToken !== "string") {
-        throw new Error("httpBaseUrl and bearerToken must be strings.");
-      }
-      return this.requireBackend().fetchSshSessionState(httpBaseUrl, bearerToken);
-    });
-    ipcMain.handle("agents-bridge:ssh-prompt-resolve", (_e, requestId: unknown, password: unknown) => {
-      if (typeof requestId !== "string") return;
-      this.backend?.resolveSshPasswordPrompt(requestId, typeof password === "string" ? password : null);
-    });
+    const handlers: IpcHandlerMap<DesktopBridgeRequests> = {
+      "agents-bridge:local-token": () => this.requireBackend().getLocalEnvironmentBearerToken(),
+      "agents-bridge:catalog-get": () => this.catalog.read(),
+      "agents-bridge:catalog-set": (raw) => (typeof raw === "string" ? this.catalog.write(raw) : false),
+      "agents-bridge:ssh-discover": () => this.requireBackend().discoverSshHosts(),
+      "agents-bridge:ssh-resolve": (alias) => {
+        if (typeof alias !== "string") throw new Error("SSH alias must be a string.");
+        return this.requireBackend().resolveSshHost(alias);
+      },
+      "agents-bridge:ssh-ensure": (target, opts) => {
+        const issuePairingToken =
+          typeof opts === "object" &&
+          opts !== null &&
+          "issuePairingToken" in opts &&
+          typeof opts.issuePairingToken === "boolean"
+            ? opts.issuePairingToken
+            : undefined;
+        return this.requireBackend().ensureSshEnvironment(
+          target,
+          issuePairingToken === undefined ? undefined : { issuePairingToken },
+        );
+      },
+      "agents-bridge:ssh-disconnect": (target) => this.requireBackend().disconnectSshEnvironment(target),
+      "agents-bridge:ssh-descriptor": (httpBaseUrl) => {
+        if (typeof httpBaseUrl !== "string") throw new Error("httpBaseUrl must be a string.");
+        return this.requireBackend().fetchSshEnvironmentDescriptor(httpBaseUrl);
+      },
+      "agents-bridge:ssh-bootstrap": (httpBaseUrl, credential) => {
+        if (typeof httpBaseUrl !== "string" || typeof credential !== "string") {
+          throw new Error("httpBaseUrl and credential must be strings.");
+        }
+        return this.requireBackend().bootstrapSshBearerSession(httpBaseUrl, credential);
+      },
+      "agents-bridge:ssh-session": (httpBaseUrl, bearerToken) => {
+        if (typeof httpBaseUrl !== "string" || typeof bearerToken !== "string") {
+          throw new Error("httpBaseUrl and bearerToken must be strings.");
+        }
+        return this.requireBackend().fetchSshSessionState(httpBaseUrl, bearerToken);
+      },
+      "agents-bridge:ssh-prompt-resolve": (requestId, password) => {
+        if (typeof requestId !== "string") return;
+        this.backend?.resolveSshPasswordPrompt(requestId, typeof password === "string" ? password : null);
+      },
+    };
+    registerIpcHandlers<DesktopBridgeRequests>(handlers);
   }
 }

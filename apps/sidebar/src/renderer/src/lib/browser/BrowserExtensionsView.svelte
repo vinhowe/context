@@ -126,12 +126,16 @@
                     variant="outline"
                     size="sm"
                     disabled={busyId === ext.id}
-                    onclick={() => void runBusy(ext.id, () => store.reloadExtension(ext.id))}
+                    onclick={() => void runBusy(ext.id, () => store.runAction(store.api.extReload(ext.id)))}
                   >
                     <Icon name="refresh" />
                     <Copy id="browser.extensions.reload" />
                   </Button>
-                  <Button variant="outline" size="sm" onclick={() => void store.inspectServiceWorker(ext.id)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => void store.runAction(store.api.extInspectSw(ext.id))}
+                  >
                     <Icon name="terminal" />
                     <Copy id="browser.extensions.inspect_sw_short" />
                   </Button>
@@ -141,7 +145,7 @@
                     aria-label={copyPlain("browser.extensions.remove")}
                     disabled={busyId === ext.id}
                     class="ml-auto text-muted-foreground hover:text-destructive"
-                    onclick={() => void runBusy(ext.id, () => store.removeExtension(ext.id))}
+                    onclick={() => void runBusy(ext.id, () => store.runAction(store.api.extRemove(ext.id)))}
                   >
                     <Icon name="trash" />
                   </Button>
@@ -158,7 +162,7 @@
           <BrowserExtensionsLogs
             logs={store.snapshot.extensionLogs}
             selectedId={selected.id}
-            onClear={(id?: string) => store.clearLogs(id)}
+            onClear={(id?: string) => void store.api.extClearLogs(id)}
           />
         {/if}
       </div>

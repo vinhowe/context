@@ -5,7 +5,7 @@
 // IPC (so a Svelte proxy that would break on the Mac throws here too).
 import type { SidebarApi } from "../../src/preload/index";
 import type { Ev, EventData, EventType } from "../../src/shared/events";
-import type { Pushes, SidebarStatus, StoreOptions } from "../../src/shared/ipc";
+import { CORE_IPC_SPEC, type Pushes, type SidebarStatus, type StoreOptions } from "../../src/shared/ipc.ts";
 import { installHub, installSocket, type HubSide } from "./hub.ts";
 
 interface TestHooks {
@@ -26,6 +26,7 @@ interface TestHooks {
   on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
   record: (name: string, args: unknown) => void;
   newId: () => string;
+  pushMap?: Record<string, keyof Pushes>;
   coreApi?: Partial<SidebarApi>;
   browserApi?: SidebarApi["browser"];
 }
@@ -104,21 +105,6 @@ function seedLog(): void {
 function installCoreApi(): void {
   const test = window.__test;
   const options: StoreOptions = { device: "test", store: "test", hub: "ws://hub.test/sync", storage: "memory" };
-  const pushMap: Record<string, keyof Pushes> = {
-    onRemindSaid: "remind:said",
-    onCaptured: "capture:done",
-    onYielding: "win:yielding",
-    onSummon: "win:summon",
-    onWritingOpen: "write:open",
-    onWritingTabs: "write:tabs",
-    onWritingCloseTab: "write:close-tab",
-    onWarm: "win:warm",
-    onContextNavigate: "context:navigate",
-    onInset: "win:inset",
-    onCycle: "win:cycle",
-    onStatus: "wm:changed",
-    onUpdateChanged: "update:changed",
-  };
   const recorded = [
     "inPrivate",
     "writingTab",
@@ -132,8 +118,22 @@ function installCoreApi(): void {
     "popOut",
     "copy",
   ];
+  const emptyStats = {
+    disks: [],
+    memories: [],
+    availableHosts: [],
+    slocs: [],
+    config: {
+      defaultWarn: { unit: "pct" as const, value: 85 },
+      overrides: {},
+      targets: [],
+      repos: [],
+      memoryHosts: [],
+    },
+    polling: false,
+  };
   test.coreApi = {
-    ...Object.fromEntries(Object.entries(pushMap).map(([k, ch]) => [k, test.on(ch)])),
+    ...Object.fromEntries(Object.entries(test.pushMap ?? {}).map(([k, ch]) => [k, test.on(ch)])),
     ...Object.fromEntries(recorded.map((n) => [n, (arg: unknown) => test.record(n, arg)])),
     storeOptions: () => Promise.resolve(options),
     capture: (caption) => {
@@ -153,45 +153,31 @@ function installCoreApi(): void {
     reviewLoad: () => Promise.resolve({ pins: [], copy: {} }),
     reviewDismiss: () => Promise.resolve(true),
     buildInfo: () => Promise.resolve({ runningSha: null, stagedSha: null }),
-  };
-}
-
-function installStatsApi(): void {
-  const test = window.__test;
-  const empty = {
-    disks: [],
-    memories: [],
-    availableHosts: [],
-    slocs: [],
-    config: {
-      defaultWarn: { unit: "pct" as const, value: 85 },
-      overrides: {},
-      targets: [],
-      repos: [],
-      memoryHosts: [],
-    },
-    polling: false,
-  };
-  const emptyTm = {
-    at: 0,
-    footprintSource: "working_set" as const,
-    deepMetricsEnabled: true,
-    orphanedCrashpadCount: 0,
-    activeSamplingPid: null,
-    lastAllocReport: null,
-    processes: [],
-  };
-  test.coreApi = {
-    ...test.coreApi,
-    statsGet: () => Promise.resolve(empty),
-    statsRefresh: () => Promise.resolve(empty),
-    statsSetConfig: (config) => Promise.resolve({ ...empty, config: structuredClone(config) }),
-    onStatsSnapshot: test.on("stats:snapshot"),
-    taskManagerGet: () => Promise.resolve(emptyTm),
-    taskManagerRefresh: () => Promise.resolve(emptyTm),
+    statsGet: () => Promise.resolve(emptyStats),
+    statsRefresh: () => Promise.resolve(emptyStats),
+    statsSetConfig: (config) => Promise.resolve({ ...emptyStats, config: structuredClone(config) }),
+    taskManagerGet: () =>
+      Promise.resolve({
+        at: 0,
+        footprintSource: "working_set" as const,
+        deepMetricsEnabled: true,
+        orphanedCrashpadCount: 0,
+        activeSamplingPid: null,
+        lastAllocReport: null,
+        processes: [],
+      }),
+    taskManagerRefresh: () =>
+      Promise.resolve({
+        at: 0,
+        footprintSource: "working_set" as const,
+        deepMetricsEnabled: true,
+        orphanedCrashpadCount: 0,
+        activeSamplingPid: null,
+        lastAllocReport: null,
+        processes: [],
+      }),
     taskManagerAction: () => Promise.resolve({ ok: true }),
     openTaskManager: () => undefined,
-    onTaskManagerSnapshot: test.on("task-manager:snapshot"),
     blinkMemory: () => null,
   };
 }
@@ -298,14 +284,16 @@ function installWindowApi(): void {
   }) as unknown as SidebarApi;
 }
 
+const installPushSpec = `window.__test.pushMap = ${JSON.stringify(CORE_IPC_SPEC.on)};`;
+
 /** Installed in this order. */
-export const STUB = [
+export const STUB: readonly (string | (() => void))[] = [
   installHooks,
   seedLog,
+  installPushSpec,
   installHub,
   installSocket,
   installCoreApi,
-  installStatsApi,
   installBrowserApi,
   installWindowApi,
 ];

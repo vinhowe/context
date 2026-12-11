@@ -2,20 +2,12 @@ import type {
   BrowserActionResult,
   BrowserFindResult,
   BrowserHostCommand,
-  BrowserRequests,
+  BrowserPreloadApi,
   BrowserStateSnapshot,
   BrowserTabEvent,
   BrowserTabSummary,
-  BrowserViewportLayout,
 } from "$shared/browser-ipc";
-import type { BrowserOverlayAction, BrowserOverlaySpec, OverlayRect } from "$shared/browser-overlay";
-import type {
-  BrowserHistoryEntry,
-  ChromeImportReport,
-  ChromeImportRequest,
-  ChromeProfilePreview,
-  ChromeProfileSummary,
-} from "$shared/chrome-import";
+import type { BrowserOverlaySpec, OverlayRect } from "$shared/browser-overlay";
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
@@ -38,7 +30,6 @@ interface TabFindState {
 const EMPTY_FIND: TabFindState = { open: false, query: "", result: { activeMatchOrdinal: 0, matches: 0 } };
 const MAX_RENDERER_LOGS = 400;
 const COPIED_BADGE_MS = 1500;
-const browserApi = () => window.sidebar.browser;
 
 /** Reactive browser & extensions state for the Context window. */
 export class BrowserStore {
@@ -54,6 +45,11 @@ export class BrowserStore {
   private unsubs: (() => void)[] = [];
   private connected = false;
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Typed preload bridge (`window.sidebar.browser`) for direct browser IPC calls. */
+  get api(): BrowserPreloadApi {
+    return window.sidebar.browser;
+  }
 
   get activeTab(): BrowserTabSummary | null {
     const uid = this.snapshot.activeTabUid;
@@ -95,7 +91,7 @@ export class BrowserStore {
   }): () => void {
     if (this.connected) return () => undefined;
     this.connected = true;
-    const api = browserApi();
+    const { api } = this;
     const markHydrated = () => {
       if (this.hydrated) return;
       this.hydrated = true;
@@ -138,51 +134,18 @@ export class BrowserStore {
   }
 
   async refreshState(): Promise<BrowserStateSnapshot> {
-    const next = await browserApi().getState();
+    const next = await this.api.getState();
     this.snapshot = next;
     this.hydrated = true;
     return next;
   }
 
-  openTab = (url?: string): Promise<string | null> => browserApi().newTab(url);
-  reopenTab = (): Promise<string | null> => browserApi().reopenTab();
-  selectTab = (uid: string): void => void browserApi().selectTab(uid);
-  closeTab = (uid: string): void => void browserApi().closeTab(uid);
-  toggleMute = (uid: string): void => void browserApi().toggleMute(uid);
-  togglePinTab = (uid: string): void => void browserApi().togglePinTab(uid);
-  resetPinnedTab = (uid: string): void => void browserApi().resetPinnedTab(uid);
-  openTabMenu = (uid: string): void => void browserApi().openTabMenu(uid);
-  openHistoryMenu = (direction: "back" | "forward"): void => void browserApi().openHistoryMenu(direction);
-  stepTab = (delta: -1 | 1): void => void browserApi().stepTab(delta);
-  jumpTab = (index: number): void => void browserApi().jumpTab(index);
-  navigate = (input: string): void => void browserApi().navigate(input);
-  nav = (action: BrowserRequests["browser:nav"]["args"][0]): void => void browserApi().nav(action);
-  zoom = (delta: "in" | "out" | "reset"): void => void browserApi().zoom(delta);
-  setLayout = (layout: BrowserViewportLayout): void => browserApi().setLayout(layout);
-  openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void =>
-    void browserApi().openOverlay(kind, anchor);
-  openChromeImport = (): void => void browserApi().openChromeImport();
-  openHistory = (): void => void browserApi().openHistory();
-  openNavOffset = (offset: -1 | 0 | 1): Promise<string | null> => browserApi().openNavOffset(offset);
-  viewSource = (): void => void browserApi().viewSource();
-  closeOverlay = (): void => void browserApi().closeOverlay();
-  overlayAction = (action: BrowserOverlayAction): void => void browserApi().overlayAction(action);
-  searchHistory = (query: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
-    browserApi().searchHistory(query, limit);
-  listHistory = (query?: string, limit?: number): Promise<readonly BrowserHistoryEntry[]> =>
-    browserApi().listHistory(query, limit);
-  deleteHistory = (url: string): Promise<undefined> => browserApi().deleteHistory(url);
-  clearHistory = (sinceMs: number): Promise<undefined> => browserApi().clearHistory(sinceMs);
-  suggestSearch = (query: string): Promise<readonly string[]> => browserApi().suggestSearch(query);
-  listChromeProfiles = (): Promise<readonly ChromeProfileSummary[]> => browserApi().chromeProfiles();
-  previewChromeProfile = (profileId: string): Promise<ChromeProfilePreview | null> =>
-    browserApi().chromePreview(profileId);
-  importFromChrome = (req: ChromeImportRequest): Promise<ChromeImportReport> => browserApi().chromeImport(req);
-  print = (): void => void browserApi().print();
-  copyUrl = (): void => void browserApi().copyUrl();
-  devtools = (): void => void browserApi().devtools();
-  revealExtensionPath = (id: string): void => void browserApi().extRevealPath(id);
-  clearLogs = (id?: string): void => void browserApi().extClearLogs(id);
+  // Convenience shorthands shared with timeline workspace coordination.
+  openTab = (url?: string): Promise<string | null> => this.api.newTab(url);
+  reopenTab = (): Promise<string | null> => this.api.reopenTab();
+  selectTab = (uid: string): void => void this.api.selectTab(uid);
+  closeTab = (uid: string): void => void this.api.closeTab(uid);
+  openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void => void this.api.openOverlay(kind, anchor);
 
   focusAddress(): void {
     this.focusAddressSeq += 1;
@@ -192,7 +155,7 @@ export class BrowserStore {
     const next = open ?? !this.findOpen;
     if (!next) {
       this.patchActiveFind({ open: false, query: "", result: { activeMatchOrdinal: 0, matches: 0 } });
-      void browserApi().stopFind();
+      void this.api.stopFind();
       return;
     }
     this.patchActiveFind({ open: true });
@@ -201,7 +164,7 @@ export class BrowserStore {
 
   runFind(text: string, forward = true, findNext = false): void {
     this.patchActiveFind({ open: true, query: text });
-    void browserApi().find(text, forward, findNext);
+    void this.api.find(text, forward, findNext);
   }
 
   findStep(forward: boolean): void {
@@ -214,7 +177,7 @@ export class BrowserStore {
   }
 
   async useSelectionForFind(): Promise<void> {
-    const selected = await browserApi().selectionText();
+    const selected = await this.api.selectionText();
     if (selected) this.runFind(selected, true, false);
   }
 
@@ -227,7 +190,7 @@ export class BrowserStore {
     }, COPIED_BADGE_MS);
   }
 
-  private async runExtAction(call: Promise<BrowserActionResult>, ignoreCancel = false): Promise<BrowserActionResult> {
+  async runAction(call: Promise<BrowserActionResult>, ignoreCancel = false): Promise<BrowserActionResult> {
     const res = await call;
     if (!ignoreCancel || res.error !== "cancelled") {
       this.actionError = res.ok ? null : (res.error ?? "Action failed");
@@ -235,24 +198,8 @@ export class BrowserStore {
     return res;
   }
 
-  savePage = (): Promise<BrowserActionResult> => this.runExtAction(browserApi().savePage(), true);
-  loadUnpacked = (): Promise<BrowserActionResult> => this.runExtAction(browserApi().extLoadUnpacked(), true);
-  reloadExtension = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extReload(id));
-  removeExtension = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extRemove(id));
-  toggleExtension = (id: string, enabled: boolean): Promise<BrowserActionResult> =>
-    this.runExtAction(browserApi().extToggle(id, enabled));
-  watchExtension = (id: string, watching: boolean): Promise<BrowserActionResult> =>
-    this.runExtAction(browserApi().extWatch(id, watching));
-  installByIdOrUrl = (input: string): Promise<BrowserActionResult> =>
-    this.runExtAction(browserApi().extInstallId(input));
-  startServiceWorker = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extStartSw(id));
-  inspectServiceWorker = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extInspectSw(id));
-  openOptions = (id: string): Promise<BrowserActionResult> => this.runExtAction(browserApi().extOpenOptions(id));
-  openPopup = (id: string, devtools = false): Promise<BrowserActionResult> =>
-    this.runExtAction(browserApi().extOpenPopup(id, devtools));
-
   async setDefaultBrowser(): Promise<BrowserActionResult> {
-    const res = await browserApi().setDefaultBrowser();
+    const res = await this.api.setDefaultBrowser();
     this.snapshot = { ...this.snapshot, isDefaultBrowser: res.isDefault };
     this.actionError = res.ok ? null : (res.error ?? "Could not set default browser");
     return res;

@@ -43,7 +43,8 @@
         variant={selected.enabled ? "outline" : "secondary"}
         size="default"
         disabled={busy}
-        onclick={() => void runBusy(selected.id, () => store.toggleExtension(selected.id, !selected.enabled))}
+        onclick={() =>
+          void runBusy(selected.id, () => store.runAction(store.api.extToggle(selected.id, !selected.enabled)))}
       >
         <Icon name="power" />
         <Copy id={selected.enabled ? "browser.extensions.enabled" : "browser.extensions.disabled"} />
@@ -53,7 +54,7 @@
           variant="outline"
           size="default"
           disabled={busy}
-          onclick={() => void runBusy(selected.id, () => store.reloadExtension(selected.id))}
+          onclick={() => void runBusy(selected.id, () => store.runAction(store.api.extReload(selected.id)))}
         >
           <Icon name="refresh" />
           <Copy id="browser.extensions.reload" />
@@ -62,7 +63,7 @@
           <Button
             variant={selected.watching ? "secondary" : "outline"}
             size="default"
-            onclick={() => void store.watchExtension(selected.id, !selected.watching)}
+            onclick={() => void store.runAction(store.api.extWatch(selected.id, !selected.watching))}
           >
             <Icon name="eye" />
             <Copy id={selected.watching ? "browser.extensions.watching" : "browser.extensions.watch"} />
@@ -73,7 +74,7 @@
         variant="outline"
         size="default"
         class="text-muted-foreground"
-        onclick={() => store.revealExtensionPath(selected.id)}
+        onclick={() => void store.api.extRevealPath(selected.id)}
       >
         <Icon name="folder-open" />
         <Copy id="browser.extensions.finder" />
@@ -119,19 +120,23 @@
         {/if}
       </Badge>
       {#if selected.serviceWorker.status !== "none"}
-        <Button variant="outline" size="sm" onclick={() => void store.inspectServiceWorker(selected.id)}>
+        <Button variant="outline" size="sm" onclick={() => void store.runAction(store.api.extInspectSw(selected.id))}>
           <Icon name="terminal" />
           <Copy id="browser.extensions.inspect_sw" />
         </Button>
         {#if selected.serviceWorker.status === "stopped"}
-          <Button variant="outline" size="sm" onclick={() => void store.startServiceWorker(selected.id)}>
+          <Button variant="outline" size="sm" onclick={() => void store.runAction(store.api.extStartSw(selected.id))}>
             <Icon name="play" />
             <Copy id="browser.extensions.start_sw" />
           </Button>
         {/if}
       {/if}
       {#if selected.hasPopup}
-        <Button variant="outline" size="sm" onclick={() => void store.openPopup(selected.id, true)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onclick={() => void store.runAction(store.api.extOpenPopup(selected.id, true))}
+        >
           <Icon name="external-link" />
           <Copy id="browser.extensions.inspect_popup" />
         </Button>
@@ -141,7 +146,7 @@
           variant="outline"
           size="sm"
           onclick={() => {
-            void store.openOptions(selected.id);
+            void store.runAction(store.api.extOpenOptions(selected.id));
             onOpenBrowser();
           }}
         >

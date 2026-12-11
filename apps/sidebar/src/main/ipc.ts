@@ -21,6 +21,26 @@ type Handler<K extends keyof Requests> = (
   ...args: Requests[K]["args"]
 ) => Requests[K]["result"] | Promise<Requests[K]["result"]>;
 
+export type IpcHandlerMap<R extends { [K in keyof R]: { args: unknown[]; result: unknown } }> = {
+  [K in keyof R]: (
+    ...args: R[K]["args"]
+  ) => (R[K]["result"] extends undefined ? void : R[K]["result"]) | Promise<R[K]["result"]>;
+};
+
+export function registerIpcHandlers<R extends { [K in keyof R]: { args: unknown[]; result: unknown } }>(
+  handlers: Partial<IpcHandlerMap<R>>,
+  opts?: { readonly before?: () => Promise<void> | void },
+): void {
+  for (const [channel, fn] of Object.entries(handlers)) {
+    if (!fn) continue;
+    const invoke = fn as (...args: unknown[]) => unknown;
+    ipcMain.handle(channel, async (_e, ...args: unknown[]) => {
+      if (opts?.before) await opts.before();
+      return invoke(...args);
+    });
+  }
+}
+
 /** A request only the sidebar's own page acts on; from a window of its own (popout.ts), `elsewise`. */
 interface Only<K extends keyof Requests> {
   from: (sender: WebContents) => boolean;

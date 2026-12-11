@@ -32,30 +32,30 @@ const ACTION_HANDLERS: {
 } = {
   "toggle-pin-tab": (_a, h) => {
     const uid = h.tabUid ?? h.store.snapshot.activeTabUid;
-    if (uid !== null) h.store.togglePinTab(uid);
+    if (uid !== null) void h.store.api.togglePinTab(uid);
     return true;
   },
-  "save-page": (_a, h) => (void h.store.savePage(), true),
-  "copy-url": (_a, h) => (h.store.copyUrl(), true),
-  reload: (a, h) => (h.store.nav(a.ignoreCache ? "reload-hard" : "reload"), true),
-  nav: (a, h) => (h.store.nav(a.action), true),
+  "save-page": (_a, h) => (void h.store.runAction(h.store.api.savePage(), true), true),
+  "copy-url": (_a, h) => (void h.store.api.copyUrl(), true),
+  reload: (a, h) => (void h.store.api.nav(a.ignoreCache ? "reload-hard" : "reload"), true),
+  nav: (a, h) => (void h.store.api.nav(a.action), true),
   "nav-if-not-editable": (a, h) => {
     if (isEditableHostFocus()) return false;
-    h.store.nav(a.action);
+    void h.store.api.nav(a.action);
     return true;
   },
   "stop-load": (_a, h) => {
     if (!h.store.activeTab?.loading) return false;
-    h.store.nav("stop");
+    void h.store.api.nav("stop");
     return false;
   },
-  "step-tab": (a, h) => (h.store.stepTab(a.delta), true),
-  "jump-tab": (a, h) => (h.store.jumpTab(a.index), true),
-  devtools: (_a, h) => (h.store.devtools(), true),
-  "view-source": (_a, h) => (h.store.viewSource(), true),
-  "open-history": (_a, h) => (h.store.openHistory(), true),
-  zoom: (a, h) => (h.store.zoom(a.delta), true),
-  print: (_a, h) => (h.store.print(), true),
+  "step-tab": (a, h) => (void h.store.api.stepTab(a.delta), true),
+  "jump-tab": (a, h) => (void h.store.api.jumpTab(a.index), true),
+  devtools: (_a, h) => (void h.store.api.devtools(), true),
+  "view-source": (_a, h) => (void h.store.api.viewSource(), true),
+  "open-history": (_a, h) => (void h.store.api.openHistory(), true),
+  zoom: (a, h) => (void h.store.api.zoom(a.delta), true),
+  print: (_a, h) => (void h.store.api.print(), true),
   host: (a, h) => {
     const fn = HOST_HANDLERS[a.command];
     if (!fn) return false;

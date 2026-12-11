@@ -2,8 +2,16 @@
 // (the T3 desktop bridge subset consumed by `@context/agents`).
 import { contextBridge, ipcRenderer, sharedTexture, webFrame } from "electron";
 import { injectBrowserAction } from "electron-chrome-extensions/browser-action";
-import type { CanvasLiveFrameUvRect, Commands, Pushes, Requests } from "../shared/ipc";
-import { buildBrowserPreloadApi, buildPreloadBridge, ipcListen } from "./browser";
+import {
+  BROWSER_PUSHES,
+  BROWSER_REQUESTS,
+  browserInvokeMethod,
+  browserListenMethod,
+  type BrowserPreloadApi,
+  type BrowserPushes,
+  type BrowserRequests,
+} from "../shared/browser-ipc";
+import { CORE_IPC_SPEC, DESKTOP_BRIDGE_INVOKE, type CanvasLiveFrameUvRect, type CorePreloadApi } from "../shared/ipc";
 
 const SHARED_FRAME_MSG_TYPE = "__context_canvas_shared_frame__";
 let sharedFrameListenerCount = 0;
@@ -15,6 +23,56 @@ function parseUvRect(raw: unknown): CanvasLiveFrameUvRect | undefined {
   if (!nums.every((v): v is number => typeof v === "number" && Number.isFinite(v))) return undefined;
   const [u0, v0, u1, v1] = nums as [number, number, number, number];
   return { u0, v0, u1, v1 };
+}
+
+function ipcListen<T>(channel: string, cb: (payload: T) => void): () => void {
+  const handler = (_e: Electron.IpcRendererEvent, payload: T) => cb(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
+
+function bindEntries(
+  out: Record<string, unknown>,
+  entries: Record<string, string>,
+  make: (ch: string) => unknown,
+): void {
+  for (const [name, ch] of Object.entries(entries)) out[name] = make(ch);
+}
+
+function buildCoreBridge(): CorePreloadApi {
+  const out: Record<string, unknown> = {};
+  bindEntries(
+    out,
+    CORE_IPC_SPEC.invoke,
+    (ch) =>
+      (...args: unknown[]) =>
+        ipcRenderer.invoke(ch, ...args),
+  );
+  bindEntries(
+    out,
+    CORE_IPC_SPEC.send,
+    (ch) =>
+      (...args: unknown[]) =>
+        ipcRenderer.send(ch, ...args),
+  );
+  bindEntries(out, CORE_IPC_SPEC.on, (ch) => (cb: (payload: unknown) => void) => {
+    ipcRenderer.on(ch, (_e, payload: unknown) => cb(payload));
+  });
+  bindEntries(out, CORE_IPC_SPEC.listen, (ch) => (cb: (payload: unknown) => void) => ipcListen(ch, cb));
+  return out as unknown as CorePreloadApi;
+}
+
+function buildBrowserPreloadApi(): BrowserPreloadApi {
+  const out: Record<string, unknown> = {
+    setLayout: (...args: unknown[]) => ipcRenderer.send("browser:layout", ...args),
+  };
+  for (const ch of Object.keys(BROWSER_REQUESTS) as (keyof BrowserRequests)[]) {
+    out[browserInvokeMethod(ch)] = (...args: unknown[]) => ipcRenderer.invoke(ch, ...args);
+  }
+  for (const ch of Object.keys(BROWSER_PUSHES) as (keyof BrowserPushes)[]) {
+    out[browserListenMethod(ch)] = (cb: (payload: unknown) => void) => ipcListen(ch, cb);
+  }
+  return out as unknown as BrowserPreloadApi;
 }
 
 if (typeof sharedTexture.setSharedTextureReceiver === "function") {
@@ -55,80 +113,7 @@ if ((location.hash === "#context" || location.hash === "#tasks") && process.plat
 }
 
 const api = {
-  ...buildPreloadBridge<Requests, Commands, Pushes>()({
-    invoke: {
-      storeOptions: "store:options",
-      linkTitle: "link:title",
-      linkIcon: "link:icon",
-      capture: "capture:region",
-      storeAsset: "asset:store",
-      setLayout: "wm:set",
-      status: "wm:status",
-      debug: "wm:debug",
-      reviewLoad: "review:load",
-      reviewCreate: "review:create",
-      reviewDismiss: "review:dismiss",
-      reviewCopy: "review:copy",
-      reviewCapture: "review:capture",
-      reviewBuildInfo: "review:build-info",
-      pendingUpdate: "update:pending",
-      buildInfo: "update:build-info",
-      canvasFramesSnapshot: "canvas-frame:snapshot",
-      canvasFramesInspect: "canvas-frame:inspect",
-      statsGet: "stats:get",
-      statsRefresh: "stats:refresh",
-      statsSetConfig: "stats:set-config",
-      taskManagerGet: "task-manager:get",
-      taskManagerRefresh: "task-manager:refresh",
-      taskManagerAction: "task-manager:action",
-    },
-    send: {
-      remindUp: "remind:up",
-      yieldFocus: "win:yield",
-      takeKeyboard: "win:take-keyboard",
-      writingTab: "write:tab",
-      writingTabClosed: "write:tab-closed",
-      openWriting: "write:open",
-      openContext: "context:open",
-      contextNotify: "context:notify",
-      contextReady: "context:ready",
-      popOut: "win:pop-out",
-      inPrivate: "attention:private",
-      reportFocus: "win:dom-focus",
-      setColumns: "win:columns",
-      summonDrawn: "win:summon-drawn",
-      report: "diag:report",
-      reportStall: "diag:stall",
-      openExternal: "open:external",
-      openAsset: "open:asset",
-      copy: "clipboard:write",
-      recordUsage: "usage:record",
-      restartToUpdate: "update:restart",
-      canvasFramesSync: "canvas-frame:sync",
-      canvasFramesInput: "canvas-frame:input",
-      canvasFramesReload: "canvas-frame:reload",
-      canvasFramesDispose: "canvas-frame:dispose",
-      openTaskManager: "task-manager:open",
-    },
-    on: {
-      onRemindSaid: "remind:said",
-      onCaptured: "capture:done",
-      onYielding: "win:yielding",
-      onSummon: "win:summon",
-      onWritingOpen: "write:open",
-      onWritingTabs: "write:tabs",
-      onWritingCloseTab: "write:close-tab",
-      onWarm: "win:warm",
-      onContextNavigate: "context:navigate",
-      onInset: "win:inset",
-      onCycle: "win:cycle",
-      onStatus: "wm:changed",
-      onUpdateChanged: "update:changed",
-      onStatsSnapshot: "stats:snapshot",
-      onTaskManagerSnapshot: "task-manager:snapshot",
-    },
-    listen: { onCanvasFrameStatus: "canvas-frame:status" },
-  }),
+  ...buildCoreBridge(),
   blinkMemory: (): { allocated: number; total: number } | null => {
     try {
       const info = process.getBlinkMemoryInfo();
@@ -161,25 +146,14 @@ const api = {
 
 contextBridge.exposeInMainWorld("sidebar", api);
 
-const DESKTOP_INVOKE = {
-  getLocalEnvironmentBearerToken: "agents-bridge:local-token",
-  getConnectionCatalog: "agents-bridge:catalog-get",
-  setConnectionCatalog: "agents-bridge:catalog-set",
-  discoverSshHosts: "agents-bridge:ssh-discover",
-  resolveSshHost: "agents-bridge:ssh-resolve",
-  ensureSshEnvironment: "agents-bridge:ssh-ensure",
-  disconnectSshEnvironment: "agents-bridge:ssh-disconnect",
-  fetchSshEnvironmentDescriptor: "agents-bridge:ssh-descriptor",
-  bootstrapSshBearerSession: "agents-bridge:ssh-bootstrap",
-  fetchSshSessionState: "agents-bridge:ssh-session",
-  resolveSshPasswordPrompt: "agents-bridge:ssh-prompt-resolve",
-} as const;
-
 contextBridge.exposeInMainWorld("desktopBridge", {
   getLocalEnvironmentBootstraps: (): readonly unknown[] =>
     ipcRenderer.sendSync("agents-bridge:local-bootstraps") as readonly unknown[],
   ...Object.fromEntries(
-    Object.entries(DESKTOP_INVOKE).map(([k, ch]) => [k, (...args: unknown[]) => ipcRenderer.invoke(ch, ...args)]),
+    Object.entries(DESKTOP_BRIDGE_INVOKE).map(([k, ch]) => [
+      k,
+      (...args: unknown[]) => ipcRenderer.invoke(ch, ...args),
+    ]),
   ),
   onSshPasswordPrompt: (listener: (request: unknown) => void) => ipcListen("agents-bridge:ssh-prompt", listener),
   onSshPasswordPromptSettled: (listener: (requestId: string) => void) =>
