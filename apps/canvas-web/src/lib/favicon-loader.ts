@@ -1,5 +1,9 @@
 import { canvasApiUrl } from "#lib/host-config";
-import type { CanvasBridge } from "#lib/wasm/bridge";
+
+interface FaviconBridge {
+  visibleLinkHosts(viewportW: number, viewportH: number): string[];
+  registerFavicon(host: string, sha256: string, mime: string): boolean;
+}
 
 interface FaviconApiResponse {
   host?: unknown;
@@ -22,7 +26,7 @@ interface PendingBatch {
 const FAVICON_BATCH_DELAY_MS = 50;
 const resolvedFavicons = new Map<string, ResolvedFavicon | null>();
 const inFlightHosts = new Set<string>();
-const pendingByBridge = new WeakMap<CanvasBridge, PendingBatch>();
+const pendingByBridge = new WeakMap<FaviconBridge, PendingBatch>();
 
 function isSafeHttpUrl(url: string): boolean {
   return url.startsWith("https://") || url.startsWith("http://");
@@ -34,7 +38,7 @@ export function openExternalLink(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-function flushBridgeFavicons(bridge: CanvasBridge, batch: PendingBatch): void {
+function flushBridgeFavicons(bridge: FaviconBridge, batch: PendingBatch): void {
   batch.timer = null;
   if (batch.isDisposed?.() || batch.entries.size === 0) {
     batch.entries.clear();
@@ -49,7 +53,7 @@ function flushBridgeFavicons(bridge: CanvasBridge, batch: PendingBatch): void {
 }
 
 function queueBridgeFavicon(
-  bridge: CanvasBridge,
+  bridge: FaviconBridge,
   host: string,
   entry: ResolvedFavicon,
   hooks: { onRegistered?: (() => void) | undefined; isDisposed?: (() => boolean) | undefined },
@@ -67,7 +71,7 @@ function queueBridgeFavicon(
 }
 
 function requestHostFavicon(
-  bridge: CanvasBridge,
+  bridge: FaviconBridge,
   host: string,
   hooks: { onRegistered?: (() => void) | undefined; isDisposed?: (() => boolean) | undefined },
 ): void {
@@ -85,7 +89,7 @@ interface FaviconHooks {
   isDisposed?: (() => boolean) | undefined;
 }
 
-function hydrateOneHost(bridge: CanvasBridge, host: string, hooks: FaviconHooks): boolean {
+function hydrateOneHost(bridge: FaviconBridge, host: string, hooks: FaviconHooks): boolean {
   const cached = resolvedFavicons.get(host);
   if (cached === undefined) {
     requestHostFavicon(bridge, host, hooks);
@@ -96,7 +100,7 @@ function hydrateOneHost(bridge: CanvasBridge, host: string, hooks: FaviconHooks)
 
 /** Hydrate site-direct favicons for visible Markdown link hosts, batching registrations per frame window. */
 export function hydrateVisibleLinkFavicons(
-  bridge: CanvasBridge,
+  bridge: FaviconBridge,
   viewportW: number,
   viewportH: number,
   hooks?: FaviconHooks,

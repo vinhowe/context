@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
-import type { CanvasViewportInspection } from "./wasm/inspect-types.ts";
+import type { CanvasViewportInspection } from "./wasm/generated-inspect-dtos.ts";
 
 function makeInspection(dpr: number): CanvasViewportInspection {
   return {

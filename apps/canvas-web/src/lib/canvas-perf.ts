@@ -53,7 +53,7 @@ export function readOverlaySnapshot(
   viewportSize?: { width: number; height: number },
 ): CanvasOverlaySnapshot {
   const { w, h } = resolveViewportDims(canvasEl, viewportSize);
-  bridge.hydrateVisibleLinkFavicons?.(w, h);
+  bridge.hydrateVisibleLinkFavicons(w, h);
   return {
     remotePeers: bridge.readRemotePeers(),
     visibleSections: bridge.readVisibleSections(w, h),
@@ -278,6 +278,7 @@ export interface CanvasDiagnosticsOptions {
 
 declare global {
   interface Window {
+    __canvasInspect?: (() => CanvasViewportInspection) | undefined;
     __canvasGpu?: () => RendererDiagnostics | null;
   }
 }

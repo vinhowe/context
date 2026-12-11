@@ -1,13 +1,11 @@
 import { injectPngCicpChunk, staticCallJson, WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome } from "#lib/canvas-toast-state";
-import type { FrameView } from "#lib/gpu/types";
 import { hydrateVisibleLinkFavicons } from "#lib/favicon-loader";
+import type { FrameView } from "#lib/gpu/types";
 import { hydrateStyleSchema } from "#lib/selection-style";
-import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
   buildFrameView,
   buildWidgetMethods,
-  canvasCall,
   DEFAULT_TOOL_PREFS,
   type FrameQuery,
   IGNORED_ACTION,
@@ -18,8 +16,9 @@ import {
   parseJson,
   readViewportInspection,
 } from "#lib/wasm/bridge-helpers";
+import { canvasCall } from "#lib/wasm/client-delegates";
 import { registerBundledFonts } from "#lib/wasm/font-manifest";
-import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
+import { ensureCanvasWasm } from "#lib/wasm/init";
 import {
   type ActionDescriptor,
   type ContextAction,
@@ -35,89 +34,13 @@ import {
   type VisibleConnector,
   type VisibleSection,
 } from "#lib/wasm/types";
-import { type VisibleWidget, type WidgetRuntimeCommit } from "#lib/wasm/widget-types";
 
-export {
-  canvasCall,
-  canvasCallRaw,
-  canvasCallVoid,
-  DEFAULT_TOOL_PREFS,
-  type FrameQuery,
-} from "#lib/wasm/bridge-helpers";
-export type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
-export type {
-  ActionDescriptor,
-  CanvasContextMenuState,
-  CardShape,
-  CardStyle,
-  CardStyleView,
-  ClientKind,
-  ConnectorCap,
-  ConnectorRouting,
-  ConnectorStyleView,
-  EditSessionView,
-  EraserMode,
-  InkStyleView,
-  LinkUnfurlSize,
-  LinkUnfurlStyleView,
-  MathLayout,
-  MediaFrame,
-  MediaStyleView,
-  PeerCursor,
-  SectionStyleView,
-  SelectionOverlayView,
-  SemanticNode,
-  TextAlign,
-  TextFont,
-  TextSizing,
-  TextSpliceInput,
-  TextStyleView,
-  TextVerticalAlign,
-  ToolPrefsSnapshot,
-  VisibleConnector,
-  VisibleSection,
-} from "#lib/wasm/types";
+export { DEFAULT_TOOL_PREFS, type FrameQuery } from "#lib/wasm/bridge-helpers";
+export { canvasCall, canvasCallRaw, canvasCallVoid } from "#lib/wasm/client-delegates";
+export type { CanvasViewportInspection } from "#lib/wasm/generated-inspect-dtos";
+export type * from "#lib/wasm/types";
 
-export interface CanvasBridge {
-  readonly canvas: WasmCanvas;
-  readFrameView(query: FrameQuery): FrameView;
-  readSemanticTree(): SemanticTree;
-  readSemanticNodesIfChanged(prev: SemanticNode[]): SemanticNode[];
-  readToolPrefs(): ToolPrefsSnapshot;
-  readRemotePeers(): PeerCursor[];
-  inspectViewport(dpr?: number): CanvasViewportInspection;
-  readVisibleSections(viewportW: number, viewportH: number): VisibleSection[];
-  readVisibleConnectors(viewportW: number, viewportH: number): VisibleConnector[];
-  readVisibleWidgets(viewportW: number, viewportH: number): VisibleWidget[];
-  readWidgetHtml(nodeId: string): string | null;
-  readImageAssetDataUrl(textureId: number): string | null;
-  readActiveWidgetSession(): VisibleWidget | null;
-  beginWidgetInteraction(nodeId: string): VisibleWidget | null;
-  beginWidgetInteractionAt(screenX: number, screenY: number): VisibleWidget | null;
-  updateWidgetRuntime(commit: WidgetRuntimeCommit): boolean;
-  readSelectionOverlay(): SelectionOverlayView;
-  prepareContextMenuAt(screenX: number, screenY: number, isApple: boolean): ContextAction[];
-  readActiveEditSession(): EditSessionView | null;
-  resolveDoubleClickAt(screenX: number, screenY: number): DoubleClickOutcome;
-  hitTestLinkAt(screenX: number, screenY: number): string | null;
-  visibleLinkHosts(viewportW: number, viewportH: number): string[];
-  registerFavicon(host: string, sha256: string, mime: string): boolean;
-  hydrateVisibleLinkFavicons?(viewportW: number, viewportH: number): void;
-  layoutMath(latex: string, displayMode: boolean): MathLayout | null;
-  drainSyncOutbox(): string[];
-  receiveSyncMsg(rawJson: string): boolean;
-  searchActions(query: string, isApple: boolean): ActionDescriptor[];
-  runActionWithSource(actionId: string, source: string, viewportW: number, viewportH: number): ActionOutcome;
-  handleKeyDown(input: KeyDownInput): KeyOutcome;
-  handleKeyUp(code: string, nowMs: number): KeyOutcome;
-  buildDevStressScene(
-    preset: "standard" | "mega",
-    blobHashes: readonly string[],
-  ): { nodes: readonly unknown[]; texts: readonly { id: string; text: string }[] };
-  pqByteFromSdrMult(sdrMult: number): number;
-  injectPngCicpChunk(pngBytes: Uint8Array, primaries?: number, transfer?: number): Uint8Array;
-  dispose(): void;
-}
+export type CanvasBridge = Awaited<ReturnType<typeof createCanvasBridge>>;
 
 interface BridgeOptions {
   onFontsUpdated?: (() => void) | undefined;
@@ -225,7 +148,7 @@ function createOverlayAndSyncMethods(canvas: WasmCanvas) {
 }
 
 /** Initialize the Rust `canvas-wasm` module and construct a zero-copy board bridge. */
-export async function createCanvasBridge(boardId: string, opts?: BridgeOptions): Promise<CanvasBridge> {
+export async function createCanvasBridge(boardId: string, opts?: BridgeOptions) {
   const wasm = await ensureCanvasWasm();
   hydrateStyleSchema(staticCallJson('{"op":"style_schema"}'));
   const canvas = new WasmCanvas(boardId);
@@ -243,29 +166,28 @@ export async function createCanvasBridge(boardId: string, opts?: BridgeOptions):
     isDisposed: () => disposed,
     ...(opts?.onFontsUpdated ? { onFontsUpdated: opts.onFontsUpdated } : {}),
   });
-
-  const bridge: CanvasBridge = {
+  const overlayAndSync = createOverlayAndSyncMethods(canvas);
+  return {
     canvas,
     ...buildWidgetMethods(canvas),
     ...createSemanticMethods(canvas),
     ...createActionMethods(canvas),
     ...createClientHelperMethods(),
-    ...createOverlayAndSyncMethods(canvas),
+    ...overlayAndSync,
     readFrameView,
-    inspectViewport: (dpr) => readViewportInspection(canvas, assetCache, dpr),
-    dispose: () => {
+    inspectViewport: (dpr?: number) => readViewportInspection(canvas, assetCache, dpr),
+    hydrateVisibleLinkFavicons: (viewportW: number, viewportH: number): void => {
+      if (!disposed) {
+        hydrateVisibleLinkFavicons(overlayAndSync, viewportW, viewportH, {
+          onRegistered: opts?.onFontsUpdated,
+          isDisposed: () => disposed,
+        });
+      }
+    },
+    dispose: (): void => {
       if (disposed) return;
       disposed = true;
       canvas.free();
     },
   };
-  bridge.hydrateVisibleLinkFavicons = (viewportW, viewportH) => {
-    if (!disposed) {
-      hydrateVisibleLinkFavicons(bridge, viewportW, viewportH, {
-        onRegistered: opts?.onFontsUpdated,
-        isDisposed: () => disposed,
-      });
-    }
-  };
-  return bridge;
 }

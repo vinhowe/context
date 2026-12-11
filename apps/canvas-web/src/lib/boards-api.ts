@@ -52,7 +52,7 @@ export interface DeleteResult {
   deleted_id: string;
 }
 
-/** Typed HTTP error thrown when an owner workspace API request fails. */
+/** Typed HTTP error thrown when a workspace or share API request fails. */
 export class ApiRequestError extends Error {
   readonly status: number;
 
@@ -65,105 +65,132 @@ export class ApiRequestError extends Error {
 
 type JsonRecord = Record<string, unknown>;
 
-function asRecord(raw: unknown, label: string): JsonRecord {
+type FieldKind =
+  "string" | "string?" | "string|null" | "string|null?" | "number" | "boolean" | "boolean?" | "string[]" | "role";
+
+type DecodeField<K extends FieldKind> = K extends "string"
+  ? string
+  : K extends "string?"
+    ? string | undefined
+    : K extends "string|null"
+      ? string | null
+      : K extends "string|null?"
+        ? string | null | undefined
+        : K extends "number"
+          ? number
+          : K extends "boolean"
+            ? boolean
+            : K extends "boolean?"
+              ? boolean | undefined
+              : K extends "string[]"
+                ? string[]
+                : K extends "role"
+                  ? "view" | "edit"
+                  : never;
+
+export type DecodedObject<S extends Record<string, FieldKind>> = { [K in keyof S]: DecodeField<S[K]> };
+
+export function asRecord(raw: unknown, label: string): JsonRecord {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new ApiRequestError(500, `Invalid ${label} payload`);
   }
   return raw as JsonRecord;
 }
 
-function asString(rec: JsonRecord, key: string, label: string): string {
-  const val = rec[key];
-  if (typeof val !== "string") throw new ApiRequestError(500, `Invalid ${label}.${key}`);
-  return val;
-}
-
-function asNullableString(rec: JsonRecord, key: string, label: string): string | null {
-  const val = rec[key];
-  if (val === null || val === undefined) return null;
-  if (typeof val !== "string") throw new ApiRequestError(500, `Invalid ${label}.${key}`);
-  return val;
-}
-
-function asNumber(rec: JsonRecord, key: string, label: string): number {
-  const val = rec[key];
-  if (typeof val !== "number" || !Number.isFinite(val)) {
-    throw new ApiRequestError(500, `Invalid ${label}.${key}`);
+function decodeField(val: unknown, kind: FieldKind, path: string): unknown {
+  const fail = (): never => {
+    throw new ApiRequestError(500, `Invalid ${path}`);
+  };
+  switch (kind) {
+    case "string":
+      return typeof val === "string" ? val : fail();
+    case "string?":
+      return val === undefined ? undefined : typeof val === "string" ? val : fail();
+    case "string|null":
+      return val === null || val === undefined ? null : typeof val === "string" ? val : fail();
+    case "string|null?":
+      return val === null || val === undefined ? val : typeof val === "string" ? val : fail();
+    case "number":
+      return typeof val === "number" && Number.isFinite(val) ? val : fail();
+    case "boolean":
+      return typeof val === "boolean" ? val : fail();
+    case "boolean?":
+      return val === undefined ? undefined : typeof val === "boolean" ? val : fail();
+    case "string[]":
+      return Array.isArray(val) && val.every((item) => typeof item === "string") ? val : fail();
+    case "role":
+      return val === "view" || val === "edit" ? val : fail();
   }
-  return val;
 }
 
-function asBoolean(rec: JsonRecord, key: string, label: string): boolean {
-  const val = rec[key];
-  if (typeof val !== "boolean") throw new ApiRequestError(500, `Invalid ${label}.${key}`);
-  return val;
-}
-
-function asStringArray(rec: JsonRecord, key: string, label: string): string[] {
-  const val = rec[key];
-  if (!Array.isArray(val) || !val.every((item) => typeof item === "string")) {
-    throw new ApiRequestError(500, `Invalid ${label}.${key}`);
+/** Validate an untrusted JSON object against a typed field specification. */
+export function decodeObject<S extends Record<string, FieldKind>>(
+  raw: unknown,
+  label: string,
+  spec: S,
+): DecodedObject<S> {
+  const rec = asRecord(raw, label);
+  const out: Record<string, unknown> = {};
+  for (const [key, kind] of Object.entries(spec)) {
+    out[key] = decodeField(rec[key], kind, `${label}.${key}`);
   }
-  return val;
+  return out as DecodedObject<S>;
 }
 
-/** Validate an untrusted JSON value as a `BoardSummary`. */
-export function parseBoardSummary(raw: unknown): BoardSummary {
-  const rec = asRecord(raw, "board");
-  return {
-    id: asString(rec, "id", "board"),
-    title: asString(rec, "title", "board"),
-    parent_folder_id: asNullableString(rec, "parent_folder_id", "board"),
-    tags: asStringArray(rec, "tags", "board"),
-    archived: asBoolean(rec, "archived", "board"),
-    server_seq: asNumber(rec, "server_seq", "board"),
-    node_count: asNumber(rec, "node_count", "board"),
-    created_at_ms: asNumber(rec, "created_at_ms", "board"),
-    updated_at_ms: asNumber(rec, "updated_at_ms", "board"),
-  };
-}
-
-/** Validate an untrusted JSON value as a `FolderSummary`. */
-export function parseFolderSummary(raw: unknown): FolderSummary {
-  const rec = asRecord(raw, "folder");
-  return {
-    id: asString(rec, "id", "folder"),
-    name: asString(rec, "name", "folder"),
-    parent_folder_id: asNullableString(rec, "parent_folder_id", "folder"),
-    sort_order: asNumber(rec, "sort_order", "folder"),
-    board_count: asNumber(rec, "board_count", "folder"),
-    created_at_ms: asNumber(rec, "created_at_ms", "folder"),
-    updated_at_ms: asNumber(rec, "updated_at_ms", "folder"),
-  };
-}
-
-/** Validate an untrusted JSON value as a `BoardSearchHit`. */
-export function parseBoardSearchHit(raw: unknown): BoardSearchHit {
-  const rec = asRecord(raw, "search_hit");
-  return {
-    board_id: asString(rec, "board_id", "search_hit"),
-    board_title: asString(rec, "board_title", "search_hit"),
-    parent_folder_id: asNullableString(rec, "parent_folder_id", "search_hit"),
-    tags: asStringArray(rec, "tags", "search_hit"),
-    archived: asBoolean(rec, "archived", "search_hit"),
-    snippet: asString(rec, "snippet", "search_hit"),
-    rank: asNumber(rec, "rank", "search_hit"),
-  };
-}
-
-function parseDeleteResult(raw: unknown): DeleteResult {
-  const rec = asRecord(raw, "delete_result");
-  if (rec.ok !== true) throw new ApiRequestError(500, "Invalid delete_result.ok");
-  return { ok: true, deleted_id: asString(rec, "deleted_id", "delete_result") };
-}
-
-function parseArray<T>(raw: unknown, label: string, parseItem: (item: unknown) => T): T[] {
+export function parseArray<T>(raw: unknown, label: string, parseItem: (item: unknown) => T): T[] {
   if (!Array.isArray(raw)) throw new ApiRequestError(500, `Invalid ${label} array`);
   return raw.map(parseItem);
 }
 
-async function readErrorMessage(res: Response): Promise<string> {
-  const fallback = `Request failed (${res.status})`;
+const BOARD_SPEC = {
+  id: "string",
+  title: "string",
+  parent_folder_id: "string|null",
+  tags: "string[]",
+  archived: "boolean",
+  server_seq: "number",
+  node_count: "number",
+  created_at_ms: "number",
+  updated_at_ms: "number",
+} as const;
+
+const FOLDER_SPEC = {
+  id: "string",
+  name: "string",
+  parent_folder_id: "string|null",
+  sort_order: "number",
+  board_count: "number",
+  created_at_ms: "number",
+  updated_at_ms: "number",
+} as const;
+
+const SEARCH_HIT_SPEC = {
+  board_id: "string",
+  board_title: "string",
+  parent_folder_id: "string|null",
+  tags: "string[]",
+  archived: "boolean",
+  snippet: "string",
+  rank: "number",
+} as const;
+
+/** Validate an untrusted JSON value as a `BoardSummary`. */
+export const parseBoardSummary = (raw: unknown): BoardSummary => decodeObject(raw, "board", BOARD_SPEC);
+
+/** Validate an untrusted JSON value as a `FolderSummary`. */
+export const parseFolderSummary = (raw: unknown): FolderSummary => decodeObject(raw, "folder", FOLDER_SPEC);
+
+/** Validate an untrusted JSON value as a `BoardSearchHit`. */
+export const parseBoardSearchHit = (raw: unknown): BoardSearchHit => decodeObject(raw, "search_hit", SEARCH_HIT_SPEC);
+
+function parseDeleteResult(raw: unknown): DeleteResult {
+  const rec = asRecord(raw, "delete_result");
+  if (rec.ok !== true) throw new ApiRequestError(500, "Invalid delete_result.ok");
+  return { ok: true, deleted_id: decodeField(rec.deleted_id, "string", "delete_result.deleted_id") as string };
+}
+
+async function readErrorMessage(res: Response, fallbackPrefix: string): Promise<string> {
+  const fallback = `${fallbackPrefix} (${res.status})`;
   try {
     const body: unknown = await res.json();
     if (typeof body === "object" && body !== null && !Array.isArray(body)) {
@@ -176,15 +203,20 @@ async function readErrorMessage(res: Response): Promise<string> {
   return fallback;
 }
 
-async function requestJson(url: string, init?: RequestInit): Promise<unknown> {
+export async function requestJson(
+  url: string,
+  init?: RequestInit,
+  errorPrefix = "Request failed",
+  parseBody = true,
+): Promise<unknown> {
   const headers: Record<string, string> = init?.body
     ? { Accept: "application/json", "Content-Type": "application/json" }
     : { Accept: "application/json" };
   const res = await fetch(canvasApiUrl(url), { cache: "no-store", ...init, headers });
   if (!res.ok) {
-    throw new ApiRequestError(res.status, await readErrorMessage(res));
+    throw new ApiRequestError(res.status, await readErrorMessage(res, errorPrefix));
   }
-  return (await res.json()) as unknown;
+  return parseBody ? ((await res.json()) as unknown) : undefined;
 }
 
 /** List boards from the owner workspace index (`GET /api/boards`). */
@@ -195,8 +227,7 @@ export async function listBoards(opts?: ListBoardsOptions): Promise<BoardSummary
   if (opts?.includeArchived) params.set("include_archived", "true");
   const qs = params.toString();
   const raw = await requestJson(qs ? `/api/boards?${qs}` : "/api/boards");
-  const rec = asRecord(raw, "list_boards");
-  return parseArray(rec.boards, "boards", parseBoardSummary);
+  return parseArray(asRecord(raw, "list_boards").boards, "boards", parseBoardSummary);
 }
 
 /** Fetch a single board summary (`GET /api/boards/:id`). */
@@ -229,8 +260,7 @@ export async function deleteBoard(id: string): Promise<DeleteResult> {
 /** List all folders ordered by `sort_order`, `name`, `folder_id` (`GET /api/folders`). */
 export async function listFolders(): Promise<FolderSummary[]> {
   const raw = await requestJson("/api/folders");
-  const rec = asRecord(raw, "list_folders");
-  return parseArray(rec.folders, "folders", parseFolderSummary);
+  return parseArray(asRecord(raw, "list_folders").folders, "folders", parseFolderSummary);
 }
 
 /** Create a folder (`POST /api/folders`). */
@@ -264,11 +294,10 @@ export async function searchWorkspace(
   if (opts?.limit !== undefined) params.set("limit", String(opts.limit));
   if (opts?.includeArchived) params.set("include_archived", "true");
   if (opts?.folderId !== undefined) params.set("folder_id", opts.folderId);
-  const init: RequestInit = signal ? { signal } : {};
-  const raw = await requestJson(`/api/search?${params.toString()}`, init);
+  const raw = await requestJson(`/api/search?${params.toString()}`, signal ? { signal } : {});
   const rec = asRecord(raw, "search_response");
   return {
-    query: asString(rec, "query", "search_response"),
+    query: decodeField(rec.query, "string", "search_response.query") as string,
     results: parseArray(rec.results, "results", parseBoardSearchHit),
   };
 }
