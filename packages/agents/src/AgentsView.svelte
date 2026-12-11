@@ -22,13 +22,12 @@
   import { computeConnectionStatus } from "./lib/connectionStatus";
   import { copy, useCopyStore } from "./lib/copy";
   import { formatIssueDraft, issuesStore, type Issue, type IssueThreadRef } from "./lib/issues.svelte";
-  import { mainRegionForView } from "./lib/layout";
-  import { layout, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
+  import { layout, mainRegionForView, observeLayoutSizes, startLayoutKeys } from "./lib/layout.svelte";
   import { setLinkMeta } from "./lib/linkMeta";
   import { environmentId, localConnectionPhase, machines, seedDefaultSshPeers } from "./lib/machines";
   import { mruStore } from "./lib/mru.svelte";
   import { route, setHashRouting } from "./lib/route.svelte";
-  import { startSshPrompts } from "./lib/sshPrompts";
+  import { startSshPrompts } from "./lib/ssh";
   import {
     buildIssueTargets,
     buildThreadTargets,

@@ -22,7 +22,7 @@
     runRequestSubmit,
     type RequestSubmitState,
   } from "../lib/requestCards";
-  import { answerSecretRequest } from "../lib/t3Requests";
+  import { answerSecretRequest } from "../lib/t3";
   import RequestCard from "./RequestCard.svelte";
   import Text from "./Text.svelte";
 

@@ -4,6 +4,7 @@ import {
   groupVerifyIssues,
   hasNonLiveVerify,
   hasRestartableStaged,
+  pruneStaleVerifyStatuses,
   VERIFY_NOT_DEPLOYED_HEADER_ID,
   VERIFY_STAGED_HEADER_ID,
   verifyBucketFor,
@@ -12,8 +13,8 @@ import {
   verifyTabTooltip,
   visibleVerifyIssues,
   visibleVerifyNavIds,
+  type VerifyBuildStatus,
 } from "./verify-groups";
-import { pruneStaleVerifyStatuses, type VerifyBuildStatus } from "./verify-status";
 
 function makeIssue(id: string): Issue {
   return {

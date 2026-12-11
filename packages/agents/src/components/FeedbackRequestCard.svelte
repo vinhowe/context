@@ -13,7 +13,7 @@
   import { nav } from "../keys/nav.svelte";
   import { copy } from "../lib/copy";
   import { isRequestCursor, requestCursorRing, runRequestSubmit, type RequestSubmitState } from "../lib/requestCards";
-  import { answerFeedbackRequest } from "../lib/t3Requests";
+  import { answerFeedbackRequest } from "../lib/t3";
   import RequestCard from "./RequestCard.svelte";
   import Text from "./Text.svelte";
 

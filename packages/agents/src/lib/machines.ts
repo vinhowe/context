@@ -11,10 +11,10 @@ import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
-import { settle } from "./commands";
 import { desktopBridge } from "./desktop";
 import { runtime } from "./runtime";
 import { formatSshTarget, sshTargetAlias } from "./ssh";
+import { settle } from "./t3";
 
 const catalog = createEnvironmentCatalogAtoms(runtime);
 

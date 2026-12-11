@@ -3,7 +3,7 @@
 
   import { copy, plain } from "../lib/copy";
   import { issueAssetUrl } from "../lib/issueAttachments";
-  import { openIssueRef } from "../lib/issueNav";
+  import { openIssueRef } from "../lib/issues-actions";
   import { issuesStore } from "../lib/issues.svelte";
   import { applyLinkIcons } from "../lib/linkMeta";
   import { extractMarkdownWorkspaceImages, renderMarkdown, type ResolvedMarkdownImage } from "../lib/markdown";

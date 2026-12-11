@@ -12,7 +12,7 @@
     verifyTargetStateLabel,
     verifyTargetTitle,
     type VerifyBuildState,
-  } from "../lib/verify-status";
+  } from "../lib/verify-groups";
 
   const {
     issue,

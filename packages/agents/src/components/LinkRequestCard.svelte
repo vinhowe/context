@@ -22,7 +22,7 @@
     type RequestOptionPill,
     type RequestSubmitState,
   } from "../lib/requestCards";
-  import { answerLinkRequest, environmentPeerLinks } from "../lib/t3Requests";
+  import { answerLinkRequest, environmentPeerLinks } from "../lib/t3";
   import RequestCard from "./RequestCard.svelte";
   import RequestOptionPills from "./RequestOptionPills.svelte";
 

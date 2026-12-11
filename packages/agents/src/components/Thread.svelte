@@ -5,11 +5,9 @@
 
   import { nav } from "../keys/nav.svelte";
   import { entryAtMiddle, isVisible, reveal } from "../keys/reveal";
-  import { providerSupportsRollback } from "../lib/checkpointRewind";
-  import { CheckpointRewindController } from "../lib/checkpointRewind.svelte";
+  import { CheckpointRewindController, providerSupportsRollback } from "../lib/checkpointRewind.svelte";
   import { ProposedPlanController } from "../lib/proposedPlan.svelte";
   import { derivePendingCardRequests } from "../lib/requestCards";
-  import { loadEarlierHistory } from "../lib/t3ThreadActions";
   import {
     captureScrollAnchor,
     restoreScrollAnchor,
@@ -21,11 +19,14 @@
   import {
     activeRunId,
     cancelQueuedRun,
+    editQueuedRun,
     interrupt,
+    loadEarlierHistory,
     pendingRequests,
     promoteQueuedToSteer,
     providers,
     queuedMessages,
+    reorderQueuedRun,
     sendMessage,
     shellView,
     threadState,
@@ -50,7 +51,6 @@
     openThreadTraitsPicker,
     type ThreadControlTarget,
   } from "../lib/threadControls";
-  import { editQueuedRun, reorderQueuedRun } from "../lib/t3ThreadCommands";
 
   import { Button, Icon, cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";

@@ -10,8 +10,11 @@
   import { onDestroy, untrack } from "svelte";
 
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
-  import { composerSendReadiness } from "../lib/composerAttachments";
-  import { acquireComposerAttachments, releaseEmptyComposerAttachments } from "../lib/composerAttachments.svelte";
+  import {
+    acquireComposerAttachments,
+    composerSendReadiness,
+    releaseEmptyComposerAttachments,
+  } from "../lib/composerAttachments.svelte";
   import { createComposerMentionPopups } from "../lib/composerPopups.svelte";
   import { copy, plain, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";

@@ -117,19 +117,25 @@ const layerStores = Layer.mergeAll(
   ),
 );
 
+const hasBrowserGlobals = typeof window !== "undefined" && typeof document !== "undefined";
+
 const layerBrowser = Layer.mergeAll(
   Connectivity.layer({
-    status: Effect.sync(() => (navigator.onLine ? "online" : "offline")),
-    changes: Stream.merge(
-      Stream.fromEventListener(window, "online").pipe(Stream.map(() => "online" as const)),
-      Stream.fromEventListener(window, "offline").pipe(Stream.map(() => "offline" as const)),
-    ),
+    status: Effect.sync(() => (typeof navigator === "undefined" || navigator.onLine ? "online" : "offline")),
+    changes: hasBrowserGlobals
+      ? Stream.merge(
+          Stream.fromEventListener(window, "online").pipe(Stream.map(() => "online" as const)),
+          Stream.fromEventListener(window, "offline").pipe(Stream.map(() => "offline" as const)),
+        )
+      : Stream.empty,
   }),
   Wakeups.layer({
-    changes: Stream.fromEventListener(document, "visibilitychange").pipe(
-      Stream.filter(() => document.visibilityState === "visible"),
-      Stream.map(() => "application-active" as const),
-    ),
+    changes: hasBrowserGlobals
+      ? Stream.fromEventListener(document, "visibilitychange").pipe(
+          Stream.filter(() => document.visibilityState === "visible"),
+          Stream.map(() => "application-active" as const),
+        )
+      : Stream.empty,
   }),
   Socket.layerWebSocketConstructorGlobal,
 );

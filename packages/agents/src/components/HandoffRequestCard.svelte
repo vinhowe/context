@@ -10,7 +10,7 @@
     type RequestOptionPill,
     type RequestSubmitState,
   } from "../lib/requestCards";
-  import { cancelThreadHandoff, startThreadHandoff, threadHandoffOptions } from "../lib/t3Requests";
+  import { cancelThreadHandoff, startThreadHandoff, threadHandoffOptions } from "../lib/t3";
   import RequestCard from "./RequestCard.svelte";
   import RequestOptionPills from "./RequestOptionPills.svelte";
   import Text from "./Text.svelte";

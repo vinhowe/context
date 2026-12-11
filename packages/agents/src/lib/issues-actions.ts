@@ -4,12 +4,26 @@
 import { dedupAttachments, type IssueAttachment } from "@context/issues/core";
 
 import { nav } from "../keys/nav.svelte";
-import type { IssueAppId } from "./issueApps";
-import type { IssuePromptMode, IssuePromptSubmitPayload } from "./issues-helpers";
-import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "./issues.svelte";
+import { countIssuesByApp, ISSUE_APPS, normalizeIssueApp, type IssueAppId } from "./issueApps";
+import {
+  issueStatusLabel,
+  TAB_LABELS,
+  tabForIssue,
+  type IssuePromptMode,
+  type IssuePromptSubmitPayload,
+} from "./issues-helpers";
+import {
+  ISSUE_TABS,
+  issuesStore,
+  type CopyDecision,
+  type Issue,
+  type IssueTab,
+  type IssueThreadRef,
+} from "./issues.svelte";
 import { applyIssueUndo, issueUndoStack } from "./issueUndo";
 import { layout } from "./layout.svelte";
 import { mruStore } from "./mru.svelte";
+import { route } from "./route.svelte";
 import {
   hasRestartableStaged,
   visibleVerifyNavIds,
@@ -188,4 +202,100 @@ export async function submitIssuePrompt(
   }
   await applyExistingPrompt(mode, payload);
   for (const att of attachments) await issuesStore.attach(mode.issueId, att);
+}
+
+// ── Blockers, filter pickers, and direct issue navigation ──────────────────────
+
+export function openIssueBlockersPicker(issue: Issue | null): void {
+  if (!issue) return;
+  const candidates = [...issuesStore.byId.values()].filter((c) => c.id !== issue.id && c.status !== "dismissed");
+  if (candidates.length === 0) {
+    nav.message = "No other issues to link";
+    return;
+  }
+  nav.openPicker({
+    title: `Blockers for ${issue.id}`,
+    items: candidates.map((c) => ({
+      value: c.id,
+      label: `${issue.blockedBy.includes(c.id) ? "[x] " : ""}${c.id} ${c.title}`,
+      detail: issueStatusLabel(c.status),
+    })),
+    onPick: (blockerId) => {
+      void issuesStore.toggleBlocker(issue.id, blockerId).then((res) => {
+        if (res === "added" || res === "removed") {
+          issueUndoStack.push({
+            kind: "blocker",
+            issueId: issue.id,
+            blockerId,
+            action: res === "added" ? "remove" : "add",
+            label: `${res === "added" ? "blocking" : "unblocking"} ${issue.id}`,
+          });
+        }
+        nav.message =
+          res === "cycle"
+            ? "Skipped: would create a cycle"
+            : res === "added"
+              ? `${issue.id} blocked by ${blockerId}`
+              : `Unblocked ${issue.id} from ${blockerId}`;
+      });
+    },
+  });
+}
+
+export interface IssueFilterPickerOptions {
+  readonly onTab: (tab: IssueTab) => void;
+  readonly onIssue: (id: string) => void;
+  readonly onApp: (app: IssueAppId | null) => void;
+  readonly currentApp: IssueAppId | null;
+  readonly tabRows: readonly Issue[];
+}
+
+export function openIssueFilterPicker(opts: IssueFilterPickerOptions): void {
+  const counts = countIssuesByApp(opts.tabRows);
+  const appItems = [
+    {
+      value: "app:all",
+      label: "App: All",
+      detail: opts.currentApp === null ? `${String(opts.tabRows.length)} active` : String(opts.tabRows.length),
+    },
+    ...ISSUE_APPS.map((spec) => ({
+      value: `app:${spec.id}`,
+      label: `App: ${spec.label}`,
+      detail: opts.currentApp === spec.id ? `${String(counts[spec.id])} active` : String(counts[spec.id]),
+    })),
+  ];
+  const tabItems = ISSUE_TABS.map((t) => ({
+    value: `tab:${t}`,
+    label: `Tab: ${TAB_LABELS[t]}`,
+    detail: String(issuesStore.countForTab(t)),
+  }));
+  const issueItems = issuesStore.all.map((i) => ({
+    value: `issue:${i.id}`,
+    label: `${i.id} ${i.title}`,
+    detail: issueStatusLabel(i.status),
+  }));
+  nav.openPicker({
+    title: "Filter by app, tab, or issue",
+    items: [...appItems, ...tabItems, ...issueItems],
+    onPick: (value) => {
+      if (value === "app:all") opts.onApp(null);
+      else if (value.startsWith("app:")) opts.onApp(normalizeIssueApp(value.slice(4)));
+      else if (value.startsWith("tab:")) opts.onTab(value.slice(4) as IssueTab);
+      else if (value.startsWith("issue:")) opts.onIssue(value.slice(6));
+    },
+  });
+}
+
+/** Navigate directly to an issue by ID from any view (issues detail, notes, or thread chat). */
+export function openIssueRef(id: string): boolean {
+  const target = issuesStore.byId.get(id);
+  if (!target) {
+    nav.message = `Issue ${id} not found`;
+    return false;
+  }
+  layout.closeDrawer();
+  route.openIssues(tabForIssue(target, issuesStore.byId), target.id);
+  nav.focus("issues");
+  nav.point("issues", target.id);
+  return true;
 }

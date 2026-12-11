@@ -10,7 +10,7 @@ import {
   replaceCurrentRoute,
   routeHistoryKey,
   stepRouteHistory,
-} from "./routeHistory";
+} from "./route.svelte";
 
 const ENV_A = "env-a" as EnvironmentId;
 const THREAD_1 = "thr-1" as ThreadId;

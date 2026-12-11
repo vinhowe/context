@@ -14,7 +14,7 @@ import {
   SIDEBAR_DRAWER_BREAKPOINT,
   type SidebarKeyInput,
   type StorageLike,
-} from "./layout";
+} from "./layout.svelte";
 import { LayoutStore } from "./layout.svelte";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {

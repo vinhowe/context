@@ -15,7 +15,7 @@ import {
   providerSupportsRollback,
   summarizeCheckpointItem,
   type CheckpointTurnItem,
-} from "./checkpointRewind";
+} from "./checkpointRewind.svelte";
 
 const SCOPE_ROOT = CheckpointScopeId.make("scope-root");
 const SCOPE_REPO = CheckpointScopeId.make("scope-repo");

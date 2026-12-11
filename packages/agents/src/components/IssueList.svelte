@@ -11,10 +11,11 @@
     hasRestartableStaged,
     VERIFY_NOT_DEPLOYED_HEADER_ID,
     VERIFY_STAGED_HEADER_ID,
+    verifyDotTone,
+    verifyStatusTitle,
     type VerifyBucketExpanded,
     type VerifyGroups,
   } from "../lib/verify-groups";
-  import { verifyDotTone, verifyStatusTitle } from "../lib/verify-status";
   import Text from "./Text.svelte";
 
   const {

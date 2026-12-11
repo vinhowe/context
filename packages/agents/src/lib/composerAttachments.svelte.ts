@@ -1,23 +1,135 @@
 /**
- * Reactive attachment upload controller for `Composer.svelte`: handles paste/drop/picker intake,
- * object-URL thumbnails, concurrent upload lifecycle, retry, environment switching, and cleanup.
+ * Normalization, validation, send-readiness, and reactive upload controller for composer attachments.
  */
-import { SvelteMap } from "svelte/reactivity";
-import type { ChatAttachment, EnvironmentId } from "./t3";
-import { deleteAttachmentUpload, uploadAttachment } from "./t3";
 import {
-  normalizeAttachmentFile,
-  validateAttachmentBatch,
-  type ComposerAttachmentItem,
-  type NormalizedAttachmentFile,
-} from "./composerAttachments";
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  getProviderAttachmentLimitError,
+  isProviderSendTurnSupportedImageMimeType,
+  type ChatAttachment,
+} from "@t3tools/contracts";
+import { SvelteMap } from "svelte/reactivity";
+
+import { deleteAttachmentUpload, uploadAttachment, type EnvironmentId } from "./t3";
+
+type ComposerAttachmentKind = "image" | "file";
+type ComposerAttachmentStatus = "uploading" | "ready" | "failed";
+
+export interface NormalizedAttachmentFile {
+  readonly file: File;
+  readonly kind: ComposerAttachmentKind;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+}
+
+export interface ComposerAttachmentItem extends NormalizedAttachmentFile {
+  readonly id: string;
+  readonly previewUrl: string | null;
+  readonly status: ComposerAttachmentStatus;
+  readonly uploaded: ChatAttachment | null;
+  readonly error: string | null;
+}
+
+export interface ComposerSendReadiness {
+  readonly hasContent: boolean;
+  readonly uploading: boolean;
+  readonly hasFailed: boolean;
+  readonly canSend: boolean;
+}
+
+const MAX_NAME_CHARS = 255;
+
+const EXT_TO_IMAGE_MIME: Readonly<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+
+const MIME_TO_EXT: Readonly<Record<string, string>> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+};
+
+function inferMimeType(file: File): string {
+  const raw = file.type.trim().toLowerCase();
+  if (raw.length > 0) return raw;
+  const dot = file.name.lastIndexOf(".");
+  if (dot >= 0) {
+    const inferred = EXT_TO_IMAGE_MIME[file.name.slice(dot + 1).toLowerCase()];
+    if (inferred) return inferred;
+  }
+  return "application/octet-stream";
+}
+
+function sanitizeName(rawName: string, mimeType: string, index: number): string {
+  const trimmed = rawName.trim();
+  if (trimmed.length > 0) return trimmed.slice(0, MAX_NAME_CHARS);
+  const ext = MIME_TO_EXT[mimeType];
+  return ext ? `pasted-image-${String(index + 1)}.${ext}` : `attachment-${String(index + 1)}`;
+}
+
+function normalizeAttachmentFile(file: File, index = 0): NormalizedAttachmentFile {
+  const mimeType = inferMimeType(file);
+  const kind: ComposerAttachmentKind = isProviderSendTurnSupportedImageMimeType(mimeType) ? "image" : "file";
+  const name = sanitizeName(file.name, mimeType, index);
+  return { file, kind, name, mimeType, sizeBytes: file.size };
+}
+
+export function formatBytes(sizeBytes: number): string {
+  if (sizeBytes <= 0) return "0 B";
+  const kb = Math.max(1, Math.ceil(sizeBytes / 1024));
+  return kb >= 1024 ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB` : `${String(kb)} KB`;
+}
+
+function singleFileError(entry: NormalizedAttachmentFile): string | null {
+  if (entry.sizeBytes < 1) return `"${entry.name}" is empty and cannot be attached.`;
+  const maxBytes = entry.kind === "image" ? PROVIDER_SEND_TURN_MAX_IMAGE_BYTES : PROVIDER_SEND_TURN_MAX_FILE_BYTES;
+  return entry.sizeBytes > maxBytes ? `"${entry.name}" exceeds the ${formatBytes(maxBytes)} limit.` : null;
+}
+
+function validateAttachmentBatch(
+  existing: readonly Pick<ComposerAttachmentItem, "kind" | "mimeType" | "sizeBytes">[],
+  incoming: readonly NormalizedAttachmentFile[],
+): { readonly accepted: NormalizedAttachmentFile[]; readonly errors: string[] } {
+  const accepted: NormalizedAttachmentFile[] = [];
+  const errors: string[] = [];
+  const running = existing.map((item) => ({ type: item.kind, mimeType: item.mimeType, sizeBytes: item.sizeBytes }));
+
+  for (const entry of incoming) {
+    const fileErr = singleFileError(entry);
+    if (fileErr) {
+      errors.push(fileErr);
+      continue;
+    }
+    const candidate = { type: entry.kind, mimeType: entry.mimeType, sizeBytes: entry.sizeBytes };
+    const batchErr = getProviderAttachmentLimitError([...running, candidate]);
+    if (batchErr) {
+      if (!errors.includes(batchErr)) errors.push(batchErr);
+      continue;
+    }
+    running.push(candidate);
+    accepted.push(entry);
+  }
+  return { accepted, errors };
+}
+
+export function composerSendReadiness(
+  text: string,
+  items: readonly Pick<ComposerAttachmentItem, "status">[],
+): ComposerSendReadiness {
+  const hasContent = text.trim().length > 0 || items.length > 0;
+  const uploading = items.some((item) => item.status === "uploading");
+  const hasFailed = items.some((item) => item.status === "failed");
+  return { hasContent, uploading, hasFailed, canSend: hasContent && !uploading && !hasFailed };
+}
 
 function revokePreview(url: string | null): void {
   if (url) URL.revokeObjectURL(url);
-}
-
-function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }
 
 export class ComposerAttachmentsController {
@@ -77,7 +189,6 @@ export class ComposerAttachmentsController {
     this.intakeError = null;
   }
 
-  /** Re-uploads pending items if the user switches machines before sending. */
   setEnvironment(nextEnvId: EnvironmentId): void {
     if (nextEnvId === this.#envId) return;
     const current = this.items;
@@ -149,7 +260,11 @@ export class ComposerAttachmentsController {
     } catch (cause) {
       if (this.#controllers.get(item.id) !== controller || controller.signal.aborted) return;
       this.#controllers.delete(item.id);
-      this.#patch(item.id, { status: "failed", uploaded: null, error: errorMessage(cause) });
+      this.#patch(item.id, {
+        status: "failed",
+        uploaded: null,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
     }
   }
 }

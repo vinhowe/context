@@ -9,7 +9,7 @@ import {
   proposedPlanStatus,
   resolvePlanTitle,
   shouldCollapsePlan,
-} from "./proposedPlan";
+} from "./proposedPlan.svelte";
 
 const PLAN_1 = PlanId.make("plan-1");
 const PLAN_2 = PlanId.make("plan-2");

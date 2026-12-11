@@ -28,7 +28,7 @@ import {
   resolveModelOptionDescriptors,
   runtimeModeItems,
 } from "./modelOptions";
-import { setThreadInteractionMode, setThreadModelSelection, setThreadRuntimeMode } from "./t3ThreadCommands";
+import { setThreadInteractionMode, setThreadModelSelection, setThreadRuntimeMode } from "./t3";
 
 export interface ThreadControlTarget {
   readonly environmentId: EnvironmentId;

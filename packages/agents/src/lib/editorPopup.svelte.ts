@@ -8,7 +8,7 @@ import type { Issue } from "@context/issues/core";
 
 import type { TextEdit } from "./issueAttachments";
 import { mentionKeyAction, type MentionKeyAction } from "./issueCommit";
-import { openIssueRef } from "./issueNav";
+import { openIssueRef } from "./issues-actions";
 import { createIssueRefLiveExtension, refreshIssueRefs } from "./issueRefLive";
 import {
   ISSUE_REF_PREFIX_RE,

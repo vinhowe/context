@@ -16,7 +16,7 @@ import type {
 import { getContext, setContext } from "svelte";
 
 import { nav } from "../keys/nav.svelte";
-import type { ComposerAttachmentItem } from "./composerAttachments";
+import type { ComposerAttachmentItem } from "./composerAttachments.svelte";
 import type { Text as Shown } from "./copy";
 
 export interface PendingCardRequests {

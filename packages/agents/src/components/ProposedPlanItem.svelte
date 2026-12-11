@@ -11,7 +11,7 @@
     shouldCollapsePlan,
     type ProposedPlanActionContext,
     type ProposedPlanTurnItem,
-  } from "../lib/proposedPlan";
+  } from "../lib/proposedPlan.svelte";
   import Markdown from "./Markdown.svelte";
   import Text from "./Text.svelte";
 

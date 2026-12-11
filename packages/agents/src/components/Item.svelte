@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Badge, Icon, Tooltip, cn } from "@context/ui";
-  import type { CheckpointRewindContext } from "../lib/checkpointRewind";
+  import type { CheckpointRewindContext } from "../lib/checkpointRewind.svelte";
   import { copy, plain, variant } from "../lib/copy";
   import { resolveMessageText } from "../lib/itemDetail";
-  import type { ProposedPlanActionContext } from "../lib/proposedPlan";
+  import type { ProposedPlanActionContext } from "../lib/proposedPlan.svelte";
   import { resolvedQuestionAttachments } from "../lib/requestCards";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import CheckpointItem from "./CheckpointItem.svelte";
