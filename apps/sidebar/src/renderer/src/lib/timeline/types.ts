@@ -143,21 +143,8 @@ const DOT_CLASSES: Readonly<Record<TaskColorId, string>> = {
   cyan: "bg-cyan-500",
 };
 
-const RAIL_CLASSES: Readonly<Record<TaskColorId, string>> = {
-  blue: "bg-blue-500/45",
-  emerald: "bg-emerald-500/45",
-  amber: "bg-amber-500/45",
-  violet: "bg-violet-500/45",
-  rose: "bg-rose-500/45",
-  cyan: "bg-cyan-500/45",
-};
-
 export function taskDotClass(color: TaskColorId): string {
   return DOT_CLASSES[color];
-}
-
-export function taskRailClass(color: TaskColorId): string {
-  return RAIL_CLASSES[color];
 }
 
 export function nextTaskColor(count: number): TaskColorId {
