@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon, cn, watch } from "@context/ui";
+  import { cn } from "@context/ui";
   import {
     linkRequestAnswerInput,
     linkRequestDefaultAccess,
@@ -11,23 +11,22 @@
 
   import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
-  import { LINK_ACCESS_OPTIONS, type RequestNavEntry } from "../lib/requestCards";
+  import {
+    isRequestCursor,
+    LINK_ACCESS_OPTIONS,
+    onRequestInputKeydown,
+    pillNavEntries,
+    REQUEST_INPUT_CLASS,
+    requestCursorRing,
+    runRequestSubmit,
+    type RequestOptionPill,
+    type RequestSubmitState,
+  } from "../lib/requestCards";
   import { answerLinkRequest, environmentPeerLinks } from "../lib/t3Requests";
-  import Text from "./Text.svelte";
+  import RequestCard from "./RequestCard.svelte";
+  import RequestOptionPills from "./RequestOptionPills.svelte";
 
-  const {
-    environmentId,
-    item,
-    cursor,
-    active,
-    onRegister,
-  }: {
-    environmentId: EnvironmentId;
-    item: LinkRequestItem;
-    cursor: string | null;
-    active: boolean;
-    onRegister: (key: string, entries: readonly RequestNavEntry[]) => () => void;
-  } = $props();
+  const { environmentId, item }: { environmentId: EnvironmentId; item: LinkRequestItem } = $props();
 
   const existingLinks = $derived(environmentPeerLinks(environmentId).filter((link) => link.status !== "expired"));
   const initialExisting = $derived(
@@ -41,288 +40,160 @@
   let addressOverride = $state<string | null>(null);
   let accessOverride = $state<AuthMcpClientAccess | null>(null);
   let pairingCode = $state("");
-  let submitting = $state(false);
-  let error = $state<string | null>(null);
+  const status = $state<RequestSubmitState>({ submitting: false, error: null });
 
   const address = $derived(addressOverride ?? item.url ?? "");
   const access = $derived(accessOverride ?? linkRequestDefaultAccess(item));
+  const activeExistingId = $derived(useManualAddress ? null : (selectedExisting ?? initialExisting));
+  const addressId = $derived(`link|${item.id}|address`);
+  const codeId = $derived(`link|${item.id}|code`);
 
   let addressEl: HTMLInputElement | undefined = $state();
   let codeEl: HTMLInputElement | undefined = $state();
 
-  const activeExistingId = $derived(useManualAddress ? null : (selectedExisting ?? initialExisting));
-  const targetName = $derived(linkRequestTargetName(item));
-  const addressId = $derived(`link|${item.id}|address`);
-  const codeId = $derived(`link|${item.id}|code`);
-  const submitId = $derived(`link|${item.id}|submit`);
-  const declineId = $derived(`link|${item.id}|decline`);
-
   const canSubmit = $derived(
     activeExistingId !== null ||
-      linkRequestAnswerInput(item, {
-        type: "link",
-        target: { url: address },
-        access,
-        pairingCode,
-      }) !== null,
+      linkRequestAnswerInput(item, { type: "link", target: { url: address }, access, pairingCode }) !== null,
   );
 
-  function existingEntryId(id: EnvironmentId) {
-    return `link|${item.id}|existing|${id}`;
-  }
-
-  function accessEntryId(value: AuthMcpClientAccess) {
-    return `link|${item.id}|access|${value}`;
-  }
-
-  function cursorRing(id: string) {
-    if (id !== cursor) return "";
-    return cn("outline-2 outline-offset-2", active ? "outline-ring" : "outline-border");
-  }
-
-  async function submitLink() {
-    if (submitting) return;
+  function submitLink() {
     const payload =
       activeExistingId !== null
         ? linkRequestAnswerInput(item, { type: "use-existing", environmentId: activeExistingId })
-        : linkRequestAnswerInput(item, {
-            type: "link",
-            target: { url: address },
-            access,
-            pairingCode,
-          });
+        : linkRequestAnswerInput(item, { type: "link", target: { url: address }, access, pairingCode });
     if (payload === null) return;
-    submitting = true;
-    error = null;
     const savedCode = pairingCode;
     pairingCode = "";
-    try {
-      await answerLinkRequest(environmentId, payload);
-    } catch (cause: unknown) {
-      pairingCode = savedCode;
-      error = linkRequestFailureMessage(cause);
-    } finally {
-      submitting = false;
-    }
+    void runRequestSubmit(status, () => answerLinkRequest(environmentId, payload), {
+      formatError: linkRequestFailureMessage,
+      onError: () => (pairingCode = savedCode),
+    });
   }
 
-  async function decline() {
-    if (submitting) return;
+  function decline() {
     const payload = linkRequestAnswerInput(item, { type: "decline" });
     if (payload === null) return;
-    submitting = true;
-    error = null;
-    try {
-      await answerLinkRequest(environmentId, payload);
-    } catch (cause: unknown) {
-      error = linkRequestFailureMessage(cause);
-    } finally {
-      submitting = false;
-    }
+    void runRequestSubmit(status, () => answerLinkRequest(environmentId, payload), {
+      formatError: linkRequestFailureMessage,
+    });
   }
 
   function onInputKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      (event.currentTarget as HTMLInputElement).blur();
-      nav.leaveEditor();
-    } else if (event.key === "Enter" && canSubmit) {
-      event.preventDefault();
-      void submitLink();
-    }
+    onRequestInputKeydown(event, { canSubmit, onSubmit: submitLink, onEscape: () => nav.leaveEditor() });
   }
 
-  const navEntries = $derived<readonly RequestNavEntry[]>([
-    ...existingLinks.map((link) => ({
-      id: existingEntryId(link.environmentId),
-      activate: () => {
-        if (activeExistingId === link.environmentId) {
-          useManualAddress = true;
-          selectedExisting = null;
-        } else {
-          useManualAddress = false;
-          selectedExisting = link.environmentId;
-        }
-      },
-    })),
-    ...(activeExistingId === null
-      ? [
-          ...(item.url === undefined ? [{ id: addressId, activate: () => addressEl?.focus() }] : []),
-          ...LINK_ACCESS_OPTIONS.map((option) => ({
-            id: accessEntryId(option.value),
-            activate: () => {
-              accessOverride = option.value;
-            },
-          })),
-          { id: codeId, activate: () => codeEl?.focus() },
-        ]
-      : []),
-    { id: submitId, activate: () => void submitLink() },
-    { id: declineId, activate: () => void decline() },
-  ]);
+  const existingPills = $derived<readonly RequestOptionPill[]>(
+    existingLinks.map((link) => {
+      const chosen = activeExistingId === link.environmentId;
+      return {
+        key: link.environmentId,
+        entryId: `link|${item.id}|existing|${link.environmentId}`,
+        label: link.label,
+        selected: chosen,
+        onSelect: () => {
+          useManualAddress = chosen;
+          selectedExisting = chosen ? null : link.environmentId;
+        },
+      };
+    }),
+  );
 
-  watch(
-    () => navEntries,
-    (entries) => onRegister(`link:${item.id}`, entries),
+  const accessPills = $derived<readonly RequestOptionPill[]>(
+    LINK_ACCESS_OPTIONS.map((option) => ({
+      key: option.value,
+      entryId: `link|${item.id}|access|${option.value}`,
+      label: copy(option.copyKey),
+      selected: access === option.value,
+      onSelect: () => (accessOverride = option.value),
+    })),
   );
 </script>
 
-<section
-  class="overflow-hidden rounded-panel border border-warning/50 bg-warning/5"
-  data-request-kind="link"
-  data-request-id={item.id}
+<RequestCard
+  kind="link"
+  requestId={item.id}
+  icon="link"
+  title={copy("agents.requests.link")}
+  heading={copy("agents.requests.link_heading", { target: linkRequestTargetName(item) })}
+  description={item.reason.trim() ? item.reason : null}
+  descriptionClass="text-xs text-muted-foreground"
+  error={status.error}
+  navKey={`link:${item.id}`}
+  bodyNavEntries={[
+    ...pillNavEntries(existingPills),
+    ...(activeExistingId === null
+      ? [
+          ...(item.url === undefined ? [{ id: addressId, activate: () => addressEl?.focus() }] : []),
+          ...pillNavEntries(accessPills),
+          { id: codeId, activate: () => codeEl?.focus() },
+        ]
+      : []),
+  ]}
+  actions={[
+    {
+      id: `link|${item.id}|decline`,
+      label: copy("agents.requests.decline"),
+      variant: "ghost",
+      disabled: status.submitting,
+      onClick: decline,
+    },
+    {
+      id: `link|${item.id}|submit`,
+      label: copy(activeExistingId !== null ? "agents.requests.use_existing_link" : "agents.requests.link_action"),
+      icon: "link",
+      iconClass: "size-3",
+      disabled: status.submitting || !canSubmit,
+      onClick: submitLink,
+    },
+  ]}
 >
-  <div
-    class="flex h-7 items-center gap-1.5 border-b border-warning/30 px-3 text-3xs font-medium tracking-wider text-warning uppercase"
-  >
-    <Icon name="link" class="size-3.5" /><Text text={copy("agents.requests.link")} />
-  </div>
-  <div class="flex flex-col gap-2.5 px-3 py-2.5">
-    <div class="flex flex-col gap-1">
-      <p class="text-xs font-medium text-foreground">
-        <Text text={copy("agents.requests.link_heading", { target: targetName })} />
-      </p>
-      {#if item.reason.trim()}
-        <p class="text-xs text-muted-foreground">{item.reason}</p>
-      {/if}
-    </div>
+  {#if existingLinks.length > 0}
+    <RequestOptionPills
+      label={copy("agents.requests.existing_links")}
+      items={existingPills}
+      disabled={status.submitting}
+    />
+  {/if}
 
-    {#if existingLinks.length > 0}
-      <div class="flex flex-col gap-1">
-        <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
-          <Text text={copy("agents.requests.existing_links")} />
-        </span>
-        <div class="flex flex-wrap gap-1.5">
-          {#each existingLinks as link (link.environmentId)}
-            {@const entryId = existingEntryId(link.environmentId)}
-            {@const chosen = activeExistingId === link.environmentId}
-            <Button
-              size="sm"
-              variant={chosen ? "secondary" : "outline"}
-              class={cn(chosen && "border-foreground/40", cursorRing(entryId))}
-              data-cursor={entryId === cursor || undefined}
-              tabindex={-1}
-              disabled={submitting}
-              onpointerdown={() => nav.point("requests", entryId)}
-              onclick={() => {
-                if (chosen) {
-                  useManualAddress = true;
-                  selectedExisting = null;
-                } else {
-                  useManualAddress = false;
-                  selectedExisting = link.environmentId;
-                }
-              }}
-            >
-              {#if chosen}<Icon name="check" />{/if}{link.label}
-            </Button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-
-    {#if activeExistingId === null}
-      {#if item.url === undefined}
-        <input
-          bind:this={addressEl}
-          type="text"
-          autocomplete="off"
-          spellcheck={false}
-          disabled={submitting}
-          placeholder={plain(copy("agents.requests.link_address_placeholder"))}
-          value={address}
-          data-cursor={addressId === cursor || undefined}
-          class={cn(
-            "h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring",
-            cursorRing(addressId),
-          )}
-          onpointerdown={() => nav.point("requests", addressId)}
-          oninput={(event) => {
-            addressOverride = event.currentTarget.value;
-            error = null;
-          }}
-          onkeydown={onInputKeydown}
-        />
-      {/if}
-
-      <div class="flex flex-col gap-1">
-        <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
-          <Text text={copy("agents.requests.link_access")} />
-        </span>
-        <div class="flex flex-wrap gap-1.5">
-          {#each LINK_ACCESS_OPTIONS as option (option.value)}
-            {@const entryId = accessEntryId(option.value)}
-            {@const chosen = access === option.value}
-            <Button
-              size="sm"
-              variant={chosen ? "secondary" : "outline"}
-              class={cn(chosen && "border-foreground/40", cursorRing(entryId))}
-              data-cursor={entryId === cursor || undefined}
-              tabindex={-1}
-              disabled={submitting}
-              onpointerdown={() => nav.point("requests", entryId)}
-              onclick={() => (accessOverride = option.value)}
-            >
-              {#if chosen}<Icon name="check" />{/if}<Text text={copy(option.copyKey)} />
-            </Button>
-          {/each}
-        </div>
-      </div>
-
+  {#if activeExistingId === null}
+    {#if item.url === undefined}
       <input
-        bind:this={codeEl}
-        type="password"
+        bind:this={addressEl}
+        type="text"
         autocomplete="off"
         spellcheck={false}
-        disabled={submitting}
-        placeholder={plain(copy("agents.requests.link_code_placeholder"))}
-        value={pairingCode}
-        data-cursor={codeId === cursor || undefined}
-        class={cn(
-          "h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring",
-          cursorRing(codeId),
-        )}
-        onpointerdown={() => nav.point("requests", codeId)}
+        disabled={status.submitting}
+        placeholder={plain(copy("agents.requests.link_address_placeholder"))}
+        value={address}
+        data-cursor={isRequestCursor(addressId)}
+        class={cn(REQUEST_INPUT_CLASS, requestCursorRing(addressId))}
+        onpointerdown={() => nav.point("requests", addressId)}
         oninput={(event) => {
-          pairingCode = event.currentTarget.value;
-          error = null;
+          addressOverride = event.currentTarget.value;
+          status.error = null;
         }}
         onkeydown={onInputKeydown}
       />
     {/if}
 
-    {#if error}
-      <p role="alert" class="text-2xs text-destructive">{error}</p>
-    {/if}
+    <RequestOptionPills label={copy("agents.requests.link_access")} items={accessPills} disabled={status.submitting} />
 
-    <div class="flex items-center justify-end gap-1.5">
-      <Button
-        size="sm"
-        variant="ghost"
-        class={cursorRing(declineId)}
-        data-cursor={declineId === cursor || undefined}
-        tabindex={-1}
-        disabled={submitting}
-        onpointerdown={() => nav.point("requests", declineId)}
-        onclick={() => void decline()}
-      >
-        <Text text={copy("agents.requests.decline")} />
-      </Button>
-      <Button
-        size="sm"
-        variant="default"
-        class={cursorRing(submitId)}
-        data-cursor={submitId === cursor || undefined}
-        tabindex={-1}
-        disabled={submitting || !canSubmit}
-        onpointerdown={() => nav.point("requests", submitId)}
-        onclick={() => void submitLink()}
-      >
-        <Icon name="link" class="size-3" />
-        <Text
-          text={copy(activeExistingId !== null ? "agents.requests.use_existing_link" : "agents.requests.link_action")}
-        />
-      </Button>
-    </div>
-  </div>
-</section>
+    <input
+      bind:this={codeEl}
+      type="password"
+      autocomplete="off"
+      spellcheck={false}
+      disabled={status.submitting}
+      placeholder={plain(copy("agents.requests.link_code_placeholder"))}
+      value={pairingCode}
+      data-cursor={isRequestCursor(codeId)}
+      class={cn(REQUEST_INPUT_CLASS, requestCursorRing(codeId))}
+      onpointerdown={() => nav.point("requests", codeId)}
+      oninput={(event) => {
+        pairingCode = event.currentTarget.value;
+        status.error = null;
+      }}
+      onkeydown={onInputKeydown}
+    />
+  {/if}
+</RequestCard>
