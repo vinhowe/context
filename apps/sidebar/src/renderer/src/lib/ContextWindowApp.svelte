@@ -47,19 +47,20 @@
     mergePendingUpdate,
   } from "./timeline/context-bridges";
   import {
+    closeActiveWorkspaceItem,
+    createHostCommandRouter,
+    handleBrowserTabEvent,
+    reconcileHydratedBrowserState,
+  } from "./timeline/browser-bridge";
+  import {
     applyContextOpenTarget,
     buildWorkspaceStageContext,
-    closeActiveWorkspaceItem,
     computeFocusedSurfaceKey,
-    createHostCommandRouter,
     createWorkspaceSurfaceActions,
     emptyNavTargets,
     fallbackSurface,
-    handleBrowserTabEvent,
     isUtilityView,
-    pruneSlotsForLayout,
-    reconcileHydratedBrowserState,
-    surfaceFromRoute,
+    stageSurfaceIntent,
     type NavTargetState,
     type RouteFallbackDeps,
   } from "./timeline/multiplex-controller.svelte";
@@ -167,24 +168,7 @@
     untrack(() => timeline.syncLiveTabs(tabs));
   });
 
-  let lastExternalRouteRev = agentsRoute.rev;
-  // invariant-ignore: no-unreasoned-effect -- reflects external route navigations (All-mode thread click, go/gc, re-selecting same thread) into the workspace stage before paint
-  $effect.pre(() => {
-    const rev = agentsRoute.rev;
-    if (rev === lastExternalRouteRev) return;
-    const cur = agentsRoute.current;
-    if (isUtilityView(cur.view) || cur.view === "browser") {
-      lastExternalRouteRev = rev;
-      return;
-    }
-    const surface = surfaceFromRoute(routeFallback);
-    if (!surface) return;
-    lastExternalRouteRev = rev;
-    untrack(() => {
-      timeline.openSurface(surface);
-      pruneSlotsForLayout(timeline, slotRegistry);
-    });
-  });
+  const stageActiveSurface = $derived(stageSurfaceIntent(activeLayout, multiplexActive));
 
   const ensureStage = (): void => {
     if (isUtilityView(agentsRoute.current.view)) agentsRoute.openBrowser();
@@ -197,6 +181,8 @@
     canvasPalette,
     ensureStage,
     getFallbackSurface: () => fallbackSurface(routeFallback),
+    getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
+    getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
     onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
   });
 
@@ -289,10 +275,9 @@
 
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = navTargets.draft;
-    navTargets.thread = { environmentId, threadId };
     const matched = agentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
     timeline.captureNewAgentThread({ environmentId, threadId, title: matched?.title ?? pending?.title ?? threadId });
-    timeline.openSurface({ kind: "agent", environmentId, threadId });
+    ws.openAgentThread(environmentId, threadId);
     if (!pending) return;
     navTargets.draft = null;
     linkEntryToAgentThread(pending.entryId, environmentId, threadId);
@@ -377,16 +362,14 @@
       defaultSshPeers={["neutron"]}
       {issuesUrl}
       {buildInfo}
-      initialThread={navTargets.thread}
       {initialDraft}
       initialIssues={navTargets.issues}
-      initialOutliner={navTargets.outlinerSeq}
-      initialCanvas={navTargets.canvasSeq}
-      initialBrowser={navTargets.browserSeq}
       initialExtensions={navTargets.extensionsSeq}
       sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
       stageActive={multiplexActive}
       stageTransparent={browserHole}
+      {stageActiveSurface}
+      onOpenSurface={ws.openSurfaceIntent}
       paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
       paletteDestination={timelineHost.palette.destinationHost}
       onMruStep={(delta) => timelineHost.stepWorkspace(delta, focusedSurfaceKey)}

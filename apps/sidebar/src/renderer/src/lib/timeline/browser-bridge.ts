@@ -1,0 +1,115 @@
+// Pure bridge between main-process browser events/commands and the workspace multiplexer stage.
+import type { BrowserHostCommand, BrowserStateSnapshot, BrowserTabEvent } from "$shared/browser-ipc";
+import type { BrowserStore } from "../browser/browser.svelte";
+import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
+import { visibleBrowserPaneIdsForLayout } from "./layout";
+import type { PaneCommand } from "./multiplex-keys";
+import type { TimelineStore } from "./store.svelte";
+
+export interface HostCommandDeps {
+  readonly browserStore: BrowserStore;
+  readonly onOpenCommandBar: () => void;
+  readonly onToggleSidebar: () => void;
+  readonly onCloseActive: () => void;
+  readonly onPaneCommand: (cmd: PaneCommand) => void;
+}
+
+export interface BrowserTabEventHandlerDeps {
+  readonly timeline: TimelineStore;
+  readonly slotRegistry: BrowserPaneSlotRegistry;
+  readonly isStageActive: () => boolean;
+  readonly ensureStage: () => void;
+}
+
+function dispatchMruKey(shiftKey: boolean): void {
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", ctrlKey: true, shiftKey, bubbles: true }));
+}
+
+/** Synchronously detach any native browser view whose pane left the active layout (no wait for Svelte unmount). */
+export function pruneSlotsForLayout(timeline: TimelineStore, slotRegistry: BrowserPaneSlotRegistry): void {
+  slotRegistry.pruneToPanes(visibleBrowserPaneIdsForLayout(timeline.activeLayout));
+}
+
+/** VS Code-style Cmd+W: closes the active browser tab or focused split pane, never the whole window. */
+export function closeActiveWorkspaceItem(
+  timeline: TimelineStore,
+  browserStore: BrowserStore,
+  multiplexActive: boolean,
+  slotRegistry?: BrowserPaneSlotRegistry,
+): void {
+  if (!multiplexActive) return;
+  const focused = timeline.focusedPane;
+  if (focused?.surface.kind === "browser") {
+    browserStore.closeTab(focused.surface.tabUid);
+    return;
+  }
+  if (timeline.isMultiPane) {
+    timeline.closeFocusedPane();
+    if (slotRegistry) pruneSlotsForLayout(timeline, slotRegistry);
+  }
+}
+
+export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<BrowserHostCommand, () => void>> {
+  const { browserStore, onPaneCommand } = deps;
+  return {
+    "open-command-bar": deps.onOpenCommandBar,
+    "toggle-sidebar": deps.onToggleSidebar,
+    "focus-address": () => browserStore.focusAddress(),
+    "toggle-find": () => browserStore.toggleFind(true),
+    "find-next": () => browserStore.findStep(true),
+    "find-prev": () => browserStore.findStep(false),
+    "find-use-selection": () => void browserStore.useSelectionForFind(),
+    "url-copied": () => browserStore.markUrlCopied(),
+    "open-downloads": () =>
+      browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),
+    "mru-next": () => dispatchMruKey(false),
+    "mru-prev": () => dispatchMruKey(true),
+    "toggle-pin": () => undefined,
+    "close-active": deps.onCloseActive,
+    "pane-split-right": () => onPaneCommand("pane-split-right"),
+    "pane-split-down": () => onPaneCommand("pane-split-down"),
+    "pane-close": () => onPaneCommand("pane-close"),
+    "pane-toggle-zoom": () => onPaneCommand("pane-toggle-zoom"),
+    "pane-focus-left": () => onPaneCommand("pane-focus-left"),
+    "pane-focus-right": () => onPaneCommand("pane-focus-right"),
+    "pane-focus-up": () => onPaneCommand("pane-focus-up"),
+    "pane-focus-down": () => onPaneCommand("pane-focus-down"),
+    "pane-focus-prev": () => onPaneCommand("pane-focus-prev"),
+    "pane-focus-next": () => onPaneCommand("pane-focus-next"),
+  };
+}
+
+/** Reconcile persisted workspace layout against the browser snapshot once on initial hydration. */
+export function reconcileHydratedBrowserState(
+  timeline: TimelineStore,
+  browserStore: BrowserStore,
+  snapshot: BrowserStateSnapshot,
+): void {
+  timeline.syncLiveTabs(snapshot.tabs);
+  const hydratedUid = snapshot.activeTabUid;
+  const surface = timeline.focusedPane?.surface;
+  if (surface?.kind === "browser") {
+    const persisted = snapshot.tabs.find((t) => t.uid === surface.tabUid);
+    if (persisted && persisted.uid !== hydratedUid) browserStore.selectTab(persisted.uid);
+    return;
+  }
+  if (hydratedUid && surface?.kind === "picker" && !timeline.state.activeTaskId) {
+    timeline.syncBrowserActiveTab(hydratedUid);
+  }
+}
+
+/** Apply a discrete main-originated browser tab event directly to the workspace stage (no feedback loops). */
+export function handleBrowserTabEvent(event: BrowserTabEvent, deps: BrowserTabEventHandlerDeps): void {
+  if (event.kind === "created") {
+    if (!event.active) return;
+    deps.ensureStage();
+    deps.timeline.openSurface({ kind: "browser", tabUid: event.uid });
+    return;
+  }
+  if (event.kind === "activated") {
+    if (deps.isStageActive()) deps.timeline.syncBrowserActiveTab(event.uid);
+    return;
+  }
+  deps.timeline.handleBrowserTabClosed(event.uid, event.nextUid);
+  pruneSlotsForLayout(deps.timeline, deps.slotRegistry);
+}

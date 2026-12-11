@@ -19,6 +19,11 @@ export interface AgentIssuesTarget {
   readonly issueId?: string | undefined;
 }
 
+export type AgentSurfaceIntent =
+  | { readonly kind: "thread"; readonly environmentId: EnvironmentId; readonly threadId: ThreadId }
+  | { readonly kind: "outliner" }
+  | { readonly kind: "canvas" };
+
 export interface AgentsViewProps {
   embedded?: boolean | undefined;
   copyStore?: CopyStore | undefined;
@@ -44,6 +49,8 @@ export interface AgentsViewProps {
   stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
   stageActive?: boolean | undefined;
   stageTransparent?: boolean | undefined;
+  stageActiveSurface?: AgentSurfaceIntent | null | undefined;
+  onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;

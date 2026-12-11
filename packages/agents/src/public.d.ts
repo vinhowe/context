@@ -28,6 +28,11 @@ export interface AgentIssuesTarget {
   readonly issueId?: string | undefined;
 }
 
+export type AgentSurfaceIntent =
+  | { readonly kind: "thread"; readonly environmentId: string; readonly threadId: string }
+  | { readonly kind: "outliner" }
+  | { readonly kind: "canvas" };
+
 export interface AgentBuildInfo {
   readonly runningSha: string | null;
   readonly stagedSha: string | null;
@@ -124,6 +129,8 @@ export interface AgentsViewProps {
   stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
   stageActive?: boolean | undefined;
   stageTransparent?: boolean | undefined;
+  stageActiveSurface?: AgentSurfaceIntent | null | undefined;
+  onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
@@ -159,7 +166,6 @@ export const agentsRoute: {
     readonly environmentId?: string | null | undefined;
     readonly threadId?: string | undefined;
   };
-  readonly rev: number;
   openThread(environmentId: string, threadId: string): void;
   openBrowser(): void;
   openExtensions(): void;

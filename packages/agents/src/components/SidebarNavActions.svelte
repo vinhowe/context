@@ -6,17 +6,25 @@
   import { copy } from "../lib/copy";
   import { issuesStore } from "../lib/issues.svelte";
   import { route } from "../lib/route.svelte";
+  import type { AgentSurfaceIntent } from "../lib/types";
   import Text from "./Text.svelte";
 
   const {
     hasOutliner = false,
     hasCanvas = false,
+    stageActive = false,
+    activeSurface = null,
     extra,
   }: {
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
+    stageActive?: boolean | undefined;
+    activeSurface?: AgentSurfaceIntent | null | undefined;
     extra?: Snippet | undefined;
   } = $props();
+
+  const outlinerActive = $derived(stageActive ? activeSurface?.kind === "outliner" : route.current.view === "outliner");
+  const canvasActive = $derived(stageActive ? activeSurface?.kind === "canvas" : route.current.view === "canvas");
 </script>
 
 <div class="flex flex-col gap-1.5 p-2">
@@ -57,11 +65,11 @@
   </Button>
   {#if hasOutliner}
     <Button
-      variant={route.current.view === "outliner" ? "secondary" : "ghost"}
+      variant={outlinerActive ? "secondary" : "ghost"}
       size="sm"
       class="w-full justify-between"
       tabindex={-1}
-      aria-current={route.current.view === "outliner" ? "page" : undefined}
+      aria-current={outlinerActive ? "page" : undefined}
       data-action="go-outliner"
       onclick={() => nav.run("goOutliner", 1)}
     >
@@ -74,11 +82,11 @@
   {/if}
   {#if hasCanvas}
     <Button
-      variant={route.current.view === "canvas" ? "secondary" : "ghost"}
+      variant={canvasActive ? "secondary" : "ghost"}
       size="sm"
       class="w-full justify-between"
       tabindex={-1}
-      aria-current={route.current.view === "canvas" ? "page" : undefined}
+      aria-current={canvasActive ? "page" : undefined}
       data-action="go-canvas"
       onclick={() => nav.run("goCanvas", 1)}
     >
