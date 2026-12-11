@@ -1,11 +1,12 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Button, FloatingBar, FloatingSurface, Icon } from "@context/ui";
+  import { Button, FloatingBar, Icon } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardStatusBanners from "#lib/components/BoardStatusBanners.svelte";
   import BoardSwitcher from "#lib/components/BoardSwitcher.svelte";
   import CanvasContextMenu from "#lib/components/CanvasContextMenu.svelte";
+  import CanvasModalDialog from "#lib/components/CanvasModalDialog.svelte";
   import CanvasToast from "#lib/components/CanvasToast.svelte";
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
@@ -35,14 +36,9 @@
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
-  let alertDialogEl: HTMLDialogElement | undefined = $state();
   let agentConnectOpen = $state(false);
   let isDark = $state(false);
   const fatalError = $derived(session.bootSession.guestError ?? session.meta.gpuError);
-
-  function handleAlertCancel(e: Event): void {
-    e.preventDefault();
-  }
 
   // invariant-ignore: no-unreasoned-effect -- subscribes to external window.matchMedia prefers-color-scheme listener
   $effect(() => {
@@ -54,14 +50,6 @@
     return () => mq.removeEventListener("change", onChange);
   });
   $effect(() => subscribeMediaImportUi((next) => (mediaUi = next)));
-  $effect(() => {
-    const el = alertDialogEl;
-    if (!fatalError || !el) return;
-    if (!el.open) el.showModal();
-    return () => {
-      if (el.open) el.close();
-    };
-  });
   $effect(() => {
     if (session.bootSession.readOnly && mediaUi.pdfPrompt !== null) {
       cancelPdfRange();
@@ -245,35 +233,26 @@
   <PdfRangeDialog prompt={mediaUi.pdfPrompt} onConfirm={confirmPdfRange} onCancel={cancelPdfRange} />
 {/if}
 
-{#if fatalError}
-  <dialog
-    bind:this={alertDialogEl}
-    role="alertdialog"
-    class="fixed inset-0 m-0 hidden h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent px-4 text-inherit open:flex backdrop:bg-background/90 backdrop:backdrop-blur-sm"
-    oncancel={handleAlertCancel}
-  >
-    <FloatingSurface kind="dialog" class="w-full max-w-sm">
-      <h1 class="text-sm font-semibold text-foreground">
-        <Copy
-          id={session.bootSession.guestError
-            ? session.bootSession.guestError === "expired"
-              ? "guest.expired_title"
-              : "guest.revoked_title"
-            : "gpu.unsupported_title"}
-        />
-      </h1>
-      <p class="mt-1.5 text-xs text-muted-foreground">
-        <Copy
-          id={session.bootSession.guestError
-            ? session.bootSession.guestError === "expired"
-              ? "guest.expired_body"
-              : "guest.revoked_body"
-            : "gpu.unsupported_body"}
-        />
-      </p>
-    </FloatingSurface>
-  </dialog>
-{/if}
+<CanvasModalDialog open={Boolean(fatalError)} alert>
+  <h1 class="text-sm font-semibold text-foreground">
+    <Copy
+      id={session.bootSession.guestError
+        ? session.bootSession.guestError === "expired"
+          ? "guest.expired_title"
+          : "guest.revoked_title"
+        : "gpu.unsupported_title"}
+    />
+  </h1>
+  <p class="mt-1.5 text-xs text-muted-foreground">
+    <Copy
+      id={session.bootSession.guestError
+        ? session.bootSession.guestError === "expired"
+          ? "guest.expired_body"
+          : "guest.revoked_body"
+        : "gpu.unsupported_body"}
+    />
+  </p>
+</CanvasModalDialog>
 
 <div class="sr-only" role="application" aria-label={canvasLabel}>
   {#each session.view.semanticNodes as node (node.id)}

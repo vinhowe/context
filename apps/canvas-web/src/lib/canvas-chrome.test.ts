@@ -33,14 +33,20 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
     assert.match(menu, /max-h-\[calc\(100%-16px\)\]/);
     assert.match(menu, /overflow-y-auto/);
 
+    const modal = compileSvelte("CanvasModalDialog.svelte", "client").source;
+    assert.match(modal, /max-h-full/, "CanvasModalDialog must bound height inside tight viewports");
+
     for (const file of [
       "CommandPalette.svelte",
       "BoardSwitcher.svelte",
       "ShareDialog.svelte",
       "GuestAgentDialog.svelte",
+      "PdfRangeDialog.svelte",
+      "CanvasChrome.svelte",
     ]) {
       const src = compileSvelte(file, "client").source;
-      assert.match(src, /max-h-full/, `${file} dialog must bound height inside tight viewports`);
+      assert.match(src, /<CanvasModalDialog\b/, `${file} must render via shared CanvasModalDialog`);
+      assert.doesNotMatch(src, /<dialog\b/, `${file} must delegate native <dialog> to CanvasModalDialog`);
     }
   });
 });
