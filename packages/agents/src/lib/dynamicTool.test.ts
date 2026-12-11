@@ -2,11 +2,14 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildContextHtmlRenderTheme,
   dynamicToolBody,
   dynamicToolCopyText,
   dynamicToolFailed,
   dynamicToolHasDetail,
+  dynamicToolHtmlRender,
   dynamicToolIcon,
+  dynamicToolIsInline,
   dynamicToolLabel,
   dynamicToolSentMessage,
   type DynamicToolItem,
@@ -167,5 +170,55 @@ describe("dynamicToolHasDetail, dynamicToolBody, and transcript integration", ()
     expect(copied).toContain("Read a T3 thread");
     expect(copied).toContain("threadId: t-1");
     expect(copied).toContain('"threadId": "t-1"');
+  });
+
+  it("extracts inline html_render references, marks them non-expandable, and builds themed variables", () => {
+    const htmlRender = {
+      attachmentId: "thread-1-chart-html",
+      title: "Disk Space Breakdown",
+      height: 645,
+      heights: [
+        [320, 900],
+        [728, 645],
+      ],
+    };
+    const item = makeTool({
+      toolName: "t3-code.html_render",
+      status: "completed",
+      input: { title: "Disk Space Breakdown", height: 645 },
+      output: { htmlRender },
+    });
+
+    expect(dynamicToolHtmlRender(item)).toEqual(htmlRender);
+    expect(dynamicToolIsInline(item)).toBe(true);
+    expect(dynamicToolHasDetail(item)).toBe(false);
+    expect(expandable(item)).toBe(false);
+    expect(itemText(item)).toBe("Disk Space Breakdown");
+
+    expect(dynamicToolHtmlRender(makeTool({ ...item, status: "running" }))).toBeNull();
+    expect(dynamicToolHtmlRender(makeTool({ ...item, output: { htmlRender, isError: true } }))).toBeNull();
+
+    const theme = buildContextHtmlRenderTheme("dark", (name) =>
+      name === "--background" ? "oklch(0.14 0 0)" : undefined,
+    );
+    expect(theme.appearance).toBe("dark");
+    expect(theme.variables["--background"]).toBe("oklch(0.14 0 0)");
+    expect(theme.variables["--chart-1"]).toBeTruthy();
+  });
+
+  it("extracts tool-output PNG images (e.g. html_preview screenshots) when text output is empty", () => {
+    const pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const preview = makeTool({
+      toolName: "t3-code.html_preview",
+      status: "completed",
+      input: {},
+      output: [{ type: "image", data: pngBase64, mimeType: "image/png" }],
+    });
+
+    expect(dynamicToolHasDetail(preview)).toBe(true);
+    expect(expandable(preview)).toBe(true);
+    const body = dynamicToolBody(preview, preview);
+    expect(body.output).toBeNull();
+    expect(body.images).toEqual([{ _tag: "tool-output-image", threadId: "thread-1", itemId: "item-tool-1", index: 0 }]);
   });
 });

@@ -1,11 +1,14 @@
-import { dynamicToolCopyText, dynamicToolHasDetail } from "./dynamicTool";
+import { dynamicToolCopyText, dynamicToolHasDetail, dynamicToolIsInline } from "./dynamicTool";
 import type { TranscriptItem } from "./t3";
 
 type Item = TranscriptItem["item"];
 
 /** Items drawn as a collapsible block: thinking, commands, file changes, checkpoints, and tools with detail. */
 export function expandable(item: Item): boolean {
-  if (item.type === "dynamic_tool") return dynamicToolHasDetail(item) || item.status === "running";
+  if (item.type === "dynamic_tool") {
+    if (dynamicToolIsInline(item)) return false;
+    return dynamicToolHasDetail(item) || item.status === "running";
+  }
   return (
     item.type === "reasoning" ||
     item.type === "command_execution" ||

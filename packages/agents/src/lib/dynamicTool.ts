@@ -1,9 +1,25 @@
 /**
  * Presentation, classification, and detail extraction for `dynamic_tool` transcript items,
- * delegating to upstream T3 helpers so labels and args/output formatting match T3 proper.
+ * delegating to upstream T3 helpers so labels, inline HTML renders, and tool images match T3 proper.
  */
-import { toolCallLines, turnItemHasDetail, turnItemOutputText } from "@t3tools/client-runtime/work-log/item-detail";
+import {
+  toolCallLines,
+  turnItemHasDetail,
+  turnItemOutputImages,
+  turnItemOutputText,
+} from "@t3tools/client-runtime/work-log/item-detail";
+import {
+  HTML_RENDER_DEFAULT_FONTS,
+  htmlRenderTheme,
+  type HtmlRenderReference,
+  type HtmlRenderTheme,
+} from "@t3tools/shared/htmlRender";
 import { resolveT3McpToolDefinition, type T3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  T3_CODE_DARK_THEME_COLORS,
+  T3_CODE_LIGHT_THEME_COLORS,
+  type ThemeAppearance,
+} from "@t3tools/shared/themePalettes";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -17,6 +33,7 @@ import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import type { TranscriptItem } from "./t3";
 
 export type DynamicToolItem = Extract<TranscriptItem["item"], { readonly type: "dynamic_tool" }>;
+type DynamicToolOutputImage = ReturnType<typeof turnItemOutputImages>[number];
 
 export type DynamicToolIcon =
   "file-text" | "file-diff" | "terminal" | "search" | "globe" | "git-branch" | "monitor" | "code";
@@ -25,8 +42,59 @@ export interface DynamicToolBody {
   readonly args: ReturnType<typeof toolCallLines>["args"];
   readonly argsText: string | null;
   readonly output: string | null;
+  readonly images: readonly DynamicToolOutputImage[];
   readonly loading: boolean;
   readonly outputOmitted: boolean;
+}
+
+const CONTEXT_THEME_VARS = [
+  "--background",
+  "--foreground",
+  "--muted",
+  "--muted-foreground",
+  "--card",
+  "--card-foreground",
+  "--popover",
+  "--popover-foreground",
+  "--secondary",
+  "--secondary-foreground",
+  "--border",
+  "--input",
+  "--ring",
+  "--primary",
+  "--primary-foreground",
+  "--destructive",
+  "--destructive-foreground",
+  "--warning",
+  "--warning-foreground",
+  "--success",
+  "--success-foreground",
+  "--info",
+  "--info-foreground",
+  "--font-sans",
+  "--font-mono",
+] as const;
+
+/** Builds an upstream `HtmlRenderTheme` overlaid with Context's live CSS custom properties when available. */
+export function buildContextHtmlRenderTheme(
+  appearance: ThemeAppearance,
+  readVar?: (name: string) => string | null | undefined,
+): HtmlRenderTheme {
+  const base = htmlRenderTheme(
+    appearance === "dark" ? T3_CODE_DARK_THEME_COLORS : T3_CODE_LIGHT_THEME_COLORS,
+    appearance,
+    HTML_RENDER_DEFAULT_FONTS,
+  );
+  if (!readVar) return base;
+  const overrides: Record<string, string> = {};
+  for (const name of CONTEXT_THEME_VARS) {
+    const value = readVar(name)?.trim();
+    if (value) overrides[name] = value;
+  }
+  return {
+    appearance: base.appearance,
+    variables: { ...base.variables, ...overrides },
+  };
 }
 
 function t3McpLabel(item: DynamicToolItem, def: T3McpToolDefinition): string {
@@ -113,26 +181,46 @@ export function dynamicToolSentMessage(item: DynamicToolItem, detail?: Transcrip
   return compactDynamicToolOutput(resolved.output, resolved.toolName)?.sentMessage ?? null;
 }
 
-/** Whether a `dynamic_tool` row has inspectable arguments or output to disclose. */
-export function dynamicToolHasDetail(item: DynamicToolItem): boolean {
-  return turnItemHasDetail(item) || turnItemOutputText(item) !== null;
+/** Inline HTML page reference emitted by a completed `html_render` tool call, if any. */
+export function dynamicToolHtmlRender(
+  item: DynamicToolItem,
+  detail?: TranscriptItem["item"],
+): HtmlRenderReference | null {
+  if (item.status !== "completed") return null;
+  const resolved = resolvedTool(item, detail);
+  const compact = compactDynamicToolOutput(resolved.output, resolved.toolName);
+  if (!compact || compact.isError) return null;
+  return compact.htmlRender ?? null;
 }
 
-/** Formats arguments and output for an expanded `dynamic_tool` block, accounting for lazy detail fetches. */
+/** Whether a `dynamic_tool` renders inline (HTML page or `send_to_user` message) rather than as a disclosure row. */
+export function dynamicToolIsInline(item: DynamicToolItem): boolean {
+  return dynamicToolHtmlRender(item) !== null || dynamicToolSentMessage(item) !== null;
+}
+
+/** Whether a `dynamic_tool` row has inspectable arguments, text output, or images to disclose. */
+export function dynamicToolHasDetail(item: DynamicToolItem): boolean {
+  if (dynamicToolIsInline(item)) return false;
+  return turnItemHasDetail(item) || turnItemOutputText(item) !== null || turnItemOutputImages(item).length > 0;
+}
+
+/** Formats arguments, text output, and images for an expanded `dynamic_tool` block. */
 export function dynamicToolBody(item: DynamicToolItem, full: TranscriptItem["item"] | undefined): DynamicToolBody {
   if (full === undefined) {
     const { args, argsText } = toolCallLines({ args: item.input });
-    return { args, argsText, output: null, loading: true, outputOmitted: false };
+    return { args, argsText, output: null, images: [], loading: true, outputOmitted: false };
   }
   const resolved = resolvedTool(item, full);
   const { args, argsText } = toolCallLines({ args: resolved.input });
   const output = turnItemOutputText(resolved);
+  const images = turnItemOutputImages(resolved);
   return {
     args,
     argsText,
     output,
+    images,
     loading: false,
-    outputOmitted: resolved.outputOmitted === true && output === null,
+    outputOmitted: resolved.outputOmitted === true && output === null && images.length === 0,
   };
 }
 
@@ -140,6 +228,8 @@ export function dynamicToolBody(item: DynamicToolItem, full: TranscriptItem["ite
 export function dynamicToolCopyText(item: DynamicToolItem): string {
   const sent = dynamicToolSentMessage(item);
   if (sent) return sent;
+  const rendered = dynamicToolHtmlRender(item);
+  if (rendered) return rendered.title;
   const { args, argsText } = toolCallLines({ args: item.input });
   const inputText = args ? args.map((entry) => `${entry.key}: ${entry.text}`).join("\n") : argsText;
   const outputText = turnItemOutputText(item);
