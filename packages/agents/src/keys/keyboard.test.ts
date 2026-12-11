@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { classifyTarget, resolveShellKey, type TargetLike } from "./keyboard";
+import { classifyTarget, resolveShellKey, startKeyboard, type TargetLike } from "./keyboard";
 import { shellBindingsFor } from "./keymap";
-import { Nav } from "./nav.svelte";
+import { nav, Nav } from "./nav.svelte";
 import { keyName, parseKeys, type KeyInput } from "@context/ui/keys";
 import { EMPTY, type Pending } from "@context/ui/keys";
 
@@ -209,5 +209,186 @@ describe("Nav surface focus restoration", () => {
     nav.leaveEditor();
 
     expect(events).toEqual(["surface", "root", "root", "root"]);
+  });
+});
+
+class FakeElement {
+  readonly selectors: ReadonlySet<string>;
+  readonly attrs: Readonly<Record<string, string>>;
+  readonly parent: FakeElement | undefined;
+  readonly focusCalls: (FocusOptions | undefined)[] = [];
+
+  constructor(node: { selectors?: Iterable<string>; attrs?: Readonly<Record<string, string>>; parent?: FakeElement }) {
+    this.selectors = new Set(node.selectors ?? []);
+    this.attrs = node.attrs ?? {};
+    this.parent = node.parent;
+  }
+
+  closest(selectorList: string): { getAttribute(name: string): string | null } | null {
+    const wanted = selectorList.split(",").map((s) => s.trim());
+    return FakeElement.matchAncestor(this, wanted);
+  }
+
+  private static matchAncestor(
+    start: FakeElement | undefined,
+    wanted: readonly string[],
+  ): { getAttribute(name: string): string | null } | null {
+    for (let cur = start; cur; cur = cur.parent) {
+      for (const sel of wanted) {
+        if (cur.selectors.has(sel)) {
+          const attrs = cur.attrs;
+          return { getAttribute: (name: string) => attrs[name] ?? null };
+        }
+      }
+    }
+    return null;
+  }
+
+  focus(options?: FocusOptions): void {
+    this.focusCalls.push(options);
+  }
+}
+
+interface FakeWindowHarness {
+  readonly root: FakeElement;
+  activeElement: FakeElement | null;
+  selectedText: string;
+  blockingModal: boolean;
+  dispatch(type: string, event?: Record<string, unknown>): void;
+  listenerCount(): number;
+}
+
+function installDomHarness(): FakeWindowHarness {
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
+  const root = new FakeElement({ selectors: ["[data-app-root]"] });
+  const harness: FakeWindowHarness = {
+    root,
+    activeElement: root,
+    selectedText: "",
+    blockingModal: false,
+    dispatch(type, event = {}) {
+      for (const fn of [...(listeners.get(type) ?? [])]) fn(event);
+    },
+    listenerCount() {
+      let total = 0;
+      for (const set of listeners.values()) total += set.size;
+      return total;
+    },
+  };
+
+  vi.stubGlobal("Element", FakeElement);
+  vi.stubGlobal("document", {
+    get activeElement() {
+      return harness.activeElement;
+    },
+    querySelector: () => (harness.blockingModal ? {} : null),
+  });
+  vi.stubGlobal("window", {
+    addEventListener(type: string, fn: (event: unknown) => void) {
+      const set = listeners.get(type) ?? new Set<(event: unknown) => void>();
+      set.add(fn);
+      listeners.set(type, set);
+    },
+    removeEventListener(type: string, fn: (event: unknown) => void) {
+      listeners.get(type)?.delete(fn);
+    },
+    getSelection: () => ({
+      isCollapsed: harness.selectedText.length === 0,
+      toString: () => harness.selectedText,
+    }),
+  });
+  return harness;
+}
+
+describe("startKeyboard focus and pointer-drag deferral", () => {
+  let stop: (() => void) | null = null;
+
+  afterEach(() => {
+    stop?.();
+    stop = null;
+    nav.pending = EMPTY;
+    nav.held = false;
+    vi.unstubAllGlobals();
+  });
+
+  it("synchronously returns keyboard focusin on app controls to root", () => {
+    const dom = installDomHarness();
+    stop = startKeyboard(dom.root as unknown as HTMLElement);
+    const link = new FakeElement({ selectors: ["a"] });
+    dom.activeElement = link;
+
+    dom.dispatch("focusin", { target: link });
+
+    expect(dom.root.focusCalls).toEqual([{ preventScroll: true }]);
+  });
+
+  it("defers focus return during a pointer press and restores focus to root on click release when nothing is selected", () => {
+    const dom = installDomHarness();
+    stop = startKeyboard(dom.root as unknown as HTMLElement);
+    const button = new FakeElement({ selectors: ["button"] });
+    nav.pending = { count: "", keys: ["g"] };
+
+    dom.dispatch("pointerdown");
+    expect(nav.pending).toEqual(EMPTY);
+
+    dom.activeElement = button;
+    dom.dispatch("focusin", { target: button });
+    expect(dom.root.focusCalls).toEqual([]);
+
+    dom.dispatch("pointerup");
+    expect(dom.root.focusCalls).toEqual([{ preventScroll: true }]);
+  });
+
+  it("preserves text selection drags started on a link or focusable descendant without stealing focus on release", () => {
+    const dom = installDomHarness();
+    stop = startKeyboard(dom.root as unknown as HTMLElement);
+    const link = new FakeElement({ selectors: ["a"] });
+
+    dom.dispatch("pointerdown");
+    dom.activeElement = link;
+    dom.dispatch("focusin", { target: link });
+    expect(dom.root.focusCalls).toEqual([]);
+
+    dom.selectedText = "selected link text";
+    dom.dispatch("pointerup");
+    expect(dom.root.focusCalls).toEqual([]);
+  });
+
+  it("does not steal focus when pointer press lands in a foreign editor", () => {
+    const dom = installDomHarness();
+    stop = startKeyboard(dom.root as unknown as HTMLElement);
+    const editor = new FakeElement({ selectors: [".cm-editor"] });
+    nav.held = true;
+    nav.pending = { count: "", keys: ["g"] };
+
+    dom.dispatch("pointerdown");
+    dom.activeElement = editor;
+    dom.dispatch("focusin", { target: editor });
+    dom.dispatch("pointerup");
+
+    expect(nav.held).toBe(false);
+    expect(nav.pending).toEqual(EMPTY);
+    expect(dom.root.focusCalls).toEqual([]);
+  });
+
+  it("clears pointer state on blur and pointercancel so later keyboard focus returns to root", () => {
+    const dom = installDomHarness();
+    stop = startKeyboard(dom.root as unknown as HTMLElement);
+    const link = new FakeElement({ selectors: ["a"] });
+
+    dom.dispatch("pointerdown");
+    dom.dispatch("blur");
+    dom.activeElement = link;
+    dom.dispatch("focusin", { target: link });
+    expect(dom.root.focusCalls).toEqual([{ preventScroll: true }]);
+
+    dom.dispatch("pointerdown");
+    dom.dispatch("focusin", { target: link });
+    dom.dispatch("pointercancel");
+    expect(dom.root.focusCalls).toEqual([{ preventScroll: true }, { preventScroll: true }]);
+
+    stop();
+    stop = null;
+    expect(dom.listenerCount()).toBe(0);
   });
 });

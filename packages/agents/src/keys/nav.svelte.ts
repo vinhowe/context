@@ -236,6 +236,7 @@ export class Nav {
     if (typeof document === "undefined" || hasBlockingModal()) return;
     this.held = false;
     const active = document.activeElement;
+    if (active === this.#root) return;
     if (container && active && container.contains(active)) return;
     this.#root?.focus({ preventScroll: true });
   }
