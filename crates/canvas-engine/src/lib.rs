@@ -640,9 +640,7 @@ impl CanvasEngine {
                     | ToolState::Dragging { .. }
                     | ToolState::Resizing { .. }
                     | ToolState::Rotating { .. }
-                    | ToolState::CreatingText { .. }
-                    | ToolState::CreatingCard { .. }
-                    | ToolState::CreatingSection { .. }
+                    | ToolState::CreatingRect { .. }
                     | ToolState::CreatingConnector(_)
                     | ToolState::DraggingConnectorEnd { .. }
                     | ToolState::EditingText { .. }
@@ -792,9 +790,7 @@ impl CanvasEngine {
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
-            | ToolState::CreatingText { .. }
-            | ToolState::CreatingCard { .. }
-            | ToolState::CreatingSection { .. }
+            | ToolState::CreatingRect { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
                 if let Some(last) = samples.last() {
@@ -826,9 +822,7 @@ impl CanvasEngine {
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
-            | ToolState::CreatingText { .. }
-            | ToolState::CreatingCard { .. }
-            | ToolState::CreatingSection { .. }
+            | ToolState::CreatingRect { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_) => {
                 select::pointer_up(self, sample.screen);
@@ -1286,9 +1280,7 @@ impl CanvasEngine {
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
-            | ToolState::CreatingText { .. }
-            | ToolState::CreatingCard { .. }
-            | ToolState::CreatingSection { .. }
+            | ToolState::CreatingRect { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
             | ToolState::EditingText { .. }
@@ -1335,9 +1327,7 @@ impl CanvasEngine {
             | ToolState::Dragging(_)
             | ToolState::Resizing(_)
             | ToolState::Rotating(_)
-            | ToolState::CreatingText { .. }
-            | ToolState::CreatingCard { .. }
-            | ToolState::CreatingSection { .. }
+            | ToolState::CreatingRect { .. }
             | ToolState::CreatingConnector(_)
             | ToolState::DraggingConnectorEnd(_)
             | ToolState::EditingText { .. }

@@ -17,30 +17,22 @@ mod widget_header;
 mod widgets;
 
 use crate::card_links::FaviconRegistry;
-use crate::connector::{connector_midpoint, route_connector_in_scene};
 use crate::fonts::FontRegistry;
-use crate::frame::{
-    DRAW_OP_FLOATS, ImageAssetDescriptor, SlugBuffers, safe_linear_srgb, surface_oklch,
-};
+use crate::frame::{DRAW_OP_FLOATS, ImageAssetDescriptor, SlugBuffers};
 use crate::ink::{InkTessCache, WetInkCache};
-use crate::inspect::connector_label_pill_screen_size;
 use crate::pack_media::{ImageAssetDedup, MediaAssetStatus, pack_media_node};
 use crate::presence::PeerTracker;
 use crate::scene::EffectiveScene;
 use crate::select::{SelectionChromeInput, project_frame_selection_chrome};
 use crate::slug::SlugGlyphCache;
 use crate::state::{InlineEditState, InputModality, ToolMode, ToolState};
-use canvas_layout::{CardLayout, RunKind, baseline_from_top_for_font};
+use canvas_layout::CardLayout;
 use canvas_math::{Camera, Oklch, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind, TextFont};
+use canvas_schema::{Node, NodeId, NodeKind};
 use canvas_sync::TextCrdt;
-use ink_ops::{
-    pack_connector_route, pack_creating_connector, pack_ink_node, pack_remote_draft, pack_wet_local,
-};
-use shapes::border_oklch;
+use ink_ops::{pack_creating_connector, pack_ink_node, pack_remote_draft, pack_wet_local};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
-use text_emit::InlineDraw;
 use widgets::WidgetPayload;
 
 pub(crate) use inline_cache::{InlineRole, InlineTextCache};
@@ -239,34 +231,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
         let raw_bounds = self.env.scene.node_bounds_raw(node);
         let rot = self.env.scene.node_rotation(node);
         match &node.kind {
-            NodeKind::Card { fill, style, .. } => {
-                if self.env.editing_id != Some(&node.id)
-                    && let Some((layout, eff)) = &vn.card_layout
-                {
-                    let effective_style = self.env.scene.card_style(node, *style);
-                    self.pack_card_node((*eff, rot), layout, *fill, effective_style);
-                }
-            }
             NodeKind::Ink(stroke) => pack_ink_node(
                 (node, vn.rank, stroke),
                 self.env.scene,
                 (self.env.camera, self.env.viewport),
                 (self.bufs, &mut self.isolated_passes),
             ),
-            NodeKind::Connector {
-                color,
-                width,
-                start_cap,
-                end_cap,
-                label,
-                ..
-            } => {
-                self.pack_connector_node(
-                    node,
-                    (*color, *width, *start_cap, *end_cap),
-                    label.as_deref(),
-                );
-            }
             NodeKind::Media {
                 source,
                 is_locked,
@@ -309,80 +279,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             NodeKind::LinkUnfurl { .. } => {
                 self.pack_link_unfurl_kind((raw_bounds, rot), &node.kind);
             }
-            NodeKind::Section { .. } | NodeKind::Group => {}
+            // Cards, Connectors, Sections, and Groups are handled by `pack_batched_visible_node`.
+            NodeKind::Card { .. }
+            | NodeKind::Connector { .. }
+            | NodeKind::Section { .. }
+            | NodeKind::Group => {}
         }
-    }
-
-    fn pack_connector_node(
-        &mut self,
-        node: &Node,
-        style: (
-            Oklch,
-            f32,
-            canvas_schema::ConnectorCap,
-            canvas_schema::ConnectorCap,
-        ),
-        label: Option<&str>,
-    ) {
-        let Some(route) = route_connector_in_scene(self.env.scene, self.env.text, node) else {
-            return;
-        };
-        pack_connector_route(
-            &route,
-            style,
-            (self.env.camera, self.env.viewport),
-            self.bufs,
-            &mut self.isolated_passes,
-        );
-        if let Some(lbl) = label
-            && !lbl.is_empty()
-            && self.env.inline_edit.connector.as_ref() != Some(&node.id)
-        {
-            self.pack_connector_label_pill(node, connector_midpoint(&route), lbl);
-        }
-    }
-
-    #[expect(clippy::cast_possible_truncation, reason = "GPU pill f32")]
-    fn pack_connector_label_pill(&mut self, node: &Node, mid_world: Vec2, label: &str) {
-        let zoom = Camera::clamped_zoom(self.env.camera.zoom);
-        let (pill_w_px, pill_height_px) = connector_label_pill_screen_size(label, false);
-        let pill_w = pill_w_px / zoom;
-        let pill_h = pill_height_px / zoom;
-        let pill_rect = Rect::new(
-            mid_world.x - pill_w * 0.5,
-            mid_world.y - pill_h * 0.5,
-            pill_w,
-            pill_h,
-        );
-        let surf = surface_oklch(self.env.is_dark);
-        let fill = Oklch::new(surf.l, surf.c, surf.h, 0.95);
-        let border = if self.env.selection.contains(&node.id) {
-            foreground_oklch(self.env.is_dark)
-        } else {
-            border_oklch(self.env.is_dark)
-        };
-        self.emit_filled_bordered_rect(
-            pill_rect,
-            0.0,
-            (safe_linear_srgb(fill), safe_linear_srgb(border)),
-            ((6.0 / zoom) as f32, (1.0 / zoom) as f32),
-        );
-
-        let font_world = (12.0 * zoom).max(10.0) / zoom;
-        let max_w = (pill_w - 16.0 / zoom).max(0.0);
-        let baseline_y = pill_rect.y
-            + (pill_rect.height - font_world) * 0.5
-            + baseline_from_top_for_font(RunKind::Prose, TextFont::Sans, font_world);
-        self.emit_inline_text(&InlineDraw {
-            text: label,
-            role: InlineRole::SansMedium,
-            origin: Vec2::new(mid_world.x, baseline_y),
-            rot: 0.0,
-            font_world,
-            max_width_world: Some(max_w),
-            center_x: true,
-            color: safe_linear_srgb(foreground_oklch(self.env.is_dark)),
-        });
     }
 
     fn pack_ephemeral_and_wet(&mut self) {

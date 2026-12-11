@@ -278,15 +278,8 @@ pub enum ToolState {
     Dragging(DraggingState),
     Resizing(ResizingState),
     Rotating(RotatingState),
-    CreatingText {
-        start_world: Vec2,
-        current_world: Vec2,
-    },
-    CreatingCard {
-        start_world: Vec2,
-        current_world: Vec2,
-    },
-    CreatingSection {
+    CreatingRect {
+        kind: canvas_schema::DraftRectKind,
         start_world: Vec2,
         current_world: Vec2,
     },

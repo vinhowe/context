@@ -36,9 +36,7 @@ pub fn is_locally_authoritative(tool: &ToolState, id: &NodeId) -> bool {
         | ToolState::Marquee { .. }
         | ToolState::Lasso { .. }
         | ToolState::EditingText { .. }
-        | ToolState::CreatingText { .. }
-        | ToolState::CreatingCard { .. }
-        | ToolState::CreatingSection { .. }
+        | ToolState::CreatingRect { .. }
         | ToolState::CreatingConnector(_)
         | ToolState::InteractingWidget { .. } => false,
     }
