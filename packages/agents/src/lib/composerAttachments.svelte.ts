@@ -153,3 +153,45 @@ export class ComposerAttachmentsController {
     }
   }
 }
+
+const MAX_DRAFT_ATTACHMENT_CONTROLLERS = 30;
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- module-level LRU registry outliving Composer mounts
+const draftAttachmentRegistry = new Map<string, ComposerAttachmentsController>();
+
+/** Acquire a draft-scoped attachment controller that outlives Composer unmounts and chat switches. */
+export function acquireComposerAttachments(
+  draftKey: string,
+  environmentId: EnvironmentId,
+): ComposerAttachmentsController {
+  const existing = draftAttachmentRegistry.get(draftKey);
+  if (existing) {
+    draftAttachmentRegistry.delete(draftKey);
+    draftAttachmentRegistry.set(draftKey, existing);
+    existing.setEnvironment(environmentId);
+    return existing;
+  }
+  const created = new ComposerAttachmentsController(environmentId);
+  draftAttachmentRegistry.set(draftKey, created);
+  while (draftAttachmentRegistry.size > MAX_DRAFT_ATTACHMENT_CONTROLLERS) {
+    const oldestKey = draftAttachmentRegistry.keys().next().value;
+    if (oldestKey === undefined || oldestKey === draftKey) break;
+    const evicted = draftAttachmentRegistry.get(oldestKey);
+    draftAttachmentRegistry.delete(oldestKey);
+    evicted?.dispose();
+  }
+  return created;
+}
+
+/** Drop a draft controller from the registry once it has no pending attachments (keeps non-empty drafts alive). */
+export function releaseEmptyComposerAttachments(draftKey: string): void {
+  const existing = draftAttachmentRegistry.get(draftKey);
+  if (!existing || existing.items.length > 0) return;
+  draftAttachmentRegistry.delete(draftKey);
+  existing.dispose();
+}
+
+/** Clear all cached draft attachment controllers (for tests). */
+export function resetComposerAttachmentsRegistryForTest(): void {
+  for (const controller of draftAttachmentRegistry.values()) controller.dispose();
+  draftAttachmentRegistry.clear();
+}

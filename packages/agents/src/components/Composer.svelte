@@ -11,7 +11,7 @@
 
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import { composerSendReadiness } from "../lib/composerAttachments";
-  import { ComposerAttachmentsController } from "../lib/composerAttachments.svelte";
+  import { acquireComposerAttachments, releaseEmptyComposerAttachments } from "../lib/composerAttachments.svelte";
   import { createComposerMentionPopups } from "../lib/composerPopups.svelte";
   import { copy, plain, type Text as Shown } from "../lib/copy";
   import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
@@ -71,7 +71,8 @@
     return "";
   });
 
-  const attachments = new ComposerAttachmentsController(untrack(() => environmentId));
+  let activeDraftKey = untrack(() => draftKey);
+  let attachments = $state(untrack(() => acquireComposerAttachments(draftKey, environmentId)));
   let editor: EditorControls | undefined;
   let editorView: EditorView | undefined;
   let editorWrapEl: HTMLDivElement | undefined = $state();
@@ -117,11 +118,20 @@
     (query) => mentions.syncFileQuery(query),
   );
   watch(
+    () => draftKey,
+    (nextKey) => {
+      if (nextKey === activeDraftKey) return;
+      releaseEmptyComposerAttachments(activeDraftKey);
+      activeDraftKey = nextKey;
+      attachments = acquireComposerAttachments(nextKey, environmentId);
+    },
+  );
+  watch(
     () => environmentId,
     (nextEnvId) => attachments.setEnvironment(nextEnvId),
   );
   onDestroy(() => {
-    attachments.dispose();
+    releaseEmptyComposerAttachments(draftKey);
     mentions.dispose();
   });
 
@@ -137,6 +147,7 @@
     try {
       await runner(message, readyAttachments);
       attachments.clearAfterSend();
+      releaseEmptyComposerAttachments(key);
       // Keep anything typed after submitting, even if this composer is gone by now.
       const draft = getComposerDraft(key);
       const rest = draft.startsWith(text) ? draft.slice(text.length) : draft;
