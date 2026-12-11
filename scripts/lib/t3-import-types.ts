@@ -92,6 +92,20 @@ function truncateMessageText(text: string, maxChars: number): string {
 
 export const NATIVE_IMPORT_EVENT_PREFIX = "agent-session-import:v2";
 
+const DEFAULT_MAX_TITLE_CHARS = 120;
+
+/** Normalizes multi-line or overly long native titles (e.g. raw Codex first prompts) into a single sidebar line. */
+export function sanitizeThreadTitle(raw: string, fallback = "Untitled thread"): string {
+  const firstLine = raw
+    .split(/\r?\n/u)
+    .map((line) => line.replace(/^#+\s*/u, "").trim())
+    .find((line) => line.length > 0);
+  if (!firstLine) return fallback;
+  const collapsed = firstLine.replace(/\s+/gu, " ");
+  if (collapsed.length <= DEFAULT_MAX_TITLE_CHARS) return collapsed;
+  return `${collapsed.slice(0, DEFAULT_MAX_TITLE_CHARS - 3).trimEnd()}...`;
+}
+
 export function buildAppThreadPayload(
   spec: NativeImportThreadSpec,
   threadId: string,
@@ -103,7 +117,7 @@ export function buildAppThreadPayload(
     creationSource: "server",
     id: threadId,
     projectId,
-    title: spec.title.trim() || "Untitled thread",
+    title: sanitizeThreadTitle(spec.title),
     providerInstanceId: spec.providerInstanceId,
     modelSelection: { instanceId: spec.providerInstanceId, model: spec.model },
     runtimeMode: "full-access",
@@ -156,7 +170,7 @@ export function buildProviderThreadPayload(
     forkedFrom: null,
     pendingBackgroundTasks: [],
     contextUsage: null,
-    nativeMetadata: { title: spec.title.trim() || "Untitled thread" },
+    nativeMetadata: { title: sanitizeThreadTitle(spec.title) },
     goal: null,
     createdAt: spec.createdAt,
     updatedAt: spec.updatedAt,

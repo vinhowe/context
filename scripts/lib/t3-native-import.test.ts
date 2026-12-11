@@ -9,6 +9,7 @@ import {
   deriveNativeProviderThreadId,
   isScratchpadPath,
   nativeImportThreadId,
+  sanitizeThreadTitle,
   type NativeImportThreadSpec,
 } from "./t3-import-types.ts";
 import { ensureT3Project, writeNativeImportBatch } from "./t3-native-import.ts";
@@ -153,6 +154,7 @@ void describe("t3-import-types helpers", () => {
     assert.equal(isScratchpadPath("/Users/vin/Documents/Codex/playground"), true);
     assert.equal(isScratchpadPath("/home/vin/.t3/scratch/123"), true);
     assert.equal(isScratchpadPath("/home/vin/dev/note-agent"), false);
+    assert.equal(sanitizeThreadTitle("\n# Project Spec: Toy\nLine 2"), "Project Spec: Toy");
   });
 
   void it("bounds long transcripts keeping the first user prompt and most recent messages", () => {

@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   isScratchpadPath,
   normalizeWorkspaceRoot,
+  sanitizeThreadTitle,
   type NativeImportedMessage,
   type NativeImportThreadSpec,
 } from "./t3-import-types.ts";
@@ -267,7 +268,10 @@ async function buildSingleCodexSpec(
   ctx: CodexSpecContext,
 ): Promise<NativeImportThreadSpec | null> {
   if (!isCodexDesktopRow(row) || !existsSync(row.cwd)) return null;
-  const title = nonEmpty(row.name) ?? nonEmpty(row.title) ?? "Untitled Codex chat";
+  const title = sanitizeThreadTitle(
+    nonEmpty(row.name) ?? nonEmpty(row.title) ?? "Untitled Codex chat",
+    "Untitled Codex chat",
+  );
   if (!matchesCodexOnly(row, title, ctx.only)) return null;
 
   const createdAt = epochToIso(row.created_at_ms, row.created_at);
