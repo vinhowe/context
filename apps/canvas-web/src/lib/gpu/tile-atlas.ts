@@ -1,4 +1,4 @@
-import { TILE_COMPOSITE_WGSL } from "./generated-overlay-shaders.ts";
+import { TILE_COMPOSITE_WGSL } from "./shaders.ts";
 import type { FrameView, TileBakeFrameView } from "./types.ts";
 import { beginColorPass, createPipeline, type FrameUniformBuffers, writeFrameUniforms } from "./webgpu-helpers.ts";
 import {

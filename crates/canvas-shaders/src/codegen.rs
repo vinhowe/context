@@ -1,4 +1,4 @@
-//! WGSL chunk expansion, Naga validation, MSL compilation, and Web TS emission.
+//! WGSL chunk expansion, Naga validation, and MSL compilation.
 
 use std::fmt::Write as _;
 
@@ -8,7 +8,7 @@ use naga::valid::{Capabilities, ValidationFlags, Validator};
 
 use crate::specs::{
     CHUNK_CAMERA, CHUNK_COLOR_MATH, CHUNK_INK_BEZIER, CHUNK_INK_COMMON, CHUNK_SQUIRCLE,
-    MetalTarget, SHADER_SPECS, ShaderSpec, TsBundle, build_msl_resource_map,
+    MetalTarget, SHADER_SPECS, ShaderSpec, build_msl_resource_map,
 };
 
 /// One generated file (`repo-relative path` + exact UTF-8 contents).
@@ -188,79 +188,12 @@ fn emit_msl(
     Ok(out)
 }
 
-fn format_ts_template_body(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len() + 64);
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if let Some(chunk_name) = trimmed.strip_prefix("// @include ") {
-            match chunk_name.trim() {
-                "color_math" => {
-                    let _ = writeln!(out, "${{COLOR_MATH_WGSL}}");
-                }
-                "squircle" => {
-                    let _ = writeln!(out, "${{SD_ROUND_BOX_WGSL}}");
-                }
-                "ink_bezier" => {
-                    let _ = writeln!(out, "${{SD_QUAD_BEZIER_WGSL}}");
-                }
-                other => {
-                    if let Ok(expanded) = resolve_chunk(other) {
-                        out.push_str(&format_ts_template_body(&expanded));
-                    }
-                }
-            }
-        } else {
-            let escaped = line
-                .replace('\\', "\\\\")
-                .replace('`', "\\`")
-                .replace("${", "\\${");
-            out.push_str(&escaped);
-            out.push('\n');
-        }
-    }
-    out
-}
-
-fn emit_ts_chunk_export(out: &mut String, name: &str, source: &str) {
-    let _ = writeln!(out, "export const {name} = /* wgsl */ `");
-    out.push_str(&format_ts_template_body(source));
-    out.push_str("`;\n\n");
-}
-
-fn emit_ts_chunks_file() -> GeneratedOutput {
-    let mut out = String::from(GENERATED_BANNER);
-    out.push_str("// Shared WGSL shader chunks (validated by Naga).\n\n");
-    emit_ts_chunk_export(&mut out, "COLOR_MATH_WGSL", CHUNK_COLOR_MATH);
-    emit_ts_chunk_export(&mut out, "SD_ROUND_BOX_WGSL", CHUNK_SQUIRCLE);
-    emit_ts_chunk_export(&mut out, "SD_QUAD_BEZIER_WGSL", CHUNK_INK_BEZIER);
-    GeneratedOutput {
-        rel_path: "apps/canvas-web/src/lib/gpu/generated-shader-chunks.ts".to_owned(),
-        content: out.trim_end().to_owned() + "\n",
-    }
-}
-
-fn emit_ts_bundle_file(bundle: TsBundle, rel_path: &str, imports: Option<&str>) -> GeneratedOutput {
-    let mut out = String::from(GENERATED_BANNER);
-    if let Some(imp) = imports {
-        out.push_str(imp);
-        out.push('\n');
-    }
-    out.push('\n');
-    for spec in SHADER_SPECS.iter().filter(|s| s.ts_bundle == bundle) {
-        emit_ts_chunk_export(&mut out, spec.ts_const_name, spec.wgsl_source);
-    }
-    GeneratedOutput {
-        rel_path: rel_path.to_owned(),
-        content: out.trim_end().to_owned() + "\n",
-    }
-}
-
-/// Validate all canonical WGSL shaders and generate all Web TS and iPad Metal outputs.
+/// Validate all canonical WGSL shaders and generate all iPad Metal outputs.
 ///
 /// # Errors
 /// Returns an error if any canonical WGSL module fails validation or MSL emission.
 pub fn generate_all() -> Result<Vec<GeneratedOutput>, String> {
-    let mut outputs = Vec::with_capacity(SHADER_SPECS.len() + 7);
+    let mut outputs = Vec::with_capacity(SHADER_SPECS.len());
     for spec in SHADER_SPECS {
         let (_expanded, maybe_msl) = compile_shader(spec)?;
         if let (Some(target), Some(msl_src)) = (&spec.metal, maybe_msl) {
@@ -270,38 +203,5 @@ pub fn generate_all() -> Result<Vec<GeneratedOutput>, String> {
             });
         }
     }
-    outputs.push(emit_ts_chunks_file());
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::Core,
-        "apps/canvas-web/src/lib/gpu/generated-core-shaders.ts",
-        Some("import { COLOR_MATH_WGSL, SD_QUAD_BEZIER_WGSL, SD_ROUND_BOX_WGSL } from \"./generated-shader-chunks.ts\";"),
-    ));
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::Overlay,
-        "apps/canvas-web/src/lib/gpu/generated-overlay-shaders.ts",
-        Some("import { COLOR_MATH_WGSL, SD_QUAD_BEZIER_WGSL } from \"./generated-shader-chunks.ts\";"),
-    ));
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::Slug,
-        "apps/canvas-web/src/lib/gpu/generated-slug-shader.ts",
-        Some("import { COLOR_MATH_WGSL } from \"./generated-shader-chunks.ts\";"),
-    ));
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::Image,
-        "apps/canvas-web/src/lib/gpu/generated-image-shader.ts",
-        Some(
-            "import { COLOR_MATH_WGSL, SD_ROUND_BOX_WGSL } from \"./generated-shader-chunks.ts\";",
-        ),
-    ));
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::ToolbarBake,
-        "apps/canvas-web/src/lib/gpu/generated-toolbar-bake-shader.ts",
-        None,
-    ));
-    outputs.push(emit_ts_bundle_file(
-        TsBundle::ToolbarMesh,
-        "apps/canvas-web/src/lib/gpu/generated-toolbar-mesh-shader.ts",
-        None,
-    ));
     Ok(outputs)
 }

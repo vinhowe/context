@@ -1,4 +1,4 @@
-//! Declarative shader specifications mapping canonical WGSL modules to Web TS and iPad Metal outputs.
+//! Declarative shader specifications mapping canonical WGSL modules to iPad Metal outputs.
 
 use naga::ResourceBinding;
 use naga::back::msl::{BindSamplerTarget, BindTarget, EntryPointResourceMap, EntryPointResources};
@@ -38,20 +38,7 @@ pub struct MetalTarget {
 pub struct ShaderSpec {
     pub name: &'static str,
     pub wgsl_source: &'static str,
-    pub ts_const_name: &'static str,
-    pub ts_bundle: TsBundle,
     pub metal: Option<MetalTarget>,
-}
-
-/// Which generated Web TS file receives this shader export (grouped by pipeline domain).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TsBundle {
-    Core,
-    Overlay,
-    Slug,
-    Image,
-    ToolbarBake,
-    ToolbarMesh,
 }
 
 pub const CHUNK_COLOR_MATH: &str = include_str!("../wgsl/chunks/color_math.wgsl");
@@ -88,8 +75,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "grid",
         wgsl_source: include_str!("../wgsl/grid.wgsl"),
-        ts_const_name: "GRID_WGSL",
-        ts_bundle: TsBundle::Core,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedGridShader.metal",
             entry_points: &[
@@ -107,8 +92,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "rect",
         wgsl_source: include_str!("../wgsl/rect.wgsl"),
-        ts_const_name: "RECT_WGSL",
-        ts_bundle: TsBundle::Core,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedRectShader.metal",
             entry_points: &[
@@ -126,8 +109,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "ink",
         wgsl_source: include_str!("../wgsl/ink.wgsl"),
-        ts_const_name: "INK_WGSL",
-        ts_bundle: TsBundle::Core,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkShader.metal",
             entry_points: &[
@@ -145,8 +126,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "ink_atlas",
         wgsl_source: include_str!("../wgsl/ink_atlas.wgsl"),
-        ts_const_name: "INK_ATLAS_WGSL",
-        ts_bundle: TsBundle::Overlay,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkAtlasShader.metal",
             entry_points: &[
@@ -164,8 +143,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "reticle",
         wgsl_source: include_str!("../wgsl/reticle.wgsl"),
-        ts_const_name: "RETICLE_WGSL",
-        ts_bundle: TsBundle::Overlay,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedReticleShader.metal",
             entry_points: &[
@@ -183,8 +160,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "composite",
         wgsl_source: include_str!("../wgsl/composite.wgsl"),
-        ts_const_name: "COMPOSITE_WGSL",
-        ts_bundle: TsBundle::Overlay,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedCompositeShader.metal",
             entry_points: &[
@@ -202,8 +177,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "tile_composite",
         wgsl_source: include_str!("../wgsl/tile_composite.wgsl"),
-        ts_const_name: "TILE_COMPOSITE_WGSL",
-        ts_bundle: TsBundle::Overlay,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedTileCompositeShader.metal",
             entry_points: &[
@@ -221,8 +194,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "slug",
         wgsl_source: include_str!("../wgsl/slug.wgsl"),
-        ts_const_name: "SLUG_WGSL",
-        ts_bundle: TsBundle::Slug,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedSlugShader.metal",
             entry_points: &[
@@ -240,8 +211,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "image",
         wgsl_source: include_str!("../wgsl/image.wgsl"),
-        ts_const_name: "IMAGE_WGSL",
-        ts_bundle: TsBundle::Image,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedImageShader.metal",
             entry_points: &[
@@ -259,8 +228,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "toolbar_3d_bake",
         wgsl_source: include_str!("../wgsl/toolbar_3d_bake.wgsl"),
-        ts_const_name: "WGSL_TOOLBAR_BAKE",
-        ts_bundle: TsBundle::ToolbarBake,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/Toolbar3D/GeneratedToolbar3DBakeShader.metal",
             entry_points: &[
@@ -282,8 +249,6 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
     ShaderSpec {
         name: "toolbar_3d_mesh",
         wgsl_source: include_str!("../wgsl/toolbar_3d_mesh.wgsl"),
-        ts_const_name: "WGSL_TOOLBAR_MESH",
-        ts_bundle: TsBundle::ToolbarMesh,
         metal: Some(MetalTarget {
             output_rel_path: "apps/canvas-ipad/Sources/Toolbar3D/GeneratedToolbar3DMeshShader.metal",
             entry_points: &[

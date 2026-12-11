@@ -1,4 +1,4 @@
-//! Validates every canonical WGSL shader and asserts generated Web TS + iPad Metal outputs stay in sync.
+//! Validates every canonical WGSL shader and asserts generated iPad Metal outputs stay in sync.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,7 +24,7 @@ fn all_canonical_wgsl_shaders_validate_and_translate_to_msl() {
     );
     if let Ok(list) = outputs {
         let metal_count = SHADER_SPECS.iter().filter(|s| s.metal.is_some()).count();
-        assert_eq!(list.len(), metal_count + 7);
+        assert_eq!(list.len(), metal_count);
         for item in &list {
             assert!(
                 !item.content.is_empty(),

@@ -1,5 +1,4 @@
-import { WGSL_TOOLBAR_BAKE } from "./generated-toolbar-bake-shader.ts";
-import { WGSL_TOOLBAR_MESH } from "./generated-toolbar-mesh-shader.ts";
+import { WGSL_TOOLBAR_BAKE, WGSL_TOOLBAR_MESH } from "./shaders.ts";
 import type { ToolbarMeshPack } from "./toolbar-3d-mesh.ts";
 import { SHADOW_ATLAS_SIZE, type ToolbarGpuState } from "./toolbar-3d-types.ts";
 import {
