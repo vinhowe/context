@@ -6,6 +6,7 @@
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { buildTaskSidebarEntries, type TaskSidebarItem } from "./task-items";
+  import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
     taskDotClass,
@@ -90,7 +91,6 @@
     onMoveSurface: (req: MoveSurfaceRequest) => void;
   } = $props();
 
-  let showClosed = $state(false);
   const dropOver = $derived(drag.isOver(entry.task.id));
   const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
   const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
@@ -215,7 +215,7 @@
   role="region"
   aria-label={entry.task.name}
   class={cn(
-    "rounded-control border transition-colors",
+    "relative rounded-control border transition-colors",
     dropOver
       ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
       : entry.active
@@ -226,20 +226,31 @@
   data-drop-workspace={entry.task.id}
   data-drop-label={entry.task.name}
 >
-  <div class="group flex items-center gap-1 px-1.5 py-1">
+  {#if expanded}
+    <span
+      aria-hidden="true"
+      class={cn(
+        "pointer-events-none absolute top-3.5 bottom-2 left-2.5 w-px -translate-x-1/2 rounded-b-full",
+        taskRailClass(entry.task.color),
+      )}
+    ></span>
+  {/if}
+  <div class="group flex h-7 items-center gap-1 pr-1.5">
     <button
       type="button"
       tabindex={-1}
-      class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
+      class="flex h-full min-w-0 flex-1 items-center text-left outline-none"
       onclick={onActivateTask}
     >
-      <span
-        class={cn(
-          "size-2 shrink-0 rounded-full",
-          taskDotClass(entry.task.color),
-          entry.active && "ring-2 ring-foreground/20",
-        )}
-      ></span>
+      <span class="flex w-5 shrink-0 items-center justify-center">
+        <span
+          class={cn(
+            "relative z-10 size-1.5 shrink-0 rounded-full",
+            taskDotClass(entry.task.color),
+            entry.active && "ring-2 ring-foreground/20",
+          )}
+        ></span>
+      </span>
       <span
         class={cn(
           "min-w-0 flex-1 truncate text-xs",
@@ -368,7 +379,7 @@
   {/if}
 
   {#if expanded}
-    <div class={cn("ml-2.5 flex flex-col gap-0.5 border-l pl-2 pb-1.5 pr-1", taskRailClass(entry.task.color))}>
+    <div class="flex flex-col gap-0.5 pr-1 pb-1.5 pl-5">
       {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
         {#if itemEntry.kind === "single"}
           <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
@@ -403,49 +414,7 @@
         {/if}
       {/each}
 
-      {#if entry.task.closedTabs.length > 0}
-        <button
-          type="button"
-          tabindex={-1}
-          class="flex h-5 items-center gap-1 px-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
-          onclick={() => (showClosed = !showClosed)}
-        >
-          <Icon name={showClosed ? "chevron-down" : "chevron-right"} class="size-2.5" />
-          <span class="tabular-nums">
-            <Copy id="browser.timeline.closed_count" params={{ count: entry.task.closedTabs.length }} />
-          </span>
-        </button>
-        {#if showClosed}
-          {#each entry.task.closedTabs as snap (snap.url)}
-            <div
-              class="group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <button
-                type="button"
-                tabindex={-1}
-                class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
-                onclick={(e: MouseEvent) => onReopenSnapshot(snap, e.shiftKey)}
-              >
-                <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
-                <span class="min-w-0 flex-1 truncate">{snap.title}</span>
-              </button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                tabindex={-1}
-                aria-label={copyPlain("browser.timeline.dismiss_closed")}
-                class="opacity-0 transition-opacity group-hover/row:opacity-100"
-                onclick={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  onDismissSnapshot(snap.url);
-                }}
-              >
-                <Icon name="x" class="size-2.5" />
-              </Button>
-            </div>
-          {/each}
-        {/if}
-      {/if}
+      <TimelineClosedTabs closedTabs={entry.task.closedTabs} {onReopenSnapshot} {onDismissSnapshot} />
 
       {#if itemCount === 0 && entry.task.closedTabs.length === 0}
         <p class="px-1 py-0.5 text-2xs text-muted-foreground">
