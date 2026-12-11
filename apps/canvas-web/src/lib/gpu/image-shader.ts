@@ -1,5 +1,5 @@
 // Thin re-export shim for canonical Naga-validated Image WGSL shader + quad state flags.
-export { IMAGE_WGSL } from "./generated-image-shader.ts";
+export { IMAGE_WGSL } from "./shaders.ts";
 
 export const IMAGE_FLOATS_PER_QUAD = 16;
 export const IMAGE_STATE_TEXTURE = 0;

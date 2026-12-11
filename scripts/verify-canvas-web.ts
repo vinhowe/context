@@ -1,18 +1,28 @@
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { type BrowserSession, launchBrowserSession, waitForAttached, waitForCanvasBoot } from "./e2e/browser.ts";
+import {
+  type BrowserSession,
+  dragMouse,
+  launchBrowserSession,
+  waitForAttached,
+  waitForCanvasBoot,
+} from "./e2e/browser.ts";
 import { startIsolatedStack } from "./e2e/harness.ts";
 import {
   checkCardRunsNoOverlap,
   type InspectCard,
+  inspectViewport,
   queryInspectCards,
+  queryInspectSections,
+  sectionHeaderBox,
+  selectionCount,
   waitForInspect,
   waitForInspectCards,
+  waitForInspectConnectorHandle,
+  waitForInspectConnectorLabel,
   waitForInspectSection,
   waitForInspectSelectionBox,
 } from "./e2e/inspect.ts";
-import { verifySlice3B } from "./verify-canvas-3b.ts";
-import { verifySlice3C } from "./verify-canvas-3c.ts";
 
 const SHOT_PATH = process.env.CANVAS_VERIFY_SHOT ?? "/tmp/canvas-web-verify.png";
 const BOARD_ID = `verify-${Date.now()}`;
@@ -143,6 +153,147 @@ async function verifySelectAndLooseText(session: BrowserSession): Promise<{ hand
   const looseCard = await waitForRestingCard(session, (c) => !c.isEditing && c.chrome === "loose" && c.font === "mono");
   await delay(200);
   return { handles, looseFont: looseCard.font };
+}
+
+async function verifySlice3B(session: BrowserSession) {
+  const { page } = session;
+  await page.keyboard.press("Shift+S");
+  await delay(80);
+  await dragMouse(page, [
+    { x: 540, y: 120 },
+    { x: 740, y: 280 },
+    { x: 940, y: 460 },
+  ]);
+  const sec = await waitForInspectSection(session);
+  await waitForAttached(page, "[data-section-inspector]", 5000);
+
+  const pill = sectionHeaderBox(sec);
+  const hdr = { x: pill.left + 20, y: pill.top + pill.height * 0.5 };
+  await session.evalJson(
+    `document.querySelector("canvas").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: ${hdr.x}, clientY: ${hdr.y} }))`,
+  );
+  await waitForAttached(page, "[data-section-title-input]", 5000);
+  await page.keyboard.insertText("Architecture");
+  await page.keyboard.press("Enter");
+  await delay(150);
+
+  const sectionTitle = (await queryInspectSections(session))[0]?.title ?? "";
+  if (sectionTitle !== "Architecture")
+    throw new Error(`Expected renamed section "Architecture", got "${sectionTitle}"`);
+
+  const boxes = await queryInspectCards(session);
+  const [a, b] = boxes;
+  if (!a || !b) throw new Error(`Need at least 2 cards for connector verification, found ${boxes.length}`);
+  await page.keyboard.press("a");
+  await delay(80);
+  const startPt = { x: a.left, y: (a.top + a.bottom) * 0.5 };
+  const endPt = { x: b.right, y: (b.top + b.bottom) * 0.5 };
+  await dragMouse(page, [startPt, { x: (startPt.x + endPt.x) * 0.5, y: (startPt.y + endPt.y) * 0.5 }, endPt]);
+  await waitForInspectConnectorHandle(session, "start");
+  await waitForAttached(page, "[data-connector-inspector]", 5000);
+
+  const connHandles = (await inspectViewport(session)).selection.connectorHandles;
+  const connectorBoundStart = connHandles.find((h) => h.kind === "start")?.bound === true;
+  const connectorBoundEnd = connHandles.find((h) => h.kind === "end")?.bound === true;
+  if (!connectorBoundStart || !connectorBoundEnd) {
+    throw new Error(`Expected both connector ends bound, got start=${connectorBoundStart} end=${connectorBoundEnd}`);
+  }
+
+  const rs = await queryInspectCards(session);
+  if (rs.length === 0) throw new Error("Need cards for lasso verification");
+  const union = {
+    minX: Math.min(...rs.map((r) => r.left)) - 18,
+    minY: Math.min(...rs.map((r) => r.top)) - 18,
+    maxX: Math.max(...rs.map((r) => r.right)) + 18,
+    maxY: Math.max(...rs.map((r) => r.bottom)) + 18,
+  };
+  await page.keyboard.press("l");
+  await delay(80);
+  await dragMouse(page, [
+    { x: union.minX, y: union.minY },
+    { x: union.maxX, y: union.minY },
+    { x: union.maxX, y: union.maxY },
+    { x: union.minX, y: union.maxY },
+    { x: union.minX, y: union.minY },
+  ]);
+  const lassoSelectedCount = selectionCount(await waitForInspectSelectionBox(session));
+  if (lassoSelectedCount < 2) throw new Error(`Expected lasso to select >= 2 nodes, got ${lassoSelectedCount}`);
+
+  await waitForAttached(page, '[data-selection-action="group"]', 5000);
+  await session.evalJson(`document.querySelector('[data-selection-action="group"]')?.click()`);
+  await waitForAttached(page, '[data-selection-action="ungroup"]', 5000);
+  await delay(120);
+  await session.evalJson(`document.querySelector('[data-selection-action="ungroup"]')?.click()`);
+  await waitForAttached(page, '[data-selection-action="group"]', 5000);
+  await delay(120);
+  return { sectionTitle, connectorBoundStart, connectorBoundEnd, lassoSelectedCount, grouped: true };
+}
+
+async function verifySlice3C(session: BrowserSession) {
+  const { page } = session;
+  await waitForAttached(page, "[data-align-controls]", 5000);
+  await session.evalJson(`document.querySelector('[data-selection-action="align_top"]')?.click()`);
+  await delay(150);
+  const tops = (await queryInspectCards(session)).map((c) => c.top);
+  if (tops.length < 2) throw new Error(`Expected >= 2 cards for align check, found ${tops.length}`);
+  const alignDelta = Math.max(...tops) - Math.min(...tops);
+  if (alignDelta > 4) throw new Error(`Expected align_top to align card tops within 4px, got delta=${alignDelta}`);
+
+  const before = (await queryInspectCards(session)).length;
+  await page.keyboard.press("Control+c");
+  await delay(100);
+  await page.keyboard.press("Control+v");
+  await delay(180);
+  const copiedCardCountDelta = (await queryInspectCards(session)).length - before;
+  if (copiedCardCountDelta < 1) {
+    throw new Error(`Expected Ctrl+C/V to paste at least 1 card, delta=${copiedCardCountDelta}`);
+  }
+
+  const [a, b] = await queryInspectCards(session);
+  if (!a || !b) throw new Error("Need 2 cards to create labeled connector");
+  await page.keyboard.press("a");
+  await delay(80);
+  await dragMouse(page, [
+    { x: a.right, y: a.top + 16 },
+    { x: b.left, y: b.top + 16 },
+  ]);
+  await delay(50);
+  await waitForAttached(page, "[data-connector-edit-label]", 5000);
+  await session.evalJson(`document.querySelector("[data-connector-edit-label]")?.click()`);
+  await waitForAttached(page, "[data-connector-label-input]", 5000);
+  await page.keyboard.insertText("RPC");
+  await page.keyboard.press("Enter");
+  await waitForInspectConnectorLabel(session, "RPC");
+
+  const prev = page.viewportSize() ?? { width: 1024, height: 720 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await delay(200);
+  const mobile = await session.evalJson<{ scrollWidth: number; overlaps: number }>(`(() => {
+    const bars = [...document.querySelectorAll('[class*="fixed"] .rounded-panel')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    let overlaps = 0;
+    for (let i = 0; i < bars.length; i += 1) {
+      for (let j = i + 1; j < bars.length; j += 1) {
+        const x = bars[i], y = bars[j];
+        if (!x || !y) continue;
+        if (x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top) overlaps += 1;
+      }
+    }
+    return { scrollWidth: document.documentElement.scrollWidth, overlaps };
+  })()`);
+  await page.setViewportSize(prev);
+  await delay(150);
+  if (mobile.scrollWidth > 390) throw new Error(`Mobile viewport overflow: scrollWidth=${mobile.scrollWidth}`);
+  if (mobile.overlaps > 0) throw new Error(`Mobile chrome floating bars overlapped: count=${mobile.overlaps}`);
+
+  return {
+    alignedTopDeltaPx: Math.round(alignDelta * 100) / 100,
+    copiedCardCountDelta,
+    connectorLabel: "RPC",
+    mobileScrollWidth: mobile.scrollWidth,
+    mobileOverlaps: mobile.overlaps,
+  };
 }
 
 async function runVerification(session: BrowserSession): Promise<void> {

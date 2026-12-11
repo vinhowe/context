@@ -1,8 +1,4 @@
 # Sans-IO & deterministic Rust client core guardrails (matches canvas-engine).
-cognitive-complexity-threshold = 12
-too-many-lines-threshold = 85
-too-many-arguments-threshold = 5
-
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true

@@ -5,11 +5,7 @@ Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `pack
 ## 2.5D Studio Icons (`<Icon>`)
 
 - **Always use `<Icon name="..." />` from `@context/ui`** (never Lucide or Unicode UI symbols; enforced by `invariant/no-lucide-icons`).
-- All icons are stroke-only centerlines compiled from upstream `phosphor-icons/core/raw/duotone/` (MIT) into four cohesive domain modules:
-  - `packages/ui/src/icons/core-icons.ts` (shared chrome & actions)
-  - `packages/ui/src/icons/canvas-icons.ts` (canvas tools, alignment, typography, keycaps)
-  - `packages/ui/src/icons/status-icons.ts` (status, arrows, chevrons, alerts, media, connectivity)
-  - `packages/ui/src/icons/workspace-icons.ts` (agents, git, files, lists, browser, devices)
+- All icons are stroke-only centerlines compiled from upstream `phosphor-icons/core/raw/duotone/` (MIT) into compact 1-line-per-icon definitions in `packages/ui/src/icons/data.ts`, grouped into four domains (`CORE_ICONS`, `CANVAS_ICONS`, `STATUS_ICONS`, `WORKSPACE_ICONS`).
 - **Visual contract (`Icon.svelte`, `icons/lighting.ts`):** top-left `(36,28)`→`(220,228)` studio key-light gradient (`Floor 0.38`, Lambertian `45%` mid-stop), per-icon contrast gain (`--icon-gain`, `--icon-surface-l`), and SVG `<mask>` precomposition per tier.
 
 ## Adding a Missing Icon

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { SD_ROUND_BOX_WGSL } from "./generated-shader-chunks.ts";
+import { SD_ROUND_BOX_WGSL } from "./shaders.ts";
 
 const SQUIRCLE_LEAD_SCALE = 1.5;
 const SQUIRCLE_EXPONENT = 2 ** 1.7; // 3.249009585424942

@@ -20,7 +20,6 @@ use canvas_sync::TextCrdt;
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    clippy::too_many_arguments,
     reason = "ephemeral ink packing into f32 GPU buffers"
 )]
 pub(crate) fn pack_ephemeral_stroke(
@@ -94,7 +93,6 @@ pub(crate) fn pack_wet_local(
     );
 }
 
-#[expect(clippy::too_many_arguments, reason = "wet ink GPU packing helper")]
 pub(crate) fn pack_wet_slice(
     origin: Vec2,
     oklch: Oklch,

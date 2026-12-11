@@ -1,7 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { type CanvasClientDelegates, registerCanvasClientDelegates } from "./client-delegates.ts";
+
+registerHooks({
+  load(url, context, nextLoad) {
+    const parsed = new URL(url);
+    if (parsed.protocol === "file:" && parsed.pathname.endsWith(".wgsl")) {
+      const source = readFileSync(fileURLToPath(parsed), "utf8");
+      return { format: "module", shortCircuit: true, source: `export default ${JSON.stringify(source)};` };
+    }
+    return nextLoad(url, context);
+  },
+});
 
 interface WasmPkgModule extends CanvasClientDelegates {
   initSync: (opts: { module: Uint8Array }) => unknown;

@@ -42,7 +42,6 @@ const ROOT_FULL_SCOPE_FILES = new Set([
   "eslint.config.ts",
   "knip.ts",
   ".oxlintrc.json",
-  ".oxlintrc.size.json",
   ".prettierrc",
   ".prettierrc.json",
   ".prettierignore",

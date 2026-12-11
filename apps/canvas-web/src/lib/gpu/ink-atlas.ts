@@ -8,7 +8,7 @@ import {
   packStrokeAtlas,
   type TranslucentInkOp,
 } from "./ink-atlas-pack.ts";
-import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./generated-overlay-shaders.ts";
+import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./shaders.ts";
 import type { FrameView } from "./types.ts";
 import { createPipeline } from "./webgpu-helpers.ts";
 import {

@@ -14,11 +14,12 @@ interface ParsedEl {
   attrs: Record<string, string>;
 }
 
-const GROUP_FILE: Readonly<Record<GroupName, string>> = {
-  core: "packages/ui/src/icons/core-icons.ts",
-  canvas: "packages/ui/src/icons/canvas-icons.ts",
-  status: "packages/ui/src/icons/status-icons.ts",
-  workspace: "packages/ui/src/icons/workspace-icons.ts",
+const ICONS_DATA_FILE = "packages/ui/src/icons/data.ts";
+const GROUP_CONST: Readonly<Record<GroupName, string>> = {
+  core: "CORE_RAW",
+  canvas: "CANVAS_RAW",
+  status: "STATUS_RAW",
+  workspace: "WORKSPACE_RAW",
 };
 
 const fmt = (n: number): string => {
@@ -149,21 +150,22 @@ function buildEntryLine(
     if (convert) strokes.push([convert(el.attrs), tier]);
   }
   strokes.sort((a, b) => b[1] - a[1]);
-  const parts: string[] = [];
-  if (strokes.length > 0)
-    parts.push(`strokes: [${strokes.map(([d, t]) => `[${JSON.stringify(d)}, ${t}]`).join(", ")}]`);
-  if (dots.length > 0) parts.push(`dots: [${dots.map(([cx, cy, r, t]) => `[${cx}, ${cy}, ${r}, ${t}]`).join(", ")}]`);
+  const parts: string[] = [
+    ...strokes.map(([d, t]) => `${t}:${d}`),
+    ...dots.map(([cx, cy, r, t]) => `d${t}:${cx},${cy},${r}`),
+  ];
   const key = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(name) ? name : JSON.stringify(name);
-  return `  ${key}: { ${parts.join(", ")} },`;
+  return `  ${key}: ${JSON.stringify(parts.join("|"))},`;
 }
 
-function insertIntoModule(filePath: string, name: string, entryLine: string): void {
+function insertIntoModule(filePath: string, group: GroupName, name: string, entryLine: string): void {
   const src = readFileSync(filePath, "utf8");
   const keyRe = new RegExp(`^\\s*(?:${name}|"${name}")\\s*:`, "m");
   if (keyRe.test(src)) throw new Error(`Icon "${name}" already exists in ${filePath}.`);
-  const marker = "} as const satisfies Record<string, IconDef>;";
-  const idx = src.lastIndexOf(marker);
-  if (idx < 0) throw new Error(`Could not locate closing marker in ${filePath}`);
+  const start = src.indexOf(`const ${GROUP_CONST[group]} = {`);
+  const marker = "} as const satisfies Record<string, string>;";
+  const idx = start >= 0 ? src.indexOf(marker, start) : -1;
+  if (idx < 0) throw new Error(`Could not locate ${GROUP_CONST[group]} block in ${filePath}`);
   writeFileSync(filePath, `${src.slice(0, idx)}${entryLine}\n${src.slice(idx)}`);
 }
 
@@ -171,7 +173,7 @@ async function main(): Promise<void> {
   const opts = parseCli(process.argv.slice(2));
   if (!opts.name || !opts.slug) {
     console.error(
-      "Usage: node scripts/add-icon.ts <name> <phosphor-slug> [--group core|canvas|app] [--secondary 1,2] [--tertiary 3] [--inspect]",
+      "Usage: node scripts/add-icon.ts <name> <phosphor-slug> [--group core|canvas|status|workspace] [--secondary 1,2] [--tertiary 3] [--inspect]",
     );
     process.exit(1);
   }
@@ -184,8 +186,8 @@ async function main(): Promise<void> {
     return;
   }
   const entryLine = buildEntryLine(opts.name, elements, opts.secondary, opts.tertiary);
-  insertIntoModule(resolve(process.cwd(), GROUP_FILE[opts.group]), opts.name, entryLine);
-  console.log(`Added "${opts.name}" (${opts.slug}) -> ${GROUP_FILE[opts.group]}`);
+  insertIntoModule(resolve(process.cwd(), ICONS_DATA_FILE), opts.group, opts.name, entryLine);
+  console.log(`Added "${opts.name}" (${opts.slug}) -> ${ICONS_DATA_FILE} (${GROUP_CONST[opts.group]})`);
 }
 
 void main().catch((err: unknown) => {

@@ -5,7 +5,7 @@
 //   node scripts/export-canvas-icons.ts         # generate Rust canvas icon Slug contour table
 //   node scripts/export-canvas-icons.ts --check # exit non-zero if generated Rust file is out of sync
 import { resolve } from "node:path";
-import { ICONS } from "../packages/ui/src/icons/registry.ts";
+import { ICONS } from "../packages/ui/src/icons/data.ts";
 import type { IconDef } from "../packages/ui/src/icons/types.ts";
 import { parseSvgSubpaths, type SvgPoint as Point, type SvgSubpath as Subpath } from "./lib/svg-path.ts";
 import { runGeneratedCli } from "./lib/sync-generated.ts";
