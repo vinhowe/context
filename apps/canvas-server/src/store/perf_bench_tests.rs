@@ -5,56 +5,46 @@ use canvas_schema::{
     NodeOp, OpId,
 };
 use canvas_sync::{CommittedOp, SyncServerState, Utf16Splice};
-use std::collections::BTreeMap;
 use std::time::Instant;
 
 fn bench_stroke(idx: u32) -> Node {
-    let mut points = Vec::with_capacity(20);
-    for j in 0..20_u32 {
-        points.push(InkPointDelta {
-            dx: if j == 0 { 0.0 } else { 2.5 },
-            dy: if j == 0 { 0.0 } else { 1.0 },
-            dt_ms: 8,
-            pressure: 0.5,
-            tilt_x: 0.0,
-            tilt_y: 0.0,
-        });
-    }
-    Node {
-        id: NodeId(format!("s_{idx:05}")),
-        parent: None,
-        bounds: Rect::new(f64::from(idx) * 20.0, 0.0, 50.0, 20.0),
-        rotation_rad: 0.0,
-        z_order: format!("z_{idx:05}"),
-        kind: NodeKind::Ink(InkStroke {
-            origin: Vec2::new(f64::from(idx) * 20.0, 0.0),
-            created_at_ms: 1_700_000_000_000,
-            color: Oklch::new(0.25, 0.02, 0.0, 1.0),
-            base_width: 3.0,
+    let points = (0..20_u32)
+        .map(|j| {
+            InkPointDelta::new(
+                if j == 0 { 0.0 } else { 2.5 },
+                if j == 0 { 0.0 } else { 1.0 },
+                8,
+                0.5,
+                0.0,
+                0.0,
+            )
+        })
+        .collect();
+    Node::new(
+        NodeId(format!("s_{idx:05}")),
+        Rect::new(f64::from(idx) * 20.0, 0.0, 50.0, 20.0),
+        format!("z_{idx:05}"),
+        NodeKind::Ink(InkStroke::new(
+            Vec2::new(f64::from(idx) * 20.0, 0.0),
+            1_700_000_000_000,
+            Oklch::new(0.25, 0.02, 0.0, 1.0),
+            3.0,
             points,
-            ocr_text: None,
-            ocr_confidence: None,
-            ocr_lang: None,
-            ocr_updated_at_ms: None,
-        }),
-        extra: BTreeMap::new(),
-    }
+        )),
+    )
 }
 
 fn bench_card(idx: u32) -> Node {
-    Node {
-        id: NodeId(format!("c_{idx:04}")),
-        parent: None,
-        bounds: Rect::new(f64::from(idx) * 240.0, 200.0, 220.0, 96.0),
-        rotation_rad: 0.0,
-        z_order: format!("zc_{idx:04}"),
-        kind: NodeKind::Card {
+    Node::new(
+        NodeId(format!("c_{idx:04}")),
+        Rect::new(f64::from(idx) * 240.0, 200.0, 220.0, 96.0),
+        format!("zc_{idx:04}"),
+        NodeKind::Card {
             text_key: format!("c_{idx:04}"),
             fill: Oklch::new(0.98, 0.0, 0.0, 1.0),
             style: CardStyle::default(),
         },
-        extra: BTreeMap::new(),
-    }
+    )
 }
 
 fn seed_summary_boards(store: &BoardStore) {
@@ -166,11 +156,7 @@ fn bench_store_list_and_persist() {
         let stroke = bench_stroke(10_000 + step);
         let outcome = state.handle_push(
             op_id,
-            AtomicPatch {
-                ops: vec![NodeOp::Upsert(stroke)],
-                inverse: Vec::new(),
-                agent_turn: None,
-            },
+            AtomicPatch::new(vec![NodeOp::Upsert(stroke)], Vec::new(), None),
         );
         if matches!(outcome, canvas_sync::PushOutcome::Broadcast(_))
             && let Some(entry) = state.op_log().last()

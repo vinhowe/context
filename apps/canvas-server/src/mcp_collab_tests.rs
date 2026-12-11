@@ -3,17 +3,11 @@ use super::live_frame::{LiveFrameUpsertSpec, clamp_viewport_dim, is_allowed_live
 use super::presence::AgentPresenceSpec;
 use crate::hub::BoardHub;
 use crate::store::BoardStore;
+use crate::test_support::TempDirGuard;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{AgentTurnId, BoardId, NodeId};
 use canvas_sync::TextCrdt;
 use std::sync::Arc;
-
-fn temp_sqlite_path(tag: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    std::env::temp_dir().join(format!("canvas-collab-{tag}-{nanos}.sqlite"))
-}
 
 #[test]
 fn live_frame_url_allowlist_blocks_unsafe_and_non_loopback_http() {
@@ -76,8 +70,8 @@ async fn seed_frame_and_critique(
 
 #[tokio::test]
 async fn agent_presence_live_frame_and_critique_atomic_undo() {
-    let db_path = temp_sqlite_path("atomic-undo");
-    let store = Arc::new(BoardStore::open(&db_path).unwrap());
+    let dir = TempDirGuard::new("collab-atomic-undo");
+    let store = Arc::new(BoardStore::open(&dir.0.join("canvas.sqlite")).unwrap());
     let hub = BoardHub::new(store);
     let board = BoardId("home".to_owned());
     hub.bootstrap_default_board(&board).await.unwrap();
