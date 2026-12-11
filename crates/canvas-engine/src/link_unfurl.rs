@@ -3,8 +3,7 @@
 use crate::CanvasEngine;
 use crate::geometry::node_local_to_world;
 use crate::selection_style::{
-    PropertyFold, PropertyState, fold_selected_nodes, is_selection_style_active,
-    mutate_selected_nodes,
+    PropertyState, fold_style_view, is_selection_style_active, mutate_selected_nodes,
 };
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{
@@ -146,54 +145,48 @@ pub fn selected_link_unfurl_style(engine: &CanvasEngine) -> Option<LinkUnfurlSty
     if !is_selection_style_active(engine) {
         return None;
     }
-    let fold = fold_selected_nodes(engine, |acc: &mut PropertyFold<LinkUnfurlSize>, node| {
-        if let NodeKind::LinkUnfurl { size, .. } = &node.kind {
-            acc.push_eq(*size);
-        }
-    });
-    Some(LinkUnfurlStyleView {
-        size: fold.finish()?,
-    })
-}
-
-/// Switch `FigJam` link preview size (`Small` | `Big`) atomically across targeted `LinkUnfurl` nodes.
-pub fn set_selection_link_unfurl_size(engine: &mut CanvasEngine, target_size: LinkUnfurlSize) {
-    mutate_selected_nodes(
+    fold_style_view!(
         engine,
-        |n| matches!(n.kind, NodeKind::LinkUnfurl { .. }),
-        |_, next| {
-            let NodeKind::LinkUnfurl {
-                title,
-                description,
-                thumbnail_blob,
-                size,
-                ..
-            } = &mut next.kind
-            else {
-                return false;
-            };
-            let (w, h) = canonical_link_unfurl_dimensions(
-                target_size,
-                has_text(title.as_deref()),
-                has_text(description.as_deref()),
-                thumbnail_blob.is_some(),
-            );
-            let same_bounds =
-                (next.bounds.width - w).abs() < 1e-3 && (next.bounds.height - h).abs() < 1e-3;
-            if *size == target_size && same_bounds {
-                return false;
-            }
-            *size = target_size;
-            next.bounds = resize_preserving_top_left(next.bounds, next.rotation_rad, w, h);
-            true
-        },
-    );
+        LinkUnfurlStyleView,
+        NodeKind::LinkUnfurl { size, .. } => {
+            size: *size,
+        }
+    )
 }
 
 impl CanvasEngine {
-    /// Switch `FigJam` link preview size (`Small` | `Big`) across selected `LinkUnfurl` nodes.
-    pub fn set_selection_link_unfurl_size(&mut self, size: LinkUnfurlSize) {
-        set_selection_link_unfurl_size(self, size);
+    /// Switch `FigJam` link preview size (`Small` | `Big`) atomically across selected `LinkUnfurl` nodes.
+    pub fn set_selection_link_unfurl_size(&mut self, target_size: LinkUnfurlSize) {
+        mutate_selected_nodes(
+            self,
+            |n| matches!(n.kind, NodeKind::LinkUnfurl { .. }),
+            |_, next| {
+                let NodeKind::LinkUnfurl {
+                    title,
+                    description,
+                    thumbnail_blob,
+                    size,
+                    ..
+                } = &mut next.kind
+                else {
+                    return false;
+                };
+                let (w, h) = canonical_link_unfurl_dimensions(
+                    target_size,
+                    has_text(title.as_deref()),
+                    has_text(description.as_deref()),
+                    thumbnail_blob.is_some(),
+                );
+                let same_bounds =
+                    (next.bounds.width - w).abs() < 1e-3 && (next.bounds.height - h).abs() < 1e-3;
+                if *size == target_size && same_bounds {
+                    return false;
+                }
+                *size = target_size;
+                next.bounds = resize_preserving_top_left(next.bounds, next.rotation_rad, w, h);
+                true
+            },
+        );
     }
 
     /// Create a `FigJam`-style `LinkUnfurl` card centered at `screen_pos` (or viewport center) and select it.

@@ -64,49 +64,50 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
     out
 }
 
-/// Prepare selection & return the canonical Rust context menu at `screen` (Web right-click & iPad long-press).
-pub fn prepare_context_menu_at(
-    engine: &mut CanvasEngine,
-    screen: Vec2,
-    is_apple: bool,
-) -> Vec<ContextAction> {
-    if screen.is_finite() {
-        if matches!(engine.tool, ToolState::EditingText { .. }) {
-            engine.end_editing();
-        }
-        if matches!(engine.tool, ToolState::InteractingWidget { .. }) {
-            engine.end_widget_interaction();
-        }
-        let world = engine.camera.screen_to_world(screen);
-        if crate::is_bounded_world(world) {
-            let target_id = hit_visible_widget_header_part(engine, world)
-                .map(|(id, _)| {
-                    selectable_unit_for(&engine.sync.view_doc, &id, engine.entered_group.as_ref())
-                })
-                .or_else(|| {
-                    hit_test_context_menu_node_with_layout(
-                        &engine.sync.view_doc,
-                        &engine.sync.text,
-                        world,
-                        (engine.camera.zoom, engine.entered_group.as_ref()),
-                        Some(engine.layout_hook()),
-                    )
-                });
-            if let Some(target_id) = target_id {
-                if !engine.selection.contains(&target_id) {
-                    engine.selection.clear();
-                    engine.selection.insert(target_id);
-                }
-            } else {
-                let in_selection_box = selection_world_box(engine).is_some_and(|(b, rot)| {
-                    let local = world_to_node_local(world, b, rot);
-                    local.x >= 0.0 && local.x <= b.width && local.y >= 0.0 && local.y <= b.height
-                });
-                if !in_selection_box {
-                    engine.selection.clear();
+impl CanvasEngine {
+    /// Prepare selection & return the canonical Rust context menu at `screen` (Web right-click & iPad long-press).
+    pub fn prepare_context_menu_at(&mut self, screen: Vec2, is_apple: bool) -> Vec<ContextAction> {
+        if screen.is_finite() {
+            if matches!(self.tool, ToolState::EditingText { .. }) {
+                self.end_editing();
+            }
+            if matches!(self.tool, ToolState::InteractingWidget { .. }) {
+                self.end_widget_interaction();
+            }
+            let world = self.camera.screen_to_world(screen);
+            if crate::is_bounded_world(world) {
+                let target_id = hit_visible_widget_header_part(self, world)
+                    .map(|(id, _)| {
+                        selectable_unit_for(&self.sync.view_doc, &id, self.entered_group.as_ref())
+                    })
+                    .or_else(|| {
+                        hit_test_context_menu_node_with_layout(
+                            &self.sync.view_doc,
+                            &self.sync.text,
+                            world,
+                            (self.camera.zoom, self.entered_group.as_ref()),
+                            Some(self.layout_hook()),
+                        )
+                    });
+                if let Some(target_id) = target_id {
+                    if !self.selection.contains(&target_id) {
+                        self.selection.clear();
+                        self.selection.insert(target_id);
+                    }
+                } else {
+                    let in_selection_box = selection_world_box(self).is_some_and(|(b, rot)| {
+                        let local = world_to_node_local(world, b, rot);
+                        local.x >= 0.0
+                            && local.x <= b.width
+                            && local.y >= 0.0
+                            && local.y <= b.height
+                    });
+                    if !in_selection_box {
+                        self.selection.clear();
+                    }
                 }
             }
         }
+        selection_context_actions(self, is_apple)
     }
-    selection_context_actions(engine, is_apple)
 }

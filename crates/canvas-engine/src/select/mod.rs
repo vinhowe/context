@@ -20,7 +20,6 @@ use serde::Serialize;
 
 pub use crate::clipboard::duplicate_selection;
 pub use commit::{delete_selection, nudge_selection, reorder_selection};
-pub use context_menu::prepare_context_menu_at;
 pub(crate) use drag::{apply_drag_preview, sync_snapshot_links};
 pub use handles::hit_test_selection_handle;
 pub(crate) use marquee::pointer_move_lasso_batch;

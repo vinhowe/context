@@ -654,21 +654,6 @@ impl CanvasEngine {
         flags
     }
 
-    /// Hit-test a card at `screen_pos` and enter Focus-Swap editing with exact caret placement.
-    pub fn begin_editing_at(&mut self, screen_pos: Vec2) -> Option<EditSessionView> {
-        editing::begin_editing_at(self, screen_pos)
-    }
-
-    /// Enter Focus-Swap editing on `node_id` directly (e.g. immediately after creating a card).
-    pub fn begin_editing_node(&mut self, node_id: &NodeId) -> Option<EditSessionView> {
-        editing::begin_editing_node(self, node_id)
-    }
-
-    /// Exit Focus-Swap editing back to `ToolState::Idle` (auto-deleting empty loose text).
-    pub fn end_editing(&mut self) {
-        editing::end_editing(self);
-    }
-
     /// Update pointer hover hit-test for selection handles & loose-text outlines.
     pub fn update_hover_screen(&mut self, screen: Vec2) {
         select::update_hover(self, screen, 0);
@@ -713,23 +698,6 @@ impl CanvasEngine {
     /// Update the host platform's primary pointing modality (`Fine` = mouse/trackpad, `Coarse` = touch).
     pub fn set_input_modality(&mut self, modality: InputModality) {
         self.input_modality = modality;
-    }
-
-    /// Project all visible `FigJam` Sections with header pill screen geometry.
-    #[must_use]
-    pub fn visible_sections(&self, viewport: Vec2) -> Vec<VisibleSection> {
-        editing::visible_sections(self, viewport)
-    }
-
-    /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
-    #[must_use]
-    pub fn visible_connectors(&self, viewport: Vec2) -> Vec<VisibleConnector> {
-        editing::visible_connectors(self, viewport)
-    }
-
-    /// Prepare selection at `screen` and return canonical context-menu actions from `ActionRegistry`.
-    pub fn prepare_context_menu_at(&mut self, screen: Vec2, is_apple: bool) -> Vec<ContextAction> {
-        select::prepare_context_menu_at(self, screen, is_apple)
     }
 
     /// Unified pointer down routing across all tools (`Hand`/`Space`/middle-pan, `Select`, `Text`, `Card`, `Lasso`, `Section`, `Connector`, `Ink`, `Eraser`)
@@ -843,27 +811,6 @@ impl CanvasEngine {
         select::update_hover(self, screen, mods);
     }
 
-    /// Borrow the active Focus-Swap editing geometry + text + preserved caret, if editing.
-    #[must_use]
-    pub fn active_edit_session(&self) -> Option<EditSessionView> {
-        editing::active_edit_session(self)
-    }
-
-    /// Apply a native UTF-16 splice into the card's `Loro` text CRDT and queue sync delta.
-    pub fn apply_text_splice(
-        &mut self,
-        node_id: &NodeId,
-        splice: &Utf16Splice,
-        next_caret: usize,
-    ) -> bool {
-        editing::apply_text_splice(self, node_id, splice, next_caret)
-    }
-
-    /// Advance world-space critically-damped cursor springs, wet-ink playout, and smooth-zoom settle by `dt_secs`.
-    pub fn step_presence(&mut self, dt_secs: f64) -> PresenceStep {
-        pack_viewport::retained::step_presence(self, dt_secs)
-    }
-
     /// Remote peers with smoothed cursors projected into screen space for thin UI overlays.
     #[must_use]
     pub fn remote_peers_screen(&self) -> Vec<ScreenPeerPresence> {
@@ -877,37 +824,6 @@ impl CanvasEngine {
         };
         self.apply_reconciled_patch(patch);
         true
-    }
-
-    /// Fuzzy-search all context-appropriate actions for the Command Palette / `UIKeyCommand` HUD.
-    #[must_use]
-    pub fn search_actions(&self, query: &str, is_apple: bool) -> Vec<ActionDescriptor> {
-        actions::search_actions(self, query, is_apple)
-    }
-
-    /// Execute a registered action by ID through the unified engine choke point.
-    pub fn run_action(&mut self, id: ActionId, viewport: Vec2) -> ActionEffect {
-        actions::run_action(self, id, viewport)
-    }
-
-    /// Execute a registered action with its `InvocationSource` and structured Feedback Delta toast.
-    pub fn execute_action_with_source(
-        &mut self,
-        id: ActionId,
-        viewport: Vec2,
-        source: InvocationSource,
-    ) -> ActionOutcome {
-        actions::execute_action_with_source(self, id, viewport, source)
-    }
-
-    /// Resolve and execute a normalized platform key-down (Figma defaults + user overrides).
-    pub fn handle_key_down(&mut self, press: &KeyPress<'_>, viewport: Vec2) -> KeyOutcome {
-        keymap::handle_key_down(self, press, viewport)
-    }
-
-    /// Handle key-up for spring-loaded holds (`Space` pan release, held `E` snap-back).
-    pub fn handle_key_up(&mut self, code: &str, now_ms: i64) -> KeyOutcome {
-        keymap::handle_key_up(self, code, now_ms)
     }
 
     pub(crate) fn record_action_mru(&mut self, id: ActionId) {
@@ -1063,22 +979,22 @@ impl CanvasEngine {
         self.flight_recorder.iter().cloned().collect()
     }
 
-    /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
-    #[must_use]
-    pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
-        let clamp = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
-        let safe_vp = Vec2::new(clamp(viewport.x), clamp(viewport.y));
-        if viewport.is_finite() && viewport.x >= 0.0 && viewport.y >= 0.0 {
-            self.viewport = viewport;
-        }
+    pub(crate) fn with_frame_input<'a, R>(
+        &'a mut self,
+        viewport: Vec2,
+        build: impl FnOnce(
+            &'a mut FrameScratch,
+            &mut frame::FrameInput<'_, canvas_sync::LoroTextCrdt>,
+        ) -> R,
+    ) -> R {
         let font_gen = self.fonts.generation();
-        self.scratch.build(&mut frame::FrameInput {
+        let mut input = frame::FrameInput {
             doc: &self.sync.view_doc,
             text: &self.sync.text,
             tool: &self.tool,
             peers: &self.peers,
             camera: self.camera,
-            viewport: safe_vp,
+            viewport,
             dpr: self.dpr,
             active_color: self.prefs.active_color(),
             is_dark: self.is_dark,
@@ -1095,7 +1011,19 @@ impl CanvasEngine {
             input_modality: self.input_modality,
             inline_edit: &self.inline_edit,
             html_in_canvas_enabled: self.host_caps.0,
-        })
+        };
+        build(&mut self.scratch, &mut input)
+    }
+
+    /// Prepare flat 48-byte aligned camera-relative GPU buffers reusing scratch memory.
+    #[must_use]
+    pub fn prepare_frame(&mut self, viewport: Vec2) -> GpuFrame<'_> {
+        let clamp = |v: f64| if v.is_finite() { v.max(0.0) } else { 0.0 };
+        let safe_vp = Vec2::new(clamp(viewport.x), clamp(viewport.y));
+        if viewport.is_finite() && viewport.x >= 0.0 && viewport.y >= 0.0 {
+            self.viewport = viewport;
+        }
+        self.with_frame_input(safe_vp, |scratch, input| scratch.build(input))
     }
 
     /// Borrow the latest prepared GPU buffers without rebuilding.

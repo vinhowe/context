@@ -237,50 +237,50 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
     }
 }
 
-/// Rename a Section node atomically.
-pub fn set_section_title(engine: &mut CanvasEngine, node_id: &NodeId, title: &str) -> bool {
-    let Some(existing) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
-        return false;
-    };
-    let mut updated = existing;
-    let NodeKind::Section {
-        title: ref mut t, ..
-    } = updated.kind
-    else {
-        return false;
-    };
-    let clean = title.trim().to_owned();
-    let next_title = if clean.is_empty() {
-        "Section".to_owned()
-    } else {
-        clean
-    };
-    if *t == next_title {
-        return false;
+impl CanvasEngine {
+    /// Rename a Section node atomically.
+    pub fn set_section_title(&mut self, node_id: &NodeId, title: &str) -> bool {
+        let Some(mut updated) = self.sync.view_doc.nodes.get(node_id).cloned() else {
+            return false;
+        };
+        let NodeKind::Section {
+            title: ref mut t, ..
+        } = updated.kind
+        else {
+            return false;
+        };
+        let clean = title.trim().to_owned();
+        let next_title = if clean.is_empty() {
+            "Section".to_owned()
+        } else {
+            clean
+        };
+        if *t == next_title {
+            return false;
+        }
+        *t = next_title;
+        self.dispatch(&Command::update(vec![updated])).is_ok()
     }
-    *t = next_title;
-    engine.dispatch(&Command::update(vec![updated])).is_ok()
-}
 
-/// Set or clear a Connector's mid-line label atomically.
-pub fn set_connector_label(engine: &mut CanvasEngine, node_id: &NodeId, label: &str) -> bool {
-    let Some(existing) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
-        return false;
-    };
-    let mut updated = existing;
-    let NodeKind::Connector {
-        label: ref mut cur, ..
-    } = updated.kind
-    else {
-        return false;
-    };
-    let clean = label.trim();
-    let next_label = (!clean.is_empty()).then(|| clean.to_owned());
-    if *cur == next_label {
-        return false;
+    /// Set or clear a Connector's mid-line label atomically.
+    pub fn set_connector_label(&mut self, node_id: &NodeId, label: &str) -> bool {
+        let Some(mut updated) = self.sync.view_doc.nodes.get(node_id).cloned() else {
+            return false;
+        };
+        let NodeKind::Connector {
+            label: ref mut cur, ..
+        } = updated.kind
+        else {
+            return false;
+        };
+        let clean = label.trim();
+        let next_label = (!clean.is_empty()).then(|| clean.to_owned());
+        if *cur == next_label {
+            return false;
+        }
+        *cur = next_label;
+        self.dispatch(&Command::update(vec![updated])).is_ok()
     }
-    *cur = next_label;
-    engine.dispatch(&Command::update(vec![updated])).is_ok()
 }
 
 /// `Enter` on single selection: drill into Group (selecting first child), edit Card, or request Connector label edit.

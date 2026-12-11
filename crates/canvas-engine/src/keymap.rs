@@ -1,5 +1,5 @@
 use crate::action_toast::{ActionToast, InvocationSource};
-use crate::actions::{ALL_ACTIONS, ActionEffect, ActionId, execute_action_with_source};
+use crate::actions::{ALL_ACTIONS, ActionEffect, ActionId};
 use crate::{CanvasEngine, ToolMode, ToolState};
 use canvas_math::Vec2;
 use serde::Serialize;
@@ -73,8 +73,7 @@ fn handle_editing_key_down(
         };
     }
     if press.mods == 0 && (press.key == "Escape" || press.code == "Escape") {
-        let outcome = execute_action_with_source(
-            engine,
+        let outcome = engine.execute_action_with_source(
             ActionId::EscapeContext,
             viewport,
             InvocationSource::Shortcut,
@@ -91,135 +90,134 @@ fn handle_editing_key_down(
     KeyOutcome::ignored()
 }
 
-/// Resolve and execute a normalized key-down against context-gated Figma defaults + user overrides.
-pub fn handle_key_down(
-    engine: &mut CanvasEngine,
-    press: &KeyPress<'_>,
-    viewport: Vec2,
-) -> KeyOutcome {
-    let has_primary = (press.mods & MOD_PRIMARY) != 0;
-    let has_shift = (press.mods & MOD_SHIFT) != 0;
-    let has_alt = (press.mods & MOD_ALT) != 0;
+impl CanvasEngine {
+    /// Resolve and execute a normalized key-down against context-gated Figma defaults + user overrides.
+    pub fn handle_key_down(&mut self, press: &KeyPress<'_>, viewport: Vec2) -> KeyOutcome {
+        let has_primary = (press.mods & MOD_PRIMARY) != 0;
+        let has_shift = (press.mods & MOD_SHIFT) != 0;
+        let has_alt = (press.mods & MOD_ALT) != 0;
 
-    // 1. Command Palette (`Mod+K` or `Mod+/`) and Show/Hide UI (`Mod+\`) work everywhere
-    if has_primary && !has_shift && (press.key.eq_ignore_ascii_case("k") || press.key == "/") {
-        return KeyOutcome {
-            handled: true,
-            effect: ActionEffect::OpenPalette.as_str(),
-            action_id: Some(ActionId::OpenCommandPalette.key()),
-            space_pan: None,
-            prefs_changed: false,
-            toast: None,
-        };
-    }
-    if has_primary && !has_shift && !has_alt && (press.key == "\\" || press.code == "Backslash") {
-        return KeyOutcome {
-            handled: true,
-            effect: ActionEffect::ToggleUi.as_str(),
-            action_id: Some(ActionId::ToggleUi.key()),
-            space_pan: None,
-            prefs_changed: false,
-            toast: None,
-        };
-    }
-
-    if matches!(
-        engine.tool,
-        ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
-    ) {
-        return handle_editing_key_down(engine, press, viewport);
-    }
-
-    // 2. Spring-loaded Space pan (hold Space to pan temporarily)
-    if !has_primary && (press.code == "Space" || press.key == " ") {
-        if !engine.space_pan_active {
-            engine.space_pan_active = true;
+        // 1. Command Palette (`Mod+K` or `Mod+/`) and Show/Hide UI (`Mod+\`) work everywhere
+        if has_primary && !has_shift && (press.key.eq_ignore_ascii_case("k") || press.key == "/") {
             return KeyOutcome {
                 handled: true,
-                effect: "space_pan",
-                action_id: None,
-                space_pan: Some(true),
+                effect: ActionEffect::OpenPalette.as_str(),
+                action_id: Some(ActionId::OpenCommandPalette.key()),
+                space_pan: None,
                 prefs_changed: false,
                 toast: None,
             };
         }
-        return KeyOutcome {
-            handled: true,
-            effect: "handled",
-            action_id: None,
-            space_pan: None,
-            prefs_changed: false,
-            toast: None,
-        };
-    }
+        if has_primary && !has_shift && !has_alt && (press.key == "\\" || press.code == "Backslash")
+        {
+            return KeyOutcome {
+                handled: true,
+                effect: ActionEffect::ToggleUi.as_str(),
+                action_id: Some(ActionId::ToggleUi.key()),
+                space_pan: None,
+                prefs_changed: false,
+                toast: None,
+            };
+        }
 
-    // 3. Resolve user overrides first, then canonical Figma/FigJam bindings
-    let Some(action_id) =
-        resolve_override(engine, press).or_else(|| resolve_default(engine, press))
-    else {
-        return KeyOutcome::ignored();
-    };
+        if matches!(
+            self.tool,
+            ToolState::EditingText { .. } | ToolState::InteractingWidget { .. }
+        ) {
+            return handle_editing_key_down(self, press, viewport);
+        }
 
-    // 4. Spring-loaded hold tracking for bare `E` (hold to erase, snap back on release)
-    if !engine.action_context.read_only
-        && action_id == ActionId::ToolEraser
-        && !has_primary
-        && !has_shift
-        && engine.tool_mode != ToolMode::Eraser
-        && engine.spring_hold.is_none()
-    {
-        engine.spring_hold = Some(SpringHold {
-            code: press.code.to_owned(),
-            previous_tool: engine.tool_mode,
-            down_ms: press.now_ms,
-        });
-    }
-
-    let outcome =
-        execute_action_with_source(engine, action_id, viewport, InvocationSource::Shortcut);
-    KeyOutcome {
-        handled: outcome.handled,
-        effect: outcome.effect,
-        action_id: Some(action_id.key()),
-        space_pan: None,
-        prefs_changed: outcome.prefs_changed,
-        toast: outcome.toast,
-    }
-}
-
-/// Handle key-up for spring-loaded holds (`Space` pan release, held `E` snap-back).
-pub fn handle_key_up(engine: &mut CanvasEngine, code: &str, now_ms: i64) -> KeyOutcome {
-    if (code == "Space" || code == " ") && engine.space_pan_active {
-        engine.space_pan_active = false;
-        return KeyOutcome {
-            handled: true,
-            effect: "space_pan",
-            action_id: None,
-            space_pan: Some(false),
-            prefs_changed: false,
-            toast: None,
-        };
-    }
-
-    if let Some(hold) = engine.spring_hold.take() {
-        if hold.code == code {
-            if now_ms.saturating_sub(hold.down_ms) >= SPRING_HOLD_THRESHOLD_MS {
-                engine.set_tool_mode(hold.previous_tool);
+        // 2. Spring-loaded Space pan (hold Space to pan temporarily)
+        if !has_primary && (press.code == "Space" || press.key == " ") {
+            if !self.space_pan_active {
+                self.space_pan_active = true;
                 return KeyOutcome {
                     handled: true,
-                    effect: ActionEffect::Handled.as_str(),
+                    effect: "space_pan",
                     action_id: None,
-                    space_pan: None,
+                    space_pan: Some(true),
                     prefs_changed: false,
                     toast: None,
                 };
             }
-            return KeyOutcome::ignored();
+            return KeyOutcome {
+                handled: true,
+                effect: "handled",
+                action_id: None,
+                space_pan: None,
+                prefs_changed: false,
+                toast: None,
+            };
         }
-        engine.spring_hold = Some(hold);
+
+        // 3. Resolve user overrides first, then canonical Figma/FigJam bindings
+        let Some(action_id) =
+            resolve_override(self, press).or_else(|| resolve_default(self, press))
+        else {
+            return KeyOutcome::ignored();
+        };
+
+        // 4. Spring-loaded hold tracking for bare `E` (hold to erase, snap back on release)
+        if !self.action_context.read_only
+            && action_id == ActionId::ToolEraser
+            && !has_primary
+            && !has_shift
+            && self.tool_mode != ToolMode::Eraser
+            && self.spring_hold.is_none()
+        {
+            self.spring_hold = Some(SpringHold {
+                code: press.code.to_owned(),
+                previous_tool: self.tool_mode,
+                down_ms: press.now_ms,
+            });
+        }
+
+        let outcome =
+            self.execute_action_with_source(action_id, viewport, InvocationSource::Shortcut);
+        KeyOutcome {
+            handled: outcome.handled,
+            effect: outcome.effect,
+            action_id: Some(action_id.key()),
+            space_pan: None,
+            prefs_changed: outcome.prefs_changed,
+            toast: outcome.toast,
+        }
     }
 
-    KeyOutcome::ignored()
+    /// Handle key-up for spring-loaded holds (`Space` pan release, held `E` snap-back).
+    pub fn handle_key_up(&mut self, code: &str, now_ms: i64) -> KeyOutcome {
+        if (code == "Space" || code == " ") && self.space_pan_active {
+            self.space_pan_active = false;
+            return KeyOutcome {
+                handled: true,
+                effect: "space_pan",
+                action_id: None,
+                space_pan: Some(false),
+                prefs_changed: false,
+                toast: None,
+            };
+        }
+
+        if let Some(hold) = self.spring_hold.take() {
+            if hold.code == code {
+                if now_ms.saturating_sub(hold.down_ms) >= SPRING_HOLD_THRESHOLD_MS {
+                    self.set_tool_mode(hold.previous_tool);
+                    return KeyOutcome {
+                        handled: true,
+                        effect: ActionEffect::Handled.as_str(),
+                        action_id: None,
+                        space_pan: None,
+                        prefs_changed: false,
+                        toast: None,
+                    };
+                }
+                return KeyOutcome::ignored();
+            }
+            self.spring_hold = Some(hold);
+        }
+
+        KeyOutcome::ignored()
+    }
 }
 
 fn resolve_override(engine: &CanvasEngine, press: &KeyPress<'_>) -> Option<ActionId> {

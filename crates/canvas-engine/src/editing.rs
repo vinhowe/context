@@ -57,191 +57,275 @@ pub struct VisibleConnector {
     pub is_selected: bool,
 }
 
-/// Double-click / double-tap handler at `screen_pos`:
-/// - If clicking inside a collapsed `NodeKind::Group`, drills into the group and selects the child (returns `None`).
-/// - Otherwise enters Focus-Swap editing on a `Card` / loose text node with exact caret placement.
-pub fn begin_editing_at(engine: &mut CanvasEngine, screen_pos: Vec2) -> Option<EditSessionView> {
-    if !screen_pos.is_finite() {
-        return None;
-    }
-    let world = engine.camera.screen_to_world(screen_pos);
-    if !crate::is_bounded_world(world) {
-        return None;
-    }
-    let leaf_id = hit_test_leaf_node_with_layout(
-        &engine.sync.view_doc,
-        &engine.sync.text,
-        world,
-        engine.camera.zoom,
-        Some(engine.layout_hook()),
-    )?;
+impl CanvasEngine {
+    /// Double-click / double-tap handler at `screen_pos`:
+    /// - If clicking inside a collapsed `NodeKind::Group`, drills into the group and selects the child (returns `None`).
+    /// - Otherwise enters Focus-Swap editing on a `Card` / loose text node with exact caret placement.
+    pub fn begin_editing_at(&mut self, screen_pos: Vec2) -> Option<EditSessionView> {
+        if !screen_pos.is_finite() {
+            return None;
+        }
+        let world = self.camera.screen_to_world(screen_pos);
+        if !crate::is_bounded_world(world) {
+            return None;
+        }
+        let leaf_id = hit_test_leaf_node_with_layout(
+            &self.sync.view_doc,
+            &self.sync.text,
+            world,
+            self.camera.zoom,
+            Some(self.layout_hook()),
+        )?;
 
-    // Figma-style Group drill-in: double-click enters one group nesting level instead of jumping straight into text.
-    let outer = selectable_unit_for(
-        &engine.sync.view_doc,
-        &leaf_id,
-        engine.entered_group.as_ref(),
-    );
-    if outer != leaf_id
-        && engine
+        // Figma-style Group drill-in: double-click enters one group nesting level instead of jumping straight into text.
+        let outer = selectable_unit_for(&self.sync.view_doc, &leaf_id, self.entered_group.as_ref());
+        if outer != leaf_id
+            && self
+                .sync
+                .view_doc
+                .nodes
+                .get(&outer)
+                .is_some_and(|n| matches!(n.kind, NodeKind::Group))
+        {
+            self.entered_group = Some(outer);
+            let next_unit =
+                selectable_unit_for(&self.sync.view_doc, &leaf_id, self.entered_group.as_ref());
+            self.selection.clear();
+            self.selection.insert(next_unit);
+            return None;
+        }
+
+        let target = self.sync.view_doc.nodes.get(&leaf_id)?.clone();
+        let (text_key, style) = card_text_and_style(&target)?;
+        let text = self.sync.text.get_text(text_key);
+        let (eff_bounds, rot) = {
+            let scene = self.effective_scene();
+            (
+                scene.effective_node_bounds(&self.sync.text, &target),
+                scene.node_rotation(&target),
+            )
+        };
+        let layout = self.layout_card(&text, eff_bounds.width, &style);
+        let local = world_to_node_local(world, eff_bounds, rot);
+        let dy =
+            canvas_layout::card_vertical_offset(&style, eff_bounds.height, layout.content_height);
+        let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y - dy);
+        self.selection.clear();
+        self.selection.insert(target.id.clone());
+        self.tool = ToolState::EditingText {
+            node_id: target.id,
+            caret_utf16,
+        };
+        self.active_edit_session()
+    }
+
+    /// Begin Focus-Swap editing on a specific card node ID (placing caret at the end of its text).
+    pub fn begin_editing_node(&mut self, node_id: &NodeId) -> Option<EditSessionView> {
+        let target = self.sync.view_doc.nodes.get(node_id)?;
+        let text_key = card_text_key(target)?;
+        let text = self.sync.text.get_text(text_key);
+        let caret_utf16 = text.encode_utf16().count();
+        self.tool = ToolState::EditingText {
+            node_id: node_id.clone(),
+            caret_utf16,
+        };
+        self.active_edit_session()
+    }
+
+    /// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish)
+    /// and ensures persisted bounds match the final layout tightly.
+    pub fn end_editing(&mut self) {
+        let ToolState::EditingText { node_id, .. } = &self.tool else {
+            return;
+        };
+        let node_id = node_id.clone();
+        self.tool = ToolState::Idle;
+        let info = self
             .sync
             .view_doc
             .nodes
-            .get(&outer)
-            .is_some_and(|n| matches!(n.kind, NodeKind::Group))
-    {
-        engine.entered_group = Some(outer);
-        let next_unit = selectable_unit_for(
-            &engine.sync.view_doc,
-            &leaf_id,
-            engine.entered_group.as_ref(),
-        );
-        engine.selection.clear();
-        engine.selection.insert(next_unit);
-        return None;
-    }
-
-    let target = engine.sync.view_doc.nodes.get(&leaf_id)?.clone();
-    let (text_key, style) = card_text_and_style(&target)?;
-    let text = engine.sync.text.get_text(text_key);
-    let (eff_bounds, rot) = {
-        let scene = engine.effective_scene();
-        (
-            scene.effective_node_bounds(&engine.sync.text, &target),
-            scene.node_rotation(&target),
-        )
-    };
-    let layout = engine.layout_card(&text, eff_bounds.width, &style);
-    let local = world_to_node_local(world, eff_bounds, rot);
-    let dy = canvas_layout::card_vertical_offset(&style, eff_bounds.height, layout.content_height);
-    let caret_utf16 = layout.hit_test_utf16(&text, local.x, local.y - dy);
-    engine.selection.clear();
-    engine.selection.insert(target.id.clone());
-    engine.tool = ToolState::EditingText {
-        node_id: target.id,
-        caret_utf16,
-    };
-    active_edit_session(engine)
-}
-
-/// Begin Focus-Swap editing on a specific card node ID (placing caret at the end of its text).
-pub fn begin_editing_node(engine: &mut CanvasEngine, node_id: &NodeId) -> Option<EditSessionView> {
-    let target = engine.sync.view_doc.nodes.get(node_id)?;
-    let text_key = card_text_key(target)?;
-    let text = engine.sync.text.get_text(text_key);
-    let caret_utf16 = text.encode_utf16().count();
-    engine.tool = ToolState::EditingText {
-        node_id: node_id.clone(),
-        caret_utf16,
-    };
-    active_edit_session(engine)
-}
-
-/// Exit editing cleanly; auto-deletes empty `CardChrome::Loose` nodes (Figma polish)
-/// and ensures persisted bounds match the final layout tightly.
-pub fn end_editing(engine: &mut CanvasEngine) {
-    let ToolState::EditingText { node_id, .. } = &engine.tool else {
-        return;
-    };
-    let node_id = node_id.clone();
-    engine.tool = ToolState::Idle;
-    let info = engine
-        .sync
-        .view_doc
-        .nodes
-        .get(&node_id)
-        .and_then(card_text_and_style)
-        .map(|(key, style)| (key.to_owned(), style));
-    if let Some((text_key, style)) = info
-        && style.chrome == CardChrome::Loose
-    {
-        if engine.sync.text.get_text(&text_key).trim().is_empty() {
-            let _ = engine
-                .sync
-                .queue_local_patch(canvas_schema::AtomicPatch::new(
+            .get(&node_id)
+            .and_then(card_text_and_style)
+            .map(|(key, style)| (key.to_owned(), style));
+        if let Some((text_key, style)) = info
+            && style.chrome == CardChrome::Loose
+        {
+            if self.sync.text.get_text(&text_key).trim().is_empty() {
+                let _ = self.sync.queue_local_patch(canvas_schema::AtomicPatch::new(
                     vec![canvas_schema::NodeOp::Remove(node_id.clone())],
                     Vec::new(),
                     None,
                 ));
-            engine.selection.remove(&node_id);
-        } else {
-            fit_card_bounds_to_layout(engine, &node_id, &text_key);
+                self.selection.remove(&node_id);
+            } else {
+                fit_card_bounds_to_layout(self, &node_id, &text_key);
+            }
         }
     }
-}
 
-/// Project the active Focus-Swap edit session into screen coordinates (or `None` if not editing).
-#[must_use]
-pub fn active_edit_session(engine: &CanvasEngine) -> Option<EditSessionView> {
-    let ToolState::EditingText {
-        node_id,
-        caret_utf16,
-    } = &engine.tool
-    else {
-        return None;
-    };
-    let node = engine.sync.view_doc.nodes.get(node_id)?;
-    let (text_key, style) = card_text_and_style(node)?;
-    let raw_fill = match &node.kind {
-        NodeKind::Card { fill, .. } => *fill,
-        _ => Oklch::new(0.0, 0.0, 0.0, 0.0),
-    };
-    let fill = (style.chrome == CardChrome::Card)
-        .then(|| crate::resolve_card_fill_oklch(raw_fill, engine.is_dark))
-        .flatten();
-    let text = engine.sync.text.get_text(text_key);
-    let scene = engine.effective_scene();
-    let style = scene.card_style(node, style);
-    let eff = scene.effective_node_bounds(&engine.sync.text, node);
-    let rot = scene.node_rotation(node);
-    let z = Camera::clamped_zoom(engine.camera.zoom);
-    let top_left = engine.camera.world_to_screen(Vec2::new(eff.x, eff.y));
-    Some(EditSessionView {
-        node_id: node.id.0.clone(),
-        screen_x: top_left.x,
-        screen_y: top_left.y,
-        screen_width: eff.width * z,
-        screen_height: eff.height * z,
-        rotation_rad: rot,
-        use_upright_lens: rot.abs() > UPRIGHT_LENS_THRESHOLD_RAD,
-        zoom: z,
-        text,
-        caret_utf16: *caret_utf16,
-        style,
-        fill,
-    })
-}
+    /// Project the active Focus-Swap edit session into screen coordinates (or `None` if not editing).
+    #[must_use]
+    pub fn active_edit_session(&self) -> Option<EditSessionView> {
+        let ToolState::EditingText {
+            node_id,
+            caret_utf16,
+        } = &self.tool
+        else {
+            return None;
+        };
+        let node = self.sync.view_doc.nodes.get(node_id)?;
+        let (text_key, style) = card_text_and_style(node)?;
+        let raw_fill = match &node.kind {
+            NodeKind::Card { fill, .. } => *fill,
+            _ => Oklch::new(0.0, 0.0, 0.0, 0.0),
+        };
+        let fill = (style.chrome == CardChrome::Card)
+            .then(|| crate::resolve_card_fill_oklch(raw_fill, self.is_dark))
+            .flatten();
+        let text = self.sync.text.get_text(text_key);
+        let scene = self.effective_scene();
+        let style = scene.card_style(node, style);
+        let eff = scene.effective_node_bounds(&self.sync.text, node);
+        let rot = scene.node_rotation(node);
+        let z = Camera::clamped_zoom(self.camera.zoom);
+        let top_left = self.camera.world_to_screen(Vec2::new(eff.x, eff.y));
+        Some(EditSessionView {
+            node_id: node.id.0.clone(),
+            screen_x: top_left.x,
+            screen_y: top_left.y,
+            screen_width: eff.width * z,
+            screen_height: eff.height * z,
+            rotation_rad: rot,
+            use_upright_lens: rot.abs() > UPRIGHT_LENS_THRESHOLD_RAD,
+            zoom: z,
+            text,
+            caret_utf16: *caret_utf16,
+            style,
+            fill,
+        })
+    }
 
-/// Apply a UTF-16 splice from the Focus-Swap native editor into `Loro` and update card/loose bounds.
-pub fn apply_text_splice(
-    engine: &mut CanvasEngine,
-    node_id: &NodeId,
-    splice: &Utf16Splice,
-    next_caret: usize,
-) -> bool {
-    let Some(text_key) = engine
-        .sync
-        .view_doc
-        .nodes
-        .get(node_id)
-        .and_then(card_text_key)
-        .map(str::to_owned)
-    else {
-        return false;
-    };
-    let changed = engine.sync.apply_local_text_splice(&text_key, splice);
-    if let ToolState::EditingText {
-        node_id: active_id,
-        caret_utf16,
-    } = &mut engine.tool
-        && active_id == node_id
-    {
-        *caret_utf16 = next_caret;
+    /// Apply a UTF-16 splice from the Focus-Swap native editor into `Loro` and update card/loose bounds.
+    pub fn apply_text_splice(
+        &mut self,
+        node_id: &NodeId,
+        splice: &Utf16Splice,
+        next_caret: usize,
+    ) -> bool {
+        let Some(text_key) = self
+            .sync
+            .view_doc
+            .nodes
+            .get(node_id)
+            .and_then(card_text_key)
+            .map(str::to_owned)
+        else {
+            return false;
+        };
+        let changed = self.sync.apply_local_text_splice(&text_key, splice);
+        if let ToolState::EditingText {
+            node_id: active_id,
+            caret_utf16,
+        } = &mut self.tool
+            && active_id == node_id
+        {
+            *caret_utf16 = next_caret;
+        }
+        if changed && self.peers.active_pose(node_id).is_none() {
+            fit_card_bounds_to_layout(self, node_id, &text_key);
+        }
+        changed
     }
-    if changed && engine.peers.active_pose(node_id).is_none() {
-        fit_card_bounds_to_layout(engine, node_id, &text_key);
+
+    /// Project all visible `FigJam` Sections with screen-space header pill geometry.
+    #[must_use]
+    pub fn visible_sections(&self, viewport: Vec2) -> Vec<VisibleSection> {
+        let z = Camera::clamped_zoom(self.camera.zoom);
+        let view_world = sanitize_view_world(self.camera, viewport, z);
+        let scene = self.effective_scene();
+        let sections = crate::selection_style::section_nested::visible_sections_ordered(
+            &self.sync.view_doc,
+            self.sync.view_doc.nodes.values(),
+        );
+
+        sections
+            .into_iter()
+            .filter_map(|node| {
+                let NodeKind::Section {
+                    title,
+                    fill,
+                    is_hidden,
+                } = &node.kind
+                else {
+                    return None;
+                };
+                let bounds = scene.node_bounds_raw(node);
+                let hdr = scene.section_header_rect(node);
+                if !bounds.intersects(view_world) && !hdr.intersects(view_world) {
+                    return None;
+                }
+                let tl = self.camera.world_to_screen(Vec2::new(bounds.x, bounds.y));
+                let htl = self.camera.world_to_screen(Vec2::new(hdr.x, hdr.y));
+                Some(VisibleSection {
+                    node_id: node.id.0.clone(),
+                    title: title.clone(),
+                    fill: *fill,
+                    header_x: htl.x,
+                    header_y: htl.y,
+                    header_width: hdr.width * z,
+                    header_height: hdr.height * z,
+                    screen_x: tl.x,
+                    screen_y: tl.y,
+                    screen_width: bounds.width * z,
+                    screen_height: bounds.height * z,
+                    zoom: z,
+                    is_selected: self.selection.contains(&node.id),
+                    is_hidden: *is_hidden,
+                })
+            })
+            .collect()
     }
-    changed
+
+    /// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
+    #[must_use]
+    pub fn visible_connectors(&self, viewport: Vec2) -> Vec<VisibleConnector> {
+        let z = Camera::clamped_zoom(self.camera.zoom);
+        let view_world = sanitize_view_world(self.camera, viewport, z);
+        let mut conns: Vec<&Node> = self
+            .sync
+            .view_doc
+            .nodes
+            .values()
+            .filter(|n| matches!(n.kind, NodeKind::Connector { .. }))
+            .collect();
+        conns.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
+
+        let scene = self.effective_scene();
+        conns
+            .into_iter()
+            .filter_map(|node| {
+                let NodeKind::Connector { color, label, .. } = &node.kind else {
+                    return None;
+                };
+                let bounds = connector_bounds_in_scene(&scene, &self.sync.text, node);
+                if !bounds.intersects(view_world) {
+                    return None;
+                }
+                let route = route_connector_in_scene(&scene, &self.sync.text, node)?;
+                let mid_world = connector_midpoint(&route);
+                let mid_screen = self.camera.world_to_screen(mid_world);
+                Some(VisibleConnector {
+                    node_id: node.id.0.clone(),
+                    label: label.clone(),
+                    mid_x: mid_screen.x,
+                    mid_y: mid_screen.y,
+                    color: *color,
+                    zoom: z,
+                    is_selected: self.selection.contains(&node.id),
+                })
+            })
+            .collect()
+    }
 }
 
 fn sanitize_view_world(camera: Camera, viewport: Vec2, zoom: f64) -> Rect {
@@ -261,96 +345,6 @@ fn sanitize_view_world(camera: Camera, viewport: Vec2, zoom: f64) -> Rect {
         (vp_w / zoom).min(f64::MAX),
         (vp_h / zoom).min(f64::MAX),
     )
-}
-
-/// Project all visible `FigJam` Sections with screen-space header pill geometry.
-#[must_use]
-pub fn visible_sections(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleSection> {
-    let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = sanitize_view_world(engine.camera, viewport, z);
-    let scene = engine.effective_scene();
-    let sections = crate::selection_style::section_nested::visible_sections_ordered(
-        &engine.sync.view_doc,
-        engine.sync.view_doc.nodes.values(),
-    );
-
-    sections
-        .into_iter()
-        .filter_map(|node| {
-            let NodeKind::Section {
-                title,
-                fill,
-                is_hidden,
-            } = &node.kind
-            else {
-                return None;
-            };
-            let bounds = scene.node_bounds_raw(node);
-            let hdr = scene.section_header_rect(node);
-            if !bounds.intersects(view_world) && !hdr.intersects(view_world) {
-                return None;
-            }
-            let tl = engine.camera.world_to_screen(Vec2::new(bounds.x, bounds.y));
-            let htl = engine.camera.world_to_screen(Vec2::new(hdr.x, hdr.y));
-            Some(VisibleSection {
-                node_id: node.id.0.clone(),
-                title: title.clone(),
-                fill: *fill,
-                header_x: htl.x,
-                header_y: htl.y,
-                header_width: hdr.width * z,
-                header_height: hdr.height * z,
-                screen_x: tl.x,
-                screen_y: tl.y,
-                screen_width: bounds.width * z,
-                screen_height: bounds.height * z,
-                zoom: z,
-                is_selected: engine.selection.contains(&node.id),
-                is_hidden: *is_hidden,
-            })
-        })
-        .collect()
-}
-
-/// Project all visible `FigJam` Connectors with screen-space mid-line label positions.
-#[must_use]
-pub fn visible_connectors(engine: &CanvasEngine, viewport: Vec2) -> Vec<VisibleConnector> {
-    let z = Camera::clamped_zoom(engine.camera.zoom);
-    let view_world = sanitize_view_world(engine.camera, viewport, z);
-    let mut conns: Vec<&Node> = engine
-        .sync
-        .view_doc
-        .nodes
-        .values()
-        .filter(|n| matches!(n.kind, NodeKind::Connector { .. }))
-        .collect();
-    conns.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
-
-    let scene = engine.effective_scene();
-    conns
-        .into_iter()
-        .filter_map(|node| {
-            let NodeKind::Connector { color, label, .. } = &node.kind else {
-                return None;
-            };
-            let bounds = connector_bounds_in_scene(&scene, &engine.sync.text, node);
-            if !bounds.intersects(view_world) {
-                return None;
-            }
-            let route = route_connector_in_scene(&scene, &engine.sync.text, node)?;
-            let mid_world = connector_midpoint(&route);
-            let mid_screen = engine.camera.world_to_screen(mid_world);
-            Some(VisibleConnector {
-                node_id: node.id.0.clone(),
-                label: label.clone(),
-                mid_x: mid_screen.x,
-                mid_y: mid_screen.y,
-                color: *color,
-                zoom: z,
-                is_selected: engine.selection.contains(&node.id),
-            })
-        })
-        .collect()
 }
 
 pub(crate) fn card_text_key(node: &Node) -> Option<&str> {

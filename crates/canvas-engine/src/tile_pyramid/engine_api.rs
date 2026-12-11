@@ -225,33 +225,9 @@ impl CanvasEngine {
     /// Prepare the GPU draw buffers for baking pending tile layer `bake_idx` (`0..pending_tile_bake_count()`).
     #[must_use]
     pub fn prepare_tile_bake_frame(&mut self, bake_idx: usize) -> Option<TileBakeFrame<'_>> {
-        let font_gen = self.fonts.generation();
-        self.scratch.build_tile_bake_frame(
-            bake_idx,
-            &mut FrameInput {
-                doc: &self.sync.view_doc,
-                text: &self.sync.text,
-                tool: &self.tool,
-                peers: &self.peers,
-                camera: self.camera,
-                viewport: self.viewport,
-                dpr: self.dpr,
-                active_color: self.prefs.active_color(),
-                is_dark: self.is_dark,
-                layout: Some((&self.layout_runtime, font_gen)),
-                fonts: &self.fonts,
-                slug_cache: &mut self.slug_cache,
-                media_statuses: &self.media_statuses,
-                favicons: &self.favicons,
-                paused_widgets: &self.paused_widgets,
-                selection: &self.selection,
-                hovered_node: self.hovered_node.as_ref(),
-                hover_screen: self.hover_screen,
-                tool_mode: self.tool_mode,
-                input_modality: self.input_modality,
-                inline_edit: &self.inline_edit,
-                html_in_canvas_enabled: self.host_caps.0,
-            },
-        )
+        let viewport = self.viewport;
+        self.with_frame_input(viewport, |scratch, input| {
+            scratch.build_tile_bake_frame(bake_idx, input)
+        })
     }
 }
