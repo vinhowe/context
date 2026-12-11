@@ -1,6 +1,6 @@
 // Flat-projected 3-level sidebar outline tree (Task -> Item / Split view -> Split member / Closed item)
 // and vim key-sequence bindings built on the shared `@context/ui/keys` engine.
-import { EMPTY, keyToken, parseKeys, step, type KeySequenceBinding, type Pending } from "@context/ui/keys";
+import { KeySequenceRunner, keyToken, parseKeys, type KeySequenceBinding } from "@context/ui/keys";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { buildTaskSidebarEntries, closedItemKey, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
 import type { TaskCardEntry, TaskClosedItem } from "./types";
@@ -238,7 +238,7 @@ export interface SidebarVimActions {
   readonly splitNew: () => void;
   readonly openBelow: () => void;
   readonly openAbove: () => void;
-  readonly rename: () => void;
+  readonly edit: (insert: "start" | "end" | false) => void;
   readonly indent: () => void;
   readonly outdent: () => void;
   readonly reorder: (delta: -1 | 1) => void;
@@ -279,9 +279,12 @@ function makeBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
     ["v", actions.splitNew],
     ["o", actions.openBelow],
     ["O", actions.openAbove],
-    ["r", actions.rename],
-    ["i", actions.rename],
-    ["a", actions.rename],
+    ["i", () => actions.edit("start")],
+    ["I", () => actions.edit("start")],
+    ["a", () => actions.edit("end")],
+    ["A", () => actions.edit("end")],
+    ["r", () => actions.edit("end")],
+    ["e", () => actions.edit(false)],
     ["<Tab>", actions.indent],
     [">>", actions.indent],
     ["<S-Tab>", actions.outdent],
@@ -300,56 +303,29 @@ function makeBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
   return entries.map(([seq, run]) => ({ keys: parseKeys(seq), run }));
 }
 
-/** Stateful key-sequence runner for the sidebar outline (reuses `@context/ui/keys` `step`). */
+/** Stateful key-sequence runner for the sidebar outline (shares `@context/ui/keys` `KeySequenceRunner`). */
 export class SidebarVimKeySeq {
-  private pending: Pending = EMPTY;
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private readonly bindings: readonly SidebarBinding[];
+  private readonly runner: KeySequenceRunner<SidebarBinding>;
 
-  constructor(
-    actions: SidebarVimActions,
-    private readonly onPending: (pending: string) => void = () => undefined,
-  ) {
-    this.bindings = makeBindings(actions);
+  constructor(actions: SidebarVimActions, onPending: (pending: string) => void = () => undefined) {
+    const bindings = makeBindings(actions);
+    this.runner = new KeySequenceRunner(
+      () => bindings,
+      (binding) => binding.run(),
+      onPending,
+    );
   }
 
   feedEvent(e: KeyboardEvent): boolean {
     const tok = keyToken(e);
-    if (!tok) return false;
-    return this.feedToken(tok);
+    return tok ? this.runner.feed(tok) : false;
   }
 
   feedToken(tok: string): boolean {
-    const result = step(this.bindings, this.pending, tok, false);
-    this.clearTimer();
-    if (result.kind === "run") {
-      this.reset();
-      result.binding.run();
-      return true;
-    }
-    if (result.kind === "pending") {
-      this.pending = result.pending;
-      this.onPending(result.pending.keys.join(""));
-      const exact = result.exact;
-      this.timer = setTimeout(() => {
-        this.reset();
-        exact?.run();
-      }, 900);
-      return true;
-    }
-    const hadPrefix = this.pending.keys.length > 0;
-    this.reset();
-    return hadPrefix && tok === "<Esc>";
+    return this.runner.feed(tok);
   }
 
   reset(): void {
-    this.clearTimer();
-    this.pending = EMPTY;
-    this.onPending("");
-  }
-
-  private clearTimer(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    this.runner.reset();
   }
 }

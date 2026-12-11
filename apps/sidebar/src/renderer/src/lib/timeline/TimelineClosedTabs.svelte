@@ -4,6 +4,7 @@
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
+  import { rowTint } from "../stance";
   import { closedItemRowId, closedToggleRowId } from "./sidebar-tree";
   import { closedItemKey } from "./task-items";
   import type { TaskClosedItem } from "./types";
@@ -30,6 +31,7 @@
 
   const toggleId = $derived(closedToggleRowId(taskId));
   const toggleSelected = $derived(sidebarFocused && cursorRowId === toggleId);
+  const toggleTint = $derived(rowTint(null, toggleSelected, sidebarFocused));
 </script>
 
 {#if closedItems.length > 0}
@@ -37,7 +39,8 @@
     data-sidebar-row={toggleId}
     class={cn(
       "relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground",
-      toggleSelected && "surface-row-selected text-foreground",
+      toggleTint,
+      toggleSelected && "text-foreground",
     )}
   >
     <GutterRow depth={1} selected={toggleSelected}>
@@ -64,7 +67,8 @@
         data-sidebar-row={rowId}
         class={cn(
           "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground",
-          rowSelected && "surface-row-selected text-foreground",
+          rowTint(null, rowSelected, sidebarFocused),
+          rowSelected && "text-foreground",
         )}
       >
         <GutterRow depth={2} selected={rowSelected}>

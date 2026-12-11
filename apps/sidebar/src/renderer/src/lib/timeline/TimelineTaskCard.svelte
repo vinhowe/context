@@ -2,9 +2,12 @@
   import { Copy } from "@context/dev-review";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
+  import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
+  import { rowTint } from "../stance";
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
@@ -33,11 +36,10 @@
     closedExpanded,
     cursorRowId = null,
     sidebarFocused = false,
-    renamingRowId = null,
-    renameDraft = "",
-    onRenameDraftChange,
-    onCommitRename,
-    onCancelRename,
+    editingRow = null,
+    onCommitEdit,
+    onCancelEdit,
+    onEditMode,
     liveTabsByUid,
     liveTitlesByKey,
     focusedSurfaceKey,
@@ -78,11 +80,10 @@
     closedExpanded: boolean;
     cursorRowId?: string | null;
     sidebarFocused?: boolean;
-    renamingRowId?: string | null;
-    renameDraft?: string;
-    onRenameDraftChange?: (value: string) => void;
-    onCommitRename?: () => void;
-    onCancelRename?: () => void;
+    editingRow?: { readonly rowId: string; readonly doc: string; readonly insert: "start" | "end" | false } | null;
+    onCommitEdit?: (text: string) => void;
+    onCancelEdit?: () => void;
+    onEditMode?: (mode: VimMode) => void;
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
     liveTitlesByKey: ReadonlyMap<string, string>;
     focusedSurfaceKey: string | null;
@@ -135,12 +136,10 @@
       ),
   );
   const tRowId = $derived(taskRowId(entry.task.id));
-  const taskRowSelected = $derived(
-    sidebarFocused ? cursorRowId === tRowId : entry.active && (!expanded || !hasFocusedChild),
-  );
-  const taskRowMuted = $derived(
-    sidebarFocused && cursorRowId !== tRowId && entry.active && (!expanded || !hasFocusedChild),
-  );
+  const taskIsCursor = $derived(sidebarFocused && cursorRowId === tRowId);
+  const taskIsActiveStage = $derived(entry.active && (!expanded || !hasFocusedChild));
+  const taskRowSelected = $derived(taskIsCursor || taskIsActiveStage);
+  const taskRowTint = $derived(rowTint(null, taskRowSelected, taskIsCursor));
   const dotTone = $derived(
     entry.active
       ? cn(
@@ -155,11 +154,6 @@
         ),
   );
 
-  function autofocusInput(node: HTMLInputElement): void {
-    node.focus();
-    node.select();
-  }
-
   function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
     drag.begin(
       event,
@@ -172,19 +166,15 @@
     return drag.dragging && drag.active?.key === `${entry.task.id}:${surfaceKey}`;
   }
 
-  function itemSelection(surfaceKey: string): { selected: boolean; mutedSelected: boolean } {
+  /** Shares Outliner `rowTint(null, selected, focused)`: rimmed highlight ONLY when sidebar is focused on this row. */
+  function itemSelection(surfaceKey: string): { selected: boolean; focused: boolean } {
     const rId = itemRowId(entry.task.id, surfaceKey);
+    const isCursor = sidebarFocused && cursorRowId === rId;
     const isStageFocused = entry.active && focusedSurfaceKey === surfaceKey;
     const isStageVisible = entry.active && visibleSurfaceKeys.has(surfaceKey);
-    if (sidebarFocused) {
-      return {
-        selected: cursorRowId === rId,
-        mutedSelected: cursorRowId !== rId && (isStageFocused || isStageVisible),
-      };
-    }
     return {
-      selected: isStageFocused,
-      mutedSelected: !isStageFocused && isStageVisible,
+      selected: isCursor || isStageFocused || (sidebarFocused && isStageVisible),
+      focused: isCursor,
     };
   }
 </script>
@@ -203,7 +193,7 @@
       {depth}
       title={item.link.title}
       selected={sel.selected}
-      mutedSelected={sel.mutedSelected}
+      focused={sel.focused}
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
@@ -223,7 +213,7 @@
       {depth}
       title={item.link.title}
       selected={sel.selected}
-      mutedSelected={sel.mutedSelected}
+      focused={sel.focused}
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
@@ -244,7 +234,7 @@
       {depth}
       title={item.link.title}
       selected={sel.selected}
-      mutedSelected={sel.mutedSelected}
+      focused={sel.focused}
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
@@ -267,7 +257,7 @@
       {depth}
       title={tab.title || tab.url}
       selected={sel.selected}
-      mutedSelected={sel.mutedSelected}
+      focused={sel.focused}
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
@@ -320,34 +310,22 @@
     data-sidebar-row={tRowId}
     class={cn(
       "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
-      taskRowSelected ? "surface-row-selected" : taskRowMuted ? "surface-row-selected-muted" : "",
+      taskRowTint,
     )}
   >
-    <GutterRow depth={0} selected={taskRowSelected || taskRowMuted}>
+    <GutterRow depth={0} selected={taskRowSelected}>
       {#snippet mark()}
         <GutterMark font="font-sans">
           <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
         </GutterMark>
       {/snippet}
-      {#if renamingRowId === tRowId}
-        <input
-          type="text"
-          value={renameDraft}
-          use:autofocusInput
-          aria-label={entry.task.name}
-          class="w-full rounded-xs bg-background px-1 font-sans font-medium tracking-tight text-foreground outline-none ring-1 ring-ring"
-          oninput={(e) => onRenameDraftChange?.(e.currentTarget.value)}
-          onkeydown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Enter") {
-              e.preventDefault();
-              onCommitRename?.();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              onCancelRename?.();
-            }
-          }}
-          onblur={() => onCommitRename?.()}
+      {#if editingRow?.rowId === tRowId}
+        <InlineVimLine
+          doc={editingRow.doc}
+          insert={editingRow.insert}
+          onsave={(text: string) => onCommitEdit?.(text)}
+          oncancel={() => onCancelEdit?.()}
+          onmode={onEditMode}
         />
       {:else}
         <button
@@ -474,8 +452,8 @@
         {@const splitExpanded = !collapsedSplits.has(sId)}
         {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
         {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
-        {@const splitSelected = sidebarFocused && cursorRowId === sId}
-        {@const splitMuted = !splitSelected && groupVisible && !splitExpanded}
+        {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
+        {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
         <div
           data-reorder-task={entry.task.id}
           data-reorder-key={itemEntry.groupKey}
@@ -483,13 +461,12 @@
           data-sidebar-row={sId}
           class={cn(
             "group/split relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
+            rowTint(null, splitSelected, splitIsCursor),
             splitSelected
-              ? "surface-row-selected font-medium text-foreground"
-              : splitMuted
-                ? "surface-row-selected-muted text-foreground"
-                : groupVisible
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+              ? "font-medium text-foreground"
+              : groupVisible
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
           )}
         >
           {#if groupDropLine === "before"}
@@ -497,7 +474,7 @@
           {:else if groupDropLine === "after"}
             <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
           {/if}
-          <GutterRow depth={1} selected={splitSelected || splitMuted}>
+          <GutterRow depth={1} selected={splitSelected}>
             {#snippet mark()}
               <GutterMark font="font-sans">
                 <Icon
@@ -506,25 +483,14 @@
                 />
               </GutterMark>
             {/snippet}
-            {#if renamingRowId === sId}
-              <input
-                type="text"
-                value={renameDraft}
-                use:autofocusInput
-                aria-label={copyPlain("browser.timeline.split_view")}
-                class="w-full rounded-xs bg-background px-1 font-sans tracking-tight text-foreground outline-none ring-1 ring-ring"
-                oninput={(e) => onRenameDraftChange?.(e.currentTarget.value)}
-                onkeydown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    onCommitRename?.();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    onCancelRename?.();
-                  }
-                }}
-                onblur={() => onCommitRename?.()}
+            {#if editingRow?.rowId === sId}
+              <InlineVimLine
+                doc={editingRow.doc}
+                insert={editingRow.insert}
+                placeholder={copyPlain("browser.timeline.split_view")}
+                onsave={(text: string) => onCommitEdit?.(text)}
+                oncancel={() => onCancelEdit?.()}
+                onmode={onEditMode}
               />
             {:else}
               <button

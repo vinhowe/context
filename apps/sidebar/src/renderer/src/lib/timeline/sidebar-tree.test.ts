@@ -251,7 +251,7 @@ describe("sidebar tree & vim operations", () => {
       splitNew: () => calls.push("split"),
       openBelow: () => calls.push("o"),
       openAbove: () => calls.push("O"),
-      rename: () => calls.push("r"),
+      edit: (mode) => calls.push(`edit:${String(mode)}`),
       indent: () => calls.push("tab"),
       outdent: () => calls.push("stab"),
       reorder: (d) => calls.push(`reorder:${d}`),
@@ -267,6 +267,9 @@ describe("sidebar tree & vim operations", () => {
     expect(seq.feedToken("<S-Tab>")).toBe(true);
     expect(seq.feedToken("J")).toBe(true);
     expect(seq.feedToken("D")).toBe(true);
-    expect(calls).toEqual(["dd", "stab", "reorder:1", "D"]);
+    expect(seq.feedToken("i")).toBe(true);
+    expect(seq.feedToken("a")).toBe(true);
+    expect(seq.feedToken("e")).toBe(true);
+    expect(calls).toEqual(["dd", "stab", "reorder:1", "D", "edit:start", "edit:end", "edit:false"]);
   });
 });

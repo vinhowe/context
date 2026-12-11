@@ -4,6 +4,7 @@
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
+  import { rowTint } from "../stance";
   import { taskDotClass, type TimelineTask } from "./types";
 
   const {
@@ -11,7 +12,7 @@
     rowId,
     depth = 1,
     selected = false,
-    mutedSelected = false,
+    focused = false,
     visible = false,
     dragging = false,
     dropLine = null,
@@ -29,7 +30,7 @@
     rowId?: string;
     depth?: number;
     selected?: boolean;
-    mutedSelected?: boolean;
+    focused?: boolean;
     visible?: boolean;
     dragging?: boolean;
     dropLine?: "before" | "after" | null;
@@ -43,6 +44,8 @@
     onRemove: () => void;
     onPointerDown?: (event: PointerEvent) => void;
   } = $props();
+
+  const tint = $derived(rowTint(null, selected, focused));
 </script>
 
 <div
@@ -53,11 +56,8 @@
     "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
     onPointerDown && "cursor-grab active:cursor-grabbing",
     dragging && "opacity-45",
-    selected
-      ? "surface-row-selected font-medium text-foreground"
-      : mutedSelected
-        ? "surface-row-selected-muted text-foreground"
-        : "text-sidebar-foreground hover:text-foreground",
+    tint,
+    selected ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
   )}
 >
   {#if dropLine === "before"}
@@ -65,7 +65,7 @@
   {:else if dropLine === "after"}
     <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
   {/if}
-  <GutterRow {depth} selected={selected || mutedSelected}>
+  <GutterRow {depth} {selected}>
     {#snippet mark()}
       <GutterMark font="font-sans">
         {@render leading()}
