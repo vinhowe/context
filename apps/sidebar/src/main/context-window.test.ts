@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+type PermissionRequestHandler = (contents: unknown, permission: string, callback: (granted: boolean) => void) => void;
+
 interface FakeWebContents extends EventEmitter {
   sent: { channel: string; payload: unknown }[];
   throttled: boolean;
@@ -11,9 +13,17 @@ interface FakeWebContents extends EventEmitter {
   destroyed: boolean;
   loadedUrl: string;
   windowOpenHandler: ((details: { url: string }) => { action: string }) | null;
+  permissionRequestHandler: PermissionRequestHandler | null;
+  replacedMisspellings: string[];
+  copiedImageCoords: { x: number; y: number }[];
+  session: {
+    setPermissionRequestHandler: (handler: PermissionRequestHandler) => void;
+  };
   isDestroyed: () => boolean;
   send: (channel: string, payload: unknown) => void;
   focus: () => void;
+  replaceMisspelling: (word: string) => void;
+  copyImageAt: (x: number, y: number) => void;
   setBackgroundThrottling: (allowed: boolean) => void;
   setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => void;
   loadURL: (url: string) => Promise<void>;
@@ -25,13 +35,21 @@ class FakeWebContentsView {
   bounds = { x: 0, y: 0, width: 0, height: 0 };
 
   constructor() {
-    this.webContents = Object.assign(new EventEmitter(), {
+    const wc: FakeWebContents = Object.assign(new EventEmitter(), {
       sent: [] as { channel: string; payload: unknown }[],
       throttled: false,
       focused: 0,
       destroyed: false,
       loadedUrl: "",
       windowOpenHandler: null as ((details: { url: string }) => { action: string }) | null,
+      permissionRequestHandler: null as PermissionRequestHandler | null,
+      replacedMisspellings: [] as string[],
+      copiedImageCoords: [] as { x: number; y: number }[],
+      session: {
+        setPermissionRequestHandler(handler: PermissionRequestHandler) {
+          wc.permissionRequestHandler = handler;
+        },
+      },
       isDestroyed() {
         return this.destroyed;
       },
@@ -40,6 +58,12 @@ class FakeWebContentsView {
       },
       focus() {
         this.focused++;
+      },
+      replaceMisspelling(word: string) {
+        this.replacedMisspellings.push(word);
+      },
+      copyImageAt(x: number, y: number) {
+        this.copiedImageCoords.push({ x, y });
       },
       setBackgroundThrottling(allowed: boolean) {
         this.throttled = allowed;
@@ -52,6 +76,7 @@ class FakeWebContentsView {
         return Promise.resolve();
       },
     });
+    this.webContents = wc;
   }
 
   setBackgroundColor(color: string): void {
@@ -175,12 +200,21 @@ const ipcBus = new EventEmitter();
 const appBus = Object.assign(new EventEmitter(), { focus: vi.fn() });
 const themeBus = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
 const openExternalMock = vi.fn(() => Promise.resolve());
+const clipboardWriteTextMock = vi.fn();
+const menuPopups: { template: Electron.MenuItemConstructorOptions[]; options: unknown }[] = [];
+const buildFromTemplateMock = vi.fn((template: Electron.MenuItemConstructorOptions[]) => ({
+  popup: vi.fn((options: unknown) => {
+    menuPopups.push({ template, options });
+  }),
+}));
 
 vi.mock("electron", () => ({
   app: appBus,
   BaseWindow: FakeBaseWindow,
   WebContentsView: FakeWebContentsView,
+  clipboard: { writeText: clipboardWriteTextMock },
   ipcMain: ipcBus,
+  Menu: { buildFromTemplate: buildFromTemplateMock },
   nativeTheme: themeBus,
   shell: { openExternal: openExternalMock },
 }));
@@ -198,6 +232,10 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     appBus.removeAllListeners();
     appBus.focus.mockClear();
     themeBus.removeAllListeners();
+    openExternalMock.mockClear();
+    clipboardWriteTextMock.mockClear();
+    buildFromTemplateMock.mockClear();
+    menuPopups.length = 0;
   });
 
   afterEach(() => {
@@ -390,8 +428,7 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     expect(themeBus.listenerCount("updated")).toBe(1);
   });
 
-  it("opens http(s) window popups in the system browser and denies Electron popups", () => {
-    openExternalMock.mockClear();
+  it("opens validated http(s) window popups in the system browser and denies malformed or non-web popups", () => {
     const { context } = makeContextWindow();
     context.warm();
     const win = FakeBaseWindow.instances[0]!;
@@ -400,7 +437,116 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     expect(handler?.({ url: "https://accounts.google.com/o/oauth2/auth" })).toEqual({ action: "deny" });
     expect(openExternalMock).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth");
     openExternalMock.mockClear();
-    expect(handler?.({ url: "javascript:alert(1)" })).toEqual({ action: "deny" });
+    for (const badUrl of ["javascript:alert(1)", "https://", "file:///etc/passwd", "vscode://file/tmp/a"]) {
+      expect(handler?.({ url: badUrl })).toEqual({ action: "deny" });
+    }
     expect(openExternalMock).not.toHaveBeenCalled();
+  });
+
+  it("denies openExternal permission requests on the shell session while allowing other permissions", () => {
+    const { context } = makeContextWindow();
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const handler = win.webContents.permissionRequestHandler;
+    expect(handler).not.toBeNull();
+
+    const denied = vi.fn();
+    handler?.(win.webContents, "openExternal", denied);
+    expect(denied).toHaveBeenCalledWith(false);
+
+    const allowed = vi.fn();
+    handler?.(win.webContents, "clipboard-sanitized-write", allowed);
+    expect(allowed).toHaveBeenCalledWith(true);
+  });
+
+  it("allows http(s) HtmlRenderItem subframes while keeping widget sandbox subframes airgapped", () => {
+    const { context } = makeContextWindow();
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const mainFrame = { url: "app://sidebar/index.html#context", parent: null };
+    const htmlFrame = { url: "about:blank", parent: mainFrame };
+    const widgetFrame = { url: "app://sidebar/__widget-sandbox.html?s=1", parent: mainFrame };
+
+    const allowPrevent = vi.fn();
+    win.webContents.emit("will-frame-navigate", {
+      isMainFrame: false,
+      url: "http://127.0.0.1:3773/attachments/att_1/chart.html",
+      frame: htmlFrame,
+      initiator: mainFrame,
+      preventDefault: allowPrevent,
+    });
+    expect(allowPrevent).not.toHaveBeenCalled();
+
+    const blockWidgetPrevent = vi.fn();
+    win.webContents.emit("will-frame-navigate", {
+      isMainFrame: false,
+      url: "https://evil.example/",
+      frame: widgetFrame,
+      initiator: widgetFrame,
+      preventDefault: blockWidgetPrevent,
+    });
+    expect(blockWidgetPrevent).toHaveBeenCalledTimes(1);
+  });
+
+  it("installs a native context menu on shellView with spellcheck, link, image, and edit actions", () => {
+    const { context } = makeContextWindow();
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const fakeFrame = { url: "http://127.0.0.1:3773/attachments/att_1/chart.html" };
+    const preventDefault = vi.fn();
+
+    win.webContents.emit(
+      "context-menu",
+      { preventDefault },
+      {
+        misspelledWord: "teh",
+        dictionarySuggestions: ["the", "tea"],
+        linkURL: "https://example.com/docs",
+        mediaType: "image",
+        x: 42,
+        y: 84,
+        frame: fakeFrame,
+        menuSourceType: "mouse",
+        editFlags: { canCut: false, canCopy: true, canPaste: true, canSelectAll: true },
+      },
+    );
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(win.webContents.focused).toBe(1);
+    expect(menuPopups).toHaveLength(1);
+    const popup = menuPopups[0]!;
+    expect(popup.options).toEqual({ window: win, frame: fakeFrame, sourceType: "mouse" });
+
+    const labels = popup.template.map((item) => item.label ?? item.type);
+    expect(labels).toEqual([
+      "the",
+      "tea",
+      "separator",
+      "Copy Link",
+      "separator",
+      "Copy Image",
+      "separator",
+      "Cut",
+      "Copy",
+      "Paste",
+      "Select All",
+    ]);
+
+    const suggestionItem = popup.template.find((item) => item.label === "the");
+    suggestionItem?.click?.(undefined as never, undefined, undefined as never);
+    expect(win.webContents.replacedMisspellings).toEqual(["the"]);
+
+    const copyLinkItem = popup.template.find((item) => item.label === "Copy Link");
+    copyLinkItem?.click?.(undefined as never, undefined, undefined as never);
+    expect(clipboardWriteTextMock).toHaveBeenCalledWith("https://example.com/docs");
+
+    const copyImageItem = popup.template.find((item) => item.label === "Copy Image");
+    copyImageItem?.click?.(undefined as never, undefined, undefined as never);
+    expect(win.webContents.copiedImageCoords).toEqual([{ x: 42, y: 84 }]);
+
+    expect(popup.template.find((item) => item.role === "cut")?.enabled).toBe(false);
+    expect(popup.template.find((item) => item.role === "copy")?.enabled).toBe(true);
+    expect(popup.template.find((item) => item.role === "paste")?.enabled).toBe(true);
+    expect(popup.template.find((item) => item.role === "selectAll")?.enabled).toBe(true);
   });
 });

@@ -6,10 +6,14 @@
 import {
   app,
   BaseWindow,
+  clipboard,
   ipcMain,
+  Menu,
   nativeTheme,
   shell as electronShell,
   WebContentsView,
+  type ContextMenuParams,
+  type MenuItemConstructorOptions,
   type Rectangle,
   type WebContents,
 } from "electron";
@@ -48,6 +52,92 @@ function isTogglePinInput(input: Electron.Input): boolean {
 function isContextOpenTarget(value: unknown): value is ContextOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   return typeof value.kind === "string" && CONTEXT_OPEN_KINDS.has(value.kind);
+}
+
+function parseSafeWebUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseMailtoAddress(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "mailto:") return null;
+    const address = decodeURIComponent(parsed.pathname).trim();
+    return address.length > 0 ? address : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildShellContextMenu(wc: WebContents, params: ContextMenuParams): MenuItemConstructorOptions[] {
+  const template: MenuItemConstructorOptions[] = [];
+
+  if (params.misspelledWord) {
+    for (const suggestion of params.dictionarySuggestions.slice(0, 5)) {
+      template.push({
+        label: suggestion,
+        click: () => {
+          if (!wc.isDestroyed()) wc.replaceMisspelling(suggestion);
+        },
+      });
+    }
+    if (params.dictionarySuggestions.length === 0) {
+      template.push({ label: "No suggestions", enabled: false });
+    }
+    template.push({ type: "separator" });
+  }
+
+  const safeLinkUrl = parseSafeWebUrl(params.linkURL);
+  if (safeLinkUrl) {
+    template.push(
+      {
+        label: "Copy Link",
+        click: () => {
+          void clipboard.writeText(safeLinkUrl);
+        },
+      },
+      { type: "separator" },
+    );
+  }
+
+  const mailtoAddress = parseMailtoAddress(params.linkURL);
+  if (mailtoAddress) {
+    template.push(
+      {
+        label: "Copy Email Address",
+        click: () => {
+          void clipboard.writeText(mailtoAddress);
+        },
+      },
+      { type: "separator" },
+    );
+  }
+
+  if (params.mediaType === "image") {
+    template.push(
+      {
+        label: "Copy Image",
+        click: () => {
+          if (!wc.isDestroyed()) wc.copyImageAt(params.x, params.y);
+        },
+      },
+      { type: "separator" },
+    );
+  }
+
+  template.push(
+    { role: "cut", label: "Cut", enabled: params.editFlags.canCut },
+    { role: "copy", label: "Copy", enabled: params.editFlags.canCopy },
+    { role: "paste", label: "Paste", enabled: params.editFlags.canPaste },
+    { role: "selectAll", label: "Select All", enabled: params.editFlags.canSelectAll },
+  );
+
+  return template;
 }
 
 export class ContextWindow {
@@ -258,10 +348,26 @@ export class ContextWindow {
     recordBreadcrumb("context-window", "created");
     wc.on("will-navigate", (e) => e.preventDefault());
     wc.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//.test(url)) void electronShell.openExternal(url);
+      const safeUrl = parseSafeWebUrl(url);
+      if (safeUrl) void electronShell.openExternal(safeUrl);
       return { action: "deny" };
     });
-    guardWidgetSubframeNavigations(wc, this.o.page);
+    // Chromium asks this before handing a navigation to an OS protocol handler, and grants it
+    // when nothing answers. External links are opened explicitly via `electronShell.openExternal`.
+    wc.session.setPermissionRequestHandler((_contents, permission, callback) => {
+      callback(permission !== "openExternal");
+    });
+    wc.on("context-menu", (event, params) => {
+      event.preventDefault();
+      if (wc.isDestroyed() || win.isDestroyed()) return;
+      wc.focus();
+      Menu.buildFromTemplate(buildShellContextMenu(wc, params)).popup({
+        window: win,
+        ...(params.frame ? { frame: params.frame } : {}),
+        sourceType: params.menuSourceType,
+      });
+    });
+    guardWidgetSubframeNavigations(wc, this.o.page, { allowHttpSubframes: true });
     wc.on("did-start-navigation", (_e, _url, isInPlace) => {
       if (!isInPlace && this.win === win) this.rendererReady = false;
     });
