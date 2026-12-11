@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { archiveAgentThread, type AgentThreadSummary } from "@context/agents";
+  import { archiveAgentThread, type AgentTerminalSummary, type AgentThreadSummary } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import { hasBlockingModal, isForeignTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
@@ -30,7 +30,9 @@
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
   import { buildLiveTitleMap, isSurfaceRenamable } from "./titles";
+  import { tabWorkspaceKey } from "./workspace";
   import type { TimelineStore } from "./store.svelte";
+  import type { TerminalLaunchTarget } from "./terminal-actions";
   import type {
     CanvasBoardOption,
     MoveSurfaceRequest,
@@ -43,9 +45,9 @@
     TaskClosedLink,
     TaskOutlinerLink,
     TaskTabSnapshot,
+    TaskTerminalLink,
     TimelineTask,
   } from "./types";
-  import { tabWorkspaceKey } from "./workspace";
 
   const {
     timeline,
@@ -56,6 +58,7 @@
     outlinerThreads,
     agentThreads,
     canvasBoards,
+    terminals = [],
     focusSeq = 0,
     onSelectTab,
     onNewTab,
@@ -66,8 +69,10 @@
     onOpenOutlinerThread,
     onCreateOutlinerThread,
     onCreateCanvasBoard,
+    onCreateTerminal,
     onOpenAgentThread,
     onOpenCanvasBoard,
+    onOpenTerminal,
     onSplitSurface,
     onCreateTask,
     onSwitchTask,
@@ -89,6 +94,7 @@
     outlinerThreads: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
+    terminals?: readonly AgentTerminalSummary[];
     focusSeq?: number;
     onSelectTab: (uid: string, split?: boolean, workspaceId?: string | null) => void;
     onNewTab: (url?: string) => void;
@@ -99,8 +105,19 @@
     onOpenOutlinerThread: (threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
     onCreateCanvasBoard: (taskId: string, title: string) => Promise<void>;
+    onCreateTerminal: (taskId: string, target?: TerminalLaunchTarget) => Promise<void>;
     onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onOpenCanvasBoard: (boardId: string, split?: boolean, workspaceId?: string | null) => void;
+    onOpenTerminal: (
+      ref: {
+        readonly environmentId: string;
+        readonly threadId: string;
+        readonly terminalId: string;
+        readonly cwd?: string;
+      },
+      split?: boolean,
+      workspaceId?: string | null,
+    ) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onCreateTask: (name: string) => TimelineTask | null;
     onSwitchTask: (taskId: string) => void;
@@ -124,10 +141,9 @@
   let lastFocusSeq = 0;
 
   let newTaskName = $state("");
-  let unassignedOpen = $state(true);
   let linkPickerTarget = $state<{
     readonly taskId: string;
-    readonly tab: "tabs" | "outliner" | "agents" | "canvas";
+    readonly tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals";
   } | null>(null);
   let assignTabTarget = $state<BrowserTabSummary | null>(null);
   let editingTarget = $state<
@@ -156,6 +172,7 @@
     | null
   >(null);
   let inlineNewTask = $state<{ readonly anchorTaskId: string; readonly position: "before" | "after" } | null>(null);
+  let unassignedOpen = $state(true);
 
   const collapsedTasks = new SvelteSet<string>();
   const collapsedSplits = new SvelteSet<string>();
@@ -180,7 +197,7 @@
 
   const liveTabs = $derived(browserStore.snapshot.tabs);
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
-  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards }));
+  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals }));
   const unassigned = $derived(timeline.unassignedTabs(liveTabs));
   const unassignedActive = $derived(timeline.state.activeTaskId === null);
   const extCount = $derived(browserStore.snapshot.extensions.length);
@@ -287,6 +304,11 @@
       }
       return;
     }
+    if (item.kind === "terminal") {
+      timeline.toggleTerminal(taskId, item.link);
+      onPruneSlots();
+      return;
+    }
     timeline.closeTaskLink(
       taskId,
       item.kind === "agent"
@@ -371,7 +393,18 @@
     if (item.kind === "tab") onSelectTab(item.tab.uid, split, taskId);
     else if (item.kind === "agent") onOpenAgentThread(item.link.environmentId, item.link.threadId, split, taskId);
     else if (item.kind === "canvas") onOpenCanvasBoard(item.link.boardId, split, taskId);
-    else onOpenOutlinerThread(item.link.threadId, split, taskId);
+    else if (item.kind === "terminal") {
+      onOpenTerminal(
+        {
+          environmentId: item.link.environmentId,
+          threadId: item.link.threadId,
+          terminalId: item.link.terminalId,
+          ...(item.link.cwd ? { cwd: item.link.cwd } : {}),
+        },
+        split,
+        taskId,
+      );
+    } else onOpenOutlinerThread(item.link.threadId, split, taskId);
   }
 
   function exitSidebarToStage(): void {
@@ -800,6 +833,7 @@
         tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
         tasksForCanvas={(boardId: string) => timeline.tasksForCanvas(boardId)}
+        tasksForTerminal={(envId: string, tid: string, termId: string) => timeline.tasksForTerminal(envId, tid, termId)}
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onToggleSplitExpand={toggleSplitExpand}
         onToggleClosedExpand={() => toggleClosedExpand(entry.task.id)}
@@ -849,10 +883,27 @@
           timeline.closeTaskLink(entry.task.id, { kind: "canvas", ...link });
           onPruneSlots();
         }}
+        onOpenTerminal={(link: TaskTerminalLink, split: boolean) => {
+          onOpenTerminal(
+            {
+              environmentId: link.environmentId,
+              threadId: link.threadId,
+              terminalId: link.terminalId,
+              ...(link.cwd ? { cwd: link.cwd } : {}),
+            },
+            split,
+            entry.task.id,
+          );
+          exitSidebarToStage();
+        }}
+        onUnlinkTerminal={(link: TaskTerminalLink) => {
+          timeline.toggleTerminal(entry.task.id, link);
+          onPruneSlots();
+        }}
         {onSplitSurface}
         onUnsplitGroup={(memberKey: string) => onUnsplitGroup(entry.task.id, memberKey)}
         onReorderItem={(req: ReorderTaskItemRequest) => timeline.reorderTaskItem(req)}
-        onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas") =>
+        onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
         {drag}
@@ -1092,6 +1143,7 @@
     {outlinerThreads}
     {agentThreads}
     {canvasBoards}
+    {terminals}
     initialTab={linkPickerTarget.tab}
     onToggleTab={(uid: string) => timeline.toggleTabTask(linkPickerTask.id, uid)}
     onToggleOutliner={(thread: OutlinerThreadOption) =>
@@ -1104,8 +1156,17 @@
       })}
     onToggleCanvas={(board: CanvasBoardOption) =>
       timeline.toggleCanvasBoard(linkPickerTask.id, { boardId: board.id, title: board.title })}
+    onToggleTerminal={(term: AgentTerminalSummary) =>
+      timeline.toggleTerminal(linkPickerTask.id, {
+        environmentId: term.environmentId,
+        threadId: term.threadId,
+        terminalId: term.terminalId,
+        cwd: term.cwd,
+        title: term.title,
+      })}
     onCreateOutlinerThread={(name: string) => onCreateOutlinerThread(linkPickerTask.id, name)}
     onCreateCanvasBoard={(title: string) => onCreateCanvasBoard(linkPickerTask.id, title)}
+    onCreateTerminal={(target?: TerminalLaunchTarget) => onCreateTerminal(linkPickerTask.id, target)}
     onOpenNewTab={() => handleNewTabInTask(linkPickerTask.id)}
     onClose={() => {
       linkPickerTarget = null;

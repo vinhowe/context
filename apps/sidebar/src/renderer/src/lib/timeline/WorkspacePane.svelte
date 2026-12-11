@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { agentsMachines, AgentThreadPane } from "@context/agents";
+  import { agentsMachines, AgentTerminalPane, AgentThreadPane } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import BrowserHeader from "../browser/BrowserHeader.svelte";
   import BrowserViewport from "../browser/BrowserViewport.svelte";
   import EmbeddedCanvas from "../EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "../EmbeddedOutliner.svelte";
   import { describePaneSurface, isSurfaceLinkedToTask, type WorkspaceStageContext } from "./stage-context";
+  import type { TerminalLaunchTarget } from "./terminal-actions";
   import type { LeafPaneNode, PaneSurface } from "./types";
   import WorkspacePaneHeader from "./WorkspacePaneHeader.svelte";
   import WorkspacePanePicker from "./WorkspacePanePicker.svelte";
@@ -55,10 +56,23 @@
   const outlinerInfo = $derived(
     surface?.kind === "outliner" ? (ctx.getOutlinerThreads().find((o) => o.id === surface.threadId) ?? null) : null,
   );
+  const terminalRef = $derived(surface?.kind === "terminal" ? surface : null);
+  const terminalInfo = $derived(
+    terminalRef
+      ? (ctx
+          .getTerminals()
+          .find(
+            (t) =>
+              t.environmentId === terminalRef.environmentId &&
+              t.threadId === terminalRef.threadId &&
+              t.terminalId === terminalRef.terminalId,
+          ) ?? null)
+      : null,
+  );
 
   const meta = $derived(
     surface
-      ? describePaneSurface(surface, { browserTab, agentInfo, canvasInfo, outlinerInfo })
+      ? describePaneSurface(surface, { browserTab, agentInfo, canvasInfo, outlinerInfo, terminalInfo })
       : { icon: "layout-grid" as const, title: "", subtitle: "" },
   );
 
@@ -99,6 +113,9 @@
   const isPrimaryCanvas = $derived(Boolean(canvasBoardId) && ctx.getPrimaryCanvasPaneId() === paneId);
   const isPrimaryOutliner = $derived(surface?.kind === "outliner" && ctx.getPrimaryOutlinerPaneId() === paneId);
   const agentMachineKnown = $derived(agentRef ? agentsMachines().some((m) => m.id === agentRef.environmentId) : false);
+  const terminalMachineKnown = $derived(
+    terminalRef ? agentsMachines().some((m) => m.id === terminalRef.environmentId) : false,
+  );
   const isTransparent = $derived(surface?.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
 
@@ -220,20 +237,50 @@
           </div>
         </div>
       {/if}
+    {:else if terminalRef}
+      {#if terminalMachineKnown}
+        {#key `${terminalRef.environmentId}/${terminalRef.threadId}/${terminalRef.terminalId}`}
+          <div class="flex min-h-0 flex-1 flex-col bg-background">
+            <AgentTerminalPane
+              environmentId={terminalRef.environmentId}
+              threadId={terminalRef.threadId}
+              terminalId={terminalRef.terminalId}
+              cwd={terminalRef.cwd}
+              paneActive={focused}
+              showTopbar={!showHeader}
+              onOpenUrl={ctx.onOpenTerminalUrl}
+              onClose={() => {
+                if (multiPane) ctx.timeline.closePaneById(paneId);
+                else ctx.timeline.replacePaneSurface(paneId, { kind: "picker" });
+              }}
+            />
+          </div>
+        {/key}
+      {:else}
+        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+          <p class="text-xs text-muted-foreground">
+            <Copy id="agents.app.machine_waiting" />
+          </p>
+        </div>
+      {/if}
     {:else}
       <WorkspacePanePicker
         browserStore={ctx.browserStore}
         activeTask={ctx.timeline.activeTask}
+        activeLayout={ctx.timeline.activeLayout}
+        {paneId}
         liveTabs={ctx.browserStore.snapshot.tabs}
         agentThreads={ctx.getAgentThreads()}
         canvasBoards={ctx.getCanvasBoards()}
         outlinerThreads={ctx.getOutlinerThreads()}
+        terminals={ctx.getTerminals()}
         canClose={multiPane}
         onPickSurface={(nextSurface: PaneSurface, title: string, split?: boolean) =>
           ctx.onPickSurfaceForPane(paneId, nextSurface, title, split)}
         onOpenUrl={(url?: string, split?: boolean) => ctx.onNewBrowserTabForPane(paneId, url, split)}
         onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(paneId, name)}
         onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(paneId, title)}
+        onCreateTerminal={(target?: TerminalLaunchTarget) => ctx.onCreateTerminalForPane(paneId, target)}
         onCancel={() => {
           if (multiPane) ctx.timeline.closePaneById(paneId);
         }}

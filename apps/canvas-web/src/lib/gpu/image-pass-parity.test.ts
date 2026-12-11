@@ -13,112 +13,11 @@ import {
   IMAGE_STATE_MISSING,
   IMAGE_STATE_TEXTURE,
 } from "./image-shader.ts";
-import type { FrameView } from "./types.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice, flushMicrotasks, makeTestFrame, packU23 } from "./test-harness.ts";
 
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
-}
-
-function packU23(val: number): number {
-  const buf = new ArrayBuffer(4);
-  new Uint32Array(buf)[0] = val & 0x007f_ffff;
-  return new Float32Array(buf)[0]!;
-}
-
-function makeTestDevice(): {
-  device: GpuDeviceLike;
-  uniformBuf: GpuBufferLike;
-  getLastUploaded: () => Uint32Array | null;
-  recordPass: () => { pass: GpuPassLike; draws: number };
-} {
-  let storageRef: GpuBufferLike | null = null;
-  let lastUploaded: Uint32Array | null = null;
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 2048 },
-    queue: {
-      writeBuffer: (buf, _off, data) => {
-        if (buf === storageRef && data instanceof Float32Array) {
-          lastUploaded = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-        }
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
-    createBuffer: ({ size }) => {
-      storageRef = { size, destroy: () => undefined };
-      return storageRef;
-    },
-    createTexture: (desc) => ({
-      width: desc.size[0],
-      height: desc.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => desc,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return {
-    device,
-    uniformBuf,
-    getLastUploaded: () => lastUploaded,
-    recordPass: () => {
-      let draws = 0;
-      const pass: GpuPassLike = {
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => {
-          draws++;
-        },
-        end: () => undefined,
-      };
-      return {
-        pass,
-        get draws() {
-          return draws;
-        },
-      };
-    },
-  };
-}
-
-function makeFrame(imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
-  const z = new Float32Array(0);
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 1,
-    isDark: false,
-    rects: z,
-    inkSegments: z,
-    drawOps: z,
-    glyphs: z,
-    slugCurves: z,
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads,
-    imageAssets,
-    imageAssetsEpoch: 1n,
-    reticle: null,
-  };
-}
+const makeTestDevice = () => createFakeGpuDevice({ maxTextureDimension2D: 2048 });
+const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
+  makeTestFrame({ imageQuads, imageAssets, imageAssetsEpoch: 1n });
 
 void describe("ImagePass M5 parity guards", () => {
   void it("preserves IMAGE_STATE_CORRUPT on texId 0 without downgrading to MISSING", () => {
@@ -143,7 +42,7 @@ void describe("ImagePass M5 parity guards", () => {
       quads[base + 15] = 1;
     }
     pass.prepare(makeFrame(quads, []));
-    const uploaded = gpu.getLastUploaded()!;
+    const uploaded = gpu.lastStorageQuads!;
     assert.equal(uploaded[10], IMAGE_STATE_CORRUPT | IMAGE_FLAG_BORDER);
     assert.equal(uploaded[16 + 10], IMAGE_FLAG_LOCKED | IMAGE_STATE_CORRUPT);
     assert.equal(uploaded[32 + 10], IMAGE_STATE_MISSING);
@@ -181,7 +80,7 @@ void describe("ImagePass M5 parity guards", () => {
     pass.prepare(makeFrame(new Float32Array(0), [desc]));
     const rec = gpu.recordPass();
     pass.encode(rec.pass, 0, 1);
-    assert.equal(rec.draws, 0);
+    assert.equal(rec.draws.length, 0);
     await flushMicrotasks();
     assert.equal(readyCount, 1);
     assert.deepEqual(statuses, ["loading", "loaded"]);
@@ -268,7 +167,7 @@ void describe("ImagePass M5 parity guards", () => {
     pendingPdf[2]!.onReady({ width: 384, height: 512, close: () => undefined });
     await tick();
     pass.prepare(makeFrame(quads, [low]));
-    assert.equal(gpu.getLastUploaded()![10], IMAGE_STATE_TEXTURE);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_TEXTURE);
 
     pass.prepare(
       makeFrame(quads, [
@@ -297,7 +196,7 @@ void describe("ImagePass M5 parity guards", () => {
         },
       ]),
     );
-    assert.equal(gpu.getLastUploaded()![10], IMAGE_STATE_TEXTURE);
+    assert.equal(gpu.lastStorageQuads![10], IMAGE_STATE_TEXTURE);
     pass.dispose();
   });
 

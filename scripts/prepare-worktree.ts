@@ -2,7 +2,17 @@
 // Configures git hooks and hydrates the read-only `vendor/t3code` submodule inside linked worktrees
 // by borrowing the main checkout's local git objects and node_modules (zero network, clean git status).
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -37,7 +47,30 @@ function pinnedSubmoduleSha(): string | null {
   return match?.[1] ?? null;
 }
 
-function linkNodeModules(sourceT3: string, targetT3: string): void {
+function vendorLockfilesMatch(sourceT3: string, targetT3: string): boolean {
+  const srcLock = join(sourceT3, "pnpm-lock.yaml");
+  const dstLock = join(targetT3, "pnpm-lock.yaml");
+  if (!existsSync(srcLock) || !existsSync(dstLock)) return false;
+  return readFileSync(srcLock).equals(readFileSync(dstLock));
+}
+
+function isSymlinkInto(linkPath: string, rootDir: string): boolean {
+  try {
+    if (!lstatSync(linkPath).isSymbolicLink()) return false;
+    const resolvedTarget = resolve(dirname(linkPath), readlinkSync(linkPath));
+    const resolvedRoot = resolve(rootDir);
+    return resolvedTarget === resolvedRoot || resolvedTarget.startsWith(`${resolvedRoot}/`);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Borrow `vendor/t3code` `node_modules` via symlinks ONLY when the worktree's `pnpm-lock.yaml`
+ * matches the main checkout's; when lockfiles diverge (e.g. bumping T3 in a worktree), remove
+ * stale symlinks pointing into the main checkout so installs stay isolated to the worktree.
+ */
+export function syncVendorNodeModules(sourceT3: string, targetT3: string): "linked" | "detached" {
   const pairs: [string, string][] = [
     [join(sourceT3, "node_modules"), join(targetT3, "node_modules")],
     ...T3_PACKAGES.map((pkg): [string, string] => [
@@ -45,11 +78,18 @@ function linkNodeModules(sourceT3: string, targetT3: string): void {
       join(targetT3, "packages", pkg, "node_modules"),
     ]),
   ];
+  if (!vendorLockfilesMatch(sourceT3, targetT3)) {
+    for (const [, dst] of pairs) {
+      if (isSymlinkInto(dst, sourceT3)) unlinkSync(dst);
+    }
+    return "detached";
+  }
   for (const [src, dst] of pairs) {
     if (existsSync(src) && !existsSync(dst)) {
       symlinkSync(src, dst, "dir");
     }
   }
+  return "linked";
 }
 
 function hydrateSubmoduleInWorktree(): void {
@@ -60,7 +100,7 @@ function hydrateSubmoduleInWorktree(): void {
   if (!existsSync(join(sourceT3, "tsconfig.base.json"))) return;
 
   if (existsSync(join(targetT3, "tsconfig.base.json"))) {
-    linkNodeModules(sourceT3, targetT3);
+    syncVendorNodeModules(sourceT3, targetT3);
     return;
   }
 
@@ -71,7 +111,7 @@ function hydrateSubmoduleInWorktree(): void {
 
   if (git(ROOT, ["clone", "--shared", "--no-checkout", sourceT3, targetT3]) === null) return;
   if (git(targetT3, ["checkout", "--detach", "--quiet", sha]) === null) return;
-  linkNodeModules(sourceT3, targetT3);
+  syncVendorNodeModules(sourceT3, targetT3);
   rmSync(join(ROOT, "node_modules/.cache/eslint"), { recursive: true, force: true });
 }
 
@@ -100,7 +140,9 @@ function linkCargoTargetInWorktree(): void {
   symlinkSync(sharedTarget, dstTarget, "dir");
 }
 
-configureHooks();
-hydrateSubmoduleInWorktree();
-linkWasmPkgInWorktree();
-linkCargoTargetInWorktree();
+if (process.argv[1] === import.meta.filename) {
+  configureHooks();
+  hydrateSubmoduleInWorktree();
+  linkWasmPkgInWorktree();
+  linkCargoTargetInWorktree();
+}

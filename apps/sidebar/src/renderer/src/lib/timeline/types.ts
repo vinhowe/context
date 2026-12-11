@@ -38,6 +38,14 @@ export interface TaskCanvasLink {
   readonly title: string;
 }
 
+export interface TaskTerminalLink {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly cwd?: string;
+  readonly title: string;
+}
+
 export type PaneAxis = "row" | "col";
 export type PaneDirection = "left" | "right" | "up" | "down";
 
@@ -46,6 +54,13 @@ export type PaneSurface =
   | { readonly kind: "agent"; readonly environmentId: string; readonly threadId: string }
   | { readonly kind: "canvas"; readonly boardId: string }
   | { readonly kind: "outliner"; readonly threadId: string }
+  | {
+      readonly kind: "terminal";
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly terminalId: string;
+      readonly cwd?: string;
+    }
   | { readonly kind: "picker" };
 
 export interface LeafPaneNode {
@@ -76,7 +91,15 @@ export type TaskLinkRef =
   | { readonly kind: "browser"; readonly tabUid: string }
   | { readonly kind: "agent"; readonly environmentId: string; readonly threadId: string; readonly title: string }
   | { readonly kind: "canvas"; readonly boardId: string; readonly title: string }
-  | { readonly kind: "outliner"; readonly threadId: string; readonly title: string };
+  | { readonly kind: "outliner"; readonly threadId: string; readonly title: string }
+  | {
+      readonly kind: "terminal";
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly terminalId: string;
+      readonly cwd?: string;
+      readonly title: string;
+    };
 
 export interface MoveSurfaceRequest {
   readonly item: TaskLinkRef;
@@ -103,6 +126,7 @@ export interface TimelineTask {
   readonly outlinerThreads: readonly TaskOutlinerLink[];
   readonly agentThreads: readonly TaskAgentLink[];
   readonly canvasBoards: readonly TaskCanvasLink[];
+  readonly terminals?: readonly TaskTerminalLink[];
   readonly itemMru?: readonly string[];
   readonly itemOrder?: readonly string[];
   readonly lastOutlinerThreadId?: string;
@@ -182,4 +206,8 @@ export function nextTaskColor(count: number): TaskColorId {
 
 export function agentLinkKey(environmentId: string, threadId: string): string {
   return `${environmentId}/${threadId}`;
+}
+
+export function terminalLinkKey(environmentId: string, threadId: string, terminalId: string): string {
+  return `${environmentId}/${threadId}/${terminalId}`;
 }

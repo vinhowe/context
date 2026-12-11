@@ -26,6 +26,7 @@
     type TaskClosedItem,
     type TaskLinkRef,
     type TaskOutlinerLink,
+    type TaskTerminalLink,
     type TimelineTask,
   } from "./types";
 
@@ -48,6 +49,7 @@
     tasksForOutliner,
     tasksForAgent,
     tasksForCanvas,
+    tasksForTerminal,
     onToggleExpand,
     onToggleSplitExpand,
     onToggleClosedExpand,
@@ -66,6 +68,8 @@
     onUnlinkAgent,
     onOpenCanvas,
     onUnlinkCanvas,
+    onOpenTerminal,
+    onUnlinkTerminal,
     onSplitSurface,
     onUnsplitGroup,
     onReorderItem,
@@ -92,6 +96,7 @@
     tasksForOutliner: (threadId: string) => readonly TimelineTask[];
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
     tasksForCanvas: (boardId: string) => readonly TimelineTask[];
+    tasksForTerminal: (envId: string, threadId: string, terminalId: string) => readonly TimelineTask[];
     onToggleExpand: () => void;
     onToggleSplitExpand: (splitId: string) => void;
     onToggleClosedExpand: () => void;
@@ -110,10 +115,12 @@
     onUnlinkAgent: (link: TaskAgentLink) => void;
     onOpenCanvas: (link: TaskCanvasLink, split: boolean) => void;
     onUnlinkCanvas: (link: TaskCanvasLink) => void;
+    onOpenTerminal: (link: TaskTerminalLink, split: boolean) => void;
+    onUnlinkTerminal: (link: TaskTerminalLink) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onUnsplitGroup: (memberKey: string) => void;
     onReorderItem: (req: ReorderTaskItemRequest) => void;
-    onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas") => void;
+    onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas" | "terminals") => void;
     onNewTabInTask: () => void;
     drag: TaskDragController;
     onMoveSurface: (req: MoveSurfaceRequest) => void;
@@ -123,8 +130,13 @@
   const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
   const closedItems = $derived(listTaskClosedItems(entry.task));
   const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
+  const terminalCount = $derived((entry.task.terminals ?? []).length);
   const itemCount = $derived(
-    liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,
+    liveTabCount +
+      entry.task.outlinerThreads.length +
+      entry.task.agentThreads.length +
+      entry.task.canvasBoards.length +
+      terminalCount,
   );
   const hasItems = $derived(itemCount > 0 || closedItems.length > 0);
   const hasFocusedChild = $derived(
@@ -260,6 +272,35 @@
       onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "canvas", ...item.link }, item.link.title)}
     >
       {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
+    </TimelineItemRow>
+  {:else if item.kind === "terminal"}
+    <TimelineItemRow
+      rowId={rId}
+      {depth}
+      title={item.link.title}
+      selected={sel.selected}
+      focused={sel.focused}
+      visible={entry.active && visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId).filter(
+        (t) => t.id !== entry.task.id,
+      )}
+      removeLabel={copyPlain("browser.timeline.unlink_item")}
+      onOpen={(e: MouseEvent) => onOpenTerminal(item.link, e.shiftKey)}
+      onSplit={() =>
+        onSplitSurface({
+          kind: "terminal",
+          environmentId: item.link.environmentId,
+          threadId: item.link.threadId,
+          terminalId: item.link.terminalId,
+          ...(item.link.cwd ? { cwd: item.link.cwd } : {}),
+        })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onUnlinkTerminal(item.link)}
+      onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "terminal", ...item.link }, item.link.title)}
+    >
+      {#snippet leading()}<Icon name="terminal" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
     </TimelineItemRow>
   {:else}
     {@const tab = item.tab}

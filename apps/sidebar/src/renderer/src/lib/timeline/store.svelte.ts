@@ -44,6 +44,7 @@ import {
   linkCanvasBoard,
   linkOutlinerThread,
   linkTab,
+  linkTerminal,
   moveSurfaceBetweenTasks,
   pauseTask,
   promoteOutlinerToTask,
@@ -65,10 +66,12 @@ import {
   tasksForCanvas,
   tasksForOutliner,
   tasksForTab,
+  tasksForTerminal,
   toggleAgentThread,
   toggleCanvasBoard,
   toggleOutlinerThread,
   toggleTabTask,
+  toggleTerminal,
   unassignedTabs,
   unlinkTab,
   unsplitTaskGroupInState,
@@ -100,6 +103,7 @@ import type {
   TaskLinkRef,
   TaskOutlinerLink,
   TaskTabSnapshot,
+  TaskTerminalLink,
   TimelineState,
   TimelineTask,
   WorkspaceLayout,
@@ -449,6 +453,14 @@ export class TimelineStore {
     this.commit(linkCanvasBoard(this.state, taskId, link));
   }
 
+  toggleTerminal(taskId: string, link: TaskTerminalLink): void {
+    this.commit(toggleTerminal(this.state, taskId, link));
+  }
+
+  linkTerminal(taskId: string, link: TaskTerminalLink): void {
+    this.commit(linkTerminal(this.state, taskId, link));
+  }
+
   moveSurfaceBetweenTasks(req: MoveSurfaceRequest): void {
     this.commit(moveSurfaceBetweenTasks(this.state, req), true);
   }
@@ -497,7 +509,7 @@ export class TimelineStore {
     return res.nextTaskId;
   }
 
-  closeTaskLink(taskId: string, item: Exclude<TaskLinkRef, { kind: "browser" }>): void {
+  closeTaskLink(taskId: string, item: Exclude<TaskLinkRef, { kind: "browser" | "terminal" }>): void {
     this.commit(closeTaskLink(this.state, taskId, item, Date.now()), true);
   }
 
@@ -588,6 +600,10 @@ export class TimelineStore {
 
   tasksForCanvas(boardId: string): readonly TimelineTask[] {
     return tasksForCanvas(this.state, boardId);
+  }
+
+  tasksForTerminal(environmentId: string, threadId: string, terminalId: string): readonly TimelineTask[] {
+    return tasksForTerminal(this.state, environmentId, threadId, terminalId);
   }
 
   unassignedTabs<T extends { readonly uid: string }>(tabs: readonly T[]): readonly T[] {

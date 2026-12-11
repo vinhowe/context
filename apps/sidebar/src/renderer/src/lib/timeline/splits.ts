@@ -11,7 +11,7 @@ import {
   setPaneSurface,
   singlePaneLayout,
 } from "./layout";
-import { agentLinkKey, type PaneSurface, type TimelineTask, type WorkspaceLayout } from "./types";
+import { agentLinkKey, terminalLinkKey, type PaneSurface, type TimelineTask, type WorkspaceLayout } from "./types";
 
 export interface SplitTransitionResult {
   readonly layout: WorkspaceLayout;
@@ -129,25 +129,40 @@ export function closePaneAndSyncGroups(
   return { layout: next, splitGroups: upsertSplitGroup(pruned, next) };
 }
 
-function surfaceFromMruKey(task: TimelineTask, key: string, excludedTabUid: string): PaneSurface | null {
-  if (key.startsWith("tab:")) {
-    const uid = key.slice(4);
-    return uid !== excludedTabUid && task.tabUids.includes(uid) ? { kind: "browser", tabUid: uid } : null;
-  }
-  if (key.startsWith("agent:")) {
-    const ref = key.slice(6);
+function terminalSurfaceOf(match: NonNullable<TimelineTask["terminals"]>[number]): PaneSurface {
+  return {
+    kind: "terminal",
+    environmentId: match.environmentId,
+    threadId: match.threadId,
+    terminalId: match.terminalId,
+    ...(match.cwd ? { cwd: match.cwd } : {}),
+  };
+}
+
+type MruKeyResolver = (task: TimelineTask, rest: string, excludedTabUid: string) => PaneSurface | null;
+
+const MRU_KEY_RESOLVERS: Readonly<Record<string, MruKeyResolver>> = {
+  tab: (task, uid, excludedTabUid) =>
+    uid !== excludedTabUid && task.tabUids.includes(uid) ? { kind: "browser", tabUid: uid } : null,
+  agent: (task, ref) => {
     const match = task.agentThreads.find((a) => agentLinkKey(a.environmentId, a.threadId) === ref);
     return match ? { kind: "agent", environmentId: match.environmentId, threadId: match.threadId } : null;
-  }
-  if (key.startsWith("outliner:")) {
-    const id = key.slice(9);
-    return task.outlinerThreads.some((o) => o.threadId === id) ? { kind: "outliner", threadId: id } : null;
-  }
-  if (key.startsWith("canvas:")) {
-    const id = key.slice(7);
-    return task.canvasBoards.some((c) => c.boardId === id) ? { kind: "canvas", boardId: id } : null;
-  }
-  return null;
+  },
+  outliner: (task, id) =>
+    task.outlinerThreads.some((o) => o.threadId === id) ? { kind: "outliner", threadId: id } : null,
+  canvas: (task, id) => (task.canvasBoards.some((c) => c.boardId === id) ? { kind: "canvas", boardId: id } : null),
+  terminal: (task, ref) => {
+    const match = (task.terminals ?? []).find(
+      (t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === ref,
+    );
+    return match ? terminalSurfaceOf(match) : null;
+  },
+};
+
+function surfaceFromMruKey(task: TimelineTask, key: string, excludedTabUid: string): PaneSurface | null {
+  const sep = key.indexOf(":");
+  if (sep < 0) return null;
+  return MRU_KEY_RESOLVERS[key.slice(0, sep)]?.(task, key.slice(sep + 1), excludedTabUid) ?? null;
 }
 
 /** Collapse or replace any dead browser panes in `layout` when tabs close, returning the updated layout. */
@@ -166,12 +181,7 @@ export function reconcileClosedBrowserPanes(
   return next;
 }
 
-/** Pick the best remaining live surface in `task` after closing `closedUid` (MRU first, then any linked item). */
-export function fallbackSurfaceAfterTabClose(task: TimelineTask, closedUid: string): PaneSurface {
-  for (const key of task.itemMru ?? []) {
-    const found = surfaceFromMruKey(task, key, closedUid);
-    if (found) return found;
-  }
+function firstLinkedFallbackSurface(task: TimelineTask, closedUid: string): PaneSurface {
   const nextTab = task.tabUids.find((u) => u !== closedUid);
   if (nextTab) return { kind: "browser", tabUid: nextTab };
   const agent = task.agentThreads[0];
@@ -180,5 +190,15 @@ export function fallbackSurfaceAfterTabClose(task: TimelineTask, closedUid: stri
   if (outliner) return { kind: "outliner", threadId: outliner.threadId };
   const canvas = task.canvasBoards[0];
   if (canvas) return { kind: "canvas", boardId: canvas.boardId };
-  return { kind: "picker" };
+  const terminal = task.terminals?.[0];
+  return terminal ? terminalSurfaceOf(terminal) : { kind: "picker" };
+}
+
+/** Pick the best remaining live surface in `task` after closing `closedUid` (MRU first, then any linked item). */
+export function fallbackSurfaceAfterTabClose(task: TimelineTask, closedUid: string): PaneSurface {
+  for (const key of task.itemMru ?? []) {
+    const found = surfaceFromMruKey(task, key, closedUid);
+    if (found) return found;
+  }
+  return firstLinkedFallbackSurface(task, closedUid);
 }

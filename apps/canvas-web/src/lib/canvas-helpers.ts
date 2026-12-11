@@ -21,133 +21,127 @@ import {
   type ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
 
-export interface InputBindings {
-  getBridge: () => CanvasBridge | null;
-  getSync: () => CanvasSyncHandle | null;
-  getToolMode: () => ToolMode;
-  getSpacePanning: () => boolean;
-  setSpacePanning: (active: boolean) => void;
-  setHoverPos: (pos: { x: number; y: number } | null) => void;
-  setDrawingInk: (drawing: boolean) => void;
-  onDismissMenu: () => void;
-  onKeyDown: (ev: RawKeyEvent) => boolean;
-  onKeyUp: (code: string, nowMs: number) => void;
-  onCameraMoved: () => void;
-  onOverlayChanged: () => void;
-  onDragOverlayMoved?: (() => void) | undefined;
-  onHoverChanged?: (() => void) | undefined;
-  onCommitUi: () => void;
-  markDirty: () => void;
-  isActive?: (() => boolean) | undefined;
-  onScheduleFrame?: (() => void) | undefined;
+export interface CanvasInputSession {
+  readonly bridge: CanvasBridge | null;
+  readonly syncTransport: CanvasSyncHandle | null;
+  readonly toolMode: ToolMode;
+  readonly active: boolean;
+  spacePanning: boolean;
+  hoverPos: { x: number; y: number } | null;
+  isDrawingInk: boolean;
+  readonly closeContextMenu: () => void;
+  readonly onKeyDown: (ev: RawKeyEvent) => boolean;
+  readonly onKeyUp: (code: string, nowMs: number) => void;
+  readonly refreshOverlayProjection: () => void;
+  readonly commitAndDirty: () => void;
 }
 
-function updateMoveSideEffects(b: InputBindings, packed: Float64Array): void {
-  if (packed.length < 4) return;
-  const x = packed[packed.length - 4];
-  const y = packed[packed.length - 3];
-  if (x === undefined || y === undefined) return;
-  if (b.getToolMode() === "eraser") b.setHoverPos({ x, y });
-  b.getSync()?.sendPresence(x, y, true);
+export interface CanvasInputHooks {
+  readonly onCameraMoved: () => void;
+  readonly onDragOverlayMoved: () => void;
+  readonly onHoverChanged: () => void;
+  readonly markDirty: () => void;
+  readonly onScheduleFrame: () => void;
 }
 
 function isDrawTool(mode: ToolMode): boolean {
   return mode === "ink" || mode === "highlighter";
 }
 
-function buildPointerCallbacks(b: InputBindings) {
+/** Build the platform input controller forwarding unified pointers straight into Rust. */
+export function buildInputController(
+  el: HTMLCanvasElement,
+  s: CanvasInputSession,
+  hooks: CanvasInputHooks,
+): CanvasInputController {
   let pendingLinkDown: { x: number; y: number } | null = null;
-  return {
+  return new CanvasInputController(el, {
+    onPan: (dx, dy) => {
+      s.bridge?.canvas.pan(dx, dy);
+      hooks.onCameraMoved();
+    },
+    onZoom: (ax, ay, factor) => {
+      s.bridge?.canvas.zoom(ax, ay, factor);
+      hooks.onCameraMoved();
+    },
+    onKeyDown: s.onKeyDown,
+    onKeyUp: s.onKeyUp,
     onPointerDown: (ev: PointerDownArgs) => {
-      b.onDismissMenu();
-      const mode = b.getToolMode();
-      const idlePointer = !ev.forcePan && !b.getSpacePanning();
+      s.closeContextMenu();
+      const mode = s.toolMode;
+      const idlePointer = !ev.forcePan && !s.spacePanning;
       pendingLinkDown = mode === "select" && idlePointer && ev.mods === 0 ? { x: ev.x, y: ev.y } : null;
-      b.setDrawingInk(idlePointer && isDrawTool(mode));
-      if (mode === "eraser") b.setHoverPos({ x: ev.x, y: ev.y });
-      b.getBridge()?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
-      b.getSync()?.sendPresence(ev.x, ev.y, true, true);
-      b.onOverlayChanged();
-      b.markDirty();
+      s.isDrawingInk = idlePointer && isDrawTool(mode);
+      if (mode === "eraser") s.hoverPos = { x: ev.x, y: ev.y };
+      s.bridge?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
+      s.syncTransport?.sendPresence(ev.x, ev.y, true, true);
+      s.refreshOverlayProjection();
+      hooks.markDirty();
     },
     onPointerMoveBatch: (packed: Float64Array, mods: number) => {
-      b.getBridge()?.canvas.pointerMoveUnifiedBatch(packed, mods);
-      updateMoveSideEffects(b, packed);
-      const mode = b.getToolMode();
-      if (b.getSpacePanning() || (mode !== "ink" && mode !== "eraser")) {
-        if (b.onDragOverlayMoved) b.onDragOverlayMoved();
-        else b.onOverlayChanged();
+      s.bridge?.canvas.pointerMoveUnifiedBatch(packed, mods);
+      if (packed.length >= 4) {
+        const x = packed[packed.length - 4];
+        const y = packed[packed.length - 3];
+        if (x !== undefined && y !== undefined) {
+          if (s.toolMode === "eraser") s.hoverPos = { x, y };
+          s.syncTransport?.sendPresence(x, y, true);
+        }
       }
-      b.markDirty();
+      if (s.spacePanning || (s.toolMode !== "ink" && s.toolMode !== "eraser")) hooks.onDragOverlayMoved();
+      hooks.markDirty();
     },
     onPointerUp: (x: number, y: number, ts: number, p: number) => {
       const down = pendingLinkDown;
       pendingLinkDown = null;
-      b.setDrawingInk(false);
-      b.setHoverPos({ x, y });
-      const bridge = b.getBridge();
-      bridge?.canvas.pointerUpUnified(x, y, ts, p);
-      if (down && Math.hypot(x - down.x, y - down.y) <= 4 && bridge) {
-        const hitUrl = bridge.hitTestLinkAt(x, y);
+      s.isDrawingInk = false;
+      s.hoverPos = { x, y };
+      s.bridge?.canvas.pointerUpUnified(x, y, ts, p);
+      if (down && Math.hypot(x - down.x, y - down.y) <= 4 && s.bridge) {
+        const hitUrl = s.bridge.hitTestLinkAt(x, y);
         if (hitUrl) openExternalLink(hitUrl);
       }
-      b.getSync()?.sendPresence(x, y, true, true);
-      b.onCommitUi();
+      s.syncTransport?.sendPresence(x, y, true, true);
+      s.commitAndDirty();
     },
     onPointerCancel: () => {
       pendingLinkDown = null;
-      b.setDrawingInk(false);
-      b.getBridge()?.canvas.pointerCancel();
-      b.getSync()?.sendPresence(0, 0, false, true);
-      b.onOverlayChanged();
-      b.markDirty();
+      s.isDrawingInk = false;
+      s.bridge?.canvas.pointerCancel();
+      s.syncTransport?.sendPresence(0, 0, false, true);
+      s.refreshOverlayProjection();
+      hooks.markDirty();
     },
-  };
-}
-
-/** Build the platform input controller forwarding unified pointers straight into Rust. */
-export function buildInputController(el: HTMLCanvasElement, b: InputBindings): CanvasInputController {
-  return new CanvasInputController(el, {
-    onPan: (dx, dy) => {
-      b.getBridge()?.canvas.pan(dx, dy);
-      b.onCameraMoved();
-    },
-    onZoom: (ax, ay, factor) => {
-      b.getBridge()?.canvas.zoom(ax, ay, factor);
-      b.onCameraMoved();
-    },
-    onKeyDown: b.onKeyDown,
-    onKeyUp: b.onKeyUp,
-    ...buildPointerCallbacks(b),
     onResetModifiers: () => {
-      if (b.getSpacePanning()) {
-        b.setSpacePanning(false);
-        b.getBridge()?.handleKeyUp("Space", performance.now());
-        b.onOverlayChanged();
-        b.markDirty();
-      }
+      if (!s.spacePanning) return;
+      s.spacePanning = false;
+      s.bridge?.handleKeyUp("Space", performance.now());
+      s.refreshOverlayProjection();
+      hooks.markDirty();
     },
     onHover: (x, y, mods) => {
-      b.setHoverPos({ x, y });
-      const bridge = b.getBridge();
-      bridge?.canvas.pointerHoverUnified(x, y, mods);
-      if (b.onHoverChanged) b.onHoverChanged();
-      else b.onOverlayChanged();
-      const mode = b.getToolMode();
-      if (mode === "ink" || mode === "highlighter" || mode === "eraser" || bridge?.canvas.needsRedraw()) b.markDirty();
+      s.hoverPos = { x, y };
+      s.bridge?.canvas.pointerHoverUnified(x, y, mods);
+      hooks.onHoverChanged();
+      if (
+        s.toolMode === "ink" ||
+        s.toolMode === "highlighter" ||
+        s.toolMode === "eraser" ||
+        s.bridge?.canvas.needsRedraw()
+      ) {
+        hooks.markDirty();
+      }
     },
     onHoverEnd: (enteredWidgetOverlay) => {
-      b.setHoverPos(null);
-      const bridge = b.getBridge();
+      s.hoverPos = null;
       if (!enteredWidgetOverlay) {
-        bridge?.canvas.clearHover();
-        if (b.onHoverChanged) b.onHoverChanged();
-        else b.onOverlayChanged();
+        s.bridge?.canvas.clearHover();
+        hooks.onHoverChanged();
       }
-      b.markDirty();
+      hooks.markDirty();
     },
-    isActive: b.isActive,
-    onScheduleFrame: b.onScheduleFrame,
+    isActive: () => s.active,
+    onScheduleFrame: hooks.onScheduleFrame,
   });
 }
 
@@ -203,52 +197,6 @@ export function resolveCanvasCursor(spacePanning: boolean, toolMode: ToolMode, h
   return formatCanvasCursor(hoverCursor);
 }
 
-interface RenderFrameArgs {
-  el: HTMLCanvasElement;
-  viewportSize?: { width: number; height: number } | undefined;
-  profiler?: CanvasFrameProfiler | undefined;
-  frameStartMs?: number | undefined;
-  bridge: CanvasBridge;
-  renderer: SurfaceRenderer;
-  isDark: boolean;
-  hoverPos: { x: number; y: number } | null;
-  toolMode: ToolMode;
-  toolPrefs: ToolPrefsSnapshot;
-  hideReticle: boolean;
-}
-
-function renderCanvasFrame(args: RenderFrameArgs): void {
-  const tStart = args.frameStartMs ?? performance.now();
-  const reticle = computeHoverReticle({
-    bridge: args.bridge,
-    hoverPos: args.hoverPos,
-    toolMode: args.toolMode,
-    toolPrefs: args.toolPrefs,
-    isDark: args.isDark,
-    hidden: args.hideReticle,
-  });
-  const viewportW = args.viewportSize && args.viewportSize.width > 0 ? args.viewportSize.width : args.el.clientWidth;
-  const viewportH = args.viewportSize && args.viewportSize.height > 0 ? args.viewportSize.height : args.el.clientHeight;
-  const view = args.bridge.readFrameView({
-    viewportW,
-    viewportH,
-    dpr: window.devicePixelRatio || 1,
-    isDark: args.isDark,
-    reticle,
-  });
-  const tAfterWasm = performance.now();
-  args.renderer.render(view);
-  const tEnd = performance.now();
-  args.profiler?.record({
-    nowMs: tEnd,
-    wasmPrepMs: tAfterWasm - tStart,
-    gpuRenderMs: tEnd - tAfterWasm,
-    cpuMs: tEnd - tStart,
-    zoom: view.zoom,
-    renderPhase: args.renderer.lastSlowRenderPhase?.(),
-  });
-}
-
 /** Build browser runtime dependencies for `createBoardSessionManager`. */
 export function createBrowserBoardDeps(
   mediaOptions?: ImagePassOptions,
@@ -283,38 +231,70 @@ export function watchPrimaryPointerModality(getBridge: () => CanvasBridge | null
   });
 }
 
-interface StepFrameArgs {
-  el: HTMLCanvasElement;
-  viewportSize?: { width: number; height: number } | undefined;
-  profiler?: CanvasFrameProfiler | undefined;
-  frameStartMs?: number | undefined;
-  dtSecs: number;
-  isDark: boolean;
-  dirty: boolean;
-  bridge: CanvasBridge | null;
-  renderer: SurfaceRenderer | null;
+export interface StepFrameSession {
+  readonly bridge: CanvasBridge | null;
+  readonly renderer: SurfaceRenderer | null;
   hoverPos: { x: number; y: number } | null;
-  toolMode: ToolMode;
-  toolPrefs: ToolPrefsSnapshot;
-  hideReticle: boolean;
-  onPeers: (peers: PeerCursor[]) => void;
-  onOverlayChanged?: (() => void) | undefined;
-}
-
-function isPostRenderActive(step: number, bridge: CanvasBridge): boolean {
-  return step !== 0 || bridge.canvas.needsRedraw() || bridge.canvas.stepPresence(0) !== 0;
+  readonly toolMode: ToolMode;
+  readonly toolPrefs: ToolPrefsSnapshot;
+  readonly hideReticle: boolean;
+  dirty: boolean;
+  readonly setPeers: (peers: PeerCursor[]) => void;
+  readonly refreshOverlayProjection: () => void;
 }
 
 /** Step presence interpolation and render one dirty canvas frame; returns remaining dirty & active-presence flags. */
-export function stepCanvasFrame(args: StepFrameArgs): { dirty: boolean; presenceActive: boolean } {
-  if (!args.bridge) return { dirty: args.dirty, presenceActive: false };
-  const step = args.bridge.canvas.stepPresence(args.dtSecs);
-  const engineRedraw = args.bridge.canvas.takeNeedsRedraw();
-  if ((step & 1) !== 0) args.onPeers(args.bridge.readRemotePeers());
-  if ((step & 2) !== 0 || engineRedraw) args.onOverlayChanged?.();
-  let dirty = args.dirty || (step & 2) !== 0 || engineRedraw;
-  if (!dirty || !args.renderer) return { dirty, presenceActive: step !== 0 };
+export function stepCanvasFrame(
+  el: HTMLCanvasElement,
+  session: StepFrameSession,
+  frame: {
+    dtSecs: number;
+    isDark: boolean;
+    frameStartMs?: number | undefined;
+    viewportSize?: { width: number; height: number } | undefined;
+    profiler?: CanvasFrameProfiler | undefined;
+  },
+): { dirty: boolean; presenceActive: boolean } {
+  const { bridge, renderer } = session;
+  if (!bridge) return { dirty: session.dirty, presenceActive: false };
+  const step = bridge.canvas.stepPresence(frame.dtSecs);
+  const engineRedraw = bridge.canvas.takeNeedsRedraw();
+  if ((step & 1) !== 0) session.setPeers(bridge.readRemotePeers());
+  if ((step & 2) !== 0 || engineRedraw) session.refreshOverlayProjection();
+  let dirty = session.dirty || (step & 2) !== 0 || engineRedraw;
+  if (!dirty || !renderer) return { dirty, presenceActive: step !== 0 };
   dirty = false;
-  renderCanvasFrame({ ...args, bridge: args.bridge, renderer: args.renderer });
-  return { dirty, presenceActive: isPostRenderActive(step, args.bridge) };
+  const tStart = frame.frameStartMs ?? performance.now();
+  const reticle = computeHoverReticle({
+    bridge,
+    hoverPos: session.hoverPos,
+    toolMode: session.toolMode,
+    toolPrefs: session.toolPrefs,
+    isDark: frame.isDark,
+    hidden: session.hideReticle,
+  });
+  const viewportW = frame.viewportSize && frame.viewportSize.width > 0 ? frame.viewportSize.width : el.clientWidth;
+  const viewportH = frame.viewportSize && frame.viewportSize.height > 0 ? frame.viewportSize.height : el.clientHeight;
+  const view = bridge.readFrameView({
+    viewportW,
+    viewportH,
+    dpr: window.devicePixelRatio || 1,
+    isDark: frame.isDark,
+    reticle,
+  });
+  const tAfterWasm = performance.now();
+  renderer.render(view);
+  const tEnd = performance.now();
+  frame.profiler?.record({
+    nowMs: tEnd,
+    wasmPrepMs: tAfterWasm - tStart,
+    gpuRenderMs: tEnd - tAfterWasm,
+    cpuMs: tEnd - tStart,
+    zoom: view.zoom,
+    renderPhase: renderer.lastSlowRenderPhase?.(),
+  });
+  return {
+    dirty,
+    presenceActive: step !== 0 || bridge.canvas.needsRedraw() || bridge.canvas.stepPresence(0) !== 0,
+  };
 }

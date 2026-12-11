@@ -8,7 +8,6 @@ import {
   appendPinToStore,
   copyDecisionsToCatalog,
   dismissPinInStore,
-  issueToPin,
   type CreatePinBody,
 } from "./vite-issues.ts";
 
@@ -88,7 +87,7 @@ async function handleFeedbackRequest(
 ): Promise<void> {
   try {
     if (req.method === "GET") {
-      const pins = [...meta.store.project().values()].map(issueToPin);
+      const pins = [...meta.store.project().values()];
       const copy = copyDecisionsToCatalog(meta.store.projectCopy());
       sendJson(res, 200, {
         ok: true,

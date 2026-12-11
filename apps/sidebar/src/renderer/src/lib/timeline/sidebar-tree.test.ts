@@ -280,6 +280,9 @@ describe("sidebar tree & vim operations", () => {
     expect(isSurfaceRenamable({ kind: "outliner", threadId: "o1" })).toBe(true);
     expect(isSurfaceRenamable({ kind: "canvas", boardId: "b1" })).toBe(true);
     expect(isSurfaceRenamable({ kind: "browser", tabUid: "t1" })).toBe(false);
+    expect(
+      isSurfaceRenamable({ kind: "terminal", environmentId: "local", threadId: "th1", terminalId: "term-1" }),
+    ).toBe(false);
     expect(isSurfaceRenamable({ kind: "picker" })).toBe(false);
 
     const a = createTask(EMPTY_TIMELINE, "Work", T0)!;

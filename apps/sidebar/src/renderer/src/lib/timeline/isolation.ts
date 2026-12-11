@@ -5,6 +5,7 @@
 import { closePane, listLeaves } from "./layout";
 import {
   agentLinkKey,
+  terminalLinkKey,
   type PaneSurface,
   type TaskCardEntry,
   type TimelineState,
@@ -28,6 +29,10 @@ export function isSurfaceAllowedInTask(task: TimelineTask, surface: PaneSurface)
     return task.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key);
   }
   if (surface.kind === "canvas") return task.canvasBoards.some((c) => c.boardId === surface.boardId);
+  if (surface.kind === "terminal") {
+    const key = terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId);
+    return (task.terminals ?? []).some((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key);
+  }
   return task.outlinerThreads.some((o) => o.threadId === surface.threadId);
 }
 

@@ -1,5 +1,5 @@
 // Main-process T3 agents backend (consumed by the primary Context window): attaches to (or spawns
-// detached) a persistent local t3@0.1.13 server sharing `~/.t3` so sessions survive frontend
+// detached) a persistent pinned local `t3` server sharing `~/.t3` so sessions survive frontend
 // restarts, runs T3's SSH tunnel gateway for remote peers (e.g. neutron), persists the connection
 // catalog in userData (safeStorage-encrypted when available), and serves preload's
 // `window.desktopBridge` over IPC.

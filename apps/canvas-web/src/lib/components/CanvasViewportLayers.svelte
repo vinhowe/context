@@ -2,10 +2,8 @@
   import { CANVAS_Z } from "#lib/canvas-layers";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
-  import ConnectorLabelLayer from "#lib/components/ConnectorLabelLayer.svelte";
-  import SectionLayer from "#lib/components/SectionLayer.svelte";
+  import InlineTitleLayer from "#lib/components/InlineTitleLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
-  import WidgetTitleOverlay from "#lib/components/WidgetTitleOverlay.svelte";
 
   const { session }: { session: CanvasSessionController } = $props();
   let overlayCanvasEl: HTMLCanvasElement | undefined = $state();
@@ -21,30 +19,7 @@
   });
 </script>
 
-<SectionLayer
-  sections={session.view.visibleSections}
-  editingSectionId={session.inlineEdit.sectionId}
-  vimMode={session.toolPrefs.vim_mode}
-  onVimSubModeChange={session.setVimSubMode}
-  onCommitTitle={session.inlineEdit.commitSection}
-  onCancelEdit={session.inlineEdit.cancelSection}
-/>
-<ConnectorLabelLayer
-  connectors={session.view.visibleConnectors}
-  editingConnectorId={session.inlineEdit.connectorId}
-  vimMode={session.toolPrefs.vim_mode}
-  onVimSubModeChange={session.setVimSubMode}
-  onCommitLabel={session.inlineEdit.commitConnector}
-  onCancelEdit={session.inlineEdit.cancelConnector}
-/>
-<WidgetTitleOverlay
-  widgets={session.widgetView.widgets}
-  editingWidgetId={session.inlineEdit.widgetId}
-  vimMode={session.toolPrefs.vim_mode}
-  onVimSubModeChange={session.setVimSubMode}
-  onCommitTitle={session.inlineEdit.commitWidget}
-  onCancelEdit={session.inlineEdit.cancelWidget}
-/>
+<InlineTitleLayer {session} />
 <WidgetLayer
   widgets={session.widgetView.widgets}
   activeWidget={session.widgetView.active}

@@ -1,11 +1,12 @@
 // Pure workspace MRU ordering and item-key helpers for within-task (Ctrl+Tab) and
 // across-task (Option+Tab) hold-tap-release switchers and workspace restoration.
-import type { AgentThreadSummary } from "@context/agents";
+import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { normalizedUrlMatchKey } from "$shared/browser-url";
 import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
+  terminalLinkKey,
   type CanvasBoardOption,
   type OutlinerThreadOption,
   type TimelineState,
@@ -51,6 +52,16 @@ export type WorkspaceItem =
       readonly threadId: string;
       readonly title: string;
       readonly subtitle: string;
+    }
+  | {
+      readonly kind: "terminal";
+      readonly key: string;
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly terminalId: string;
+      readonly cwd?: string;
+      readonly title: string;
+      readonly subtitle: string;
     };
 
 export const tabWorkspaceKey = (uid: string): string => `tab:${uid}`;
@@ -59,6 +70,8 @@ export const agentWorkspaceKey = (environmentId: string, threadId: string): stri
   `agent:${agentLinkKey(environmentId, threadId)}`;
 export const canvasWorkspaceKey = (boardId: string): string => `canvas:${boardId}`;
 export const outlinerWorkspaceKey = (threadId: string): string => `outliner:${threadId}`;
+export const terminalWorkspaceKey = (environmentId: string, threadId: string, terminalId: string): string =>
+  `terminal:${terminalLinkKey(environmentId, threadId, terminalId)}`;
 
 const MAX_ITEM_MRU = 32;
 
@@ -94,6 +107,7 @@ export interface WorkspaceLookup {
   readonly agentsByKey: ReadonlyMap<string, AgentThreadSummary>;
   readonly outlinerById: ReadonlyMap<string, OutlinerThreadOption>;
   readonly canvasById: ReadonlyMap<string, CanvasBoardOption>;
+  readonly terminalsByKey?: ReadonlyMap<string, AgentTerminalSummary>;
 }
 
 function addLiveTabs(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
@@ -152,11 +166,31 @@ function addLinkedThreads(task: TimelineTask, lookup: WorkspaceLookup, byKey: Ma
   }
 }
 
+function addLinkedTerminals(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
+  for (const link of task.terminals ?? []) {
+    const lk = terminalLinkKey(link.environmentId, link.threadId, link.terminalId);
+    const live = lookup.terminalsByKey?.get(lk);
+    const key = terminalWorkspaceKey(link.environmentId, link.threadId, link.terminalId);
+    const cwd = live?.cwd ?? link.cwd;
+    byKey.set(key, {
+      kind: "terminal",
+      key,
+      environmentId: link.environmentId,
+      threadId: link.threadId,
+      terminalId: link.terminalId,
+      ...(cwd ? { cwd } : {}),
+      title: resolveDisplayTitle(live?.title, link.title, "Terminal"),
+      subtitle: live ? `${live.machineLabel}, ${live.cwd}` : (cwd ?? "Terminal"),
+    });
+  }
+}
+
 function collectTaskItems(task: TimelineTask, lookup: WorkspaceLookup): Map<string, WorkspaceItem> {
   const byKey = new Map<string, WorkspaceItem>();
   addLiveTabs(task, lookup, byKey);
   addLinkedThreads(task, lookup, byKey);
   addLinkedCanvasBoards(task, lookup, byKey);
+  addLinkedTerminals(task, lookup, byKey);
   return byKey;
 }
 
@@ -270,7 +304,9 @@ export function orderUnassignedWorkspaceItems(
 export function restoreTargetForTask(task: TimelineTask, lookup: WorkspaceLookup): WorkspaceItem | null {
   const ordered = orderWorkspaceItems(task, lookup, null);
   return (
-    ordered.find((item) => item.kind === "tab" || item.kind === "agent" || item.kind === "canvas") ??
+    ordered.find(
+      (item) => item.kind === "tab" || item.kind === "agent" || item.kind === "canvas" || item.kind === "terminal",
+    ) ??
     ordered.find((item) => item.kind === "outliner") ??
     null
   );

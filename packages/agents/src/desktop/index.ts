@@ -1,5 +1,5 @@
 /**
- * Electron main-process backend for `@context/agents`: runs a local `t3@0.1.13` server on loopback
+ * Electron main-process backend for `@context/agents`: runs the pinned local `t3` server on loopback
  * and exposes T3's `@t3tools/ssh` tunnel/discovery/auth gateway for remote peers (such as `neutron`).
  */
 import type {
@@ -13,11 +13,12 @@ import type {
   ExecutionEnvironmentDescriptor,
 } from "@t3tools/contracts";
 
-import { LocalT3Server } from "./localServer";
+import { LocalT3Server, resolveT3VersionFromLauncher } from "./localServer";
 import { AgentsSshService } from "./sshService";
 
 export interface AgentsDesktopBackendOptions {
   readonly t3LauncherPath: string;
+  readonly t3Version?: string | undefined;
   readonly t3Home: string;
   readonly runtimeHome?: string | undefined;
   readonly launcherIdPath: string;
@@ -45,13 +46,16 @@ export interface AgentsDesktopBackend {
 }
 
 export function createAgentsDesktopBackend(options: AgentsDesktopBackendOptions): AgentsDesktopBackend {
+  const t3Version = options.t3Version ?? resolveT3VersionFromLauncher(options.t3LauncherPath);
   const local = new LocalT3Server({
     t3LauncherPath: options.t3LauncherPath,
+    t3Version,
     t3Home: options.t3Home,
     runtimeHome: options.runtimeHome,
     log: options.log,
   });
   const ssh = new AgentsSshService({
+    t3Version,
     launcherIdPath: options.launcherIdPath,
     onPasswordPrompt: options.onPasswordPrompt,
     onPasswordPromptSettled: options.onPasswordPromptSettled,

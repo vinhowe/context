@@ -1,4 +1,5 @@
 import type { Component, Snippet } from "svelte";
+import type { HTMLAttributes } from "svelte/elements";
 import type { createCopyStore } from "@context/dev-review";
 
 export type CopyStore = ReturnType<typeof createCopyStore>;
@@ -16,6 +17,40 @@ export interface AgentThreadSummary {
   readonly projectName: string;
   readonly machineLabel: string;
   readonly archived: boolean;
+  readonly cwd?: string | undefined;
+  readonly worktreePath?: string | null | undefined;
+  readonly branch?: string | null | undefined;
+}
+
+export interface AgentTerminalSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly title: string;
+  readonly cwd: string;
+  readonly worktreePath: string | null;
+  readonly machineLabel: string;
+  readonly status: "starting" | "running" | "exited" | "error";
+  readonly hasRunningSubprocess: boolean;
+}
+
+export interface OpenTerminalRequest {
+  readonly environmentId?: string | undefined;
+  readonly threadId: string;
+  readonly terminalId?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly worktreePath?: string | null | undefined;
+  readonly cols?: number | undefined;
+  readonly rows?: number | undefined;
+}
+
+export interface OpenedTerminalHandle {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly cwd: string;
+  readonly title: string;
 }
 
 export interface AgentDraftSeed {
@@ -50,6 +85,7 @@ export interface SurfacePaletteCommand {
   readonly kind: "command";
   readonly key: string;
   readonly title: string;
+  readonly subtitle?: string | undefined;
   readonly surface: string;
   readonly category?: string | undefined;
   readonly shortcut?: string | undefined;
@@ -57,6 +93,7 @@ export interface SurfacePaletteCommand {
   readonly enabled?: boolean | undefined;
   readonly disabledReason?: string | undefined;
   readonly check?: PaletteCheckState | null | undefined;
+  readonly onSplit?: (() => void) | undefined;
   readonly run: () => void;
 }
 
@@ -73,7 +110,7 @@ export interface SurfacePaletteItem {
   readonly subtitle?: string | undefined;
   readonly badge?: string | undefined;
   readonly shortcut?: string | undefined;
-  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | undefined;
+  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | "terminal" | undefined;
   readonly dotClass?: string | undefined;
   readonly priority?: "pin-top" | "fallback" | undefined;
   readonly usesDestination?: boolean | undefined;
@@ -164,6 +201,18 @@ export interface AgentThreadPaneProps {
   showTopbar?: boolean | undefined;
 }
 
+export interface AgentTerminalPaneProps {
+  environmentId: string;
+  threadId: string;
+  terminalId: string;
+  cwd?: string | undefined;
+  worktreePath?: string | null | undefined;
+  paneActive?: boolean | undefined;
+  showTopbar?: boolean | undefined;
+  onOpenUrl?: ((url: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
+}
+
 export const agentsRoute: {
   readonly current: {
     readonly view: string;
@@ -182,10 +231,35 @@ export interface AgentMachineSummary {
   readonly address: string | null;
 }
 
+export type PaletteDialogProps = HTMLAttributes<HTMLDivElement> & {
+  selectedIndex: number;
+  backdropClass?: string | undefined;
+  surfaceClass?: string | undefined;
+  headerClass?: string | undefined;
+  listRole?: string | undefined;
+  surfaceRole?: string | undefined;
+  surfaceAriaLabel?: string | undefined;
+  onDialogEl?: ((el: HTMLElement | undefined) => void) | undefined;
+  onClose: () => void;
+  header: Snippet;
+  children: Snippet;
+  footer: Snippet;
+};
+
 export const AgentsView: Component<AgentsViewProps>;
+export const PaletteDialog: Component<PaletteDialogProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
+export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
 export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;
 export function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void>;
+export function agentTerminalSummaries(): readonly AgentTerminalSummary[];
+export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string;
+export function terminalSummaryKey(environmentId: string, threadId: string, terminalId: string): string;
+export function openTerminalSession(req: OpenTerminalRequest): Promise<OpenedTerminalHandle | null>;
+export function closeTerminalSession(
+  environmentId: string,
+  input: { readonly threadId: string; readonly terminalId?: string; readonly deleteHistory?: boolean },
+): Promise<void>;

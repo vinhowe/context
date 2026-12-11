@@ -18,18 +18,8 @@ import {
   selectPhotoLodBucket,
   upgradePhotoLodBucketIfNeeded,
 } from "./photo-lod.ts";
-import type { FrameView } from "./types.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuTextureLike } from "./webgpu-types.ts";
-
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-}
-
-function packU23(val: number): number {
-  const buf = new ArrayBuffer(4);
-  new Uint32Array(buf)[0] = val & 0x007f_ffff;
-  return new Float32Array(buf)[0]!;
-}
+import { createFakeGpuDevice, flushMicrotasks, makeTestFrame, packU23 } from "./test-harness.ts";
+import type { GpuTextureLike } from "./webgpu-types.ts";
 
 function makeFakeTexture(w: number, h: number, destroyed: string[], label: string): GpuTextureLike {
   return {
@@ -42,78 +32,25 @@ function makeFakeTexture(w: number, h: number, destroyed: string[], label: strin
   };
 }
 
-function makeTestGpu(): {
-  device: GpuDeviceLike;
-  uniformBuf: GpuBufferLike;
-  createdSizes: [number, number][];
-  getLastFlags: () => number[];
-} {
-  let storageRef: GpuBufferLike | null = null;
-  let lastFlags: number[] = [];
-  const createdSizes: [number, number][] = [];
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 4096 },
-    queue: {
-      writeBuffer: (buf, _off, data) => {
-        if (buf === storageRef && data instanceof Float32Array) {
-          const u32 = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-          const count = Math.floor(u32.length / IMAGE_FLOATS_PER_QUAD);
-          lastFlags = Array.from({ length: count }, (_, i) => u32[i * IMAGE_FLOATS_PER_QUAD + 10]! & 0x3);
-        }
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
+function makeTestGpu() {
+  const gpu = createFakeGpuDevice({ maxTextureDimension2D: 4096 });
+  return {
+    device: gpu.device,
+    uniformBuf: gpu.uniformBuf,
+    get createdSizes(): [number, number][] {
+      return gpu.textures.map((t) => [t.size[0], t.size[1]]);
     },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
-    createBuffer: ({ size }) => {
-      storageRef = { size, destroy: () => undefined };
-      return storageRef;
+    getLastFlags(): number[] {
+      const u32 = gpu.lastStorageQuads;
+      if (!u32) return [];
+      const count = Math.floor(u32.length / IMAGE_FLOATS_PER_QUAD);
+      return Array.from({ length: count }, (_, i) => (u32[i * IMAGE_FLOATS_PER_QUAD + 10] ?? 0) & 0x3);
     },
-    createTexture: (desc) => {
-      createdSizes.push([desc.size[0], desc.size[1]]);
-      return { width: desc.size[0], height: desc.size[1], createView: () => ({}), destroy: () => undefined };
-    },
-    createSampler: () => ({}),
-    createBindGroup: (desc) => desc,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
   };
-  return { device, uniformBuf, createdSizes, getLastFlags: () => lastFlags };
 }
 
-function makeFrame(quads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 2,
-    isDark: false,
-    rects: new Float32Array(0),
-    inkSegments: new Float32Array(0),
-    drawOps: new Float32Array(0),
-    glyphs: new Float32Array(0),
-    slugCurves: new Float32Array(0),
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads: quads,
-    imageAssets,
-    imageAssetsEpoch: 1n,
-    reticle: null,
-  };
-}
+const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
+  makeTestFrame({ dpr: 2, imageQuads, imageAssets, imageAssetsEpoch: 1n });
 
 void describe("photo-lod bucket, hysteresis, and VRAM accounting", () => {
   void it("picks power-of-2 buckets, enforces 1.15x upgrade hysteresis, and never re-decodes on zoom-out or ceiling", () => {

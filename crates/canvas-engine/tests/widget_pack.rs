@@ -1,24 +1,10 @@
 //! Integration tests for widget HTML-in-Canvas packing and foreground overlay Z-split boundaries.
 
+mod common;
+
 use canvas_engine::{CanvasEngine, ImageAssetKind, WidgetCreateSpec};
 use canvas_math::{Rect, Vec2};
-use canvas_schema::BoardId;
-use std::path::PathBuf;
-
-fn assets_fonts_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("assets")
-        .join("fonts")
-}
-
-fn load_engine_with_fonts(board: &str) -> CanvasEngine {
-    let mut engine = CanvasEngine::new(BoardId(board.to_owned()));
-    let loaded = engine.load_fonts_from_dir(&assets_fonts_dir()).ok();
-    assert!(loaded.is_some_and(|n| n >= 30));
-    engine
-}
+use common::load_engine_with_fonts;
 
 #[test]
 fn widget_html_in_canvas_emits_z_ordered_quad_when_enabled() -> Result<(), String> {

@@ -994,9 +994,17 @@
     "status": "draft",
     "template": "{count} visits"
   },
+  "browser.multiplex.choose_terminal_target": {
+    "status": "draft",
+    "template": "Choose terminal target"
+  },
   "browser.multiplex.close_pane": {
     "status": "draft",
     "template": "Close pane"
+  },
+  "browser.multiplex.default_target": {
+    "status": "draft",
+    "template": "Default"
   },
   "browser.multiplex.focus_here": {
     "status": "draft",
@@ -1017,6 +1025,10 @@
   "browser.multiplex.new_tab": {
     "status": "draft",
     "template": "New tab"
+  },
+  "browser.multiplex.new_terminal": {
+    "status": "draft",
+    "template": "Terminal"
   },
   "browser.multiplex.no_matching_surfaces": {
     "status": "draft",
@@ -1350,6 +1362,10 @@
     "status": "draft",
     "template": "Tabs"
   },
+  "browser.timeline.kind_terminals": {
+    "status": "draft",
+    "template": "Terminals"
+  },
   "browser.timeline.link_items": {
     "status": "draft",
     "template": "Link"
@@ -1407,12 +1423,16 @@
     "template": "Create a task first."
   },
   "browser.timeline.now_badge": {
-    "status": "draft",
-    "template": "NOW"
+    "status": "approved",
+    "template": "now"
   },
   "browser.timeline.open_tab_in_task": {
     "status": "draft",
     "template": "Open new tab in task"
+  },
+  "browser.timeline.open_terminal_in_task": {
+    "status": "draft",
+    "template": "New terminal"
   },
   "browser.timeline.outliner_pane": {
     "status": "draft",
@@ -1438,6 +1458,10 @@
     "status": "draft",
     "template": "No matching open tabs."
   },
+  "browser.timeline.picker_empty_terminals": {
+    "status": "draft",
+    "template": "No active terminals."
+  },
   "browser.timeline.picker_search": {
     "status": "draft",
     "template": "Search or create..."
@@ -1453,6 +1477,10 @@
   "browser.timeline.seed_sample": {
     "status": "draft",
     "template": "Seed sample day"
+  },
+  "browser.timeline.split_view": {
+    "status": "draft",
+    "template": "Split view"
   },
   "browser.timeline.start_task": {
     "status": "draft",

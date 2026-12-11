@@ -21,9 +21,7 @@
   import { copyPlain } from "./copy";
   import StatTile from "./StatTile.svelte";
   import StatTooltipBody from "./StatTooltipBody.svelte";
-  import StatsHostsEditor from "./StatsHostsEditor.svelte";
-  import StatsReposEditor from "./StatsReposEditor.svelte";
-  import StatsWarnEditor from "./StatsWarnEditor.svelte";
+  import StatsEditor from "./StatsEditor.svelte";
   import { statsStore } from "./stats.svelte";
 
   /** Compact view fits up to 10 tiles across 2 crisp 5-column rows. */
@@ -174,12 +172,8 @@
         {/each}
       </div>
 
-      {#if statsStore.editingTarget === "hosts"}
-        <StatsHostsEditor />
-      {:else if statsStore.editingTarget === "repos"}
-        <StatsReposEditor />
-      {:else if statsStore.editingTarget !== null}
-        <StatsWarnEditor />
+      {#if statsStore.editingTarget !== null}
+        <StatsEditor />
       {/if}
 
       <div

@@ -4,6 +4,7 @@
 //   node scripts/check-invariants.ts [files...]  repo checks + changed working-tree files vs HEAD
 //   node scripts/check-invariants.ts --staged    repo checks + staged files vs HEAD (pre-commit hook)
 //   node scripts/check-invariants.ts --all       report every finding across the repo
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import {
@@ -13,6 +14,7 @@ import {
   checkCaseCollisions,
   checkCopyCatalogRefs,
   checkDocPaths,
+  checkT3Sync,
   parseCatalogKeys,
 } from "./invariants-repo-rules.ts";
 import { type InvariantProblem, lintInvariantFile } from "./invariants-rules.ts";
@@ -49,6 +51,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-unbounded-image-decode",
   "invariant/no-per-frame-json-ffi",
   "invariant/broken-doc-paths",
+  "invariant/t3-version-sync",
   "invariant/agent-context-budget",
   "invariant/no-wall-clock-in-tests",
   "invariant/no-real-time-wait-in-tests",
@@ -105,12 +108,61 @@ function runAgentContextBudget(tracked: readonly string[], mode: CheckMode): Inv
   return checkAgentContextBudget(files);
 }
 
+const GIT_HOOK_ENV_KEYS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"] as const;
+
+function runVendorGit(vendorRoot: string, args: readonly string[]): string | null {
+  if (!existsSync(join(vendorRoot, ".git"))) return null;
+  const env = { ...process.env };
+  for (const key of GIT_HOOK_ENV_KEYS) delete env[key];
+  try {
+    return execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+      cwd: vendorRoot,
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+}
+
+function readVendorCommitSha(mode: CheckMode, vendorRoot: string): string | null {
+  if (mode === "staged") {
+    const line = git(ROOT, "ls-files", "--stage", "vendor/t3code").trim();
+    const match = /^160000 ([0-9a-f]{40})\s/.exec(line);
+    if (match?.[1]) return match[1];
+  }
+  const head = runVendorGit(vendorRoot, ["rev-parse", "HEAD"])?.trim();
+  if (head) return head;
+  const line = git(ROOT, "ls-tree", "HEAD", "vendor/t3code").trim();
+  const match = /^160000 commit ([0-9a-f]{40})\t/.exec(line);
+  return match?.[1] ?? null;
+}
+
+function runT3SyncChecks(mode: CheckMode): InvariantProblem[] {
+  const sidebarPackageJson = readFileForMode("apps/sidebar/package.json", mode);
+  const rootWorkspaceYaml = readFileForMode("pnpm-workspace.yaml", mode);
+  const releasePinJson = readFileForMode("packages/agents/t3-release.json", mode);
+  if (sidebarPackageJson === null || rootWorkspaceYaml === null || releasePinJson === null) return [];
+  const vendorRoot = join(ROOT, "vendor/t3code");
+  const vendorHydrated = existsSync(join(vendorRoot, "package.json"));
+  return checkT3Sync({
+    sidebarPackageJson,
+    rootWorkspaceYaml,
+    releasePinJson,
+    vendorCommitSha: readVendorCommitSha(mode, vendorRoot),
+    vendorWorkspaceYaml: vendorHydrated ? readDisk(ROOT, "vendor/t3code/pnpm-workspace.yaml") : null,
+    vendorDirtyStatus: vendorHydrated ? runVendorGit(vendorRoot, ["status", "--porcelain"]) : null,
+  });
+}
+
 function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
   const tracked = git(ROOT, "ls-files").split("\n").filter(Boolean);
   const out: InvariantProblem[] = [
     ...checkCaseCollisions(tracked),
     ...runDocPathChecks(tracked, mode),
     ...runAgentContextBudget(tracked, mode),
+    ...runT3SyncChecks(mode),
   ];
 
   for (const relUiDir of [

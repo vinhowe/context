@@ -1,13 +1,15 @@
 // Unified omnibox + workspace surface ranking for WorkspacePanePicker: merges open tabs,
 // agent threads, canvas boards, outliner notes, Chrome/Context history, URL navigation,
 // Google search suggestions, and inline domain autofill.
-import type { AgentThreadSummary } from "@context/agents";
+import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { classifyBrowserInput, normalizedUrlMatchKey } from "$shared/browser-url";
 import type { BrowserHistoryEntry } from "$shared/chrome-import";
 import { buildOmniboxItems, cleanDisplayUrl, computeInlineCompletion, type InlineCompletion } from "../browser/omnibox";
+import type { TerminalLaunchTarget } from "./terminal-actions";
 import {
   agentLinkKey,
+  terminalLinkKey,
   type CanvasBoardOption,
   type OutlinerThreadOption,
   type PaneSurface,
@@ -18,7 +20,7 @@ export type PanePickerChoice =
   | {
       readonly kind: "surface";
       readonly key: string;
-      readonly icon: "globe" | "bot" | "pen" | "list-tree";
+      readonly icon: "globe" | "bot" | "pen" | "list-tree" | "terminal";
       readonly title: string;
       readonly subtitle: string;
       readonly inWorkspace: boolean;
@@ -37,6 +39,16 @@ export type PanePickerChoice =
       readonly isGo?: boolean;
     }
   | {
+      readonly kind: "create-terminal";
+      readonly key: string;
+      readonly icon: "terminal";
+      readonly title: string;
+      readonly subtitle: string;
+      readonly isDefault: boolean;
+      readonly target: TerminalLaunchTarget;
+      readonly acceptText?: undefined;
+    }
+  | {
       readonly kind: "search";
       readonly key: string;
       readonly icon: "search";
@@ -53,6 +65,8 @@ export interface PanePickerInput {
   readonly agentThreads: readonly AgentThreadSummary[];
   readonly canvasBoards: readonly CanvasBoardOption[];
   readonly outlinerThreads: readonly OutlinerThreadOption[];
+  readonly terminals?: readonly AgentTerminalSummary[];
+  readonly terminalTargets?: readonly TerminalLaunchTarget[];
   readonly history: readonly BrowserHistoryEntry[];
   readonly searchSuggestions: readonly string[];
   readonly nowMs?: number;
@@ -72,12 +86,74 @@ function matchesAllTokens(haystack: string, tokens: readonly string[]): boolean 
 }
 
 function collectLinkedSets(task: TimelineTask | null) {
+  if (!task) {
+    const empty = new Set<string>();
+    return { tabs: empty, agents: empty, boards: empty, outliner: empty, terminals: empty };
+  }
   return {
-    tabs: new Set(task?.tabUids ?? []),
-    agents: new Set((task?.agentThreads ?? []).map((a) => agentLinkKey(a.environmentId, a.threadId))),
-    boards: new Set((task?.canvasBoards ?? []).map((c) => c.boardId)),
-    outliner: new Set((task?.outlinerThreads ?? []).map((o) => o.threadId)),
+    tabs: new Set(task.tabUids),
+    agents: new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))),
+    boards: new Set(task.canvasBoards.map((c) => c.boardId)),
+    outliner: new Set(task.outlinerThreads.map((o) => o.threadId)),
+    terminals: new Set((task.terminals ?? []).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
   };
+}
+
+function buildTerminalChoices(
+  terminals: readonly AgentTerminalSummary[] | undefined,
+  linked: ReadonlySet<string>,
+  tokens: readonly string[],
+): SurfaceChoice[] {
+  return (terminals ?? [])
+    .filter((t) => matchesAllTokens(`${t.title} ${t.cwd} ${t.machineLabel} terminal shell`, tokens))
+    .map((term) => {
+      const lk = terminalLinkKey(term.environmentId, term.threadId, term.terminalId);
+      return {
+        kind: "surface",
+        key: `terminal:${lk}`,
+        icon: "terminal",
+        title: term.title,
+        subtitle: `${term.machineLabel}, ${term.cwd.replace(/^\/(?:Users|home)\/[^/]+/, "~")}`,
+        inWorkspace: linked.has(lk),
+        surface: {
+          kind: "terminal",
+          environmentId: term.environmentId,
+          threadId: term.threadId,
+          terminalId: term.terminalId,
+          cwd: term.cwd,
+        },
+      };
+    });
+}
+
+function buildCreateTerminalChoices(
+  targets: readonly TerminalLaunchTarget[] | undefined,
+  tokens: readonly string[],
+): Extract<PanePickerChoice, { kind: "create-terminal" }>[] {
+  if (!targets || targets.length === 0 || tokens.length === 0) return [];
+  const out: Extract<PanePickerChoice, { kind: "create-terminal" }>[] = [];
+  for (let i = 0; i < targets.length; i += 1) {
+    const target = targets[i];
+    if (!target) continue;
+    const isDefault = i === 0;
+    const title = isDefault
+      ? "New terminal"
+      : target.kind === "machine"
+        ? `New terminal on ${target.machineLabel}`
+        : `New terminal in ${target.sourceLabel}`;
+    const haystack = `${title} ${target.detail} ${target.shortLabel} terminal shell pty bash zsh`;
+    if (!matchesAllTokens(haystack, tokens)) continue;
+    out.push({
+      kind: "create-terminal",
+      key: `create-terminal:${target.key}`,
+      icon: "terminal",
+      title,
+      subtitle: target.detail,
+      isDefault,
+      target,
+    });
+  }
+  return out;
 }
 
 function buildSurfaceChoices(input: PanePickerInput, tokens: readonly string[]): SurfaceChoice[] {
@@ -128,7 +204,10 @@ function buildSurfaceChoices(input: PanePickerInput, tokens: readonly string[]):
       inWorkspace: linked.outliner.has(thread.id),
       surface: { kind: "outliner", threadId: thread.id },
     }));
-  return [...tabs, ...agents, ...boards, ...notes].toSorted((a, b) => Number(b.inWorkspace) - Number(a.inWorkspace));
+  const terms = buildTerminalChoices(input.terminals, linked.terminals, tokens);
+  return [...tabs, ...agents, ...terms, ...boards, ...notes].toSorted(
+    (a, b) => Number(b.inWorkspace) - Number(a.inWorkspace),
+  );
 }
 
 function historyChoicesFromOmnibox(
@@ -244,6 +323,7 @@ export function buildPanePickerModel(input: PanePickerInput): PanePickerModelRes
   });
   const inlineCompletion = computeInlineCompletion(input.query, omniboxItems);
   const surfaces = buildSurfaceChoices(input, tokens);
+  const createTerminals = buildCreateTerminalChoices(input.terminalTargets, tokens);
   const openUrlKeys = new Set(input.liveTabs.map((t) => normalizedUrlMatchKey(t.url)));
   const history = historyChoicesFromOmnibox(omniboxItems, openUrlKeys, trimmed ? 8 : 6);
 
@@ -267,7 +347,12 @@ export function buildPanePickerModel(input: PanePickerInput): PanePickerModelRes
   // If inline domain completion matched (e.g. `gma` -> `gmail.com`), put the best history/tab hit first
   // so Enter navigates immediately just like Chrome's address bar.
   if (inlineCompletion && history.length > 0 && surfaces.every((s) => s.icon !== "globe")) {
-    return { choices: dedupeChoices([...history, ...surfaces, ...searches], 40), inlineCompletion };
+    return { choices: dedupeChoices([...history, ...createTerminals, ...surfaces, ...searches], 40), inlineCompletion };
   }
-  return { choices: dedupeChoices([...surfaces, ...history, ...searches], 40), inlineCompletion };
+  const workspaceSurfaces = surfaces.filter((s) => s.inWorkspace);
+  const otherSurfaces = surfaces.filter((s) => !s.inWorkspace);
+  return {
+    choices: dedupeChoices([...workspaceSurfaces, ...createTerminals, ...otherSurfaces, ...history, ...searches], 40),
+    inlineCompletion,
+  };
 }

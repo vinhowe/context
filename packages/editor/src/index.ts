@@ -31,6 +31,18 @@ import {
 } from "./mdscan.ts";
 import { Bullet, Check, markdownHighlight, markdownTheme } from "./mdstyle.ts";
 import { createVimExtension, isAtVisualBoundary, type VimExtensionOptions } from "./vim.ts";
+import {
+  computeCharRaritySpans,
+  readPendingCharFind,
+  vimCharRarity,
+  type CharFindKey,
+  type CharRarityDirection,
+  type CharRarityQuery,
+  type CharRaritySpan,
+  type CharRarityTier,
+  type PendingCharFind,
+  type VimCharRarityOptions,
+} from "./vimCharRarity.ts";
 
 export interface MarkdownExtensionOptions extends LivePreviewOptions {
   /** Include Enter/Tab/Shift-Tab markdown list keymap (default `true`). */
@@ -54,6 +66,7 @@ export function createMarkdownExtensions(options: MarkdownExtensionOptions = {})
 export {
   Bullet,
   Check,
+  computeCharRaritySpans,
   createLinkIconApplicator,
   createLinkPasteHandler,
   createMarkdownParser,
@@ -72,11 +85,18 @@ export {
   markdownTheme,
   onListItem,
   outdentItem,
+  readPendingCharFind,
   renderKatex,
   restoreMathPlaceholders,
   scanMarkdownTokens,
   syntaxTreeChanged,
   titleLater,
+  vimCharRarity,
+  type CharFindKey,
+  type CharRarityDirection,
+  type CharRarityQuery,
+  type CharRaritySpan,
+  type CharRarityTier,
   type FetchLinkIcon,
   type FetchLinkTitle,
   type LivePreviewOptions,
@@ -86,5 +106,7 @@ export {
   type MarkdownInlineToken,
   type MathPlaceholder,
   type MathSpan,
+  type PendingCharFind,
+  type VimCharRarityOptions,
   type VimExtensionOptions,
 };

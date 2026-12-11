@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 import { CanvasFrameProfiler, createCameraProjectionScheduler } from "./canvas-perf.ts";
 import type { CanvasOverlaySnapshot } from "./canvas-projection.ts";
 import { computeMipLevelCount, GpuMipmapGenerator } from "./gpu/mipmap.ts";
+import { createFakeGpuDevice } from "./gpu/test-harness.ts";
 import { createPipeline } from "./gpu/webgpu-helpers.ts";
-import type { GpuDeviceLike } from "./gpu/webgpu-types.ts";
 import {
   frameBarColor,
   isPerfHudDevEnvironment,
@@ -107,39 +107,8 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(computeMipLevelCount(3072, 1728), 12);
     assert.equal(computeMipLevelCount(512, 256), 10);
 
-    let drawCalls = 0;
-    let submits = 0;
+    const gpu = createFakeGpuDevice();
     const views: ({ baseMipLevel?: number; mipLevelCount?: number } | undefined)[] = [];
-    const device = {
-      queue: {
-        writeBuffer: () => undefined,
-        writeTexture: () => undefined,
-        copyExternalImageToTexture: () => undefined,
-        submit: () => submits++,
-      },
-      createShaderModule: () => ({}),
-      createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-      createBuffer: (d: { size: number }) => ({ size: d.size, destroy: () => undefined }),
-      createTexture: (d: { size: [number, number] }) => ({
-        width: d.size[0],
-        height: d.size[1],
-        createView: () => ({}),
-        destroy: () => undefined,
-      }),
-      createSampler: () => ({}),
-      createBindGroup: (d: unknown) => d,
-      createCommandEncoder: () => ({
-        beginRenderPass: () => ({
-          setPipeline: () => undefined,
-          setBindGroup: () => undefined,
-          draw: () => drawCalls++,
-          end: () => undefined,
-        }),
-        finish: () => ({}),
-      }),
-      destroy: () => undefined,
-    } as unknown as GpuDeviceLike;
-
     const tex = {
       width: 64,
       height: 64,
@@ -150,12 +119,12 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
       destroy: () => undefined,
     };
 
-    const gen = new GpuMipmapGenerator(device);
+    const gen = new GpuMipmapGenerator(gpu.device);
     const levels = computeMipLevelCount(64, 64);
     assert.equal(levels, 7);
     gen.generate(tex, "rgba16float", levels);
-    assert.equal(drawCalls, 6);
-    assert.equal(submits, 1);
+    assert.equal(gpu.draws.length, 6);
+    assert.equal(gpu.submits, 1);
     assert.deepEqual(views[0], { baseMipLevel: 0, mipLevelCount: 1 });
     assert.deepEqual(views[1], { baseMipLevel: 1, mipLevelCount: 1 });
   });
@@ -437,18 +406,13 @@ void describe("Desktop pan/zoom perf: frame profiler, camera projection schedule
     assert.equal(selReads, 1);
     sched.dispose();
 
-    let modCalls = 0;
-    let pipeCalls = 0;
-    const device = {
-      createShaderModule: () => ({ id: ++modCalls }),
-      createRenderPipeline: () => ({ id: ++pipeCalls, getBindGroupLayout: () => ({}) }),
-    } as unknown as GpuDeviceLike;
-    const sdr1 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
-    const hdr1 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
-    const sdr2 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
-    const hdr2 = createPipeline(device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
-    assert.equal(modCalls, 1);
-    assert.equal(pipeCalls, 2);
+    const gpu = createFakeGpuDevice();
+    const sdr1 = createPipeline(gpu.device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
+    const hdr1 = createPipeline(gpu.device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
+    const sdr2 = createPipeline(gpu.device, "fn vs_main(){} fn fs_main(){}", "bgra8unorm", "straight");
+    const hdr2 = createPipeline(gpu.device, "fn vs_main(){} fn fs_main(){}", "rgba16float", "straight");
+    assert.equal(gpu.shaderModulesCreated, 1);
+    assert.equal(gpu.pipelinesCreated, 2);
     assert.equal(sdr1, sdr2);
     assert.equal(hdr1, hdr2);
   });

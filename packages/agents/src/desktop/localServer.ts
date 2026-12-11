@@ -1,5 +1,5 @@
 /**
- * Attaches to or spawns a persistent local T3 Code server (`t3@0.1.13`) on loopback:
+ * Attaches to or spawns a persistent pinned local T3 Code server on loopback:
  * reuses any live `t3` daemon owning `t3Home` (read from `userdata/server-runtime.json`),
  * otherwise spawns a detached `t3 serve` process that outlives Electron restarts and quits,
  * and authenticates via `t3 auth pairing create` + bearer-session exchange.
@@ -8,23 +8,45 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
 import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopEnvironmentBootstrap } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 
-export const T3_SERVER_VERSION = "0.1.13";
 const DEFAULT_LOCAL_PORT = 3773;
 const READY_PATH = "/.well-known/t3/environment";
 const READY_TIMEOUT_MS = 45_000;
 const READY_INTERVAL_MS = 150;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
+/** Read the exact `t3` server version from the `package.json` next to `t3/bin/t3.mjs`. */
+export function resolveT3VersionFromLauncher(t3LauncherPath: string): string {
+  const pkgPath = join(dirname(t3LauncherPath), "..", "package.json");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(pkgPath, "utf8"));
+  } catch (cause) {
+    throw new Error(`Could not read t3 package manifest at ${pkgPath}: ${String(cause)}`, { cause });
+  }
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "version" in parsed &&
+    typeof parsed.version === "string" &&
+    parsed.version.trim().length > 0
+  ) {
+    return parsed.version.trim();
+  }
+  throw new Error(`Invalid or missing "version" field in ${pkgPath}.`);
+}
+
 export interface LocalT3ServerOptions {
   /** Absolute path to `t3/bin/t3.mjs` launcher (used once to download the native binary if absent). */
   readonly t3LauncherPath: string;
+  /** Exact `t3` server version (defaults to the `version` in `t3/package.json` beside `t3LauncherPath`). */
+  readonly t3Version?: string | undefined;
   /** T3 state directory (`t3Home`, e.g. `~/.t3`). */
   readonly t3Home: string;
   /** Shared runtime cache root where `runtime/versions/<ver>/t3` lives (defaults to `~/.t3`). */
@@ -125,26 +147,31 @@ async function pickLoopbackPort(): Promise<number> {
   throw new Error("Could not reserve a loopback port for local T3 server.");
 }
 
-function binaryPathIn(runtimeHome: string): string {
+function binaryPathIn(runtimeHome: string, version: string): string {
   const exe = process.platform === "win32" ? "t3.exe" : "t3";
-  return join(runtimeHome, "runtime", "versions", T3_SERVER_VERSION, exe);
+  return join(runtimeHome, "runtime", "versions", version, exe);
 }
 
-function isBinaryInstalled(runtimeHome: string): boolean {
-  const dir = join(runtimeHome, "runtime", "versions", T3_SERVER_VERSION);
+function isBinaryInstalled(runtimeHome: string, version: string): boolean {
+  const dir = join(runtimeHome, "runtime", "versions", version);
   try {
     return (
-      existsSync(binaryPathIn(runtimeHome)) &&
-      readFileSync(join(dir, ".install-complete"), "utf8").trim() === T3_SERVER_VERSION
+      existsSync(binaryPathIn(runtimeHome, version)) &&
+      readFileSync(join(dir, ".install-complete"), "utf8").trim() === version
     );
   } catch {
     return false;
   }
 }
 
-async function ensureT3Binary(launcherPath: string, runtimeHome: string, env: NodeJS.ProcessEnv): Promise<string> {
-  const bin = binaryPathIn(runtimeHome);
-  if (isBinaryInstalled(runtimeHome)) return bin;
+async function ensureT3Binary(
+  launcherPath: string,
+  version: string,
+  runtimeHome: string,
+  env: NodeJS.ProcessEnv,
+): Promise<string> {
+  const bin = binaryPathIn(runtimeHome, version);
+  if (isBinaryInstalled(runtimeHome, version)) return bin;
   mkdirSync(runtimeHome, { recursive: true });
   await new Promise<void>((resolve, reject) => {
     const child = spawn(process.execPath, [launcherPath, "--version"], {
@@ -258,6 +285,7 @@ function exchangeBearerToken(httpBaseUrl: string, credential: string): Promise<s
 
 export class LocalT3Server {
   private readonly options: LocalT3ServerOptions;
+  private readonly t3Version: string;
   private binaryPath: string | null = null;
   private bootstrap: DesktopEnvironmentBootstrap | null = null;
   private bearerToken: string | null = null;
@@ -265,6 +293,7 @@ export class LocalT3Server {
 
   constructor(options: LocalT3ServerOptions) {
     this.options = options;
+    this.t3Version = options.t3Version ?? resolveT3VersionFromLauncher(options.t3LauncherPath);
   }
 
   getBootstraps(): readonly DesktopEnvironmentBootstrap[] {
@@ -314,7 +343,7 @@ export class LocalT3Server {
   private async attachOrLaunch(): Promise<void> {
     const env = buildChildEnv();
     const runtimeHome = this.options.runtimeHome ?? join(homedir(), ".t3");
-    const binary = await ensureT3Binary(this.options.t3LauncherPath, runtimeHome, env);
+    const binary = await ensureT3Binary(this.options.t3LauncherPath, this.t3Version, runtimeHome, env);
     this.binaryPath = binary;
     mkdirSync(this.options.t3Home, { recursive: true });
 

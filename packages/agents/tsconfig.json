@@ -13,6 +13,8 @@
     "paths": {
       "$lib": ["./src/lib"],
       "$lib/*": ["./src/lib/*"],
+      "$ghostty/*": ["../../vendor/t3code/apps/web/src/terminal/ghostty/*"],
+      "@t3tools/shared/keybindings": ["../../vendor/t3code/packages/shared/src/keybindings.ts"],
       // One effect for Lite and T3's packages, as vite.config.ts's dedupe does at runtime.
       "effect": ["./node_modules/effect/dist/index.d.ts"],
       "effect/*": ["./node_modules/effect/dist/*"]

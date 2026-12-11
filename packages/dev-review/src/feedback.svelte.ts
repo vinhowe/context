@@ -1,3 +1,4 @@
+import type { Issue } from "@context/issues/core";
 import { captureWithoutOverlays, formatPinsForAgent } from "./feedback-helpers.ts";
 import type { InspectedTarget } from "./inspect";
 import { quickDraft } from "./quick-draft.svelte.ts";
@@ -6,11 +7,12 @@ import type { CopyEntry } from "./toml.js";
 import {
   createHttpReviewTransport,
   type FeedbackIntent,
-  type FeedbackPin,
   type ReviewBuildSummary,
   type ReviewCaptureRect,
   type ReviewImageInput,
   type ReviewPendingUpdate,
+  type ReviewPinInput,
+  type ReviewSnapshot,
   type ReviewTransport,
 } from "./transport.ts";
 import {
@@ -66,7 +68,7 @@ class DevFeedbackStore {
   buildDirty = $state(false);
   pendingUpdate = $state<ReviewPendingUpdate | null>(null);
   restartingUpdate = $state(false);
-  pins = $state<FeedbackPin[]>([]);
+  pins = $state<Issue[]>([]);
   selected = $state<InspectedTarget | null>(null);
   hovered = $state<InspectedTarget | null>(null);
   feedbackLabel = $state("pnpm issue ready");
@@ -77,7 +79,7 @@ class DevFeedbackStore {
   private app: string | undefined = undefined;
   private onCopyOverrides: ((overrides: Record<string, CopyEntry>) => void) | undefined = undefined;
 
-  get openPins(): FeedbackPin[] {
+  get openPins(): Issue[] {
     return this.pins.filter((p) => p.status === "open" || p.status === "later" || p.status === "in_progress");
   }
 
@@ -322,14 +324,7 @@ class DevFeedbackStore {
     this.selected = target;
   }
 
-  private applySnapshot(snap: {
-    pins: FeedbackPin[];
-    copy?: Record<string, CopyEntry> | undefined;
-    branch?: string | undefined;
-    commit?: string | undefined;
-    dirty?: boolean | undefined;
-    label?: string | undefined;
-  }): void {
+  private applySnapshot(snap: ReviewSnapshot): void {
     this.pins = snap.pins;
     this.buildBranch ??= snap.branch;
     this.buildCommit ??= snap.commit;
@@ -346,42 +341,38 @@ class DevFeedbackStore {
     }
   }
 
-  private pinAttachments(opts: PinOptions): { images?: readonly ReviewImageInput[]; image?: ReviewImageInput } {
-    if (opts.images && opts.images.length > 0) return { images: opts.images };
-    return opts.image ? { image: opts.image } : {};
-  }
-
-  async addPin(target: InspectedTarget, intent: FeedbackIntent, note: string, opts: PinOptions = {}): Promise<void> {
-    const cleanNote = note.trim() || `${intent} this control`;
+  private async submitPin(input: ReviewPinInput, opts: PinOptions): Promise<void> {
+    const attachments =
+      opts.images && opts.images.length > 0 ? { images: opts.images } : opts.image ? { image: opts.image } : {};
     const created = await this.transport.createPin({
       ...(this.app ? { app: this.app } : {}),
       ...(this.buildBranch ? { branch: this.buildBranch } : {}),
       ...(this.buildCommit ? { commit: this.buildCommit } : {}),
-      intent,
-      note: cleanNote,
+      ...input,
       status: opts.later ? "later" : "open",
-      copyId: target.copyId,
-      svelteLoc: target.svelteLoc,
-      selector: target.selector,
-      text: target.text,
-      ...this.pinAttachments(opts),
+      ...attachments,
     });
     if (created) this.pins = [...this.pins, created];
+  }
+
+  async addPin(target: InspectedTarget, intent: FeedbackIntent, note: string, opts: PinOptions = {}): Promise<void> {
+    await this.submitPin(
+      {
+        intent,
+        note: note.trim() || `${intent} this control`,
+        copyId: target.copyId,
+        svelteLoc: target.svelteLoc,
+        selector: target.selector,
+        text: target.text,
+      },
+      opts,
+    );
   }
 
   async addQuickIssue(note: string, opts: PinOptions = {}): Promise<void> {
     const clean = note.trim();
     if (!clean) return;
-    const created = await this.transport.createPin({
-      ...(this.app ? { app: this.app } : {}),
-      ...(this.buildBranch ? { branch: this.buildBranch } : {}),
-      ...(this.buildCommit ? { commit: this.buildCommit } : {}),
-      intent: "note",
-      note: clean,
-      status: opts.later ? "later" : "open",
-      ...this.pinAttachments(opts),
-    });
-    if (created) this.pins = [...this.pins, created];
+    await this.submitPin({ intent: "note", note: clean }, opts);
   }
 
   async deletePin(id: string): Promise<void> {

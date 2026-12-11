@@ -11,29 +11,16 @@ use canvas_engine::{
 };
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    BlobHash, BoardId, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta, InkStroke,
-    MediaSource, Node, NodeId, NodeKind,
+    BlobHash, Command, ConnectorCap, ConnectorEndpoint, InkPointDelta, InkStroke, MediaSource,
+    Node, NodeId, NodeKind,
 };
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::time::Instant;
 
+mod common;
+
+use common::load_engine_with_fonts;
 const VALID_TINY_PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
-
-fn assets_fonts_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("assets")
-        .join("fonts")
-}
-
-fn load_engine_with_fonts(board: &str) -> CanvasEngine {
-    let mut engine = CanvasEngine::new(BoardId(board.to_owned()));
-    let loaded = engine.load_fonts_from_dir(&assets_fonts_dir()).ok();
-    assert!(loaded.is_some_and(|n| n >= 30));
-    engine
-}
 
 fn make_media_node(
     id: &str,

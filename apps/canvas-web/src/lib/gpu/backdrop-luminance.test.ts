@@ -9,31 +9,11 @@ import {
 } from "./backdrop-luminance.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
 import { LUMA_GRID_SIZE, sampleLumaGrid } from "./luma-grid.ts";
+import { makeTestFrame } from "./test-harness.ts";
 import { DRAW_OP_IMAGE, DRAW_OP_RECT, type FrameView } from "./types.ts";
 
-function makeFrame(overrides: Partial<FrameView> = {}): FrameView {
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 1280,
-    viewportH: 820,
-    dpr: 2,
-    isDark: true,
-    rects: new Float32Array(0),
-    inkSegments: new Float32Array(0),
-    drawOps: new Float32Array(0),
-    glyphs: new Float32Array(0),
-    slugCurves: new Float32Array(0),
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads: new Float32Array(0),
-    imageAssets: [],
-    imageAssetsEpoch: 0n,
-    reticle: null,
-    ...overrides,
-  };
-}
+const makeFrame = (overrides: Partial<FrameView> = {}): FrameView =>
+  makeTestFrame({ viewportW: 1280, viewportH: 820, dpr: 2, isDark: true, ...overrides });
 
 void describe("backdrop-luminance", () => {
   void it("returns canvas background lightness when no content overlaps the probe", () => {

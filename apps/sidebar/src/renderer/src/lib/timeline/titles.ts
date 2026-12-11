@@ -1,12 +1,13 @@
-// Single canonical live-title resolver for timeline surfaces (Agent threads, Outliner notes, Canvas boards).
+// Single canonical live-title resolver for timeline surfaces (Agent threads, Outliner notes, Canvas boards, Terminals).
 // Live store data always wins; cached link titles act only as an offline fallback and never leak raw opaque IDs.
-import type { AgentThreadSummary } from "@context/agents";
+import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
 import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface } from "./types";
-import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey } from "./workspace";
+import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, terminalWorkspaceKey } from "./workspace";
 
 /**
  * Single authoritative capability check for inline surface renaming:
- * durable surfaces propagate renames back to their owning store; browser tabs keep the page's title.
+ * durable surfaces propagate renames back to their owning store; browser tabs and PTY terminals
+ * reflect live page/OSC titles rather than user-edited names.
  */
 export function isSurfaceRenamable(surface: PaneSurface): boolean {
   switch (surface.kind) {
@@ -15,6 +16,7 @@ export function isSurfaceRenamable(surface: PaneSurface): boolean {
     case "canvas":
       return true;
     case "browser":
+    case "terminal":
     case "picker":
       return false;
   }
@@ -24,6 +26,7 @@ export interface LiveTitleSources {
   readonly agentThreads: readonly AgentThreadSummary[];
   readonly outlinerThreads: readonly OutlinerThreadOption[];
   readonly canvasBoards: readonly CanvasBoardOption[];
+  readonly terminals?: readonly AgentTerminalSummary[];
 }
 
 const RAW_ULID_RE = /^[0-9A-HJKMNP-TV-Z]{20,}$/;
@@ -50,20 +53,19 @@ export function resolveDisplayTitle(
   return fallback;
 }
 
+function setLiveTitle(titles: Map<string, string>, key: string, rawTitle: string): void {
+  const live = rawTitle.trim();
+  if (live && !isOpaqueRawId(live)) titles.set(key, live);
+}
+
 /** Build a canonical surfaceKey -> live title map from the owning surface stores. */
 export function buildLiveTitleMap(sources: LiveTitleSources): ReadonlyMap<string, string> {
   const titles = new Map<string, string>();
-  for (const a of sources.agentThreads) {
-    const live = a.title.trim();
-    if (live && !isOpaqueRawId(live)) titles.set(agentWorkspaceKey(a.environmentId, a.threadId), live);
-  }
-  for (const o of sources.outlinerThreads) {
-    const live = o.title.trim();
-    if (live && !isOpaqueRawId(live)) titles.set(outlinerWorkspaceKey(o.id), live);
-  }
-  for (const c of sources.canvasBoards) {
-    const live = c.title.trim();
-    if (live && !isOpaqueRawId(live)) titles.set(canvasWorkspaceKey(c.id), live);
+  for (const a of sources.agentThreads) setLiveTitle(titles, agentWorkspaceKey(a.environmentId, a.threadId), a.title);
+  for (const o of sources.outlinerThreads) setLiveTitle(titles, outlinerWorkspaceKey(o.id), o.title);
+  for (const c of sources.canvasBoards) setLiveTitle(titles, canvasWorkspaceKey(c.id), c.title);
+  for (const t of sources.terminals ?? []) {
+    setLiveTitle(titles, terminalWorkspaceKey(t.environmentId, t.threadId, t.terminalId), t.title);
   }
   return titles;
 }

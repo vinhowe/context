@@ -10,7 +10,8 @@
       "default": "./src/index.ts"
     },
     "./vite": "./src/vite.ts",
-    "./issues": "./src/vite-issues.ts"
+    "./issues": "./src/vite-issues.ts",
+    "./transport": "./src/transport.ts"
   },
   "scripts": {
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --tsgo --incremental",

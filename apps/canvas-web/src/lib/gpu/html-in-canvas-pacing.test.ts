@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { type DrawableCanvasLike, HtmlInCanvasPool } from "./html-in-canvas.ts";
-import type { GpuDeviceLike, GpuPipelineLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice } from "./test-harness.ts";
 
 function makeCanvas() {
   const listeners = new Map<string, ((ev: Event) => void)[]>();
@@ -39,42 +39,13 @@ function makeCanvas() {
 }
 
 function makeFakeDevice() {
-  const drawnSources: unknown[] = [];
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 4096 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      drawElementImageToTexture: (src) => {
-        drawnSources.push(src.source);
-      },
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-    createTexture: (d) => ({
-      width: d.size[0],
-      height: d.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => ({ bindGroup: desc }),
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
+  const gpu = createFakeGpuDevice({ withDrawElement: true });
+  return {
+    device: gpu.device,
+    pipeline: gpu.pipeline,
+    elementDraws: gpu.elementDraws,
+    drawnSources: () => gpu.elementDraws.map((d) => d.source),
   };
-  const pipeline: GpuPipelineLike = { getBindGroupLayout: () => ({}) };
-  return { device, pipeline, drawnSources };
 }
 
 function makeDesc(nodeId: string): ImageAssetDescriptor {
@@ -93,7 +64,7 @@ function makeDesc(nodeId: string): ImageAssetDescriptor {
 void describe("HtmlInCanvasPool upload pacing", () => {
   void it("paces booted background uploads to 1 per paint while letting active widgets upload immediately", () => {
     const { canvas, getPaintRequests, dispatchPaint } = makeCanvas();
-    const { device, pipeline, drawnSources } = makeFakeDevice();
+    const { device, pipeline, elementDraws, drawnSources } = makeFakeDevice();
     const pool = new HtmlInCanvasPool({
       canvas,
       device,
@@ -115,25 +86,25 @@ void describe("HtmlInCanvasPool upload pacing", () => {
 
     // Initial boot paint marks all 4 booted (bootGraceMs: 0).
     dispatchPaint();
-    drawnSources.length = 0;
+    elementDraws.length = 0;
     const paintsAfterBoot = getPaintRequests();
 
     // Post-zoom full dirty paint: uploads 1 booted background widget + the active widget, scheduling next paint.
     dispatchPaint([el1, el2, el3, elActive]);
-    assert.deepEqual(drawnSources, [el1, elActive]);
+    assert.deepEqual(drawnSources(), [el1, elActive]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 1);
 
     // Resolving while paced drain is pending reuses textures without synchronous drawElementImageToTexture.
     assert.equal(pool.resolve(makeDesc("w1")) !== null, true);
-    assert.deepEqual(drawnSources, [el1, elActive]);
+    assert.deepEqual(drawnSources(), [el1, elActive]);
 
     // Subsequent paints drain w2 then w3 sequentially without re-uploading w1 or wa.
     dispatchPaint([]);
-    assert.deepEqual(drawnSources, [el1, elActive, el2]);
+    assert.deepEqual(drawnSources(), [el1, elActive, el2]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 2);
 
     dispatchPaint([]);
-    assert.deepEqual(drawnSources, [el1, elActive, el2, el3]);
+    assert.deepEqual(drawnSources(), [el1, elActive, el2, el3]);
     assert.equal(getPaintRequests(), paintsAfterBoot + 2);
 
     // Unsolicited empty/unspecified paint events at rest must never re-upload or wake the loop.
@@ -141,11 +112,11 @@ void describe("HtmlInCanvasPool upload pacing", () => {
     pool.setOnDirty(() => {
       dirtyAfterIdle += 1;
     });
-    const drawsAtRest = drawnSources.length;
+    const drawsAtRest = elementDraws.length;
     dispatchPaint([]);
     dispatchPaint();
     dispatchPaint([]);
-    assert.equal(drawnSources.length, drawsAtRest);
+    assert.equal(elementDraws.length, drawsAtRest);
     assert.equal(dirtyAfterIdle, 0);
 
     pool.dispose();
@@ -153,7 +124,7 @@ void describe("HtmlInCanvasPool upload pacing", () => {
 
   void it("defers initial snapshot-backed and latched dirty uploads to paint instead of stalling render()", () => {
     const { canvas, getPaintRequests, dispatchPaint } = makeCanvas();
-    const { device, pipeline, drawnSources } = makeFakeDevice();
+    const { device, pipeline, elementDraws, drawnSources } = makeFakeDevice();
     const pool = new HtmlInCanvasPool({ canvas, device, pipeline, sampler: {}, maxDim: 4096 });
     const el = { id: "w-snap", style: {} } as unknown as HTMLElement;
     pool.registerLiveElement("w-snap", el);
@@ -161,18 +132,18 @@ void describe("HtmlInCanvasPool upload pacing", () => {
 
     // Before first paint, a snapshot-backed widget yields null so render() draws its cached snapshot at 0ms.
     assert.equal(pool.resolve(makeDesc("w-snap")), null);
-    assert.equal(drawnSources.length, 0);
+    assert.equal(elementDraws.length, 0);
 
     // Paint event uploads cleanly on Blink's paint turn.
     dispatchPaint([el]);
-    assert.deepEqual(drawnSources, [el]);
+    assert.deepEqual(drawnSources(), [el]);
     assert.ok(pool.resolve(makeDesc("w-snap")));
 
     // Subsequent dirty repaint without an already-scheduled paint reuses the latched texture and schedules paint.
     pool.notifyLiveRepaint("w-snap");
     assert.equal(getPaintRequests(), paintsAfterReg + 1);
     assert.ok(pool.resolve(makeDesc("w-snap")));
-    assert.equal(drawnSources.length, 1);
+    assert.equal(elementDraws.length, 1);
 
     pool.dispose();
   });

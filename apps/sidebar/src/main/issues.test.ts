@@ -26,8 +26,8 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
       image: { bytes, ext: "png" },
     });
     expect(created).not.toBeNull();
-    expect(created?.attachmentCount).toBe(1);
-    expect(created?.commit).toBe("abc1234deadbeef");
+    expect(created?.attachments).toHaveLength(1);
+    expect(created?.context?.commit).toBe("abc1234deadbeef");
 
     const savedCopy = first.saveCopy({
       id: "sidebar.mode.normal",
@@ -41,8 +41,8 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     const second = new ReviewSync(dir, null, "photon");
     const snap = await second.load();
     expect(snap.pins).toHaveLength(1);
-    expect(snap.pins[0]?.note).toBe("Pill overlaps mode line");
-    expect(snap.copy["sidebar.mode.normal"]).toEqual({ status: "approved", template: "Normal" });
+    expect(snap.pins[0]?.title).toBe("Pill overlaps mode line");
+    expect(snap.copy?.["sidebar.mode.normal"]).toEqual({ status: "approved", template: "Normal" });
 
     const sha = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
     expect(readFileSync(join(dir, "assets", `${sha}.png`)).equals(Buffer.from(bytes))).toBe(true);
@@ -70,7 +70,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     });
 
     expect(created).not.toBeNull();
-    expect(created?.attachmentCount).toBe(2);
+    expect(created?.attachments).toHaveLength(2);
 
     const sha1 = createHash("sha256").update(Buffer.from(firstImg)).digest("hex");
     const sha2 = createHash("sha256").update(Buffer.from(secondImg)).digest("hex");
@@ -92,7 +92,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
     expect(loaded.dirty).toBe(true);
 
     const pin = sync.createPin({ app: "sidebar", intent: "note", note: "Check branch tag" });
-    expect(pin?.branch).toBe("fix/build-pill");
-    expect(pin?.commit).toBe("deadbeef1234567");
+    expect(pin?.context?.branch).toBe("fix/build-pill");
+    expect(pin?.context?.commit).toBe("deadbeef1234567");
   });
 });

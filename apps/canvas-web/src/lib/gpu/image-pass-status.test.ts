@@ -4,91 +4,11 @@ import type { BlobBytesResult, BlobCache, ImageBitmapResult } from "../media/blo
 import type { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { ImagePass } from "./image-pass.ts";
-import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
-import type { FrameView } from "./types.ts";
-import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice, flushMicrotasks, makeImageQuadArray, makeTestFrame } from "./test-harness.ts";
 
-async function flushMicrotasks(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
-}
-
-function packU23(val: number): number {
-  const buf = new ArrayBuffer(4);
-  new Uint32Array(buf)[0] = val & 0x007f_ffff;
-  return new Float32Array(buf)[0] ?? 0;
-}
-
-function makeMinimalDevice(): { device: GpuDeviceLike; uniformBuf: GpuBufferLike } {
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 2048 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
-    createBuffer: ({ size }) => ({ size, destroy: () => undefined }),
-    createTexture: (desc) => ({
-      width: desc.size[0],
-      height: desc.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => desc,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return { device, uniformBuf };
-}
-
-function makeQuadArray(texIds: number[]): Float32Array {
-  const out = new Float32Array(texIds.length * IMAGE_FLOATS_PER_QUAD);
-  for (let i = 0; i < texIds.length; i++) {
-    const base = i * IMAGE_FLOATS_PER_QUAD;
-    out[base + 2] = 100;
-    out[base + 3] = 80;
-    out[base + 6] = 1;
-    out[base + 7] = 1;
-    out[base + 11] = packU23(texIds[i] ?? 0);
-    out[base + 15] = 1;
-  }
-  return out;
-}
-
-function makeFrame(imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]): FrameView {
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 1,
-    isDark: false,
-    rects: new Float32Array(0),
-    inkSegments: new Float32Array(0),
-    drawOps: new Float32Array(0),
-    glyphs: new Float32Array(0),
-    slugCurves: new Float32Array(0),
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads,
-    imageAssets,
-    imageAssetsEpoch: 1n,
-    reticle: null,
-  };
-}
+const makeMinimalDevice = () => createFakeGpuDevice({ maxTextureDimension2D: 2048 });
+const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
+  makeTestFrame({ imageQuads, imageAssets, imageAssetsEpoch: 1n });
 
 void describe("ImagePass status reporting", () => {
   void it("reports media asset status transitions to onAssetStatusChange and re-reports on context change", async () => {
@@ -119,7 +39,7 @@ void describe("ImagePass status reporting", () => {
       },
     });
 
-    const quads = makeQuadArray([1, 2]);
+    const quads = makeImageQuadArray([1, 2]);
     const assets: ImageAssetDescriptor[] = [
       {
         texture_id: 1,
@@ -206,7 +126,7 @@ void describe("ImagePass status reporting", () => {
       },
     });
 
-    const quads = makeQuadArray([1]);
+    const quads = makeImageQuadArray([1]);
     const assets: ImageAssetDescriptor[] = [
       {
         texture_id: 1,

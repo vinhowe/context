@@ -1,5 +1,6 @@
 // Pure/DOM helpers extracted from feedback.svelte.ts to keep DevFeedbackStore concise and testable.
-import type { FeedbackPin, ReviewCaptureRect, ReviewImageInput, ReviewTransport } from "./transport.ts";
+import type { Issue } from "@context/issues/core";
+import { issueIntent, type ReviewCaptureRect, type ReviewImageInput, type ReviewTransport } from "./transport.ts";
 
 /** Hide dev-review overlay elements for two animation frames while taking a screenshot. */
 export async function captureWithoutOverlays(
@@ -19,15 +20,16 @@ export async function captureWithoutOverlays(
 }
 
 /** Format open feedback pins into a markdown prompt list for an AI agent. */
-export function formatPinsForAgent(open: readonly FeedbackPin[]): string {
+export function formatPinsForAgent(open: readonly Issue[]): string {
   if (open.length === 0) return "No open UI feedback items.";
   const lines = [`Address these open issues (see \`pnpm issue ready\`):`, ""];
   for (const [i, pin] of open.entries()) {
     const tag = pin.app ? `[${pin.app}] ` : "";
-    const loc = pin.svelteLoc ? ` (${pin.svelteLoc})` : "";
-    const copy = pin.copyId ? ` [copy: ${pin.copyId}]` : "";
-    const target = pin.selector ? `, target \`${pin.selector}\` ("${pin.text}")` : "";
-    lines.push(`${String(i + 1)}. ${tag}${pin.id} **${pin.intent.toUpperCase()}**${loc}${copy}: ${pin.note}${target}`);
+    const loc = pin.context?.svelteLoc ? ` (${pin.context.svelteLoc})` : "";
+    const copy = pin.context?.copyId ? ` [copy: ${pin.context.copyId}]` : "";
+    const target = pin.context?.selector ? `, target \`${pin.context.selector}\` ("${pin.context.text ?? ""}")` : "";
+    const intent = issueIntent(pin).toUpperCase();
+    lines.push(`${String(i + 1)}. ${tag}${pin.id} **${intent}**${loc}${copy}: ${pin.title}${target}`);
   }
   return lines.join("\n");
 }
