@@ -1,8 +1,10 @@
 // Host bridges connecting the Context window shell to Canvas live frames, hub HTTP URLs, and outliner links.
 import type { CanvasHostConfig, LiveAppFrameBridge } from "@context/canvas-web/host";
 import type { BuildInfo } from "$shared/ipc";
-import { titleOf, type Id } from "$shared/model";
+import type { Id } from "$shared/model";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
+import { isAddressable } from "../outlinepath";
+import { plainTitleOf } from "../refchips";
 import type { store as OutlinerStore } from "../store.svelte";
 import { matchMultiplexKey, type PaneCommand } from "./multiplex-keys";
 import type { OutlinerThreadOption } from "./types";
@@ -31,11 +33,12 @@ export function attachContextWindowListeners(opts: {
 
 export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore): readonly OutlinerThreadOption[] {
   if (!outlinerStore.ready) return [];
-  const hidden = outlinerStore.model.privacy.scope(outlinerStore.model);
-  return outlinerStore.model
+  const { model } = outlinerStore;
+  const hidden = model.privacy.scope(model);
+  return model
     .threads()
-    .filter((t) => !hidden.has(t.id) && t.state !== "resolved")
-    .map((t) => ({ id: t.id, title: titleOf(t) }));
+    .filter((t) => !hidden.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
 }
 
 export function mergePendingUpdate(

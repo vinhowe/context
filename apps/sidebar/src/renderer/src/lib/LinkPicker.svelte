@@ -6,8 +6,9 @@
   import { nameFont } from "./namefont";
   import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
-  import { titleOf } from "$shared/model";
   import { linkPick, takeLink } from "./linkpick.svelte";
+  import { plainTitleOf } from "./refchips";
+  import { store } from "./store.svelte";
   import { stamp } from "./time";
   import Keys from "./Keys.svelte";
 
@@ -35,11 +36,11 @@
               ? 'line-through text-muted-foreground'
               : ''}"
           >
-            {titleOf(found.entry)}
+            {plainTitleOf(store.model, found.entry)}
           </span>
           <span class="flex shrink-0 items-center gap-1 text-3xs text-muted-foreground/80">
             {#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}">
-                {titleOf(found.thread)}
+                {plainTitleOf(store.model, found.thread)}
               </span>{/if}{stamp(found.entry.createdAt)}
           </span>
         </div>

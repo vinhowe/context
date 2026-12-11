@@ -2,7 +2,7 @@
 // struck through when it's crossed off, done or let go. Text with a reference to no entry (or a
 // deleted one) shows as written. A click on a chip goes to the entry (rowclick.ts, goto.ts).
 import { refsIn } from "$shared/refs";
-import type { Id, Model } from "$shared/model";
+import { titleOf, type Entry, type Id, type Model } from "$shared/model";
 import { ancestorTrail, qualifiedTitle } from "./outlinepath";
 
 /** How a reference shows its entry: its title now, and whether it's finished with. */
@@ -42,4 +42,24 @@ export function withRefs(m: Model, text: string, context?: Id | null): string {
     at = r.to;
   }
   return out + text.slice(at);
+}
+
+/** Plain-text title with any `[[ID]]` entry references resolved to their current titles (cycle-safe). */
+export function plainTitleOf(m: Model, entry: Entry | undefined, seen?: Set<Id>): string {
+  const raw = titleOf(entry);
+  if (!entry || !hasRefs(raw)) return raw;
+  const visited = seen ?? new Set<Id>([entry.id]);
+  let out = "";
+  let at = 0;
+  for (const r of refsIn(raw)) {
+    const target = !visited.has(r.entry) ? m.get(r.entry) : undefined;
+    let replacement: string | null = null;
+    if (target && !target.deleted) {
+      visited.add(target.id);
+      replacement = plainTitleOf(m, target, visited);
+    }
+    out += raw.slice(at, r.from) + (replacement ?? raw.slice(r.from, r.to));
+    at = r.to;
+  }
+  return out + raw.slice(at);
 }
