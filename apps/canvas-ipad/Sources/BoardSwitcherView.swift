@@ -633,7 +633,7 @@ struct BoardSwitcherView: View {
   }
 
   private func moveBoard(_ board: BoardSummary, toFolderId: String?) async {
-    let patch: PatchParentFolder = toFolderId.map { .folder($0) } ?? .clear
+    let patch: PatchField<String> = toFolderId.map { .value($0) } ?? .clear
     await runWorkspaceAction {
       _ = try await session.api.updateBoard(id: board.id, UpdateBoardRequest(parent_folder_id: patch))
     }
@@ -835,10 +835,10 @@ private struct SwitcherFormSheet: View {
         await onSavedBoard(created, true)
 
       case .editBoard(let board):
-        let folderPatch: PatchParentFolder =
+        let folderPatch: PatchField<String> =
           selectedFolderId == board.parent_folder_id
           ? .unchanged
-          : (selectedFolderId.map { .folder($0) } ?? .clear)
+          : (selectedFolderId.map { .value($0) } ?? .clear)
         let updated = try await api.updateBoard(
           id: board.id,
           UpdateBoardRequest(

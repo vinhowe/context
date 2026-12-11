@@ -10,14 +10,13 @@ struct MetalSendableBox<T>: @unchecked Sendable {
 /// `@MainActor` Metal textured-quad pass (`DRAW_OP_IMAGE = 3`) orchestrating pipeline/quad buffers
 /// and delegating asset residency to `MetalImageTextureCache`, `MetalPdfSnapshotCache`, and `MetalLiveWidgetTileStore`.
 @MainActor
-final class MetalImagePass {
+final class MetalImagePass: MetalImageAssetHost {
   static let floatsPerQuad = 16
   static let stateMask: UInt32 = 0x3
   static let stateTexture: UInt32 = 0
   static let stateLoading: UInt32 = 1
   static let stateMissing: UInt32 = 2
   static let stateCorrupt: UInt32 = 3
-  private static let maxInFlightSlots = PrefixTailRingBuffer.slotCount
 
   private struct ImageEdrUniforms {
     var sourceHeadroom: Float
@@ -34,14 +33,15 @@ final class MetalImagePass {
   private var pipeline: MTLRenderPipelineState
   private let sampler: MTLSamplerState
   private let fallbackTexture: MTLTexture
-  private let onNeedsRedraw: @MainActor () -> Void
-  private let onAssetStatusChange: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
+  var onNeedsRedraw: (@MainActor () -> Void)?
+  var onAssetStatusChange: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
+  private var snapshotDataUrlFetcher: (@MainActor (_ textureId: UInt32) -> String?)?
 
   private var imageCache: MetalImageTextureCache!
   private var pdfSnapshotCache: MetalPdfSnapshotCache!
   private let liveWidgetTiles = MetalLiveWidgetTileStore()
   private let textureViews = MetalTextureViewBridge()
-  private var quadBuffers: [MTLBuffer?] = Array(repeating: nil, count: maxInFlightSlots)
+  private var quadBuffers = MetalSharedBufferRing()
   private var activeQuadSlot: Int = 0
   var resolvedTextures: [MTLTexture] = []
   var resolvedUvRects: [LiveWidgetUvRect?] = []
@@ -65,10 +65,15 @@ final class MetalImagePass {
     blobCache: BlobCache = .shared,
     pdfRasterizer: PdfRasterizer = .shared,
     upgradeDebounceNs: UInt64 = PhotoLodPolicy.upgradeDebounceNs,
-    onNeedsRedraw: @escaping @MainActor () -> Void,
+    onNeedsRedraw: (@MainActor () -> Void)? = nil,
     onAssetStatusChange: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)? = nil
   ) {
-    guard let pipelineState = Self.makeImagePipeline(device: device, library: library, pixelFormat: pixelFormat) else { return nil }
+    guard
+      let pipelineState = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "image_vs", fs: "image_fs",
+        format: pixelFormat, blend: .premultipliedAlpha
+      )
+    else { return nil }
 
     let samplerDesc = MTLSamplerDescriptor()
     samplerDesc.minFilter = .linear; samplerDesc.magFilter = .linear; samplerDesc.mipFilter = .linear
@@ -100,14 +105,7 @@ final class MetalImagePass {
       isLinearTarget: linear,
       blobCache: blobCache,
       upgradeDebounceNs: upgradeDebounceNs,
-      onNeedsRedraw: onNeedsRedraw,
-      onReportStatus: { [weak self] sha, status in
-        self?.reportStatus(sha256: sha, pageIndex: nil, status: status)
-      },
-      onSetHeadroom: { [weak self] tex, headroom in
-        self?.textureHeadrooms[ObjectIdentifier(tex)] = headroom
-      },
-      onRemoveHeadroom: { [weak self] tex in self?.evictTextureMeta(tex) }
+      host: self
     )
 
     self.pdfSnapshotCache = MetalPdfSnapshotCache(
@@ -116,14 +114,7 @@ final class MetalImagePass {
       isLinearTarget: linear,
       blobCache: blobCache,
       pdfRasterizer: pdfRasterizer,
-      onNeedsRedraw: onNeedsRedraw,
-      onReportStatus: { [weak self] sha, pageIndex, status in
-        self?.reportStatus(sha256: sha, pageIndex: pageIndex, status: status)
-      },
-      onSetHeadroom: { [weak self] tex, headroom in
-        self?.textureHeadrooms[ObjectIdentifier(tex)] = headroom
-      },
-      onRemoveHeadroom: { [weak self] tex in self?.evictTextureMeta(tex) }
+      host: self
     )
 
     self.memoryWarningObserver = NotificationCenter.default.addObserver(
@@ -137,6 +128,24 @@ final class MetalImagePass {
     }
   }
 
+  func imageAssetNeedsRedraw() { onNeedsRedraw?() }
+
+  func imageAssetReportStatus(sha256: String, pageIndex: UInt32?, status: String) {
+    reportStatus(sha256: sha256, pageIndex: pageIndex, status: status)
+  }
+
+  func imageAssetSetHeadroom(_ texture: MTLTexture, headroom: Float) {
+    textureHeadrooms[ObjectIdentifier(texture)] = headroom
+  }
+
+  func imageAssetDidEvict(_ texture: MTLTexture) {
+    evictTextureMeta(texture)
+  }
+
+  func imageAssetSnapshotDataUrl(forTextureId textureId: UInt32) -> String? {
+    snapshotDataUrlFetcher?(textureId)
+  }
+
   static func resolveQuadState(rawFlags: UInt32, texId: UInt32, resolvedState: UInt32?) -> UInt32 {
     if let resolvedState {
       return resolvedState
@@ -147,7 +156,7 @@ final class MetalImagePass {
     return stateMissing
   }
 
-  func setSnapshotDataUrlFetcher(_ fetcher: (@MainActor (_ textureId: UInt32) -> String?)?) { pdfSnapshotCache.onFetchSnapshotDataUrl = fetcher }
+  func setSnapshotDataUrlFetcher(_ fetcher: (@MainActor (_ textureId: UInt32) -> String?)?) { snapshotDataUrlFetcher = fetcher }
   static func isSafeSnapshotDataUrl(_ url: String) -> Bool { WidgetSnapshotUrlSafety.isSafeSnapshotDataUrl(url) }
 
   func uploadLiveWidgetTile(nodeId: String, cgImage: CGImage, uvRect: LiveWidgetUvRect) {
@@ -162,37 +171,26 @@ final class MetalImagePass {
       guard let self else { return }
       if let prevTex, ObjectIdentifier(prevTex) != ObjectIdentifier(tex) { self.evictTextureMeta(prevTex) }
       self.textureHeadrooms[ObjectIdentifier(tex)] = headroom
-      self.onNeedsRedraw()
+      self.onNeedsRedraw?()
     }
   }
 
   func retainLiveWidgetTiles(_ activeIds: Set<String>) {
     let evicted = liveWidgetTiles.retainOnly(activeIds)
     for tex in evicted { evictTextureMeta(tex) }
-    if !evicted.isEmpty { onNeedsRedraw() }
+    if !evicted.isEmpty { onNeedsRedraw?() }
   }
 
   func setTargetPixelFormat(_ format: MTLPixelFormat) {
     guard format != pixelFormat,
-      let next = Self.makeImagePipeline(device: device, library: library, pixelFormat: format)
+      let next = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "image_vs", fs: "image_fs",
+        format: format, blend: .premultipliedAlpha
+      )
     else { return }
     pixelFormat = format
     isLinearTarget = format == .rgba16Float || format == .rgba32Float
     pipeline = next
-  }
-
-  private static func makeImagePipeline(
-    device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat
-  ) -> MTLRenderPipelineState? {
-    guard let vs = library.makeFunction(name: "image_vs"), let fs = library.makeFunction(name: "image_fs") else { return nil }
-    let desc = MTLRenderPipelineDescriptor()
-    desc.vertexFunction = vs; desc.fragmentFunction = fs
-    let att = desc.colorAttachments[0]
-    att?.pixelFormat = pixelFormat; att?.isBlendingEnabled = true
-    att?.rgbBlendOperation = .add; att?.alphaBlendOperation = .add
-    att?.sourceRGBBlendFactor = .one; att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
-    att?.sourceAlphaBlendFactor = .one; att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-    return try? device.makeRenderPipelineState(descriptor: desc)
   }
 
   private func evictTextureMeta(_ tex: MTLTexture) {
@@ -219,7 +217,7 @@ final class MetalImagePass {
   }
 
   func prepareFrame(frame: CanvasFrameView, assets: [CanvasImageAssetDescriptor], slotIndex: Int = 0) {
-    let slot = ((slotIndex % Self.maxInFlightSlots) + Self.maxInFlightSlots) % Self.maxInFlightSlots
+    let slot = quadBuffers.normalizedSlot(slotIndex)
     activeQuadSlot = slot
     visibleImagesScratch.removeAll(keepingCapacity: true)
     resolvedByIdScratch.removeAll(keepingCapacity: true)
@@ -238,7 +236,7 @@ final class MetalImagePass {
     }
 
     let totalBytes = Int(frame.image_quad_float_len) * MemoryLayout<Float>.stride
-    guard let buf = ensureQuadBuffer(bytes: totalBytes, slot: slot) else {
+    guard let (buf, _) = quadBuffers.ensure(device: device, slot: slot, bytes: totalBytes) else {
       resolvedTextures.removeAll(keepingCapacity: true)
       resolvedUvRects.removeAll(keepingCapacity: true)
       hasVisibleHdr = false
@@ -417,7 +415,7 @@ final class MetalImagePass {
     textureHeadrooms.removeAll()
     textureViews.removeAll()
     lastReportedStatuses.removeAll()
-    quadBuffers = Array(repeating: nil, count: Self.maxInFlightSlots)
+    quadBuffers.reset()
   }
 
   private func reportStatus(sha256: String, pageIndex: UInt32?, status: String) {
@@ -450,16 +448,5 @@ final class MetalImagePass {
       let (s, t) = pdfSnapshotCache.resolveWidgetSnapshot(asset, epoch: epoch)
       return (s, t, nil)
     }
-  }
-
-  private func ensureQuadBuffer(bytes: Int, slot: Int) -> MTLBuffer? {
-    if let existing = quadBuffers[slot], existing.length >= bytes {
-      return existing
-    }
-    var capacity = max(4096, quadBuffers[slot]?.length ?? 4096)
-    while capacity < bytes { capacity *= 2 }
-    let next = device.makeBuffer(length: capacity, options: .storageModeShared)
-    quadBuffers[slot] = next
-    return next
   }
 }

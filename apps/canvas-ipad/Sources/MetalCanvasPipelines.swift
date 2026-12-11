@@ -12,12 +12,59 @@ struct CameraUniforms {
   var pad: SIMD2<Float> = .zero
 }
 
-/// Multi-slot shared Metal storage ring (3 in-flight frames × up to 2 tile bakes + 1 main pass)
-/// that skips copying the immutable static prefix (`0..<staticFloatLen`) whenever a slot already
-/// holds `staticEpoch`.
+/// Grow-only power-of-2 `.storageModeShared` buffer allocator shared across Metal passes.
+@discardableResult
+func ensureSharedMetalBuffer(
+  _ slot: inout MTLBuffer?,
+  device: MTLDevice,
+  bytes: Int,
+  minCapacity: Int = 4096
+) -> (buffer: MTLBuffer, reallocated: Bool)? {
+  let required = max(1, bytes)
+  if let existing = slot, existing.length >= required {
+    return (existing, false)
+  }
+  var cap = max(minCapacity, slot?.length ?? minCapacity)
+  while cap < required { cap *= 2 }
+  guard let next = device.makeBuffer(length: cap, options: .storageModeShared) else { return nil }
+  slot = next
+  return (next, true)
+}
+
+/// Multi-slot `.storageModeShared` buffer ring (3 in-flight frames × up to 2 tile bakes + 1 main pass).
+struct MetalSharedBufferRing {
+  static let defaultSlotCount = 9
+  private var buffers: [MTLBuffer?]
+  private let minCapacity: Int
+
+  init(slotCount: Int = defaultSlotCount, minCapacity: Int = 4096) {
+    self.buffers = Array(repeating: nil, count: slotCount)
+    self.minCapacity = minCapacity
+  }
+
+  func normalizedSlot(_ slot: Int) -> Int {
+    ((slot % buffers.count) + buffers.count) % buffers.count
+  }
+
+  subscript(slot: Int) -> MTLBuffer? {
+    buffers[normalizedSlot(slot)]
+  }
+
+  mutating func ensure(device: MTLDevice, slot: Int, bytes: Int) -> (buffer: MTLBuffer, reallocated: Bool)? {
+    let idx = normalizedSlot(slot)
+    return ensureSharedMetalBuffer(&buffers[idx], device: device, bytes: bytes, minCapacity: minCapacity)
+  }
+
+  mutating func reset() {
+    buffers = Array(repeating: nil, count: buffers.count)
+  }
+}
+
+/// Multi-slot shared Metal storage ring that skips copying the immutable static prefix
+/// (`0..<staticFloatLen`) whenever a slot already holds `staticEpoch`.
 struct PrefixTailRingBuffer {
-  static let slotCount = 9
-  private var buffers: [MTLBuffer?] = Array(repeating: nil, count: slotCount)
+  static let slotCount = MetalSharedBufferRing.defaultSlotCount
+  private var ring = MetalSharedBufferRing(slotCount: slotCount)
   private var epochs: [UInt64] = Array(repeating: 0, count: slotCount)
   private var staticLens: [Int] = Array(repeating: 0, count: slotCount)
 
@@ -33,15 +80,8 @@ struct PrefixTailRingBuffer {
     let totalFloats = baseFloats + extraTail.count
     guard totalFloats > 0 else { return nil }
     let totalBytes = totalFloats * MemoryLayout<Float>.stride
-    let idx = ((slot % Self.slotCount) + Self.slotCount) % Self.slotCount
-    var reallocated = false
-    if buffers[idx] == nil || (buffers[idx]?.length ?? 0) < totalBytes {
-      var cap = max(4096, buffers[idx]?.length ?? 4096)
-      while cap < totalBytes { cap *= 2 }
-      buffers[idx] = device.makeBuffer(length: cap, options: .storageModeShared)
-      reallocated = true
-    }
-    guard let buf = buffers[idx] else { return nil }
+    let idx = ring.normalizedSlot(slot)
+    guard let (buf, reallocated) = ring.ensure(device: device, slot: idx, bytes: totalBytes) else { return nil }
     let clampedStatic = min(max(0, staticFloats), baseFloats)
     let skipStatic =
       !reallocated && staticEpoch > 0 && epochs[idx] == staticEpoch && staticLens[idx] == clampedStatic
@@ -125,10 +165,15 @@ enum CanvasMetalBlendMode {
   case premultipliedAlpha
 }
 
+/// Host delegate for `MetalImageTextureCache` and `MetalPdfSnapshotCache`,
+/// replacing per-cache closure bags with one weak protocol reference.
 @MainActor
-final class ImageRedrawRelay {
-  var fire: (@MainActor () -> Void)?
-  var fireStatus: (@MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void)?
+protocol MetalImageAssetHost: AnyObject {
+  func imageAssetNeedsRedraw()
+  func imageAssetReportStatus(sha256: String, pageIndex: UInt32?, status: String)
+  func imageAssetSetHeadroom(_ texture: MTLTexture, headroom: Float)
+  func imageAssetDidEvict(_ texture: MTLTexture)
+  func imageAssetSnapshotDataUrl(forTextureId textureId: UInt32) -> String?
 }
 
 /// Core Metal render pipeline states shared by `MetalCanvasRenderer`.
@@ -155,57 +200,53 @@ struct MetalCanvasPipelines {
     tileSampDesc.sAddressMode = .clampToEdge
     tileSampDesc.tAddressMode = .clampToEdge
     guard let compSamp = device.makeSamplerState(descriptor: sampDesc),
-      let tileSamp = device.makeSamplerState(descriptor: tileSampDesc)
+      let tileSamp = device.makeSamplerState(descriptor: tileSampDesc),
+      let grid = Self.makePipeline(device: device, library: library, vs: "grid_vs", fs: "grid_fs", format: pixelFormat, blend: .none),
+      let rect = Self.makePipeline(device: device, library: library, vs: "rect_vs", fs: "rect_fs", format: pixelFormat, blend: .straightAlpha),
+      let ink = Self.makePipeline(device: device, library: library, vs: "ink_vs", fs: "ink_fs", format: pixelFormat, blend: .straightAlpha),
+      let inkAtlas = Self.makePipeline(device: device, library: library, vs: "ink_atlas_vs", fs: "ink_atlas_fs", format: pixelFormat, blend: .straightAlpha),
+      let reticle = Self.makePipeline(device: device, library: library, vs: "reticle_vs", fs: "reticle_fs", format: pixelFormat, blend: .straightAlpha),
+      let composite = Self.makePipeline(device: device, library: library, vs: "composite_vs", fs: "composite_fs", format: pixelFormat, blend: .premultipliedAlpha),
+      let tileComposite = Self.makePipeline(device: device, library: library, vs: "tile_composite_vs", fs: "tile_composite_fs", format: pixelFormat, blend: .premultipliedAlpha)
     else { return nil }
-    compositeSampler = compSamp
-    tileCompositeSampler = tileSamp
-    do {
-      grid = try Self.makePipeline(
-        device: device, library: library, vs: "grid_vs", fs: "grid_fs",
-        format: pixelFormat, blend: .none
-      )
-      rect = try Self.makePipeline(
-        device: device, library: library, vs: "rect_vs", fs: "rect_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      ink = try Self.makePipeline(
-        device: device, library: library, vs: "ink_vs", fs: "ink_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      inkAtlas = try Self.makePipeline(
-        device: device, library: library, vs: "ink_atlas_vs", fs: "ink_atlas_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      reticle = try Self.makePipeline(
-        device: device, library: library, vs: "reticle_vs", fs: "reticle_fs",
-        format: pixelFormat, blend: .straightAlpha
-      )
-      composite = try Self.makePipeline(
-        device: device, library: library, vs: "composite_vs", fs: "composite_fs",
-        format: pixelFormat, blend: .premultipliedAlpha
-      )
-      tileComposite = try Self.makePipeline(
-        device: device, library: library, vs: "tile_composite_vs", fs: "tile_composite_fs",
-        format: pixelFormat, blend: .premultipliedAlpha
-      )
-    } catch {
-      return nil
-    }
+    self.compositeSampler = compSamp
+    self.tileCompositeSampler = tileSamp
+    self.grid = grid
+    self.rect = rect
+    self.ink = ink
+    self.inkAtlas = inkAtlas
+    self.reticle = reticle
+    self.composite = composite
+    self.tileComposite = tileComposite
   }
 
-  private static func makePipeline(
+  static func makePipeline(
     device: MTLDevice,
     library: MTLLibrary,
     vs: String,
-    fs: String,
+    fs: String?,
     format: MTLPixelFormat,
-    blend: CanvasMetalBlendMode
-  ) throws -> MTLRenderPipelineState {
+    blend: CanvasMetalBlendMode,
+    sampleCount: Int = 1,
+    depthFormat: MTLPixelFormat = .invalid,
+    writeMask: MTLColorWriteMask = .all
+  ) -> MTLRenderPipelineState? {
+    guard let vsFunc = library.makeFunction(name: vs) else { return nil }
+    let fsFunc: MTLFunction?
+    if let fs {
+      guard let fn = library.makeFunction(name: fs) else { return nil }
+      fsFunc = fn
+    } else {
+      fsFunc = nil
+    }
     let desc = MTLRenderPipelineDescriptor()
-    desc.vertexFunction = library.makeFunction(name: vs)
-    desc.fragmentFunction = library.makeFunction(name: fs)
+    desc.vertexFunction = vsFunc
+    desc.fragmentFunction = fsFunc
+    if sampleCount > 1 { desc.rasterSampleCount = sampleCount }
+    if depthFormat != .invalid { desc.depthAttachmentPixelFormat = depthFormat }
     let att = desc.colorAttachments[0]
     att?.pixelFormat = format
+    att?.writeMask = writeMask
     switch blend {
     case .none:
       break
@@ -226,6 +267,6 @@ struct MetalCanvasPipelines {
       att?.sourceAlphaBlendFactor = .one
       att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
     }
-    return try device.makeRenderPipelineState(descriptor: desc)
+    return try? device.makeRenderPipelineState(descriptor: desc)
   }
 }

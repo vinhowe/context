@@ -20,7 +20,7 @@ final class MetalTileAtlas {
   private var arrayTexture: MTLTexture?
   private var downsampleScratch: MTLTexture?
   private var layerViews: [MTLTexture?]
-  private var quadBuffers: [MTLBuffer?] = Array(repeating: nil, count: 9)
+  private var quadBuffers = MetalSharedBufferRing()
   private let bakePassDesc = MTLRenderPassDescriptor()
 
   init(device: MTLDevice, pixelFormat: MTLPixelFormat, capacity: Int = defaultCapacity) {
@@ -121,9 +121,8 @@ final class MetalTileAtlas {
       let quadPtr = frame.tile_composite_ptr,
       let arrayTex = arrayTexture
     else { return }
-    let slot = ((slotIndex % quadBuffers.count) + quadBuffers.count) % quadBuffers.count
     let bytes = quadCount * Self.floatsPerQuad * MemoryLayout<Float>.stride
-    guard let quadBuf = ensureQuadBuffer(slot: slot, bytes: bytes) else { return }
+    guard let (quadBuf, _) = quadBuffers.ensure(device: device, slot: slotIndex, bytes: bytes) else { return }
     memcpy(quadBuf.contents(), quadPtr, bytes)
 
     enc.setRenderPipelineState(pipelines.tileComposite)
@@ -227,17 +226,6 @@ final class MetalTileAtlas {
     arrayTexture = tex
     layerViews = Array(repeating: nil, count: capacity)
     return tex
-  }
-
-  private func ensureQuadBuffer(slot: Int, bytes: Int) -> MTLBuffer? {
-    if let existing = quadBuffers[slot], existing.length >= bytes {
-      return existing
-    }
-    var cap = max(4096, quadBuffers[slot]?.length ?? 4096)
-    while cap < bytes { cap *= 2 }
-    guard let buf = device.makeBuffer(length: cap, options: .storageModeShared) else { return nil }
-    quadBuffers[slot] = buf
-    return buf
   }
 }
 

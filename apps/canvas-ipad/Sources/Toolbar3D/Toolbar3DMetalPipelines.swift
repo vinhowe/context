@@ -187,20 +187,11 @@ struct Toolbar3DMetalResources {
       let bezBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.bezByteRange),
       let chBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.chunkByteRange),
       let tileBuf = makeSharedBuffer(device: device, data: asset.data, range: asset.tileByteRange),
-      let vsBake = library.makeFunction(name: "vs_toolbar_bake"),
-      let fsBake = library.makeFunction(name: "fs_toolbar_bake_shadow"),
-      let csBake = library.makeFunction(name: "cs_toolbar_bake_verts")
-    else {
-      return false
-    }
-
-    let shadowPipeDesc = MTLRenderPipelineDescriptor()
-    shadowPipeDesc.vertexFunction = vsBake
-    shadowPipeDesc.fragmentFunction = fsBake
-    shadowPipeDesc.colorAttachments[0].pixelFormat = .r8Unorm
-
-    guard
-      let bakeShadowPipe = try? device.makeRenderPipelineState(descriptor: shadowPipeDesc),
+      let csBake = library.makeFunction(name: "cs_toolbar_bake_verts"),
+      let bakeShadowPipe = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "vs_toolbar_bake", fs: "fs_toolbar_bake_shadow",
+        format: .r8Unorm, blend: .none
+      ),
       let bakeVertPipe = try? device.makeComputePipelineState(function: csBake),
       let cmdBuf = queue.makeCommandBuffer()
     else {
@@ -247,51 +238,18 @@ struct Toolbar3DMetalResources {
     pixelFormat: MTLPixelFormat
   ) -> (shadow: MTLRenderPipelineState, depth: MTLRenderPipelineState, color: MTLRenderPipelineState)? {
     guard
-      let vsShadow = library.makeFunction(name: "vs_toolbar_shadow"),
-      let fsShadow = library.makeFunction(name: "fs_toolbar_shadow"),
-      let vsMesh = library.makeFunction(name: "vs_toolbar_mesh"),
-      let fsMesh = library.makeFunction(name: "fs_toolbar_mesh")
-    else {
-      return nil
-    }
-
-    func applyPremulBlend(_ att: MTLRenderPipelineColorAttachmentDescriptor) {
-      att.pixelFormat = pixelFormat
-      att.isBlendingEnabled = true
-      att.sourceRGBBlendFactor = .one
-      att.destinationRGBBlendFactor = .oneMinusSourceAlpha
-      att.rgbBlendOperation = .add
-      att.sourceAlphaBlendFactor = .one
-      att.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-      att.alphaBlendOperation = .add
-    }
-
-    let shDesc = MTLRenderPipelineDescriptor()
-    shDesc.vertexFunction = vsShadow
-    shDesc.fragmentFunction = fsShadow
-    shDesc.rasterSampleCount = msaaSampleCount
-    shDesc.depthAttachmentPixelFormat = .depth32Float
-    applyPremulBlend(shDesc.colorAttachments[0])
-
-    let depthDesc = MTLRenderPipelineDescriptor()
-    depthDesc.vertexFunction = vsMesh
-    depthDesc.fragmentFunction = nil
-    depthDesc.rasterSampleCount = msaaSampleCount
-    depthDesc.depthAttachmentPixelFormat = .depth32Float
-    depthDesc.colorAttachments[0].pixelFormat = pixelFormat
-    depthDesc.colorAttachments[0].writeMask = []
-
-    let colorDesc = MTLRenderPipelineDescriptor()
-    colorDesc.vertexFunction = vsMesh
-    colorDesc.fragmentFunction = fsMesh
-    colorDesc.rasterSampleCount = msaaSampleCount
-    colorDesc.depthAttachmentPixelFormat = .depth32Float
-    applyPremulBlend(colorDesc.colorAttachments[0])
-
-    guard
-      let shadow = try? device.makeRenderPipelineState(descriptor: shDesc),
-      let depth = try? device.makeRenderPipelineState(descriptor: depthDesc),
-      let color = try? device.makeRenderPipelineState(descriptor: colorDesc)
+      let shadow = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "vs_toolbar_shadow", fs: "fs_toolbar_shadow",
+        format: pixelFormat, blend: .premultipliedAlpha, sampleCount: msaaSampleCount, depthFormat: .depth32Float
+      ),
+      let depth = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "vs_toolbar_mesh", fs: nil,
+        format: pixelFormat, blend: .none, sampleCount: msaaSampleCount, depthFormat: .depth32Float, writeMask: []
+      ),
+      let color = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "vs_toolbar_mesh", fs: "fs_toolbar_mesh",
+        format: pixelFormat, blend: .premultipliedAlpha, sampleCount: msaaSampleCount, depthFormat: .depth32Float
+      )
     else {
       return nil
     }

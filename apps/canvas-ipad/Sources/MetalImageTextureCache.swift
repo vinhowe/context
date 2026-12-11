@@ -52,9 +52,7 @@ final class MetalImageTextureCache {
   private let uploader: MetalTextureUploadTarget
   private let blobCache: BlobCache
   private let upgradeDebounceNs: UInt64
-  private let onNeedsRedraw: @MainActor () -> Void
-  private let onReportStatus: @MainActor (_ sha256: String, _ status: String) -> Void
-  private let onSetHeadroom: @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void
+  private weak var host: (any MetalImageAssetHost)?
   private let store: MetalLruTextureStore<String, PhotoMeta>
 
   private var visibleKeys: Set<String> = []
@@ -71,22 +69,17 @@ final class MetalImageTextureCache {
     isLinearTarget: Bool,
     blobCache: BlobCache,
     upgradeDebounceNs: UInt64 = PhotoLodPolicy.upgradeDebounceNs,
-    onNeedsRedraw: @escaping @MainActor () -> Void,
-    onReportStatus: @escaping @MainActor (_ sha256: String, _ status: String) -> Void,
-    onSetHeadroom: @escaping @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void,
-    onRemoveHeadroom: @escaping @MainActor (_ texture: MTLTexture) -> Void
+    host: any MetalImageAssetHost
   ) {
     self.uploader = MetalTextureUploadTarget(device: device, uploadQueue: uploadQueue, isLinearTarget: isLinearTarget)
     self.blobCache = blobCache
     self.upgradeDebounceNs = upgradeDebounceNs
-    self.onNeedsRedraw = onNeedsRedraw
-    self.onReportStatus = onReportStatus
-    self.onSetHeadroom = onSetHeadroom
+    self.host = host
     self.store = MetalLruTextureStore(
       maxCount: PhotoLodPolicy.maxCachedTextures,
       maxBytes: PhotoLodPolicy.maxCachedImageBytes,
       retryCooldownSec: PhotoLodPolicy.missingRetryCooldownSec,
-      onEvict: onRemoveHeadroom
+      onEvict: { [weak host] tex in host?.imageAssetDidEvict(tex) }
     )
   }
 
@@ -110,7 +103,9 @@ final class MetalImageTextureCache {
 
   func resolve(_ asset: CanvasImageAssetDescriptor) -> (UInt32, MTLTexture?) {
     guard let rawSha = asset.sha256?.lowercased(), BlobCache.isValidSha256(rawSha) else {
-      if let badSha = asset.sha256, !badSha.isEmpty { onReportStatus(badSha, "error") }
+      if let badSha = asset.sha256, !badSha.isEmpty {
+        host?.imageAssetReportStatus(sha256: badSha, pageIndex: nil, status: "error")
+      }
       return (MetalImagePass.stateCorrupt, nil)
     }
     let desiredBucket = PhotoLodPolicy.selectBucket(targetPxW: asset.target_px_w, targetPxH: asset.target_px_h)
@@ -118,7 +113,7 @@ final class MetalImageTextureCache {
 
     if let cached = store[rawSha] {
       store.touch(rawSha)
-      onReportStatus(rawSha, "loaded")
+      host?.imageAssetReportStatus(sha256: rawSha, pageIndex: nil, status: "loaded")
       if let upgradeBucket = PhotoLodPolicy.upgradeBucketIfNeeded(
         currentBucket: cached.meta.bucket,
         reachedCeiling: cached.meta.reachedCeiling,
@@ -132,12 +127,12 @@ final class MetalImageTextureCache {
     }
 
     if let failed = store.activeFailure(for: rawSha) {
-      onReportStatus(rawSha, failed.statusLabel)
+      host?.imageAssetReportStatus(sha256: rawSha, pageIndex: nil, status: failed.statusLabel)
       return (failed.passState, nil)
     }
 
     enqueueInitial(sha: rawSha)
-    onReportStatus(rawSha, "loading")
+    host?.imageAssetReportStatus(sha256: rawSha, pageIndex: nil, status: "loading")
     return (MetalImagePass.stateLoading, nil)
   }
 
@@ -226,12 +221,12 @@ final class MetalImageTextureCache {
       case .missing:
         if !job.isUpgrade {
           self.store.markMissing(job.sha)
-          self.onReportStatus(job.sha, "missing")
+          self.host?.imageAssetReportStatus(sha256: job.sha, pageIndex: nil, status: "missing")
         }
       case .corrupt:
         if !job.isUpgrade {
           self.store.markCorrupt(job.sha)
-          self.onReportStatus(job.sha, "error")
+          self.host?.imageAssetReportStatus(sha256: job.sha, pageIndex: nil, status: "error")
         }
       case .loaded(let data, _):
         let built = await uploader.buildOffMainThread {
@@ -239,14 +234,14 @@ final class MetalImageTextureCache {
             .map { ($0.cgImage, $0.reachedCeiling) }
         }
         if let (tex, headroom, reachedCeiling) = built {
-          self.onSetHeadroom(tex, headroom)
+          self.host?.imageAssetSetHeadroom(tex, headroom: headroom)
           self.store.store(
             tex,
             meta: PhotoMeta(bucket: job.bucket, reachedCeiling: reachedCeiling),
             for: job.sha,
             protectedKeys: self.visibleKeys
           )
-          self.onReportStatus(job.sha, "loaded")
+          self.host?.imageAssetReportStatus(sha256: job.sha, pageIndex: nil, status: "loaded")
           if !reachedCeiling,
             self.visibleKeys.contains(job.sha),
             let latestDesired = self.desiredBucketByKey[job.sha],
@@ -256,13 +251,13 @@ final class MetalImageTextureCache {
           }
         } else if !job.isUpgrade {
           self.store.markCorrupt(job.sha)
-          self.onReportStatus(job.sha, "error")
+          self.host?.imageAssetReportStatus(sha256: job.sha, pageIndex: nil, status: "error")
         }
       }
 
       self.activeDecodeKey = nil
       self.activeDecodeBucket = 0
-      self.onNeedsRedraw()
+      self.host?.imageAssetNeedsRedraw()
       self.drainNextDecode()
     }
   }

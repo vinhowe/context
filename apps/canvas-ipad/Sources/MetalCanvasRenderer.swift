@@ -71,13 +71,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.commandQueue = queue
 
     let pixelFormat = mtkView.colorPixelFormat
-    let redrawRelay = ImageRedrawRelay()
     guard let sPass = MetalSlugPass(device: device, library: library, pixelFormat: pixelFormat),
       let pass = MetalImagePass(
         device: device, library: library, pixelFormat: pixelFormat,
-        blobCache: blobCache, pdfRasterizer: pdfRasterizer,
-        onNeedsRedraw: { redrawRelay.fire?() },
-        onAssetStatusChange: { sha256, pageIndex, status in redrawRelay.fireStatus?(sha256, pageIndex, status) }
+        blobCache: blobCache, pdfRasterizer: pdfRasterizer
       ),
       let initialPipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat)
     else { return nil }
@@ -90,8 +87,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.tileAtlas = MetalTileAtlas(device: device, pixelFormat: pixelFormat)
     super.init()
     bridge.setTilePoolCapacity(UInt32(tileAtlas.capacity))
-    redrawRelay.fire = { [weak self] in self?.markActive() }
-    redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
+    pass.onNeedsRedraw = { [weak self] in self?.markActive() }
+    pass.onAssetStatusChange = { [weak bridge] sha256, pageIndex, status in
       bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
     }
     bridge.perfIssueContextProvider = { [weak self] in self?.perfTracker.formatIssueContext() }
