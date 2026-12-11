@@ -13,8 +13,7 @@ import {
 import type { DrawableActivityTier } from "./live-drawable-scheduler";
 import type { LiveDrawableUvRect } from "./live-drawable-slice";
 import { LiveTextureLumaProbe } from "./live-luma-probe";
-import { COMPOSITE_WGSL, RETICLE_WGSL } from "./generated-overlay-shaders";
-import { GRID_WGSL, INK_WGSL, RECT_WGSL } from "./generated-core-shaders";
+import { COMPOSITE_WGSL, GRID_WGSL, INK_WGSL, RECT_WGSL, RETICLE_WGSL } from "./shaders.ts";
 import { SlugPass } from "./slug-pass";
 import { TileAtlasPool, tileBakeAsFrameView } from "./tile-atlas";
 import {

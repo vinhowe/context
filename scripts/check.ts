@@ -54,7 +54,7 @@ function parseArgs(argv: readonly string[]): CliOpts {
 }
 
 function scriptTestFiles(): string[] {
-  return readdirSync(join(ROOT, "scripts"))
+  return (readdirSync(join(ROOT, "scripts"), { recursive: true }) as string[])
     .filter((f) => f.endsWith(".test.ts"))
     .sort()
     .map((f) => `scripts/${f}`);
@@ -164,7 +164,6 @@ function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
   const ratchetArgs = opts.staged ? ["--staged"] : [];
-  tasks.push(["size", "node", ["scripts/check-size.ts", ...ratchetArgs]]);
   tasks.push(["design", "node", ["scripts/check-design.ts", ...ratchetArgs]]);
   tasks.push(["invariants", "node", ["scripts/check-invariants.ts", ...ratchetArgs]]);
   addWorkspaceTask(tasks, plan, {

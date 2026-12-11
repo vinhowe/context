@@ -17,7 +17,7 @@ Two systems share this repo (`note-agent`, workspace scope `@context/*`):
   - *Express features as general capabilities, never special cases:* strengthen the underlying primitive so the behavior falls out cleanly (e.g., z-ordered `opacity` draw batches rather than an `isEraserDimmed` renderer branch).
   - *Keep internal abstractions exercised today:* generalize internal code only as far as current callers actually use; invest deeper upfront only where changing course later requires migrating stored state (persisted schemas, sync wire contracts, coordinate/color spaces).
   - *Surface grain conflicts early:* if a request fights the architecture or forces contortions across layers, raise the tradeoff and propose the cleaner primitive before coding.
-- **Limits are a ratchet, not a target.** Complexity 10, 60 lines/fn, 4 params, 450 lines/file (500 for tests). When something won't fit, extract a cohesive domain module, `.svelte.ts` state controller, or Rust core primitive — never slice into getter/setter callback bags or `-b`/`-c` overflow files, and never skip a hook (`--no-verify`).
+- **Cohesion over line caps.** No numeric file-length, function-length, parameter-count, or complexity limits. Fight for the smallest conceptual model and keep cohesive modules together — never slice into getter/setter callback bags, single-caller micro-helpers, or `-b`/`-c` overflow files, and never skip a hook (`--no-verify`).
 - **Types tell the truth.** External data starts as `unknown` and is validated. No `any`, no `!` outside tests. Non-test Rust denies panics, indexing/slicing, `unsafe_code`, and core I/O (`crates/canvas-*/clippy.toml`).
 - **Delete rather than keep "just in case".** `pnpm knip` stays clean; event logs keep the facts, anything derived can return later.
 - **Behaviour changes are deliberate.** Changing what the sidebar shows or does means updating its behavior record in the same commit (`pnpm test:behavior --update`), and saying so.
@@ -33,7 +33,7 @@ Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome
 
 ## Commands
 
-- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped and cached `types`, `lint`, `format`, `knip`, `knip:prod`, `size`, `design`, `invariants`, and `tests` (`--all` runs the full monorepo + Vitest suites; `--no-cache` bypasses the cache).
+- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped and cached `types`, `lint`, `format`, `knip`, `knip:prod`, `design`, `invariants`, and `tests` (`--all` runs the full monorepo + Vitest suites; `--no-cache` bypasses the cache).
 - `just check-rust` / `just build-wasm` / `just check-pr` / `just verify-render-parity`: Rust fmt + panic-free/Sans-IO clippy + tests, WASM build, full Canvas PR gate, and Tier 2 render parity.
 - `scripts/build-ipad.sh [sim|device]`, `scripts/shot-ipad.sh --help`, `scripts/test-ipad.sh --help`: build, headless screenshot, and test the iPad app on `photon` via strictly headless `xcrun simctl` (**never `open -a Simulator`**; scripts disable audio/media LaunchDaemons and live sync automatically). Run interactive remote-Mac (`photon`/`muon`) debug loops flat (top-level or 1-hop) rather than behind nested subagents.
 - `pnpm test:behavior` (~600-step sidebar record, ~15s; `--update`, `--against <ref>`); `pnpm -C apps/sidebar test:perf` (~2 min); `pnpm usage` (opt-in read-only feature usage from photon).

@@ -1,4 +1,4 @@
-//! CLI for validating canonical WGSL shaders and generating Web TS + iPad Metal outputs.
+//! CLI for validating canonical WGSL shaders and generating iPad Metal outputs.
 
 use std::fs;
 use std::path::{Path, PathBuf};

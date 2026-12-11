@@ -111,38 +111,30 @@ fn project_tool_previews(tool: &ToolState, cam: Camera, z: f64) -> ToolOverlayPr
             .collect(),
         _ => Vec::new(),
     };
-    let creating_text = match tool {
-        ToolState::CreatingText {
-            start_world,
-            current_world,
-        } => {
-            let r = rect_from_points(*start_world, *current_world);
-            (r.width * z >= 12.0).then(|| world_rect_to_screen(cam, r))
+    let (mut creating_text, mut creating_card, mut creating_section) = (None, None, None);
+    if let ToolState::CreatingRect {
+        kind,
+        start_world,
+        current_world,
+    } = tool
+    {
+        let r = rect_from_points(*start_world, *current_world);
+        match kind {
+            canvas_schema::DraftRectKind::Text if r.width * z >= 12.0 => {
+                creating_text = Some(world_rect_to_screen(cam, r));
+            }
+            canvas_schema::DraftRectKind::Card
+                if (current_world.x - start_world.x).hypot(current_world.y - start_world.y) * z
+                    >= CARD_DRAG_THRESHOLD_PX =>
+            {
+                creating_card = Some(world_rect_to_screen(cam, r));
+            }
+            canvas_schema::DraftRectKind::Section if r.width * z >= 8.0 || r.height * z >= 8.0 => {
+                creating_section = Some(world_rect_to_screen(cam, r));
+            }
+            _ => {}
         }
-        _ => None,
-    };
-    let creating_card = match tool {
-        ToolState::CreatingCard {
-            start_world,
-            current_world,
-        } => {
-            let drag_px =
-                (current_world.x - start_world.x).hypot(current_world.y - start_world.y) * z;
-            (drag_px >= CARD_DRAG_THRESHOLD_PX)
-                .then(|| world_rect_to_screen(cam, rect_from_points(*start_world, *current_world)))
-        }
-        _ => None,
-    };
-    let creating_section = match tool {
-        ToolState::CreatingSection {
-            start_world,
-            current_world,
-        } => {
-            let r = rect_from_points(*start_world, *current_world);
-            (r.width * z >= 8.0 || r.height * z >= 8.0).then(|| world_rect_to_screen(cam, r))
-        }
-        _ => None,
-    };
+    }
     ToolOverlayPreviews {
         marquee,
         lasso_polygon,

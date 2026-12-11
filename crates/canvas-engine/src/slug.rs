@@ -116,7 +116,6 @@ impl SlugGlyphCache {
     }
 
     /// Look up or extract + pack a font glyph from `font_bytes` into `target` without bumping `slug_epoch`.
-    #[expect(clippy::too_many_arguments, reason = "flat glyph cache key")]
     pub fn get_or_insert_font_glyph(
         &mut self,
         target: &mut impl SlugStorage,

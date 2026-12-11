@@ -123,31 +123,21 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
     let deep = (mods & MOD_PRIMARY) != 0;
 
     match engine.tool_mode {
-        ToolMode::Text => {
-            engine.selection.clear();
-            engine.entered_group = None;
-            engine.tool = ToolState::CreatingText {
-                start_world: world,
-                current_world: world,
+        ToolMode::Text | ToolMode::Card | ToolMode::Section => {
+            let kind = match engine.tool_mode {
+                ToolMode::Text => canvas_schema::DraftRectKind::Text,
+                ToolMode::Card => canvas_schema::DraftRectKind::Card,
+                _ => canvas_schema::DraftRectKind::Section,
             };
-        }
-        ToolMode::Card => {
             engine.selection.clear();
             engine.entered_group = None;
-            engine.tool = ToolState::CreatingCard {
+            engine.tool = ToolState::CreatingRect {
+                kind,
                 start_world: world,
                 current_world: world,
             };
         }
         ToolMode::Lasso => pointer_down_lasso(engine, world, shift, deep),
-        ToolMode::Section => {
-            engine.selection.clear();
-            engine.entered_group = None;
-            engine.tool = ToolState::CreatingSection {
-                start_world: world,
-                current_world: world,
-            };
-        }
         ToolMode::Connector => pointer_down_connector(engine, world),
         ToolMode::Select => pointer_down_select(engine, screen, world, mods),
         ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser | ToolMode::Hand => {}
@@ -318,20 +308,11 @@ pub fn pointer_move(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         ToolState::Dragging(_) => pointer_move_drag(engine, world, mods),
         ToolState::Resizing(_) => pointer_move_resize(engine, world, shift, alt),
         ToolState::Rotating(rot) => pointer_move_rotate(engine, &rot.clone(), world, shift),
-        ToolState::CreatingText { start_world, .. } => {
-            engine.tool = ToolState::CreatingText {
-                start_world: *start_world,
-                current_world: world,
-            };
-        }
-        ToolState::CreatingCard { start_world, .. } => {
-            engine.tool = ToolState::CreatingCard {
-                start_world: *start_world,
-                current_world: world,
-            };
-        }
-        ToolState::CreatingSection { start_world, .. } => {
-            engine.tool = ToolState::CreatingSection {
+        ToolState::CreatingRect {
+            kind, start_world, ..
+        } => {
+            engine.tool = ToolState::CreatingRect {
+                kind: *kind,
                 start_world: *start_world,
                 current_world: world,
             };
@@ -365,26 +346,23 @@ pub fn pointer_up(engine: &mut CanvasEngine, screen: Vec2) {
         ToolState::Rotating(rot) => {
             commit_transform_from_originals(engine, &rot.originals, None, false);
         }
-        ToolState::CreatingText {
+        ToolState::CreatingRect {
+            kind,
             start_world,
             current_world,
         } => {
             let end_world = resolve_end_world(engine.camera, screen, current_world);
-            finish_create_loose_text(engine, start_world, end_world);
-        }
-        ToolState::CreatingCard {
-            start_world,
-            current_world,
-        } => {
-            let end_world = resolve_end_world(engine.camera, screen, current_world);
-            finish_create_card(engine, start_world, end_world);
-        }
-        ToolState::CreatingSection {
-            start_world,
-            current_world,
-        } => {
-            let end_world = resolve_end_world(engine.camera, screen, current_world);
-            finish_create_section(engine, start_world, end_world);
+            match kind {
+                canvas_schema::DraftRectKind::Text => {
+                    finish_create_loose_text(engine, start_world, end_world);
+                }
+                canvas_schema::DraftRectKind::Card => {
+                    finish_create_card(engine, start_world, end_world);
+                }
+                canvas_schema::DraftRectKind::Section => {
+                    finish_create_section(engine, start_world, end_world);
+                }
+            }
         }
         ToolState::CreatingConnector(cc) => {
             let end_world = resolve_end_world(engine.camera, screen, cc.current_world);

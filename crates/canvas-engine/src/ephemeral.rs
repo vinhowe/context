@@ -48,9 +48,7 @@ pub fn tool_has_ephemeral(tool: &ToolState) -> bool {
         | ToolState::Resizing(_)
         | ToolState::Rotating(_)
         | ToolState::DraggingConnectorEnd(_)
-        | ToolState::CreatingCard { .. }
-        | ToolState::CreatingText { .. }
-        | ToolState::CreatingSection { .. }
+        | ToolState::CreatingRect { .. }
         | ToolState::CreatingConnector(_) => true,
         ToolState::Erasing(erase) => !erase.pending_removals.is_empty(),
         ToolState::Idle
@@ -75,33 +73,11 @@ pub fn extract_ephemeral_scene(
         ToolState::Rotating(rot) => extract_rotate(doc, rot, gesture_id),
         ToolState::DraggingConnectorEnd(st) => extract_connector_end(doc, st, gesture_id),
         ToolState::DrawingInk(wet) => extract_wet_ink(wet, gesture_id),
-        ToolState::CreatingCard {
+        ToolState::CreatingRect {
+            kind,
             start_world,
             current_world,
-        } => extract_rect_draft(
-            *start_world,
-            *current_world,
-            DraftRectKind::Card,
-            gesture_id,
-        ),
-        ToolState::CreatingText {
-            start_world,
-            current_world,
-        } => extract_rect_draft(
-            *start_world,
-            *current_world,
-            DraftRectKind::Text,
-            gesture_id,
-        ),
-        ToolState::CreatingSection {
-            start_world,
-            current_world,
-        } => extract_rect_draft(
-            *start_world,
-            *current_world,
-            DraftRectKind::Section,
-            gesture_id,
-        ),
+        } => extract_rect_draft(*start_world, *current_world, *kind, gesture_id),
         ToolState::CreatingConnector(cc) => extract_connector_draft(cc, gesture_id),
         ToolState::Erasing(erase) => extract_erase(erase, gesture_id),
         _ => return None,
@@ -109,90 +85,73 @@ pub fn extract_ephemeral_scene(
     (!scene.is_empty()).then_some(scene)
 }
 
+fn extract_poses(
+    doc: &BoardDoc,
+    originals: &std::collections::BTreeMap<canvas_schema::NodeId, Node>,
+    gesture_id: u64,
+    make_ink: impl Fn(&Node, &Node) -> InkLiveTransform,
+) -> EphemeralScene {
+    let poses = originals
+        .iter()
+        .filter_map(|(id, orig)| {
+            let cur = doc.nodes.get(id)?;
+            let ink_transform = matches!(orig.kind, NodeKind::Ink(_)).then(|| make_ink(orig, cur));
+            Some(build_pose(cur, ink_transform))
+        })
+        .collect();
+    EphemeralScene {
+        gesture_id,
+        poses,
+        draft: None,
+        dimmed: Vec::new(),
+    }
+}
+
 fn extract_drag(doc: &BoardDoc, drag: &DraggingState, gesture_id: u64) -> EphemeralScene {
-    let mut poses = Vec::with_capacity(drag.originals.len());
-    for (id, orig) in &drag.originals {
-        let Some(cur) = doc.nodes.get(id) else {
-            continue;
-        };
-        let ink_transform = matches!(orig.kind, NodeKind::Ink(_)).then(|| InkLiveTransform {
+    extract_poses(doc, &drag.originals, gesture_id, |orig, _| {
+        InkLiveTransform {
             dx: drag.current_delta.x,
             dy: drag.current_delta.y,
             pivot: rect_center(orig.bounds),
             d_rot: 0.0,
             scale_x: 1.0,
             scale_y: 1.0,
-        });
-        poses.push(build_pose(cur, ink_transform));
-    }
-    EphemeralScene {
-        gesture_id,
-        poses,
-        draft: None,
-        dimmed: Vec::new(),
-    }
+        }
+    })
 }
 
 fn extract_resize(doc: &BoardDoc, res: &ResizingState, gesture_id: u64) -> EphemeralScene {
-    let mut poses = Vec::with_capacity(res.originals.len());
-    for (id, orig) in &res.originals {
-        let Some(cur) = doc.nodes.get(id) else {
-            continue;
-        };
-        let ink_transform = matches!(orig.kind, NodeKind::Ink(_)).then(|| {
-            let orig_c = rect_center(orig.bounds);
-            let cur_c = rect_center(cur.bounds);
-            let sx = if orig.bounds.width > 1e-4 {
+    extract_poses(doc, &res.originals, gesture_id, |orig, cur| {
+        let orig_c = rect_center(orig.bounds);
+        let cur_c = rect_center(cur.bounds);
+        InkLiveTransform {
+            dx: cur_c.x - orig_c.x,
+            dy: cur_c.y - orig_c.y,
+            pivot: orig_c,
+            d_rot: 0.0,
+            scale_x: if orig.bounds.width > 1e-4 {
                 cur.bounds.width / orig.bounds.width
             } else {
                 1.0
-            };
-            let sy = if orig.bounds.height > 1e-4 {
+            },
+            scale_y: if orig.bounds.height > 1e-4 {
                 cur.bounds.height / orig.bounds.height
             } else {
                 1.0
-            };
-            InkLiveTransform {
-                dx: cur_c.x - orig_c.x,
-                dy: cur_c.y - orig_c.y,
-                pivot: orig_c,
-                d_rot: 0.0,
-                scale_x: sx,
-                scale_y: sy,
-            }
-        });
-        poses.push(build_pose(cur, ink_transform));
-    }
-    EphemeralScene {
-        gesture_id,
-        poses,
-        draft: None,
-        dimmed: Vec::new(),
-    }
+            },
+        }
+    })
 }
 
 fn extract_rotate(doc: &BoardDoc, rot: &RotatingState, gesture_id: u64) -> EphemeralScene {
-    let mut poses = Vec::with_capacity(rot.originals.len());
-    for (id, orig) in &rot.originals {
-        let Some(cur) = doc.nodes.get(id) else {
-            continue;
-        };
-        let ink_transform = matches!(orig.kind, NodeKind::Ink(_)).then_some(InkLiveTransform {
-            dx: 0.0,
-            dy: 0.0,
-            pivot: rot.pivot_world,
-            d_rot: rot.delta_rad,
-            scale_x: 1.0,
-            scale_y: 1.0,
-        });
-        poses.push(build_pose(cur, ink_transform));
-    }
-    EphemeralScene {
-        gesture_id,
-        poses,
-        draft: None,
-        dimmed: Vec::new(),
-    }
+    extract_poses(doc, &rot.originals, gesture_id, |_, _| InkLiveTransform {
+        dx: 0.0,
+        dy: 0.0,
+        pivot: rot.pivot_world,
+        d_rot: rot.delta_rad,
+        scale_x: 1.0,
+        scale_y: 1.0,
+    })
 }
 
 fn extract_connector_end(

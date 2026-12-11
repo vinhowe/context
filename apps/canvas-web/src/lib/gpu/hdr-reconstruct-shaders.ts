@@ -1,4 +1,4 @@
-import { COLOR_MATH_WGSL } from "./generated-shader-chunks.ts";
+import { COLOR_MATH_WGSL } from "./shaders.ts";
 
 const FULLSCREEN_VS_WGSL = /* wgsl */ `
 struct VsOut {

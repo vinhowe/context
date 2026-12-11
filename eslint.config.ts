@@ -1,6 +1,6 @@
 // Svelte lint config (`pnpm lint:svelte`): eslint-plugin-svelte + typescript-eslint strict/stylistic
 // type-checked rules for `.svelte` and `.svelte.ts` files. Plain `.ts`/`.js` files are linted by
-// type-aware oxlint (`.oxlintrc.json`, `pnpm lint:ts`); complexity/size live in scripts/check-size.ts.
+// type-aware oxlint (`.oxlintrc.json`, `pnpm lint:ts`).
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import svelte from "eslint-plugin-svelte";
