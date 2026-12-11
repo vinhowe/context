@@ -418,6 +418,18 @@ template = "Redo"
 status = "approved"
 template = "Zoom to 100%"
 
+[entries."action.zoom_fit"]
+status = "draft"
+template = "Zoom to fit"
+
+[entries."action.zoom_selection"]
+status = "draft"
+template = "Zoom to selection"
+
+[entries."canvas.back_to_content"]
+status = "draft"
+template = "Back to content"
+
 [entries."action.zoom_in"]
 status = "approved"
 template = "Zoom In"

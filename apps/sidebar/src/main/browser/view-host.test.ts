@@ -67,8 +67,26 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    const slotA = { tabId: 1, x: 240, y: 44, rightInset: 480, bottomInset: 0, width: 480, height: 756, active: true };
-    const slotB = { tabId: 2, x: 720, y: 44, rightInset: 0, bottomInset: 0, width: 480, height: 756, active: false };
+    const slotA = {
+      tabUid: "u1",
+      x: 240,
+      y: 44,
+      rightInset: 480,
+      bottomInset: 0,
+      width: 480,
+      height: 756,
+      active: true,
+    };
+    const slotB = {
+      tabUid: "u2",
+      x: 720,
+      y: 44,
+      rightInset: 0,
+      bottomInset: 0,
+      width: 480,
+      height: 756,
+      active: false,
+    };
     host.syncMany(
       [
         { view: left, devtoolsView: null, slot: slotA },
@@ -167,7 +185,6 @@ describe("BrowserViewHost", () => {
     host.attachHost(win, () => undefined);
 
     const slotA = {
-      tabId: 1,
       tabUid: "u1",
       x: 240,
       y: 44,
@@ -191,14 +208,11 @@ describe("BrowserViewHost", () => {
     expect(log).toEqual(["bounds:left:240,44,360x456"]);
   });
 
-  it("resolves slot targets by stable tabUid even after lazy tab materialization changes tabId", () => {
+  it("resolves slot targets directly by immutable tabUid", () => {
     const log: string[] = [];
     const page = fakeView("materialized", log);
-    const tabs = new Map([
-      [14, { uid: "stable-uid-1", view: page, wc: { isDestroyed: () => false }, devtoolsView: null }],
-    ]);
-    const staleSlot = {
-      tabId: -3,
+    const tabs = new Map([["stable-uid-1", { view: page, wc: { isDestroyed: () => false }, devtoolsView: null }]]);
+    const slot = {
       tabUid: "stable-uid-1",
       x: 240,
       y: 44,
@@ -208,7 +222,7 @@ describe("BrowserViewHost", () => {
       height: 756,
       active: true,
     };
-    const targets = resolveMountableTargets(tabs, 14, { ...VISIBLE_LAYOUT, slots: [staleSlot] }, false);
+    const targets = resolveMountableTargets(tabs, "stable-uid-1", { ...VISIBLE_LAYOUT, slots: [slot] }, false);
     expect(targets).toHaveLength(1);
     expect(targets[0]?.view).toBe(page);
   });

@@ -63,6 +63,7 @@ mod inner {
       ref #[wasm_bindgen(js_name = cameraOriginX)] camera_origin_x() -> f64 |c| { c.engine().camera.origin.x };
       ref #[wasm_bindgen(js_name = cameraOriginY)] camera_origin_y() -> f64 |c| { c.engine().camera.origin.y };
       ref #[wasm_bindgen(js_name = cameraZoom)] camera_zoom() -> f64 |c| { c.engine().camera.zoom };
+      ref #[wasm_bindgen(js_name = isContentOffscreen)] is_content_offscreen() -> bool |c| { c.engine().is_content_offscreen() };
       ref #[wasm_bindgen(js_name = anchorOffsetRelX)] anchor_offset_rel_x() -> f32 |c| { c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[0] };
       ref #[wasm_bindgen(js_name = anchorOffsetRelY)] anchor_offset_rel_y() -> f32 |c| { c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[1] };
       ref #[wasm_bindgen(js_name = staticEpoch)] static_epoch() -> u64 |c| { c.engine().scratch().static_epoch() };

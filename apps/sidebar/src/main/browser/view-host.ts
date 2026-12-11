@@ -59,7 +59,6 @@ export interface MountableTabViews {
 }
 
 export interface TabViewRecord {
-  readonly uid?: string;
   readonly view: WebContentsView | null;
   readonly wc: { isDestroyed(): boolean } | null;
   readonly devtoolsView?: WebContentsView | null;
@@ -74,31 +73,15 @@ function isLiveTab(tab: TabViewRecord | undefined): tab is TabViewRecord & { rea
   return Boolean(tab?.view && tab.wc && !tab.wc.isDestroyed());
 }
 
-function findTabForSlot(
-  tabs: ReadonlyMap<number, TabViewRecord>,
-  byUid: ReadonlyMap<string, TabViewRecord>,
-  slot: BrowserPaneSlot,
-): TabViewRecord | undefined {
-  if (slot.tabUid) {
-    const byStable = byUid.get(slot.tabUid);
-    if (byStable) return byStable;
-  }
-  return tabs.get(slot.tabId);
-}
-
 function resolveSlotTargets(
-  tabs: ReadonlyMap<number, TabViewRecord>,
+  tabs: ReadonlyMap<string, TabViewRecord>,
   slots: readonly BrowserPaneSlot[],
   htmlFullscreen: boolean,
 ): MountableTabViews[] {
-  const byUid = new Map<string, TabViewRecord>();
-  for (const tab of tabs.values()) {
-    if (tab.uid) byUid.set(tab.uid, tab);
-  }
   const out: MountableTabViews[] = [];
   const seen = new Set<WebContentsView>();
   for (const slot of slots) {
-    const tab = findTabForSlot(tabs, byUid, slot);
+    const tab = tabs.get(slot.tabUid);
     if (!isLiveTab(tab) || seen.has(tab.view)) continue;
     seen.add(tab.view);
     out.push({ view: tab.view, devtoolsView: liveDevTools(tab, slot.active && !htmlFullscreen), slot });
@@ -108,8 +91,8 @@ function resolveSlotTargets(
 
 /** Resolve all visible `MountableTabViews` for either multi-pane slots or a single active tab. */
 export function resolveMountableTargets(
-  tabs: ReadonlyMap<number, TabViewRecord>,
-  activeId: number | null,
+  tabs: ReadonlyMap<string, TabViewRecord>,
+  activeUid: string | null,
   layout: BrowserViewportLayout,
   htmlFullscreen: boolean,
 ): MountableTabViews[] {
@@ -117,7 +100,7 @@ export function resolveMountableTargets(
   if (layout.slots && layout.slots.length > 0) {
     return resolveSlotTargets(tabs, layout.slots, htmlFullscreen);
   }
-  const active = activeId !== null ? tabs.get(activeId) : undefined;
+  const active = activeUid !== null ? tabs.get(activeUid) : undefined;
   return isLiveTab(active) ? [{ view: active.view, devtoolsView: liveDevTools(active, !htmlFullscreen) }] : [];
 }
 

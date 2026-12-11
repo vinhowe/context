@@ -237,7 +237,7 @@ export function buildPanePickerModel(input: PanePickerInput): PanePickerModelRes
   const omniboxItems = buildOmniboxItems({
     query: input.query,
     tabs: input.liveTabs,
-    activeTabId: null,
+    activeTabUid: null,
     history: input.history,
     searchSuggestions: input.searchSuggestions,
     nowMs: input.nowMs,

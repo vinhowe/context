@@ -8,7 +8,7 @@ export type OmniboxItem =
   | {
       readonly kind: "tab";
       readonly id: string;
-      readonly tabId: number;
+      readonly tabUid: string;
       readonly title: string;
       readonly url: string;
       readonly displayUrl: string;
@@ -101,21 +101,21 @@ function matchesAllTokens(url: string, title: string, tokens: readonly string[])
 
 function rankTabs(
   tabs: readonly BrowserTabSummary[],
-  activeTabId: number | null,
+  activeTabUid: string | null,
   tokens: readonly string[],
   rawLower: string,
 ): Extract<OmniboxItem, { kind: "tab" }>[] {
   const out: Extract<OmniboxItem, { kind: "tab" }>[] = [];
   for (const tab of tabs) {
-    if (tab.id === activeTabId || !tab.url || tab.url === "about:blank") continue;
+    if (tab.uid === activeTabUid || !tab.url || tab.url === "about:blank") continue;
     if (!matchesAllTokens(tab.url, tab.title, tokens)) continue;
     const hayUrl = cleanDisplayUrl(tab.url).toLowerCase();
     const hayTitle = tab.title.toLowerCase();
     const score = (tab.pinned ? 210 : 165) + (tokens.length > 0 ? matchBonus(hayUrl, hayTitle, tokens, rawLower) : 0);
     out.push({
       kind: "tab",
-      id: `tab:${tab.id}`,
-      tabId: tab.id,
+      id: `tab:${tab.uid}`,
+      tabUid: tab.uid,
       title: tab.title || cleanDisplayUrl(tab.url),
       url: tab.url,
       displayUrl: cleanDisplayUrl(tab.url),
@@ -152,7 +152,7 @@ function rankHistory(
 export function buildOmniboxItems(opts: {
   readonly query: string;
   readonly tabs: readonly BrowserTabSummary[];
-  readonly activeTabId: number | null;
+  readonly activeTabUid: string | null;
   readonly history: readonly BrowserHistoryEntry[];
   readonly searchSuggestions: readonly string[];
   readonly nowMs?: number;
@@ -161,7 +161,7 @@ export function buildOmniboxItems(opts: {
   const rawLower = trimmed.toLowerCase();
   const tokens = rawLower.split(/\s+/).filter((t) => t.length > 0);
   const nowMs = opts.nowMs ?? Date.now();
-  const tabMatches = rankTabs(opts.tabs, opts.activeTabId, tokens, rawLower);
+  const tabMatches = rankTabs(opts.tabs, opts.activeTabUid, tokens, rawLower);
   const seenUrls = new Set(tabMatches.map((t) => t.url));
   const historyMatches = rankHistory(opts.history, seenUrls, { tokens, rawLower, nowMs });
 

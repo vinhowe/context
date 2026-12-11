@@ -22,7 +22,7 @@ const HIDDEN_LAYOUT: BrowserViewportLayout = {
 };
 
 function slotKey(s: BrowserPaneSlot): string {
-  return `${s.tabUid ?? ""}:${s.tabId}:${Math.round(s.x)}:${Math.round(s.y)}:${Math.round(s.rightInset)}:${Math.round(s.bottomInset)}:${Math.round(s.width)}:${Math.round(s.height)}:${s.devtoolsWidth ?? 0}:${s.active}`;
+  return `${s.tabUid}:${Math.round(s.x)}:${Math.round(s.y)}:${Math.round(s.rightInset)}:${Math.round(s.bottomInset)}:${Math.round(s.width)}:${Math.round(s.height)}:${s.devtoolsWidth ?? 0}:${s.active}`;
 }
 
 export class BrowserPaneSlotRegistry {

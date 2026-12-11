@@ -104,7 +104,7 @@ export interface WorkspaceStageContext {
   readonly onOpenExtensions: () => void;
   readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
   readonly onReopenBrowserTab: () => void;
-  readonly onCloseBrowserTab: (id: number) => void;
+  readonly onCloseBrowserTab: (uid: string) => void;
   readonly onPickSurfaceForPane: (paneId: string, surface: PaneSurface, title: string, split?: boolean) => void;
   readonly onLinkSurfaceToActiveTask: (surface: PaneSurface, title: string) => void;
   readonly onCreateOutlinerForPane: (paneId: string, name: string) => Promise<void>;

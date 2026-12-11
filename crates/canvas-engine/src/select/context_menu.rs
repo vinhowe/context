@@ -21,6 +21,7 @@ pub fn selection_context_actions(engine: &CanvasEngine, is_apple: bool) -> Vec<C
             (ActionId::SelectAll, false),
             (ActionId::Undo, false),
             (ActionId::Redo, false),
+            (ActionId::ZoomFit, false),
             (ActionId::ZoomReset, false),
         ]
     } else {

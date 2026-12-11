@@ -357,6 +357,25 @@ export function removeSurfaceFromLayout(
   return next;
 }
 
+/** Replace a closed browser tab with `nextUid` (if not already open in a sibling pane) or a picker. */
+export function replaceClosedBrowserTab(
+  layout: WorkspaceLayout,
+  closedUid: string,
+  nextUid: string | null,
+): WorkspaceLayout {
+  const canSwapToNext = nextUid !== null && findPaneBySurfaceKey(layout.root, `tab:${nextUid}`) === null;
+  const replacement: PaneSurface = canSwapToNext ? { kind: "browser", tabUid: nextUid } : { kind: "picker" };
+  const root = mapTree(layout.root, (leaf) =>
+    leaf.surface.kind === "browser" && leaf.surface.tabUid === closedUid ? { ...leaf, surface: replacement } : leaf,
+  );
+  if (root !== layout.root) return { ...layout, root };
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (nextUid !== null && focused?.surface.kind === "picker") {
+    return syncBrowserTabInLayout(layout, nextUid);
+  }
+  return layout;
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
 }

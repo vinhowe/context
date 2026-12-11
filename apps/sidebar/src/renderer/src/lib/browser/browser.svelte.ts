@@ -4,6 +4,7 @@ import type {
   BrowserHostCommand,
   BrowserRequests,
   BrowserStateSnapshot,
+  BrowserTabEvent,
   BrowserTabSummary,
   BrowserViewportLayout,
 } from "$shared/browser-ipc";
@@ -18,7 +19,7 @@ import type {
 
 const EMPTY_SNAPSHOT: BrowserStateSnapshot = {
   tabs: [],
-  activeTabId: null,
+  activeTabUid: null,
   canReopenClosed: false,
   downloads: [],
   extensions: [],
@@ -43,7 +44,7 @@ const browserApi = () => window.sidebar.browser;
 export class BrowserStore {
   snapshot = $state<BrowserStateSnapshot>(EMPTY_SNAPSHOT);
   hydrated = $state(false);
-  private findByTab = $state<Record<number, TabFindState>>({});
+  private findByTab = $state<Record<string, TabFindState>>({});
   focusAddressSeq = $state(0);
   focusFindSeq = $state(0);
   urlCopied = $state(false);
@@ -55,8 +56,8 @@ export class BrowserStore {
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
   get activeTab(): BrowserTabSummary | null {
-    const id = this.snapshot.activeTabId;
-    return id === null ? null : (this.snapshot.tabs.find((t) => t.id === id) ?? null);
+    const uid = this.snapshot.activeTabUid;
+    return uid === null ? null : (this.snapshot.tabs.find((t) => t.uid === uid) ?? null);
   }
 
   get findOpen(): boolean {
@@ -72,28 +73,37 @@ export class BrowserStore {
   }
 
   private activeFindState(): TabFindState {
-    const id = this.snapshot.activeTabId;
-    return id !== null ? (this.findByTab[id] ?? EMPTY_FIND) : EMPTY_FIND;
+    const uid = this.snapshot.activeTabUid;
+    return uid !== null ? (this.findByTab[uid] ?? EMPTY_FIND) : EMPTY_FIND;
   }
 
   private patchActiveFind(patch: Partial<TabFindState>): void {
-    const id = this.snapshot.activeTabId;
-    if (id === null) return;
-    const prev = this.findByTab[id] ?? EMPTY_FIND;
-    this.findByTab = { ...this.findByTab, [id]: { ...prev, ...patch } };
+    const uid = this.snapshot.activeTabUid;
+    if (uid === null) return;
+    const prev = this.findByTab[uid] ?? EMPTY_FIND;
+    this.findByTab = { ...this.findByTab, [uid]: { ...prev, ...patch } };
   }
 
   get activeDownloadCount(): number {
     return this.snapshot.downloads.filter((d) => d.status === "progressing" || d.status === "paused").length;
   }
 
-  connect(onHostCommand?: (cmd: BrowserHostCommand) => void): () => void {
+  connect(opts?: {
+    readonly onHostCommand?: (cmd: BrowserHostCommand) => void;
+    readonly onTabEvent?: (event: BrowserTabEvent) => void;
+    readonly onHydrated?: (snapshot: BrowserStateSnapshot) => void;
+  }): () => void {
     if (this.connected) return () => undefined;
     this.connected = true;
     const api = browserApi();
+    const markHydrated = () => {
+      if (this.hydrated) return;
+      this.hydrated = true;
+      opts?.onHydrated?.(this.snapshot);
+    };
     void api.getState().then((next) => {
       this.snapshot = next;
-      this.hydrated = true;
+      markHydrated();
     });
     void api.getOverlayState().then((spec) => (this.overlay = spec));
     this.unsubs = [
@@ -101,11 +111,12 @@ export class BrowserStore {
         this.snapshot = {
           ...this.snapshot,
           tabs: payload.tabs,
-          activeTabId: payload.activeTabId,
+          activeTabUid: payload.activeTabUid,
           canReopenClosed: payload.canReopenClosed,
         };
-        this.hydrated = true;
+        markHydrated();
       }),
+      ...(opts?.onTabEvent ? [api.onTabEvent(opts.onTabEvent)] : []),
       api.onDownloads((downloads) => (this.snapshot = { ...this.snapshot, downloads })),
       api.onExtensions((extensions) => (this.snapshot = { ...this.snapshot, extensions })),
       api.onExtLogs((extensionLogs) => (this.snapshot = { ...this.snapshot, extensionLogs })),
@@ -116,7 +127,7 @@ export class BrowserStore {
       }),
       api.onFindResult((res) => this.patchActiveFind({ result: res })),
       api.onOverlayState((spec) => (this.overlay = spec)),
-      ...(onHostCommand ? [api.onHostCommand(onHostCommand)] : []),
+      ...(opts?.onHostCommand ? [api.onHostCommand(opts.onHostCommand)] : []),
     ];
     return () => {
       if (this.copiedTimer) clearTimeout(this.copiedTimer);
@@ -133,14 +144,14 @@ export class BrowserStore {
     return next;
   }
 
-  openTab = (url?: string): Promise<number | null> => browserApi().newTab(url);
-  reopenTab = (): Promise<number | null> => browserApi().reopenTab();
-  selectTab = (id: number): void => void browserApi().selectTab(id);
-  closeTab = (id: number): void => void browserApi().closeTab(id);
-  toggleMute = (id: number): void => void browserApi().toggleMute(id);
-  togglePinTab = (id: number): void => void browserApi().togglePinTab(id);
-  resetPinnedTab = (id: number): void => void browserApi().resetPinnedTab(id);
-  openTabMenu = (id: number): void => void browserApi().openTabMenu(id);
+  openTab = (url?: string): Promise<string | null> => browserApi().newTab(url);
+  reopenTab = (): Promise<string | null> => browserApi().reopenTab();
+  selectTab = (uid: string): void => void browserApi().selectTab(uid);
+  closeTab = (uid: string): void => void browserApi().closeTab(uid);
+  toggleMute = (uid: string): void => void browserApi().toggleMute(uid);
+  togglePinTab = (uid: string): void => void browserApi().togglePinTab(uid);
+  resetPinnedTab = (uid: string): void => void browserApi().resetPinnedTab(uid);
+  openTabMenu = (uid: string): void => void browserApi().openTabMenu(uid);
   openHistoryMenu = (direction: "back" | "forward"): void => void browserApi().openHistoryMenu(direction);
   stepTab = (delta: -1 | 1): void => void browserApi().stepTab(delta);
   jumpTab = (index: number): void => void browserApi().jumpTab(index);
@@ -152,7 +163,7 @@ export class BrowserStore {
     void browserApi().openOverlay(kind, anchor);
   openChromeImport = (): void => void browserApi().openChromeImport();
   openHistory = (): void => void browserApi().openHistory();
-  openNavOffset = (offset: -1 | 0 | 1): Promise<number | null> => browserApi().openNavOffset(offset);
+  openNavOffset = (offset: -1 | 0 | 1): Promise<string | null> => browserApi().openNavOffset(offset);
   viewSource = (): void => void browserApi().viewSource();
   closeOverlay = (): void => void browserApi().closeOverlay();
   overlayAction = (action: BrowserOverlayAction): void => void browserApi().overlayAction(action);

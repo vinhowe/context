@@ -173,6 +173,19 @@ pub(crate) enum ClientCall {
     },
     ToolPrefs,
     ResetCamera,
+    SetCamera {
+        origin_x: Option<f64>,
+        origin_y: Option<f64>,
+        zoom: Option<f64>,
+    },
+    FitToContent {
+        #[serde(flatten)]
+        vp: ViewportArgs,
+    },
+    FitToSelection {
+        #[serde(flatten)]
+        vp: ViewportArgs,
+    },
     SetReadOnly {
         read_only: bool,
     },

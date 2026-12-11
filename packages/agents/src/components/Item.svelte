@@ -7,6 +7,7 @@
   import { resolvedQuestionAttachments } from "../lib/requestCards";
   import { turnItemDetail, type EnvironmentId, type ThreadId, type TranscriptItem } from "../lib/t3";
   import CheckpointItem from "./CheckpointItem.svelte";
+  import DynamicToolItem from "./DynamicToolItem.svelte";
   import Markdown from "./Markdown.svelte";
   import MessageAttachments from "./MessageAttachments.svelte";
   import ProposedPlanItem from "./ProposedPlanItem.svelte";
@@ -164,6 +165,8 @@
       <div class={empty}><Text text={copy("agents.item.no_diff")} /></div>
     {/if}
   </details>
+{:else if item.type === "dynamic_tool"}
+  <DynamicToolItem {item} {full} {environmentId} {threadId} {workspaceRoot} {expanded} {onToggle} />
 {:else if item.type === "proposed_plan"}
   <ProposedPlanItem {item} {visibility} {environmentId} {threadId} {workspaceRoot} {planAction} />
 {:else if item.type === "todo_list"}

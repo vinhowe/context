@@ -223,6 +223,24 @@ struct CanvasZoomPillView: View {
     FloatingBar {
       Button {
         tooltipCoordinator?.dismiss()
+        bridge.fitToContent()
+      } label: {
+        ContextIcon(.scan, size: 15)
+          .foregroundStyle(.secondary)
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
+      .keyboardShortcut("1", modifiers: .shift)
+      .accessibilityLabel(CanvasCopy.text("action.zoom_fit"))
+      .accessibilityIdentifier("topbar-zoom-fit")
+      .canvasHoverTooltip(
+        id: "topbar.zoom_fit",
+        label: CanvasCopy.text("action.zoom_fit"),
+        shortcut: "⇧1",
+        placement: .top
+      )
+
+      Button {
+        tooltipCoordinator?.dismiss()
         bridge.resetCamera()
       } label: {
         CopyText(
@@ -242,8 +260,44 @@ struct CanvasZoomPillView: View {
       .accessibilityIdentifier("topbar-zoom")
       .canvasHoverTooltip(
         id: "topbar.zoom",
-        label: "Reset zoom",
+        label: CanvasCopy.text("action.zoom_reset"),
         shortcut: "⌘0",
+        placement: .top
+      )
+    }
+  }
+}
+
+/// Calm floating pill shown when a non-empty board has zero nodes intersecting the viewport.
+struct CanvasBackToContentPillView: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  let bridge: CanvasEngineBridge
+
+  var body: some View {
+    FloatingBar {
+      Button {
+        tooltipCoordinator?.dismiss()
+        bridge.fitToContent()
+      } label: {
+        HStack(spacing: 6) {
+          ContextIcon(.scan, size: 14)
+          CopyText(
+            id: "canvas.back_to_content",
+            fallback: "Back to content",
+            textStyle: .subheadline,
+            bold: true,
+            opticalCapTrim: true,
+            exposeAccessibilityIdentifier: false
+          )
+        }
+      }
+      .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 12, minWidth: 0))
+      .accessibilityIdentifier("canvas-back-to-content")
+      .canvasHoverTooltip(
+        id: "canvas.back_to_content",
+        label: CanvasCopy.text("action.zoom_fit"),
+        shortcut: "⇧1",
         placement: .top
       )
     }

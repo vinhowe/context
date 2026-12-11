@@ -33,6 +33,7 @@ export interface CameraHudSchedulerDeps {
   refreshWidgets: () => void;
   refreshFullOverlay: () => void;
   onCameraMovingChange?: ((moving: boolean) => void) | undefined;
+  onCameraSettled?: (() => void) | undefined;
 }
 
 const ZOOM_HUD_THROTTLE_MS = 80;
@@ -130,6 +131,7 @@ export function createCameraProjectionScheduler(deps: CameraHudSchedulerDeps) {
       setMoving(false);
       zoom.flush(true);
       deps.refreshFullOverlay();
+      deps.onCameraSettled?.();
     }, CAMERA_SETTLE_DELAY_MS);
   };
 

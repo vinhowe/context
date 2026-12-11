@@ -23,6 +23,7 @@ const POLL_MS = 2500;
 const REPORT_RETRY_MS = 60_000;
 const RESTART_EXIT_CODE = 75;
 const CLEANUP_TIMEOUT_MS = 1200;
+const LAUNCHD_AGENT_LABEL = "com.vinhowe.context";
 
 export interface UpdateIpcOptions {
   mainDir: string;
@@ -202,7 +203,13 @@ export function registerUpdateIpc(opts: UpdateIpcOptions): void {
     markRestarting();
     const timeout = new Promise<void>((resolveTimeout) => setTimeout(resolveTimeout, CLEANUP_TIMEOUT_MS));
     void Promise.race([opts.beforeRestart().catch(() => undefined), timeout]).finally(() => {
-      app.exit(RESTART_EXIT_CODE);
+      if (process.env.XPC_SERVICE_NAME === LAUNCHD_AGENT_LABEL) {
+        app.exit(RESTART_EXIT_CODE);
+      } else {
+        // Launched via Context.app (Spotlight/Dock/default browser), not launchd KeepAlive.
+        app.relaunch();
+        app.exit(0);
+      }
     });
   });
 }

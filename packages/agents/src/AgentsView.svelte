@@ -60,6 +60,8 @@
     stage,
     stageActive = false,
     stageTransparent = false,
+    stageActiveSurface = null,
+    onOpenSurface,
     paletteProviders = [],
     paletteDestination,
     onMruStep,
@@ -195,6 +197,11 @@
     getSpawning: () => spawningIssue,
     clearDraft: () => (draftSeed = null),
     onThreadCreated: (envId, threadId) => onThreadCreated?.(envId, threadId),
+    onOpenSurface: (intent) => {
+      if (!onOpenSurface) return false;
+      onOpenSurface(intent);
+      return true;
+    },
   });
 
   function handleQuickAction(action: QuickActionId): void {
@@ -282,8 +289,11 @@
     localId={id}
     {hasOutliner}
     {hasCanvas}
+    stageActive={customStageActive}
+    activeSurface={stageActiveSurface}
     navExtra={sidebarNavExtra}
     body={sidebarBody}
+    {onOpenSurface}
     onOpenSettings={actions.goProviders}
     {onExit}
   />

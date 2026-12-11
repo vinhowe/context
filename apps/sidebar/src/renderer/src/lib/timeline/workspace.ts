@@ -15,7 +15,6 @@ export type WorkspaceItem =
   | {
       readonly kind: "tab";
       readonly key: string;
-      readonly tabId: number;
       readonly uid: string;
       readonly title: string;
       readonly subtitle: string;
@@ -104,7 +103,6 @@ function addLiveTabs(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<str
     byKey.set(key, {
       kind: "tab",
       key,
-      tabId: tab.id,
       uid,
       title: tab.title || tab.url,
       subtitle: tab.url,
@@ -218,7 +216,6 @@ function addUnassignedTabs(
     byKey.set(key, {
       kind: "tab",
       key,
-      tabId: tab.id,
       uid: tab.uid,
       title: tab.title || tab.url,
       subtitle: tab.url,

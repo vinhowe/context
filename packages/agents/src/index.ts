@@ -14,4 +14,4 @@ export type {
   SurfacePaletteItem,
   SurfacePaletteProvider,
 } from "./lib/palette-provider";
-export type { AgentDraftSeed, AgentIssuesTarget, AgentThreadRef } from "./lib/types";
+export type { AgentDraftSeed, AgentIssuesTarget, AgentSurfaceIntent, AgentThreadRef } from "./lib/types";

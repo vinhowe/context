@@ -213,6 +213,11 @@ struct CanvasChromeOverlay: View {
       CanvasToastOverlay(controller: bridge.toastController)
         .padding(insets)
 
+      if bridge.isContentOffscreen && bridge.editSession == nil {
+        CanvasBackToContentPillView(bridge: bridge)
+          .padding(insets)
+      }
+
       if showSelectionBar {
         selectionBar
           .padding(insets)

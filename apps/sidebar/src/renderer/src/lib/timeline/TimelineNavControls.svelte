@@ -22,9 +22,9 @@
     browserStore: BrowserStore;
     browserActive: boolean;
     extensionsActive: boolean;
-    onSelectTab: (id: number) => void;
+    onSelectTab: (uid: string) => void;
     onNewTab: () => void;
-    onCloseTab: (id: number) => void;
+    onCloseTab: (uid: string) => void;
     onOpenExtensions: () => void;
     onSplitRight: () => void;
     onToggleOutlinerSplit: () => void;

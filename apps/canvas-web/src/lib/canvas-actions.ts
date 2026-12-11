@@ -25,6 +25,7 @@ import {
 export interface CanvasHudState {
   zoomPercent: number;
   nodeCount: number;
+  contentOffscreen: boolean;
   canUndo: boolean;
   canRedo: boolean;
   syncStatus: SyncStatus;
@@ -34,6 +35,7 @@ export interface CanvasHudState {
 export const DEFAULT_HUD_STATE: CanvasHudState = {
   zoomPercent: 100,
   nodeCount: 0,
+  contentOffscreen: false,
   canUndo: false,
   canRedo: false,
   syncStatus: "idle",

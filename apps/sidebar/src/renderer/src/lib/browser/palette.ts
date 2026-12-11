@@ -7,7 +7,7 @@ export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com";
 export interface BrowserPaletteOptions {
   readonly store: BrowserStore;
   readonly isBrowserActive: () => boolean;
-  readonly onOpenTab: (id: number, split?: boolean) => void;
+  readonly onOpenTab: (uid: string, split?: boolean) => void;
   readonly onNewTab: (url?: string) => void;
   readonly onReopenTab: () => void;
   readonly onOpenExtensions: () => void;
@@ -27,7 +27,7 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
             "browser:toggle-pin-tab",
             active.pinned ? "Unpin current URL" : "Pin current URL",
             "pin unpin favorite bookmark tab url",
-            () => opts.store.togglePinTab(active.id),
+            () => opts.store.togglePinTab(active.uid),
           ),
         ]
       : []),
@@ -92,14 +92,14 @@ function buildUrlQueryItems(opts: BrowserPaletteOptions, url: string, reason: st
   if (existing) {
     items.push({
       kind: "surface_item",
-      key: `browser:existing-url:${existing.id}`,
+      key: `browser:existing-url:${existing.uid}`,
       title: `Switch to open tab: ${existing.title || existing.url}`,
       subtitle: existing.url,
       badge: "Open tab",
       icon: "globe",
       priority: "pin-top",
-      onSplit: () => opts.onOpenTab(existing.id, true),
-      run: () => opts.onOpenTab(existing.id),
+      onSplit: () => opts.onOpenTab(existing.uid, true),
+      run: () => opts.onOpenTab(existing.uid),
     });
   }
   return items;
@@ -153,14 +153,14 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
     getItems: () =>
       opts.store.snapshot.tabs.map((tab) => ({
         kind: "surface_item",
-        key: `browser-tab:${tab.id}`,
+        key: `browser-tab:${tab.uid}`,
         title: tab.title,
         subtitle: tab.url,
         icon: "globe",
-        isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabId === tab.id,
+        isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabUid === tab.uid,
         keywords: `browser tab web ${tab.title} ${tab.url}`,
-        onSplit: () => opts.onOpenTab(tab.id, true),
-        run: () => opts.onOpenTab(tab.id),
+        onSplit: () => opts.onOpenTab(tab.uid, true),
+        run: () => opts.onOpenTab(tab.uid),
       })),
     getCommands: () => browserPaletteCommands(opts),
     getQueryItems: (query) => browserQueryItems(opts, query),

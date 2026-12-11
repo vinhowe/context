@@ -21,7 +21,7 @@
   }: {
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
-    onSelectTab?: ((id: number) => void) | undefined;
+    onSelectTab?: ((uid: string) => void) | undefined;
   } = $props();
 
   let addressEl = $state<HTMLInputElement | null>(null);
@@ -46,7 +46,7 @@
     buildOmniboxItems({
       query: typedPrefix,
       tabs: store.snapshot.tabs,
-      activeTabId: active?.id ?? store.snapshot.activeTabId,
+      activeTabUid: active?.uid ?? store.snapshot.activeTabUid,
       history: historyResults,
       searchSuggestions,
     }),
@@ -112,7 +112,7 @@
         const nextItems = buildOmniboxItems({
           query: typed,
           tabs: store.snapshot.tabs,
-          activeTabId: store.snapshot.activeTabId,
+          activeTabUid: store.snapshot.activeTabUid,
           history: rows,
           searchSuggestions,
         });
@@ -136,8 +136,8 @@
     closeDropdown(true);
     if (item.kind === "tab") {
       if (newTab) void store.openTab(item.url);
-      else if (onSelectTab) onSelectTab(item.tabId);
-      else store.selectTab(item.tabId);
+      else if (onSelectTab) onSelectTab(item.tabUid);
+      else store.selectTab(item.tabUid);
       return;
     }
     const target = item.kind === "search" ? item.query : item.url;
@@ -299,7 +299,7 @@
       aria-pressed={active.pinned}
       aria-label={copyPlain(active.pinned ? "browser.header.unpin_url" : "browser.header.pin_url")}
       class={cn("shrink-0", !active.pinned && "text-muted-foreground")}
-      onclick={() => store.togglePinTab(active.id)}
+      onclick={() => store.togglePinTab(active.uid)}
     >
       <Icon name="pin" class="size-3" />
     </Button>

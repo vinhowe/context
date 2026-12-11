@@ -65,6 +65,8 @@ pub enum ActionId {
     Undo,
     Redo,
     ZoomReset,
+    ZoomFit,
+    ZoomSelection,
     ZoomIn,
     ZoomOut,
     ToggleUi,

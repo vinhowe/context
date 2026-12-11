@@ -20,6 +20,7 @@
   import { shellView, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
+  import type { AgentSurfaceIntent } from "../lib/types";
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
   import SidebarNavActions from "./SidebarNavActions.svelte";
@@ -32,16 +33,22 @@
     localId,
     hasOutliner = false,
     hasCanvas = false,
+    stageActive = false,
+    activeSurface = null,
     navExtra,
     body,
+    onOpenSurface,
     onOpenSettings,
     onExit,
   }: {
     localId: EnvironmentId | null;
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
+    stageActive?: boolean | undefined;
+    activeSurface?: AgentSurfaceIntent | null | undefined;
     navExtra?: Snippet | undefined;
     body?: Snippet | undefined;
+    onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
     onOpenSettings?: ((environmentId?: EnvironmentId) => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
@@ -57,6 +64,11 @@
   let renamingKey = $state<string | null>(null);
 
   const opened = $derived.by(() => {
+    if (stageActive) {
+      return activeSurface?.kind === "thread"
+        ? threadNavKey(activeSurface.environmentId, activeSurface.threadId)
+        : null;
+    }
     if (route.current.view !== "thread") return null;
     const env = route.current.environmentId ?? localId;
     return env === null ? null : threadNavKey(env, route.current.threadId);
@@ -89,7 +101,11 @@
   }
 
   function openEntry(entry: SidebarThreadEntry) {
-    route.openThread(entry.environmentId, entry.thread.id);
+    if (onOpenSurface) {
+      onOpenSurface({ kind: "thread", environmentId: entry.environmentId, threadId: entry.thread.id });
+    } else {
+      route.openThread(entry.environmentId, entry.thread.id);
+    }
     layout.closeDrawer();
   }
 
@@ -231,7 +247,7 @@
     }}
   >
     <SidebarHeader {onExit} />
-    <SidebarNavActions {hasOutliner} {hasCanvas} extra={navExtra} />
+    <SidebarNavActions {hasOutliner} {hasCanvas} {stageActive} {activeSurface} extra={navExtra} />
     {#if body}
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden" bind:this={list}>
         {@render body()}

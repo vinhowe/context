@@ -7,8 +7,8 @@ const NOW = 1_700_000_000_000;
 
 function tab(id: number, uid: string, url: string, title: string): BrowserTabSummary {
   return {
-    id,
     uid,
+    webContentsId: id,
     url,
     title,
     favicon: "",

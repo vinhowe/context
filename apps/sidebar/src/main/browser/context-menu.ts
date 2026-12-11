@@ -17,7 +17,7 @@ export interface PageContextActions {
 }
 
 export interface TabContextTarget {
-  readonly id: number;
+  readonly uid: string;
   readonly url: string;
   readonly unloaded: boolean;
   readonly muted: boolean;

@@ -37,7 +37,7 @@ const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
 const MIN = 60_000;
 
 function makeTab(uid: string, url: string, title = uid): LiveTabRef {
-  return { id: 1, uid, url, title, favicon: "" };
+  return { uid, url, title, favicon: "" };
 }
 
 describe("task timeline model", () => {
@@ -194,9 +194,9 @@ describe("task timeline model", () => {
   });
 
   it("orders active task workspace items with closed tabs and builds unassigned workspace list", () => {
-    const liveTab = (id: number, uid: string, url: string, title: string): BrowserTabSummary => ({
-      id,
+    const liveTab = (uid: string, url: string, title: string): BrowserTabSummary => ({
       uid,
+      webContentsId: 1,
       url,
       title,
       favicon: "",
@@ -229,8 +229,8 @@ describe("task timeline model", () => {
           : t,
       ),
     };
-    const t1 = liveTab(1, "u1", "https://vin.how/", "Vin");
-    const t2 = liveTab(2, "u2", "https://howe.vin/", "Howe");
+    const t1 = liveTab("u1", "https://vin.how/", "Vin");
+    const t2 = liveTab("u2", "https://howe.vin/", "Howe");
     const task = state.tasks[0];
     if (!task) throw new Error("expected task");
     const items = orderWorkspaceItems(

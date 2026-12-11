@@ -246,10 +246,12 @@ fn read_only_action_context_filters_palette_and_allows_view_actions() {
         vec![
             "tool.hand",
             "view.zoom_reset",
+            "view.zoom_fit",
             "view.zoom_in",
             "view.zoom_out",
             "view.toggle_ui",
             "ui.command_palette",
+            "view.zoom_selection",
         ]
     );
 
@@ -258,6 +260,61 @@ fn read_only_action_context_filters_palette_and_allows_view_actions() {
     assert!(zoom_in.handled);
     assert!(!zoom_in.prefs_changed);
     assert_eq!(zoom_in.toast, None);
+}
+
+#[test]
+fn offscreen_content_detection_and_zoom_fit_restore_visibility() {
+    let mut engine = CanvasEngine::new(BoardId("nav-offscreen".to_owned()));
+    let _ = engine.prepare_frame(VP);
+    assert!(
+        !engine.is_content_offscreen(),
+        "empty board is never offscreen"
+    );
+
+    // Place content far from origin (like an imported board).
+    let id = engine
+        .create_card(Rect::new(20_000.0, 12_000.0, 320.0, 180.0), "Far note")
+        .expect("create card");
+    let _ = engine.prepare_frame(VP);
+    assert!(
+        engine.is_content_offscreen(),
+        "content far from origin is offscreen"
+    );
+
+    // Shift+1 / ZoomFit brings content cleanly back into the viewport.
+    let fit = engine.execute_action_with_source(ActionId::ZoomFit, VP, InvocationSource::Shortcut);
+    assert!(fit.handled);
+    let _ = engine.prepare_frame(VP);
+    assert!(
+        !engine.is_content_offscreen(),
+        "content is visible after ZoomFit"
+    );
+
+    // Zoom out and reset to 100%: Mod+0 preserves viewport center instead of jumping to (0, 0).
+    let _ = engine.execute_action_with_source(ActionId::ZoomOut, VP, InvocationSource::Shortcut);
+    let before_center = Vec2::new(
+        engine.camera.origin.x + (VP.x * 0.5) / engine.camera.zoom,
+        engine.camera.origin.y + (VP.y * 0.5) / engine.camera.zoom,
+    );
+    let _ = engine.execute_action_with_source(ActionId::ZoomReset, VP, InvocationSource::Shortcut);
+    assert!((engine.camera.zoom - 1.0).abs() < 1e-9);
+    let after_center = Vec2::new(
+        engine.camera.origin.x + VP.x * 0.5,
+        engine.camera.origin.y + VP.y * 0.5,
+    );
+    assert!((before_center.x - after_center.x).abs() < 1e-5);
+    assert!((before_center.y - after_center.y).abs() < 1e-5);
+
+    // Selection fit focuses selected node cleanly.
+    engine.selection.insert(id);
+    assert!(engine.set_camera(-50_000.0, -50_000.0, 0.5));
+    let _ = engine.prepare_frame(VP);
+    assert!(engine.is_content_offscreen());
+    let sel_fit =
+        engine.execute_action_with_source(ActionId::ZoomSelection, VP, InvocationSource::Shortcut);
+    assert!(sel_fit.handled);
+    let _ = engine.prepare_frame(VP);
+    assert!(!engine.is_content_offscreen());
 }
 
 #[test]
