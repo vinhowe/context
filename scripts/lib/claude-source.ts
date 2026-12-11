@@ -182,6 +182,7 @@ function extractVisibleMessage(
 export function parseClaudeJsonlLine(line: string): NativeImportedMessage | null {
   const rec = parseJsonLine(line);
   if (!rec || rec.isMeta === true || rec.isSidechain === true) return null;
+  if (rec.type !== "user" && rec.type !== "assistant") return null;
   const message = asRecord(rec.message);
   if (!message) return null;
   const extracted = extractVisibleMessage(message);

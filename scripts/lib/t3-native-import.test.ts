@@ -177,27 +177,41 @@ void describe("claude and codex parsers", () => {
     assert.equal(encodeClaudeProjectDir("/home/vin/dev/note-agent"), "-home-vin-dev-note-agent");
     const okUser = parseClaudeJsonlLine(
       JSON.stringify({
+        type: "user",
         timestamp: "2026-12-10T10:00:00.000Z",
         message: { role: "user", content: [{ type: "text", text: "Fix build" }] },
       }),
     );
     assert.deepEqual(okUser, { role: "user", text: "Fix build", createdAt: "2026-12-10T10:00:00.000Z" });
     assert.equal(
-      parseClaudeJsonlLine(JSON.stringify({ isMeta: true, message: { role: "user", content: "ignored" } })),
-      null,
-    );
-    assert.equal(
-      parseClaudeJsonlLine(JSON.stringify({ message: { role: "user", content: "<local-command-caveat>x" } })),
+      parseClaudeJsonlLine(JSON.stringify({ type: "api-request-blob", message: { role: "user", content: "blob" } })),
       null,
     );
     assert.equal(
       parseClaudeJsonlLine(
-        JSON.stringify({ message: { role: "user", content: "<system-reminder>hidden</system-reminder>" } }),
+        JSON.stringify({ type: "user", isMeta: true, message: { role: "user", content: "ignored" } }),
       ),
       null,
     );
     assert.equal(
-      parseClaudeJsonlLine(JSON.stringify({ message: { role: "assistant", model: "<synthetic>", content: "x" } })),
+      parseClaudeJsonlLine(
+        JSON.stringify({ type: "user", message: { role: "user", content: "<local-command-caveat>x" } }),
+      ),
+      null,
+    );
+    assert.equal(
+      parseClaudeJsonlLine(
+        JSON.stringify({
+          type: "user",
+          message: { role: "user", content: "<system-reminder>hidden</system-reminder>" },
+        }),
+      ),
+      null,
+    );
+    assert.equal(
+      parseClaudeJsonlLine(
+        JSON.stringify({ type: "assistant", message: { role: "assistant", model: "<synthetic>", content: "x" } }),
+      ),
       null,
     );
   });
