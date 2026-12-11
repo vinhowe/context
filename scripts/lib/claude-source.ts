@@ -15,7 +15,9 @@ import {
 
 const CLAUDE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
-const LOCAL_CMD_PREFIX = /^<(?:local-command-caveat|command-name|local-command-stdout)\b/u;
+const LOCAL_CMD_PREFIX =
+  /^<(?:local-command-caveat|command-name|command-message|local-command-stdout|system-reminder)\b/u;
+const SYSTEM_REMINDER_BLOCK = /<system-reminder>[\s\S]*?<\/system-reminder>/gu;
 
 export interface ClaudeDesktopSessionRecord {
   readonly sessionId: string;
@@ -140,13 +142,18 @@ function indexClaudeJsonlFiles(configDirs: readonly string[]): Map<string, strin
   return index;
 }
 
+function cleanTextBlock(raw: string): string {
+  return raw.replace(SYSTEM_REMINDER_BLOCK, "").trim();
+}
+
 function extractTextFromContent(content: unknown): string {
-  if (typeof content === "string") return content.trim();
+  if (typeof content === "string") return cleanTextBlock(content);
   if (!Array.isArray(content)) return "";
   const parts: string[] = [];
   for (const block of content) {
     const rec = asRecord(block);
-    const text = rec?.type === "text" ? trimmedString(rec.text) : null;
+    const rawText = rec?.type === "text" ? trimmedString(rec.text) : null;
+    const text = rawText ? cleanTextBlock(rawText) : "";
     if (text) parts.push(text);
   }
   return parts.join("\n\n").trim();

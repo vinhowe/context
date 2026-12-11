@@ -191,6 +191,12 @@ void describe("claude and codex parsers", () => {
       null,
     );
     assert.equal(
+      parseClaudeJsonlLine(
+        JSON.stringify({ message: { role: "user", content: "<system-reminder>hidden</system-reminder>" } }),
+      ),
+      null,
+    );
+    assert.equal(
       parseClaudeJsonlLine(JSON.stringify({ message: { role: "assistant", model: "<synthetic>", content: "x" } })),
       null,
     );
