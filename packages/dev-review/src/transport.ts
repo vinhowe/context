@@ -65,6 +65,7 @@ export interface ReviewPendingUpdate {
   readonly commit?: string | undefined;
   readonly branch?: string | undefined;
   readonly dirty?: boolean | undefined;
+  readonly reloadOnly?: boolean | undefined;
   readonly subject: string;
   readonly builtAt: string;
 }

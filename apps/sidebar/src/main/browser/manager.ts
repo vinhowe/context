@@ -33,7 +33,7 @@ import { runChromeImport } from "./chrome-import.js";
 import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
 import { buildHistoryContextMenu, buildTabContextMenu } from "./context-menu.js";
 import { isDefaultWebBrowser } from "./default-browser.js";
-import { installBrowserDialogs } from "./dialogs.js";
+import { confirmBeforeUnloadTabs, installBrowserDialogs } from "./dialogs.js";
 import { BrowserDownloadManager } from "./downloads.js";
 import { BrowserExtensionHost } from "./extensions.js";
 import {
@@ -436,5 +436,15 @@ export class BrowserManager {
   openChromeImport(): void {
     this.ensureHost();
     this.overlays.openChromeImport();
+  }
+
+  hasLiveTabs(): boolean {
+    return this.pool.hasLiveTabs();
+  }
+
+  async confirmUnloadForExit(action: "quit" | "restart"): Promise<boolean> {
+    const blocking = await this.pool.findTabsBlockingUnload();
+    if (blocking.length === 0) return true;
+    return confirmBeforeUnloadTabs(this.ensureHost(), blocking, action);
   }
 }

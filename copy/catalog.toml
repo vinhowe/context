@@ -5280,6 +5280,18 @@ template = "{count} verify issues not in this build"
 status = "draft"
 template = "Tracker"
 
+[entries."dev.build.reload"]
+status = "draft"
+template = "Reload UI"
+
+[entries."dev.build.reloading"]
+status = "draft"
+template = "Reloading..."
+
+[entries."dev.build.reload_label"]
+status = "draft"
+template = "Reload UI to apply staged update"
+
 [entries."dev.build.restart"]
 status = "draft"
 template = "Restart"

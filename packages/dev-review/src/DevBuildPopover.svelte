@@ -116,7 +116,15 @@
         disabled={devFeedback.restartingUpdate}
         onclick={() => devFeedback.restartToUpdate()}
       >
-        <Copy id={devFeedback.restartingUpdate ? "dev.build.restarting" : "dev.build.restart"} />
+        <Copy
+          id={staged.reloadOnly
+            ? devFeedback.restartingUpdate
+              ? "dev.build.reloading"
+              : "dev.build.reload"
+            : devFeedback.restartingUpdate
+              ? "dev.build.restarting"
+              : "dev.build.restart"}
+        />
       </button>
     </div>
   {/if}

@@ -289,7 +289,21 @@ function start(): void {
   );
   const hubHttp = place.hub ? httpOf(place.hub) : null;
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
-  registerUpdateIpc({ mainDir: here, hub: hubHttp, device, beforeRestart: () => prepareShutdown() });
+  const reloadShells = (): void => {
+    browserManager?.overlays.close();
+    const shells = [context.shellWebContents(), sidebar.win.webContents, writing.webContents()];
+    for (const wc of shells) {
+      if (wc && !wc.isDestroyed()) wc.reloadIgnoringCache();
+    }
+  };
+  registerUpdateIpc({
+    mainDir: here,
+    hub: hubHttp,
+    device,
+    beforeRestart: () => prepareShutdown(),
+    reloadShells,
+    confirmRestart: () => browserManager?.confirmUnloadForExit("restart") ?? Promise.resolve(true),
+  });
   registerReviewIpc(new ReviewSync(join(place.data, "issues"), hubHttp, device, readRunningBuild(here)));
   liveFrameManager = new LiveFrameManager();
   registerLiveFrameIpc(liveFrameManager);
@@ -356,6 +370,26 @@ if (!app.requestSingleInstanceLock()) {
   restarted();
   externalUrls = new ExternalUrlRouter();
   void app.whenReady().then(start);
+  let quitConfirmed = false;
+  let confirmingQuit = false;
+  app.prependListener("before-quit", (event: Electron.Event) => {
+    if (quitConfirmed || restarting()) return;
+    if (!browserManager?.hasLiveTabs()) return;
+    event.preventDefault();
+    if (confirmingQuit) return;
+    confirmingQuit = true;
+    void browserManager
+      .confirmUnloadForExit("quit")
+      .then((allow) => {
+        confirmingQuit = false;
+        if (!allow) return;
+        quitConfirmed = true;
+        app.quit();
+      })
+      .catch(() => {
+        confirmingQuit = false;
+      });
+  });
   app.on("will-quit", () => {
     void prepareShutdown();
   });

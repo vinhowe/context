@@ -268,7 +268,7 @@ class DevFeedbackStore {
     }
     const unsub = this.transport.onPendingUpdateChanged?.((pending) => {
       this.pendingUpdate = pending;
-      if (!pending) this.restartingUpdate = false;
+      this.restartingUpdate = false;
     });
     if (typeof unsub === "function") this.unsubscribeUpdate = unsub;
   }
