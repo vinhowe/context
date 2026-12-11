@@ -1,7 +1,7 @@
 // Resolve inline, stdin (`-`), or file (`--<flag>-file`) text inputs for the issues CLI.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { flagOne, type ParsedArgs } from "./cli-args.ts";
+import { flagOne, type ParsedArgs } from "./cli.ts";
 
 export interface TextSourceEnv {
   cwd: string;

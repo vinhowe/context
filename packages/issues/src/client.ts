@@ -1,5 +1,6 @@
 // Canonical `/issues/*` hub HTTP wire types, runtime parsers, and fetch helpers (browser + Node Fetch-safe).
 import { attachmentName, type IssueAttachment } from "./types.ts";
+import { compact, isRecord, nonEmptyStr } from "./validate.ts";
 
 export type VerifyBuildState = "live" | "staged" | "not_deployed" | "unknown";
 
@@ -50,14 +51,10 @@ export interface VerifyBuildStatus {
 
 const VALID_VERIFY_STATES = new Set<string>(["live", "staged", "not_deployed", "unknown"]);
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const nonEmptyStr = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
-
 /** Build the `/issues/assets/<sha>.<ext>` URL for a given hub base URL (empty base -> relative path). */
 export function issueAssetUrl(baseUrl: string, asset: string | Pick<IssueAttachment, "sha" | "ext">): string {
   const name = typeof asset === "string" ? asset : attachmentName(asset);
-  const base = baseUrl.replace(/\/+$/, "");
-  return `${base}/issues/assets/${encodeURIComponent(name)}`;
+  return `${baseUrl.replace(/\/+$/, "")}/issues/assets/${encodeURIComponent(name)}`;
 }
 
 function parseBuildIssue(raw: unknown): BuildIncludedIssue | null {
@@ -66,8 +63,7 @@ function parseBuildIssue(raw: unknown): BuildIncludedIssue | null {
   const title = nonEmptyStr(raw.title);
   const fixSha = nonEmptyStr(raw.fixSha);
   if (!id || !title || !fixSha) return null;
-  const app = nonEmptyStr(raw.app);
-  return { id, title, fixSha, ...(app ? { app } : {}) };
+  return { id, title, fixSha, ...compact({ app: nonEmptyStr(raw.app) }) };
 }
 
 /** Validate an untrusted JSON payload from `GET /issues/build-info`. */
@@ -75,8 +71,6 @@ export function parseBuildInfoSummary(raw: unknown): BuildInfoSummary | null {
   if (!isRecord(raw)) return null;
   const sha = nonEmptyStr(raw.sha);
   if (!sha || !Array.isArray(raw.includedVerify)) return null;
-  const subject = nonEmptyStr(raw.subject);
-  const onMain = typeof raw.onMain === "boolean" ? raw.onMain : undefined;
   const includedVerify = raw.includedVerify
     .map(parseBuildIssue)
     .filter((item): item is BuildIncludedIssue => item !== null);
@@ -86,8 +80,10 @@ export function parseBuildInfoSummary(raw: unknown): BuildInfoSummary | null {
       : 0;
   return {
     sha,
-    ...(subject ? { subject } : {}),
-    ...(onMain !== undefined ? { onMain } : {}),
+    ...compact({
+      subject: nonEmptyStr(raw.subject),
+      onMain: typeof raw.onMain === "boolean" ? raw.onMain : undefined,
+    }),
     includedVerify,
     missingVerifyCount,
   };
@@ -103,54 +99,31 @@ export async function fetchBuildInfo(
   try {
     const params = new URLSearchParams({ sha });
     if (opts?.app) params.set("app", opts.app);
-    const base = baseUrl.replace(/\/+$/, "");
-    const res = await fetch(`${base}/issues/build-info?${params.toString()}`, {
+    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/issues/build-info?${params.toString()}`, {
       ...(opts?.signal ? { signal: opts.signal } : {}),
     });
-    if (!res.ok) return null;
-    return parseBuildInfoSummary(await res.json());
+    return res.ok ? parseBuildInfoSummary(await res.json()) : null;
   } catch {
     return null;
   }
 }
 
-interface MutableBuildMeta {
-  runningSha?: string;
-  stagedSha?: string | null;
-  device?: string;
-  updatedAt?: string;
-}
+const parseVerifyState = (raw: unknown): VerifyBuildState | null =>
+  typeof raw === "string" && VALID_VERIFY_STATES.has(raw) ? (raw as VerifyBuildState) : null;
 
-function assignBuildMeta(raw: Record<string, unknown>, out: MutableBuildMeta): void {
-  for (const key of ["runningSha", "device", "updatedAt"] as const) {
-    const val = nonEmptyStr(raw[key]);
-    if (val) out[key] = val;
-  }
-  if (raw.stagedSha === null) out.stagedSha = null;
-  else {
-    const staged = nonEmptyStr(raw.stagedSha);
-    if (staged) out.stagedSha = staged;
-  }
-}
-
-function parseVerifyState(raw: unknown): VerifyBuildState | null {
-  return typeof raw === "string" && VALID_VERIFY_STATES.has(raw) ? (raw as VerifyBuildState) : null;
-}
+const parseBuildMeta = (raw: Record<string, unknown>) =>
+  compact({
+    runningSha: nonEmptyStr(raw.runningSha),
+    stagedSha: raw.stagedSha === null ? null : nonEmptyStr(raw.stagedSha),
+    device: nonEmptyStr(raw.device),
+    updatedAt: nonEmptyStr(raw.updatedAt),
+  });
 
 function parseVerifyTarget(raw: unknown): VerifyTargetStatus | null {
   if (!isRecord(raw)) return null;
   const app = nonEmptyStr(raw.app);
   const state = parseVerifyState(raw.state);
-  if (!app || !state) return null;
-  const out: MutableBuildMeta & { app: string; state: VerifyBuildState } = { app, state };
-  assignBuildMeta(raw, out);
-  return out;
-}
-
-function parseVerifyTargets(raw: unknown): readonly VerifyTargetStatus[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const list = raw.map(parseVerifyTarget).filter((item): item is VerifyTargetStatus => item !== null);
-  return list.length > 0 ? list : undefined;
+  return app && state ? { app, state, ...parseBuildMeta(raw) } : null;
 }
 
 /** Validate an untrusted single-issue entry from `GET /issues/verify-status`. */
@@ -159,16 +132,13 @@ export function parseVerifyBuildStatus(raw: unknown): VerifyBuildStatus | null {
   const state = parseVerifyState(raw.state);
   const targetApp = nonEmptyStr(raw.targetApp);
   if (!state || !targetApp) return null;
-  const out: MutableBuildMeta & {
-    state: VerifyBuildState;
-    targetApp: string;
-    fixSha?: string;
-    targets?: readonly VerifyTargetStatus[];
-  } = { state, targetApp };
-  const fixSha = nonEmptyStr(raw.fixSha);
-  if (fixSha) out.fixSha = fixSha;
-  assignBuildMeta(raw, out);
-  const targets = parseVerifyTargets(raw.targets);
-  if (targets) out.targets = targets;
-  return out;
+  const targets = Array.isArray(raw.targets)
+    ? raw.targets.map(parseVerifyTarget).filter((item): item is VerifyTargetStatus => item !== null)
+    : [];
+  return {
+    state,
+    targetApp,
+    ...compact({ fixSha: nonEmptyStr(raw.fixSha), targets: targets.length > 0 ? targets : undefined }),
+    ...parseBuildMeta(raw),
+  };
 }

@@ -13,7 +13,7 @@ import {
   type IssueContext,
   type IssueStore,
 } from "@context/issues";
-import { copyDecisionsToCatalog } from "@context/issues/core";
+import { buildCreateIssueOp, compact, copyDecisionsToCatalog, nonEmptyStr } from "@context/issues/core";
 import type { FeedbackIntent } from "./transport.ts";
 
 export { copyDecisionsToCatalog };
@@ -68,18 +68,14 @@ export function buildPinContext(
   body: Pick<CreatePinBody, ContextTextKey>,
   fallback?: PinFallbackMeta,
 ): IssueContext | undefined {
-  const fields: readonly (readonly [ContextTextKey, string | null | undefined])[] = [
-    ["branch", body.branch ?? fallback?.branch],
-    ["commit", body.commit ?? fallback?.commit],
-    ["svelteLoc", body.svelteLoc],
-    ["selector", body.selector],
-    ["copyId", body.copyId],
-    ["text", body.text],
-  ];
-  const ctx: IssueContext = {};
-  for (const [k, v] of fields) {
-    if (v) ctx[k] = v;
-  }
+  const ctx = compact({
+    branch: nonEmptyStr(body.branch) ?? nonEmptyStr(fallback?.branch),
+    commit: nonEmptyStr(body.commit) ?? nonEmptyStr(fallback?.commit),
+    svelteLoc: nonEmptyStr(body.svelteLoc),
+    selector: nonEmptyStr(body.selector),
+    copyId: nonEmptyStr(body.copyId),
+    text: nonEmptyStr(body.text),
+  });
   return Object.keys(ctx).length ? ctx : undefined;
 }
 
@@ -91,24 +87,19 @@ export interface CreatePinOpOptions {
 
 export function buildCreatePinOp(id: string, body: CreatePinBody, opts: CreatePinOpOptions = {}): CreateIssueOp {
   const intent: FeedbackIntent = body.intent && INTENTS.has(body.intent) ? body.intent : "note";
-  const detail = body.body?.trim();
   const rawNote = body.note?.trim();
-  const title = rawNote && rawNote.length > 0 ? rawNote : `${intent} this control`;
-  return {
-    opId: newOpId(),
-    at: new Date().toISOString(),
+  return buildCreateIssueOp({
     actor: defaultActor(),
     device: opts.device ?? defaultDevice(),
     issueId: id,
-    type: "create",
-    title,
+    title: rawNote && rawNote.length > 0 ? rawNote : `${intent} this control`,
     status: body.status === "later" ? "later" : "open",
     tags: [intent],
-    ...(detail ? { body: detail } : {}),
-    ...(body.app ? { app: body.app } : {}),
-    ...(opts.context ? { context: opts.context } : {}),
-    ...(opts.attachments && opts.attachments.length > 0 ? { attachments: [...opts.attachments] } : {}),
-  };
+    body: body.body?.trim(),
+    app: body.app,
+    context: opts.context,
+    attachments: opts.attachments,
+  });
 }
 
 /** Append a new UI pin / quick issue op to `store` and return the projected `Issue`. */
@@ -156,10 +147,12 @@ export function appendCopyToStore(
     type: "copy",
     copyId: payload.id,
     status: payload.status,
-    ...(payload.template !== undefined ? { template: payload.template } : {}),
-    ...(payload.variants !== undefined ? { variants: payload.variants } : {}),
-    ...(payload.app ? { app: payload.app } : {}),
-    ...(payload.branch ? { branch: payload.branch } : {}),
+    ...compact({
+      template: payload.template,
+      variants: payload.variants,
+      app: nonEmptyStr(payload.app),
+      branch: nonEmptyStr(payload.branch),
+    }),
   };
   store.append([op]);
 }
