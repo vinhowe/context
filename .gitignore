@@ -17,6 +17,7 @@ crates/canvas-wasm/pkg/
 .data/
 apps/canvas-ipad/*.xcodeproj/
 apps/canvas-ipad/Build/
+apps/canvas-ipad/.generated/
 *.tsbuildinfo
 # Vite writes these next to a config while loading it; never source
 *.timestamp-*.mjs

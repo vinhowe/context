@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { GRID_WGSL, INK_ATLAS_WGSL, INK_WGSL, RECT_WGSL, RETICLE_WGSL } from "./shaders.ts";
 import { IMAGE_WGSL } from "./image-shader.ts";
 import { createUploadPacer } from "./mipmap.ts";
 import { SLUG_WGSL } from "./slug-shader.ts";
 import { isLinearSurfaceFormat, writeFrameUniforms } from "./webgpu-helpers.ts";
-
-const REPO_ROOT = resolve(import.meta.dirname, "../../../../..");
 
 void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline (ctx-dbb370)", () => {
   void it("classifies floating-point swapchain formats as linear targets and writes uniform slot 7", () => {
@@ -53,7 +49,7 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     assert.equal(written.at(-1)?.[7], 2);
   });
 
-  void it("threads cam.is_linear across all WGSL and Metal shaders with 1:1 parity", () => {
+  void it("threads cam.is_linear across all canonical WGSL shaders", () => {
     for (const [name, wgsl] of [
       ["GRID_WGSL", GRID_WGSL],
       ["RECT_WGSL", RECT_WGSL],
@@ -87,32 +83,11 @@ void describe("HDR Slice 1: unified extended linear sRGB (scRGB) color pipeline 
     }
     assert.doesNotMatch(SLUG_WGSL, /pow\(raw_cov,\s*mix\(0\.72,\s*1\.28,\s*lum\)\)/);
 
-    for (const metalFile of [
-      "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedGridShader.metal",
-      "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedRectShader.metal",
-      "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkShader.metal",
-      "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedImageShader.metal",
-      "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedSlugShader.metal",
-    ]) {
-      const src = readFileSync(resolve(REPO_ROOT, metalFile), "utf8");
-      assert.match(src, /float is_linear;/, `${metalFile} must declare float is_linear`);
-    }
-    const inkMetal = readFileSync(
-      resolve(REPO_ROOT, "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkShader.metal"),
-      "utf8",
-    );
-    assert.match(inkMetal, /sd_quad_bezier\(/);
-    assert.match(inkMetal, /ink_join_clipped\(/);
     assert.match(INK_WGSL, /sd_quad_bezier\(/);
     assert.match(INK_WGSL, /ink_join_clipped\(/);
     assert.match(INK_ATLAS_WGSL, /sd_quad_bezier\(/);
     assert.match(INK_ATLAS_WGSL, /ink_join_clipped\(/);
-    const slugMetal = readFileSync(
-      resolve(REPO_ROOT, "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedSlugShader.metal"),
-      "utf8",
-    );
     assert.match(SLUG_WGSL, /max\(xh\.y \+ yv\.y,/);
-    assert.match(slugMetal, /mix\(cov_dark,\s*cov_light,\s*percep_l\)/);
   });
 
   void it("upload pacer yields a frame even after a slow >12ms upload completes", async () => {

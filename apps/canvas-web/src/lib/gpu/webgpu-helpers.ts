@@ -177,6 +177,10 @@ export class GrowableGpuBuffer {
     this.buffer = device.createBuffer({ size: Math.max(4, initialBytes), usage });
   }
 
+  get size(): number {
+    return this.buffer.size;
+  }
+
   ensureCapacity(byteLength: number): boolean {
     if (byteLength <= this.buffer.size) return false;
     let next = this.buffer.size;

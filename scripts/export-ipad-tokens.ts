@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Deterministic single-source-of-truth exporter:
-//   - packages/ui-theme/theme.css -> apps/canvas-ipad/Sources/GeneratedDesignTokens.swift
-//   - copy/catalog.toml           -> apps/canvas-ipad/Resources/Catalog.json
+//   - packages/ui-theme/theme.css -> apps/canvas-ipad/.generated/Swift/GeneratedDesignTokens.swift
+//   - copy/catalog.toml           -> apps/canvas-ipad/.generated/Catalog.json
 // Mirrors atomic OKLCH light/dark color values, concentric radii/insets, and Canvas UI copy metadata.
 // Usage:
 //   node scripts/export-ipad-tokens.ts         # generate Swift design tokens & bundled copy catalog
@@ -282,8 +282,8 @@ if (process.argv[1] === import.meta.filename) {
   process.exitCode = runGeneratedCli({
     root: ROOT,
     files: [
-      { relPath: "apps/canvas-ipad/Sources/GeneratedDesignTokens.swift", content: buildIpadTokensSwift() },
-      { relPath: "apps/canvas-ipad/Resources/Catalog.json", content: buildIpadCatalogJson() },
+      { relPath: "apps/canvas-ipad/.generated/Swift/GeneratedDesignTokens.swift", content: buildIpadTokensSwift() },
+      { relPath: "apps/canvas-ipad/.generated/Catalog.json", content: buildIpadCatalogJson() },
     ],
     checkOnly: process.argv.includes("--check"),
     label: "iPad generated assets",

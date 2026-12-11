@@ -11,10 +11,10 @@ use crate::specs::{
     MetalTarget, SHADER_SPECS, ShaderSpec, build_msl_resource_map,
 };
 
-/// One generated file (`repo-relative path` + exact UTF-8 contents).
+/// One generated Metal shader file (`file_name` + exact UTF-8 contents).
 #[derive(Clone, Debug)]
 pub struct GeneratedOutput {
-    pub rel_path: String,
+    pub file_name: String,
     pub content: String,
 }
 
@@ -198,7 +198,7 @@ pub fn generate_all() -> Result<Vec<GeneratedOutput>, String> {
         let (_expanded, maybe_msl) = compile_shader(spec)?;
         if let (Some(target), Some(msl_src)) = (&spec.metal, maybe_msl) {
             outputs.push(GeneratedOutput {
-                rel_path: target.output_rel_path.to_owned(),
+                file_name: target.file_name.to_owned(),
                 content: msl_src,
             });
         }

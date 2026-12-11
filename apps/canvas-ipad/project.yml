@@ -25,11 +25,13 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: .generated/Shaders
+      - path: .generated/Swift
       - path: ../../assets/fonts
         buildPhase: resources
       - path: ../../assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf
         buildPhase: resources
-      - path: Resources/Catalog.json
+      - path: .generated/Catalog.json
         buildPhase: resources
       - path: ../canvas-web/src/lib/gpu/toolbar-icons-bezier.json
         buildPhase: resources

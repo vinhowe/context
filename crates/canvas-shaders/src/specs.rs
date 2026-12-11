@@ -29,7 +29,7 @@ pub struct EntryPointBindings {
 /// Target Metal file configuration for a shared WGSL shader.
 #[derive(Clone, Copy, Debug)]
 pub struct MetalTarget {
-    pub output_rel_path: &'static str,
+    pub file_name: &'static str,
     pub entry_points: &'static [EntryPointBindings],
 }
 
@@ -76,7 +76,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "grid",
         wgsl_source: include_str!("../wgsl/grid.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedGridShader.metal",
+            file_name: "GeneratedGridShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "grid_vs",
@@ -93,7 +93,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "rect",
         wgsl_source: include_str!("../wgsl/rect.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedRectShader.metal",
+            file_name: "GeneratedRectShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "rect_vs",
@@ -110,7 +110,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "ink",
         wgsl_source: include_str!("../wgsl/ink.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkShader.metal",
+            file_name: "GeneratedInkShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "ink_vs",
@@ -127,7 +127,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "ink_atlas",
         wgsl_source: include_str!("../wgsl/ink_atlas.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedInkAtlasShader.metal",
+            file_name: "GeneratedInkAtlasShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "ink_atlas_vs",
@@ -144,7 +144,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "reticle",
         wgsl_source: include_str!("../wgsl/reticle.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedReticleShader.metal",
+            file_name: "GeneratedReticleShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "reticle_vs",
@@ -161,7 +161,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "composite",
         wgsl_source: include_str!("../wgsl/composite.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedCompositeShader.metal",
+            file_name: "GeneratedCompositeShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "composite_vs",
@@ -178,7 +178,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "tile_composite",
         wgsl_source: include_str!("../wgsl/tile_composite.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedTileCompositeShader.metal",
+            file_name: "GeneratedTileCompositeShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "tile_composite_vs",
@@ -195,7 +195,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "slug",
         wgsl_source: include_str!("../wgsl/slug.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedSlugShader.metal",
+            file_name: "GeneratedSlugShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "slug_vs",
@@ -212,7 +212,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "image",
         wgsl_source: include_str!("../wgsl/image.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/GeneratedShaders/GeneratedImageShader.metal",
+            file_name: "GeneratedImageShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "image_vs",
@@ -229,7 +229,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "toolbar_3d_bake",
         wgsl_source: include_str!("../wgsl/toolbar_3d_bake.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/Toolbar3D/GeneratedToolbar3DBakeShader.metal",
+            file_name: "GeneratedToolbar3DBakeShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "vs_toolbar_bake",
@@ -250,7 +250,7 @@ pub const SHADER_SPECS: &[ShaderSpec] = &[
         name: "toolbar_3d_mesh",
         wgsl_source: include_str!("../wgsl/toolbar_3d_mesh.wgsl"),
         metal: Some(MetalTarget {
-            output_rel_path: "apps/canvas-ipad/Sources/Toolbar3D/GeneratedToolbar3DMeshShader.metal",
+            file_name: "GeneratedToolbar3DMeshShader.metal",
             entry_points: &[
                 EntryPointBindings {
                     entry_point: "vs_toolbar_shadow",
