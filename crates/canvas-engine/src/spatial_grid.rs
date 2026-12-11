@@ -139,29 +139,37 @@ pub(crate) fn collect_grid_span(
     }
 }
 
+pub(crate) fn has_any_in_grid<F>(
+    cells: &FastMap<(i32, i32), Vec<u32>>,
+    cell_size: f64,
+    area: Rect,
+    mut hits_rank: F,
+) -> Option<bool>
+where
+    F: FnMut(u32) -> bool,
+{
+    let span = cell_bounds_sized(area, cell_size).filter(|s| s.cell_count() <= MAX_QUERY_CELLS)?;
+    for row in span.row_min..=span.row_max {
+        for col in span.col_min..=span.col_max {
+            if let Some(bucket) = cells.get(&(col, row))
+                && bucket.iter().any(|&rank| hits_rank(rank))
+            {
+                return Some(true);
+            }
+        }
+    }
+    Some(false)
+}
+
 pub(crate) fn has_any_in_macro_grid<F>(
     macro_cells: &FastMap<(i32, i32), Vec<u32>>,
     area: Rect,
-    mut hits_rank: F,
+    hits_rank: F,
 ) -> bool
 where
     F: FnMut(u32) -> bool,
 {
-    let Some(span) =
-        cell_bounds_sized(area, MACRO_CELL_SIZE).filter(|s| s.cell_count() <= MAX_QUERY_CELLS)
-    else {
-        return true;
-    };
-    for row in span.row_min..=span.row_max {
-        for col in span.col_min..=span.col_max {
-            if let Some(bucket) = macro_cells.get(&(col, row))
-                && bucket.iter().any(|&rank| hits_rank(rank))
-            {
-                return true;
-            }
-        }
-    }
-    false
+    has_any_in_grid(macro_cells, MACRO_CELL_SIZE, area, hits_rank).unwrap_or(true)
 }
 
 pub(crate) fn estimate_count_in_macro_grid(

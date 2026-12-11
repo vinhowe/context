@@ -185,7 +185,13 @@ action_registry! {
     Redo => "edit.redo", "action.redo", "Redo", "Edit",
         ["forward", "history", "repeat"], chord = "Mod+Shift+Z", ui = ("z", 3);
     ZoomReset => "view.zoom_reset", "action.zoom_reset", "Zoom to 100%", "View",
-        ["reset", "actual", "100%", "camera", "origin"], chord = "Mod+0", ui = ("0", 1), read_only = true;
+        ["reset", "actual", "100%", "camera", "zoom"], chord = "Mod+0", ui = ("0", 1), read_only = true;
+    ZoomFit => "view.zoom_fit", "action.zoom_fit", "Zoom to Fit", "View",
+        ["fit", "all", "content", "overview", "center", "back", "lost", "camera", "zoom"],
+        chord = "Shift+1", ui = ("1", 2), read_only = true;
+    ZoomSelection => "view.zoom_selection", "action.zoom_selection", "Zoom to Selection", "View",
+        ["fit", "selection", "focus", "frame", "camera", "zoom"],
+        chord = "Shift+2", ui = ("2", 2), read_only = true;
     ZoomIn => "view.zoom_in", "action.zoom_in", "Zoom In", "View",
         ["magnify", "closer", "plus", "bigger"], chord = "Mod+=", ui = ("=", 1), read_only = true;
     ZoomOut => "view.zoom_out", "action.zoom_out", "Zoom Out", "View",
@@ -409,7 +415,7 @@ fn lock_and_selection_availability(engine: &CanvasEngine, id: ActionId) -> Actio
                 ActionAvailability::Enabled
             }
         }
-        ActionId::ClearSelection if engine.selection.is_empty() => {
+        ActionId::ClearSelection | ActionId::ZoomSelection if engine.selection.is_empty() => {
             ActionAvailability::Disabled("action.reason_requires_selection")
         }
         _ => ActionAvailability::Enabled,
@@ -485,9 +491,15 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::Redo => {
             let _ = engine.redo();
         }
-        ActionId::ZoomReset => engine.reset_camera(),
-        ActionId::ZoomIn => zoom_center(engine, viewport, 1.28),
-        ActionId::ZoomOut => zoom_center(engine, viewport, 1.0 / 1.28),
+        ActionId::ZoomReset => engine.zoom_to_actual_size(viewport),
+        ActionId::ZoomFit => {
+            let _ = engine.fit_to_content(viewport);
+        }
+        ActionId::ZoomSelection => {
+            let _ = engine.fit_to_selection(viewport);
+        }
+        ActionId::ZoomIn => engine.zoom_center(viewport, 1.28),
+        ActionId::ZoomOut => engine.zoom_center(viewport, 1.0 / 1.28),
         ActionId::ToggleVimMode => {
             engine.prefs.vim_mode = !engine.prefs.vim_mode;
         }
@@ -711,22 +723,6 @@ fn insert_live_app_frame(engine: &mut CanvasEngine, viewport: Vec2) {
 
 fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
     engine.prefs.nudge_brush_size(engine.tool_mode.to_u8(), dir);
-}
-
-fn zoom_center(engine: &mut CanvasEngine, viewport: Vec2, factor: f64) {
-    if !viewport.is_finite()
-        || viewport.x < 0.0
-        || viewport.y < 0.0
-        || viewport.x > crate::MAX_CAMERA_ORIGIN
-        || viewport.y > crate::MAX_CAMERA_ORIGIN
-    {
-        return;
-    }
-    let anchor = Vec2::new(viewport.x * 0.5, viewport.y * 0.5);
-    let next = engine.camera.zoom_around(anchor, factor);
-    if crate::is_safe_camera(next) {
-        engine.camera = next;
-    }
 }
 
 /// Fuzzy-search & rank all non-hidden actions by query match, availability, and MRU recency.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
-  import { Button, FloatingBar, FloatingSurface } from "@context/ui";
+  import { Button, FloatingBar, FloatingSurface, Icon } from "@context/ui";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import AgentTurnBanner from "#lib/components/AgentTurnBanner.svelte";
   import BoardStatusBanners from "#lib/components/BoardStatusBanners.svelte";
@@ -10,6 +10,7 @@
   import CanvasToolButtons from "#lib/components/CanvasToolButtons.svelte";
   import CanvasToolbar from "#lib/components/CanvasToolbar.svelte";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import CanvasZoomControls from "#lib/components/CanvasZoomControls.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
   import GuestAgentDialog from "#lib/components/GuestAgentDialog.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
@@ -29,8 +30,8 @@
 
   const { session }: { session: CanvasSessionController } = $props();
   const copyStore = getCopyStore();
-  const zoomResetLabel = $derived(copyText(copyStore, "action.zoom_reset").text);
   const canvasLabel = $derived(copyText(copyStore, "canvas.application_label").text);
+  const backToContentLabel = $derived(copyText(copyStore, "canvas.back_to_content").text);
 
   let mediaUi = $state<MediaImportUiState>({ noticeCopyId: null, pdfPrompt: null });
   let bottomChromeHeight = $state(0);
@@ -130,6 +131,25 @@
     bind:offsetHeight={bottomChromeHeight}
     class="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:gap-1.5"
   >
+    {#if session.hud.contentOffscreen && !session.isEditingAny}
+      <div data-pod-plane class="pointer-events-auto">
+        <FloatingBar class="shrink-0">
+          <CanvasTooltip copyId="action.zoom_fit" shortcut={session.isApple ? "⇧1" : "Shift+1"} side="top">
+            <Button
+              variant="ghost"
+              aria-label={backToContentLabel}
+              data-back-to-content
+              class="gap-1.5 px-3 text-foreground"
+              onclick={() => session.runAction("view.zoom_fit")}
+            >
+              <Icon name="scan" class="size-3.5" />
+              <Copy id="canvas.back_to_content" />
+            </Button>
+          </CanvasTooltip>
+        </FloatingBar>
+      </div>
+    {/if}
+
     {#if showToolConfig}
       <ToolConfigBar
         toolMode={session.toolMode}
@@ -187,23 +207,7 @@
     {/if}
   </div>
 
-  <div
-    data-pod-plane
-    class="pointer-events-none absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-20 hidden flex-col items-start gap-2 sm:flex md:bottom-[max(1rem,env(safe-area-inset-bottom))] md:left-[max(1rem,env(safe-area-inset-left))] [@media(max-height:520px)]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]"
-  >
-    <FloatingBar class="shrink-0">
-      <CanvasTooltip copyId="action.zoom_reset" shortcut={session.isApple ? "⌘0" : "Ctrl+0"} side="top" align="start">
-        <Button
-          variant="ghost"
-          aria-label={zoomResetLabel}
-          class="min-w-11 tabular-nums text-muted-foreground hover:text-foreground"
-          onclick={() => session.runAction("view.zoom_reset")}
-        >
-          <Copy id="toolbar.zoom_label" params={{ percent: session.hud.zoomPercent }} />
-        </Button>
-      </CanvasTooltip>
-    </FloatingBar>
-  </div>
+  <CanvasZoomControls zoomPercent={session.hud.zoomPercent} isApple={session.isApple} onRunAction={session.runAction} />
 {/if}
 <CanvasToast bottomOffsetPx={session.uiHidden ? 0 : bottomChromeHeight} />
 {#if !session.bootSession.readOnly && !session.bootSession.isGuest}

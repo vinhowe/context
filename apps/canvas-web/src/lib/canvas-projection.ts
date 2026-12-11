@@ -112,6 +112,7 @@ function readHudSlice(bridge: CanvasBridge, prev: CanvasHudState): CanvasHudStat
     ...prev,
     zoomPercent: Math.round(c.cameraZoom() * 100),
     nodeCount: canvasCall<number>(c, "node_count", undefined, 0),
+    contentOffscreen: typeof c.isContentOffscreen === "function" ? c.isContentOffscreen() : false,
     canUndo: canvasCall<boolean>(c, "can_undo", undefined, false),
     canRedo: canvasCall<boolean>(c, "can_redo", undefined, false),
   };

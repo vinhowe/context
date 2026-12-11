@@ -400,7 +400,7 @@ final class CanvasMTKView: MTKView, UIGestureRecognizerDelegate, UIPencilInterac
     case "edit.select_all": return .checkSquare
     case "edit.undo": return .undo
     case "edit.redo": return .redo
-    case "view.zoom_reset": return .search
+    case "view.zoom_reset", "view.zoom_fit", "view.zoom_selection": return .scan
     default: return .command
     }
   }

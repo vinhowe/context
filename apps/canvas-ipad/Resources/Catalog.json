@@ -207,6 +207,10 @@
     "status": "draft",
     "template": "Unlock"
   },
+  "action.zoom_fit": {
+    "status": "draft",
+    "template": "Zoom to fit"
+  },
   "action.zoom_in": {
     "status": "approved",
     "template": "Zoom In"
@@ -218,6 +222,10 @@
   "action.zoom_reset": {
     "status": "approved",
     "template": "Zoom to 100%"
+  },
+  "action.zoom_selection": {
+    "status": "draft",
+    "template": "Zoom to selection"
   },
   "agent.turn_committed": {
     "status": "draft",
@@ -1465,6 +1473,10 @@
   "canvas.application_label": {
     "status": "draft",
     "template": "Infinite canvas"
+  },
+  "canvas.back_to_content": {
+    "status": "draft",
+    "template": "Back to content"
   },
   "card_style.add_outline": {
     "status": "draft",

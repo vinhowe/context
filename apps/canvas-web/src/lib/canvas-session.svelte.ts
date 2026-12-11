@@ -412,6 +412,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       },
       source,
     );
+    if (actionId.startsWith("view.zoom_")) this.onCameraAction();
     if (actionId === "insert.live_frame") {
       const insertedId = this.view.selectionOverlay.selected_ids[0];
       if (insertedId) this.widgetCtrl.activateNode(insertedId);
@@ -475,20 +476,16 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetBindings.syncOverlayCanvas(res.renderer);
   }
 
-  setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void {
-    this.meta = { ...this.meta, boards: meta.boards, folders: meta.folders, title: meta.currentTitle };
-  }
-  setSyncStatus(syncStatus: SyncStatus, syncPending: number): void {
-    this.hud = { ...this.hud, syncStatus, syncPending };
-  }
-  setZoomPercent(zoomPercent: number): void {
-    this.hud = { ...this.hud, zoomPercent };
-  }
-  setBoardDeletedNotice(title: string): void {
-    this.meta = { ...this.meta, deletedNotice: title };
-  }
-  setGpuError(message: string): void {
-    this.meta = { ...this.meta, gpuError: message };
-  }
+  readonly setMetadata = (m: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void =>
+    void (this.meta = { ...this.meta, boards: m.boards, folders: m.folders, title: m.currentTitle });
+  readonly setSyncStatus = (syncStatus: SyncStatus, syncPending: number): void =>
+    void (this.hud = { ...this.hud, syncStatus, syncPending });
+  readonly setZoomPercent = (zoomPercent: number): void => void (this.hud = { ...this.hud, zoomPercent });
+  readonly setContentOffscreen = (contentOffscreen: boolean): void => {
+    if (this.hud.contentOffscreen !== contentOffscreen) this.hud = { ...this.hud, contentOffscreen };
+  };
+  onCameraAction: () => void = () => undefined;
+  readonly setBoardDeletedNotice = (deletedNotice: string): void => void (this.meta = { ...this.meta, deletedNotice });
+  readonly setGpuError = (gpuError: string): void => void (this.meta = { ...this.meta, gpuError });
   readonly setPeers = (remotePeers: PeerCursor[]): void => void (this.view = { ...this.view, remotePeers });
 }

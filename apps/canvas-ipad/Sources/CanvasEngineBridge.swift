@@ -108,8 +108,11 @@ final class CanvasEngineBridge {
 
   var zoomPercent: Int = 100
   var nodeCount: Int = 0
+  var isContentOffscreen: Bool = false
   var canUndo: Bool = false
   var canRedo: Bool = false
+  @ObservationIgnored var cameraNav = BoardCameraNavigationState()
+  @ObservationIgnored var allowCameraPersistence: Bool = false
   var fps: Int = 120
   var rustPrepMs: Double = 0.0
   var isIdle: Bool = false
@@ -162,6 +165,14 @@ final class CanvasEngineBridge {
     registerBundledFonts()
     setPrimaryInputCoarse(Self.detectPrimaryInputCoarse())
     hydratePrefsFromRust()
+    allowCameraPersistence = autoStartSync && !DebugShotScenario.isActive
+    if let saved = cameraNav.configureForBoard(boardId: boardId, allowAutoFit: allowCameraPersistence) {
+      ffi?.callVoid(
+        "set_camera",
+        ["origin_x": saved.originX, "origin_y": saved.originY, "zoom": saved.zoom]
+      )
+      zoomPercent = Int((saved.zoom * 100.0).rounded())
+    }
     let nc = NotificationCenter.default
     kbObservers.append(
       nc.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in
@@ -246,6 +257,7 @@ final class CanvasEngineBridge {
 
   func dispose() {
     guard !isDisposed else { return }
+    persistCurrentCamera()
     isDisposed = true
     prefsLoadTask?.cancel()
     prefsLoadTask = nil
@@ -359,10 +371,34 @@ final class CanvasEngineBridge {
     lastViewportW = viewportW
     lastViewportH = viewportH
     let step = ffi.stepPresence(dt)
-    let view = ffi.prepareFrame(viewportW: viewportW, viewportH: viewportH)
+    var view = ffi.prepareFrame(viewportW: viewportW, viewportH: viewportH)
+    if viewportW > 0, viewportH > 0, cameraNav.consumeAutoFitIfReady(nodeCount: Int(view.node_count)) {
+      ffi.callVoid("fit_to_content", ["viewport_w": viewportW, "viewport_h": viewportH])
+      view = ffi.prepareFrame(viewportW: viewportW, viewportH: viewportH)
+      cameraNav.persistIfChanged(
+        boardId: boardId,
+        originX: view.origin_x,
+        originY: view.origin_y,
+        zoom: view.zoom,
+        allowPersist: allowCameraPersistence
+      )
+    }
     lastCameraOriginX = view.origin_x
     lastCameraOriginY = view.origin_y
     lastCameraZoom = view.zoom
+    if !isInteractingForFrameBudget {
+      cameraNav.persistIfChanged(
+        boardId: boardId,
+        originX: view.origin_x,
+        originY: view.origin_y,
+        zoom: view.zoom,
+        allowPersist: allowCameraPersistence
+      )
+    }
+    let nextOffscreen = ffi.isContentOffscreen()
+    if nextOffscreen != isContentOffscreen {
+      isContentOffscreen = nextOffscreen
+    }
     lastActivePenWidth = view.active_pen_width
     lastActiveColorRgba = SIMD4<Float>(
       view.active_color_r,

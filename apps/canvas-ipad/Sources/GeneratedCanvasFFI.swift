@@ -124,6 +124,7 @@ struct CanvasHandleFFI {
   func setDpr(_ dpr: Double) { canvas_set_dpr(raw, dpr) }
   func semanticHash() -> UInt64 { canvas_semantic_hash(raw) }
   func frameOverlayFlags() -> UInt32 { canvas_frame_overlay_flags(raw) }
+  func isContentOffscreen() -> Bool { canvas_is_content_offscreen(raw) }
   func setTilePoolCapacity(_ capacity: UInt32) { canvas_set_tile_pool_capacity(raw, capacity) }
   func invalidateTilePool() { canvas_invalidate_tile_pool(raw) }
   func pendingTileBakeCount() -> Int { canvas_pending_tile_bake_count(raw) }

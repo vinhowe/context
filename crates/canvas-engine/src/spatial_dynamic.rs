@@ -1,7 +1,8 @@
 //! Lazy dynamic-bounds spatial indexing (auto-sized cards & connectors) and closeup primitive bounds.
 
 use super::grid::{
-    CELL_SIZE, cell_bounds_sized, estimate_count_in_macro_grid, has_any_in_macro_grid,
+    CELL_SIZE, MACRO_CELL_SIZE, cell_bounds_sized, estimate_count_in_macro_grid, has_any_in_grid,
+    has_any_in_macro_grid,
 };
 use super::{FLAG_ALIVE, FLAG_ALWAYS_CHECK, SpatialIndex};
 use crate::geometry::rotated_rect_aabb;
@@ -215,6 +216,31 @@ impl SpatialIndex {
                 .get(rank as usize)
                 .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
         })
+    }
+
+    /// Exact early-exit check whether any alive node's AABB intersects `area`.
+    #[must_use]
+    pub(crate) fn has_exact_in_rect(&self, area: Rect) -> bool {
+        if self.ordered.is_empty() {
+            return false;
+        }
+        let hits = |rank: u32| {
+            self.ordered
+                .get(rank as usize)
+                .is_some_and(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
+        };
+        if self.always_check.iter().copied().any(hits) {
+            return true;
+        }
+        if let Some(found) = has_any_in_grid(&self.cells, CELL_SIZE, area, hits) {
+            return found;
+        }
+        if let Some(found) = has_any_in_grid(&self.macro_cells, MACRO_CELL_SIZE, area, hits) {
+            return found;
+        }
+        self.ordered
+            .iter()
+            .any(|e| e.has_flag(FLAG_ALIVE) && e.static_aabb.intersects(area))
     }
 
     /// Fast `O(macro cells)` upper-bound estimate of node count intersecting `area`.

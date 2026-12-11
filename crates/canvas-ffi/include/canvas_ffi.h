@@ -135,6 +135,7 @@ void canvas_pointer_hover_unified(CanvasHandle *handle, double screen_x, double 
 void canvas_set_dpr(CanvasHandle *handle, double dpr);
 uint64_t canvas_semantic_hash(CanvasHandle *handle);
 uint32_t canvas_frame_overlay_flags(CanvasHandle *handle);
+bool canvas_is_content_offscreen(CanvasHandle *handle);
 void canvas_set_tile_pool_capacity(CanvasHandle *handle, uint32_t capacity);
 void canvas_invalidate_tile_pool(CanvasHandle *handle);
 size_t canvas_pending_tile_bake_count(CanvasHandle *handle);

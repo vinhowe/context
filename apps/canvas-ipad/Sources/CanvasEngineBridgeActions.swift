@@ -251,19 +251,56 @@ extension CanvasEngineBridge {
   }
 
   func pan(dx: Double, dy: Double) {
+    cameraNav.markUserMoved()
     ffi?.pan(dx: dx, dy: dy)
     onNeedsRedraw?()
   }
 
   func zoom(anchorX: Double, anchorY: Double, factor: Double) {
+    cameraNav.markUserMoved()
     ffi?.zoom(anchorX: anchorX, anchorY: anchorY, factor: factor)
     onNeedsRedraw?()
   }
 
   func resetCamera() {
-    ffi?.callVoid("reset_camera")
+    cameraNav.markUserMoved()
+    runAction(
+      id: "view.zoom_reset",
+      viewportW: lastViewportW > 0 ? lastViewportW : 1280,
+      viewportH: lastViewportH > 0 ? lastViewportH : 800
+    )
     zoomPercent = 100
-    onNeedsRedraw?()
+    persistCurrentCamera()
+  }
+
+  func fitToContent() {
+    cameraNav.markUserMoved()
+    runAction(
+      id: "view.zoom_fit",
+      viewportW: lastViewportW > 0 ? lastViewportW : 1280,
+      viewportH: lastViewportH > 0 ? lastViewportH : 800
+    )
+    persistCurrentCamera()
+  }
+
+  func fitToSelection() {
+    cameraNav.markUserMoved()
+    runAction(
+      id: "view.zoom_selection",
+      viewportW: lastViewportW > 0 ? lastViewportW : 1280,
+      viewportH: lastViewportH > 0 ? lastViewportH : 800
+    )
+    persistCurrentCamera()
+  }
+
+  func persistCurrentCamera() {
+    cameraNav.persistIfChanged(
+      boardId: boardId,
+      originX: lastCameraOriginX,
+      originY: lastCameraOriginY,
+      zoom: lastCameraZoom,
+      allowPersist: allowCameraPersistence
+    )
   }
 
   func pointerCancel() {

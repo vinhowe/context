@@ -301,6 +301,8 @@ fn resolve_shift_key(key: &str) -> Option<ActionId> {
         "p" | "P" => Some(ActionId::ToolHighlighter),
         "s" | "S" => Some(ActionId::ToolSection),
         "0" | ")" => Some(ActionId::ZoomReset),
+        "1" | "!" => Some(ActionId::ZoomFit),
+        "2" | "@" => Some(ActionId::ZoomSelection),
         _ => None,
     }
 }

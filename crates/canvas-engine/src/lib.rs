@@ -8,6 +8,7 @@ mod action_toast;
 mod action_toast_tests;
 mod actions;
 mod align;
+pub mod camera_nav;
 mod canvas_icons;
 mod card_links;
 mod clipboard;
@@ -968,10 +969,6 @@ impl CanvasEngine {
         };
         self.set_tool_mode(target);
         self.tool_mode
-    }
-
-    pub fn reset_camera(&mut self) {
-        self.camera = Camera::default();
     }
 
     /// Deterministically create a card at world coordinates through the unified `Command` choke point.

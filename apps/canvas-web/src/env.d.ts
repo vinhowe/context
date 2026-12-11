@@ -92,6 +92,7 @@ declare module "$canvas-wasm" {
     cameraOriginX(): number;
     cameraOriginY(): number;
     cameraZoom(): number;
+    isContentOffscreen(): boolean;
     anchorOffsetRelX(): number;
     anchorOffsetRelY(): number;
     staticEpoch(): bigint;

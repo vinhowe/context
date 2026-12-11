@@ -106,6 +106,17 @@ impl CanvasClientCore {
             }
             C::ToolPrefs => to_json_or(&e.prefs, "{}"),
             C::ResetCamera => void!(e.reset_camera()),
+            C::SetCamera {
+                origin_x,
+                origin_y,
+                zoom,
+            } => to_json(&e.set_camera(
+                origin_x.unwrap_or(f64::NAN),
+                origin_y.unwrap_or(f64::NAN),
+                zoom.unwrap_or(f64::NAN),
+            )),
+            C::FitToContent { vp } => to_json(&e.fit_to_content(vp.vec2())),
+            C::FitToSelection { vp } => to_json(&e.fit_to_selection(vp.vec2())),
             C::SetReadOnly { read_only } => void!(e.set_read_only(read_only)),
             C::IsReadOnly => to_json(&e.is_read_only()),
             other => self.dispatch_actions(other),

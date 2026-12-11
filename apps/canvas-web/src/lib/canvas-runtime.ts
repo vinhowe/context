@@ -1,3 +1,4 @@
+import { type BoardCameraNavigator, createBoardCameraNavigator } from "#lib/camera-navigation";
 import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
 import { type BoardSummary, type FolderSummary, searchWorkspace } from "#lib/boards-api";
 import {
@@ -68,6 +69,8 @@ export interface CanvasRuntimeSession {
   setMetadata(meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }): void;
   setSyncStatus(status: SyncStatus, pending: number): void;
   setZoomPercent(pct: number): void;
+  setContentOffscreen?(offscreen: boolean): void;
+  onCameraAction?: () => void;
   setBoardDeletedNotice(title: string): void;
   setGpuError(message: string): void;
   readonly setPeers: (peers: PeerCursor[]) => void;
@@ -112,6 +115,10 @@ function stepHostFrame(
     onOverlayChanged: session.refreshOverlayProjection,
   });
   perf.cam.flushDragOverlay();
+  const canvas = session.bridge?.canvas;
+  if (canvas && typeof canvas.isContentOffscreen === "function") {
+    session.setContentOffscreen?.(canvas.isContentOffscreen());
+  }
   session.dirty = res.dirty;
   return session.renderer !== null && (res.dirty || res.presenceActive);
 }
@@ -119,7 +126,12 @@ function stepHostFrame(
 function createRuntimeInput(
   el: HTMLCanvasElement,
   session: CanvasRuntimeSession,
-  hooks: { cam: ReturnType<typeof createCameraProjectionScheduler>; markDirty: () => void; schedule: () => void },
+  hooks: {
+    cam: ReturnType<typeof createCameraProjectionScheduler>;
+    camNav: BoardCameraNavigator;
+    markDirty: () => void;
+    schedule: () => void;
+  },
 ) {
   return buildInputController(el, {
     getBridge: () => session.bridge,
@@ -139,6 +151,7 @@ function createRuntimeInput(
     onKeyDown: session.onKeyDown,
     onKeyUp: session.onKeyUp,
     onCameraMoved: () => {
+      hooks.camNav.onUserCameraMoved();
       hooks.cam.onCameraMoved();
       hooks.markDirty();
     },
@@ -162,26 +175,33 @@ function configureTilePool(bridge: CanvasBridge | null, renderer: SurfaceRendere
   });
 }
 
+function syncMediaContext(
+  session: CanvasRuntimeSession,
+  getBoot: () => ResolvedBootSession,
+  renderer: SurfaceRenderer | null,
+  markDirty: () => void,
+): void {
+  const boot = getBoot();
+  renderer?.setMediaContext?.({
+    boardId: boot.boardId,
+    isGuest: boot.isGuest,
+    onAssetReady: markDirty,
+    onAssetStatusChange: (sha256, pageIndex, status) =>
+      canvasCallVoid(session.bridge?.canvas, "set_media_asset_status", { sha256, page_index: pageIndex, status }),
+    getImageAssetDataUrl: (textureId) => session.bridge?.readImageAssetDataUrl(textureId) ?? null,
+  });
+}
+
 function createRuntimeSession(
   session: CanvasRuntimeSession,
   media: { blobCache: BlobCache; pdfRasterizer: PdfRasterizer },
   hooks: {
     getBoot: () => ResolvedBootSession;
     setBoot: (boot: ResolvedBootSession) => void;
+    camNav: BoardCameraNavigator;
     onGpuExec?: (execMs: number) => void;
   },
 ) {
-  const syncMedia = (renderer: SurfaceRenderer | null, markDirty: () => void): void => {
-    const boot = hooks.getBoot();
-    renderer?.setMediaContext?.({
-      boardId: boot.boardId,
-      isGuest: boot.isGuest,
-      onAssetReady: markDirty,
-      onAssetStatusChange: (sha256, pageIndex, status) =>
-        canvasCallVoid(session.bridge?.canvas, "set_media_asset_status", { sha256, page_index: pageIndex, status }),
-      getImageAssetDataUrl: (textureId) => session.bridge?.readImageAssetDataUrl(textureId) ?? null,
-    });
-  };
   return (markDirty: () => void, resetInput: () => void) => {
     const onFontsUpdated = (): void => {
       session.commitAndDirty();
@@ -191,7 +211,7 @@ function createRuntimeSession(
       getToolMode: () => session.toolMode,
       onSessionResolved: (boot) => {
         hooks.setBoot(boot);
-        syncMedia(session.renderer, markDirty);
+        syncMediaContext(session, hooks.getBoot, session.renderer, markDirty);
         session.bootSession = boot;
       },
       onResourcesChanged: (res) => {
@@ -200,13 +220,19 @@ function createRuntimeSession(
         });
         configureTilePool(res.bridge, res.renderer);
         res.renderer?.setGpuExecCallback?.(hooks.onGpuExec ?? null);
-        syncMedia(res.renderer, markDirty);
+        syncMediaContext(session, hooks.getBoot, res.renderer, markDirty);
         session.setResources(res);
       },
-      onBoardReady: session.commitAndDirty,
+      onBoardReady: () => {
+        hooks.camNav.onBoardActivated(hooks.getBoot().boardId);
+        session.commitAndDirty();
+      },
       onMetadataChanged: (m) => session.setMetadata(m),
       onStatusChange: (status, pending) => session.setSyncStatus(status, pending),
-      onRemoteUpdate: session.commitAndDirty,
+      onRemoteUpdate: () => {
+        hooks.camNav.onContentHydrated();
+        session.commitAndDirty();
+      },
       onBoardDeletedNotice: (title) => session.setBoardDeletedNotice(title),
       onRendererError: (msg) => session.setGpuError(msg),
       onRendererRecovered: () => {
@@ -214,6 +240,7 @@ function createRuntimeSession(
         session.commitAndDirty();
       },
       resetOverlays: () => {
+        hooks.camNav.persistCurrentCamera();
         resetMediaImportUi();
         session.resetOverlays();
       },
@@ -289,6 +316,7 @@ function createHostCameraScheduler(
   el: HTMLCanvasElement,
   session: CanvasRuntimeSession,
   getViewportSize: () => { width: number; height: number },
+  onCameraSettled: () => void,
 ) {
   return createCameraProjectionScheduler({
     getBridge: () => session.bridge,
@@ -303,6 +331,7 @@ function createHostCameraScheduler(
     refreshWidgets: session.refreshWidgets,
     refreshFullOverlay: session.refreshOverlayProjection,
     onCameraMovingChange: session.setCameraMoving,
+    onCameraSettled,
   });
 }
 
@@ -341,7 +370,36 @@ function mountRuntimeCleanups(
     }),
     watchPrimaryPointerModality(() => session.bridge, session.commitAndDirty),
     attachRuntimeMedia(el, session, media, { getBoot: ctx.getBoot, markDirty: ctx.markDirty }),
+    resetMediaImportUi,
+    () => media.pdfRasterizer.dispose(),
+    () => media.blobCache.dispose(),
   ];
+}
+
+function mountCameraNavigation(
+  session: CanvasRuntimeSession,
+  getViewportSize: () => { width: number; height: number },
+  markDirty: () => void,
+): { camNav: BoardCameraNavigator; dispose: () => void } {
+  const camNav = createBoardCameraNavigator({
+    getBridge: () => session.bridge,
+    getViewportSize,
+    onCameraRestored: () => {
+      session.commitAndDirty();
+      markDirty();
+    },
+  });
+  session.onCameraAction = () => {
+    camNav.onUserCameraMoved();
+    camNav.persistCurrentCamera();
+  };
+  return {
+    camNav,
+    dispose: () => {
+      camNav.dispose();
+      session.onCameraAction = () => undefined;
+    },
+  };
 }
 
 /** Attach canvas input, RAF render loop, media drop/paste, and multi-board session manager; returns unmount cleanup. */
@@ -351,24 +409,32 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   const profiler = new CanvasFrameProfiler();
   const vp = observeCanvasViewportSize(el);
   session.viewportSize = vp.size;
-  const cam = createHostCameraScheduler(el, session, () => vp.size);
   let currentBoot: ResolvedBootSession = DEFAULT_BOOT_SESSION;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
     session.dirty = true;
     loop?.schedule();
   };
-  const input = createRuntimeInput(el, session, { cam, markDirty, schedule: () => loop?.schedule() });
-  const cleanups = mountRuntimeCleanups(el, session, media, {
-    profiler,
-    getBoot: () => currentBoot,
-    getViewportSize: () => vp.size,
-    markDirty,
-  });
+  const getVp = () => vp.size;
+  const { camNav, dispose: disposeCamNav } = mountCameraNavigation(session, getVp, markDirty);
+  const cam = createHostCameraScheduler(el, session, getVp, () => camNav.persistCurrentCamera());
+  const input = createRuntimeInput(el, session, { cam, camNav, markDirty, schedule: () => loop?.schedule() });
+  const cleanups = [
+    disposeCamNav,
+    () => cam.dispose(),
+    () => vp.dispose(),
+    ...mountRuntimeCleanups(el, session, media, {
+      profiler,
+      getBoot: () => currentBoot,
+      getViewportSize: getVp,
+      markDirty,
+    }),
+  ];
   input.attach();
   const mgr = createRuntimeSession(session, media, {
     getBoot: () => currentBoot,
     setBoot: (boot) => (currentBoot = boot),
+    camNav,
     onGpuExec: (ms) => profiler.noteGpuExec(ms),
   })(markDirty, () => input.resetForBoardSwitch());
   session.sessionManager = mgr;
@@ -388,17 +454,10 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   });
   return () => {
     abort.abort();
-    cam.dispose();
-    vp.dispose();
     for (const stop of cleanups) stop();
-    resetMediaImportUi();
     loop.stop();
     input.detach();
     mgr.destroy();
-    media.pdfRasterizer.dispose();
-    media.blobCache.dispose();
-    session.viewportSize = undefined;
-    session.wakeLoop = () => undefined;
-    session.sessionManager = null;
+    Object.assign(session, { viewportSize: undefined, wakeLoop: () => undefined, sessionManager: null });
   };
 }

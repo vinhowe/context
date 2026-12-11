@@ -275,6 +275,10 @@
       "wasm": { "js": "cameraZoom", "mut": false, "args": [], "ret": "f64", "body": "c.engine().camera.zoom" }
     },
     {
+      "name": "is_content_offscreen",
+      "shared": { "js": "isContentOffscreen", "mut": false, "args": [], "ret": "bool", "body": "c.engine().is_content_offscreen()" }
+    },
+    {
       "name": "anchor_offset_rel_x",
       "wasm": { "js": "anchorOffsetRelX", "mut": false, "args": [], "ret": "f32", "body": "c.engine().scratch().anchor_offset_rel(c.engine().camera.origin)[0]" }
     },
