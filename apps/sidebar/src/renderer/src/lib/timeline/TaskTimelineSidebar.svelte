@@ -11,7 +11,7 @@
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
-  import { buildLiveTitleMap } from "./task-items";
+  import { buildLiveTitleMap } from "./titles";
   import type { TimelineStore } from "./store.svelte";
   import type {
     CanvasBoardOption,

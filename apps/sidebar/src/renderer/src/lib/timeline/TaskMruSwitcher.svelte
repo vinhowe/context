@@ -3,13 +3,16 @@
   import { FloatingSurface, Icon, Kbd, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
+  import { resolveDisplayTitle } from "./titles";
   import { taskDotClass, type TimelineTask } from "./types";
+  import { outlinerWorkspaceKey } from "./workspace";
 
   const {
     tasks,
     selectedIndex,
     activeTaskId,
     liveTabsByUid,
+    liveTitlesByKey,
     onHover,
     onCommit,
     onCancel,
@@ -18,6 +21,7 @@
     selectedIndex: number;
     activeTaskId: string | null;
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
+    liveTitlesByKey: ReadonlyMap<string, string>;
     onHover: (index: number) => void;
     onCommit: (task: TimelineTask) => void;
     onCancel: () => void;
@@ -87,16 +91,29 @@
                   </span>
                 </span>
               {/if}
-              {#if task.outlinerThreads.length > 0}
+              {#if task.outlinerThreads[0]}
+                {@const firstNote = task.outlinerThreads[0]}
                 <span class="inline-flex shrink-0 items-center gap-1">
                   <Icon name="list-tree" class="size-3" />
-                  <span class="max-w-28 truncate">{task.outlinerThreads[0]?.title}</span>
+                  <span class="max-w-28 truncate">
+                    {resolveDisplayTitle(
+                      liveTitlesByKey.get(outlinerWorkspaceKey(firstNote.threadId)),
+                      firstNote.title,
+                      "Note",
+                    )}
+                  </span>
                 </span>
               {/if}
               {#if task.agentThreads.length > 0}
                 <span class="inline-flex shrink-0 items-center gap-1 tabular-nums">
                   <Icon name="bot" class="size-3" />
                   <span>{task.agentThreads.length}</span>
+                </span>
+              {/if}
+              {#if task.canvasBoards.length > 0}
+                <span class="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                  <Icon name="pen" class="size-3" />
+                  <span>{task.canvasBoards.length}</span>
                 </span>
               {/if}
             </span>

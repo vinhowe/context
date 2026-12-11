@@ -66,6 +66,7 @@
   } from "./timeline/multiplex-controller.svelte";
   import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
   import { TimelineStore } from "./timeline/store.svelte";
+  import { buildLiveTitleMap } from "./timeline/titles";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
   import TimelineOverlays from "./timeline/TimelineOverlays.svelte";
@@ -442,6 +443,7 @@
     {timeline}
     mru={timelineHost.mru}
     liveTabs={browserStore.snapshot.tabs}
+    liveTitlesByKey={buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards })}
     currentWorkspaceKey={focusedSurfaceKey}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onSelectWorkspaceItem={timelineHost.selectWorkspaceItem}

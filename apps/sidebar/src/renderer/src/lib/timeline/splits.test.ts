@@ -9,7 +9,8 @@ import {
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
 } from "./splits";
-import { buildLiveTitleMap, buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
+import { buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
+import { buildLiveTitleMap } from "./titles";
 
 const T0 = Date.UTC(2026, 11, 11, 19, 0, 0);
 

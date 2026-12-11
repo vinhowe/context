@@ -3,6 +3,7 @@
 import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { normalizedUrlMatchKey } from "$shared/browser-url";
+import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
   type CanvasBoardOption,
@@ -119,7 +120,7 @@ function addLinkedCanvasBoards(task: TimelineTask, lookup: WorkspaceLookup, byKe
       kind: "canvas",
       key,
       boardId: link.boardId,
-      title: live?.title ?? link.title,
+      title: resolveDisplayTitle(live?.title, link.title, "Board"),
       subtitle: "Canvas board",
     });
   }
@@ -134,7 +135,7 @@ function addLinkedThreads(task: TimelineTask, lookup: WorkspaceLookup, byKey: Ma
       key,
       environmentId: link.environmentId,
       threadId: link.threadId,
-      title: live?.title ?? link.title,
+      title: resolveDisplayTitle(live?.title, link.title, "New thread"),
       subtitle: live ? `${live.projectName}, ${live.machineLabel}` : "Agent thread",
     });
   }
@@ -145,7 +146,7 @@ function addLinkedThreads(task: TimelineTask, lookup: WorkspaceLookup, byKey: Ma
       kind: "outliner",
       key,
       threadId: link.threadId,
-      title: live?.title ?? link.title,
+      title: resolveDisplayTitle(live?.title, link.title, "Note"),
       subtitle: "Outliner thread",
     });
   }

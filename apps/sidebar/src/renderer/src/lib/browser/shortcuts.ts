@@ -4,6 +4,7 @@ import type { BrowserStore } from "./browser.svelte";
 
 export interface BrowserShortcutHandlers {
   readonly store: BrowserStore;
+  readonly tabUid?: string | null | undefined;
 }
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
@@ -30,7 +31,7 @@ const ACTION_HANDLERS: {
   ) => boolean;
 } = {
   "toggle-pin-tab": (_a, h) => {
-    const uid = h.store.snapshot.activeTabUid;
+    const uid = h.tabUid ?? h.store.snapshot.activeTabUid;
     if (uid !== null) h.store.togglePinTab(uid);
     return true;
   },

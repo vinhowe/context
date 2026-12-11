@@ -13,6 +13,7 @@
     timeline,
     mru,
     liveTabs,
+    liveTitlesByKey,
     currentWorkspaceKey,
     onSwitchTask,
     onSelectWorkspaceItem,
@@ -20,6 +21,7 @@
     timeline: TimelineStore;
     mru: TimelineMruController;
     liveTabs: readonly BrowserTabSummary[];
+    liveTitlesByKey: ReadonlyMap<string, string>;
     currentWorkspaceKey: string | null;
     onSwitchTask: (taskId: string) => void;
     onSelectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
@@ -77,6 +79,7 @@
     selectedIndex={mru.taskIndex}
     activeTaskId={timeline.state.activeTaskId}
     {liveTabsByUid}
+    {liveTitlesByKey}
     onHover={(idx: number) => mru.hoverTask(idx)}
     onCommit={(task: TimelineTask) => mru.commitTask(task, handleCommitTask)}
     onCancel={() => mru.closeTasks()}

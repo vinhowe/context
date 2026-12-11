@@ -1,4 +1,4 @@
-import { removeSurfaceFromLayout, singlePaneLayout } from "./layout";
+import { listLeaves, removeSurfaceFromLayout, singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
 import { reorderTaskItem as reorderTaskItemInTask, unsplitTaskGroup as unsplitGroupInTask } from "./task-items";
 import { bumpKey } from "./workspace";
@@ -118,9 +118,24 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
   };
 }
 
+function pruneSplitGroupsByKey(
+  groups: readonly WorkspaceLayout[] | undefined,
+  surfaceKey: string,
+): readonly WorkspaceLayout[] | undefined {
+  if (!groups || groups.length === 0) return groups;
+  const pruned = groups
+    .map((g) => removeSurfaceFromLayout(g, surfaceKey))
+    .filter((g): g is WorkspaceLayout => g !== undefined && listLeaves(g.root).length > 1);
+  if (pruned.length === groups.length && pruned.every((g, i) => g === groups[i])) return groups;
+  return pruned.length > 0 ? pruned : undefined;
+}
+
 function pruneLayoutField(task: TimelineTask, surfaceKey: string): TimelineTask {
   const layout = removeSurfaceFromLayout(task.layout, surfaceKey);
-  return layout === task.layout ? task : { ...task, ...(layout ? { layout } : {}) };
+  const splitGroups = pruneSplitGroupsByKey(task.splitGroups, surfaceKey);
+  if (layout === task.layout && splitGroups === task.splitGroups) return task;
+  const { layout: _l, splitGroups: _g, ...rest } = task;
+  return { ...rest, ...(layout ? { layout } : {}), ...(splitGroups ? { splitGroups } : {}) };
 }
 
 export function linkTab(state: TimelineState, taskId: string, uid: string): TimelineState {
@@ -165,8 +180,10 @@ function applyClosedTab(state: TimelineState, prevTab: LiveTabRef, now: number):
     ...state,
     tasks: state.tasks.map((task) => {
       if (!task.tabUids.includes(prevTab.uid)) return task;
-      if (isBlank) return { ...task, tabUids: task.tabUids.filter((u) => u !== prevTab.uid) };
-      return recordClosedSnapshot(task, snapshot);
+      const nextTask = isBlank
+        ? { ...task, tabUids: task.tabUids.filter((u) => u !== prevTab.uid) }
+        : recordClosedSnapshot(task, snapshot);
+      return pruneLayoutField(nextTask, `tab:${prevTab.uid}`);
     }),
   };
 }

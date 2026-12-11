@@ -5,6 +5,7 @@ import type { BrowserStore } from "../browser/browser.svelte";
 import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import type { TimelineStore } from "./store.svelte";
+import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
   type CanvasBoardOption,
@@ -33,18 +34,21 @@ function describeBrowser(tab: BrowserTabSummary | null): PaneMeta {
 
 function describeAgent(info: AgentThreadSummary | null): PaneMeta {
   const subtitle = info ? `${info.projectName}, ${info.machineLabel}` : "";
-  const title = info?.title && info.title.length > 0 ? info.title : "New thread";
-  return { icon: "bot", title, subtitle };
+  return { icon: "bot", title: resolveDisplayTitle(info?.title, undefined, "New thread"), subtitle };
 }
 
 export function describePaneSurface(surface: PaneSurface, info: PaneInfoLookup): PaneMeta {
   if (surface.kind === "browser") return describeBrowser(info.browserTab);
   if (surface.kind === "agent") return describeAgent(info.agentInfo);
   if (surface.kind === "canvas") {
-    return { icon: "pen", title: info.canvasInfo?.title ?? surface.boardId, subtitle: "Canvas" };
+    return { icon: "pen", title: resolveDisplayTitle(info.canvasInfo?.title, undefined, "Board"), subtitle: "Canvas" };
   }
   if (surface.kind === "outliner") {
-    return { icon: "list-tree", title: info.outlinerInfo?.title ?? surface.threadId, subtitle: "Outliner" };
+    return {
+      icon: "list-tree",
+      title: resolveDisplayTitle(info.outlinerInfo?.title, undefined, "Note"),
+      subtitle: "Outliner",
+    };
   }
   return { icon: "layout-grid", title: "Pick a surface", subtitle: "" };
 }
@@ -71,10 +75,12 @@ export function resolveSurfaceTitleFromLists(surface: PaneSurface, lists: Surfac
   if (surface.kind === "agent") {
     return describeAgent(findAgentInfo(lists.agentThreads, surface.environmentId, surface.threadId)).title;
   }
-  if (surface.kind === "canvas")
-    return lists.canvasBoards.find((b) => b.id === surface.boardId)?.title ?? surface.boardId;
-  if (surface.kind === "outliner")
-    return lists.outlinerThreads.find((o) => o.id === surface.threadId)?.title ?? surface.threadId;
+  if (surface.kind === "canvas") {
+    return resolveDisplayTitle(lists.canvasBoards.find((b) => b.id === surface.boardId)?.title, undefined, "Board");
+  }
+  if (surface.kind === "outliner") {
+    return resolveDisplayTitle(lists.outlinerThreads.find((o) => o.id === surface.threadId)?.title, undefined, "Note");
+  }
   return "";
 }
 

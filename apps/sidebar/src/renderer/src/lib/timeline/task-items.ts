@@ -1,38 +1,9 @@
 // Pure task sidebar item ordering, arbitrary drag-to-reorder within a task, and linked split-group projection.
-import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { findPaneById, listLeaves, paneSurfaceKey, singlePaneLayout } from "./layout";
-import type {
-  CanvasBoardOption,
-  OutlinerThreadOption,
-  TaskAgentLink,
-  TaskCanvasLink,
-  TaskOutlinerLink,
-  TimelineTask,
-  WorkspaceLayout,
-} from "./types";
+import { resolveDisplayTitle } from "./titles";
+import type { TaskAgentLink, TaskCanvasLink, TaskOutlinerLink, TimelineTask, WorkspaceLayout } from "./types";
 import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, tabWorkspaceKey } from "./workspace";
-
-export interface LiveTitleSources {
-  readonly agentThreads: readonly AgentThreadSummary[];
-  readonly outlinerThreads: readonly OutlinerThreadOption[];
-  readonly canvasBoards: readonly CanvasBoardOption[];
-}
-
-/** Build a canonical surfaceKey -> live title map so task cards never display stale or raw-ID cached titles. */
-export function buildLiveTitleMap(sources: LiveTitleSources): ReadonlyMap<string, string> {
-  const titles = new Map<string, string>();
-  for (const a of sources.agentThreads) {
-    if (a.title) titles.set(agentWorkspaceKey(a.environmentId, a.threadId), a.title);
-  }
-  for (const o of sources.outlinerThreads) {
-    if (o.title) titles.set(outlinerWorkspaceKey(o.id), o.title);
-  }
-  for (const c of sources.canvasBoards) {
-    if (c.title) titles.set(canvasWorkspaceKey(c.id), c.title);
-  }
-  return titles;
-}
 
 export type TaskSidebarItem =
   | { readonly kind: "outliner"; readonly key: string; readonly link: TaskOutlinerLink }
@@ -93,11 +64,11 @@ function collectTaskSplitKeyGroups(task: TimelineTask): readonly (readonly strin
 
 function withLiveTitle<T extends { readonly title: string }>(
   link: T,
-  key: string,
-  liveTitlesByKey?: ReadonlyMap<string, string>,
+  liveTitle: string | undefined,
+  fallback: string,
 ): T {
-  const title = liveTitlesByKey?.get(key);
-  return title && title !== link.title ? { ...link, title } : link;
+  const title = resolveDisplayTitle(liveTitle, link.title, fallback);
+  return title !== link.title ? { ...link, title } : link;
 }
 
 function buildItemLookup(
@@ -108,15 +79,15 @@ function buildItemLookup(
   const byKey = new Map<string, TaskSidebarItem>();
   for (const link of task.outlinerThreads) {
     const key = outlinerWorkspaceKey(link.threadId);
-    byKey.set(key, { kind: "outliner", key, link: withLiveTitle(link, key, liveTitlesByKey) });
+    byKey.set(key, { kind: "outliner", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Note") });
   }
   for (const link of task.agentThreads) {
     const key = agentWorkspaceKey(link.environmentId, link.threadId);
-    byKey.set(key, { kind: "agent", key, link: withLiveTitle(link, key, liveTitlesByKey) });
+    byKey.set(key, { kind: "agent", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "New thread") });
   }
   for (const link of task.canvasBoards) {
     const key = canvasWorkspaceKey(link.boardId);
-    byKey.set(key, { kind: "canvas", key, link: withLiveTitle(link, key, liveTitlesByKey) });
+    byKey.set(key, { kind: "canvas", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Board") });
   }
   for (const uid of task.tabUids) {
     const tab = liveTabsByUid.get(uid);

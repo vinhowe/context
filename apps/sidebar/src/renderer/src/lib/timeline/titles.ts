@@ -1,0 +1,53 @@
+// Single canonical live-title resolver for timeline surfaces (Agent threads, Outliner notes, Canvas boards).
+// Live store data always wins; cached link titles act only as an offline fallback and never leak raw opaque IDs.
+import type { AgentThreadSummary } from "@context/agents";
+import type { CanvasBoardOption, OutlinerThreadOption } from "./types";
+import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey } from "./workspace";
+
+export interface LiveTitleSources {
+  readonly agentThreads: readonly AgentThreadSummary[];
+  readonly outlinerThreads: readonly OutlinerThreadOption[];
+  readonly canvasBoards: readonly CanvasBoardOption[];
+}
+
+const RAW_ULID_RE = /^[0-9A-HJKMNP-TV-Z]{20,}$/;
+const RAW_REF_RE = /^\[\[[0-9A-HJKMNP-TV-Z]{16,}\]\]$/;
+
+/** True when a cached title is actually an opaque internal ID (e.g. `thread:...`, `brd_...`, or a bare ULID). */
+export function isOpaqueRawId(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return true;
+  if (trimmed.startsWith("thread:") || trimmed.startsWith("brd_")) return true;
+  return RAW_ULID_RE.test(trimmed) || RAW_REF_RE.test(trimmed);
+}
+
+/** Prefer live title from the owning store; fall back to non-opaque cached title, then a clean plain-word label. */
+export function resolveDisplayTitle(
+  liveTitle: string | undefined,
+  cachedTitle: string | undefined,
+  fallback: string,
+): string {
+  const live = liveTitle?.trim();
+  if (live && !isOpaqueRawId(live)) return live;
+  const cached = cachedTitle?.trim();
+  if (cached && !isOpaqueRawId(cached)) return cached;
+  return fallback;
+}
+
+/** Build a canonical surfaceKey -> live title map from the owning surface stores. */
+export function buildLiveTitleMap(sources: LiveTitleSources): ReadonlyMap<string, string> {
+  const titles = new Map<string, string>();
+  for (const a of sources.agentThreads) {
+    const live = a.title.trim();
+    if (live && !isOpaqueRawId(live)) titles.set(agentWorkspaceKey(a.environmentId, a.threadId), live);
+  }
+  for (const o of sources.outlinerThreads) {
+    const live = o.title.trim();
+    if (live && !isOpaqueRawId(live)) titles.set(outlinerWorkspaceKey(o.id), live);
+  }
+  for (const c of sources.canvasBoards) {
+    const live = c.title.trim();
+    if (live && !isOpaqueRawId(live)) titles.set(canvasWorkspaceKey(c.id), live);
+  }
+  return titles;
+}

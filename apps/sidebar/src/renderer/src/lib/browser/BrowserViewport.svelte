@@ -259,7 +259,7 @@
 
   function handleShortcut(event: KeyboardEvent): void {
     if (!active || shellOnTop) return;
-    handleBrowserShortcut(event, { store });
+    handleBrowserShortcut(event, { store, tabUid: effectiveTabUid });
   }
 </script>
 

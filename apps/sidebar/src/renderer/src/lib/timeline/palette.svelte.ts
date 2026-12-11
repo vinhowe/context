@@ -7,6 +7,7 @@ import type {
 } from "@context/agents";
 import { classifyBrowserInput } from "$shared/browser-url";
 import type { TimelineStore } from "./store.svelte";
+import { resolveDisplayTitle } from "./titles";
 import { nextTaskColor, taskDotClass, type OutlinerThreadOption, type TimelineTask } from "./types";
 
 type LockedTarget =
@@ -92,11 +93,15 @@ function openUrlInTarget(deps: TimelinePaletteDeps, target: LockedTarget, url: s
 
 function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) => void): SurfacePaletteItem[] {
   const { timeline } = deps;
+  const outlinerTitles = new Map(deps.getOutlinerThreads().map((o) => [o.id, o.title]));
   return timeline.tasksMru.map((task) => {
     const isCurrent = task.id === timeline.state.activeTaskId;
+    const noteNames = task.outlinerThreads.map((o) =>
+      resolveDisplayTitle(outlinerTitles.get(o.threadId), o.title, "Note"),
+    );
     const parts: string[] = [];
     if (task.tabUids.length > 0) parts.push(`${task.tabUids.length} tabs`);
-    if (task.outlinerThreads.length > 0) parts.push(task.outlinerThreads[0]?.title ?? "notes");
+    if (noteNames[0]) parts.push(noteNames[0]);
     return {
       kind: "surface_item",
       key: `timeline:task:${task.id}`,
@@ -107,7 +112,7 @@ function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) 
       icon: "task",
       dotClass: taskDotClass(task.color),
       isCurrent,
-      keywords: `task workspace ${task.name} ${task.outlinerThreads.map((o) => o.title).join(" ")}`,
+      keywords: `task workspace ${task.name} ${noteNames.join(" ")}`,
       onLockDestination: () => lock({ kind: "task", taskId: task.id }),
       run: () => deps.onSwitchTask(task.id),
     };
