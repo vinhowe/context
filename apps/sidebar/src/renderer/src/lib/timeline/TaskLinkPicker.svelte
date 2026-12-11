@@ -1,12 +1,18 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import type { AgentThreadSummary } from "@context/agents";
+  import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
   import { Button, FloatingSurface, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
-  import { agentLinkKey, type CanvasBoardOption, type OutlinerThreadOption, type TimelineTask } from "./types";
+  import {
+    agentLinkKey,
+    terminalLinkKey,
+    type CanvasBoardOption,
+    type OutlinerThreadOption,
+    type TimelineTask,
+  } from "./types";
 
-  type PickerTab = "tabs" | "outliner" | "agents" | "canvas";
+  type PickerTab = "tabs" | "outliner" | "agents" | "canvas" | "terminals";
 
   const {
     task,
@@ -14,13 +20,16 @@
     outlinerThreads,
     agentThreads,
     canvasBoards,
+    terminals = [],
     initialTab = "outliner",
     onToggleTab,
     onToggleOutliner,
     onToggleAgent,
     onToggleCanvas,
+    onToggleTerminal,
     onCreateOutlinerThread,
     onCreateCanvasBoard,
+    onCreateTerminal,
     onOpenNewTab,
     onClose,
   }: {
@@ -29,13 +38,16 @@
     outlinerThreads: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
+    terminals?: readonly AgentTerminalSummary[];
     initialTab?: PickerTab;
     onToggleTab: (uid: string) => void;
     onToggleOutliner: (thread: OutlinerThreadOption) => void;
     onToggleAgent: (agent: AgentThreadSummary) => void;
     onToggleCanvas: (board: CanvasBoardOption) => void;
+    onToggleTerminal?: (terminal: AgentTerminalSummary) => void;
     onCreateOutlinerThread: (name: string) => Promise<void>;
     onCreateCanvasBoard: (title: string) => Promise<void>;
+    onCreateTerminal?: () => Promise<void>;
     onOpenNewTab: () => void;
     onClose: () => void;
   } = $props();
@@ -57,6 +69,9 @@
   const linkedOutlinerIds = $derived(new Set(task.outlinerThreads.map((o) => o.threadId)));
   const linkedAgentKeys = $derived(new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))));
   const linkedCanvasIds = $derived(new Set(task.canvasBoards.map((c) => c.boardId)));
+  const linkedTerminalKeys = $derived(
+    new Set((task.terminals ?? []).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
+  );
 
   const filteredTabs = $derived(
     liveTabs.filter(
@@ -74,6 +89,15 @@
   );
   const filteredCanvas = $derived(
     canvasBoards.filter((b) => !normalized || b.title.toLowerCase().includes(normalized)),
+  );
+  const filteredTerminals = $derived(
+    terminals.filter(
+      (t) =>
+        !normalized ||
+        t.title.toLowerCase().includes(normalized) ||
+        t.cwd.toLowerCase().includes(normalized) ||
+        t.machineLabel.toLowerCase().includes(normalized),
+    ),
   );
   const canCreateOutliner = $derived(
     activeTab === "outliner" &&
@@ -165,6 +189,16 @@
         <Icon name="globe" class="size-3" />
         <span><Copy id="browser.timeline.kind_tabs" /></span>
         <span class="text-2xs text-muted-foreground tabular-nums">{task.tabUids.length}</span>
+      </Button>
+      <Button
+        variant={activeTab === "terminals" ? "secondary" : "ghost"}
+        size="sm"
+        class="h-6 flex-1 justify-center px-1 text-xs"
+        onclick={() => (activeTab = "terminals")}
+      >
+        <Icon name="terminal" class="size-3" />
+        <span><Copy id="browser.timeline.kind_terminals" /></span>
+        <span class="text-2xs text-muted-foreground tabular-nums">{(task.terminals ?? []).length}</span>
       </Button>
     </div>
 
@@ -278,6 +312,40 @@
               <Copy id="browser.timeline.picker_empty_canvas" />
             </p>
           {/if}
+        {/each}
+      {:else if activeTab === "terminals"}
+        {#if onCreateTerminal}
+          <button
+            type="button"
+            class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            onclick={() => {
+              void onCreateTerminal();
+              onClose();
+            }}
+          >
+            <Icon name="plus" class="size-3.5 shrink-0" />
+            <span><Copy id="browser.timeline.open_terminal_in_task" /></span>
+          </button>
+        {/if}
+        {#each filteredTerminals as term (term.key)}
+          {@const checked = linkedTerminalKeys.has(term.key)}
+          <button
+            type="button"
+            class={cn(
+              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
+              checked && "bg-secondary/70 font-medium",
+            )}
+            onclick={() => onToggleTerminal?.(term)}
+          >
+            <Icon name="terminal" class="size-3.5 shrink-0 text-muted-foreground" />
+            <span class="min-w-0 flex-1 truncate">{term.title}</span>
+            <span class="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">{term.machineLabel}</span>
+            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
+          </button>
+        {:else}
+          <p class="px-2 py-4 text-center text-xs text-muted-foreground">
+            <Copy id="browser.timeline.picker_empty_terminals" />
+          </p>
         {/each}
       {:else}
         <button

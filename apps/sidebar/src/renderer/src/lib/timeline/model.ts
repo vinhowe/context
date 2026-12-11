@@ -1,17 +1,33 @@
-import { listLeaves, removeSurfaceFromLayout, singlePaneLayout } from "./layout";
+import { singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
+import {
+  linkAgentThread,
+  linkCanvasBoard,
+  linkOutlinerThread,
+  linkTab,
+  linkTerminal,
+  moveSurfaceBetweenTasks,
+  pruneLayoutField,
+  tasksForAgent,
+  tasksForCanvas,
+  tasksForOutliner,
+  tasksForTab,
+  tasksForTerminal,
+  toggleAgentThread,
+  toggleCanvasBoard,
+  toggleOutlinerThread,
+  toggleTabTask,
+  toggleTerminal,
+  unlinkTab,
+  updateTaskInState,
+} from "./surface-links";
 import { reorderTaskItem as reorderTaskItemInTask, unsplitTaskGroup as unsplitGroupInTask } from "./task-items";
 import { bumpKey } from "./workspace";
 import {
-  agentLinkKey,
   nextTaskColor,
   type LiveTabRef,
-  type MoveSurfaceRequest,
   type ReorderTaskItemRequest,
-  type TaskAgentLink,
-  type TaskCanvasLink,
   type TaskColorId,
-  type TaskLinkRef,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
   type TimelineState,
@@ -20,7 +36,27 @@ import {
   type WorkSession,
 } from "./types";
 
-export { EMPTY_TIMELINE, parseTimelineState };
+export {
+  EMPTY_TIMELINE,
+  linkAgentThread,
+  linkCanvasBoard,
+  linkOutlinerThread,
+  linkTab,
+  linkTerminal,
+  moveSurfaceBetweenTasks,
+  parseTimelineState,
+  tasksForAgent,
+  tasksForCanvas,
+  tasksForOutliner,
+  tasksForTab,
+  tasksForTerminal,
+  toggleAgentThread,
+  toggleCanvasBoard,
+  toggleOutlinerThread,
+  toggleTabTask,
+  toggleTerminal,
+  unlinkTab,
+};
 
 export const BOUNCE_COALESCE_MS = 60_000;
 const MAX_CLOSED_TABS_PER_TASK = 20;
@@ -28,17 +64,6 @@ const MAX_CLOSED_TABS_PER_TASK = 20;
 function makeId(prefix: string, now: number): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}_${now.toString(36)}_${rand}`;
-}
-
-function updateTask(state: TimelineState, taskId: string, fn: (task: TimelineTask) => TimelineTask): TimelineState {
-  const index = state.tasks.findIndex((t) => t.id === taskId);
-  if (index < 0) return state;
-  const current = state.tasks[index];
-  if (!current) return state;
-  const next = fn(current);
-  if (next === current) return state;
-  const tasks = state.tasks.with(index, next);
-  return { ...state, tasks };
 }
 
 function closeOpenSessions(sessions: readonly WorkSession[], now: number): WorkSession[] {
@@ -100,7 +125,7 @@ export function createTask(
 export function renameTask(state: TimelineState, taskId: string, name: string): TimelineState {
   const trimmed = name.trim();
   if (!trimmed) return state;
-  return updateTask(state, taskId, (t) => (t.name === trimmed ? t : { ...t, name: trimmed }));
+  return updateTaskInState(state, taskId, (t) => (t.name === trimmed ? t : { ...t, name: trimmed }));
 }
 
 export function deleteTask(state: TimelineState, taskId: string, now: number): TimelineState {
@@ -118,44 +143,8 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
   };
 }
 
-function pruneSplitGroupsByKey(
-  groups: readonly WorkspaceLayout[] | undefined,
-  surfaceKey: string,
-): readonly WorkspaceLayout[] | undefined {
-  if (!groups || groups.length === 0) return groups;
-  const pruned = groups
-    .map((g) => removeSurfaceFromLayout(g, surfaceKey))
-    .filter((g): g is WorkspaceLayout => g !== undefined && listLeaves(g.root).length > 1);
-  if (pruned.length === groups.length && pruned.every((g, i) => g === groups[i])) return groups;
-  return pruned.length > 0 ? pruned : undefined;
-}
-
-function pruneLayoutField(task: TimelineTask, surfaceKey: string): TimelineTask {
-  const layout = removeSurfaceFromLayout(task.layout, surfaceKey);
-  const splitGroups = pruneSplitGroupsByKey(task.splitGroups, surfaceKey);
-  if (layout === task.layout && splitGroups === task.splitGroups) return task;
-  const { layout: _l, splitGroups: _g, ...rest } = task;
-  return { ...rest, ...(layout ? { layout } : {}), ...(splitGroups ? { splitGroups } : {}) };
-}
-
-export function linkTab(state: TimelineState, taskId: string, uid: string): TimelineState {
-  return updateTask(state, taskId, (t) => (t.tabUids.includes(uid) ? t : { ...t, tabUids: [...t.tabUids, uid] }));
-}
-
-export function unlinkTab(state: TimelineState, taskId: string, uid: string): TimelineState {
-  return updateTask(state, taskId, (t) =>
-    t.tabUids.includes(uid) ? pruneLayoutField({ ...t, tabUids: t.tabUids.filter((u) => u !== uid) }, `tab:${uid}`) : t,
-  );
-}
-
-export function toggleTabTask(state: TimelineState, taskId: string, uid: string): TimelineState {
-  const task = state.tasks.find((t) => t.id === taskId);
-  if (!task) return state;
-  return task.tabUids.includes(uid) ? unlinkTab(state, taskId, uid) : linkTab(state, taskId, uid);
-}
-
 export function removeClosedTab(state: TimelineState, taskId: string, url: string): TimelineState {
-  return updateTask(state, taskId, (t) => ({ ...t, closedTabs: t.closedTabs.filter((c) => c.url !== url) }));
+  return updateTaskInState(state, taskId, (t) => ({ ...t, closedTabs: t.closedTabs.filter((c) => c.url !== url) }));
 }
 
 function recordClosedSnapshot(task: TimelineTask, snapshot: TaskTabSnapshot): TimelineTask {
@@ -225,121 +214,14 @@ export function reconcileLiveTabs(state: TimelineState, opts: ReconcileTabsOptio
   return next;
 }
 
-export function toggleOutlinerThread(state: TimelineState, taskId: string, link: TaskOutlinerLink): TimelineState {
-  return updateTask(state, taskId, (t) => {
-    const exists = t.outlinerThreads.some((o) => o.threadId === link.threadId);
-    const outlinerThreads = exists
-      ? t.outlinerThreads.filter((o) => o.threadId !== link.threadId)
-      : [...t.outlinerThreads, link];
-    const updated = { ...t, outlinerThreads };
-    return exists ? pruneLayoutField(updated, `outliner:${link.threadId}`) : updated;
-  });
-}
-
-export function toggleAgentThread(state: TimelineState, taskId: string, link: TaskAgentLink): TimelineState {
-  const targetKey = agentLinkKey(link.environmentId, link.threadId);
-  return updateTask(state, taskId, (t) => {
-    const exists = t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === targetKey);
-    const agentThreads = exists
-      ? t.agentThreads.filter((a) => agentLinkKey(a.environmentId, a.threadId) !== targetKey)
-      : [...t.agentThreads, link];
-    const updated = { ...t, agentThreads };
-    return exists ? pruneLayoutField(updated, `agent:${targetKey}`) : updated;
-  });
-}
-
-export function linkAgentThread(state: TimelineState, taskId: string, link: TaskAgentLink): TimelineState {
-  const targetKey = agentLinkKey(link.environmentId, link.threadId);
-  return updateTask(state, taskId, (t) => {
-    if (t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === targetKey)) return t;
-    return { ...t, agentThreads: [...t.agentThreads, link] };
-  });
-}
-
-export function linkOutlinerThread(state: TimelineState, taskId: string, link: TaskOutlinerLink): TimelineState {
-  return updateTask(state, taskId, (t) => {
-    if (t.outlinerThreads.some((o) => o.threadId === link.threadId)) return t;
-    return { ...t, outlinerThreads: [...t.outlinerThreads, link] };
-  });
-}
-
-export function toggleCanvasBoard(state: TimelineState, taskId: string, link: TaskCanvasLink): TimelineState {
-  return updateTask(state, taskId, (t) => {
-    const exists = t.canvasBoards.some((c) => c.boardId === link.boardId);
-    const canvasBoards = exists ? t.canvasBoards.filter((c) => c.boardId !== link.boardId) : [...t.canvasBoards, link];
-    const updated = { ...t, canvasBoards };
-    return exists ? pruneLayoutField(updated, `canvas:${link.boardId}`) : updated;
-  });
-}
-
-export function linkCanvasBoard(state: TimelineState, taskId: string, link: TaskCanvasLink): TimelineState {
-  return updateTask(state, taskId, (t) => {
-    if (t.canvasBoards.some((c) => c.boardId === link.boardId)) return t;
-    return { ...t, canvasBoards: [...t.canvasBoards, link] };
-  });
-}
-
-function linkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
-  if (item.kind === "browser") return linkTab(state, taskId, item.tabUid);
-  if (item.kind === "agent") {
-    return linkAgentThread(state, taskId, {
-      environmentId: item.environmentId,
-      threadId: item.threadId,
-      title: item.title,
-    });
-  }
-  if (item.kind === "canvas") return linkCanvasBoard(state, taskId, { boardId: item.boardId, title: item.title });
-  return linkOutlinerThread(state, taskId, { threadId: item.threadId, title: item.title });
-}
-
-function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
-  if (item.kind === "browser") return unlinkTab(state, taskId, item.tabUid);
-  if (item.kind === "agent") {
-    const key = agentLinkKey(item.environmentId, item.threadId);
-    return updateTask(state, taskId, (t) => {
-      if (!t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key)) return t;
-      return pruneLayoutField(
-        { ...t, agentThreads: t.agentThreads.filter((a) => agentLinkKey(a.environmentId, a.threadId) !== key) },
-        `agent:${key}`,
-      );
-    });
-  }
-  if (item.kind === "canvas") {
-    return updateTask(state, taskId, (t) => {
-      if (!t.canvasBoards.some((c) => c.boardId === item.boardId)) return t;
-      return pruneLayoutField(
-        { ...t, canvasBoards: t.canvasBoards.filter((c) => c.boardId !== item.boardId) },
-        `canvas:${item.boardId}`,
-      );
-    });
-  }
-  return updateTask(state, taskId, (t) => {
-    if (!t.outlinerThreads.some((o) => o.threadId === item.threadId)) return t;
-    return pruneLayoutField(
-      { ...t, outlinerThreads: t.outlinerThreads.filter((o) => o.threadId !== item.threadId) },
-      `outliner:${item.threadId}`,
-    );
-  });
-}
-
-/** Move (or Option-copy) any task surface between tasks or Unassigned, pruning layout from the source workspace on move. */
-export function moveSurfaceBetweenTasks(state: TimelineState, req: MoveSurfaceRequest): TimelineState {
-  if (req.fromTaskId === req.toTaskId) return state;
-  let next = req.toTaskId ? linkSurfaceRef(state, req.toTaskId, req.item) : state;
-  if (req.copy) return next;
-  if (req.fromTaskId) return unlinkSurfaceRef(next, req.fromTaskId, req.item);
-  if (req.item.kind === "browser" && next.unassignedLayout) {
-    next = setUnassignedLayout(next, removeSurfaceFromLayout(next.unassignedLayout, `tab:${req.item.tabUid}`));
-  }
-  return next;
-}
-
 export function unsplitTaskGroupInState(state: TimelineState, taskId: string, memberKey: string): TimelineState {
-  return updateTask(state, taskId, (t) => unsplitGroupInTask(t, memberKey));
+  return updateTaskInState(state, taskId, (t) => unsplitGroupInTask(t, memberKey));
 }
 
 export function reorderTaskItemInState(state: TimelineState, req: ReorderTaskItemRequest): TimelineState {
-  return updateTask(state, req.taskId, (t) => reorderTaskItemInTask(t, req.dragKey, req.targetKey, req.position));
+  return updateTaskInState(state, req.taskId, (t) =>
+    reorderTaskItemInTask(t, req.dragKey, req.targetKey, req.position),
+  );
 }
 
 export function setTaskLayout(
@@ -348,7 +230,7 @@ export function setTaskLayout(
   layout: WorkspaceLayout | undefined,
   splitGroups?: readonly WorkspaceLayout[],
 ): TimelineState {
-  return updateTask(state, taskId, (t) => {
+  return updateTaskInState(state, taskId, (t) => {
     const nextGroups = splitGroups !== undefined ? (splitGroups.length > 0 ? splitGroups : undefined) : t.splitGroups;
     if (t.layout === layout && t.splitGroups === nextGroups) return t;
     const { layout: _l, splitGroups: _g, ...rest } = t;
@@ -376,7 +258,7 @@ export function recordTaskItemFocus(
   itemKey: string,
   outlinerThreadId?: string,
 ): TimelineState {
-  return updateTask(state, taskId, (t) => {
+  return updateTaskInState(state, taskId, (t) => {
     const itemMru = bumpKey(t.itemMru, itemKey);
     const nextOutliner = outlinerThreadId ?? t.lastOutlinerThreadId;
     if (itemMru === t.itemMru && nextOutliner === t.lastOutlinerThreadId) return t;
@@ -417,23 +299,6 @@ export function promoteOutlinerToTask(
   };
   const withTask: TimelineState = { ...state, tasks: [...state.tasks, task] };
   return { state: activate ? switchTask(withTask, task.id, now) : withTask, task };
-}
-
-export function tasksForTab(state: TimelineState, uid: string): readonly TimelineTask[] {
-  return state.tasks.filter((t) => t.tabUids.includes(uid));
-}
-
-export function tasksForOutliner(state: TimelineState, threadId: string): readonly TimelineTask[] {
-  return state.tasks.filter((t) => t.outlinerThreads.some((o) => o.threadId === threadId));
-}
-
-export function tasksForAgent(state: TimelineState, environmentId: string, threadId: string): readonly TimelineTask[] {
-  const key = agentLinkKey(environmentId, threadId);
-  return state.tasks.filter((t) => t.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key));
-}
-
-export function tasksForCanvas(state: TimelineState, boardId: string): readonly TimelineTask[] {
-  return state.tasks.filter((t) => t.canvasBoards.some((c) => c.boardId === boardId));
 }
 
 export function unassignedTabs<T extends { readonly uid: string }>(

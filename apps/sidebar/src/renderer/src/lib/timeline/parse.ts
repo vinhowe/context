@@ -8,6 +8,7 @@ import {
   type TaskColorId,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
+  type TaskTerminalLink,
   type TimelineState,
   type TimelineTask,
   type WorkSession,
@@ -69,6 +70,26 @@ function parseCanvasLink(raw: unknown): TaskCanvasLink | null {
   return { boardId: raw.boardId, title: typeof raw.title === "string" ? raw.title : raw.boardId };
 }
 
+function nonEmptyStr(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+function parseTerminalLink(raw: unknown): TaskTerminalLink | null {
+  if (!isRecord(raw)) return null;
+  const environmentId = nonEmptyStr(raw.environmentId);
+  const threadId = nonEmptyStr(raw.threadId);
+  const terminalId = nonEmptyStr(raw.terminalId);
+  if (!environmentId || !threadId || !terminalId) return null;
+  const cwd = nonEmptyStr(raw.cwd);
+  return {
+    environmentId,
+    threadId,
+    terminalId,
+    ...(cwd ? { cwd } : {}),
+    title: nonEmptyStr(raw.title) ?? terminalId,
+  };
+}
+
 function parseTaskExtras(
   raw: Record<string, unknown>,
 ): Pick<TimelineTask, "itemMru" | "itemOrder" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
@@ -90,6 +111,7 @@ function parseTaskExtras(
 function parseTask(raw: unknown, index: number): TimelineTask | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
   if (!raw.id || !raw.name) return null;
+  const terminals = parseArray(raw.terminals, parseTerminalLink);
   return {
     id: raw.id,
     name: raw.name,
@@ -100,6 +122,7 @@ function parseTask(raw: unknown, index: number): TimelineTask | null {
     outlinerThreads: parseArray(raw.outlinerThreads, parseOutlinerLink),
     agentThreads: parseArray(raw.agentThreads, parseAgentLink),
     canvasBoards: parseArray(raw.canvasBoards, parseCanvasLink),
+    ...(terminals.length > 0 ? { terminals } : {}),
     ...parseTaskExtras(raw),
   };
 }

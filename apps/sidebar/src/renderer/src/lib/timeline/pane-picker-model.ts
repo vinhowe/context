@@ -1,13 +1,14 @@
 // Unified omnibox + workspace surface ranking for WorkspacePanePicker: merges open tabs,
 // agent threads, canvas boards, outliner notes, Chrome/Context history, URL navigation,
 // Google search suggestions, and inline domain autofill.
-import type { AgentThreadSummary } from "@context/agents";
+import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { classifyBrowserInput, normalizedUrlMatchKey } from "$shared/browser-url";
 import type { BrowserHistoryEntry } from "$shared/chrome-import";
 import { buildOmniboxItems, cleanDisplayUrl, computeInlineCompletion, type InlineCompletion } from "../browser/omnibox";
 import {
   agentLinkKey,
+  terminalLinkKey,
   type CanvasBoardOption,
   type OutlinerThreadOption,
   type PaneSurface,
@@ -18,7 +19,7 @@ export type PanePickerChoice =
   | {
       readonly kind: "surface";
       readonly key: string;
-      readonly icon: "globe" | "bot" | "pen" | "list-tree";
+      readonly icon: "globe" | "bot" | "pen" | "list-tree" | "terminal";
       readonly title: string;
       readonly subtitle: string;
       readonly inWorkspace: boolean;
@@ -53,6 +54,7 @@ export interface PanePickerInput {
   readonly agentThreads: readonly AgentThreadSummary[];
   readonly canvasBoards: readonly CanvasBoardOption[];
   readonly outlinerThreads: readonly OutlinerThreadOption[];
+  readonly terminals?: readonly AgentTerminalSummary[];
   readonly history: readonly BrowserHistoryEntry[];
   readonly searchSuggestions: readonly string[];
   readonly nowMs?: number;
@@ -72,12 +74,44 @@ function matchesAllTokens(haystack: string, tokens: readonly string[]): boolean 
 }
 
 function collectLinkedSets(task: TimelineTask | null) {
+  if (!task) {
+    const empty = new Set<string>();
+    return { tabs: empty, agents: empty, boards: empty, outliner: empty, terminals: empty };
+  }
   return {
-    tabs: new Set(task?.tabUids ?? []),
-    agents: new Set((task?.agentThreads ?? []).map((a) => agentLinkKey(a.environmentId, a.threadId))),
-    boards: new Set((task?.canvasBoards ?? []).map((c) => c.boardId)),
-    outliner: new Set((task?.outlinerThreads ?? []).map((o) => o.threadId)),
+    tabs: new Set(task.tabUids),
+    agents: new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))),
+    boards: new Set(task.canvasBoards.map((c) => c.boardId)),
+    outliner: new Set(task.outlinerThreads.map((o) => o.threadId)),
+    terminals: new Set((task.terminals ?? []).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
   };
+}
+
+function buildTerminalChoices(
+  terminals: readonly AgentTerminalSummary[] | undefined,
+  linked: ReadonlySet<string>,
+  tokens: readonly string[],
+): SurfaceChoice[] {
+  return (terminals ?? [])
+    .filter((t) => matchesAllTokens(`${t.title} ${t.cwd} ${t.machineLabel} terminal shell`, tokens))
+    .map((term) => {
+      const lk = terminalLinkKey(term.environmentId, term.threadId, term.terminalId);
+      return {
+        kind: "surface",
+        key: `terminal:${lk}`,
+        icon: "terminal",
+        title: term.title,
+        subtitle: `${term.machineLabel}, ${term.cwd.replace(/^\/(?:Users|home)\/[^/]+/, "~")}`,
+        inWorkspace: linked.has(lk),
+        surface: {
+          kind: "terminal",
+          environmentId: term.environmentId,
+          threadId: term.threadId,
+          terminalId: term.terminalId,
+          cwd: term.cwd,
+        },
+      };
+    });
 }
 
 function buildSurfaceChoices(input: PanePickerInput, tokens: readonly string[]): SurfaceChoice[] {
@@ -128,7 +162,10 @@ function buildSurfaceChoices(input: PanePickerInput, tokens: readonly string[]):
       inWorkspace: linked.outliner.has(thread.id),
       surface: { kind: "outliner", threadId: thread.id },
     }));
-  return [...tabs, ...agents, ...boards, ...notes].toSorted((a, b) => Number(b.inWorkspace) - Number(a.inWorkspace));
+  const terms = buildTerminalChoices(input.terminals, linked.terminals, tokens);
+  return [...tabs, ...agents, ...terms, ...boards, ...notes].toSorted(
+    (a, b) => Number(b.inWorkspace) - Number(a.inWorkspace),
+  );
 }
 
 function historyChoicesFromOmnibox(

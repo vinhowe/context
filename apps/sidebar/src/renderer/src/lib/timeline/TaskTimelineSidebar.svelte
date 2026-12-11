@@ -1,16 +1,16 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import type { AgentThreadSummary } from "@context/agents";
+  import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { SvelteSet } from "svelte/reactivity";
   import { copyPlain, draftPlaceholder } from "../copy";
   import type { BrowserStore } from "../browser/browser.svelte";
-  import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
+  import { TaskDragController } from "./drag.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
-  import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
+  import TimelineUnassignedSection from "./TimelineUnassignedSection.svelte";
   import { buildLiveTitleMap } from "./titles";
   import type { TimelineStore } from "./store.svelte";
   import type {
@@ -23,9 +23,9 @@
     TaskCanvasLink,
     TaskOutlinerLink,
     TaskTabSnapshot,
+    TaskTerminalLink,
     TimelineTask,
   } from "./types";
-  import { tabWorkspaceKey } from "./workspace";
 
   const {
     timeline,
@@ -36,6 +36,7 @@
     outlinerThreads,
     agentThreads,
     canvasBoards,
+    terminals = [],
     onSelectTab,
     onNewTab,
     onReopenClosedTab,
@@ -44,8 +45,10 @@
     onOpenOutlinerThread,
     onCreateOutlinerThread,
     onCreateCanvasBoard,
+    onCreateTerminal,
     onOpenAgentThread,
     onOpenCanvasBoard,
+    onOpenTerminal,
     onSplitSurface,
     onCreateTask,
     onSwitchTask,
@@ -63,6 +66,7 @@
     outlinerThreads: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
+    terminals?: readonly AgentTerminalSummary[];
     onSelectTab: (uid: string, split?: boolean, workspaceId?: string | null) => void;
     onNewTab: (url?: string) => void;
     onReopenClosedTab: (taskId: string, snap: TaskTabSnapshot, split?: boolean) => void;
@@ -71,8 +75,19 @@
     onOpenOutlinerThread: (threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
     onCreateCanvasBoard: (taskId: string, title: string) => Promise<void>;
+    onCreateTerminal: (taskId: string, environmentId?: string) => Promise<void>;
     onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean, workspaceId?: string | null) => void;
     onOpenCanvasBoard: (boardId: string, split?: boolean, workspaceId?: string | null) => void;
+    onOpenTerminal: (
+      ref: {
+        readonly environmentId: string;
+        readonly threadId: string;
+        readonly terminalId: string;
+        readonly cwd?: string;
+      },
+      split?: boolean,
+      workspaceId?: string | null,
+    ) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onCreateTask: (name: string) => TimelineTask | null;
     onSwitchTask: (taskId: string) => void;
@@ -85,10 +100,9 @@
 
   const drag = new TaskDragController();
   let newTaskName = $state("");
-  let unassignedOpen = $state(true);
   let linkPickerTarget = $state<{
     readonly taskId: string;
-    readonly tab: "tabs" | "outliner" | "agents" | "canvas";
+    readonly tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals";
   } | null>(null);
   let assignTabTarget = $state<BrowserTabSummary | null>(null);
   const collapsedTasks = new SvelteSet<string>();
@@ -98,7 +112,7 @@
 
   const liveTabs = $derived(browserStore.snapshot.tabs);
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
-  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards }));
+  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals }));
   const unassigned = $derived(timeline.unassignedTabs(liveTabs));
   const unassignedActive = $derived(timeline.state.activeTaskId === null);
   const extCount = $derived(browserStore.snapshot.extensions.length);
@@ -196,6 +210,7 @@
         tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
         tasksForCanvas={(boardId: string) => timeline.tasksForCanvas(boardId)}
+        tasksForTerminal={(envId: string, tid: string, termId: string) => timeline.tasksForTerminal(envId, tid, termId)}
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onActivateTask={() => onSwitchTask(entry.task.id)}
         {onPauseTask}
@@ -214,10 +229,22 @@
         onUnlinkAgent={(link: TaskAgentLink) => timeline.toggleAgentThread(entry.task.id, link)}
         onOpenCanvas={(link: TaskCanvasLink, split: boolean) => onOpenCanvasBoard(link.boardId, split, entry.task.id)}
         onUnlinkCanvas={(link: TaskCanvasLink) => timeline.toggleCanvasBoard(entry.task.id, link)}
+        onOpenTerminal={(link: TaskTerminalLink, split: boolean) =>
+          onOpenTerminal(
+            {
+              environmentId: link.environmentId,
+              threadId: link.threadId,
+              terminalId: link.terminalId,
+              ...(link.cwd ? { cwd: link.cwd } : {}),
+            },
+            split,
+            entry.task.id,
+          )}
+        onUnlinkTerminal={(link: TaskTerminalLink) => timeline.toggleTerminal(entry.task.id, link)}
         {onSplitSurface}
         onUnsplitGroup={(memberKey: string) => onUnsplitGroup(entry.task.id, memberKey)}
         onReorderItem={(req: ReorderTaskItemRequest) => timeline.reorderTaskItem(req)}
-        onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas") =>
+        onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
         {drag}
@@ -243,106 +270,19 @@
       </div>
     {/each}
 
-    {#if unassigned.length > 0 || drag.canDropOn(null)}
-      {@const unassignedDropOver = drag.isOver(null)}
-      <div
-        role="region"
-        aria-label={copyPlain("browser.timeline.unassigned")}
-        data-drop-workspace={UNASSIGNED_DROP_ID}
-        data-drop-label={copyPlain("browser.timeline.unassigned")}
-        class={cn(
-          "mt-1 rounded-control border px-1 py-1 transition-colors",
-          unassignedDropOver
-            ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
-            : unassignedActive
-              ? "border-border bg-sidebar-accent/45"
-              : "border-transparent border-t-sidebar-border",
-        )}
-      >
-        <div class="flex items-center gap-1 px-0.5">
-          <button
-            type="button"
-            tabindex={-1}
-            class={cn(
-              "flex h-6 min-w-0 flex-1 items-center gap-1.5 text-left text-2xs font-medium transition-colors outline-none",
-              unassignedActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-            onclick={onPauseTask}
-          >
-            <Icon name="inbox" class="size-3 shrink-0" />
-            <span class="min-w-0 flex-1 truncate"><Copy id="browser.timeline.unassigned" /></span>
-            <span class="tabular-nums">{unassigned.length}</span>
-          </button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={copyPlain(unassignedOpen ? "browser.timeline.collapse" : "browser.timeline.expand")}
-            class="text-muted-foreground"
-            onclick={() => (unassignedOpen = !unassignedOpen)}
-          >
-            <Icon name={unassignedOpen ? "chevron-down" : "chevron-right"} class="size-3" />
-          </Button>
-        </div>
-        {#if unassignedOpen && unassigned.length > 0}
-          <div class="mt-0.5 flex flex-col gap-0.5">
-            {#each unassigned as tab (tab.uid)}
-              {@const key = tabWorkspaceKey(tab.uid)}
-              <TimelineItemRow
-                title={tab.title || tab.url}
-                selected={focusedSurfaceKey === key}
-                visible={visibleSurfaceKeys.has(key)}
-                dragging={drag.dragging && drag.active?.key === `unassigned:${key}`}
-                removeLabel={copyPlain("browser.sidebar.close_tab")}
-                onOpen={(e: MouseEvent) => onSelectTab(tab.uid, e.shiftKey, null)}
-                onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
-                onRemove={() => onCloseTab(tab.uid)}
-                onPointerDown={(e: PointerEvent) =>
-                  drag.begin(
-                    e,
-                    {
-                      key: `unassigned:${key}`,
-                      surfaceKey: key,
-                      item: { kind: "browser", tabUid: tab.uid },
-                      fromTaskId: null,
-                      label: tab.title || tab.url,
-                    },
-                    { onMove: onMoveSurface },
-                  )}
-              >
-                {#snippet leading()}
-                  {#if tab.loading}
-                    <Icon
-                      name="loader"
-                      class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-                    />
-                  {:else if tab.favicon}
-                    <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
-                  {:else}
-                    <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
-                  {/if}
-                {/snippet}
-                {#snippet extraAction()}
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    tabindex={-1}
-                    aria-label={copyPlain("browser.timeline.assign_tasks")}
-                    class="opacity-0 transition-opacity group-hover/row:opacity-100"
-                    onclick={(e: MouseEvent) => {
-                      e.stopPropagation();
-                      assignTabTarget = tab;
-                    }}
-                  >
-                    <Icon name="tag" class="size-2.5" />
-                  </Button>
-                {/snippet}
-              </TimelineItemRow>
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {/if}
+    <TimelineUnassignedSection
+      tabs={unassigned}
+      active={unassignedActive}
+      {focusedSurfaceKey}
+      {visibleSurfaceKeys}
+      {drag}
+      {onPauseTask}
+      {onSelectTab}
+      {onSplitSurface}
+      {onCloseTab}
+      onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
+      {onMoveSurface}
+    />
   </div>
 
   <div class="flex items-center gap-1 border-t border-sidebar-border px-2 py-1.5">
@@ -420,6 +360,7 @@
     {outlinerThreads}
     {agentThreads}
     {canvasBoards}
+    {terminals}
     initialTab={linkPickerTarget.tab}
     onToggleTab={(uid: string) => timeline.toggleTabTask(linkPickerTask.id, uid)}
     onToggleOutliner={(thread: OutlinerThreadOption) =>
@@ -432,8 +373,17 @@
       })}
     onToggleCanvas={(board: CanvasBoardOption) =>
       timeline.toggleCanvasBoard(linkPickerTask.id, { boardId: board.id, title: board.title })}
+    onToggleTerminal={(term: AgentTerminalSummary) =>
+      timeline.toggleTerminal(linkPickerTask.id, {
+        environmentId: term.environmentId,
+        threadId: term.threadId,
+        terminalId: term.terminalId,
+        cwd: term.cwd,
+        title: term.title,
+      })}
     onCreateOutlinerThread={(name: string) => onCreateOutlinerThread(linkPickerTask.id, name)}
     onCreateCanvasBoard={(title: string) => onCreateCanvasBoard(linkPickerTask.id, title)}
+    onCreateTerminal={() => onCreateTerminal(linkPickerTask.id)}
     onOpenNewTab={() => handleNewTabInTask(linkPickerTask.id)}
     onClose={() => (linkPickerTarget = null)}
   />

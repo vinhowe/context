@@ -8,6 +8,7 @@
     agentsEnvironmentId,
     agentsLayout,
     agentsRoute,
+    agentTerminalSummaries,
     agentThreadSummaries,
     AgentsView,
     mruStore,
@@ -66,6 +67,7 @@
   } from "./timeline/multiplex-controller.svelte";
   import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
   import { TimelineStore } from "./timeline/store.svelte";
+  import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
   import { buildLiveTitleMap } from "./timeline/titles";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
@@ -104,6 +106,7 @@
   const browserRouteActive = $derived(agentsRoute.current.view === "browser");
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
   const agentThreads = $derived(agentThreadSummaries());
+  const terminals = $derived(agentTerminalSummaries());
 
   const outlinerThreads = $derived((track(outlinerStore.rev), listVisibleOutlinerThreads(outlinerStore)));
   const canvasBoards = $derived.by(() => {
@@ -182,6 +185,7 @@
         agentThreads,
         canvasBoards,
         outlinerThreads,
+        terminals,
       }),
     getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
     getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
@@ -194,12 +198,14 @@
     getAgentThreads: () => agentThreads,
     getOutlinerThreads: () => outlinerThreads,
     getCanvasBoards: () => canvasBoards,
+    getTerminals: () => terminals,
     openBrowserTab: ws.openBrowserTab,
     openRawBrowserTab: (url) => ws.openNewBrowserTab(url),
     openUnassignedBrowserTab: ws.openUnassignedBrowserTab,
     openAgentThread: ws.openAgentThread,
     openOutlinerThread: ws.openOutlinerThread,
     openCanvasBoard: ws.openCanvasBoard,
+    openTerminal: ws.openTerminal,
     createCanvasBoard: (title) => canvasBoardsStore.createBoard(title),
     ensureStage,
     syncBrowserTabForSurface: ws.syncBrowserTabForSurface,
@@ -231,6 +237,12 @@
     onOpenExtensions: () => agentsRoute.openExtensions(),
     getDestinationLabel: () => timelineHost.palette.getDestinationLabel(),
   });
+  const terminalPalette = createTerminalPaletteProvider({
+    isActive: () => timeline.focusedPane?.surface.kind === "terminal",
+    getTerminals: () => terminals,
+    onOpenTerminal: ws.openTerminal,
+    onCreateTerminal: ws.createNewTerminal,
+  });
 
   const initialDraft = $derived<AgentDraftSeed | null>(
     navTargets.draft ? { text: navTargets.draft.text, entryTitle: navTargets.draft.title } : null,
@@ -253,6 +265,7 @@
     getAgentThreads: () => agentThreads,
     getCanvasBoards: () => canvasBoards,
     getOutlinerThreads: () => outlinerThreads,
+    getTerminals: () => terminals,
     getCanvasHostConfig: (boardId) =>
       createCanvasHostConfig({ canvasServer, boardId, liveFrames: liveFramesBridge, paletteHost: canvasPalette.host }),
     isStoreReady: () => storeReady,
@@ -264,6 +277,7 @@
     },
     onOpenExtensions: () => agentsRoute.openExtensions(),
     onNewBrowserTabForPane: (paneId, url, split) => ws.openNewBrowserTab(url, paneId, split),
+    onOpenTerminalUrl: (url) => ws.openNewBrowserTab(url, undefined, true),
     onSplitDraggingChange: (dragging) => (splitDragging = dragging),
   });
 
@@ -336,6 +350,7 @@
     {outlinerThreads}
     {agentThreads}
     {canvasBoards}
+    {terminals}
     onSelectTab={ws.openBrowserTab}
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
     onReopenClosedTab={ws.reopenClosedTabForTask}
@@ -344,8 +359,10 @@
     onOpenOutlinerThread={ws.openOutlinerThread}
     onCreateOutlinerThread={timelineHost.createOutlinerForTask}
     onCreateCanvasBoard={timelineHost.createCanvasForTask}
+    onCreateTerminal={timelineHost.createTerminalForTask}
     onOpenAgentThread={ws.openAgentThread}
     onOpenCanvasBoard={ws.openCanvasBoard}
+    onOpenTerminal={ws.openTerminal}
     onSplitSurface={ws.splitWithSurface}
     onCreateTask={timelineHost.createTaskAndOpen}
     onSwitchTask={timelineHost.switchTaskAndRestore}
@@ -377,7 +394,13 @@
       stageTransparent={browserHole}
       {stageActiveSurface}
       onOpenSurface={ws.openSurfaceIntent}
-      paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
+      paletteProviders={[
+        outlinerPalette,
+        canvasPalette.provider,
+        browserPalette,
+        terminalPalette,
+        timelineHost.palette.provider,
+      ]}
       paletteDestination={timelineHost.palette.destinationHost}
       onMruStep={(delta) => timelineHost.stepTasks(delta)}
       onSplitThread={(envId, threadId) => ws.openAgentThread(envId, threadId, true)}
@@ -443,7 +466,7 @@
     {timeline}
     mru={timelineHost.mru}
     liveTabs={browserStore.snapshot.tabs}
-    liveTitlesByKey={buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards })}
+    liveTitlesByKey={buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals })}
     currentWorkspaceKey={focusedSurfaceKey}
     onOptionCycle={(phase: CyclePhase) => timelineHost.handleOptionCycle(phase, focusedSurfaceKey)}
     onSwitchTask={timelineHost.switchTaskAndRestore}

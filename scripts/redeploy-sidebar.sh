@@ -47,6 +47,7 @@ done
   vendor/t3code/package.json vendor/t3code/pnpm-lock.yaml vendor/t3code/pnpm-workspace.yaml vendor/t3code/.pnpmfile.cjs \
   vendor/t3code/tsconfig.base.json vendor/t3code/tsconfig.effect.json \
   vendor/t3code/patches \
+  vendor/t3code/apps/web/src/terminal/ghostty \
   vendor/t3code/apps/*/package.json \
   vendor/t3code/evals/package.json vendor/t3code/infra/*/package.json \
   vendor/t3code/oxlint-plugin-t3code/package.json vendor/t3code/scripts/package.json \

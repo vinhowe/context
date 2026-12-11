@@ -1,23 +1,23 @@
 // Cohesive workspace multiplexer controller: maps Agents surface intents to PaneSurfaces,
 // links surfaces to the active task, and builds WorkspaceStageContext.
-import type { AgentIssuesTarget, AgentSurfaceIntent, AgentThreadSummary } from "@context/agents";
-import type { CanvasHostConfig } from "@context/canvas-web/host";
+import type { AgentIssuesTarget, AgentSurfaceIntent } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { ContextOpenTarget } from "$shared/ipc";
 import type { Id } from "$shared/model";
-import { newThread as createOutlinerThread } from "../actions";
 import type { BrowserStore } from "../browser/browser.svelte";
 import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
-import type { CanvasBoardsStore } from "../canvas-boards.svelte";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
 import { pruneSlotsForLayout } from "./browser-bridge";
 import { preferredBrowserTabForActiveWorkspace, resolveTargetWorkspaceForSurface } from "./isolation";
 import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
-import type { WorkspaceStageContext } from "./stage-context";
+import { buildWorkspaceStageContext, linkSurfaceToActiveTask } from "./stage-context";
+import { createWorkspaceTerminal } from "./terminal-actions";
 import type { TimelineStore } from "./store.svelte";
-import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface, TaskTabSnapshot, WorkspaceLayout } from "./types";
+import type { PaneSurface, TaskTabSnapshot, WorkspaceLayout } from "./types";
+
+export { buildWorkspaceStageContext };
 
 const UTILITY_VIEWS: readonly string[] = ["issues", "providers", "extensions", "new"];
 
@@ -83,18 +83,7 @@ export function computeFocusedSurfaceKey(
   return surface ? paneSurfaceKey(surface) : null;
 }
 
-function linkSurfaceToTask(timeline: TimelineStore, surface: PaneSurface, title: string): void {
-  const taskId = timeline.state.activeTaskId;
-  if (!taskId) return;
-  if (surface.kind === "browser") timeline.linkTab(taskId, surface.tabUid);
-  else if (surface.kind === "agent") {
-    timeline.linkAgentThread(taskId, { environmentId: surface.environmentId, threadId: surface.threadId, title });
-  } else if (surface.kind === "canvas") {
-    timeline.linkCanvasBoard(taskId, { boardId: surface.boardId, title });
-  } else if (surface.kind === "outliner") {
-    timeline.linkOutlinerThread(taskId, { threadId: surface.threadId, title });
-  }
-}
+const linkSurfaceToTask = linkSurfaceToActiveTask;
 
 const PANE_COMMAND_ACTIONS: Readonly<Record<PaneCommand, (timeline: TimelineStore) => void>> = {
   "pane-split-right": (t) => t.splitFocused("row", { kind: "picker" }),
@@ -144,6 +133,17 @@ export interface WorkspaceSurfaceActions {
     workspaceId?: string | null,
   ) => void;
   readonly openCanvasBoard: (boardId: string, split?: boolean, workspaceId?: string | null) => void;
+  readonly openTerminal: (
+    ref: {
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly terminalId: string;
+      readonly cwd?: string;
+    },
+    split?: boolean,
+    workspaceId?: string | null,
+  ) => void;
+  readonly createNewTerminal: (opts?: { readonly environmentId?: string; readonly split?: boolean }) => Promise<void>;
   readonly openSurfaceIntent: (intent: AgentSurfaceIntent) => void;
   readonly splitWithSurface: (surface: PaneSurface) => void;
   readonly runPaneCommand: (cmd: PaneCommand) => void;
@@ -352,15 +352,28 @@ function toggleOutlinerSplitPane(
   else timeline.splitFocused("row", { kind: "picker" });
 }
 
+async function openNewTerminalInStage(
+  timeline: TimelineStore,
+  openTerminal: WorkspaceSurfaceActions["openTerminal"],
+  opts?: { readonly environmentId?: string; readonly split?: boolean },
+): Promise<void> {
+  const task = timeline.activeTask;
+  const opened = await createWorkspaceTerminal({ task, environmentId: opts?.environmentId });
+  if (!opened) return;
+  openTerminal(
+    { environmentId: opened.environmentId, threadId: opened.threadId, terminalId: opened.terminalId, cwd: opened.cwd },
+    opts?.split ?? false,
+    task?.id ?? null,
+  );
+}
+
 export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): WorkspaceSurfaceActions {
   const { timeline, browserStore, slotRegistry } = deps;
   const prune = (): void => pruneSlotsForLayout(timeline, slotRegistry);
-  const associate = (surface: PaneSurface, title?: string): void =>
-    linkSurfaceToTask(timeline, surface, title ?? deps.resolveSurfaceTitle(surface));
   const openNonBrowser = (surface: PaneSurface, split: boolean, workspaceId?: string | null): void => {
     deps.ensureStage();
     switchWorkspaceForSurface(deps, surface, split, workspaceId);
-    associate(surface);
+    linkSurfaceToTask(timeline, surface, deps.resolveSurfaceTitle(surface));
     timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
     prune();
   };
@@ -375,6 +388,8 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
   };
   const openAgentThread = (environmentId: string, threadId: string, split = false, workspaceId?: string | null): void =>
     openNonBrowser({ kind: "agent", environmentId, threadId }, split, workspaceId);
+  const openTerminal: WorkspaceSurfaceActions["openTerminal"] = (ref, split = false, workspaceId) =>
+    openNonBrowser({ kind: "terminal", ...ref }, split, workspaceId);
   const openers = { openAgent: openAgentThread, openOutliner: openOutlinerThread, openCanvas: openCanvasBoard };
   return {
     openBrowserTab: (uid, split = false, workspaceId) => openBrowserTabInStage(deps, uid, split, workspaceId),
@@ -386,6 +401,8 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
     openOutlinerThread,
     openAgentThread,
     openCanvasBoard,
+    openTerminal,
+    createNewTerminal: (opts) => openNewTerminalInStage(timeline, openTerminal, opts),
     openSurfaceIntent: (intent) => openSurfaceIntentInStage(deps, intent, openers),
     splitWithSurface: (surface) => splitSurfaceInStage(deps, surface),
     runPaneCommand: (cmd) => runStageAction(deps, () => executePaneCommand(cmd, timeline, browserStore)),
@@ -397,74 +414,5 @@ export function createWorkspaceSurfaceActions(deps: WorkspaceActionsDeps): Works
       if (surface.kind === "browser") browserStore.selectTab(surface.tabUid);
     },
     pruneSlots: prune,
-  };
-}
-
-export interface StageContextDeps {
-  readonly timeline: TimelineStore;
-  readonly browserStore: BrowserStore;
-  readonly slotRegistry: BrowserPaneSlotRegistry;
-  readonly canvasPalette: CanvasPaletteBridge;
-  readonly canvasBoardsStore: CanvasBoardsStore;
-  readonly getAgentThreads: () => readonly AgentThreadSummary[];
-  readonly getCanvasBoards: () => readonly CanvasBoardOption[];
-  readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
-  readonly getCanvasHostConfig: (boardId: string) => CanvasHostConfig;
-  readonly isStoreReady: () => boolean;
-  readonly getPrimaryCanvasPaneId: () => string | null;
-  readonly getPrimaryOutlinerPaneId: () => string | null;
-  readonly onSelectCanvasBoard: (boardId: string) => void;
-  readonly onOpenExtensions: () => void;
-  readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
-  readonly onSplitDraggingChange: (dragging: boolean) => void;
-}
-
-export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceStageContext {
-  const { timeline, browserStore, canvasPalette, canvasBoardsStore } = deps;
-  return {
-    timeline,
-    browserStore,
-    slotRegistry: deps.slotRegistry,
-    canvasPalette,
-    getAgentThreads: deps.getAgentThreads,
-    getCanvasBoards: deps.getCanvasBoards,
-    getOutlinerThreads: deps.getOutlinerThreads,
-    getCanvasHostConfig: deps.getCanvasHostConfig,
-    isStoreReady: deps.isStoreReady,
-    getPrimaryCanvasPaneId: deps.getPrimaryCanvasPaneId,
-    getPrimaryOutlinerPaneId: deps.getPrimaryOutlinerPaneId,
-    onOpenExtensions: deps.onOpenExtensions,
-    onNewBrowserTabForPane: deps.onNewBrowserTabForPane,
-    onPickSurfaceForPane: (paneId, surface, title, split = false) => {
-      linkSurfaceToTask(timeline, surface, title);
-      if (split) timeline.openSurface(surface, "split-right");
-      else timeline.replacePaneSurface(paneId, surface);
-      pruneSlotsForLayout(timeline, deps.slotRegistry);
-      if (surface.kind === "browser") {
-        browserStore.selectTab(surface.tabUid);
-      } else if (surface.kind === "canvas") {
-        deps.onSelectCanvasBoard(surface.boardId);
-      }
-    },
-    onLinkSurfaceToActiveTask: (surface, title) => linkSurfaceToTask(timeline, surface, title),
-    onCreateOutlinerForPane: async (paneId, name) => {
-      const targetTaskId = timeline.state.activeTaskId;
-      await outlinerStore.init();
-      const id = await createOutlinerThread(name);
-      if (targetTaskId) timeline.linkOutlinerThread(targetTaskId, { threadId: id, title: name });
-      if (timeline.state.activeTaskId === targetTaskId) {
-        timeline.replacePaneSurface(paneId, { kind: "outliner", threadId: id });
-      }
-    },
-    onCreateCanvasForPane: async (paneId, title) => {
-      const targetTaskId = timeline.state.activeTaskId;
-      const created = await canvasBoardsStore.createBoard(title);
-      if (!created) return;
-      if (targetTaskId) timeline.linkCanvasBoard(targetTaskId, { boardId: created.id, title: created.title });
-      if (timeline.state.activeTaskId === targetTaskId) {
-        timeline.replacePaneSurface(paneId, { kind: "canvas", boardId: created.id });
-      }
-    },
-    onSplitDraggingChange: deps.onSplitDraggingChange,
   };
 }

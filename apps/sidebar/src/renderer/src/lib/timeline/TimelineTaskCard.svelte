@@ -6,6 +6,7 @@
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { buildTaskSidebarEntries, type TaskSidebarItem } from "./task-items";
+  import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
     taskDotClass,
@@ -19,6 +20,7 @@
     type TaskLinkRef,
     type TaskOutlinerLink,
     type TaskTabSnapshot,
+    type TaskTerminalLink,
     type TimelineTask,
   } from "./types";
 
@@ -33,6 +35,7 @@
     tasksForOutliner,
     tasksForAgent,
     tasksForCanvas,
+    tasksForTerminal,
     onToggleExpand,
     onActivateTask,
     onPauseTask,
@@ -48,6 +51,8 @@
     onUnlinkAgent,
     onOpenCanvas,
     onUnlinkCanvas,
+    onOpenTerminal,
+    onUnlinkTerminal,
     onSplitSurface,
     onUnsplitGroup,
     onReorderItem,
@@ -66,6 +71,7 @@
     tasksForOutliner: (threadId: string) => readonly TimelineTask[];
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
     tasksForCanvas: (boardId: string) => readonly TimelineTask[];
+    tasksForTerminal: (envId: string, threadId: string, terminalId: string) => readonly TimelineTask[];
     onToggleExpand: () => void;
     onActivateTask: () => void;
     onPauseTask: () => void;
@@ -81,21 +87,27 @@
     onUnlinkAgent: (link: TaskAgentLink) => void;
     onOpenCanvas: (link: TaskCanvasLink, split: boolean) => void;
     onUnlinkCanvas: (link: TaskCanvasLink) => void;
+    onOpenTerminal: (link: TaskTerminalLink, split: boolean) => void;
+    onUnlinkTerminal: (link: TaskTerminalLink) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onUnsplitGroup: (memberKey: string) => void;
     onReorderItem: (req: ReorderTaskItemRequest) => void;
-    onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas") => void;
+    onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas" | "terminals") => void;
     onNewTabInTask: () => void;
     drag: TaskDragController;
     onMoveSurface: (req: MoveSurfaceRequest) => void;
   } = $props();
 
-  let showClosed = $state(false);
   const dropOver = $derived(drag.isOver(entry.task.id));
   const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
   const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
+  const terminalCount = $derived((entry.task.terminals ?? []).length);
   const itemCount = $derived(
-    liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,
+    liveTabCount +
+      entry.task.outlinerThreads.length +
+      entry.task.agentThreads.length +
+      entry.task.canvasBoards.length +
+      terminalCount,
   );
 
   function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
@@ -163,6 +175,32 @@
       onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "canvas", ...item.link }, item.link.title)}
     >
       {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
+    </TimelineItemRow>
+  {:else if item.kind === "terminal"}
+    <TimelineItemRow
+      title={item.link.title}
+      selected={focusedSurfaceKey === item.key}
+      visible={visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId).filter(
+        (t) => t.id !== entry.task.id,
+      )}
+      removeLabel={copyPlain("browser.timeline.unlink_item")}
+      onOpen={(e: MouseEvent) => onOpenTerminal(item.link, e.shiftKey)}
+      onSplit={() =>
+        onSplitSurface({
+          kind: "terminal",
+          environmentId: item.link.environmentId,
+          threadId: item.link.threadId,
+          terminalId: item.link.terminalId,
+          ...(item.link.cwd ? { cwd: item.link.cwd } : {}),
+        })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onUnlinkTerminal(item.link)}
+      onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "terminal", ...item.link }, item.link.title)}
+    >
+      {#snippet leading()}<Icon name="terminal" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
     </TimelineItemRow>
   {:else}
     {@const tab = item.tab}
@@ -361,6 +399,9 @@
           <Icon name="list-tree" class="size-2.5" />{entry.task.outlinerThreads.length}
         </span>
       {/if}
+      {#if terminalCount > 0}
+        <span class="inline-flex items-center gap-0.5"><Icon name="terminal" class="size-2.5" />{terminalCount}</span>
+      {/if}
       {#if entry.task.closedTabs.length > 0}
         <span><Copy id="browser.timeline.closed_count" params={{ count: entry.task.closedTabs.length }} /></span>
       {/if}
@@ -403,49 +444,7 @@
         {/if}
       {/each}
 
-      {#if entry.task.closedTabs.length > 0}
-        <button
-          type="button"
-          tabindex={-1}
-          class="flex h-5 items-center gap-1 px-1 text-2xs text-muted-foreground transition-colors hover:text-foreground"
-          onclick={() => (showClosed = !showClosed)}
-        >
-          <Icon name={showClosed ? "chevron-down" : "chevron-right"} class="size-2.5" />
-          <span class="tabular-nums">
-            <Copy id="browser.timeline.closed_count" params={{ count: entry.task.closedTabs.length }} />
-          </span>
-        </button>
-        {#if showClosed}
-          {#each entry.task.closedTabs as snap (snap.url)}
-            <div
-              class="group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <button
-                type="button"
-                tabindex={-1}
-                class="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none"
-                onclick={(e: MouseEvent) => onReopenSnapshot(snap, e.shiftKey)}
-              >
-                <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
-                <span class="min-w-0 flex-1 truncate">{snap.title}</span>
-              </button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                tabindex={-1}
-                aria-label={copyPlain("browser.timeline.dismiss_closed")}
-                class="opacity-0 transition-opacity group-hover/row:opacity-100"
-                onclick={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  onDismissSnapshot(snap.url);
-                }}
-              >
-                <Icon name="x" class="size-2.5" />
-              </Button>
-            </div>
-          {/each}
-        {/if}
-      {/if}
+      <TimelineClosedTabs closedTabs={entry.task.closedTabs} {onReopenSnapshot} {onDismissSnapshot} />
 
       {#if itemCount === 0 && entry.task.closedTabs.length === 0}
         <p class="px-1 py-0.5 text-2xs text-muted-foreground">

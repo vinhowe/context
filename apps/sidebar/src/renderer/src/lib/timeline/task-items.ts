@@ -2,13 +2,27 @@
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { findPaneById, listLeaves, paneSurfaceKey, singlePaneLayout } from "./layout";
 import { resolveDisplayTitle } from "./titles";
-import type { TaskAgentLink, TaskCanvasLink, TaskOutlinerLink, TimelineTask, WorkspaceLayout } from "./types";
-import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, tabWorkspaceKey } from "./workspace";
+import type {
+  TaskAgentLink,
+  TaskCanvasLink,
+  TaskOutlinerLink,
+  TaskTerminalLink,
+  TimelineTask,
+  WorkspaceLayout,
+} from "./types";
+import {
+  agentWorkspaceKey,
+  canvasWorkspaceKey,
+  outlinerWorkspaceKey,
+  tabWorkspaceKey,
+  terminalWorkspaceKey,
+} from "./workspace";
 
 export type TaskSidebarItem =
   | { readonly kind: "outliner"; readonly key: string; readonly link: TaskOutlinerLink }
   | { readonly kind: "agent"; readonly key: string; readonly link: TaskAgentLink }
   | { readonly kind: "canvas"; readonly key: string; readonly link: TaskCanvasLink }
+  | { readonly kind: "terminal"; readonly key: string; readonly link: TaskTerminalLink }
   | { readonly kind: "tab"; readonly key: string; readonly tab: BrowserTabSummary };
 
 export type TaskSidebarEntry =
@@ -20,6 +34,7 @@ function defaultItemKeys(task: TimelineTask): string[] {
     ...task.outlinerThreads.map((o) => outlinerWorkspaceKey(o.threadId)),
     ...task.agentThreads.map((a) => agentWorkspaceKey(a.environmentId, a.threadId)),
     ...task.canvasBoards.map((b) => canvasWorkspaceKey(b.boardId)),
+    ...(task.terminals ?? []).map((t) => terminalWorkspaceKey(t.environmentId, t.threadId, t.terminalId)),
     ...task.tabUids.map((uid) => tabWorkspaceKey(uid)),
   ];
 }
@@ -71,12 +86,11 @@ function withLiveTitle<T extends { readonly title: string }>(
   return title !== link.title ? { ...link, title } : link;
 }
 
-function buildItemLookup(
+function addNonTabItems(
   task: TimelineTask,
-  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  byKey: Map<string, TaskSidebarItem>,
   liveTitlesByKey?: ReadonlyMap<string, string>,
-): Map<string, TaskSidebarItem> {
-  const byKey = new Map<string, TaskSidebarItem>();
+): void {
   for (const link of task.outlinerThreads) {
     const key = outlinerWorkspaceKey(link.threadId);
     byKey.set(key, { kind: "outliner", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Note") });
@@ -89,6 +103,19 @@ function buildItemLookup(
     const key = canvasWorkspaceKey(link.boardId);
     byKey.set(key, { kind: "canvas", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Board") });
   }
+  for (const link of task.terminals ?? []) {
+    const key = terminalWorkspaceKey(link.environmentId, link.threadId, link.terminalId);
+    byKey.set(key, { kind: "terminal", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Terminal") });
+  }
+}
+
+function buildItemLookup(
+  task: TimelineTask,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  liveTitlesByKey?: ReadonlyMap<string, string>,
+): Map<string, TaskSidebarItem> {
+  const byKey = new Map<string, TaskSidebarItem>();
+  addNonTabItems(task, byKey, liveTitlesByKey);
   for (const uid of task.tabUids) {
     const tab = liveTabsByUid.get(uid);
     if (!tab) continue;

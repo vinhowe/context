@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
-  import type { AgentThreadSummary } from "@context/agents";
+  import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
   import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { normalizeBrowserUrl } from "$shared/browser-url";
@@ -19,11 +19,13 @@
     agentThreads,
     canvasBoards,
     outlinerThreads,
+    terminals = [],
     canClose,
     onPickSurface,
     onOpenUrl,
     onCreateOutliner,
     onCreateCanvas,
+    onCreateTerminal,
     onCancel,
   }: {
     browserStore: BrowserStore;
@@ -32,11 +34,13 @@
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
     outlinerThreads: readonly OutlinerThreadOption[];
+    terminals?: readonly AgentTerminalSummary[];
     canClose: boolean;
     onPickSurface: (surface: PaneSurface, title: string, split?: boolean) => void;
     onOpenUrl: (url?: string, split?: boolean) => void;
     onCreateOutliner: (name: string) => Promise<void>;
     onCreateCanvas: (title: string) => Promise<void>;
+    onCreateTerminal?: (environmentId?: string) => Promise<void>;
     onCancel: () => void;
   } = $props();
 
@@ -81,6 +85,7 @@
           agentThreads,
           canvasBoards,
           outlinerThreads,
+          terminals,
           history: rows,
           searchSuggestions,
         });
@@ -118,6 +123,7 @@
       agentThreads,
       canvasBoards,
       outlinerThreads,
+      terminals,
       history: historyResults,
       searchSuggestions,
     }),
@@ -259,6 +265,12 @@
         <Icon name="pen" class="size-3" />
         <span><Copy id="browser.multiplex.new_canvas" /></span>
       </Button>
+      {#if onCreateTerminal}
+        <Button variant="outline" size="sm" class="h-6 px-2 text-2xs" onclick={() => void onCreateTerminal()}>
+          <Icon name="terminal" class="size-3" />
+          <span><Copy id="browser.multiplex.new_terminal" /></span>
+        </Button>
+      {/if}
     </div>
 
     <div

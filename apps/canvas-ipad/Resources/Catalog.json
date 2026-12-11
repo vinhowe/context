@@ -1018,6 +1018,10 @@
     "status": "draft",
     "template": "New tab"
   },
+  "browser.multiplex.new_terminal": {
+    "status": "draft",
+    "template": "Terminal"
+  },
   "browser.multiplex.no_matching_surfaces": {
     "status": "draft",
     "template": "No matching surfaces."
@@ -1350,6 +1354,10 @@
     "status": "draft",
     "template": "Tabs"
   },
+  "browser.timeline.kind_terminals": {
+    "status": "draft",
+    "template": "Terminals"
+  },
   "browser.timeline.link_items": {
     "status": "draft",
     "template": "Link"
@@ -1414,6 +1422,10 @@
     "status": "draft",
     "template": "Open new tab in task"
   },
+  "browser.timeline.open_terminal_in_task": {
+    "status": "draft",
+    "template": "New terminal"
+  },
   "browser.timeline.outliner_pane": {
     "status": "draft",
     "template": "Outliner"
@@ -1437,6 +1449,10 @@
   "browser.timeline.picker_empty_tabs": {
     "status": "draft",
     "template": "No matching open tabs."
+  },
+  "browser.timeline.picker_empty_terminals": {
+    "status": "draft",
+    "template": "No active terminals."
   },
   "browser.timeline.picker_search": {
     "status": "draft",

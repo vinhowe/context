@@ -6279,3 +6279,39 @@ template = "my-project-id"
 [entries."agents.providers.config_gcp_location_placeholder"]
 status = "draft"
 template = "us-central1"
+
+[entries."agents.terminal.clear"]
+status = "draft"
+template = "Clear terminal"
+
+[entries."agents.terminal.restart"]
+status = "draft"
+template = "Restart"
+
+[entries."agents.terminal.close"]
+status = "draft"
+template = "Close terminal"
+
+[entries."agents.terminal.jump_bottom"]
+status = "draft"
+template = "Jump to bottom"
+
+[entries."agents.terminal.exited"]
+status = "draft"
+template = "Session exited"
+
+[entries."browser.multiplex.new_terminal"]
+status = "draft"
+template = "Terminal"
+
+[entries."browser.timeline.kind_terminals"]
+status = "draft"
+template = "Terminals"
+
+[entries."browser.timeline.open_terminal_in_task"]
+status = "draft"
+template = "New terminal"
+
+[entries."browser.timeline.picker_empty_terminals"]
+status = "draft"
+template = "No active terminals."

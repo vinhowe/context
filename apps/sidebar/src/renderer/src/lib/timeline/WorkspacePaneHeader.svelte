@@ -3,7 +3,7 @@
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { copyPlain } from "../copy";
 
-  type SurfaceIcon = "globe" | "bot" | "pen" | "list-tree" | "layout-grid";
+  type SurfaceIcon = "globe" | "bot" | "pen" | "list-tree" | "terminal" | "layout-grid";
 
   const {
     icon,

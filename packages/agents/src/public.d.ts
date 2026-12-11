@@ -18,6 +18,37 @@ export interface AgentThreadSummary {
   readonly archived: boolean;
 }
 
+export interface AgentTerminalSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly title: string;
+  readonly cwd: string;
+  readonly worktreePath: string | null;
+  readonly machineLabel: string;
+  readonly status: "starting" | "running" | "exited" | "error";
+  readonly hasRunningSubprocess: boolean;
+}
+
+export interface OpenTerminalRequest {
+  readonly environmentId?: string | undefined;
+  readonly threadId: string;
+  readonly terminalId?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly worktreePath?: string | null | undefined;
+  readonly cols?: number | undefined;
+  readonly rows?: number | undefined;
+}
+
+export interface OpenedTerminalHandle {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly cwd: string;
+  readonly title: string;
+}
+
 export interface AgentDraftSeed {
   readonly text: string;
   readonly entryTitle?: string | undefined;
@@ -162,6 +193,18 @@ export interface AgentThreadPaneProps {
   showTopbar?: boolean | undefined;
 }
 
+export interface AgentTerminalPaneProps {
+  environmentId: string;
+  threadId: string;
+  terminalId: string;
+  cwd?: string | undefined;
+  worktreePath?: string | null | undefined;
+  paneActive?: boolean | undefined;
+  showTopbar?: boolean | undefined;
+  onOpenUrl?: ((url: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
+}
+
 export const agentsRoute: {
   readonly current: {
     readonly view: string;
@@ -182,6 +225,15 @@ export interface AgentMachineSummary {
 
 export const AgentsView: Component<AgentsViewProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
+export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
+export function agentTerminalSummaries(): readonly AgentTerminalSummary[];
+export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string;
+export function terminalSummaryKey(environmentId: string, threadId: string, terminalId: string): string;
+export function openTerminalSession(req: OpenTerminalRequest): Promise<OpenedTerminalHandle | null>;
+export function closeTerminalSession(
+  environmentId: string,
+  input: { readonly threadId: string; readonly terminalId?: string; readonly deleteHistory?: boolean },
+): Promise<void>;

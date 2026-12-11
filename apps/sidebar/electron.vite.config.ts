@@ -72,6 +72,8 @@ export default defineConfig({
       alias: {
         $lib: resolve(__dirname, "src/renderer/src/lib"),
         $shared: shared,
+        $ghostty: resolve(repoRoot, "vendor/t3code/apps/web/src/terminal/ghostty"),
+        "@t3tools/shared/keybindings": resolve(repoRoot, "vendor/t3code/packages/shared/src/keybindings.ts"),
         "$canvas-wasm": canvasWasmEntry,
       },
       dedupe: ["effect", "svelte"],

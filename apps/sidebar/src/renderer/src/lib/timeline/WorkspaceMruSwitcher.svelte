@@ -86,6 +86,8 @@
                 <Icon name="bot" class="size-3.5" />
               {:else if item.kind === "canvas"}
                 <Icon name="pen" class="size-3.5" />
+              {:else if item.kind === "terminal"}
+                <Icon name="terminal" class="size-3.5" />
               {:else}
                 <Icon name="list-tree" class="size-3.5" />
               {/if}

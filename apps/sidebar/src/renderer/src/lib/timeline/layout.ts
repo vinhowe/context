@@ -1,6 +1,7 @@
 // Pure binary split-tree operations, geometric focus navigation, and persistence for workspace panes.
 import {
   agentLinkKey,
+  terminalLinkKey,
   type LeafPaneNode,
   type PaneAxis,
   type PaneDirection,
@@ -31,6 +32,9 @@ export function paneSurfaceKey(surface: PaneSurface): string | null {
   if (surface.kind === "agent") return `agent:${agentLinkKey(surface.environmentId, surface.threadId)}`;
   if (surface.kind === "canvas") return `canvas:${surface.boardId}`;
   if (surface.kind === "outliner") return `outliner:${surface.threadId}`;
+  if (surface.kind === "terminal") {
+    return `terminal:${terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId)}`;
+  }
   return null;
 }
 
@@ -401,6 +405,14 @@ const SURFACE_PARSERS: Readonly<Record<string, (raw: Record<string, unknown>) =>
   outliner: (r) => {
     const threadId = nonEmpty(r.threadId);
     return threadId ? { kind: "outliner", threadId } : null;
+  },
+  terminal: (r) => {
+    const environmentId = nonEmpty(r.environmentId);
+    const threadId = nonEmpty(r.threadId);
+    const terminalId = nonEmpty(r.terminalId);
+    if (!environmentId || !threadId || !terminalId) return null;
+    const cwd = nonEmpty(r.cwd);
+    return { kind: "terminal", environmentId, threadId, terminalId, ...(cwd ? { cwd } : {}) };
   },
   picker: () => ({ kind: "picker" }),
 };

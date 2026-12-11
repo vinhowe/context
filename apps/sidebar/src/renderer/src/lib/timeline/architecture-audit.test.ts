@@ -18,6 +18,7 @@ import {
   linkCanvasBoard,
   linkOutlinerThread,
   linkTab,
+  linkTerminal,
   moveSurfaceBetweenTasks,
   pauseTask,
   reconcileLiveTabs,
@@ -134,9 +135,11 @@ describe("workspace architecture audit: single-owner boundaries", () => {
       /\.outlinerThreads\[\d+\]\??\.title\b/,
       /\.agentThreads\[\d+\]\??\.title\b/,
       /\.canvasBoards\[\d+\]\??\.title\b/,
+      /\.terminals\??\[\d+\]\??\.title\b/,
       /\.outlinerThreads\.map\([^)]*=>\s*\w+\.title\b/,
       /\.agentThreads\.map\([^)]*=>\s*\w+\.title\b/,
       /\.canvasBoards\.map\([^)]*=>\s*\w+\.title\b/,
+      /\.terminals\??\.map\([^)]*=>\s*\w+\.title\b/,
     ];
     const violations: string[] = [];
     for (const file of listTimelineSourceFiles()) {
@@ -194,6 +197,20 @@ describe("workspace architecture audit: state-machine isolation invariants", () 
       ],
       outlinerThreads: [{ id: "01M4HDNSHP5P7Z0RCYMF5QHHKV", title: "Architecture Notes" }],
       canvasBoards: [{ id: "brd_01ABC", title: "System Map" }],
+      terminals: [
+        {
+          key: "env/task:a/term-1",
+          environmentId: "env",
+          threadId: "task:a",
+          terminalId: "term-1",
+          title: "pnpm test",
+          cwd: "/repo",
+          worktreePath: null,
+          machineLabel: "local",
+          status: "running",
+          hasRunningSubprocess: true,
+        },
+      ],
     });
 
     const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
@@ -215,6 +232,13 @@ describe("workspace architecture audit: state-machine isolation invariants", () 
       title: "[[01M4HDNSHP5P7Z0RCYMF5QHHKV]]",
     });
     state = linkCanvasBoard(state, b.task.id, { boardId: "brd_01ABC", title: "brd_01ABC" });
+    state = linkTerminal(state, a.task.id, {
+      environmentId: "env",
+      threadId: "task:a",
+      terminalId: "term-1",
+      cwd: "/repo",
+      title: "Terminal 1",
+    });
     state = linkTab(state, b.task.id, "t-b1");
     check("linked surfaces");
 
@@ -242,6 +266,20 @@ describe("workspace architecture audit: state-machine isolation invariants", () 
       toTaskId: b.task.id,
     });
     check("moved t-a1 from A to B");
+
+    state = moveSurfaceBetweenTasks(state, {
+      item: {
+        kind: "terminal",
+        environmentId: "env",
+        threadId: "task:a",
+        terminalId: "term-1",
+        cwd: "/repo",
+        title: "pnpm test",
+      },
+      fromTaskId: a.task.id,
+      toTaskId: b.task.id,
+    });
+    check("moved terminal from A to B");
 
     state = unsplitTaskGroupInState(state, a.task.id, "agent:env/thread:p:1");
     check("unsplit Task A");

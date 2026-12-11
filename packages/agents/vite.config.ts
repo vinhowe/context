@@ -61,7 +61,13 @@ export default defineConfig({
     svelte(),
   ],
   resolve: {
-    alias: { $lib: NodeURL.fileURLToPath(new URL("./src/lib", import.meta.url)) },
+    alias: {
+      $lib: NodeURL.fileURLToPath(new URL("./src/lib", import.meta.url)),
+      $ghostty: NodeURL.fileURLToPath(new URL("../../vendor/t3code/apps/web/src/terminal/ghostty", import.meta.url)),
+      "@t3tools/shared/keybindings": NodeURL.fileURLToPath(
+        new URL("../../vendor/t3code/packages/shared/src/keybindings.ts", import.meta.url),
+      ),
+    },
     // T3's packages (vendor/t3code) bring their own effect; one copy runs, note-agent's.
     dedupe: ["effect"],
   },
