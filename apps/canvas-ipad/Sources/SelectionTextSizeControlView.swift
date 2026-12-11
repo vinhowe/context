@@ -119,20 +119,13 @@ struct SelectionTextSizeControlView: View {
     let menuLabel = review?.entry(id: "text_size.presets_label")?.template ?? "Text size"
 
     HStack(spacing: 4) {
-      Button {
-        tooltipCoordinator?.dismiss()
-        onAdjustSize(-2.0)
-      } label: {
-        ContextIcon(.minus, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: false))
-      .accessibilityLabel("Decrease font size")
-      .accessibilityIdentifier("selection-font-size-minus")
-      .canvasHoverTooltip(
-        id: "selection.text_size.minus",
-        label: "Smaller text",
-        placement: .top
-      )
+      ChromeIconButton(
+        icon: .minus,
+        label: "Decrease font size",
+        tooltipLabel: "Smaller text",
+        identifier: "selection-font-size-minus",
+        tooltipId: "selection.text_size.minus"
+      ) { onAdjustSize(-2.0) }
 
       Button {
         tooltipCoordinator?.dismiss()
@@ -167,20 +160,13 @@ struct SelectionTextSizeControlView: View {
         }
       }
 
-      Button {
-        tooltipCoordinator?.dismiss()
-        onAdjustSize(2.0)
-      } label: {
-        ContextIcon(.plus, size: 15)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: false))
-      .accessibilityLabel("Increase font size")
-      .accessibilityIdentifier("selection-font-size-plus")
-      .canvasHoverTooltip(
-        id: "selection.text_size.plus",
-        label: "Larger text",
-        placement: .top
-      )
+      ChromeIconButton(
+        icon: .plus,
+        label: "Increase font size",
+        tooltipLabel: "Larger text",
+        identifier: "selection-font-size-plus",
+        tooltipId: "selection.text_size.plus"
+      ) { onAdjustSize(2.0) }
     }
   }
 

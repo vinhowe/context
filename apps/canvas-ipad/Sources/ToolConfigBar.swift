@@ -70,41 +70,28 @@ struct ToolConfigBar: View {
   private var inkConfigBar: some View {
     let penLabel = CanvasCopy.text("tool.pen_mode")
     let highlighterLabel = CanvasCopy.text("tool.highlighter_mode")
+    let addColorLabel = review?.entry(id: "tool.add_color")?.template ?? "Add color"
     return podGroupLayout {
       FloatingBar(axis: edge.axis) {
-        Button {
-          tooltipCoordinator?.dismiss()
+        ChromeIconButton(
+          icon: .pen, active: !isHighlighter, horizontalPadding: 0, minWidth: 36,
+          label: penLabel, identifier: "tool-mode-pen",
+          tooltipId: "tool_config.mode.pen", tooltipPlacement: tooltipPlacement,
+          tooltipEnabled: tooltipsEnabled
+        ) {
           editingPenSlot = nil
           bridge.setToolMode(.ink)
-        } label: {
-          ContextIcon(.pen, size: 15)
         }
-        .buttonStyle(ConcentricBarButtonStyle(active: !isHighlighter, horizontalPadding: 0, minWidth: 36))
-        .accessibilityLabel(penLabel)
-        .accessibilityIdentifier("tool-mode-pen")
-        .canvasHoverTooltip(
-          id: "tool_config.mode.pen",
-          label: penLabel,
-          placement: tooltipPlacement,
-          enabled: tooltipsEnabled
-        )
 
-        Button {
-          tooltipCoordinator?.dismiss()
+        ChromeIconButton(
+          icon: .highlighter, active: isHighlighter, horizontalPadding: 0, minWidth: 36,
+          label: highlighterLabel, identifier: "tool-mode-highlighter",
+          tooltipId: "tool_config.mode.highlighter", tooltipPlacement: tooltipPlacement,
+          tooltipEnabled: tooltipsEnabled
+        ) {
           editingPenSlot = nil
           bridge.setToolMode(.highlighter)
-        } label: {
-          ContextIcon(.highlighter, size: 15)
         }
-        .buttonStyle(ConcentricBarButtonStyle(active: isHighlighter, horizontalPadding: 0, minWidth: 36))
-        .accessibilityLabel(highlighterLabel)
-        .accessibilityIdentifier("tool-mode-highlighter")
-        .canvasHoverTooltip(
-          id: "tool_config.mode.highlighter",
-          label: highlighterLabel,
-          placement: tooltipPlacement,
-          enabled: tooltipsEnabled
-        )
       }
 
       FloatingBar(axis: edge.axis) {
@@ -118,20 +105,14 @@ struct ToolConfigBar: View {
           colorSwatchButton(idx: idx, oklch: oklch)
         }
 
-        Button {
-          tooltipCoordinator?.dismiss()
+        ChromeIconButton(
+          icon: .plus, iconSize: 16, strokeWidth: 2.25, horizontalPadding: 0, minWidth: 36,
+          label: addColorLabel,
+          tooltipId: "tool_config.add_color", tooltipPlacement: tooltipPlacement,
+          tooltipEnabled: tooltipsEnabled && !showAddColor
+        ) {
           showAddColor = true
-        } label: {
-          ContextIcon(.plus, size: 16, strokeWidth: 2.25)
         }
-        .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
-        .accessibilityLabel(review?.entry(id: "tool.add_color")?.template ?? "Add color")
-        .canvasHoverTooltip(
-          id: "tool_config.add_color",
-          label: review?.entry(id: "tool.add_color")?.template ?? "Add color",
-          placement: tooltipPlacement,
-          enabled: tooltipsEnabled && !showAddColor
-        )
         .popover(isPresented: $showAddColor, arrowEdge: popoverArrowEdge) {
           VStack(spacing: 12) {
             ColorPicker("New ink color", selection: $draftColor, supportsOpacity: false)
