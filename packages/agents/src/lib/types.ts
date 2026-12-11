@@ -2,7 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { Snippet } from "svelte";
 import type { CopyStore } from "./copy";
 import type { BuildInfo } from "./issues.svelte";
-import type { SurfacePaletteProvider } from "./palette-provider";
+import type { PaletteDestinationHost, SurfacePaletteProvider } from "./palette-provider";
 
 export interface AgentThreadRef {
   readonly environmentId: EnvironmentId;
@@ -34,13 +34,19 @@ export interface AgentsViewProps {
   initialBrowser?: number | null | undefined;
   initialExtensions?: number | null | undefined;
   sidebarNavExtra?: Snippet | undefined;
+  sidebarBody?: Snippet | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
   browserHeader?: Snippet | undefined;
   browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
   extensionsHeader?: Snippet | undefined;
   extensions?: Snippet<[{ active: boolean }]> | undefined;
+  stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
+  stageActive?: boolean | undefined;
+  stageTransparent?: boolean | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
+  paletteDestination?: PaletteDestinationHost | undefined;
+  onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;

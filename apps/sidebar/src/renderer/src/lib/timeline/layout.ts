@@ -1,0 +1,400 @@
+// Pure binary split-tree operations, geometric focus navigation, and persistence for workspace panes.
+import {
+  agentLinkKey,
+  type LeafPaneNode,
+  type PaneAxis,
+  type PaneDirection,
+  type PaneNode,
+  type PaneSurface,
+  type WorkspaceLayout,
+} from "./types";
+
+const MIN_RATIO = 0.15;
+const MAX_RATIO = 0.85;
+const DEFAULT_RATIO = 0.5;
+const MAX_TREE_DEPTH = 6;
+
+let paneSeq = 0;
+
+function makePaneId(prefix = "pane"): string {
+  paneSeq += 1;
+  return `${prefix}_${Date.now().toString(36)}_${paneSeq.toString(36)}`;
+}
+
+function clampSplitRatio(ratio: number): number {
+  if (!Number.isFinite(ratio)) return DEFAULT_RATIO;
+  return Math.max(MIN_RATIO, Math.min(MAX_RATIO, Math.round(ratio * 1000) / 1000));
+}
+
+export function paneSurfaceKey(surface: PaneSurface): string | null {
+  if (surface.kind === "browser") return `tab:${surface.tabUid}`;
+  if (surface.kind === "agent") return `agent:${agentLinkKey(surface.environmentId, surface.threadId)}`;
+  if (surface.kind === "canvas") return `canvas:${surface.boardId}`;
+  if (surface.kind === "outliner") return `outliner:${surface.threadId}`;
+  return null;
+}
+
+export function singlePaneLayout(surface: PaneSurface, id = makePaneId()): WorkspaceLayout {
+  return {
+    root: { kind: "leaf", id, surface },
+    focusedPaneId: id,
+    zoomedPaneId: null,
+  };
+}
+
+export function listLeaves(node: PaneNode): LeafPaneNode[] {
+  if (node.kind === "leaf") return [node];
+  return [...listLeaves(node.first), ...listLeaves(node.second)];
+}
+
+/** Leaves currently visible in `layout` (either the zoomed leaf or all leaves). */
+function visibleLayoutLeaves(layout: WorkspaceLayout | undefined): readonly LeafPaneNode[] {
+  if (!layout) return [];
+  const zoomed = layout.zoomedPaneId ? findPaneById(layout.root, layout.zoomedPaneId) : null;
+  return zoomed ? [zoomed] : listLeaves(layout.root);
+}
+
+/** Visible browser pane IDs, optionally filtered to tabs present in `liveTabs`. */
+export function visibleBrowserPaneIdsForLayout(
+  layout: WorkspaceLayout | undefined,
+  liveTabs?: readonly { readonly uid: string }[],
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const known = liveTabs ? new Set(liveTabs.map((t) => t.uid)) : null;
+  for (const leaf of visibleLayoutLeaves(layout)) {
+    if (leaf.surface.kind === "browser" && (!known || known.has(leaf.surface.tabUid))) {
+      ids.add(leaf.id);
+    }
+  }
+  return ids;
+}
+
+/** Surface keys for all currently visible panes in `layout`. */
+export function visibleSurfaceKeysForLayout(layout: WorkspaceLayout | undefined): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const leaf of visibleLayoutLeaves(layout)) {
+    const key = paneSurfaceKey(leaf.surface);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/** Primary visible pane owning a single-instance surface (`canvas` or `outliner`), preferring focus. */
+export function primaryPaneIdForKind(layout: WorkspaceLayout | undefined, kind: "canvas" | "outliner"): string | null {
+  if (!layout) return null;
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused?.surface.kind === kind) return focused.id;
+  return visibleLayoutLeaves(layout).find((l) => l.surface.kind === kind)?.id ?? null;
+}
+
+/** True when at least one visible browser pane has a materialized (non-unloaded) tab. */
+export function hasLiveBrowserHoleInLayout(
+  layout: WorkspaceLayout | undefined,
+  liveTabs: readonly { readonly uid: string; readonly unloaded?: boolean }[],
+): boolean {
+  const ready = new Set(liveTabs.filter((t) => !t.unloaded).map((t) => t.uid));
+  return visibleLayoutLeaves(layout).some((leaf) => leaf.surface.kind === "browser" && ready.has(leaf.surface.tabUid));
+}
+
+export function findPaneById(node: PaneNode, paneId: string): LeafPaneNode | null {
+  if (node.kind === "leaf") return node.id === paneId ? node : null;
+  return findPaneById(node.first, paneId) ?? findPaneById(node.second, paneId);
+}
+
+function findPaneBySurfaceKey(node: PaneNode, key: string): LeafPaneNode | null {
+  if (node.kind === "leaf") return paneSurfaceKey(node.surface) === key ? node : null;
+  return findPaneBySurfaceKey(node.first, key) ?? findPaneBySurfaceKey(node.second, key);
+}
+
+export function findPaneByKind(node: PaneNode, kind: PaneSurface["kind"]): LeafPaneNode | null {
+  if (node.kind === "leaf") return node.surface.kind === kind ? node : null;
+  return findPaneByKind(node.first, kind) ?? findPaneByKind(node.second, kind);
+}
+
+function mapTree(node: PaneNode, fn: (leaf: LeafPaneNode) => PaneNode): PaneNode {
+  if (node.kind === "leaf") return fn(node);
+  const first = mapTree(node.first, fn);
+  const second = mapTree(node.second, fn);
+  if (first === node.first && second === node.second) return node;
+  return { ...node, first, second };
+}
+
+function normalizeLayout(root: PaneNode, focusedPaneId: string, zoomedPaneId: string | null): WorkspaceLayout {
+  const leaves = listLeaves(root);
+  const validFocus = leaves.some((l) => l.id === focusedPaneId) ? focusedPaneId : (leaves[0]?.id ?? focusedPaneId);
+  const validZoom =
+    leaves.length > 1 && zoomedPaneId && leaves.some((l) => l.id === zoomedPaneId) ? zoomedPaneId : null;
+  return { root, focusedPaneId: validFocus, zoomedPaneId: validZoom };
+}
+
+export function splitPane(
+  layout: WorkspaceLayout,
+  targetPaneId: string,
+  axis: PaneAxis,
+  newSurface: PaneSurface = { kind: "picker" },
+): WorkspaceLayout {
+  const newLeafId = makePaneId();
+  const splitId = makePaneId("split");
+  const root = mapTree(layout.root, (leaf) => {
+    if (leaf.id !== targetPaneId) return leaf;
+    return {
+      kind: "split",
+      id: splitId,
+      axis,
+      ratio: DEFAULT_RATIO,
+      first: leaf,
+      second: { kind: "leaf", id: newLeafId, surface: newSurface },
+    };
+  });
+  if (root === layout.root) return layout;
+  return { root, focusedPaneId: newLeafId, zoomedPaneId: null };
+}
+
+function removeLeaf(node: PaneNode, paneId: string): PaneNode | null {
+  if (node.kind === "leaf") return node.id === paneId ? null : node;
+  const first = removeLeaf(node.first, paneId);
+  const second = removeLeaf(node.second, paneId);
+  if (first === null) return second;
+  if (second === null) return first;
+  if (first === node.first && second === node.second) return node;
+  return { ...node, first, second };
+}
+
+export function closePane(layout: WorkspaceLayout, targetPaneId: string): WorkspaceLayout | null {
+  const leaves = listLeaves(layout.root);
+  if (leaves.length <= 1) return null;
+  const idx = leaves.findIndex((l) => l.id === targetPaneId);
+  if (idx < 0) return layout;
+  const nextRoot = removeLeaf(layout.root, targetPaneId);
+  if (!nextRoot) return null;
+  const fallback = leaves[idx - 1]?.id ?? leaves[idx + 1]?.id ?? "";
+  const nextFocus = layout.focusedPaneId === targetPaneId ? fallback : layout.focusedPaneId;
+  return normalizeLayout(nextRoot, nextFocus, layout.zoomedPaneId);
+}
+
+export function setPaneSurface(layout: WorkspaceLayout, paneId: string, surface: PaneSurface): WorkspaceLayout {
+  const root = mapTree(layout.root, (leaf) => (leaf.id === paneId ? { ...leaf, surface } : leaf));
+  const zoomedPaneId = layout.zoomedPaneId && layout.zoomedPaneId !== paneId ? null : layout.zoomedPaneId;
+  return { ...layout, root, focusedPaneId: paneId, zoomedPaneId };
+}
+
+function replacementTargetPaneId(layout: WorkspaceLayout, kind: PaneSurface["kind"]): string {
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused && focused.surface.kind !== "picker" && focused.surface.kind !== kind) {
+    const sameKind = findPaneByKind(layout.root, kind);
+    if (sameKind) return sameKind.id;
+  }
+  return layout.focusedPaneId;
+}
+
+/**
+ * Open `surface` in the layout:
+ * - If already visible in a pane, focus that pane.
+ * - For explicit splits, split the focused pane.
+ * - Otherwise prefer filling a focused picker, else replacing a pane of the same kind
+ *   (so clicking a browser tab doesn't clobber a focused Agent pane), else the focused pane.
+ */
+export function openSurfaceInLayout(
+  layout: WorkspaceLayout | undefined,
+  surface: PaneSurface,
+  mode: "focus-or-replace" | "split-right" | "split-down" = "focus-or-replace",
+): WorkspaceLayout {
+  if (!layout) return singlePaneLayout(surface);
+  const key = paneSurfaceKey(surface);
+  const existing = key ? findPaneBySurfaceKey(layout.root, key) : null;
+  if (existing) return focusPane(layout, existing.id);
+  if (mode === "split-right") return splitPane(layout, layout.focusedPaneId, "row", surface);
+  if (mode === "split-down") return splitPane(layout, layout.focusedPaneId, "col", surface);
+  return setPaneSurface(layout, replacementTargetPaneId(layout, surface.kind), surface);
+}
+
+/**
+ * Reflect a browser-initiated active tab change (Cmd+Opt+Arrows, Cmd+1..9, Cmd+Click new tab,
+ * or close-tab fallback) into the layout without clobbering non-browser workspaces.
+ */
+export function syncBrowserTabInLayout(layout: WorkspaceLayout, tabUid: string): WorkspaceLayout {
+  const surface: PaneSurface = { kind: "browser", tabUid };
+  const existing = findPaneBySurfaceKey(layout.root, `tab:${tabUid}`);
+  if (existing) return focusPane(layout, existing.id);
+  const focused = findPaneById(layout.root, layout.focusedPaneId);
+  if (focused && (focused.surface.kind === "browser" || focused.surface.kind === "picker")) {
+    return setPaneSurface(layout, focused.id, surface);
+  }
+  const browserPane = findPaneByKind(layout.root, "browser");
+  if (browserPane) return setPaneSurface(layout, browserPane.id, surface);
+  return layout;
+}
+
+export function setSplitRatio(layout: WorkspaceLayout, splitId: string, ratio: number): WorkspaceLayout {
+  const clamped = clampSplitRatio(ratio);
+  const walk = (node: PaneNode): PaneNode => {
+    if (node.kind === "leaf") return node;
+    const first = walk(node.first);
+    const second = walk(node.second);
+    if (node.id === splitId) return { ...node, ratio: clamped, first, second };
+    if (first === node.first && second === node.second) return node;
+    return { ...node, first, second };
+  };
+  const root = walk(layout.root);
+  return root === layout.root ? layout : { ...layout, root };
+}
+
+export function focusPane(layout: WorkspaceLayout, paneId: string): WorkspaceLayout {
+  if (!findPaneById(layout.root, paneId)) return layout;
+  const zoomed = layout.zoomedPaneId && layout.zoomedPaneId !== paneId ? null : layout.zoomedPaneId;
+  if (layout.focusedPaneId === paneId && layout.zoomedPaneId === zoomed) return layout;
+  return { ...layout, focusedPaneId: paneId, zoomedPaneId: zoomed };
+}
+
+export function toggleZoom(layout: WorkspaceLayout, paneId = layout.focusedPaneId): WorkspaceLayout {
+  const leaves = listLeaves(layout.root);
+  if (leaves.length <= 1) return layout.zoomedPaneId ? { ...layout, zoomedPaneId: null } : layout;
+  if (!leaves.some((l) => l.id === paneId)) return layout;
+  return { ...layout, focusedPaneId: paneId, zoomedPaneId: layout.zoomedPaneId === paneId ? null : paneId };
+}
+
+export function cycleFocus(layout: WorkspaceLayout, delta: -1 | 1): WorkspaceLayout {
+  const leaves = listLeaves(layout.root);
+  if (leaves.length <= 1) return layout;
+  const cur = leaves.findIndex((l) => l.id === layout.focusedPaneId);
+  const nextIdx = ((cur < 0 ? 0 : cur) + delta + leaves.length) % leaves.length;
+  const next = leaves[nextIdx];
+  return next ? focusPane(layout, next.id) : layout;
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+interface PaneRect extends Box {
+  readonly id: string;
+}
+
+function collectRects(node: PaneNode, box: Box, out: PaneRect[]): void {
+  if (node.kind === "leaf") {
+    out.push({ id: node.id, ...box });
+    return;
+  }
+  if (node.axis === "row") {
+    const w1 = box.w * node.ratio;
+    collectRects(node.first, { ...box, w: w1 }, out);
+    collectRects(node.second, { ...box, x: box.x + w1, w: box.w - w1 }, out);
+  } else {
+    const h1 = box.h * node.ratio;
+    collectRects(node.first, { ...box, h: h1 }, out);
+    collectRects(node.second, { ...box, y: box.y + h1, h: box.h - h1 }, out);
+  }
+}
+
+function candidateScore(from: PaneRect, to: PaneRect, dir: PaneDirection): number | null {
+  const eps = 1e-4;
+  const fromCx = from.x + from.w / 2;
+  const fromCy = from.y + from.h / 2;
+  const toCx = to.x + to.w / 2;
+  const toCy = to.y + to.h / 2;
+
+  if (dir === "left" || dir === "right") {
+    const primary = dir === "right" ? to.x - (from.x + from.w) : from.x - (to.x + to.w);
+    if (primary < -eps) return null;
+    const overlap = Math.min(from.y + from.h, to.y + to.h) - Math.max(from.y, to.y);
+    return primary * 10 + (overlap > eps ? Math.abs(fromCy - toCy) : 100 + Math.abs(fromCy - toCy));
+  }
+  const primary = dir === "down" ? to.y - (from.y + from.h) : from.y - (to.y + to.h);
+  if (primary < -eps) return null;
+  const overlap = Math.min(from.x + from.w, to.x + to.w) - Math.max(from.x, to.x);
+  return primary * 10 + (overlap > eps ? Math.abs(fromCx - toCx) : 100 + Math.abs(fromCx - toCx));
+}
+
+export function focusNeighbor(layout: WorkspaceLayout, dir: PaneDirection): WorkspaceLayout {
+  if (layout.zoomedPaneId) return layout;
+  const rects: PaneRect[] = [];
+  collectRects(layout.root, { x: 0, y: 0, w: 1, h: 1 }, rects);
+  const current = rects.find((r) => r.id === layout.focusedPaneId);
+  if (!current) return layout;
+  let bestId: string | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const cand of rects) {
+    if (cand.id === current.id) continue;
+    const score = candidateScore(current, cand, dir);
+    if (score !== null && score < bestScore) {
+      bestScore = score;
+      bestId = cand.id;
+    }
+  }
+  return bestId ? focusPane(layout, bestId) : layout;
+}
+
+export function pruneDeadBrowserTabs(layout: WorkspaceLayout, liveTabUids: ReadonlySet<string>): WorkspaceLayout {
+  const root = mapTree(layout.root, (leaf) => {
+    if (leaf.surface.kind !== "browser" || liveTabUids.has(leaf.surface.tabUid)) return leaf;
+    return { ...leaf, surface: { kind: "picker" } };
+  });
+  return root === layout.root ? layout : { ...layout, root };
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function nonEmpty(v: unknown): string | null {
+  return typeof v === "string" && v.length > 0 ? v : null;
+}
+
+const SURFACE_PARSERS: Readonly<Record<string, (raw: Record<string, unknown>) => PaneSurface | null>> = {
+  browser: (r) => {
+    const tabUid = nonEmpty(r.tabUid);
+    return tabUid ? { kind: "browser", tabUid } : null;
+  },
+  agent: (r) => {
+    const environmentId = nonEmpty(r.environmentId);
+    const threadId = nonEmpty(r.threadId);
+    return environmentId && threadId ? { kind: "agent", environmentId, threadId } : null;
+  },
+  canvas: (r) => {
+    const boardId = nonEmpty(r.boardId);
+    return boardId ? { kind: "canvas", boardId } : null;
+  },
+  outliner: (r) => {
+    const threadId = nonEmpty(r.threadId);
+    return threadId ? { kind: "outliner", threadId } : null;
+  },
+  picker: () => ({ kind: "picker" }),
+};
+
+function parseSurface(raw: unknown): PaneSurface | null {
+  if (!isRecord(raw) || typeof raw.kind !== "string") return null;
+  return SURFACE_PARSERS[raw.kind]?.(raw) ?? null;
+}
+
+function parseSplitNode(raw: Record<string, unknown>, id: string, depth: number): PaneNode | null {
+  const axis = raw.axis === "row" || raw.axis === "col" ? raw.axis : null;
+  if (!axis) return null;
+  const first = parseNode(raw.first, depth + 1);
+  const second = parseNode(raw.second, depth + 1);
+  if (!first || !second) return first ?? second;
+  const ratio = clampSplitRatio(typeof raw.ratio === "number" ? raw.ratio : DEFAULT_RATIO);
+  return { kind: "split", id, axis, ratio, first, second };
+}
+
+function parseNode(raw: unknown, depth: number): PaneNode | null {
+  if (depth > MAX_TREE_DEPTH || !isRecord(raw)) return null;
+  const id = nonEmpty(raw.id);
+  if (!id) return null;
+  if (raw.kind === "leaf") {
+    const surface = parseSurface(raw.surface);
+    return surface ? { kind: "leaf", id, surface } : null;
+  }
+  return raw.kind === "split" ? parseSplitNode(raw, id, depth) : null;
+}
+
+export function parseWorkspaceLayout(raw: unknown): WorkspaceLayout | undefined {
+  if (!isRecord(raw)) return undefined;
+  const root = parseNode(raw.root, 0);
+  if (!root) return undefined;
+  const focused = typeof raw.focusedPaneId === "string" ? raw.focusedPaneId : "";
+  const zoomed = typeof raw.zoomedPaneId === "string" ? raw.zoomedPaneId : null;
+  return normalizeLayout(root, focused, zoomed);
+}

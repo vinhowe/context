@@ -42,6 +42,7 @@ const browserApi = () => window.sidebar.browser;
 /** Reactive browser & extensions state for the Context window. */
 export class BrowserStore {
   snapshot = $state<BrowserStateSnapshot>(EMPTY_SNAPSHOT);
+  hydrated = $state(false);
   private findByTab = $state<Record<number, TabFindState>>({});
   focusAddressSeq = $state(0);
   focusFindSeq = $state(0);
@@ -90,7 +91,10 @@ export class BrowserStore {
     if (this.connected) return () => undefined;
     this.connected = true;
     const api = browserApi();
-    void api.getState().then((next) => (this.snapshot = next));
+    void api.getState().then((next) => {
+      this.snapshot = next;
+      this.hydrated = true;
+    });
     void api.getOverlayState().then((spec) => (this.overlay = spec));
     this.unsubs = [
       api.onTabs((payload) => {
@@ -100,6 +104,7 @@ export class BrowserStore {
           activeTabId: payload.activeTabId,
           canReopenClosed: payload.canReopenClosed,
         };
+        this.hydrated = true;
       }),
       api.onDownloads((downloads) => (this.snapshot = { ...this.snapshot, downloads })),
       api.onExtensions((extensions) => (this.snapshot = { ...this.snapshot, extensions })),
@@ -119,6 +124,13 @@ export class BrowserStore {
       this.unsubs = [];
       this.connected = false;
     };
+  }
+
+  async refreshState(): Promise<BrowserStateSnapshot> {
+    const next = await browserApi().getState();
+    this.snapshot = next;
+    this.hydrated = true;
+    return next;
   }
 
   openTab = (url?: string): Promise<number | null> => browserApi().newTab(url);

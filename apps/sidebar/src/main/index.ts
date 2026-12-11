@@ -276,6 +276,7 @@ function start(): void {
   sidebarWin = sidebar;
   cycle = new Cycle(sidebar, native);
   const { writing, context } = startAppWindows(sidebar, place.test);
+  cycle.attachContext(context);
   const popouts = startPopOuts(here, app.getPath("userData"));
   watchActivate({ context, writing, popouts, sidebar });
   watchReminders(

@@ -171,12 +171,8 @@ export class BrowserManager {
         const created = this.pool.create(win, url, active);
         return [created.wc, win];
       },
-      selectTab: (wc) => {
-        if (this.pool.has(wc.id)) this.pool.select(wc.id);
-      },
-      removeTab: (wc) => {
-        if (this.pool.has(wc.id)) this.pool.close(wc.id);
-      },
+      selectTab: (wc) => this.pool.selectFromExtension(wc.id),
+      removeTab: (wc) => this.pool.closeFromExtension(wc.id),
       onExtensionsChanged: () => this.push("browser:extensions", this.extensions.listExtensions()),
       onLogAppended: (entry) => this.handleLogAppended(entry),
       onLogsReset: () => this.push("browser:ext-logs", this.extensions.listLogs()),
@@ -238,6 +234,7 @@ export class BrowserManager {
   }
 
   setLayout(layout: BrowserViewportLayout): void {
+    if (layout.visible) this.ensureHost();
     this.pool.setLayout(layout);
     this.statusBubble.setLayout(layout);
   }
@@ -441,11 +438,11 @@ export class BrowserManager {
     this.overlays.openChromeImport();
   }
 
-  /** Intercept Cmd+W in the Context shell before macOS File -> Close hides the whole window. */
+  /** Intercept Cmd+W in the Context shell so it only closes tabs/panes (Cmd+Shift+W closes the window). */
   handleShellBeforeInput(event: Electron.Event, input: Electron.Input): boolean {
-    if (!this.pool.visible || this.pool.activeTabId === null || !isCloseTabInput(input)) return false;
+    if (!isCloseTabInput(input)) return false;
     event.preventDefault();
-    if (!input.isAutoRepeat) this.pool.close(this.pool.activeTabId);
+    if (!input.isAutoRepeat) this.push("browser:host-command", "close-active");
     return true;
   }
 }

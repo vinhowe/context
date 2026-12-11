@@ -4641,6 +4641,298 @@ popup = "Popup"
 load = "Load"
 page = "Page"
 
+[entries."browser.timeline.add_tab"]
+status = "draft"
+template = "Tab"
+
+[entries."browser.timeline.assign_tasks"]
+status = "draft"
+template = "Assign tasks"
+
+[entries."browser.timeline.assign_tasks_hint"]
+status = "draft"
+template = "Link this tab to one or more tasks"
+
+[entries."browser.timeline.clear_all"]
+status = "draft"
+template = "Clear timeline"
+
+[entries."browser.timeline.close"]
+status = "draft"
+template = "Close"
+
+[entries."browser.timeline.close_outliner_pane"]
+status = "draft"
+template = "Close outliner pane"
+
+[entries."browser.timeline.close_tab_everywhere"]
+status = "draft"
+template = "Close tab everywhere"
+
+[entries."browser.timeline.closed_badge"]
+status = "draft"
+template = "closed"
+
+[entries."browser.timeline.closed_count"]
+status = "draft"
+template = "{count} closed"
+
+[entries."browser.timeline.collapse"]
+status = "draft"
+template = "Collapse session"
+
+[entries."browser.timeline.create_canvas"]
+status = "draft"
+template = "New board “{name}”"
+
+[entries."browser.timeline.create_outliner"]
+status = "draft"
+template = "New thread “{name}”"
+
+[entries."browser.timeline.create_task_notes"]
+status = "draft"
+template = "Create notes"
+
+[entries."browser.timeline.current_badge"]
+status = "draft"
+template = "current"
+
+[entries."browser.timeline.dismiss_closed"]
+status = "draft"
+template = "Dismiss closed tab"
+
+[entries."browser.timeline.empty_stream"]
+status = "draft"
+template = "Start a task above or load a sample day."
+
+[entries."browser.timeline.empty_task"]
+status = "draft"
+template = "No tabs or threads linked yet."
+
+[entries."browser.timeline.expand"]
+status = "draft"
+template = "Expand session"
+
+[entries."browser.timeline.idle_gap"]
+status = "draft"
+template = "{duration} gap"
+
+[entries."browser.timeline.kind_agents"]
+status = "draft"
+template = "Agents"
+
+[entries."browser.timeline.kind_canvas"]
+status = "draft"
+template = "Canvas"
+
+[entries."browser.timeline.kind_outliner"]
+status = "draft"
+template = "Outliner"
+
+[entries."browser.timeline.kind_tabs"]
+status = "draft"
+template = "Tabs"
+
+[entries."browser.timeline.link_items"]
+status = "draft"
+template = "Link"
+
+[entries."browser.timeline.link_node_hint"]
+status = "draft"
+template = "link node"
+
+[entries."browser.timeline.mode_all"]
+status = "draft"
+template = "All"
+
+[entries."browser.timeline.mode_timeline"]
+status = "draft"
+template = "Timeline"
+
+[entries."browser.timeline.mru_cancel"]
+status = "draft"
+template = "cancel"
+
+[entries."browser.timeline.mru_cycle"]
+status = "draft"
+template = "cycle"
+
+[entries."browser.timeline.mru_tasks_release"]
+status = "draft"
+template = "Release Option to switch"
+
+[entries."browser.timeline.mru_tasks_title"]
+status = "draft"
+template = "Tasks"
+
+[entries."browser.timeline.mru_workspace_empty"]
+status = "draft"
+template = "No tabs or threads in this workspace yet."
+
+[entries."browser.timeline.mru_workspace_release"]
+status = "draft"
+template = "Release Ctrl to switch"
+
+[entries."browser.timeline.mru_workspace_title"]
+status = "draft"
+template = "Workspace"
+
+[entries."browser.timeline.new_task_placeholder"]
+status = "draft"
+template = "Start a task..."
+
+[entries."browser.timeline.no_task_notes"]
+status = "draft"
+template = "No notes thread linked yet."
+
+[entries."browser.timeline.no_tasks_yet"]
+status = "draft"
+template = "Create a task first."
+
+[entries."browser.timeline.now_badge"]
+status = "draft"
+template = "NOW"
+
+[entries."browser.timeline.open_tab_in_task"]
+status = "draft"
+template = "Open new tab in task"
+
+[entries."browser.timeline.outliner_pane"]
+status = "draft"
+template = "Outliner"
+
+[entries."browser.timeline.pause_task"]
+status = "draft"
+template = "Pause"
+
+[entries."browser.timeline.picker_empty_agents"]
+status = "draft"
+template = "No matching agent threads."
+
+[entries."browser.timeline.picker_empty_canvas"]
+status = "draft"
+template = "No matching canvas boards."
+
+[entries."browser.timeline.picker_empty_outliner"]
+status = "draft"
+template = "No matching outliner threads."
+
+[entries."browser.timeline.picker_empty_tabs"]
+status = "draft"
+template = "No matching open tabs."
+
+[entries."browser.timeline.picker_search"]
+status = "draft"
+template = "Search or create..."
+
+[entries."browser.timeline.resize_outliner"]
+status = "draft"
+template = "Resize outliner pane"
+
+[entries."browser.timeline.resume_task"]
+status = "draft"
+template = "Resume"
+
+[entries."browser.timeline.seed_sample"]
+status = "draft"
+template = "Seed sample day"
+
+[entries."browser.timeline.start_task"]
+status = "draft"
+template = "Start task"
+
+[entries."browser.timeline.toggle_outliner_pane"]
+status = "draft"
+template = "Toggle outliner side pane"
+
+[entries."browser.timeline.unassigned"]
+status = "draft"
+template = "Unassigned"
+
+[entries."browser.timeline.unlink_item"]
+status = "draft"
+template = "Unlink from task"
+
+[entries."browser.timeline.unlink_tab"]
+status = "draft"
+template = "Unlink tab from task"
+
+[entries."browser.multiplex.pick_surface_title"]
+status = "draft"
+template = "Add to workspace pane"
+
+[entries."browser.multiplex.pick_surface_placeholder"]
+status = "draft"
+template = "Filter tabs, threads, boards, notes..."
+
+[entries."browser.multiplex.no_matching_surfaces"]
+status = "draft"
+template = "No matching surfaces."
+
+[entries."browser.multiplex.in_workspace"]
+status = "draft"
+template = "in task"
+
+[entries."browser.multiplex.new_tab"]
+status = "draft"
+template = "New tab"
+
+[entries."browser.multiplex.new_outliner"]
+status = "draft"
+template = "New note"
+
+[entries."browser.multiplex.new_canvas"]
+status = "draft"
+template = "New board"
+
+[entries."browser.multiplex.swap_pane"]
+status = "draft"
+template = "Switch surface in pane"
+
+[entries."browser.multiplex.split_right"]
+status = "draft"
+template = "Split pane right"
+
+[entries."browser.multiplex.split_down"]
+status = "draft"
+template = "Split pane down"
+
+[entries."browser.multiplex.zoom_pane"]
+status = "draft"
+template = "Zoom pane"
+
+[entries."browser.multiplex.unzoom_pane"]
+status = "draft"
+template = "Restore split layout"
+
+[entries."browser.multiplex.zoomed_badge"]
+status = "draft"
+template = "Zoomed ({count} panes)"
+
+[entries."browser.multiplex.close_pane"]
+status = "draft"
+template = "Close pane"
+
+[entries."browser.multiplex.resize_split"]
+status = "draft"
+template = "Resize split"
+
+[entries."browser.multiplex.open_in_split"]
+status = "draft"
+template = "Open in split"
+
+[entries."browser.multiplex.visible_in_pane"]
+status = "draft"
+template = "Visible in pane"
+
+[entries."browser.multiplex.single_instance_hint"]
+status = "draft"
+template = "Open in another pane of this workspace."
+
+[entries."browser.multiplex.focus_here"]
+status = "draft"
+template = "Move here"
+
 [entries."browser.chrome_import.open"]
 status = "draft"
 template = "Import from Chrome"

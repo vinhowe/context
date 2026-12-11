@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   nativeTheme,
   WebContentsView,
@@ -16,12 +17,13 @@ import { shouldForwardDevToolsAction } from "./devtools.js";
 import { confirmExternalOpen, wireBeforeUnload } from "./dialogs.js";
 import { buildLoadErrorUrl, formatPopupTitle, isExternalUrl, isPopupWindow, normalizeBrowserUrl } from "./helpers.js";
 import type { SavedBrowserSession, SavedTabRecord } from "./session-store.js";
-import { isCloseTabInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
+import { isCloseTabInput, isCloseWindowInput, matchBrowserInput, type BrowserInputAction } from "./shortcuts.js";
 
 const ERR_ABORTED = -3;
 
 export interface ManagedTab {
   id: number;
+  readonly uid: string;
   view: WebContentsView | null;
   wc: WebContents | null;
   devtoolsView?: WebContentsView | null;
@@ -49,6 +51,7 @@ export interface TabEventCallbacks {
   readonly onVisit?: (url: string, title: string, titleOnly: boolean) => void;
   readonly onApplyZoom?: (wc: WebContents, url: string) => void;
   readonly onTargetUrl?: (tab: ManagedTab, url: string) => void;
+  readonly onTabFocused?: (tab: ManagedTab) => void;
   readonly onDestroyed: (tab: ManagedTab, wc: WebContents) => void;
 }
 
@@ -65,6 +68,7 @@ export function summarizeTab(
   if (!wc) {
     return {
       id: tab.id,
+      uid: tab.uid,
       title: tab.title || tab.url || "New Tab",
       url: tab.url,
       loading: false,
@@ -84,6 +88,7 @@ export function summarizeTab(
   const url = wc.getURL() || tab.url;
   return {
     id: tab.id,
+    uid: tab.uid,
     title: wc.getTitle() || url || "New Tab",
     url,
     loading: wc.isLoading(),
@@ -222,6 +227,11 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
   });
   wc.on("devtools-closed", () => cb.onDevToolsClosed(tab));
   wc.on("before-input-event", (event, input) => {
+    if (isCloseWindowInput(input)) {
+      event.preventDefault();
+      if (!input.isAutoRepeat) cb.getHost()?.close();
+      return;
+    }
     const action = matchBrowserInput(input);
     if (action) {
       if (action.kind !== "nav-if-not-editable" && action.kind !== "stop-load") event.preventDefault();
@@ -230,6 +240,7 @@ export function wireTabWebContents(tab: ManagedTab, wc: WebContents, cb: TabEven
     }
     if (isCloseTabInput(input)) event.preventDefault();
   });
+  wc.on("focus", () => cb.onTabFocused?.(tab));
   wc.once("destroyed", () => cb.onDestroyed(tab, wc));
 }
 
@@ -291,6 +302,7 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeId: number |
   const list = [...tabs];
   const activeIndex = list.findIndex((t) => t.id === activeId);
   const records: SavedTabRecord[] = list.map((t) => ({
+    uid: t.uid,
     url: t.wc && !t.wc.isDestroyed() ? t.wc.getURL() || t.url : t.url,
     title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
     favicon: t.favicon,
@@ -331,8 +343,10 @@ export function restoreLazyTabs(
     const rec = saved.tabs[i];
     if (!rec) continue;
     const id = nextVirtualId();
+    const uid = rec.uid && rec.uid.length > 0 ? rec.uid : randomUUID();
     tabs.set(id, {
       id,
+      uid,
       view: null,
       wc: null,
       url: rec.url,
@@ -343,6 +357,37 @@ export function restoreLazyTabs(
     if (i === saved.activeIndex) chosenId = id;
   }
   return chosenId;
+}
+
+export function reorderPinnedTabsFirst(tabs: Map<number, ManagedTab>): void {
+  const entries = [...tabs.entries()];
+  const pinned = entries.filter(([, t]) => Boolean(t.pinnedUrl));
+  const unpinned = entries.filter(([, t]) => !t.pinnedUrl);
+  tabs.clear();
+  for (const [k, v] of [...pinned, ...unpinned]) tabs.set(k, v);
+}
+
+export function findManagedTabByRef(
+  tabs: ReadonlyMap<number, ManagedTab>,
+  ref: { readonly tabId: number; readonly tabUid?: string },
+): ManagedTab | undefined {
+  if (ref.tabUid) {
+    for (const tab of tabs.values()) {
+      if (tab.uid === ref.tabUid) return tab;
+    }
+  }
+  return tabs.get(ref.tabId);
+}
+
+export function listCaptureableTabs(
+  tabs: Iterable<ManagedTab>,
+): { id: number; title: string; url: string; wc: WebContents }[] {
+  const out: { id: number; title: string; url: string; wc: WebContents }[] = [];
+  for (const tab of tabs) {
+    if (!tab.wc || tab.wc.isDestroyed()) continue;
+    out.push({ id: tab.id, title: tab.wc.getTitle() || tab.wc.getURL() || "Tab", url: tab.wc.getURL(), wc: tab.wc });
+  }
+  return out;
 }
 
 /** Add Chrome bookmarks as unloaded tabs (pinned or regular), skipping URLs already present in the pool. */
@@ -365,6 +410,7 @@ export function appendBookmarkTabs(
     const id = nextVirtualId();
     tabs.set(id, {
       id,
+      uid: randomUUID(),
       view: null,
       wc: null,
       url: normalized,

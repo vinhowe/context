@@ -55,7 +55,17 @@
   import ThreadHistoryBar from "./ThreadHistoryBar.svelte";
   import ThreadTopbar from "./ThreadTopbar.svelte";
 
-  const { environmentId, threadId }: { environmentId: EnvironmentId; threadId: ThreadId } = $props();
+  const {
+    environmentId,
+    threadId,
+    paneActive = true,
+    showTopbar = true,
+  }: {
+    environmentId: EnvironmentId;
+    threadId: ThreadId;
+    paneActive?: boolean | undefined;
+    showTopbar?: boolean | undefined;
+  } = $props();
 
   const detail = $derived(threadState(environmentId, threadId));
   const projection = $derived(Option.getOrUndefined(detail.data));
@@ -234,8 +244,9 @@
     );
   }
 
-  $effect(() =>
-    nav.register("transcript", {
+  $effect(() => {
+    if (!paneActive) return;
+    return nav.register("transcript", {
       ids: () => ids,
       follow: true,
       reveal: (id) => {
@@ -275,12 +286,12 @@
           if (controlTarget && !archived) openThreadModePicker(controlTarget);
         },
       },
-    }),
-  );
+    });
+  });
 
   // Ctrl+C stops the turn only while one is running.
   watch(
-    () => runId,
+    () => (paneActive ? runId : null),
     (run) => {
       if (run === null) return;
       const unregister = nav.registerGlobal("stop", () => {
@@ -333,17 +344,19 @@
   }
 </script>
 
-<ThreadTopbar
-  {environmentId}
-  {threadId}
-  {title}
-  status={shellThread?.status ?? "idle"}
-  branch={shellThread?.branch}
-  worktreePath={shellThread?.worktreePath}
-  {remote}
-  {runId}
-  {archived}
-/>
+{#if showTopbar}
+  <ThreadTopbar
+    {environmentId}
+    {threadId}
+    {title}
+    status={shellThread?.status ?? "idle"}
+    branch={shellThread?.branch}
+    worktreePath={shellThread?.worktreePath}
+    {remote}
+    {runId}
+    {archived}
+  />
+{/if}
 
 <div
   class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
@@ -354,7 +367,7 @@
   onpointerdown={() => nav.focus("transcript")}
 >
   <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
-    {#if detail.status === "empty" || detail.status === "synchronizing"}
+    {#if (detail.status === "empty" || detail.status === "synchronizing") && !error}
       {#if items.length === 0}<p class="text-muted-foreground"><Text text={copy("agents.loading")} /></p>{/if}
     {/if}
     {#if detail.status === "deleted"}

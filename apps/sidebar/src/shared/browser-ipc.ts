@@ -31,6 +31,7 @@ export function clampDevToolsWidth(viewportWidth: number, requestedWidth?: numbe
 
 export interface BrowserTabSummary {
   readonly id: number;
+  readonly uid: string;
   readonly title: string;
   readonly url: string;
   readonly loading: boolean;
@@ -126,6 +127,19 @@ export interface BrowserStateSnapshot {
   readonly isDefaultBrowser: boolean;
 }
 
+export interface BrowserPaneSlot {
+  readonly tabId: number;
+  readonly tabUid?: string;
+  readonly x: number;
+  readonly y: number;
+  readonly rightInset: number;
+  readonly bottomInset: number;
+  readonly width: number;
+  readonly height: number;
+  readonly devtoolsWidth?: number;
+  readonly active: boolean;
+}
+
 export interface BrowserViewportLayout {
   readonly x: number;
   readonly y: number;
@@ -136,6 +150,7 @@ export interface BrowserViewportLayout {
   readonly visible: boolean;
   readonly shellOnTop?: boolean;
   readonly devtoolsWidth?: number;
+  readonly slots?: readonly BrowserPaneSlot[];
 }
 
 export interface BrowserActionResult {
@@ -156,7 +171,18 @@ export type BrowserHostCommand =
   | "open-downloads"
   | "mru-next"
   | "mru-prev"
-  | "toggle-pin";
+  | "toggle-pin"
+  | "close-active"
+  | "pane-split-right"
+  | "pane-split-down"
+  | "pane-close"
+  | "pane-toggle-zoom"
+  | "pane-focus-left"
+  | "pane-focus-right"
+  | "pane-focus-up"
+  | "pane-focus-down"
+  | "pane-focus-prev"
+  | "pane-focus-next";
 
 export interface BrowserRequests {
   "browser:state": { args: []; result: BrowserStateSnapshot };

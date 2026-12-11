@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCloseTabInput, matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
+import { isCloseTabInput, isCloseWindowInput, matchBrowserInput, type BrowserInputKey } from "./shortcuts.js";
 
 function key(overrides: Partial<BrowserInputKey> & { key: string }): BrowserInputKey {
   return {
@@ -177,5 +177,12 @@ describe("matchBrowserInput", () => {
     expect(isCloseTabInput(key({ key: "w", control: true }), "darwin")).toBe(false);
     expect(isCloseTabInput(key({ key: "w", control: true, isAutoRepeat: true }), "linux")).toBe(true);
     expect(isCloseTabInput(key({ type: "keyUp", key: "w", meta: true }), "darwin")).toBe(false);
+  });
+
+  it("matches Cmd+Shift+W / Ctrl+Shift+W as the explicit VS Code Close Window chord", () => {
+    expect(isCloseWindowInput(key({ key: "W", meta: true, shift: true }), "darwin")).toBe(true);
+    expect(isCloseWindowInput(key({ key: "w", meta: true }), "darwin")).toBe(false);
+    expect(isCloseWindowInput(key({ key: "W", control: true, shift: true }), "linux")).toBe(true);
+    expect(isCloseWindowInput(key({ type: "keyUp", key: "W", meta: true, shift: true }), "darwin")).toBe(false);
   });
 });

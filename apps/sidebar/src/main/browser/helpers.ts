@@ -1,36 +1,9 @@
 import type { HandlerDetails } from "electron";
+import { DEFAULT_BROWSER_URL, normalizeBrowserUrl } from "../../shared/browser-url.js";
 
-export const DEFAULT_BROWSER_URL = "https://www.google.com";
+export { DEFAULT_BROWSER_URL, normalizeBrowserUrl };
+
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-const KNOWN_SCHEMES = new Set([
-  "http:",
-  "https:",
-  "file:",
-  "about:",
-  "chrome:",
-  "chrome-extension:",
-  "data:",
-  "blob:",
-  "mailto:",
-  "tel:",
-  "slack:",
-  "vscode:",
-  "zoommtg:",
-  "facetime:",
-  "maps:",
-]);
-const HOST_PORT_RE = /^[a-z0-9.-]+:\d+(?:\/.*)?$/i;
-const LOCALHOST_RE = /^localhost(?:\/.*)?$/i;
-
-export function normalizeBrowserUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return DEFAULT_BROWSER_URL;
-  if (HOST_PORT_RE.test(trimmed) || LOCALHOST_RE.test(trimmed)) return `http://${trimmed}`;
-  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*:)/.exec(trimmed)?.[1]?.toLowerCase();
-  if (scheme && KNOWN_SCHEMES.has(scheme)) return trimmed;
-  if (trimmed.includes(".") && !trimmed.includes(" ")) return `https://${trimmed}`;
-  return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
-}
 
 const FALLBACK_CHROME_MAJOR = "156";
 const FIREFOX_UA_VERSION = "146.0";

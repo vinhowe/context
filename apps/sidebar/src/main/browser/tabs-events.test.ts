@@ -110,6 +110,7 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
   it("summarizes and exports pinnedUrl for pinned tabs", () => {
     const pinnedTab = {
       id: -1,
+      uid: "tab-pinned",
       view: null,
       wc: null,
       url: "https://mail.google.com/mail/u/0/#inbox",
@@ -119,6 +120,7 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
     };
     const regularTab = {
       id: -2,
+      uid: "tab-regular",
       view: null,
       wc: null,
       url: "https://github.com/",
@@ -133,12 +135,13 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
     expect(exportTabsSession([pinnedTab, regularTab], -1)).toEqual({
       tabs: [
         {
+          uid: "tab-pinned",
           url: "https://mail.google.com/mail/u/0/#inbox",
           title: "Gmail",
           favicon: "",
           pinnedUrl: "https://mail.google.com/mail/u/0/",
         },
-        { url: "https://github.com/", title: "GitHub", favicon: "" },
+        { uid: "tab-regular", url: "https://github.com/", title: "GitHub", favicon: "" },
       ],
       activeIndex: 0,
     });
@@ -155,7 +158,15 @@ describe("browser WebContentsView backing colors (ctx-590fc2)", () => {
       setVisualZoomLevelLimits: () => Promise.resolve(),
       setWindowOpenHandler: vi.fn(),
     });
-    const tab = { id: 1, view: null, wc: wc as never, url: "https://slack.com/signin", title: "Slack", favicon: "" };
+    const tab = {
+      id: 1,
+      uid: "tab-slack",
+      view: null,
+      wc: wc as never,
+      url: "https://slack.com/signin",
+      title: "Slack",
+      favicon: "",
+    };
     wireTabWebContents(tab, wc as never, {
       browserSession: FAKE_SESSION,
       getHost: () => null,

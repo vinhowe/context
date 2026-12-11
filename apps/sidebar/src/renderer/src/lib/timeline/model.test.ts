@@ -1,0 +1,247 @@
+import { describe, expect, it } from "vitest";
+import {
+  BOUNCE_COALESCE_MS,
+  buildSessionFeed,
+  createTask,
+  deleteTask,
+  EMPTY_TIMELINE,
+  formatClock,
+  formatDuration,
+  IDLE_GAP_THRESHOLD_MS,
+  linkTab,
+  parseTimelineState,
+  pauseTask,
+  promoteOutlinerToTask,
+  reconcileLiveTabs,
+  recordTaskItemFocus,
+  renameTask,
+  switchTask,
+  tasksForAgent,
+  tasksForOutliner,
+  tasksForTab,
+  toggleAgentThread,
+  toggleOutlinerThread,
+  toggleTabTask,
+  unassignedTabs,
+} from "./model";
+import { buildSampleDay } from "./seed";
+import type { BrowserTabSummary } from "$shared/browser-ipc";
+import type { LiveTabRef } from "./types";
+import { orderTasksMru, orderUnassignedWorkspaceItems, orderWorkspaceItems, tabWorkspaceKey } from "./workspace";
+
+const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
+const MIN = 60_000;
+
+function makeTab(uid: string, url: string, title = uid): LiveTabRef {
+  return { id: 1, uid, url, title, favicon: "" };
+}
+
+describe("task timeline model", () => {
+  it("creates tasks, starts live sessions, and switches cleanly", () => {
+    const first = createTask(EMPTY_TIMELINE, "Tax filing", T0);
+    expect(first).not.toBeNull();
+    if (!first) return;
+
+    expect(first.state.activeTaskId).toBe(first.task.id);
+    expect(first.state.sessions).toHaveLength(1);
+    expect(first.state.sessions[0]?.endAt).toBeNull();
+
+    const second = createTask(first.state, "PR review", T0 + 20 * MIN);
+    expect(second).not.toBeNull();
+    if (!second) return;
+
+    expect(second.state.activeTaskId).toBe(second.task.id);
+    expect(second.state.sessions).toHaveLength(2);
+    expect(second.state.sessions[0]?.endAt).toBe(T0 + 20 * MIN);
+    expect(second.state.sessions[1]?.endAt).toBeNull();
+  });
+
+  it("coalesces quick back-and-forth bounces under 60s instead of creating sliver sessions", () => {
+    const a = createTask(EMPTY_TIMELINE, "Tax filing", T0);
+    if (!a) throw new Error("expected task a");
+    const b = createTask(a.state, "PR review", T0 + 15 * MIN);
+    if (!b) throw new Error("expected task b");
+
+    const bounced = switchTask(b.state, a.task.id, T0 + 15 * MIN + BOUNCE_COALESCE_MS - 5_000);
+    expect(bounced.activeTaskId).toBe(a.task.id);
+    expect(bounced.sessions).toHaveLength(1);
+    expect(bounced.sessions[0]?.taskId).toBe(a.task.id);
+    expect(bounced.sessions[0]?.endAt).toBeNull();
+
+    const realSwitch = switchTask(b.state, a.task.id, T0 + 15 * MIN + BOUNCE_COALESCE_MS + 1_000);
+    expect(realSwitch.sessions).toHaveLength(3);
+  });
+
+  it("auto-captures newly opened tabs, snapshots closed tabs, and re-links on reopen", () => {
+    const a = createTask(EMPTY_TIMELINE, "Tax filing", T0);
+    if (!a) throw new Error("expected task a");
+    const b = createTask(a.state, "Payroll", T0 + 10 * MIN);
+    if (!b) throw new Error("expected task b");
+
+    const tab1 = makeTab("u1", "https://stripe.com/reports", "Stripe Reports");
+    const tab2 = makeTab("u2", "https://irs.gov/forms", "IRS Forms");
+
+    // New tab opened while Payroll is active auto-captures into Payroll.
+    let s = reconcileLiveTabs(b.state, {
+      liveTabs: [tab1],
+      previousByUid: new Map(),
+      now: T0 + 11 * MIN,
+    });
+    expect(tasksForTab(s, "u1").map((t) => t.id)).toEqual([b.task.id]);
+
+    // Share tab1 with Tax filing too (many-to-many).
+    s = linkTab(s, a.task.id, "u1");
+    expect(tasksForTab(s, "u1").map((t) => t.id)).toEqual([a.task.id, b.task.id]);
+
+    // Close tab1 globally -> both tasks retain a closed-tab snapshot.
+    s = reconcileLiveTabs(s, {
+      liveTabs: [tab2],
+      previousByUid: new Map([["u1", tab1]]),
+      now: T0 + 15 * MIN,
+    });
+    expect(s.tasks[0]?.tabUids).toEqual([]);
+    expect(s.tasks[0]?.closedTabs[0]?.url).toBe("https://stripe.com/reports");
+    expect(s.tasks[1]?.closedTabs[0]?.url).toBe("https://stripe.com/reports");
+
+    // Reopen Stripe Reports explicitly for Tax filing -> links new uid and removes snapshot.
+    const reopened = makeTab("u3", "https://stripe.com/reports", "Stripe Reports");
+    s = reconcileLiveTabs(s, {
+      liveTabs: [tab2, reopened],
+      previousByUid: new Map([["u2", tab2]]),
+      now: T0 + 20 * MIN,
+      pendingReopenByUrl: new Map([["https://stripe.com/reports", [a.task.id]]]),
+    });
+    expect(s.tasks[0]?.tabUids).toEqual(["u3"]);
+    expect(s.tasks[0]?.closedTabs).toEqual([]);
+  });
+
+  it("supports many-to-many outliner threads, agent threads, and unassigned tabs", () => {
+    const a = createTask(EMPTY_TIMELINE, "Tax", T0);
+    if (!a) throw new Error("expected task a");
+    const b = createTask(a.state, "Payroll", T0 + 5 * MIN);
+    if (!b) throw new Error("expected task b");
+
+    let s = toggleOutlinerThread(b.state, a.task.id, { threadId: "out_1", title: "Taxes 2026" });
+    s = toggleOutlinerThread(s, b.task.id, { threadId: "out_1", title: "Taxes 2026" });
+    s = toggleAgentThread(s, a.task.id, { environmentId: "local", threadId: "ag_1", title: "Audit CSV" });
+    s = toggleTabTask(s, a.task.id, "u1");
+
+    expect(tasksForOutliner(s, "out_1")).toHaveLength(2);
+    expect(tasksForAgent(s, "local", "ag_1")).toHaveLength(1);
+    expect(
+      unassignedTabs(s, [makeTab("u1", "https://a.test"), makeTab("u2", "https://b.test")]).map((t) => t.uid),
+    ).toEqual(["u2"]);
+
+    s = renameTask(s, a.task.id, "2026 Taxes");
+    expect(s.tasks[0]?.name).toBe("2026 Taxes");
+    s = deleteTask(s, a.task.id, T0 + 10 * MIN);
+    expect(s.tasks).toHaveLength(1);
+  });
+
+  it("builds newest-first session feed with idle gap markers", () => {
+    const a = createTask(EMPTY_TIMELINE, "Tax", T0);
+    if (!a) throw new Error("expected task a");
+    let s = pauseTask(a.state, T0 + 20 * MIN);
+    s = switchTask(s, a.task.id, T0 + 20 * MIN + IDLE_GAP_THRESHOLD_MS + 5 * MIN);
+
+    const feed = buildSessionFeed(s, T0 + 50 * MIN);
+    expect(feed).toHaveLength(2);
+    expect(feed[0]?.active).toBe(true);
+    expect(feed[0]?.gapAboveMs).toBeNull();
+    expect(feed[1]?.active).toBe(false);
+    expect(feed[1]?.gapAboveMs).toBe(IDLE_GAP_THRESHOLD_MS + 5 * MIN);
+    expect(formatDuration(90 * MIN)).toBe("1h 30m");
+    expect(formatClock(T0)).toMatch(/^\d{2}:\d{2}$/);
+  });
+
+  it("parses persisted snapshots defensively and builds a valid sample day", () => {
+    expect(parseTimelineState(null)).toEqual(EMPTY_TIMELINE);
+    expect(parseTimelineState({ version: 2 })).toEqual(EMPTY_TIMELINE);
+
+    const sample = buildSampleDay(
+      T0,
+      [makeTab("u1", "https://example.com", "Example")],
+      [{ id: "out_1", title: "Work log" }],
+      [],
+    );
+    const roundtripped = parseTimelineState(JSON.parse(JSON.stringify(sample)) as unknown);
+    expect(roundtripped.tasks).toHaveLength(3);
+    expect(roundtripped.sessions).toHaveLength(5);
+    expect(roundtripped.activeTaskId).toBe("sample_tax");
+  });
+
+  it("promotes named outliner nodes without duplicating and maintains MRU order", () => {
+    const first = promoteOutlinerToTask(EMPTY_TIMELINE, { threadId: "node_res", title: "Research" }, T0);
+    expect(first.state.tasks).toHaveLength(1);
+    expect(first.task.outlinerThreads[0]?.threadId).toBe("node_res");
+
+    const second = createTask(first.state, "Tax filing", T0 + 10 * MIN);
+    if (!second) throw new Error("expected second task");
+
+    // Promoting the same named node again reuses & resumes the existing task (no duplicate!)
+    const resumed = promoteOutlinerToTask(second.state, { threadId: "node_res", title: "Research" }, T0 + 20 * MIN);
+    expect(resumed.state.tasks).toHaveLength(2);
+    expect(resumed.task.id).toBe(first.task.id);
+    expect(orderTasksMru(resumed.state).map((t) => t.name)).toEqual(["Research", "Tax filing"]);
+
+    const focused = recordTaskItemFocus(resumed.state, first.task.id, tabWorkspaceKey("u9"), "node_res");
+    expect(focused.tasks[0]?.itemMru?.[0]).toBe("tab:u9");
+    expect(focused.tasks[0]?.lastOutlinerThreadId).toBe("node_res");
+  });
+
+  it("orders active task workspace items with closed tabs and builds unassigned workspace list", () => {
+    const liveTab = (id: number, uid: string, url: string, title: string): BrowserTabSummary => ({
+      id,
+      uid,
+      url,
+      title,
+      favicon: "",
+      loading: false,
+      unloaded: false,
+      audible: false,
+      muted: false,
+      crashed: false,
+      devtoolsOpen: false,
+      canGoBack: false,
+      canGoForward: false,
+      zoom: 1,
+      security: "secure",
+      pinned: false,
+    });
+    const created = createTask(EMPTY_TIMELINE, "Tax", T0);
+    if (!created) throw new Error("expected task");
+    let state = linkTab(created.state, created.task.id, "u1");
+    state = {
+      ...state,
+      tasks: state.tasks.map((t) =>
+        t.id === created.task.id
+          ? {
+              ...t,
+              closedTabs: [
+                { uid: "c1", url: "https://vin.how/", title: "Vin", favicon: "", closedAt: T0 + 1000 },
+                { uid: "c2", url: "https://irs.gov/", title: "IRS", favicon: "", closedAt: T0 + 2000 },
+              ],
+            }
+          : t,
+      ),
+    };
+    const t1 = liveTab(1, "u1", "https://vin.how/", "Vin");
+    const t2 = liveTab(2, "u2", "https://howe.vin/", "Howe");
+    const task = state.tasks[0];
+    if (!task) throw new Error("expected task");
+    const items = orderWorkspaceItems(
+      task,
+      {
+        liveTabsByUid: new Map([[t1.uid, t1]]),
+        agentsByKey: new Map(),
+        outlinerById: new Map(),
+        canvasById: new Map(),
+      },
+      tabWorkspaceKey("u1"),
+    );
+    expect(items.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Vin", "closed-tab:IRS"]);
+
+    const unassigned = orderUnassignedWorkspaceItems(state, [t1, t2], [], tabWorkspaceKey("u2"));
+    expect(unassigned.map((i) => `${i.kind}:${i.title}`)).toEqual(["tab:Howe"]);
+  });
+});

@@ -12,6 +12,9 @@ export interface CanvasPaletteBridge {
   readonly host: CanvasPaletteHost;
   readonly provider: SurfacePaletteProvider;
   readonly setActive: (active: boolean) => void;
+  readonly selectBoard: (boardId: string) => void;
+  readonly getActiveBoardId: () => string | null;
+  readonly getBoards: () => readonly { readonly id: string; readonly title: string }[];
 }
 
 function mapCanvasCommands(source: CanvasPaletteSource | null, copyStore: CopyStore): SurfacePaletteCommand[] {
@@ -114,5 +117,16 @@ export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): Canvas
     setActive: (next) => {
       active = next;
     },
+    selectBoard: (boardId) => {
+      source?.selectBoard(boardId);
+    },
+    getActiveBoardId: () => source?.getActiveBoardId() ?? null,
+    getBoards: () =>
+      source && !source.isGuest()
+        ? source
+            .getBoards()
+            .filter((b) => !b.archived)
+            .map((b) => ({ id: b.id, title: b.title }))
+        : [],
   };
 }

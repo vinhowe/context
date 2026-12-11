@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BaseWindow, Rectangle, WebContentsView } from "electron";
 import type { BrowserViewportLayout } from "../../shared/browser-ipc.js";
-import { BrowserViewHost } from "./view-host.js";
+import { BrowserViewHost, resolveMountableTargets } from "./view-host.js";
 
 function fakeView(name: string, log: string[]): WebContentsView {
   return {
@@ -49,14 +49,39 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
     expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1"]);
 
     log.length = 0;
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT }, false);
-    host.syncBounds(VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT }, false);
     expect(log).toEqual([]);
+  });
+
+  it("mounts two side-by-side browser panes at independent bounds and detaches removed views", () => {
+    const log: string[] = [];
+    const shell = fakeView("shell", log);
+    const left = fakeView("left", log);
+    const right = fakeView("right", log);
+    const win = fakeWindow(log);
+    const host = new BrowserViewHost(() => shell);
+    host.attachHost(win, () => undefined);
+
+    const slotA = { tabId: 1, x: 240, y: 44, rightInset: 480, bottomInset: 0, width: 480, height: 756, active: true };
+    const slotB = { tabId: 2, x: 720, y: 44, rightInset: 0, bottomInset: 0, width: 480, height: 756, active: false };
+    host.syncMany(
+      [
+        { view: left, devtoolsView: null, slot: slotA },
+        { view: right, devtoolsView: null, slot: slotB },
+      ],
+      { ...VISIBLE_LAYOUT, slots: [slotA, slotB] },
+      false,
+    );
+    expect(log).toEqual(["bounds:left:240,44,480x756", "add:left", "bounds:right:720,44,480x756", "add:right"]);
+
+    log.length = 0;
+    host.syncMany([{ view: left, devtoolsView: null, slot: slotA }], { ...VISIBLE_LAYOUT, slots: [slotA] }, false);
+    expect(log).toEqual(["remove:right"]);
   });
 
   it("reorders views only when shellOnTop actually changes", () => {
@@ -67,16 +92,16 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, VISIBLE_LAYOUT, false);
+    host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
     log.length = 0;
 
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     expect(log).toEqual(["add:shell"]);
 
     log.length = 0;
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
     expect(log).toEqual(["add:page1"]);
   });
 
@@ -88,7 +113,7 @@ describe("BrowserViewHost", () => {
     const host = new BrowserViewHost(() => shell);
     host.attachHost(win, () => undefined);
 
-    host.sync({ view: page, devtoolsView: null }, { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1", "add:shell"]);
   });
 
@@ -120,5 +145,71 @@ describe("BrowserViewHost", () => {
       { win: "w2", cb: onResize2 },
     ]);
     expect(added).toHaveLength(2);
+  });
+
+  it("clamps explicit multi-pane slot widths on window resize without overflowing sibling panes", () => {
+    const log: string[] = [];
+    const shell = fakeView("shell", log);
+    const left = fakeView("left", log);
+    let winSize = { width: 1200, height: 800 };
+    const win = {
+      isDestroyed: () => false,
+      on: () => undefined,
+      removeListener: () => undefined,
+      getContentBounds: () => ({ x: 0, y: 0, ...winSize }),
+      contentView: {
+        addChildView: (view: { name?: string }) => log.push(`add:${view.name ?? "unknown"}`),
+        removeChildView: (view: { name?: string }) => log.push(`remove:${view.name ?? "unknown"}`),
+      },
+    } as unknown as BaseWindow;
+
+    const host = new BrowserViewHost(() => shell);
+    host.attachHost(win, () => undefined);
+
+    const slotA = {
+      tabId: 1,
+      tabUid: "u1",
+      x: 240,
+      y: 44,
+      rightInset: 480,
+      bottomInset: 0,
+      width: 480,
+      height: 756,
+      active: true,
+    };
+    host.syncMany([{ view: left, devtoolsView: null, slot: slotA }], { ...VISIBLE_LAYOUT, slots: [slotA] }, false);
+    log.length = 0;
+
+    // Widening window before renderer re-measures must NOT expand slotA over the sibling pane.
+    winSize = { width: 1600, height: 900 };
+    host.syncMany([{ view: left, devtoolsView: null, slot: slotA }], { ...VISIBLE_LAYOUT, slots: [slotA] }, false);
+    expect(log).toEqual([]);
+
+    // Shrinking window below x + width clamps cleanly inside hostBounds.
+    winSize = { width: 600, height: 500 };
+    host.syncMany([{ view: left, devtoolsView: null, slot: slotA }], { ...VISIBLE_LAYOUT, slots: [slotA] }, false);
+    expect(log).toEqual(["bounds:left:240,44,360x456"]);
+  });
+
+  it("resolves slot targets by stable tabUid even after lazy tab materialization changes tabId", () => {
+    const log: string[] = [];
+    const page = fakeView("materialized", log);
+    const tabs = new Map([
+      [14, { uid: "stable-uid-1", view: page, wc: { isDestroyed: () => false }, devtoolsView: null }],
+    ]);
+    const staleSlot = {
+      tabId: -3,
+      tabUid: "stable-uid-1",
+      x: 240,
+      y: 44,
+      rightInset: 0,
+      bottomInset: 0,
+      width: 960,
+      height: 756,
+      active: true,
+    };
+    const targets = resolveMountableTargets(tabs, 14, { ...VISIBLE_LAYOUT, slots: [staleSlot] }, false);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]?.view).toBe(page);
   });
 });

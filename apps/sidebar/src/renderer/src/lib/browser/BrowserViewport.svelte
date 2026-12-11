@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
+  import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots";
   import { observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
@@ -32,6 +34,9 @@
     store,
     active,
     overlayBlocking,
+    tabId,
+    paneId,
+    slotRegistry,
     onNewTab,
     onReopenTab,
     onCloseActiveTab,
@@ -39,6 +44,9 @@
     store: BrowserStore;
     active: boolean;
     overlayBlocking: boolean;
+    tabId?: number | null | undefined;
+    paneId?: string | undefined;
+    slotRegistry?: BrowserPaneSlotRegistry | undefined;
     onNewTab: () => void;
     onReopenTab: () => void;
     onCloseActiveTab: () => void;
@@ -64,11 +72,44 @@
     shellOnTop: false,
   } as const;
 
-  const devtoolsOpen = $derived(Boolean(store.activeTab?.devtoolsOpen));
+  const effectiveTabId = $derived(tabId !== undefined ? tabId : store.snapshot.activeTabId);
+  const effectiveTab = $derived(
+    effectiveTabId !== null ? (store.snapshot.tabs.find((t) => t.id === effectiveTabId) ?? null) : null,
+  );
+  const tabLive = $derived(effectiveTab !== null && !effectiveTab.unloaded);
+  const tabBooting = $derived(!store.hydrated || Boolean(effectiveTab?.unloaded));
+  const bootingLabel = $derived(
+    effectiveTab ? (effectiveTab.title.length > 0 ? effectiveTab.title : effectiveTab.url) : "",
+  );
+  const inSlotMode = $derived(Boolean(slotRegistry && paneId));
+  const paneVisible = $derived((inSlotMode || active) && effectiveTabId !== null);
+  const devtoolsOpen = $derived(Boolean(active && effectiveTab?.devtoolsOpen));
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
   );
   const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
+
+  function measureSlotEntry(): PaneSlotEntry | null {
+    if (!paneVisible || !viewportEl || effectiveTabId === null) return null;
+    const r = viewportEl.getBoundingClientRect();
+    if (viewportWidth !== r.width) viewportWidth = r.width;
+    if (r.width <= 0 || r.height <= 0) return null;
+    return {
+      slot: {
+        tabId: effectiveTabId,
+        ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+        x: r.left,
+        y: r.top,
+        rightInset: Math.max(0, window.innerWidth - r.right),
+        bottomInset: Math.max(0, window.innerHeight - r.bottom),
+        width: r.width,
+        height: r.height,
+        devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
+        active,
+      },
+      shellOnTop,
+    };
+  }
 
   function sendLayout(next: {
     x: number;
@@ -81,6 +122,28 @@
     shellOnTop: boolean;
     devtoolsWidth?: number;
   }): void {
+    if (slotRegistry && paneId) {
+      if (!next.visible || effectiveTabId === null) {
+        slotRegistry.update(paneId, null);
+        return;
+      }
+      slotRegistry.update(paneId, {
+        slot: {
+          tabId: effectiveTabId,
+          ...(effectiveTab?.uid ? { tabUid: effectiveTab.uid } : {}),
+          x: next.x,
+          y: next.y,
+          rightInset: next.rightInset,
+          bottomInset: next.bottomInset,
+          width: next.width,
+          height: next.height,
+          devtoolsWidth: next.devtoolsWidth,
+          active,
+        },
+        shellOnTop: next.shellOnTop,
+      });
+      return;
+    }
     const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
     if (key === lastSentLayoutKey) return;
     lastSentLayoutKey = key;
@@ -88,13 +151,16 @@
   }
 
   function syncBounds(): void {
-    const visible = active && store.snapshot.activeTabId !== null;
-    if (!visible || !viewportEl) {
+    if (slotRegistry && paneId) {
+      slotRegistry.update(paneId, measureSlotEntry());
+      return;
+    }
+    if (!paneVisible || !viewportEl) {
       sendLayout(HIDDEN_LAYOUT);
       return;
     }
     const r = viewportEl.getBoundingClientRect();
-    viewportWidth = r.width;
+    if (viewportWidth !== r.width) viewportWidth = r.width;
     sendLayout({
       x: r.left,
       y: r.top,
@@ -133,12 +199,12 @@
   }
 
   const layoutKey = $derived(
-    `${active}:${shellOnTop}:${store.findOpen}:${Boolean(store.activeTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${store.snapshot.activeTabId ?? ""}`,
+    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabId ?? ""}:${effectiveTab?.uid ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
   $effect(() => {
-    if (!active) {
+    if (!paneVisible) {
       domOverlayOpen = false;
       return;
     }
@@ -150,12 +216,22 @@
   // invariant-ignore: no-unreasoned-effect -- syncs BaseWindow child WebContentsView bounds and z-order on overlay/route/split changes
   $effect(() => {
     if (!layoutKey) return;
-    if ((!active || overlayBlocking) && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
-      store.closeOverlay();
-    }
-    syncBounds();
+    untrack(() => {
+      if (active && overlayBlocking && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
+        store.closeOverlay();
+      }
+      syncBounds();
+    });
     const raf = requestAnimationFrame(syncBounds);
     return () => cancelAnimationFrame(raf);
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- binds this paneId to the central slot registry and unregisters the exact registered paneId on change/unmount
+  $effect(() => {
+    const registry = slotRegistry;
+    const currentPaneId = paneId;
+    if (!registry || !currentPaneId) return;
+    return untrack(() => registry.register(currentPaneId, measureSlotEntry));
   });
 
   // invariant-ignore: no-unreasoned-effect -- tracks viewport resize geometry to keep BaseWindow child WebContentsView aligned
@@ -167,7 +243,7 @@
     return () => {
       stopResize();
       window.removeEventListener("resize", syncBounds);
-      sendLayout(HIDDEN_LAYOUT);
+      if (!slotRegistry) sendLayout(HIDDEN_LAYOUT);
     };
   });
 
@@ -176,6 +252,7 @@
     const seq = store.focusFindSeq;
     if (seq === lastFocusFindSeq) return;
     lastFocusFindSeq = seq;
+    if (!active) return;
     const raf = requestAnimationFrame(() => {
       findInputEl?.focus();
       findInputEl?.select();
@@ -192,7 +269,7 @@
 <svelte:window onkeydown={handleShortcut} />
 
 <div class="flex min-h-0 flex-1 flex-col" data-key-scope="shell">
-  {#if store.activeTab?.crashed}
+  {#if effectiveTab?.crashed}
     <div
       role="alert"
       class="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 text-xs"
@@ -201,13 +278,20 @@
         <Icon name="alert-triangle" class="size-3.5 shrink-0 text-destructive" />
         <span class="truncate"><Copy id="browser.tab.crashed" /></span>
       </div>
-      <Button variant="outline" size="sm" onclick={() => store.nav("reload")}>
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={() => {
+          if (effectiveTabId !== null) store.selectTab(effectiveTabId);
+          store.nav("reload");
+        }}
+      >
         <Icon name="rotate-cw" />
         <Copy id="browser.tab.reload" />
       </Button>
     </div>
   {/if}
-  {#if store.findOpen}
+  {#if active && store.findOpen}
     <div class="flex items-center gap-1.5 border-b border-border bg-surface px-3 py-1.5">
       <input
         bind:this={findInputEl}
@@ -260,10 +344,7 @@
 
   <div
     bind:this={viewportEl}
-    class={cn(
-      "relative min-h-0 flex-1 overflow-hidden",
-      store.snapshot.activeTabId === null ? "bg-background" : "bg-transparent",
-    )}
+    class={cn("relative min-h-0 flex-1 overflow-hidden", tabLive ? "bg-transparent" : "bg-background")}
   >
     {#if devtoolsOpen && clampedDevToolsWidth > 0}
       <div
@@ -282,7 +363,16 @@
         ></div>
       </div>
     {/if}
-    {#if store.snapshot.activeTabId === null}
+    {#if tabBooting}
+      <div class="grid h-full place-items-center p-6">
+        <div class="flex max-w-sm flex-col items-center gap-2 text-center">
+          <Icon name="loader" class="size-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
+          {#if bootingLabel}
+            <p class="max-w-full truncate text-xs text-muted-foreground">{bootingLabel}</p>
+          {/if}
+        </div>
+      </div>
+    {:else if effectiveTabId === null}
       <div class="grid h-full place-items-center p-6">
         <div class="flex flex-col items-center gap-2.5 text-center">
           <Icon name="globe" class="size-5 text-muted-foreground" />

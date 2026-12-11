@@ -29,3 +29,11 @@ export function isCloseTabInput(input: BrowserInputKey, platform: NodeJS.Platfor
   const primary = isMac ? input.meta && !input.control : input.control && !input.meta;
   return primary && !input.alt && !input.shift && input.key.toLowerCase() === "w";
 }
+
+/** Matches Cmd+Shift+W (macOS) / Ctrl+Shift+W (other), VS Code's explicit Close Window chord. */
+export function isCloseWindowInput(input: BrowserInputKey, platform: NodeJS.Platform = process.platform): boolean {
+  if (input.type !== "keyDown") return false;
+  const isMac = platform === "darwin";
+  const primary = isMac ? input.meta && !input.control : input.control && !input.meta;
+  return primary && !input.alt && input.shift && input.key.toLowerCase() === "w";
+}

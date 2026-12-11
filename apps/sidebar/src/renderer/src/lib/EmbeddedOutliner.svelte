@@ -17,15 +17,25 @@
   import { switchTo, view } from "./view.svelte";
   import { sawThread } from "./viewed.svelte";
 
-  const { active, targetThread = null }: { active: boolean; targetThread?: { id: Id; seq: number } | null } = $props();
+  const {
+    active,
+    targetThread = null,
+    compact = false,
+    autoFocus = true,
+  }: {
+    active: boolean;
+    targetThread?: { id: Id; seq: number } | null;
+    compact?: boolean;
+    autoFocus?: boolean;
+  } = $props();
 
   ui.inContextWindow = true;
   let hostEl: HTMLDivElement | undefined = $state();
-  const multiPane = $derived(panes.list.length > 1);
+  const multiPane = $derived(!compact && panes.list.length > 1);
   const secret = $derived(active && panes.list.some((p) => p.view.secret));
 
   onMount(() => {
-    const stopConnect = connect({ apart: true });
+    const stopConnect = connect({ apart: true, noAutoFocus: !autoFocus });
     const stopDrops = hostEl ? watchDrops(hostEl) : undefined;
     const onWindowBlur = () => {
       ui.windowFocused = false;
@@ -55,6 +65,7 @@
       ui.windowFocused = false;
       return;
     }
+    if (!autoFocus) return;
     let cancelled = false;
     void tick().then(() => {
       if (!cancelled) focusRoot();
@@ -93,7 +104,9 @@
   role="region"
   aria-label={copyPlain("sidebar.embedded.outliner_label")}
   tabindex="-1"
-  class="relative flex min-h-0 flex-1 flex-col bg-background text-[13px]/[1.45] text-foreground outline-none select-none"
+  class="relative flex min-h-0 flex-1 flex-col {compact
+    ? 'bg-sidebar text-sidebar-foreground'
+    : 'bg-background text-foreground'} text-[13px]/[1.45] outline-none select-none"
   onkeydown={handleKeydown}
   onfocusin={() => {
     ui.windowFocused = true;
@@ -103,7 +116,9 @@
   <div
     bind:this={ui.root}
     tabindex="-1"
-    class="relative flex min-h-0 flex-1 flex-col outline-none {multiPane ? 'w-full' : 'mx-auto w-full max-w-3xl px-2'}"
+    class="relative flex min-h-0 flex-1 flex-col outline-none {compact || multiPane
+      ? 'w-full'
+      : 'mx-auto w-full max-w-3xl px-2'}"
   >
     <div class="flex min-h-0 flex-1 {multiPane ? 'flex-row' : 'flex-col'}">
       {#each panes.list as pane, i (pane)}

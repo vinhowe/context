@@ -33,6 +33,7 @@
     hasOutliner = false,
     hasCanvas = false,
     navExtra,
+    body,
     onOpenSettings,
     onExit,
   }: {
@@ -40,6 +41,7 @@
     hasOutliner?: boolean | undefined;
     hasCanvas?: boolean | undefined;
     navExtra?: Snippet | undefined;
+    body?: Snippet | undefined;
     onOpenSettings?: ((environmentId?: EnvironmentId) => void) | undefined;
     onExit?: (() => void) | undefined;
   } = $props();
@@ -230,92 +232,98 @@
   >
     <SidebarHeader {onExit} />
     <SidebarNavActions {hasOutliner} {hasCanvas} extra={navExtra} />
-    <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
-      {#each sections as section (section.machine.id)}
-        <div data-machine={section.machine.id}>
-          {#if several}
-            {@const note = machineNote(section.machine)}
-            {@const meta = section.phase === "connected" ? note : section.phase}
-            {@const machineSettingsActive =
-              route.current.view === "providers" && route.current.environmentId === section.machine.id}
-            <div
-              class="group mt-2 flex w-full items-center gap-1 border-y bg-sidebar-accent/40 pr-1.5 pl-3 text-2xs font-semibold"
-            >
-              <Tooltip
-                label={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
-                side="bottom"
-                align="start"
-                class="flex min-w-0 flex-1 py-1"
+    {#if body}
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden" bind:this={list}>
+        {@render body()}
+      </div>
+    {:else}
+      <div class="min-h-0 flex-1 overflow-y-auto pb-3" bind:this={list}>
+        {#each sections as section (section.machine.id)}
+          <div data-machine={section.machine.id}>
+            {#if several}
+              {@const note = machineNote(section.machine)}
+              {@const meta = section.phase === "connected" ? note : section.phase}
+              {@const machineSettingsActive =
+                route.current.view === "providers" && route.current.environmentId === section.machine.id}
+              <div
+                class="group mt-2 flex w-full items-center gap-1 border-y bg-sidebar-accent/40 pr-1.5 pl-3 text-2xs font-semibold"
               >
-                <h2 class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span
-                    class={cn(
-                      "size-1.5 shrink-0",
-                      section.phase === "connected"
-                        ? "bg-success"
-                        : "animate-pulse bg-warning motion-reduce:animate-none",
-                    )}
-                  ></span>
-                  <span class="truncate">{section.machine.label}</span>
-                  {#if meta}
-                    <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
-                  {/if}
-                </h2>
-              </Tooltip>
-              {#if onOpenSettings}
-                <Button
-                  variant={machineSettingsActive ? "secondary" : "ghost"}
-                  size="icon-xs"
-                  tabindex={-1}
-                  aria-label={plain(copy("agents.settings.machine_configure", { machine: section.machine.label }))}
-                  class={cn(
-                    "shrink-0 transition-opacity",
-                    machineSettingsActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-                  )}
-                  onclick={(event: MouseEvent) => {
-                    event.stopPropagation();
-                    onOpenSettings(section.machine.id);
-                  }}
+                <Tooltip
+                  label={[section.machine.label, note, section.phase].filter(Boolean).join(", ")}
+                  side="bottom"
+                  align="start"
+                  class="flex min-w-0 flex-1 py-1"
                 >
-                  <Icon name="settings" class="size-3" />
-                </Button>
-              {/if}
-            </div>
-          {/if}
-          {#each section.groups as group (group.project.id)}
-            <SidebarProject
-              {group}
-              {opened}
-              {cursor}
-              {active}
-              archiveExpanded={expandedArchives.has(group.archiveKey)}
-              {renamingKey}
-              menuTargetKey={contextMenu?.entry.key ?? null}
-              onOpenThread={(entry: SidebarThreadEntry) => {
-                nav.point("sidebar", entry.key);
-                openEntry(entry);
-              }}
-              onToggleArchive={(archiveKey: string) => {
-                nav.point("sidebar", archiveKey);
-                toggleArchiveSection(archiveKey);
-              }}
-              onUnarchive={performUnarchive}
-              onContextMenu={openContextMenu}
-              onCommitRename={commitRename}
-              onCancelRename={() => (renamingKey = null)}
-            />
-          {:else}
-            <p class="px-3 py-2 text-muted-foreground">
-              <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
-            </p>
-          {/each}
-        </div>
-      {:else}
-        <p class="px-3 py-2 text-muted-foreground">
-          <Text text={copy("agents.loading")} />
-        </p>
-      {/each}
-    </div>
+                  <h2 class="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span
+                      class={cn(
+                        "size-1.5 shrink-0",
+                        section.phase === "connected"
+                          ? "bg-success"
+                          : "animate-pulse bg-warning motion-reduce:animate-none",
+                      )}
+                    ></span>
+                    <span class="truncate">{section.machine.label}</span>
+                    {#if meta}
+                      <span class="ml-auto shrink-0 truncate font-normal text-muted-foreground">{meta}</span>
+                    {/if}
+                  </h2>
+                </Tooltip>
+                {#if onOpenSettings}
+                  <Button
+                    variant={machineSettingsActive ? "secondary" : "ghost"}
+                    size="icon-xs"
+                    tabindex={-1}
+                    aria-label={plain(copy("agents.settings.machine_configure", { machine: section.machine.label }))}
+                    class={cn(
+                      "shrink-0 transition-opacity",
+                      machineSettingsActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                    )}
+                    onclick={(event: MouseEvent) => {
+                      event.stopPropagation();
+                      onOpenSettings(section.machine.id);
+                    }}
+                  >
+                    <Icon name="settings" class="size-3" />
+                  </Button>
+                {/if}
+              </div>
+            {/if}
+            {#each section.groups as group (group.project.id)}
+              <SidebarProject
+                {group}
+                {opened}
+                {cursor}
+                {active}
+                archiveExpanded={expandedArchives.has(group.archiveKey)}
+                {renamingKey}
+                menuTargetKey={contextMenu?.entry.key ?? null}
+                onOpenThread={(entry: SidebarThreadEntry) => {
+                  nav.point("sidebar", entry.key);
+                  openEntry(entry);
+                }}
+                onToggleArchive={(archiveKey: string) => {
+                  nav.point("sidebar", archiveKey);
+                  toggleArchiveSection(archiveKey);
+                }}
+                onUnarchive={performUnarchive}
+                onContextMenu={openContextMenu}
+                onCommitRename={commitRename}
+                onCancelRename={() => (renamingKey = null)}
+              />
+            {:else}
+              <p class="px-3 py-2 text-muted-foreground">
+                <Text text={copy(section.status === "live" ? "agents.sidebar.no_projects" : "agents.loading")} />
+              </p>
+            {/each}
+          </div>
+        {:else}
+          <p class="px-3 py-2 text-muted-foreground">
+            <Text text={copy("agents.loading")} />
+          </p>
+        {/each}
+      </div>
+    {/if}
     {#if onOpenSettings}
       <div class="shrink-0 border-t border-sidebar-border px-2 py-1.5">
         <Button

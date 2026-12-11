@@ -52,6 +52,7 @@ import {
   type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -156,8 +157,40 @@ export function shellView(id: EnvironmentId): ShellView {
   };
 }
 
+const MAX_PINNED_THREADS = 12;
+const pinnedThreads = new Map<string, () => void>();
+
+function pinThreadAtom(id: EnvironmentId, threadId: ThreadId, atom: Atom.Atom<unknown>): void {
+  const key = `${id}\0${threadId}`;
+  const existing = pinnedThreads.get(key);
+  if (existing) {
+    pinnedThreads.delete(key);
+    pinnedThreads.set(key, existing);
+    return;
+  }
+  pinnedThreads.set(key, registry.mount(atom));
+  if (pinnedThreads.size <= MAX_PINNED_THREADS) return;
+  const oldest = pinnedThreads.keys().next().value;
+  if (oldest === undefined) return;
+  pinnedThreads.get(oldest)?.();
+  pinnedThreads.delete(oldest);
+}
+
+function unpinThreadAtom(id: EnvironmentId, threadId: ThreadId): void {
+  const key = `${id}\0${threadId}`;
+  pinnedThreads.get(key)?.();
+  pinnedThreads.delete(key);
+}
+
 export function threadState(id: EnvironmentId, threadId: ThreadId): EnvironmentThreadState {
-  const result = read(threads.stateAtom(id, threadId));
+  const atom = threads.stateAtom(id, threadId);
+  pinThreadAtom(id, threadId, atom);
+  const result = read(atom);
+  if (AsyncResult.isFailure(result)) {
+    const err = Cause.squash(result.cause);
+    const message = err instanceof Error && err.message ? err.message : String(err);
+    return { ...EMPTY_ENVIRONMENT_THREAD_STATE, error: Option.some(message) };
+  }
   return AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
 }
 
@@ -396,6 +429,7 @@ export async function renameThread(id: EnvironmentId, threadId: ThreadId, title:
 }
 
 export async function deleteThread(id: EnvironmentId, threadId: ThreadId) {
+  unpinThreadAtom(id, threadId);
   await dispatch(id, { type: "thread.delete", commandId: newCommandId(), threadId });
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }

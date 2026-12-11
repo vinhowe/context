@@ -8,6 +8,7 @@ function makeTab(
   overrides: Partial<BrowserTabSummary> & { id: number; url: string; title: string },
 ): BrowserTabSummary {
   return {
+    uid: `tab-${overrides.id}`,
     loading: false,
     unloaded: false,
     audible: false,

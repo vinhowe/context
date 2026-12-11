@@ -36,6 +36,10 @@ const ALT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   ArrowDown: { kind: "step-tab", delta: 1 },
   ArrowLeft: { kind: "step-tab", delta: -1 },
   ArrowRight: { kind: "step-tab", delta: 1 },
+  BracketLeft: { kind: "host", command: "pane-focus-prev", focusHost: true },
+  BracketRight: { kind: "host", command: "pane-focus-next", focusHost: true },
+  "[": { kind: "host", command: "pane-focus-prev", focusHost: true },
+  "]": { kind: "host", command: "pane-focus-next", focusHost: true },
   i: { kind: "devtools" },
   j: { kind: "devtools" },
   u: { kind: "view-source" },
@@ -49,6 +53,9 @@ const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   r: { kind: "reload", ignoreCache: true },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
   g: { kind: "host", command: "find-prev", focusHost: false },
+  Enter: { kind: "host", command: "pane-toggle-zoom", focusHost: false },
+  Backslash: { kind: "host", command: "pane-split-down", focusHost: true },
+  "|": { kind: "host", command: "pane-split-down", focusHost: true },
   BracketLeft: { kind: "step-tab", delta: -1 },
   BracketRight: { kind: "step-tab", delta: 1 },
   "{": { kind: "step-tab", delta: -1 },
@@ -64,6 +71,7 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   d: { kind: "toggle-pin-tab" },
   w: { kind: "close-tab" },
   r: { kind: "reload", ignoreCache: false },
+  "\\": { kind: "host", command: "pane-split-right", focusHost: true },
   "[": { kind: "nav", action: "back" },
   "]": { kind: "nav", action: "forward" },
   y: { kind: "open-history" },
@@ -109,13 +117,30 @@ function matchBackForwardArrow(input: BrowserShortcutInput, isMac: boolean): Bro
   return null;
 }
 
+const CTRL_ALT_FOCUS: Readonly<Record<string, BrowserHostCommand>> = {
+  h: "pane-focus-left",
+  j: "pane-focus-down",
+  k: "pane-focus-up",
+  l: "pane-focus-right",
+  ArrowLeft: "pane-focus-left",
+  ArrowDown: "pane-focus-down",
+  ArrowUp: "pane-focus-up",
+  ArrowRight: "pane-focus-right",
+};
+
+function matchCtrlAltFocus(input: BrowserShortcutInput): BrowserInputAction | null {
+  if (input.repeat) return null;
+  const cmd = CTRL_ALT_FOCUS[codeLetter(input.code)] ?? CTRL_ALT_FOCUS[input.key];
+  return cmd ? { kind: "host", command: cmd, focusHost: true } : null;
+}
+
 function matchSpecialChord(input: BrowserShortcutInput): BrowserInputAction | null {
   const mods = modMask(input);
   if (mods === 0 && input.key === "Escape" && !input.repeat) return { kind: "stop-load" };
   if ((mods === 2 || mods === 10) && input.key === "Tab") {
     return { kind: "host", command: mods === 10 ? "mru-prev" : "mru-next", focusHost: true };
   }
-  return null;
+  return mods === 6 ? matchCtrlAltFocus(input) : null;
 }
 
 export function matchBrowserShortcut(input: BrowserShortcutInput, isMac: boolean): BrowserInputAction | null {

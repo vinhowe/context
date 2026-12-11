@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, Icon, Separator, cn } from "@context/ui";
-  import { BROWSER_PARTITION } from "$shared/browser-ipc";
+  import { BROWSER_PARTITION, type BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
@@ -8,16 +8,20 @@
 
   const {
     store,
+    tab,
+    onSelectTab,
     onOpenExtensions,
   }: {
     store: BrowserStore;
+    tab?: BrowserTabSummary | null | undefined;
+    onSelectTab?: ((id: number) => void) | undefined;
     onOpenExtensions: () => void;
   } = $props();
 
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
 
-  const active = $derived(store.activeTab);
-  const activeTabId = $derived(store.snapshot.activeTabId);
+  const active = $derived(tab !== undefined ? tab : store.activeTab);
+  const activeTabId = $derived(active?.id ?? store.snapshot.activeTabId);
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
   const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
@@ -87,7 +91,7 @@
     </Button>
   </div>
 
-  <BrowserAddressBar {store} />
+  <BrowserAddressBar {store} {tab} {onSelectTab} />
 
   {#if active && active.zoom !== 100}
     <Button

@@ -986,6 +986,82 @@
     "status": "draft",
     "template": "{count} visits"
   },
+  "browser.multiplex.close_pane": {
+    "status": "draft",
+    "template": "Close pane"
+  },
+  "browser.multiplex.focus_here": {
+    "status": "draft",
+    "template": "Move here"
+  },
+  "browser.multiplex.in_workspace": {
+    "status": "draft",
+    "template": "in task"
+  },
+  "browser.multiplex.new_canvas": {
+    "status": "draft",
+    "template": "New board"
+  },
+  "browser.multiplex.new_outliner": {
+    "status": "draft",
+    "template": "New note"
+  },
+  "browser.multiplex.new_tab": {
+    "status": "draft",
+    "template": "New tab"
+  },
+  "browser.multiplex.no_matching_surfaces": {
+    "status": "draft",
+    "template": "No matching surfaces."
+  },
+  "browser.multiplex.open_in_split": {
+    "status": "draft",
+    "template": "Open in split"
+  },
+  "browser.multiplex.pick_surface_placeholder": {
+    "status": "draft",
+    "template": "Filter tabs, threads, boards, notes..."
+  },
+  "browser.multiplex.pick_surface_title": {
+    "status": "draft",
+    "template": "Add to workspace pane"
+  },
+  "browser.multiplex.resize_split": {
+    "status": "draft",
+    "template": "Resize split"
+  },
+  "browser.multiplex.single_instance_hint": {
+    "status": "draft",
+    "template": "Open in another pane of this workspace."
+  },
+  "browser.multiplex.split_down": {
+    "status": "draft",
+    "template": "Split pane down"
+  },
+  "browser.multiplex.split_right": {
+    "status": "draft",
+    "template": "Split pane right"
+  },
+  "browser.multiplex.swap_pane": {
+    "status": "draft",
+    "template": "Switch surface in pane"
+  },
+  "browser.multiplex.unzoom_pane": {
+    "status": "draft",
+    "template": "Restore split layout"
+  },
+  "browser.multiplex.visible_in_pane": {
+    "status": "draft",
+    "template": "Visible in pane"
+  },
+  "browser.multiplex.zoom_pane": {
+    "status": "draft",
+    "template": "Zoom pane"
+  },
+  "browser.multiplex.zoomed_badge": {
+    "status": "draft",
+    "template": "Zoomed ({count} panes)"
+  },
   "browser.omnibox.go_to": {
     "status": "draft",
     "template": "Go to {url}"
@@ -1153,6 +1229,222 @@
   "browser.tab.reload": {
     "status": "draft",
     "template": "Reload"
+  },
+  "browser.timeline.add_tab": {
+    "status": "draft",
+    "template": "Tab"
+  },
+  "browser.timeline.assign_tasks": {
+    "status": "draft",
+    "template": "Assign tasks"
+  },
+  "browser.timeline.assign_tasks_hint": {
+    "status": "draft",
+    "template": "Link this tab to one or more tasks"
+  },
+  "browser.timeline.clear_all": {
+    "status": "draft",
+    "template": "Clear timeline"
+  },
+  "browser.timeline.close": {
+    "status": "draft",
+    "template": "Close"
+  },
+  "browser.timeline.close_outliner_pane": {
+    "status": "draft",
+    "template": "Close outliner pane"
+  },
+  "browser.timeline.close_tab_everywhere": {
+    "status": "draft",
+    "template": "Close tab everywhere"
+  },
+  "browser.timeline.closed_badge": {
+    "status": "draft",
+    "template": "closed"
+  },
+  "browser.timeline.closed_count": {
+    "status": "draft",
+    "template": "{count} closed"
+  },
+  "browser.timeline.collapse": {
+    "status": "draft",
+    "template": "Collapse session"
+  },
+  "browser.timeline.create_canvas": {
+    "status": "draft",
+    "template": "New board “{name}”"
+  },
+  "browser.timeline.create_outliner": {
+    "status": "draft",
+    "template": "New thread “{name}”"
+  },
+  "browser.timeline.create_task_notes": {
+    "status": "draft",
+    "template": "Create notes"
+  },
+  "browser.timeline.current_badge": {
+    "status": "draft",
+    "template": "current"
+  },
+  "browser.timeline.dismiss_closed": {
+    "status": "draft",
+    "template": "Dismiss closed tab"
+  },
+  "browser.timeline.empty_stream": {
+    "status": "draft",
+    "template": "Start a task above or load a sample day."
+  },
+  "browser.timeline.empty_task": {
+    "status": "draft",
+    "template": "No tabs or threads linked yet."
+  },
+  "browser.timeline.expand": {
+    "status": "draft",
+    "template": "Expand session"
+  },
+  "browser.timeline.idle_gap": {
+    "status": "draft",
+    "template": "{duration} gap"
+  },
+  "browser.timeline.kind_agents": {
+    "status": "draft",
+    "template": "Agents"
+  },
+  "browser.timeline.kind_canvas": {
+    "status": "draft",
+    "template": "Canvas"
+  },
+  "browser.timeline.kind_outliner": {
+    "status": "draft",
+    "template": "Outliner"
+  },
+  "browser.timeline.kind_tabs": {
+    "status": "draft",
+    "template": "Tabs"
+  },
+  "browser.timeline.link_items": {
+    "status": "draft",
+    "template": "Link"
+  },
+  "browser.timeline.link_node_hint": {
+    "status": "draft",
+    "template": "link node"
+  },
+  "browser.timeline.mode_all": {
+    "status": "draft",
+    "template": "All"
+  },
+  "browser.timeline.mode_timeline": {
+    "status": "draft",
+    "template": "Timeline"
+  },
+  "browser.timeline.mru_cancel": {
+    "status": "draft",
+    "template": "cancel"
+  },
+  "browser.timeline.mru_cycle": {
+    "status": "draft",
+    "template": "cycle"
+  },
+  "browser.timeline.mru_tasks_release": {
+    "status": "draft",
+    "template": "Release Option to switch"
+  },
+  "browser.timeline.mru_tasks_title": {
+    "status": "draft",
+    "template": "Tasks"
+  },
+  "browser.timeline.mru_workspace_empty": {
+    "status": "draft",
+    "template": "No tabs or threads in this workspace yet."
+  },
+  "browser.timeline.mru_workspace_release": {
+    "status": "draft",
+    "template": "Release Ctrl to switch"
+  },
+  "browser.timeline.mru_workspace_title": {
+    "status": "draft",
+    "template": "Workspace"
+  },
+  "browser.timeline.new_task_placeholder": {
+    "status": "draft",
+    "template": "Start a task..."
+  },
+  "browser.timeline.no_task_notes": {
+    "status": "draft",
+    "template": "No notes thread linked yet."
+  },
+  "browser.timeline.no_tasks_yet": {
+    "status": "draft",
+    "template": "Create a task first."
+  },
+  "browser.timeline.now_badge": {
+    "status": "draft",
+    "template": "NOW"
+  },
+  "browser.timeline.open_tab_in_task": {
+    "status": "draft",
+    "template": "Open new tab in task"
+  },
+  "browser.timeline.outliner_pane": {
+    "status": "draft",
+    "template": "Outliner"
+  },
+  "browser.timeline.pause_task": {
+    "status": "draft",
+    "template": "Pause"
+  },
+  "browser.timeline.picker_empty_agents": {
+    "status": "draft",
+    "template": "No matching agent threads."
+  },
+  "browser.timeline.picker_empty_canvas": {
+    "status": "draft",
+    "template": "No matching canvas boards."
+  },
+  "browser.timeline.picker_empty_outliner": {
+    "status": "draft",
+    "template": "No matching outliner threads."
+  },
+  "browser.timeline.picker_empty_tabs": {
+    "status": "draft",
+    "template": "No matching open tabs."
+  },
+  "browser.timeline.picker_search": {
+    "status": "draft",
+    "template": "Search or create..."
+  },
+  "browser.timeline.resize_outliner": {
+    "status": "draft",
+    "template": "Resize outliner pane"
+  },
+  "browser.timeline.resume_task": {
+    "status": "draft",
+    "template": "Resume"
+  },
+  "browser.timeline.seed_sample": {
+    "status": "draft",
+    "template": "Seed sample day"
+  },
+  "browser.timeline.start_task": {
+    "status": "draft",
+    "template": "Start task"
+  },
+  "browser.timeline.toggle_outliner_pane": {
+    "status": "draft",
+    "template": "Toggle outliner side pane"
+  },
+  "browser.timeline.unassigned": {
+    "status": "draft",
+    "template": "Unassigned"
+  },
+  "browser.timeline.unlink_item": {
+    "status": "draft",
+    "template": "Unlink from task"
+  },
+  "browser.timeline.unlink_tab": {
+    "status": "draft",
+    "template": "Unlink tab from task"
   },
   "browser.viewport.empty_title": {
     "status": "draft",

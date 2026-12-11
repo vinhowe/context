@@ -8,6 +8,16 @@ export interface AgentThreadRef {
   readonly threadId: string;
 }
 
+export interface AgentThreadSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly projectName: string;
+  readonly machineLabel: string;
+  readonly archived: boolean;
+}
+
 export interface AgentDraftSeed {
   readonly text: string;
   readonly entryTitle?: string | undefined;
@@ -45,16 +55,38 @@ export interface SurfacePaletteCommand {
   readonly run: () => void;
 }
 
+export interface PaletteDestination {
+  readonly label: string;
+  readonly dotClass?: string | undefined;
+  readonly isCustom?: boolean | undefined;
+}
+
 export interface SurfacePaletteItem {
   readonly kind: "surface_item";
   readonly key: string;
   readonly title: string;
   readonly subtitle?: string | undefined;
   readonly badge?: string | undefined;
-  readonly icon?: "board" | "match" | undefined;
+  readonly shortcut?: string | undefined;
+  readonly icon?: "board" | "match" | "globe" | "task" | "thread" | "plus" | "search" | undefined;
+  readonly dotClass?: string | undefined;
+  readonly priority?: "pin-top" | "fallback" | undefined;
+  readonly usesDestination?: boolean | undefined;
   readonly isCurrent?: boolean | undefined;
   readonly keywords?: string | undefined;
+  readonly onLockDestination?: (() => void) | undefined;
   readonly run: () => void;
+}
+
+export type ExternalQuickItem = SurfacePaletteCommand | SurfacePaletteItem;
+
+export interface PaletteDestinationHost {
+  readonly getCurrent: () => PaletteDestination | null;
+  readonly clear: () => void;
+  readonly restore: () => void;
+  readonly reset: () => void;
+  readonly onAltEnter?:
+    ((query: string, kind: "unassigned" | "new-task", selectedItem: ExternalQuickItem | null) => boolean) | undefined;
 }
 
 export interface SurfacePaletteProvider {
@@ -63,6 +95,7 @@ export interface SurfacePaletteProvider {
   readonly isActive: () => boolean;
   readonly getCommands?: ((query: string) => readonly SurfacePaletteCommand[]) | undefined;
   readonly getItems?: (() => readonly SurfacePaletteItem[]) | undefined;
+  readonly getQueryItems?: ((query: string) => readonly SurfacePaletteItem[]) | undefined;
   readonly search?: ((query: string, signal: AbortSignal) => Promise<readonly SurfacePaletteItem[]>) | undefined;
 }
 
@@ -81,13 +114,19 @@ export interface AgentsViewProps {
   initialBrowser?: number | null | undefined;
   initialExtensions?: number | null | undefined;
   sidebarNavExtra?: Snippet | undefined;
+  sidebarBody?: Snippet | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
   browserHeader?: Snippet | undefined;
   browser?: Snippet<[{ active: boolean; overlayBlocking: boolean }]> | undefined;
   extensionsHeader?: Snippet | undefined;
   extensions?: Snippet<[{ active: boolean }]> | undefined;
+  stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
+  stageActive?: boolean | undefined;
+  stageTransparent?: boolean | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
+  paletteDestination?: PaletteDestinationHost | undefined;
+  onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
@@ -101,15 +140,40 @@ export const agentsLayout: {
 };
 
 export const mruStore: {
+  readonly mode: "closed" | "mru" | "quick";
   openQuick(): void;
   toggleQuick(): void;
   close(): void;
 };
 
+export interface AgentThreadPaneProps {
+  environmentId: string;
+  threadId: string;
+  paneActive?: boolean | undefined;
+  showTopbar?: boolean | undefined;
+}
+
 export const agentsRoute: {
-  readonly current: { readonly view: string };
+  readonly current: {
+    readonly view: string;
+    readonly environmentId?: string | null | undefined;
+    readonly threadId?: string | undefined;
+  };
+  readonly rev: number;
+  openThread(environmentId: string, threadId: string): void;
   openBrowser(): void;
   openExtensions(): void;
 };
 
+export interface AgentMachineSummary {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: "local" | "ssh" | "remote";
+  readonly address: string | null;
+}
+
 export const AgentsView: Component<AgentsViewProps>;
+export const AgentThreadPane: Component<AgentThreadPaneProps>;
+export function agentsEnvironmentId(): string | null;
+export function agentsMachines(): readonly AgentMachineSummary[];
+export function agentThreadSummaries(): readonly AgentThreadSummary[];
