@@ -1,5 +1,5 @@
 // Vim-style key sequences for the app's own normal mode (editors handle their own keys).
-import { EMPTY, parseKeys, step, type Pending } from "@context/ui/keys";
+import { KeySequenceRunner, parseKeys } from "@context/ui/keys";
 import type { Feature } from "$shared/features";
 
 /** What a key sequence does, and the feature that is (features.ts). */
@@ -29,51 +29,28 @@ function parsedOf(bindings: Bindings): readonly ParsedBinding[] {
 /** Accumulates tokens until they name a binding (or can't). Ambiguous prefixes wait briefly.
  *  onRun hears each binding as it runs, with the sequence that ran it. */
 export class KeySeq {
-  private pending: Pending = EMPTY;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly runner: KeySequenceRunner<ParsedBinding>;
 
   constructor(
-    private bindings: () => Bindings,
-    private onPending: (pending: string) => void,
-    private onRun: (b: Binding, seq: string) => void = () => undefined,
-  ) {}
-
-  private run(entry: ParsedBinding): void {
-    this.onRun(entry.binding, entry.seq);
-    entry.binding.run();
+    bindings: () => Bindings,
+    onPending: (pending: string) => void,
+    onRun: (b: Binding, seq: string) => void = () => undefined,
+  ) {
+    this.runner = new KeySequenceRunner(
+      () => parsedOf(bindings()),
+      (entry) => {
+        onRun(entry.binding, entry.seq);
+        entry.binding.run();
+      },
+      onPending,
+    );
   }
 
   feed(tok: string): boolean {
-    const result = step(parsedOf(this.bindings()), this.pending, tok, false);
-    this.clearTimer();
-    if (result.kind === "run") {
-      this.reset();
-      this.run(result.binding);
-      return true;
-    }
-    if (result.kind === "pending") {
-      this.pending = result.pending;
-      this.onPending(result.pending.keys.join(""));
-      const exact = result.exact;
-      this.timer = setTimeout(() => {
-        this.reset();
-        if (exact) this.run(exact);
-      }, 900);
-      return true;
-    }
-    const hadPrefix = this.pending.keys.length > 0;
-    this.reset();
-    return hadPrefix && tok === "<Esc>";
+    return this.runner.feed(tok);
   }
 
   reset(): void {
-    this.clearTimer();
-    this.pending = EMPTY;
-    this.onPending("");
-  }
-
-  private clearTimer(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
+    this.runner.reset();
   }
 }

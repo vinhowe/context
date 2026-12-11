@@ -51,6 +51,7 @@
     initialExtensions = null,
     sidebarNavExtra,
     sidebarBody,
+    onFocusSidebarBody,
     outliner,
     canvas,
     browserHeader,
@@ -293,6 +294,7 @@
     activeSurface={stageActiveSurface}
     navExtra={sidebarNavExtra}
     body={sidebarBody}
+    onFocusBody={onFocusSidebarBody}
     {onOpenSurface}
     onOpenSettings={actions.goProviders}
     {onExit}

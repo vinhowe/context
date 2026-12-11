@@ -142,7 +142,7 @@ export function linkTerminal(state: TimelineState, taskId: string, link: TaskTer
   });
 }
 
-function linkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+export function linkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
   if (item.kind === "browser") return linkTab(state, taskId, item.tabUid);
   if (item.kind === "agent") {
     return linkAgentThread(state, taskId, {
@@ -175,7 +175,7 @@ function unlinkTerminalRef(state: TimelineState, taskId: string, key: string): T
   });
 }
 
-function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+export function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
   if (item.kind === "browser") return unlinkTab(state, taskId, item.tabUid);
   if (item.kind === "agent") {
     const key = agentLinkKey(item.environmentId, item.threadId);

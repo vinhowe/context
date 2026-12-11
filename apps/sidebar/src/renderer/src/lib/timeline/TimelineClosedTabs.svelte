@@ -1,59 +1,115 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon } from "@context/ui";
+  import { Button, Icon, cn } from "@context/ui";
+  import GutterMark from "../GutterMark.svelte";
+  import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
-  import type { TaskTabSnapshot } from "./types";
+  import { rowTint } from "../stance";
+  import { closedItemRowId, closedToggleRowId } from "./sidebar-tree";
+  import { closedItemKey } from "./task-items";
+  import type { TaskClosedItem } from "./types";
 
   const {
-    closedTabs,
-    onReopenSnapshot,
-    onDismissSnapshot,
+    taskId,
+    closedItems,
+    expanded,
+    cursorRowId = null,
+    sidebarFocused = false,
+    onToggle,
+    onRestoreItem,
+    onDismissItem,
   }: {
-    closedTabs: readonly TaskTabSnapshot[];
-    onReopenSnapshot: (snap: TaskTabSnapshot, split: boolean) => void;
-    onDismissSnapshot: (url: string) => void;
+    taskId: string;
+    closedItems: readonly TaskClosedItem[];
+    expanded: boolean;
+    cursorRowId?: string | null;
+    sidebarFocused?: boolean;
+    onToggle: () => void;
+    onRestoreItem: (item: TaskClosedItem, split: boolean) => void;
+    onDismissItem: (item: TaskClosedItem) => void;
   } = $props();
 
-  let showClosed = $state(false);
+  const toggleId = $derived(closedToggleRowId(taskId));
+  const toggleSelected = $derived(sidebarFocused && cursorRowId === toggleId);
+  const toggleTint = $derived(rowTint(null, toggleSelected, sidebarFocused));
 </script>
 
-{#if closedTabs.length > 0}
-  <button
-    type="button"
-    tabindex={-1}
-    class="flex items-center gap-1 rounded-control px-1.5 py-0.5 text-2xs leading-4 text-muted-foreground transition-colors hover:text-foreground"
-    onclick={() => (showClosed = !showClosed)}
+{#if closedItems.length > 0}
+  <div
+    data-sidebar-row={toggleId}
+    class={cn(
+      "relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground",
+      toggleTint,
+      toggleSelected && "text-foreground",
+    )}
   >
-    <span class="flex items-center gap-1 pl-4">
-      <Icon name={showClosed ? "chevron-down" : "chevron-right"} class="size-2.5" />
-      <span class="tabular-nums">
-        <Copy id="browser.timeline.closed_count" params={{ count: closedTabs.length }} />
-      </span>
-    </span>
-  </button>
-  {#if showClosed}
-    {#each closedTabs as snap (snap.url)}
-      <div
-        class="group/row flex items-center gap-1 rounded-control px-1.5 py-0.5 text-xs leading-4 text-muted-foreground hover:text-foreground"
+    <GutterRow depth={1} selected={toggleSelected}>
+      {#snippet mark()}
+        <GutterMark font="font-sans">
+          <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+        </GutterMark>
+      {/snippet}
+      <button
+        type="button"
+        tabindex={-1}
+        class="block w-full truncate text-left font-sans text-2xs tabular-nums outline-none"
+        onclick={onToggle}
       >
-        <button
-          type="button"
-          tabindex={-1}
-          class="flex min-w-0 flex-1 items-center gap-1.5 pl-4 text-left outline-none"
-          onclick={(e: MouseEvent) => onReopenSnapshot(snap, e.shiftKey)}
-        >
-          <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{snap.title}</span>
-        </button>
+        <Copy id="browser.timeline.closed_count" params={{ count: closedItems.length }} />
+      </button>
+    </GutterRow>
+  </div>
+  {#if expanded}
+    {#each closedItems as item (closedItemKey(item))}
+      {@const rowId = closedItemRowId(taskId, item)}
+      {@const rowSelected = sidebarFocused && cursorRowId === rowId}
+      <div
+        data-sidebar-row={rowId}
+        class={cn(
+          "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 text-muted-foreground transition-colors hover:text-foreground",
+          rowTint(null, rowSelected, sidebarFocused),
+          rowSelected && "text-foreground",
+        )}
+      >
+        <GutterRow depth={2} selected={rowSelected}>
+          {#snippet mark()}
+            <GutterMark font="font-sans">
+              {#if item.kind === "agent"}
+                <Icon name="bot" class="size-3 shrink-0" />
+              {:else if item.kind === "outliner"}
+                <Icon name="list-tree" class="size-3 shrink-0" />
+              {:else if item.kind === "canvas"}
+                <Icon name="pen" class="size-3 shrink-0" />
+              {:else if item.favicon}
+                <img
+                  src={item.favicon}
+                  alt=""
+                  draggable={false}
+                  class="size-3 shrink-0 rounded-xs object-contain opacity-65"
+                />
+              {:else}
+                <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
+              {/if}
+            </GutterMark>
+          {/snippet}
+          <button
+            type="button"
+            tabindex={-1}
+            class="block w-full truncate text-left font-sans tracking-tight outline-none"
+            onclick={(e: MouseEvent) => onRestoreItem(item, e.shiftKey)}
+          >
+            {item.title}
+          </button>
+        </GutterRow>
         <Button
           variant="ghost"
           size="icon-xs"
           tabindex={-1}
           aria-label={copyPlain("browser.timeline.dismiss_closed")}
-          class="hidden size-4 shrink-0 text-muted-foreground hover:text-foreground group-hover/row:inline-flex"
+          class="hidden size-4 shrink-0 self-center text-muted-foreground hover:text-foreground group-hover/row:inline-flex"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
-            onDismissSnapshot(snap.url);
+            onDismissItem(item);
           }}
         >
           <Icon name="x" class="size-2.5" />

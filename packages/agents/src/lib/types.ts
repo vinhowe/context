@@ -40,6 +40,7 @@ export interface AgentsViewProps {
   initialExtensions?: number | null | undefined;
   sidebarNavExtra?: Snippet | undefined;
   sidebarBody?: Snippet | undefined;
+  onFocusSidebarBody?: (() => void) | undefined;
   outliner?: Snippet<[{ active: boolean }]> | undefined;
   canvas?: Snippet<[{ active: boolean }]> | undefined;
   browserHeader?: Snippet | undefined;

@@ -14,11 +14,18 @@ import { store } from "./store.svelte";
 import { flash, ui } from "./ui.svelte";
 import { saveEdit } from "./edit";
 
-/** `all` with `entries` placed consecutively right after `after` (none: last), preserving order. */
-function placedBlockAfter(all: readonly Id[], entries: readonly Id[], after: Id | null): Id[] {
+/** `all` with `entries` placed consecutively right before/after `anchor` (none: end), preserving order. */
+function placedBlockRelative(
+  all: readonly Id[],
+  entries: readonly Id[],
+  anchor: Id | null,
+  place: "before" | "after" = "after",
+): Id[] {
   const moving = new Set(entries);
   const rest = all.filter((id) => !moving.has(id));
-  const i = after === null ? rest.length : rest.indexOf(after) + 1;
+  if (anchor === null) return [...rest, ...entries];
+  const idx = rest.indexOf(anchor);
+  const i = idx < 0 ? rest.length : place === "before" ? idx : idx + 1;
   return [...rest.slice(0, i), ...entries, ...rest.slice(i)];
 }
 
@@ -55,14 +62,20 @@ function sameSiblings(rows: readonly Row[]): boolean {
   return rows.every((r) => r.context === first.context && r.depth === first.depth && pathOf(r.key) === parent);
 }
 
-/** Out of `from` and into `to`, placed consecutively right after `after` (none: last). */
-function movedBlock(entries: readonly Id[], from: Id, to: Id, after: Id | null): Draft[] {
+/** Out of `from` and into `to`, placed consecutively before/after `anchor` (none: last). */
+function movedBlock(
+  entries: readonly Id[],
+  from: Id,
+  to: Id,
+  anchor: Id | null,
+  place: "before" | "after" = "after",
+): Draft[] {
   const drafts: Draft[] = [];
   for (const entry of entries) {
     if (store.model.get(entry)?.filings.has(to) !== true) drafts.push({ type: "file", data: { entry, thread: to } });
     drafts.push({ type: "unfile", data: { entry, thread: from } });
   }
-  drafts.push({ type: "order", data: { thread: to, order: placedBlockAfter(orderOf(to), entries, after) } });
+  drafts.push({ type: "order", data: { thread: to, order: placedBlockRelative(orderOf(to), entries, anchor, place) } });
   return drafts;
 }
 
@@ -141,8 +154,9 @@ export async function indent(target?: readonly Row[]): Promise<void> {
 
 /** ⇧Tab / <<: the selected row (or VISUAL sibling block) a level out — first out of their
  *  cross-post parents, otherwise out of their parent row (adopting that parent's cross-post group
- *  so each ⇧Tab steps left exactly one visual column). */
-export async function outdent(target?: readonly Row[]): Promise<void> {
+ *  so each ⇧Tab steps left exactly one visual column). `place` controls whether the popped block
+ *  lands immediately before (`K` past top) or after (`⇧Tab` / `J` past bottom) its parent. */
+export async function outdent(target?: readonly Row[], place: "before" | "after" = "after"): Promise<void> {
   const rows = target ?? outline.selectedRoots;
   const first = rows[0];
   if (!first || !sameSiblings(rows) || !first.context) {
@@ -176,7 +190,7 @@ export async function outdent(target?: readonly Row[]): Promise<void> {
       .map((t) => ({ type: "file" as const, data: { entry: r.entry.id, thread: t.id } })),
   );
   const ids = rows.map((r) => r.entry.id);
-  const drafts = [...movedBlock(ids, first.context, parent.context, parent.entry.id), ...adoptCross];
+  const drafts = [...movedBlock(ids, first.context, parent.context, parent.entry.id, place), ...adoptCross];
   return moveRowsTo({ rows, under: pathOf(parent.key), near: parent.key }, drafts, "out a level");
 }
 

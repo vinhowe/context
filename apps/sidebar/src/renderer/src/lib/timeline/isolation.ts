@@ -71,7 +71,7 @@ export function resolveTargetWorkspaceForSurface(
     : { kind: "current" };
 }
 
-/** Build one card per task ordered by recency (active task pinned first) with aggregated session duration. */
+/** Build one card per task ordered by explicit `taskOrder` (when set) or recency (active task pinned first). */
 export function buildTaskCardEntries(state: TimelineState, now: number): readonly TaskCardEntry[] {
   const durationByTask = new Map<string, number>();
   for (const session of state.sessions) {
@@ -79,7 +79,25 @@ export function buildTaskCardEntries(state: TimelineState, now: number): readonl
     const ms = Math.max(0, end - session.startAt);
     durationByTask.set(session.taskId, (durationByTask.get(session.taskId) ?? 0) + ms);
   }
-  return orderTasksMru(state).map((task) => ({
+  const mru = orderTasksMru(state);
+  let ordered: readonly TimelineTask[] = mru;
+  if (state.taskOrder && state.taskOrder.length > 0) {
+    const byId = new Map(mru.map((t) => [t.id, t]));
+    const out: TimelineTask[] = [];
+    const seen = new Set<string>();
+    for (const id of state.taskOrder) {
+      const task = byId.get(id);
+      if (task && !seen.has(id)) {
+        seen.add(id);
+        out.push(task);
+      }
+    }
+    for (const task of mru) {
+      if (!seen.has(task.id)) out.push(task);
+    }
+    ordered = out;
+  }
+  return ordered.map((task) => ({
     task,
     active: task.id === state.activeTaskId,
     durationMs: durationByTask.get(task.id) ?? 0,

@@ -16,6 +16,7 @@ export {
   describePending,
   EMPTY,
   isCountDigit,
+  KeySequenceRunner,
   parseCount,
   step,
   type KeySequenceBinding,

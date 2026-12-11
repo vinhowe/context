@@ -123,12 +123,50 @@ function mapTree(node: PaneNode, fn: (leaf: LeafPaneNode) => PaneNode): PaneNode
   return { ...node, first, second };
 }
 
-function normalizeLayout(root: PaneNode, focusedPaneId: string, zoomedPaneId: string | null): WorkspaceLayout {
+function normalizeLayout(
+  root: PaneNode,
+  focusedPaneId: string,
+  zoomedPaneId: string | null,
+  label?: string,
+): WorkspaceLayout {
   const leaves = listLeaves(root);
   const validFocus = leaves.some((l) => l.id === focusedPaneId) ? focusedPaneId : (leaves[0]?.id ?? focusedPaneId);
   const validZoom =
     leaves.length > 1 && zoomedPaneId && leaves.some((l) => l.id === zoomedPaneId) ? zoomedPaneId : null;
-  return { root, focusedPaneId: validFocus, zoomedPaneId: validZoom };
+  const trimmedLabel = label?.trim();
+  return {
+    root,
+    focusedPaneId: validFocus,
+    zoomedPaneId: validZoom,
+    ...(leaves.length > 1 && trimmedLabel ? { label: trimmedLabel } : {}),
+  };
+}
+
+export function setLayoutLabel(layout: WorkspaceLayout, label: string | undefined): WorkspaceLayout {
+  const trimmed = label?.trim();
+  const nextLabel = trimmed && listLeaves(layout.root).length > 1 ? trimmed : undefined;
+  if (layout.label === nextLabel) return layout;
+  const { label: _prev, ...rest } = layout;
+  return nextLabel ? { ...rest, label: nextLabel } : rest;
+}
+
+/** Swap the leaf matching `surfaceKey` with its adjacent leaf (`delta`: -1 up/left, +1 down/right); null at boundary. */
+export function swapAdjacentLeaves(layout: WorkspaceLayout, surfaceKey: string, delta: -1 | 1): WorkspaceLayout | null {
+  const leaves = listLeaves(layout.root);
+  const idx = leaves.findIndex((l) => paneSurfaceKey(l.surface) === surfaceKey);
+  const swapIdx = idx + delta;
+  if (idx < 0 || swapIdx < 0 || swapIdx >= leaves.length) return null;
+  const a = leaves[idx];
+  const b = leaves[swapIdx];
+  if (!a || !b) return null;
+  const root = mapTree(layout.root, (leaf) => {
+    if (leaf.id === a.id) return { ...leaf, surface: b.surface };
+    if (leaf.id === b.id) return { ...leaf, surface: a.surface };
+    return leaf;
+  });
+  const focusedPaneId =
+    layout.focusedPaneId === a.id ? b.id : layout.focusedPaneId === b.id ? a.id : layout.focusedPaneId;
+  return normalizeLayout(root, focusedPaneId, layout.zoomedPaneId, layout.label);
 }
 
 export function splitPane(
@@ -151,7 +189,7 @@ export function splitPane(
     };
   });
   if (root === layout.root) return layout;
-  return { root, focusedPaneId: newLeafId, zoomedPaneId: null };
+  return normalizeLayout(root, newLeafId, null, layout.label);
 }
 
 function removeLeaf(node: PaneNode, paneId: string): PaneNode | null {
@@ -173,7 +211,7 @@ export function closePane(layout: WorkspaceLayout, targetPaneId: string): Worksp
   if (!nextRoot) return null;
   const fallback = leaves[idx - 1]?.id ?? leaves[idx + 1]?.id ?? "";
   const nextFocus = layout.focusedPaneId === targetPaneId ? fallback : layout.focusedPaneId;
-  return normalizeLayout(nextRoot, nextFocus, layout.zoomedPaneId);
+  return normalizeLayout(nextRoot, nextFocus, layout.zoomedPaneId, layout.label);
 }
 
 export function setPaneSurface(layout: WorkspaceLayout, paneId: string, surface: PaneSurface): WorkspaceLayout {
@@ -449,5 +487,6 @@ export function parseWorkspaceLayout(raw: unknown): WorkspaceLayout | undefined 
   if (!root) return undefined;
   const focused = typeof raw.focusedPaneId === "string" ? raw.focusedPaneId : "";
   const zoomed = typeof raw.zoomedPaneId === "string" ? raw.zoomedPaneId : null;
-  return normalizeLayout(root, focused, zoomed);
+  const label = typeof raw.label === "string" ? raw.label : undefined;
+  return normalizeLayout(root, focused, zoomed, label);
 }

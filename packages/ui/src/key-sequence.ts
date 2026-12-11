@@ -74,3 +74,63 @@ export function claims<B extends KeySequenceBinding>(bindings: readonly B[], pen
 export function describePending(pending: Pending): string {
   return pending.count + pending.keys.join("");
 }
+
+/**
+ * Stateful vim key-sequence runner shared by the Outliner and Sidebar outline:
+ * feeds normalized key tokens through `step`, holds ambiguous prefixes briefly
+ * (default 900ms), and invokes `onRun` when a binding resolves.
+ */
+export class KeySequenceRunner<B extends KeySequenceBinding> {
+  private pending: Pending = EMPTY;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly getBindings: () => readonly B[];
+  private readonly onRun: (binding: B, count: number) => void;
+  private readonly onPending: (pending: string) => void;
+  private readonly opts: { readonly allowCount?: boolean; readonly timeoutMs?: number };
+
+  constructor(
+    getBindings: () => readonly B[],
+    onRun: (binding: B, count: number) => void,
+    onPending: (pending: string) => void = () => undefined,
+    opts: { readonly allowCount?: boolean; readonly timeoutMs?: number } = {},
+  ) {
+    this.getBindings = getBindings;
+    this.onRun = onRun;
+    this.onPending = onPending;
+    this.opts = opts;
+  }
+
+  feed(token: string): boolean {
+    const result = step(this.getBindings(), this.pending, token, this.opts.allowCount ?? false);
+    this.clearTimer();
+    if (result.kind === "run") {
+      this.reset();
+      this.onRun(result.binding, result.count);
+      return true;
+    }
+    if (result.kind === "pending") {
+      this.pending = result.pending;
+      this.onPending(describePending(result.pending));
+      const exact = result.exact;
+      this.timer = setTimeout(() => {
+        this.reset();
+        if (exact) this.onRun(exact, 1);
+      }, this.opts.timeoutMs ?? 900);
+      return true;
+    }
+    const hadPrefix = this.pending.keys.length > 0 || this.pending.count !== "";
+    this.reset();
+    return hadPrefix && token === "<Esc>";
+  }
+
+  reset(): void {
+    this.clearTimer();
+    this.pending = EMPTY;
+    this.onPending("");
+  }
+
+  private clearTimer(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}

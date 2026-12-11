@@ -2,7 +2,7 @@
 // `shared/browser-shortcuts.ts` so the exact same chords work across Chrome, Agent, Canvas, and Outliner.
 import type { BrowserHostCommand } from "$shared/browser-ipc";
 
-export type PaneCommand = Extract<BrowserHostCommand, `pane-${string}`>;
+export type PaneCommand = Extract<BrowserHostCommand, `pane-${string}` | "focus-sidebar">;
 
 const CTRL_ALT_MAP: Readonly<Record<string, PaneCommand>> = {
   h: "pane-focus-left",
@@ -26,6 +26,7 @@ const PRIMARY_SHIFT_MAP: Readonly<Record<string, PaneCommand>> = {
   Backslash: "pane-split-down",
   "|": "pane-split-down",
   m: "pane-toggle-zoom",
+  e: "focus-sidebar",
 };
 
 const PRIMARY_PLAIN_MAP: Readonly<Record<string, PaneCommand>> = {

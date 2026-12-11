@@ -299,6 +299,25 @@ describe("subtree-aware VISUAL range & batch operators", () => {
     expect(visualSnap(computeRows())).toEqual(["R:0:a", "R:0:b", "R:0:c", "R:0:d"]);
   });
 
+  it("J / K at the edge of a nested parent fold pops the row out after / before its parent", async () => {
+    addNote("parent", "Parent", ["root"]);
+    addNote("c1", "First child", ["parent"]);
+    addNote("c2", "Second child", ["parent"]);
+    state.outline.expanded.push("root/parent");
+
+    // K on first child pops it out immediately before `parent`.
+    state.outline.selectedKey = "root/parent/c1";
+    await moveInThread(-1);
+    expect(visualSnap(computeRows())).toEqual(["R:0:c1", "R:0:parent", "R:1:c2"]);
+    expect(state.outline.selectedKey).toBe("root/c1");
+
+    // J on remaining last child pops it out immediately after `parent`.
+    state.outline.selectedKey = "root/parent/c2";
+    await moveInThread(1);
+    expect(visualSnap(computeRows())).toEqual(["R:0:c1", "R:0:parent", "R:0:c2"]);
+    expect(state.outline.selectedKey).toBe("root/c2");
+  });
+
   it("batch stance (1-5), cross-off (x), yank (yy), dd, and D work uniformly on leaf AND parent bullets in one undo", async () => {
     seedThread(false); // regular thread so x uses cross-off
     addNote("a", "Parent bullet", ["root"]);

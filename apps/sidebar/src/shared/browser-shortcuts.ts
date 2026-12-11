@@ -47,6 +47,7 @@ const ALT_MAP: Readonly<Record<string, BrowserInputAction>> = {
 const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
   s: { kind: "save-page" },
   c: { kind: "copy-url" },
+  e: { kind: "host", command: "focus-sidebar", focusHost: true },
   r: { kind: "reload", ignoreCache: true },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
   g: { kind: "host", command: "find-prev", focusHost: false },

@@ -1478,6 +1478,10 @@
     "status": "draft",
     "template": "Seed sample day"
   },
+  "browser.timeline.split_view": {
+    "status": "draft",
+    "template": "Split view"
+  },
   "browser.timeline.start_task": {
     "status": "draft",
     "template": "Start task"
