@@ -6,6 +6,7 @@
 import type { Id } from "$shared/model";
 import { threadHere } from "./glancekeys";
 import { perform } from "./history";
+import { outdent } from "./nesting";
 import type { Row } from "./outline";
 import { movedBlockIn, reorderThreadOf, shownSiblings } from "./reorder";
 import { keepSelected, outline } from "./selection.svelte";
@@ -18,16 +19,18 @@ export const orderOf = (thread: Id): Id[] => view.seen.inOrder(thread, view.seen
 
 const pathOf = (key: string): string => key.slice(0, key.lastIndexOf("/"));
 
-/** `entries` down or up as one block among the thread's entries that are `shown`. */
-async function reorderBlock(thread: Id, shown: readonly Id[], entries: readonly Id[], by: 1 | -1): Promise<void> {
+/** `entries` down or up as one block among the thread's entries that are `shown`. Returns false at boundary. */
+async function reorderBlock(thread: Id, shown: readonly Id[], entries: readonly Id[], by: 1 | -1): Promise<boolean> {
   const all = orderOf(thread);
   const next = movedBlockIn(all, shown, entries, by);
-  if (!next) return;
+  if (!next) return false;
   await keepSelected(() => perform("move", [{ type: "order", data: { thread, order: next } }]));
+  return true;
 }
 
 /** J / K: move the selected row (or VISUAL sibling block) down or up among its siblings in its
- *  parent thread (at any depth). VISUAL selection stays active for repeated J / K. */
+ *  parent thread (at any depth). Past the top or bottom of a nested parent fold, pops out right
+ *  before (`K`) or after (`J`) that parent. VISUAL selection stays active for repeated J / K. */
 export async function moveInThread(by: 1 | -1, target?: readonly Row[]): Promise<void> {
   const rows = target ?? outline.selectedRoots;
   const first = rows[0];
@@ -49,12 +52,15 @@ export async function moveInThread(by: 1 | -1, target?: readonly Row[]): Promise
     return;
   }
   const shown = shownSiblings(outline.rows, first);
-  await reorderBlock(
+  const moved = await reorderBlock(
     thread,
     shown,
     rows.map((r) => r.entry.id),
     by,
   );
+  if (!moved && first.depth > 0) {
+    await outdent(rows, by < 0 ? "before" : "after");
+  }
 }
 
 /** :bytime: the selected nested row's parent thread (if in your order) or the thread on screen
