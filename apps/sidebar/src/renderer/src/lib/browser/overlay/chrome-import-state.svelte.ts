@@ -26,14 +26,47 @@ export function permissionKey(item: Pick<ChromeImportPermissionItem, "origin" | 
   return `${item.origin}|${item.permission}`;
 }
 
-function toggleKey(set: SvelteSet<string>, key: string): void {
-  if (set.has(key)) set.delete(key);
-  else set.add(key);
-}
+class SelectionSet {
+  private readonly items = new SvelteSet<string>();
 
-function replaceKeys(set: SvelteSet<string>, keys: Iterable<string>): void {
-  set.clear();
-  for (const key of keys) set.add(key);
+  get size(): number {
+    return this.items.size;
+  }
+
+  has(key: string): boolean {
+    return this.items.has(key);
+  }
+
+  toggle(key: string): void {
+    if (this.items.has(key)) this.items.delete(key);
+    else this.items.add(key);
+  }
+
+  addAll(keys: Iterable<string>): void {
+    for (const key of keys) this.items.add(key);
+  }
+
+  removeAll(keys: Iterable<string>): void {
+    for (const key of keys) this.items.delete(key);
+  }
+
+  replace(keys: Iterable<string>): void {
+    this.items.clear();
+    this.addAll(keys);
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+
+  toggleGroup(keys: readonly string[]): void {
+    if (keys.length > 0 && keys.every((k) => this.items.has(k))) this.removeAll(keys);
+    else this.addAll(keys);
+  }
+
+  values(): string[] {
+    return [...this.items];
+  }
 }
 
 export class ChromeImportController {
@@ -48,22 +81,22 @@ export class ChromeImportController {
 
   activeTab = $state<ChromeImportTab>("extensions");
 
-  readonly selectedExtIds = new SvelteSet<string>();
+  readonly selectedExtIds = new SelectionSet();
   copyExtStorage = $state(true);
   extFilter = $state("");
 
-  readonly selectedCookieDomains = new SvelteSet<string>();
+  readonly selectedCookieDomains = new SelectionSet();
   cookieConflict = $state<ChromeCookieConflictMode>("skip");
   cookieFilter = $state("");
 
-  readonly selectedBookmarkUrls = new SvelteSet<string>();
-  readonly expandedFolders = new SvelteSet<string>();
+  readonly selectedBookmarkUrls = new SelectionSet();
+  readonly expandedFolders = new SelectionSet();
   bookmarkMode = $state<ChromeBookmarkImportMode>("pin");
 
   historyEnabled = $state(true);
   historyWindow = $state<HistoryWindowKey>("d30");
 
-  readonly selectedPermKeys = new SvelteSet<string>();
+  readonly selectedPermKeys = new SelectionSet();
   overwritePerms = $state(false);
 
   private loadSeq = 0;
@@ -79,13 +112,17 @@ export class ChromeImportController {
     return total;
   }
 
-  get selectedHistoryCount(): number {
+  historyWindowCount(key: HistoryWindowKey): number {
     const h = this.preview?.history;
-    if (!h || !this.historyEnabled) return 0;
-    if (this.historyWindow === "d7") return h.last7Days;
-    if (this.historyWindow === "d30") return h.last30Days;
-    if (this.historyWindow === "d90") return h.last90Days;
+    if (!h) return 0;
+    if (key === "d7") return h.last7Days;
+    if (key === "d30") return h.last30Days;
+    if (key === "d90") return h.last90Days;
     return h.totalUrls;
+  }
+
+  get selectedHistoryCount(): number {
+    return this.historyEnabled ? this.historyWindowCount(this.historyWindow) : 0;
   }
 
   get hasSelection(): boolean {
@@ -93,7 +130,7 @@ export class ChromeImportController {
       this.selectedExtIds.size > 0 ||
       this.selectedCookieDomains.size > 0 ||
       this.selectedBookmarkUrls.size > 0 ||
-      (this.historyEnabled && this.selectedHistoryCount > 0) ||
+      this.selectedHistoryCount > 0 ||
       this.selectedPermKeys.size > 0
     );
   }
@@ -102,7 +139,7 @@ export class ChromeImportController {
     if (tab === "extensions") return this.selectedExtIds.size;
     if (tab === "cookies") return this.selectedCookieDomains.size;
     if (tab === "bookmarks") return this.selectedBookmarkUrls.size;
-    if (tab === "history") return this.historyEnabled ? this.selectedHistoryCount : 0;
+    if (tab === "history") return this.selectedHistoryCount;
     return this.selectedPermKeys.size;
   }
 
@@ -142,89 +179,13 @@ export class ChromeImportController {
   }
 
   private applyDefaultSelection(p: ChromeProfilePreview): void {
-    replaceKeys(
-      this.selectedExtIds,
-      p.extensions.filter((e) => !e.alreadyInstalled).map((e) => e.id),
-    );
-    replaceKeys(
-      this.selectedCookieDomains,
-      p.cookies.map((c) => c.domain),
-    );
+    this.selectedExtIds.replace(p.extensions.filter((e) => !e.alreadyInstalled).map((e) => e.id));
+    this.selectedCookieDomains.replace(p.cookies.map((c) => c.domain));
     this.selectedBookmarkUrls.clear();
-    replaceKeys(
-      this.expandedFolders,
-      p.bookmarkFolders.slice(0, 1).map((f) => f.id),
-    );
+    this.expandedFolders.replace(p.bookmarkFolders.slice(0, 1).map((f) => f.id));
     this.historyEnabled = p.history.totalUrls > 0;
     this.historyWindow = "d30";
-    replaceKeys(this.selectedPermKeys, p.permissions.map(permissionKey));
-  }
-
-  toggleExtension(id: string): void {
-    toggleKey(this.selectedExtIds, id);
-  }
-
-  selectExtensions(mode: "all" | "new" | "none"): void {
-    const exts = this.preview?.extensions ?? [];
-    if (mode === "none") this.selectedExtIds.clear();
-    else if (mode === "new")
-      replaceKeys(
-        this.selectedExtIds,
-        exts.filter((e) => !e.alreadyInstalled).map((e) => e.id),
-      );
-    else
-      replaceKeys(
-        this.selectedExtIds,
-        exts.map((e) => e.id),
-      );
-  }
-
-  toggleCookieDomain(domain: string): void {
-    toggleKey(this.selectedCookieDomains, domain);
-  }
-
-  selectCookieDomains(mode: "all" | "none", visibleDomains?: readonly string[]): void {
-    if (mode === "none") {
-      if (!visibleDomains) this.selectedCookieDomains.clear();
-      else for (const d of visibleDomains) this.selectedCookieDomains.delete(d);
-      return;
-    }
-    const target = visibleDomains ?? this.preview?.cookies.map((c) => c.domain) ?? [];
-    for (const d of target) this.selectedCookieDomains.add(d);
-  }
-
-  toggleBookmarkUrl(url: string): void {
-    toggleKey(this.selectedBookmarkUrls, url);
-  }
-
-  toggleFolderExpanded(folderId: string): void {
-    toggleKey(this.expandedFolders, folderId);
-  }
-
-  toggleFolderSelection(urls: readonly string[]): void {
-    const allSelected = urls.length > 0 && urls.every((u) => this.selectedBookmarkUrls.has(u));
-    for (const u of urls) {
-      if (allSelected) this.selectedBookmarkUrls.delete(u);
-      else this.selectedBookmarkUrls.add(u);
-    }
-  }
-
-  selectAllBookmarks(select: boolean): void {
-    if (!select) {
-      this.selectedBookmarkUrls.clear();
-      return;
-    }
-    const urls = (this.preview?.bookmarkFolders ?? []).flatMap((f) => f.bookmarks.map((b) => b.url));
-    replaceKeys(this.selectedBookmarkUrls, urls);
-  }
-
-  togglePermission(key: string): void {
-    toggleKey(this.selectedPermKeys, key);
-  }
-
-  selectAllPermissions(select: boolean): void {
-    if (!select) this.selectedPermKeys.clear();
-    else replaceKeys(this.selectedPermKeys, (this.preview?.permissions ?? []).map(permissionKey));
+    this.selectedPermKeys.replace(p.permissions.map(permissionKey));
   }
 
   buildRequest(): ChromeImportRequest | null {
@@ -237,21 +198,21 @@ export class ChromeImportController {
       profileId: this.selectedProfileId,
       cookies: {
         enabled: this.selectedCookieDomains.size > 0,
-        domains: [...this.selectedCookieDomains],
+        domains: this.selectedCookieDomains.values(),
         conflict: this.cookieConflict,
       },
       extensions: {
         enabled: this.selectedExtIds.size > 0,
-        ids: [...this.selectedExtIds],
+        ids: this.selectedExtIds.values(),
         copyStorage: this.copyExtStorage,
       },
       bookmarks: {
         enabled: this.selectedBookmarkUrls.size > 0,
-        urls: [...this.selectedBookmarkUrls],
+        urls: this.selectedBookmarkUrls.values(),
         mode: this.bookmarkMode,
       },
       history: {
-        enabled: this.historyEnabled && this.selectedHistoryCount > 0,
+        enabled: this.selectedHistoryCount > 0,
         days,
         maxEntries: 2500,
       },
