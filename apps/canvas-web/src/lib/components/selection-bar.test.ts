@@ -2,17 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { compile } from "svelte/compiler";
+import { compileSvelteComponent as compileSvelte } from "../test-fixtures.ts";
 
 const COMPONENTS_DIR = import.meta.dirname;
 const REPO_ROOT = resolve(COMPONENTS_DIR, "../../../../..");
-
-function compileSvelte(fileName: string, generate: "client" | "server") {
-  const filename = resolve(COMPONENTS_DIR, fileName);
-  const source = readFileSync(filename, "utf8");
-  const result = compile(source, { filename, generate, dev: false });
-  return { source, js: result.js.code, warnings: result.warnings };
-}
 
 void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", () => {
   void it("SelectionBar compiles cleanly, uses Lock/LockOpen (not Unlock), and gates Lock + unlocked actions", () => {

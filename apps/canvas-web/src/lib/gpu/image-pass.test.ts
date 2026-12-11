@@ -15,6 +15,8 @@ import {
 import {
   createFakeGpuDevice,
   type FakeGpuHarness,
+  flushMicrotasks as tick,
+  makeFakeBitmap as makeBitmap,
   makeImageQuadArray,
   makeTestFrame,
   packU23,
@@ -25,16 +27,6 @@ import type { FrameView } from "./types.ts";
 const makeFakeGpu = () => createFakeGpuDevice({ maxTextureDimension2D: 2048 });
 const makeFrame = (imageQuads: Float32Array, imageAssets: ImageAssetDescriptor[]) =>
   makeTestFrame({ imageQuads, imageAssets, imageAssetsEpoch: 1n });
-
-function makeBitmap(w: number, h: number, counter: { closed: number }): ImageBitmap {
-  return {
-    width: w,
-    height: h,
-    close: () => {
-      counter.closed++;
-    },
-  };
-}
 
 function imgAsset(texture_id: number, sha256: string): ImageAssetDescriptor {
   return {
@@ -58,10 +50,6 @@ function widgetAsset(texture_id: number, data_url: string): ImageAssetDescriptor
     target_px_w: 100,
     target_px_h: 80,
   };
-}
-
-async function tick(): Promise<void> {
-  for (let i = 0; i < 8; i++) await Promise.resolve();
 }
 
 function pdfAsset(sha256: string, target_px_w: number, target_px_h: number): ImageAssetDescriptor {

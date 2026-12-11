@@ -8,21 +8,7 @@ import {
   performBoardArchiveToggle,
   performUndoArchiveNotice,
 } from "./board-archive.ts";
-import type { BoardSummary } from "./boards-api.ts";
-
-function makeBoard(id: string, title: string, archived = false): BoardSummary {
-  return {
-    id,
-    title,
-    parent_folder_id: null,
-    tags: [],
-    archived,
-    server_seq: 1,
-    node_count: 1,
-    created_at_ms: 1,
-    updated_at_ms: 1,
-  };
-}
+import { makeBoard } from "./test-fixtures.ts";
 
 void describe("board-archive", () => {
   void it("builds owner-only Command Palette actions matching active board archive state", () => {

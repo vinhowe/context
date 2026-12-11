@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { compile } from "svelte/compiler";
+import { compileSvelteComponent } from "./test-fixtures.ts";
 
-const COMPONENTS_DIR = resolve(import.meta.dirname, "components");
-
-function compileClient(fileName: string): string {
-  const filename = resolve(COMPONENTS_DIR, fileName);
-  const source = readFileSync(filename, "utf8");
-  return compile(source, { filename, generate: "client", dev: false }).js.code;
-}
+const compileClient = (fileName: string): string => compileSvelteComponent(fileName, "client").js;
 
 void describe("board-switcher Svelte 5 reactivity guards", () => {
   void it("BoardSwitcher open $effect gates on wasOpen and untrack-wraps flatRows and onRefreshMetadata", () => {

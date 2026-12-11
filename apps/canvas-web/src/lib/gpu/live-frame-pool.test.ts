@@ -13,6 +13,7 @@ import {
   parseLiveFrameState,
   resolveLiveFrameViewport,
 } from "../live-frames.ts";
+import { makeWidget } from "../test-fixtures.ts";
 import type { VisibleWidget, WidgetRuntimeCommit } from "../wasm/widget-types.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { LiveFrameTexturePool } from "./live-frame-pool.ts";
@@ -21,16 +22,7 @@ import { beginColorPass } from "./webgpu-helpers.ts";
 import { attachGpuErrorTelemetry } from "./webgpu-surface.ts";
 import type { GpuCommandEncoderLike, GpuDeviceLike } from "./webgpu-types.ts";
 
-const makeFakeDevice = () => {
-  const gpu = createFakeGpuDevice({ maxTextureDimension2D: 4096 });
-  return {
-    device: gpu.device,
-    pipeline: gpu.pipeline,
-    textures: gpu.textures,
-    writes: gpu.textureWrites,
-    copies: gpu.copies,
-  };
-};
+const makeFakeDevice = () => createFakeGpuDevice({ maxTextureDimension2D: 4096 });
 
 void describe("Live App Frame URL validation & state parsing", () => {
   void it("allows loopback http and https URLs while blocking dangerous or local-file schemes", () => {
@@ -133,24 +125,16 @@ void describe("LiveFrameTexturePool & coordinator lifecycle", () => {
         onCommitUi: () => undefined,
       });
 
-      const widget: VisibleWidget = {
-        node_id: "w-live-1",
+      const widget = makeWidget("w-live-1", {
         bundle_id: LIVE_APP_FRAME_BUNDLE_ID,
         title: "Dev Server",
         html: null,
         state_json: '{"url":"http://localhost:5175","viewport":{"width":390,"height":700}}',
-        snapshot_data_url: null,
-        summary: null,
-        error_message: null,
         screen_x: 0,
         screen_y: 0,
         screen_width: 390,
         screen_height: 700,
-        rotation_rad: 0,
-        zoom: 1,
-        is_selected: false,
-        is_interacting: false,
-      };
+      });
       coord.syncWidgets([widget], null, true, false);
       assert.equal(fake.syncedSpecs.length, 1);
       assert.equal(fake.syncedSpecs[0]!.url, "http://localhost:5175");

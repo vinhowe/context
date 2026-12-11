@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { BoardSearchHit, BoardSummary } from "./boards-api.ts";
+import type { BoardSearchHit } from "./boards-api.ts";
 import { buildPaletteItems, resolvePaletteKeyAction, stepPaletteIndex } from "./palette-model.ts";
+import { makeBoard } from "./test-fixtures.ts";
 import type { ActionDescriptor } from "./wasm/types.ts";
 
 function makeAction(id: string, fallbackTitle: string): ActionDescriptor {
@@ -16,19 +17,8 @@ function makeAction(id: string, fallbackTitle: string): ActionDescriptor {
   };
 }
 
-function makeBoard(id: string, title: string, archived = false): BoardSummary {
-  return {
-    id,
-    title,
-    parent_folder_id: null,
-    tags: ["notes"],
-    archived,
-    server_seq: 1,
-    node_count: 1,
-    created_at_ms: 1,
-    updated_at_ms: 1,
-  };
-}
+const makePaletteBoard = (id: string, title: string, archived = false) =>
+  makeBoard(id, title, { tags: ["notes"], archived });
 
 function makeHit(boardId: string, boardTitle: string, snippet: string): BoardSearchHit {
   return {
@@ -46,7 +36,7 @@ void describe("palette-model", () => {
   void it("prioritizes Toggle Vim Mode at index 0 for 'vim' while merging boards and FTS5 hits", () => {
     const items = buildPaletteItems({
       actions: [makeAction("action.toggle_vim_mode", "Toggle Vim Mode")],
-      boards: [makeBoard("b_vim", "Vim Cheat Sheet"), makeBoard("b_arch", "Vim Old", true)],
+      boards: [makePaletteBoard("b_vim", "Vim Cheat Sheet"), makePaletteBoard("b_arch", "Vim Old", true)],
       searchHits: [makeHit("b_notes", "Editor Notes", "vim bindings guide")],
       query: "vim",
       isGuest: false,

@@ -1,73 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LiveTextureLumaProbe, remapSlicedUv } from "./live-luma-probe.ts";
-import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice, flushMicrotasks, makeFakeTexture } from "./test-harness.ts";
 
-function makeMockProbeDevice(resultLuma: number) {
-  let resolveMap: (() => void) | null = null;
-  let dispatches = 0;
-  let lastUniforms: Float32Array | null = null;
-  const outBuf = new Float32Array([resultLuma]);
-  let unmapped = false;
-
-  const device: GpuDeviceLike = {
-    queue: {
-      writeBuffer: (_buf, _off, data) => {
-        if (data instanceof Float32Array) lastUniforms = new Float32Array(data);
-      },
-      writeTexture: () => undefined,
-      submit: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (desc) => {
-      const buf: GpuBufferLike = {
-        size: desc.size,
-        destroy: () => undefined,
-        mapAsync: () =>
-          new Promise<void>((resolve) => {
-            resolveMap = resolve;
-          }),
-        getMappedRange: () => outBuf.buffer,
-        unmap: () => {
-          unmapped = true;
-        },
-      };
-      return buf;
-    },
-    createTexture: () => ({ width: 64, height: 64, createView: () => ({}), destroy: () => undefined }),
-    createSampler: () => ({}),
-    createBindGroup: () => ({}),
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      beginComputePass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        dispatchWorkgroups: () => {
-          dispatches += 1;
-        },
-        end: () => undefined,
-      }),
-      copyBufferToBuffer: () => undefined,
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-
-  return {
-    device,
-    finishMap: () => resolveMap?.(),
-    getDispatches: () => dispatches,
-    getLastUniforms: () => lastUniforms,
-    wasUnmapped: () => unmapped,
-  };
+function makeProbeGpu(resultLuma: number) {
+  return createFakeGpuDevice({ withCompute: true, mapReadBuffer: new Float32Array([resultLuma]).buffer });
 }
 
 void describe("live-luma-probe", () => {
@@ -79,9 +16,9 @@ void describe("live-luma-probe", () => {
   });
 
   void it("dispatches once, guards overlapping in-flight probes as busy, and delivers mapped luma", async () => {
-    const mock = makeMockProbeDevice(0.84);
-    const probe = new LiveTextureLumaProbe(mock.device);
-    const fakeTex = { width: 64, height: 64, createView: () => ({}), destroy: () => undefined };
+    const gpu = makeProbeGpu(0.84);
+    const probe = new LiveTextureLumaProbe(gpu.device);
+    const fakeTex = makeFakeTexture();
     const received: number[] = [];
 
     const first = probe.probe(
@@ -90,27 +27,26 @@ void describe("live-luma-probe", () => {
       (lum) => received.push(lum),
     );
     assert.equal(first, "dispatched");
-    assert.equal(mock.getDispatches(), 1);
-    const u = mock.getLastUniforms();
+    assert.equal(gpu.computeDispatches, 1);
+    const u = gpu.lastFloatWrite;
     assert.ok(u && Math.abs((u[0] ?? 0) - 0.5) < 1e-6 && Math.abs((u[1] ?? 0) - 0.5) < 1e-6);
 
     const second = probe.probe({ texture: fakeTex }, [{ u: 0.5, v: 0.5, weight: 1 }], (lum) => received.push(lum));
     assert.equal(second, "busy");
-    assert.equal(mock.getDispatches(), 1);
+    assert.equal(gpu.computeDispatches, 1);
 
-    mock.finishMap();
-    await Promise.resolve();
-    await Promise.resolve();
+    gpu.finishMap();
+    await flushMicrotasks(2);
     assert.equal(received.length, 1);
     assert.ok(Math.abs((received[0] ?? 0) - 0.84) < 1e-4);
-    assert.equal(mock.wasUnmapped(), true);
+    assert.equal(gpu.unmappedCount > 0, true);
     probe.dispose();
   });
 
   void it("ignores late readback completions after dispose", async () => {
-    const mock = makeMockProbeDevice(0.9);
-    const probe = new LiveTextureLumaProbe(mock.device);
-    const fakeTex = { width: 64, height: 64, createView: () => ({}), destroy: () => undefined };
+    const gpu = makeProbeGpu(0.9);
+    const probe = new LiveTextureLumaProbe(gpu.device);
+    const fakeTex = makeFakeTexture();
     const received: number[] = [];
 
     assert.equal(
@@ -118,8 +54,8 @@ void describe("live-luma-probe", () => {
       "dispatched",
     );
     probe.dispose();
-    mock.finishMap();
-    await Promise.resolve();
+    gpu.finishMap();
+    await flushMicrotasks(2);
     assert.equal(received.length, 0);
   });
 });

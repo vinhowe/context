@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import { compileSvelteComponent as compileSvelte } from "./test-fixtures.ts";
 
-const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
-const REPO_ROOT = resolve(COMPONENTS_DIR, "../../../../..");
-
-function compileSvelte(fileName: string, generate: "client" | "server") {
-  const filename = join(COMPONENTS_DIR, fileName);
-  const source = readFileSync(filename, "utf8");
-  const result = compile(source, { filename, generate, dev: false });
-  return { source, js: result.js.code };
-}
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 
 void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
   void it("keeps CanvasToolbar strictly single-row without wrapping onto an orphan second row", () => {

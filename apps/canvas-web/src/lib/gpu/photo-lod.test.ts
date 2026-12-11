@@ -18,19 +18,18 @@ import {
   selectPhotoLodBucket,
   upgradePhotoLodBucketIfNeeded,
 } from "./photo-lod.ts";
-import { createFakeGpuDevice, flushMicrotasks, makeTestFrame, packU23 } from "./test-harness.ts";
-import type { GpuTextureLike } from "./webgpu-types.ts";
+import {
+  createFakeGpuDevice,
+  flushMicrotasks,
+  makeFakeTexture as makeBaseFakeTexture,
+  makeTestFrame,
+  packU23,
+} from "./test-harness.ts";
 
-function makeFakeTexture(w: number, h: number, destroyed: string[], label: string): GpuTextureLike {
-  return {
-    width: w,
-    height: h,
-    createView: () => ({}),
-    destroy: () => {
-      destroyed.push(label);
-    },
-  };
-}
+const makeFakeTexture = (w: number, h: number, destroyed: string[], label: string) =>
+  makeBaseFakeTexture(w, h, () => {
+    destroyed.push(label);
+  });
 
 function makeTestGpu() {
   const gpu = createFakeGpuDevice({ maxTextureDimension2D: 4096 });

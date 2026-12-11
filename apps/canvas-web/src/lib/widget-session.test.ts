@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { flushMicrotasks, makeWidget as makeBaseWidget, makeWidgetControllerHarness } from "./test-fixtures.ts";
 import {
   isSafeImageDataUrl,
   parseActiveWidgetSession,
   parseVisibleWidgets,
   parseWidgetPostMessage,
   type VisibleWidget,
-  type WidgetRuntimeCommit,
 } from "./wasm/widget-types.ts";
 import {
   buildWidgetSrcdoc,
-  createWidgetController,
   createWidgetWatchdog,
   formatWidgetStatePreview,
   parseWidgetStateJson,
@@ -18,27 +17,14 @@ import {
   WIDGET_CSP,
 } from "./widget-session.ts";
 
-function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
-  return {
-    node_id: "widget-1",
-    bundle_id: "ai.timer",
-    title: "Focus Timer",
-    html: "<div>25:00</div>",
+const makeWidget = (overrides: Partial<VisibleWidget> = {}): VisibleWidget =>
+  makeBaseWidget({
     state_json: '{"minutes":25}',
-    snapshot_data_url: null,
     summary: "25m remaining",
-    error_message: null,
-    screen_x: 100,
-    screen_y: 120,
     screen_width: 300,
     screen_height: 200,
-    rotation_rad: 0,
-    zoom: 1,
-    is_selected: false,
-    is_interacting: false,
     ...overrides,
-  };
-}
+  });
 
 void describe("isSafeImageDataUrl", () => {
   void it("accepts safe raster and inline SVG data URLs and rejects XSS/script/oversized payloads", () => {
@@ -164,73 +150,10 @@ void describe("buildWidgetSrcdoc & synthesizeWidgetSnapshotDataUrl", () => {
   });
 });
 
-function makeWidgetHarness(
+const makeWidgetHarness = (
   initial: VisibleWidget[],
   beginAt: (sx: number, sy: number, widgets: Map<string, VisibleWidget>) => string | null,
-) {
-  const widgets = new Map<string, VisibleWidget>(initial.map((w) => [w.node_id, w]));
-  let activeId: string | null = null;
-  const commits: WidgetRuntimeCommit[] = [];
-  const runtimeCalls: string[] = [];
-  const observed = { active: null as VisibleWidget | null, nonce: 0 };
-
-  const ctrl = createWidgetController({
-    readVisibleWidgets: () => [...widgets.values()],
-    readActiveWidgetSession: () => {
-      const w = activeId ? widgets.get(activeId) : undefined;
-      return w ? { ...w, is_interacting: true } : null;
-    },
-    beginWidgetInteractionAt: (sx, sy) => {
-      const nextId = beginAt(sx, sy, widgets);
-      if (!nextId) return null;
-      activeId = nextId;
-      for (const [id, w] of widgets) {
-        widgets.set(id, { ...w, is_interacting: id === nextId });
-      }
-      return widgets.get(nextId) ?? null;
-    },
-    endWidgetInteraction: () => {
-      const w = activeId ? widgets.get(activeId) : undefined;
-      if (w && activeId) widgets.set(activeId, { ...w, is_interacting: false });
-      activeId = null;
-    },
-    updateWidgetState: (nodeId, stateJson, summary) => {
-      const w = widgets.get(nodeId);
-      if (!w) return false;
-      widgets.set(nodeId, { ...w, state_json: stateJson, summary: summary ?? w.summary });
-      return true;
-    },
-    updateWidgetRuntime: (commit) => {
-      commits.push(commit);
-      runtimeCalls.push(commit.nodeId);
-      const w = widgets.get(commit.nodeId);
-      if (!w) return false;
-      const nextSnap = commit.snapshotDataUrl !== undefined ? commit.snapshotDataUrl : w.snapshot_data_url;
-      const rawErr = commit.errorMessage;
-      const nextErr = rawErr === undefined ? w.error_message : rawErr?.trim() ? rawErr : null;
-      widgets.set(commit.nodeId, { ...w, snapshot_data_url: nextSnap, error_message: nextErr });
-      return true;
-    },
-    onWidgetsUpdated: (view) => {
-      observed.active = view.active;
-      observed.nonce = view.nonce;
-    },
-    onCommitUi: () => undefined,
-  });
-
-  return {
-    ctrl,
-    widgets,
-    commits,
-    runtimeCalls,
-    observed,
-    getObservedActive: (): VisibleWidget | null => observed.active,
-    getActiveId: () => activeId,
-    setActiveId: (id: string | null) => {
-      activeId = id;
-    },
-  };
-}
+) => makeWidgetControllerHarness(initial, { beginAt });
 
 void describe("createWidgetController & blast-radius isolation", () => {
   void it("supports activate -> widgetState sync -> deactivate cached snapshot lifecycle", () => {
@@ -355,49 +278,39 @@ void describe("createWidgetController & blast-radius isolation", () => {
     let maxInFlight = 0;
     const capturedIds: string[] = [];
     const resolvers: (() => void)[] = [];
-    const widgets = [
-      makeWidget({ node_id: "w1", snapshot_data_url: null }),
-      makeWidget({ node_id: "w2", snapshot_data_url: null }),
-    ];
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () =>
-        widgets.map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
-      readActiveWidgetSession: () => null,
-      beginWidgetInteractionAt: () => null,
-      endWidgetInteraction: () => undefined,
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (c) => {
-        const target = widgets.find((w) => w.node_id === c.nodeId);
-        if (target && c.snapshotDataUrl) target.snapshot_data_url = c.snapshotDataUrl;
-        return true;
+    const { ctrl, widgets } = makeWidgetControllerHarness(
+      [makeWidget({ node_id: "w1", snapshot_data_url: null }), makeWidget({ node_id: "w2", snapshot_data_url: null })],
+      {
+        extra: {
+          readVisibleWidgets: () =>
+            [...widgets.values()].map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
+          captureRasterSnapshot: async (req) => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            capturedIds.push(req.nodeId);
+            await new Promise<void>((resolve) => resolvers.push(resolve));
+            inFlight -= 1;
+            return "data:image/png;base64,iVBORw0KGgo=";
+          },
+        },
       },
-      captureRasterSnapshot: async (req) => {
-        inFlight += 1;
-        maxInFlight = Math.max(maxInFlight, inFlight);
-        capturedIds.push(req.nodeId);
-        await new Promise<void>((resolve) => resolvers.push(resolve));
-        inFlight -= 1;
-        return "data:image/png;base64,iVBORw0KGgo=";
-      },
-      onWidgetsUpdated: () => undefined,
-      onCommitUi: () => undefined,
-    });
+    );
 
     // Initial refresh sees 2 widgets without snapshots -> must serialize 1 at a time
     ctrl.refresh();
     assert.equal(maxInFlight, 1);
     assert.deepEqual(capturedIds, ["w1"]);
     resolvers.shift()?.();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flushMicrotasks(4);
     assert.equal(maxInFlight, 1);
     assert.deepEqual(capturedIds, ["w1", "w2"]);
     resolvers.shift()?.();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flushMicrotasks(4);
 
     // Zooming out below 0.38 evicts unchanged widgets WITHOUT re-triggering raster capture
     zoom = 0.25;
     ctrl.refresh();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flushMicrotasks(4);
     assert.deepEqual(capturedIds, ["w1", "w2"]);
   });
 
@@ -406,43 +319,32 @@ void describe("createWidgetController & blast-radius isolation", () => {
     const pendingIdles: (() => void)[] = [];
     let cancelledCount = 0;
     const attempts: string[] = [];
-    const committed: string[] = [];
-    const widgets = [
-      makeWidget({ node_id: "w1", snapshot_data_url: null }),
-      makeWidget({ node_id: "w2", snapshot_data_url: null }),
-    ];
     let abortFirst = true;
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => widgets,
-      readActiveWidgetSession: () => null,
-      beginWidgetInteractionAt: () => null,
-      endWidgetInteraction: () => undefined,
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (c) => {
-        if (c.snapshotDataUrl) committed.push(c.nodeId);
-        return true;
+    const { ctrl, commits } = makeWidgetControllerHarness(
+      [makeWidget({ node_id: "w1", snapshot_data_url: null }), makeWidget({ node_id: "w2", snapshot_data_url: null })],
+      {
+        extra: {
+          isCaptureBusy: () => busy,
+          scheduleCaptureIdle: (cb) => {
+            pendingIdles.push(cb);
+            return () => {
+              cancelledCount += 1;
+              const idx = pendingIdles.indexOf(cb);
+              if (idx !== -1) pendingIdles.splice(idx, 1);
+            };
+          },
+          captureRasterSnapshot: (req) => {
+            attempts.push(req.nodeId);
+            if (abortFirst) {
+              abortFirst = false;
+              busy = true;
+              return Promise.resolve(null);
+            }
+            return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
+          },
+        },
       },
-      isCaptureBusy: () => busy,
-      scheduleCaptureIdle: (cb) => {
-        pendingIdles.push(cb);
-        return () => {
-          cancelledCount += 1;
-          const idx = pendingIdles.indexOf(cb);
-          if (idx !== -1) pendingIdles.splice(idx, 1);
-        };
-      },
-      captureRasterSnapshot: (req) => {
-        attempts.push(req.nodeId);
-        if (abortFirst) {
-          abortFirst = false;
-          busy = true;
-          return Promise.resolve(null);
-        }
-        return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
-      },
-      onWidgetsUpdated: () => undefined,
-      onCommitUi: () => undefined,
-    });
+    );
 
     // Enqueued while busy -> zero captures and zero idle callbacks scheduled.
     ctrl.refresh();
@@ -463,57 +365,53 @@ void describe("createWidgetController & blast-radius isolation", () => {
     busy = false;
     ctrl.noteIdle();
     pendingIdles.shift()?.();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flushMicrotasks(4);
     assert.deepEqual(attempts, ["w1"]);
-    assert.deepEqual(committed, []);
+    assert.equal(commits.length, 0);
 
     // Next idle drains both w2 and re-queued w1 one at a time.
     busy = false;
     ctrl.noteIdle();
     for (let step = 0; step < 2; step++) {
       pendingIdles.shift()?.();
-      for (let i = 0; i < 4; i++) await Promise.resolve();
+      await flushMicrotasks(4);
     }
-    assert.deepEqual(committed, ["w2", "w1"]);
+    assert.deepEqual(
+      commits.filter((c) => c.snapshotDataUrl).map((c) => c.nodeId),
+      ["w2", "w1"],
+    );
   });
 
   void it("prefers direct live GPU snapshot capture on dirty eviction without queuing offscreen capture", async () => {
     let zoom = 1;
     const offscreenCalls: string[] = [];
     const liveCalls: string[] = [];
-    const committed: WidgetRuntimeCommit[] = [];
-    const widgets = [makeWidget({ node_id: "w1", snapshot_data_url: "data:image/png;base64,AAAA" })];
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () =>
-        widgets.map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
-      readActiveWidgetSession: () => null,
-      beginWidgetInteractionAt: () => null,
-      endWidgetInteraction: () => undefined,
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (c) => {
-        committed.push(c);
-        return true;
+    const { ctrl, commits, widgets } = makeWidgetControllerHarness(
+      [makeWidget({ node_id: "w1", snapshot_data_url: "data:image/png;base64,AAAA" })],
+      {
+        extra: {
+          readVisibleWidgets: () =>
+            [...widgets.values()].map((w) => ({ ...w, zoom, screen_width: 300 * zoom, screen_height: 200 * zoom })),
+          captureLiveSnapshot: (nodeId) => {
+            liveCalls.push(nodeId);
+            return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
+          },
+          captureRasterSnapshot: (req) => {
+            offscreenCalls.push(req.nodeId);
+            return Promise.resolve("data:image/png;base64,BBBB");
+          },
+        },
       },
-      captureLiveSnapshot: (nodeId) => {
-        liveCalls.push(nodeId);
-        return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
-      },
-      captureRasterSnapshot: (req) => {
-        offscreenCalls.push(req.nodeId);
-        return Promise.resolve("data:image/png;base64,BBBB");
-      },
-      onWidgetsUpdated: () => undefined,
-      onCommitUi: () => undefined,
-    });
+    );
 
     ctrl.refresh();
     assert.equal(ctrl.handleSandboxMessage("w1", { type: "widgetState", state: { count: 3 } }), true);
     zoom = 0.25;
     ctrl.refresh();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flushMicrotasks(4);
     assert.deepEqual(liveCalls, ["w1"]);
     assert.deepEqual(offscreenCalls, []);
-    assert.equal(committed.at(-1)?.snapshotDataUrl, "data:image/png;base64,iVBORw0KGgo=");
+    assert.equal(commits.at(-1)?.snapshotDataUrl, "data:image/png;base64,iVBORw0KGgo=");
   });
 
   void it("isolates active session snapshot state from background widget snapshot messages", () => {
