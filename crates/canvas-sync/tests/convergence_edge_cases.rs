@@ -1,104 +1,49 @@
-use canvas_math::{Oklch, Rect, Vec2};
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "integration test assertions"
+)]
+
+mod common;
+
+use canvas_math::{Rect, Vec2};
 use canvas_schema::{
-    AgentTurnId, AtomicPatch, BoardId, CardStyle, ClientId, ConnectorCap, ConnectorEndpoint, Node,
-    NodeId, NodeKind, NodeOp, OpId, SyncClientMsg,
+    AgentTurnId, AtomicPatch, BoardId, ClientId, ConnectorEndpoint, Node, NodeId, NodeOp, OpId,
+    SyncClientMsg,
 };
 use canvas_sync::{
     BoardDoc, LoroTextCrdt, PushOutcome, SyncClient, SyncServerState, TextCrdt, UndoStack,
     Utf16Splice, decode_snapshot_bin, encode_snapshot_bin,
 };
-use std::collections::BTreeMap;
+use common::{make_card, make_connector, make_group, make_section};
 
-fn make_card(id: &str, parent: Option<&str>, x: f64, y: f64) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: parent.map(|p| NodeId(p.to_owned())),
-        bounds: Rect::new(x, y, 180.0, 96.0),
-        rotation_rad: 0.0,
-        z_order: format!("a-{id}"),
-        kind: NodeKind::Card {
-            text_key: id.to_owned(),
-            fill: Oklch::new(0.95, 0.01, 240.0, 1.0),
-            style: CardStyle::default(),
-        },
-        extra: BTreeMap::new(),
-    }
-}
-
-fn make_group(id: &str, parent: Option<&str>) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: parent.map(|p| NodeId(p.to_owned())),
-        bounds: Rect::new(0.0, 0.0, 320.0, 220.0),
-        rotation_rad: 0.0,
-        z_order: format!("g-{id}"),
-        kind: NodeKind::Group,
-        extra: BTreeMap::new(),
-    }
-}
-
-fn make_section(id: &str) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: None,
-        bounds: Rect::new(0.0, 0.0, 500.0, 400.0),
-        rotation_rad: 0.0,
-        z_order: format!("s-{id}"),
-        kind: NodeKind::section(id, Oklch::new(0.92, 0.02, 250.0, 0.25)),
-        extra: BTreeMap::new(),
-    }
-}
-
-fn make_bound_connector(id: &str, from: &NodeId, to: &NodeId) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: None,
-        bounds: Rect::new(10.0, 10.0, 210.0, 40.0),
-        rotation_rad: 0.0,
-        z_order: format!("z-{id}"),
-        kind: NodeKind::Connector {
-            start: ConnectorEndpoint::bound_fixed(from.clone(), Vec2::new(1.0, 0.5)),
-            end: ConnectorEndpoint::bound_fixed(to.clone(), Vec2::new(0.0, 0.5)),
-            color: Oklch::new(0.4, 0.0, 0.0, 1.0),
-            width: 2.0,
-            start_cap: ConnectorCap::None,
-            end_cap: ConnectorCap::Arrow,
-            routing: canvas_schema::ConnectorRouting::Elbow,
-            label: Some("links".to_owned()),
-        },
-        extra: BTreeMap::new(),
+fn splice(start: usize, del: usize, text: &str) -> Utf16Splice {
+    Utf16Splice {
+        utf16_start: start,
+        utf16_delete_len: del,
+        insert_text: text.to_owned(),
     }
 }
 
 fn broadcast_to_online(peers: &mut [SyncClient], msg: &canvas_schema::SyncServerMsg) {
-    for peer in peers.iter_mut() {
-        if peer.is_connected() {
-            let _ = peer.receive_server_msg(msg.clone());
-        }
+    for peer in peers.iter_mut().filter(|p| p.is_connected()) {
+        let _ = peer.receive_server_msg(msg.clone());
     }
 }
 
 fn flush_peer_to_server(server: &mut SyncServerState, peers: &mut [SyncClient], sender_idx: usize) {
-    let Some(sender) = peers.get_mut(sender_idx) else {
-        return;
-    };
-    let cid = sender.client_id.clone();
-    let outbox = sender.drain_outbox();
-    for msg in outbox {
+    let cid = peers[sender_idx].client_id.clone();
+    for msg in peers[sender_idx].drain_outbox() {
         match msg {
             SyncClientMsg::Hello { last_seen_seq, .. } => {
                 for reply in server.handle_hello(last_seen_seq) {
-                    if let Some(p) = peers.get_mut(sender_idx) {
-                        let _ = p.receive_server_msg(reply);
-                    }
+                    let _ = peers[sender_idx].receive_server_msg(reply);
                 }
             }
             SyncClientMsg::PushPatch { op_id, patch } => match server.handle_push(op_id, patch) {
                 PushOutcome::Broadcast(bcast) => broadcast_to_online(peers, &bcast),
                 PushOutcome::IdempotentAck(reply) | PushOutcome::Rejected(reply) => {
-                    if let Some(p) = peers.get_mut(sender_idx) {
-                        let _ = p.receive_server_msg(reply);
-                    }
+                    let _ = peers[sender_idx].receive_server_msg(reply);
                 }
             },
             SyncClientMsg::TextUpdate {
@@ -121,24 +66,46 @@ fn seed_ai_turn(
     peers: &mut [SyncClient],
     turn: &AgentTurnId,
 ) -> (Node, Node) {
-    let sec = make_section("sec-ai");
-    let c1 = make_card("card-1", Some("sec-ai"), 10.0, 10.0);
-    let c2 = make_card("card-2", Some("sec-ai"), 220.0, 10.0);
-    let conn = make_bound_connector("conn-ai", &c1.id, &c2.id);
+    let sec = make_section(
+        "sec-ai",
+        "sec-ai",
+        Rect::new(0.0, 0.0, 500.0, 400.0),
+        "s-sec-ai",
+    );
+    let c1 = make_card(
+        "card-1",
+        Some(NodeId("sec-ai".to_owned())),
+        10.0,
+        10.0,
+        "a-card-1",
+    );
+    let c2 = make_card(
+        "card-2",
+        Some(NodeId("sec-ai".to_owned())),
+        220.0,
+        10.0,
+        "a-card-2",
+    );
+    let conn = make_connector(
+        "conn-ai",
+        ConnectorEndpoint::bound_fixed(c1.id.clone(), Vec2::new(1.0, 0.5)),
+        ConnectorEndpoint::bound_fixed(c2.id.clone(), Vec2::new(0.0, 0.5)),
+        "z-conn-ai",
+        Some("links"),
+    );
     for (seq, node) in [sec, c1.clone(), c2.clone(), conn].into_iter().enumerate() {
         let id = node.id.clone();
-        let outcome = server.handle_push(
+        if let PushOutcome::Broadcast(msg) = server.handle_push(
             OpId {
                 client: ClientId("ai".to_owned()),
                 seq: (seq + 1) as u64,
             },
-            AtomicPatch {
-                ops: vec![NodeOp::Upsert(node)],
-                inverse: vec![NodeOp::Remove(id)],
-                agent_turn: Some(turn.clone()),
-            },
-        );
-        if let PushOutcome::Broadcast(msg) = outcome {
+            AtomicPatch::new(
+                vec![NodeOp::Upsert(node)],
+                vec![NodeOp::Remove(id)],
+                Some(turn.clone()),
+            ),
+        ) {
             broadcast_to_online(peers, &msg);
         }
     }
@@ -150,22 +117,8 @@ fn concurrent_first_write_to_same_card_text_converges_without_dropping_either_pe
     let mut a = LoroTextCrdt::for_client(&ClientId("web-1".to_owned()));
     let mut b = LoroTextCrdt::for_client(&ClientId("ipad-1".to_owned()));
 
-    let delta_a = a.apply_utf16_splice_delta(
-        "card-shared",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "Alpha 🚀".to_owned(),
-        },
-    );
-    let delta_b = b.apply_utf16_splice_delta(
-        "card-shared",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "Beta ✨".to_owned(),
-        },
-    );
+    let delta_a = a.apply_utf16_splice_delta("card-shared", &splice(0, 0, "Alpha 🚀"));
+    let delta_b = b.apply_utf16_splice_delta("card-shared", &splice(0, 0, "Beta ✨"));
 
     assert!(a.import_bytes(&delta_b).unwrap());
     assert!(b.import_bytes(&delta_a).unwrap());
@@ -179,49 +132,25 @@ fn import_b64_preserving_caret_handles_surrogate_pairs_deletions_and_missing_key
     let mut a = LoroTextCrdt::for_client(&ClientId("peer-a".to_owned()));
     let mut b = LoroTextCrdt::for_client(&ClientId("peer-b".to_owned()));
 
-    let init = b.apply_utf16_splice_delta(
-        "card-emoji",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "🚀hi".to_owned(),
-        },
-    );
+    let init = b.apply_utf16_splice_delta("card-emoji", &splice(0, 0, "🚀hi"));
     let (changed, caret) = a
         .import_b64_preserving_caret(&LoroTextCrdt::encode_b64(&init), "card-emoji", 99)
         .unwrap();
-    assert!(changed);
-    assert_eq!(caret, 4);
+    assert!(changed && caret == 4);
 
-    let prepend = b.apply_utf16_splice_delta(
-        "card-emoji",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "🎉".to_owned(),
-        },
-    );
+    let prepend = b.apply_utf16_splice_delta("card-emoji", &splice(0, 0, "🎉"));
     let (changed2, caret2) = a
         .import_b64_preserving_caret(&LoroTextCrdt::encode_b64(&prepend), "card-emoji", 2)
         .unwrap();
-    assert!(changed2);
+    assert!(changed2 && caret2 == 4);
     assert_eq!(a.get_text("card-emoji"), "🎉🚀hi");
-    assert_eq!(caret2, 4);
 
-    let clear = b.apply_utf16_splice_delta(
-        "card-emoji",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 6,
-            insert_text: String::new(),
-        },
-    );
+    let clear = b.apply_utf16_splice_delta("card-emoji", &splice(0, 6, ""));
     let (changed3, caret3) = a
         .import_b64_preserving_caret(&LoroTextCrdt::encode_b64(&clear), "card-emoji", caret2)
         .unwrap();
-    assert!(changed3);
+    assert!(changed3 && caret3 == 0);
     assert_eq!(a.get_text("card-emoji"), "");
-    assert_eq!(caret3, 0);
     assert!(a.import_b64("%%%not-base64%%%").is_err());
     assert!(a.import_bytes(&[0xde, 0xad, 0xbe, 0xef]).is_err());
 }
@@ -230,9 +159,25 @@ fn import_b64_preserving_caret_handles_surrogate_pairs_deletions_and_missing_key
 fn repair_parent_links_preserves_nested_children_regardless_of_lexicographic_id_order() {
     let mut doc = BoardDoc::new(BoardId("nested-repair".to_owned()));
     let _ = doc.apply_ops_sanitized(&[
-        NodeOp::Upsert(make_section("z-section")),
-        NodeOp::Upsert(make_group("m-group", Some("z-section"))),
-        NodeOp::Upsert(make_card("a-card", Some("m-group"), 20.0, 20.0)),
+        NodeOp::Upsert(make_section(
+            "z-section",
+            "z-section",
+            Rect::new(0.0, 0.0, 500.0, 400.0),
+            "s-z",
+        )),
+        NodeOp::Upsert(make_group(
+            "m-group",
+            Some(NodeId("z-section".to_owned())),
+            Rect::new(0.0, 0.0, 320.0, 220.0),
+            "g-m",
+        )),
+        NodeOp::Upsert(make_card(
+            "a-card",
+            Some(NodeId("m-group".to_owned())),
+            20.0,
+            20.0,
+            "a-card",
+        )),
     ]);
     assert!(doc.check_invariants().is_ok());
 
@@ -246,45 +191,37 @@ fn repair_parent_links_preserves_nested_children_regardless_of_lexicographic_id_
     );
 
     let _ = doc.apply_ops_sanitized(&[
-        NodeOp::Upsert(make_card("c1", Some("c3"), 0.0, 0.0)),
-        NodeOp::Upsert(make_card("c2", Some("c1"), 10.0, 0.0)),
-        NodeOp::Upsert(make_card("c3", Some("c2"), 20.0, 0.0)),
-        NodeOp::Upsert(make_card("self", Some("self"), 30.0, 0.0)),
+        NodeOp::Upsert(make_card(
+            "c1",
+            Some(NodeId("c3".to_owned())),
+            0.0,
+            0.0,
+            "a-c1",
+        )),
+        NodeOp::Upsert(make_card(
+            "c2",
+            Some(NodeId("c1".to_owned())),
+            10.0,
+            0.0,
+            "a-c2",
+        )),
+        NodeOp::Upsert(make_card(
+            "c3",
+            Some(NodeId("c2".to_owned())),
+            20.0,
+            0.0,
+            "a-c3",
+        )),
+        NodeOp::Upsert(make_card(
+            "self",
+            Some(NodeId("self".to_owned())),
+            30.0,
+            0.0,
+            "a-self",
+        )),
     ]);
     assert!(doc.check_invariants().is_ok());
     assert_eq!(doc.nodes[&NodeId("self".to_owned())].parent, None);
-}
-
-fn stage_concurrent_offline_edits(peers: &mut [SyncClient; 2], c2: &Node) {
-    peers[1].on_disconnected();
-    assert!(peers[0].apply_local_text_splice(
-        "card-1",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "Web note ".to_owned(),
-        }
-    ));
-    let mut moved_c2 = c2.clone();
-    moved_c2.parent = None;
-    let _ = peers[0].queue_local_patch(AtomicPatch {
-        ops: vec![NodeOp::Upsert(moved_c2)],
-        inverse: vec![NodeOp::Upsert(c2.clone())],
-        agent_turn: None,
-    });
-    assert!(peers[1].apply_local_text_splice(
-        "card-1",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "iPad note ".to_owned(),
-        }
-    ));
-    let _ = peers[1].queue_local_patch(AtomicPatch {
-        ops: vec![NodeOp::Remove(c2.id.clone())],
-        inverse: vec![NodeOp::Upsert(c2.clone())],
-        agent_turn: None,
-    });
 }
 
 #[test]
@@ -305,14 +242,28 @@ fn concurrent_text_edit_delete_reparent_and_agent_turn_undo_idempotency() {
             false,
         ),
     ];
-    peers[0].on_connected();
-    peers[1].on_connected();
-    flush_peer_to_server(&mut server, &mut peers, 0);
-    flush_peer_to_server(&mut server, &mut peers, 1);
+    for i in 0..2 {
+        peers[i].on_connected();
+        flush_peer_to_server(&mut server, &mut peers, i);
+    }
 
     let turn = AgentTurnId("turn-99".to_owned());
     let (_c1, c2) = seed_ai_turn(&mut server, &mut peers, &turn);
-    stage_concurrent_offline_edits(&mut peers, &c2);
+    peers[1].on_disconnected();
+    assert!(peers[0].apply_local_text_splice("card-1", &splice(0, 0, "Web note ")));
+    let mut moved_c2 = c2.clone();
+    moved_c2.parent = None;
+    let _ = peers[0].queue_local_patch(AtomicPatch::new(
+        vec![NodeOp::Upsert(moved_c2)],
+        vec![NodeOp::Upsert(c2.clone())],
+        None,
+    ));
+    assert!(peers[1].apply_local_text_splice("card-1", &splice(0, 0, "iPad note ")));
+    let _ = peers[1].queue_local_patch(AtomicPatch::new(
+        vec![NodeOp::Remove(c2.id.clone())],
+        vec![NodeOp::Upsert(c2)],
+        None,
+    ));
     flush_peer_to_server(&mut server, &mut peers, 0);
 
     let undo_op = OpId {
@@ -331,9 +282,9 @@ fn concurrent_text_edit_delete_reparent_and_agent_turn_undo_idempotency() {
         server.undo_agent_turn(
             OpId {
                 client: ClientId("web".to_owned()),
-                seq: 501,
+                seq: 501
             },
-            &turn,
+            &turn
         ),
         PushOutcome::Rejected(_)
     ));
@@ -367,19 +318,27 @@ fn out_of_order_commits_buffer_and_rejected_ops_preserve_subsequent_pending_ops(
                 client: ClientId("other".to_owned()),
                 seq,
             },
-            AtomicPatch {
-                ops: vec![NodeOp::Upsert(make_card(id, None, 10.0, 10.0))],
-                inverse: vec![NodeOp::Remove(NodeId(id.to_owned()))],
-                agent_turn: None,
-            },
+            AtomicPatch::new(
+                vec![NodeOp::Upsert(make_card(
+                    id,
+                    None,
+                    10.0,
+                    10.0,
+                    &format!("a-{id}"),
+                ))],
+                vec![NodeOp::Remove(NodeId(id.to_owned()))],
+                None,
+            ),
         ) else {
             panic!("expected broadcast");
         };
         msg
     };
 
-    let m1 = push_card(&mut server, 1, "n1");
-    let m2 = push_card(&mut server, 2, "n2");
+    let (m1, m2) = (
+        push_card(&mut server, 1, "n1"),
+        push_card(&mut server, 2, "n2"),
+    );
     assert!(!c1.receive_server_msg(m2));
     assert!(c1.drain_outbox().iter().any(|m| matches!(
         m,
@@ -389,26 +348,22 @@ fn out_of_order_commits_buffer_and_rejected_ops_preserve_subsequent_pending_ops(
         }
     )));
     assert!(c1.receive_server_msg(m1));
-    assert_eq!(c1.last_seen_seq, 2);
-    assert_eq!(c1.view_doc.nodes.len(), 2);
+    assert_eq!((c1.last_seen_seq, c1.view_doc.nodes.len()), (2, 2));
 
-    let mut bad = make_card("bad-nan", None, f64::NAN, 0.0);
+    let mut bad = make_card("bad-nan", None, f64::NAN, 0.0, "a-bad");
     bad.bounds.width = f64::NAN;
-    let _ = c1.queue_local_patch(AtomicPatch {
-        ops: vec![NodeOp::Upsert(bad)],
-        inverse: vec![],
-        agent_turn: None,
-    });
-    let _ = c1.queue_local_patch(AtomicPatch {
-        ops: vec![NodeOp::Upsert(make_card(
+    let _ = c1.queue_local_patch(AtomicPatch::new(vec![NodeOp::Upsert(bad)], vec![], None));
+    let _ = c1.queue_local_patch(AtomicPatch::new(
+        vec![NodeOp::Upsert(make_card(
             "good-after-bad",
             None,
             50.0,
             50.0,
+            "a-good",
         ))],
-        inverse: vec![NodeOp::Remove(NodeId("good-after-bad".to_owned()))],
-        agent_turn: None,
-    });
+        vec![NodeOp::Remove(NodeId("good-after-bad".to_owned()))],
+        None,
+    ));
     for msg in c1.drain_outbox() {
         if let SyncClientMsg::PushPatch { op_id, patch } = msg {
             match server.handle_push(op_id, patch) {
@@ -441,21 +396,13 @@ fn server_restart_canv1_hydration_and_undo_stack_agent_turn_pop() {
             client: ClientId("w".to_owned()),
             seq: 1,
         },
-        AtomicPatch {
-            ops: vec![NodeOp::Upsert(make_card("c1", None, 0.0, 0.0))],
-            inverse: vec![NodeOp::Remove(NodeId("c1".to_owned()))],
-            agent_turn: None,
-        },
+        AtomicPatch::new(
+            vec![NodeOp::Upsert(make_card("c1", None, 0.0, 0.0, "a-c1"))],
+            vec![NodeOp::Remove(NodeId("c1".to_owned()))],
+            None,
+        ),
     );
-    let _ = server.apply_agent_text_splice(
-        "c1",
-        &Utf16Splice {
-            utf16_start: 0,
-            utf16_delete_len: 0,
-            insert_text: "Persisted 🚀".to_owned(),
-        },
-        None,
-    );
+    let _ = server.apply_agent_text_splice("c1", &splice(0, 0, "Persisted 🚀"), None);
 
     let snap_bytes = server.text.export_snapshot();
     let restarted = SyncServerState::from_persisted(
@@ -465,8 +412,8 @@ fn server_restart_canv1_hydration_and_undo_stack_agent_turn_pop() {
         server.op_log().to_vec(),
         Some(snap_bytes.as_slice()),
     );
-    let canv1 = encode_snapshot_bin(&restarted.snapshot_msg()).unwrap();
-    let decoded = decode_snapshot_bin(&canv1).unwrap();
+    let decoded =
+        decode_snapshot_bin(&encode_snapshot_bin(&restarted.snapshot_msg()).unwrap()).unwrap();
 
     let mut late = SyncClient::new(
         board_id,
@@ -481,16 +428,18 @@ fn server_restart_canv1_hydration_and_undo_stack_agent_turn_pop() {
 
     let mut stack = UndoStack::default();
     let turn_id = AgentTurnId("t-stack".to_owned());
-    stack.record(&AtomicPatch {
-        ops: vec![NodeOp::Upsert(make_card("u1", None, 0.0, 0.0))],
-        inverse: vec![NodeOp::Remove(NodeId("u1".to_owned()))],
-        agent_turn: Some(turn_id.clone()),
-    });
-    stack.record(&AtomicPatch {
-        ops: vec![NodeOp::Upsert(make_card("human", None, 1.0, 1.0))],
-        inverse: vec![NodeOp::Remove(NodeId("human".to_owned()))],
-        agent_turn: None,
-    });
+    stack.record(&AtomicPatch::new(
+        vec![NodeOp::Upsert(make_card("u1", None, 0.0, 0.0, "a-u1"))],
+        vec![NodeOp::Remove(NodeId("u1".to_owned()))],
+        Some(turn_id.clone()),
+    ));
+    stack.record(&AtomicPatch::new(
+        vec![NodeOp::Upsert(make_card(
+            "human", None, 1.0, 1.0, "a-human",
+        ))],
+        vec![NodeOp::Remove(NodeId("human".to_owned()))],
+        None,
+    ));
     assert_eq!(stack.pop_agent_turn(&turn_id).unwrap().ops.len(), 1);
     assert!(stack.can_undo() && stack.can_redo());
     assert!(stack.pop_agent_turn(&turn_id).is_none());

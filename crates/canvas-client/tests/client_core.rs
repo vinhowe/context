@@ -1,3 +1,5 @@
+mod common;
+
 use canvas_client::{
     CanvasClientCore, LiveWidgetPose, LiveWidgetSliceRequest, LiveWidgetUvRect, Toolbar3DPointer,
     Toolbar3DSlotInput, ToolbarIconSpring, build_dev_stress_scene_json, compute_live_widget_slice,
@@ -294,67 +296,57 @@ fn toolbar3d_step_and_pack_respects_reduce_motion_and_hover() {
 
 #[test]
 fn facade_widget_media_and_snapshot_safety_roundtrip() {
-    assert!(is_safe_widget_snapshot_url(
-        "data:image/png;base64,iVBORw0KGgo="
-    ));
-    assert!(!is_safe_widget_snapshot_url("javascript:alert(1)"));
-    assert!(!is_safe_widget_snapshot_url(
-        "data:image/svg+xml,<svg><script>alert(1)</script></svg>"
-    ));
+    for (url, expected) in [
+        ("data:image/png;base64,iVBORw0KGgo=", true),
+        ("javascript:alert(1)", false),
+        (
+            "data:image/svg+xml,<svg><script>alert(1)</script></svg>",
+            false,
+        ),
+    ] {
+        assert_eq!(is_safe_widget_snapshot_url(url), expected);
+    }
 
     let mut core = CanvasClientCore::new("test-board".to_owned());
-    let widget_id: String = serde_json::from_str(
-        &core.call_json(
-            &serde_json::json!({
-                "op": "create_widget",
-                "spec_json": r#"{"bundle_id":"ai.demo","title":"Demo","html":"<p>hi</p>"}"#
-            })
-            .to_string(),
-        ),
+    let widget_id = rpc!(
+        core,
+        "create_widget",
+        spec_json: r#"{"bundle_id":"ai.demo","title":"Demo","html":"<p>hi</p>"}"#
     )
-    .unwrap();
+    .as_str()
+    .unwrap()
+    .to_owned();
     assert!(!widget_id.is_empty());
     assert_eq!(
-        serde_json::from_str::<Option<String>>(
-            &core.call_json(
-                &serde_json::json!({"op":"widget_html","node_id":widget_id}).to_string()
-            )
-        )
-        .unwrap()
-        .as_deref(),
+        rpc!(core, "widget_html", node_id: widget_id).as_str(),
         Some("<p>hi</p>")
     );
     assert_eq!(
-        core.call_json(
-            &serde_json::json!({"op":"set_widget_title","node_id":widget_id,"title":"Renamed"})
-                .to_string()
-        ),
-        "true"
+        rpc!(core, "set_widget_title", node_id: widget_id, title: "Renamed"),
+        serde_json::json!(true)
     );
     assert_eq!(
-        core.call_json(
-            &serde_json::json!({"op":"toggle_widget_paused","node_id":widget_id}).to_string()
-        ),
-        "true"
+        rpc!(core, "toggle_widget_paused", node_id: widget_id),
+        serde_json::json!(true)
     );
 
     let media_spec = format!(
         r#"{{"kind":"image","sha256":"{}","mime":"image/png","width":320,"height":200}}"#,
         "a".repeat(64)
     );
-    let media_ids_json = core
-        .call_json(&serde_json::json!({"op":"create_media","spec_json":media_spec}).to_string());
-    let ids: Vec<String> = serde_json::from_str(&media_ids_json).unwrap();
-    assert_eq!(ids.len(), 1);
+    assert_eq!(
+        rpc!(core, "create_media", spec_json: media_spec)
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 
-    let _ = core
-        .call_json(&serde_json::json!({"op":"set_editing_widget","node_id":widget_id}).to_string());
+    rpc!(core, "set_editing_widget", node_id: widget_id);
     let _ = core.engine.take_needs_redraw();
-    let _ =
-        core.call_json(&serde_json::json!({"op":"set_editing_widget","node_id":""}).to_string());
+    rpc!(core, "set_editing_widget", node_id: "");
     assert!(core.engine.take_needs_redraw());
-    let _ =
-        core.call_json(&serde_json::json!({"op":"set_editing_widget","node_id":null}).to_string());
+    rpc!(core, "set_editing_widget", node_id: None::<&str>);
     assert!(!core.engine.take_needs_redraw());
 }
 

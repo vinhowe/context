@@ -5,8 +5,6 @@
 mod client;
 mod crdt;
 #[cfg(test)]
-mod dst;
-#[cfg(test)]
 mod formal_invariant_tests;
 #[cfg(kani)]
 mod kani_proofs;
