@@ -12,6 +12,7 @@
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { rowTint } from "../stance";
+  import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import type { BrowserStore } from "../browser/browser.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
   import {
@@ -1033,7 +1034,7 @@
                     class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
                   />
                 {:else if tab.favicon}
-                  <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
+                  <BrowserTabFavicon src={tab.favicon} class="size-3" />
                 {:else}
                   <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
                 {/if}

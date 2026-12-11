@@ -3,6 +3,7 @@
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { VimMode } from "../editor";
+  import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
@@ -328,7 +329,7 @@
         {#if tab.loading}
           <Icon name="loader" class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
         {:else if tab.favicon}
-          <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
+          <BrowserTabFavicon src={tab.favicon} class="size-3" />
         {:else}
           <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
         {/if}

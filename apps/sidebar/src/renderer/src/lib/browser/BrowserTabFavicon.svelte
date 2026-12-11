@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { cn } from "@context/ui";
   import { resolveTabFaviconState } from "./tab-favicon";
 
-  const { src }: { src: string } = $props();
+  const { src, class: className }: { src: string; class?: string | undefined } = $props();
   let failedSrc = $state<string | null>(null);
 
   const normalizedSrc = $derived(src.trim());
@@ -13,7 +14,8 @@
     <img
       src={normalizedSrc}
       alt=""
-      class="size-3.5 shrink-0 rounded-xs object-contain"
+      draggable={false}
+      class={cn("size-3.5 shrink-0 rounded-xs object-contain", className)}
       onload={() => {
         if (failedSrc !== null) failedSrc = null;
       }}
@@ -23,5 +25,5 @@
     />
   {/key}
 {:else}
-  <span class="size-3.5 shrink-0" aria-hidden="true" data-favicon-blank></span>
+  <span class={cn("size-3.5 shrink-0", className)} aria-hidden="true" data-favicon-blank></span>
 {/if}

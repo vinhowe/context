@@ -2,6 +2,7 @@
   import { PaletteDialog } from "@context/agents";
   import { Copy } from "@context/dev-review";
   import { Icon, Kbd, cn } from "@context/ui";
+  import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import { copyPlain } from "../copy";
   import { taskDotClass, type TimelineTask } from "./types";
   import type { WorkspaceItem } from "./workspace";
@@ -74,11 +75,7 @@
         <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
           {#if item.kind === "tab" || item.kind === "closed-tab"}
             {#if item.favicon}
-              <img
-                src={item.favicon}
-                alt=""
-                class={cn("size-3.5 rounded-xs object-contain", isClosed && "opacity-55")}
-              />
+              <BrowserTabFavicon src={item.favicon} class={cn(isClosed && "opacity-55")} />
             {:else}
               <Icon name="globe" class={cn("size-3.5", isClosed && "opacity-55")} />
             {/if}

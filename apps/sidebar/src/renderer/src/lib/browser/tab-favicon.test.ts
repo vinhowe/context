@@ -24,15 +24,28 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
     expect(resolveTabFaviconState("   ", null)).toBe("blank");
   });
 
-  it("wires BrowserSidebarTabs through BrowserTabFavicon with a keyed img and blank aligned fallback", () => {
+  it("wires all browser and timeline favicon surfaces through BrowserTabFavicon with a blank aligned fallback", () => {
     const sidebarTabs = readBrowserFile("BrowserSidebarTabs.svelte");
     expect(sidebarTabs).toContain("<BrowserTabFavicon src={tab.favicon} />");
     expect(sidebarTabs).not.toContain("<img");
 
+    const timelineFiles = [
+      "../timeline/TimelineTaskCard.svelte",
+      "../timeline/TaskTimelineSidebar.svelte",
+      "../timeline/TimelineClosedTabs.svelte",
+      "../timeline/WorkspaceMruSwitcher.svelte",
+      "../timeline/TaskLinkPicker.svelte",
+    ];
+    for (const rel of timelineFiles) {
+      const src = readBrowserFile(rel);
+      expect(src, rel).toContain("<BrowserTabFavicon");
+      expect(src, rel).not.toContain("<img");
+    }
+
     const tabFavicon = readBrowserFile("BrowserTabFavicon.svelte");
     expect(tabFavicon).toContain("{#key normalizedSrc}");
     expect(tabFavicon).toContain("onerror=");
-    expect(tabFavicon).toContain('<span class="size-3.5 shrink-0" aria-hidden="true" data-favicon-blank></span>');
+    expect(tabFavicon).toContain("data-favicon-blank");
     expect(tabFavicon).not.toContain("<Icon");
   });
 });

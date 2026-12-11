@@ -3,6 +3,7 @@
   import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
   import { Button, FloatingSurface, Icon, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { getWorkspaceTerminalLaunchPlan, type TerminalLaunchTarget } from "./terminal-actions";
   import {
@@ -252,7 +253,7 @@
         {onclick}
       >
         {#if favicon}
-          <img src={favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
+          <BrowserTabFavicon src={favicon} />
         {:else}
           <Icon name={iconName} class="size-3.5 shrink-0 text-muted-foreground" />
         {/if}

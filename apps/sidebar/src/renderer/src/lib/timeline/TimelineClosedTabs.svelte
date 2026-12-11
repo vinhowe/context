@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
+  import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
@@ -81,12 +82,7 @@
               {:else if item.kind === "canvas"}
                 <Icon name="pen" class="size-3 shrink-0" />
               {:else if item.favicon}
-                <img
-                  src={item.favicon}
-                  alt=""
-                  draggable={false}
-                  class="size-3 shrink-0 rounded-xs object-contain opacity-65"
-                />
+                <BrowserTabFavicon src={item.favicon} class="size-3 opacity-65" />
               {:else}
                 <Icon name="rotate-ccw" class="size-2.5 shrink-0" />
               {/if}
