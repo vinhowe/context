@@ -112,7 +112,7 @@
 
     <div class="flex h-7 shrink-0 items-center gap-3 border-t border-pod-border px-3 text-3xs text-muted-foreground">
       <span class="flex items-center gap-1">
-        <Kbd>Ctrl+Tab</Kbd><Kbd>Ctrl+J</Kbd><Kbd>Ctrl+K</Kbd>
+        <Kbd>Option+Tab</Kbd>
         <Copy id="browser.timeline.mru_cycle" />
       </span>
       <span class="flex items-center gap-1">

@@ -14,7 +14,7 @@
     type AgentDraftSeed,
   } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
-  import type { BuildInfo } from "$shared/ipc";
+  import type { BuildInfo, CyclePhase } from "$shared/ipc";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
   import { createBrowserPaletteProvider } from "./browser/palette";
@@ -379,7 +379,7 @@
       onOpenSurface={ws.openSurfaceIntent}
       paletteProviders={[outlinerPalette, canvasPalette.provider, browserPalette, timelineHost.palette.provider]}
       paletteDestination={timelineHost.palette.destinationHost}
-      onMruStep={(delta) => timelineHost.stepWorkspace(delta, focusedSurfaceKey)}
+      onMruStep={(delta) => timelineHost.stepTasks(delta)}
       onSplitThread={(envId, threadId) => ws.openAgentThread(envId, threadId, true)}
       onCaptureScreenshot={() => window.sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
@@ -445,6 +445,7 @@
     liveTabs={browserStore.snapshot.tabs}
     liveTitlesByKey={buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards })}
     currentWorkspaceKey={focusedSurfaceKey}
+    onOptionCycle={(phase: CyclePhase) => timelineHost.handleOptionCycle(phase, focusedSurfaceKey)}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onSelectWorkspaceItem={timelineHost.selectWorkspaceItem}
   />

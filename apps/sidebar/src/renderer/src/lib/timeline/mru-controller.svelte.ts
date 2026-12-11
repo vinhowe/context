@@ -6,7 +6,7 @@ function stepWrap(index: number, delta: number, length: number): number {
   return length <= 0 ? 0 : (index + delta + length) % length;
 }
 
-function workspaceMoveDelta(event: KeyboardEvent): -1 | 0 | 1 {
+function listMoveDelta(event: KeyboardEvent): -1 | 0 | 1 {
   const key = event.key.toLowerCase();
   if (event.key === "ArrowDown" || key === "j" || (event.ctrlKey && key === "n")) return 1;
   if (event.key === "ArrowUp" || key === "k" || (event.ctrlKey && key === "p")) return -1;
@@ -15,81 +15,78 @@ function workspaceMoveDelta(event: KeyboardEvent): -1 | 0 | 1 {
 
 /**
  * Reactive controller for both hold-tap-release vertical MRU switchers inside Context:
- * - `Option+Tab` (driven by main-process hardware modifier polling via `win:cycle`): across Tasks
- * - `Ctrl+Tab` (driven by window keydown/keyup & browser `mru-next`/`mru-prev`): within Active Task
+ * - `Ctrl+Tab` (driven by window keydown/keyup & browser `mru-next`/`mru-prev`): across Tasks
+ * - `Option+Tab` (driven by main-process hardware modifier polling via `win:cycle`): within Active Workspace
  */
 export class TimelineMruController {
-  // Option+Tab (across tasks)
+  // Ctrl+Tab (across tasks)
+  taskOpen = $state(false);
   taskList = $state<readonly TimelineTask[]>([]);
   taskIndex = $state(0);
 
-  // Ctrl+Tab (within active task or unassigned workspace)
+  // Option+Tab (within active task or unassigned workspace)
   workspaceOpen = $state(false);
   workspaceTask = $state<TimelineTask | null>(null);
   workspaceItems = $state<readonly WorkspaceItem[]>([]);
   workspaceIndex = $state(0);
 
-  get taskOpen(): boolean {
-    return this.taskList.length > 0;
-  }
+  // ---- Ctrl+Tab: across tasks -----------------------------------------------------------------
 
-  // ---- Option+Tab: across tasks ---------------------------------------------------------------
-
-  handleOptionCycle(
-    phase: CyclePhase,
-    tasksMru: readonly TimelineTask[],
-    onCommitTask: (task: TimelineTask) => void,
-  ): void {
-    if (phase.phase === "start") {
-      if (tasksMru.length === 0) return;
-      this.closeWorkspace();
+  stepTasks(delta: -1 | 1, tasksMru: readonly TimelineTask[]): boolean {
+    this.closeWorkspace();
+    if (!this.taskOpen) {
+      this.taskOpen = true;
       this.taskList = tasksMru;
-      const start = tasksMru.length > 1 ? stepWrap(0, phase.delta, tasksMru.length) : 0;
-      this.taskIndex = start;
-      return;
+      this.taskIndex = tasksMru.length > 1 ? stepWrap(0, delta, tasksMru.length) : 0;
+      return true;
     }
-    if (phase.phase === "step") {
-      if (!this.taskOpen) return;
-      this.taskIndex = stepWrap(this.taskIndex, phase.delta, this.taskList.length);
-      return;
-    }
-    if (phase.phase === "commit") {
-      const chosen = this.taskList[this.taskIndex];
-      this.closeTasks();
-      if (chosen) onCommitTask(chosen);
-      return;
-    }
-    this.closeTasks();
+    this.taskIndex = this.taskList.length > 0 ? stepWrap(this.taskIndex, delta, this.taskList.length) : 0;
+    return true;
   }
 
   hoverTask(index: number): void {
     if (index >= 0 && index < this.taskList.length) this.taskIndex = index;
   }
 
-  commitTask(task: TimelineTask, onCommit: (t: TimelineTask) => void): void {
+  commitTask(onCommit: (t: TimelineTask) => void, explicit?: TimelineTask): void {
+    const chosen = explicit ?? this.taskList[this.taskIndex];
     this.closeTasks();
-    onCommit(task);
+    if (chosen) onCommit(chosen);
   }
 
   closeTasks(): void {
+    this.taskOpen = false;
     this.taskList = [];
     this.taskIndex = 0;
   }
 
-  // ---- Ctrl+Tab: within active workspace ------------------------------------------------------
+  // ---- Option+Tab: within active workspace ----------------------------------------------------
 
-  stepWorkspace(delta: -1 | 1, task: TimelineTask | null, items: readonly WorkspaceItem[]): boolean {
-    this.closeTasks();
-    const taskId = task?.id ?? null;
-    if (!this.workspaceOpen || (this.workspaceTask?.id ?? null) !== taskId) {
+  handleOptionWorkspaceCycle(
+    phase: CyclePhase,
+    task: TimelineTask | null,
+    items: readonly WorkspaceItem[],
+    onCommitItem: (item: WorkspaceItem, split?: boolean) => void,
+  ): void {
+    if (phase.phase === "start") {
+      this.closeTasks();
       this.workspaceOpen = true;
       this.workspaceTask = task;
       this.workspaceItems = items;
-      this.workspaceIndex = items.length > 1 ? stepWrap(0, delta, items.length) : 0;
-      return true;
+      this.workspaceIndex = items.length > 1 ? stepWrap(0, phase.delta, items.length) : 0;
+      return;
     }
-    this.workspaceIndex = items.length > 0 ? stepWrap(this.workspaceIndex, delta, this.workspaceItems.length) : 0;
-    return true;
+    if (phase.phase === "step") {
+      if (!this.workspaceOpen) return;
+      this.workspaceIndex =
+        this.workspaceItems.length > 0 ? stepWrap(this.workspaceIndex, phase.delta, this.workspaceItems.length) : 0;
+      return;
+    }
+    if (phase.phase === "commit") {
+      this.commitWorkspace(onCommitItem);
+      return;
+    }
+    this.closeWorkspace();
   }
 
   hoverWorkspace(index: number): void {
@@ -113,25 +110,32 @@ export class TimelineMruController {
     this.workspaceIndex = 0;
   }
 
-  handleWorkspaceKeyDown(event: KeyboardEvent, onCommit: (item: WorkspaceItem, split?: boolean) => void): boolean {
-    if (!this.workspaceOpen) return false;
+  handleKeyDown(
+    event: KeyboardEvent,
+    onCommitTask: (task: TimelineTask) => void,
+    onCommitItem: (item: WorkspaceItem, split?: boolean) => void,
+  ): boolean {
+    if (!this.taskOpen && !this.workspaceOpen) return false;
     if (event.key === "Escape" || (event.ctrlKey && event.key.toLowerCase() === "c")) {
+      this.closeTasks();
       this.closeWorkspace();
       return true;
     }
     if (event.key === "Enter") {
-      this.commitWorkspace(onCommit, undefined, event.shiftKey);
+      if (this.taskOpen) this.commitTask(onCommitTask);
+      else this.commitWorkspace(onCommitItem, undefined, event.shiftKey);
       return true;
     }
-    const delta = workspaceMoveDelta(event);
+    const delta = listMoveDelta(event);
     if (delta === 0) return false;
-    this.workspaceIndex = stepWrap(this.workspaceIndex, delta, this.workspaceItems.length);
+    if (this.taskOpen) this.taskIndex = stepWrap(this.taskIndex, delta, this.taskList.length);
+    else this.workspaceIndex = stepWrap(this.workspaceIndex, delta, this.workspaceItems.length);
     return true;
   }
 
-  handleWorkspaceKeyUp(event: KeyboardEvent, onCommit: (item: WorkspaceItem, split?: boolean) => void): boolean {
-    if (!this.workspaceOpen || event.key !== "Control") return false;
-    this.commitWorkspace(onCommit, undefined, false);
+  handleKeyUp(event: KeyboardEvent, onCommitTask: (task: TimelineTask) => void): boolean {
+    if (!this.taskOpen || event.key !== "Control") return false;
+    this.commitTask(onCommitTask);
     return true;
   }
 }

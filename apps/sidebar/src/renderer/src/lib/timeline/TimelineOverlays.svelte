@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { mruStore } from "@context/agents";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import type { CyclePhase } from "$shared/ipc";
   import type { TimelineMruController } from "./mru-controller.svelte";
   import type { TimelineStore } from "./store.svelte";
   import TaskMruSwitcher from "./TaskMruSwitcher.svelte";
@@ -15,6 +16,7 @@
     liveTabs,
     liveTitlesByKey,
     currentWorkspaceKey,
+    onOptionCycle,
     onSwitchTask,
     onSelectWorkspaceItem,
   }: {
@@ -23,6 +25,7 @@
     liveTabs: readonly BrowserTabSummary[];
     liveTitlesByKey: ReadonlyMap<string, string>;
     currentWorkspaceKey: string | null;
+    onOptionCycle: (phase: CyclePhase) => void;
     onSwitchTask: (taskId: string) => void;
     onSelectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
   } = $props();
@@ -40,27 +43,27 @@
       mru.closeTasks();
       return;
     }
-    if (mru.handleWorkspaceKeyDown(event, onSelectWorkspaceItem)) {
+    if (mru.handleKeyDown(event, handleCommitTask, onSelectWorkspaceItem)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    if (mru.handleWorkspaceKeyUp(event, onSelectWorkspaceItem)) {
+    if (mru.handleKeyUp(event, handleCommitTask)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }
 
   function onBlur(): void {
-    if (mru.workspaceOpen) mru.closeWorkspace();
+    if (mru.taskOpen) mru.closeTasks();
   }
 
   onMount(() => {
     window.sidebar.onCycle((phase) => {
       if (phase.phase === "start") mruStore.close();
-      mru.handleOptionCycle(phase, timeline.tasksMru, handleCommitTask);
+      onOptionCycle(phase);
     });
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);
@@ -81,7 +84,7 @@
     {liveTabsByUid}
     {liveTitlesByKey}
     onHover={(idx: number) => mru.hoverTask(idx)}
-    onCommit={(task: TimelineTask) => mru.commitTask(task, handleCommitTask)}
+    onCommit={(task: TimelineTask) => mru.commitTask(handleCommitTask, task)}
     onCancel={() => mru.closeTasks()}
   />
 {:else if mru.workspaceOpen}

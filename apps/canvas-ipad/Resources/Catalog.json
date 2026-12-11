@@ -1376,7 +1376,7 @@
   },
   "browser.timeline.mru_tasks_release": {
     "status": "draft",
-    "template": "Release Option to switch"
+    "template": "Release Ctrl to switch"
   },
   "browser.timeline.mru_tasks_title": {
     "status": "draft",
@@ -1388,7 +1388,7 @@
   },
   "browser.timeline.mru_workspace_release": {
     "status": "draft",
-    "template": "Release Ctrl to switch"
+    "template": "Release Option to switch"
   },
   "browser.timeline.mru_workspace_title": {
     "status": "draft",

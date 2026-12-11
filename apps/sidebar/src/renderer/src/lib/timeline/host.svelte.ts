@@ -1,5 +1,6 @@
 import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
+import type { CyclePhase } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import { store as outlinerStore } from "../store.svelte";
@@ -50,7 +51,8 @@ export interface ContextTimelineHost {
   readonly mru: TimelineMruController;
   readonly overlayOpen: boolean;
   readonly palette: TimelinePaletteBridge;
-  readonly stepWorkspace: (delta: -1 | 1, currentWorkspaceKey: string | null) => boolean;
+  readonly stepTasks: (delta: -1 | 1) => boolean;
+  readonly handleOptionCycle: (phase: CyclePhase, currentWorkspaceKey: string | null) => void;
   readonly createTaskAndOpen: (name: string) => TimelineTask | null;
   readonly switchTaskAndRestore: (taskId: string) => void;
   readonly pauseTaskAndRestore: () => void;
@@ -177,12 +179,14 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
   const switchTaskAndRestore = (taskId: string): void => restoreTaskWorkspace(deps, taskId);
   const promoteOutlinerTask = (thread: OutlinerThreadOption): void => promoteOutlinerNode(deps, thread);
 
-  const stepWorkspace = (delta: -1 | 1, currentWorkspaceKey: string | null): boolean => {
+  const stepTasks = (delta: -1 | 1): boolean => mru.stepTasks(delta, timeline.tasksMru);
+
+  const handleOptionCycle = (phase: CyclePhase, currentWorkspaceKey: string | null): void => {
     const active = timeline.activeTask;
     const items = active
       ? orderWorkspaceItems(active, buildLookup(deps), currentWorkspaceKey)
       : orderUnassignedWorkspaceItems(timeline.state, deps.getLiveTabs(), deps.getAgentThreads(), currentWorkspaceKey);
-    return mru.stepWorkspace(delta, active, items);
+    mru.handleOptionWorkspaceCycle(phase, active, items, (item, split) => applyWorkspaceItem(deps, item, split));
   };
 
   const palette = createTimelinePaletteBridge({
@@ -202,7 +206,8 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
       return mru.taskOpen || mru.workspaceOpen;
     },
     palette,
-    stepWorkspace,
+    stepTasks,
+    handleOptionCycle,
     createTaskAndOpen,
     switchTaskAndRestore,
     pauseTaskAndRestore: () => {
