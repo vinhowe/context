@@ -4,12 +4,9 @@
 //   node scripts/export-ipad-icons.ts         # generate Swift icon modules
 //   node scripts/export-ipad-icons.ts --check # exit non-zero if generated Swift files are out of sync
 import { resolve } from "node:path";
-import { CANVAS_ICONS } from "../packages/ui/src/icons/canvas-icons.ts";
-import { CORE_ICONS } from "../packages/ui/src/icons/core-icons.ts";
+import { CANVAS_ICONS, CORE_ICONS, STATUS_ICONS, WORKSPACE_ICONS } from "../packages/ui/src/icons/data.ts";
 import { computeIconGain, mapRibbonOpacity, TIER_STOPS } from "../packages/ui/src/icons/lighting.ts";
-import { STATUS_ICONS } from "../packages/ui/src/icons/status-icons.ts";
 import type { IconDef } from "../packages/ui/src/icons/types.ts";
-import { WORKSPACE_ICONS } from "../packages/ui/src/icons/workspace-icons.ts";
 import { parseSvgPathOps, type SvgPathOp } from "./lib/svg-path.ts";
 import { runGeneratedCli } from "./lib/sync-generated.ts";
 

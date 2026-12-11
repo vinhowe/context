@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { ICONS } from "../packages/ui/src/icons/registry.ts";
+import { ICONS } from "../packages/ui/src/icons/data.ts";
 import { buildIpadIconFiles, toSwiftCaseName } from "./export-ipad-icons.ts";
 import { auditIconRegistry } from "./icon-bounds.ts";
 import { parseSvgPathOps } from "./lib/svg-path.ts";

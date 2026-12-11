@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SVGAttributes } from "svelte/elements";
   import { computeIconGain, mapRibbonOpacity, TIER_STOPS } from "./icons/lighting.ts";
-  import { ICONS, type IconName } from "./icons/registry.ts";
+  import { ICONS, type IconName } from "./icons/data.ts";
   import type { IconDef, IconTier } from "./icons/types.ts";
 
   interface Props extends SVGAttributes<SVGSVGElement> {
@@ -82,34 +82,18 @@
             <stop offset="1" stop-color="currentColor" stop-opacity={TIER_STOPS[tier][2]} />
           </linearGradient>
           <mask id="{uid}-m{tier}" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
-            {#if def.strokes}
-              {#each def.strokes as stroke, i (i)}
-                {#if stroke[1] === tier}
-                  <path d={stroke[0]} stroke="#fff" />
+            {#each [{ color: "#fff", match: (t: IconTier) => t === tier }, { color: "#000", match: (t: IconTier) => t < tier }] as pass (pass.color)}
+              {#each def.strokes ?? [] as stroke, i (i)}
+                {#if pass.match(stroke[1])}
+                  <path d={stroke[0]} stroke={pass.color} />
                 {/if}
               {/each}
-            {/if}
-            {#if def.dots}
-              {#each def.dots as dot, i (i)}
-                {#if dot[3] === tier}
-                  <circle cx={dot[0]} cy={dot[1]} r={dot[2]} fill="#fff" stroke="none" />
+              {#each def.dots ?? [] as dot, i (i)}
+                {#if pass.match(dot[3])}
+                  <circle cx={dot[0]} cy={dot[1]} r={dot[2]} fill={pass.color} stroke="none" />
                 {/if}
               {/each}
-            {/if}
-            {#if def.strokes}
-              {#each def.strokes as stroke, i (i)}
-                {#if stroke[1] < tier}
-                  <path d={stroke[0]} stroke="#000" />
-                {/if}
-              {/each}
-            {/if}
-            {#if def.dots}
-              {#each def.dots as dot, i (i)}
-                {#if dot[3] < tier}
-                  <circle cx={dot[0]} cy={dot[1]} r={dot[2]} fill="#000" stroke="none" />
-                {/if}
-              {/each}
-            {/if}
+            {/each}
           </mask>
         {/each}
       {/if}
