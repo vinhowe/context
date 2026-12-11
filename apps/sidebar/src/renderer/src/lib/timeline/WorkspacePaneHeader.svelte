@@ -136,7 +136,7 @@
     {#if paneCount > 1}
       <Tooltip
         label={copyPlain(zoomed ? "browser.multiplex.unzoom_pane" : "browser.multiplex.zoom_pane")}
-        shortcut="⇧⌘↵"
+        shortcut="⇧⌘M"
         side="bottom"
       >
         <Button
