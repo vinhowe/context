@@ -54,7 +54,7 @@ function parseArgs(argv: readonly string[]): CliOpts {
 }
 
 function scriptTestFiles(): string[] {
-  return readdirSync(join(ROOT, "scripts"))
+  return (readdirSync(join(ROOT, "scripts"), { recursive: true }) as string[])
     .filter((f) => f.endsWith(".test.ts"))
     .sort()
     .map((f) => `scripts/${f}`);

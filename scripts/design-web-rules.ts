@@ -47,7 +47,7 @@ const TOML_COPY_RULES: readonly RegexRule<DesignRule>[] = [
     rule: "design/no-unicode-ui-symbols",
     re: UNICODE_UI_SYMBOL_RE,
     subject: (m) => m[0],
-    message: (m) => `Avoid Unicode symbol \`${m[0]}\` in UI copy; render a Lucide icon instead.`,
+    message: (m) => `Avoid Unicode symbol \`${m[0]}\` in UI copy; render an \`@context/ui\` \`<Icon>\` instead.`,
   },
 ];
 
@@ -71,7 +71,7 @@ const SVELTE_COPY_RULES: readonly RegexRule<DesignRule>[] = [
     target: "markup",
     re: UNICODE_UI_SYMBOL_RE,
     subject: (m) => m[0],
-    message: (m) => `Avoid Unicode symbol \`${m[0]}\` in UI markup; render a Lucide icon instead.`,
+    message: (m) => `Avoid Unicode symbol \`${m[0]}\` in UI markup; render an \`@context/ui\` \`<Icon>\` instead.`,
   },
   {
     rule: "design/no-native-title-tooltip",
@@ -100,7 +100,7 @@ const SVELTE_COPY_RULES: readonly RegexRule<DesignRule>[] = [
     target: "allComments",
     re: /\bSparkles\b/g,
     subject: "Sparkles",
-    message: "Avoid the cliché `Sparkles` icon; pick a specific Lucide icon describing the action.",
+    message: "Avoid the cliché `Sparkles` icon; pick a specific `@context/ui` `<Icon>` describing the action.",
   },
 ];
 

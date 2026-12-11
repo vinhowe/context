@@ -37,22 +37,12 @@ rsync -az --delete --exclude node_modules --exclude out --exclude out.next --exc
 rsync -az --delete --exclude node_modules --exclude build --exclude .svelte-kit --exclude .svelte-check --exclude test-results --exclude .playwright-cli \
   "$ROOT/apps/canvas-web/" "$REMOTE":dev/note-agent/apps/canvas-web/
 ( cd "$ROOT" && rsync -azRL --delete \
-  crates/canvas-wasm/pkg assets/fonts assets/fallback-fonts \
+  crates/canvas-wasm/pkg crates/canvas-shaders/wgsl assets/fonts assets/fallback-fonts \
   "$REMOTE":dev/note-agent/ )
-rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \
-  "$ROOT/packages/dev-review/" "$REMOTE":dev/note-agent/packages/dev-review/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/packages/editor/" "$REMOTE":dev/note-agent/packages/editor/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/packages/issues/" "$REMOTE":dev/note-agent/packages/issues/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/packages/ui/" "$REMOTE":dev/note-agent/packages/ui/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/packages/ui-theme/" "$REMOTE":dev/note-agent/packages/ui-theme/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/packages/agents/" "$REMOTE":dev/note-agent/packages/agents/
-rsync -az --delete --exclude node_modules --exclude dist \
-  "$ROOT/vendor/t3code/packages/" "$REMOTE":dev/note-agent/vendor/t3code/packages/
+for dir in packages/dev-review packages/editor packages/issues packages/ui packages/ui-theme packages/agents vendor/t3code/packages; do
+  rsync -az --delete --exclude node_modules --exclude dist --exclude .svelte-check \
+    "$ROOT/$dir/" "$REMOTE:dev/note-agent/$dir/"
+done
 ( cd "$ROOT" && rsync -azR \
   vendor/t3code/package.json vendor/t3code/pnpm-lock.yaml vendor/t3code/pnpm-workspace.yaml vendor/t3code/.pnpmfile.cjs \
   vendor/t3code/tsconfig.base.json vendor/t3code/tsconfig.effect.json \
