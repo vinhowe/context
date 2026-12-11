@@ -12,8 +12,7 @@
 //   # 3. Pilot one thread, then migrate all:
 //   node scripts/migrate-desktop-sessions.ts --manifest ~/desktop-manifest.json --host local --only "<id|title>"
 //   node scripts/migrate-desktop-sessions.ts --manifest ~/desktop-manifest.json --host local --all
-import { spawn } from "node:child_process";
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -27,6 +26,7 @@ import {
 import { buildCodexMigrationSpecs, readCodexGlobalPinnedIds } from "./lib/codex-source.ts";
 import { nativeImportThreadId, type NativeImportThreadSpec } from "./lib/t3-import-types.ts";
 import { listOwnedNativeSessionKeys, writeNativeImportBatch } from "./lib/t3-native-import.ts";
+import { applyMigration } from "./lib/t3-sqlite-import.ts";
 
 type SourceFilter = "claude" | "codex" | "all";
 
@@ -52,14 +52,6 @@ interface CliOptions {
   readonly codexHome: string;
   readonly claudeAppDir: string;
   readonly claudeConfigDirs: readonly string[];
-}
-
-interface ServerRuntimeInfo {
-  readonly pid: number;
-  readonly host: string;
-  readonly port: number;
-  readonly origin: string;
-  readonly serverVersion: string;
 }
 
 function printUsage(): void {
@@ -148,74 +140,6 @@ function loadManifest(opts: CliOptions): DesktopManifest | null {
   if (!opts.manifest) return null;
   if (!existsSync(opts.manifest)) throw new Error(`Manifest file not found: ${opts.manifest}`);
   return JSON.parse(readFileSync(opts.manifest, "utf8")) as DesktopManifest;
-}
-
-function readRuntimeInfo(t3Home: string): ServerRuntimeInfo | null {
-  const path = join(t3Home, "userdata", "server-runtime.json");
-  if (!existsSync(path)) return null;
-  try {
-    const r = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    if (typeof r.pid !== "number" || typeof r.port !== "number" || typeof r.origin !== "string") return null;
-    return {
-      pid: r.pid,
-      host: typeof r.host === "string" ? r.host : "127.0.0.1",
-      port: r.port,
-      origin: r.origin,
-      serverVersion: typeof r.serverVersion === "string" ? r.serverVersion : "0.1.13",
-    };
-  } catch {
-    return null;
-  }
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function stopT3Server(runtime: ServerRuntimeInfo): Promise<void> {
-  if (!isPidAlive(runtime.pid)) return;
-  process.kill(runtime.pid, "SIGTERM");
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if (!isPidAlive(runtime.pid)) return;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error(`Timed out waiting for t3 serve (pid ${String(runtime.pid)}) to stop.`);
-}
-
-async function restartT3Server(t3Home: string, runtime: ServerRuntimeInfo): Promise<void> {
-  const bin = join(t3Home, "runtime", "versions", runtime.serverVersion, "t3");
-  if (!existsSync(bin)) throw new Error(`T3 runtime binary not found at ${bin}`);
-  const logsDir = join(t3Home, "userdata", "logs");
-  mkdirSync(logsDir, { recursive: true });
-  const logFd = openSync(join(logsDir, "desktop-migrate-restart.log"), "a");
-  try {
-    const args = ["serve", "--host", runtime.host, "--port", String(runtime.port), "--base-dir", t3Home];
-    const child = spawn(bin, args, {
-      detached: true,
-      stdio: ["ignore", logFd, logFd],
-      env: { ...process.env, T3CODE_HOME: t3Home, T3CODE_NO_BROWSER: "1" },
-    });
-    child.unref();
-  } finally {
-    closeSync(logFd);
-  }
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${runtime.origin}/.well-known/t3/environment`, { signal: AbortSignal.timeout(1_000) });
-      if (res.ok) return;
-    } catch {
-      // Starting.
-    }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error(`Timed out waiting for restarted t3 serve on ${runtime.origin}`);
 }
 
 interface DbInspectResult {
@@ -312,41 +236,6 @@ async function collectSpecs(
   return { specs, missingTranscripts };
 }
 
-async function applyMigration(
-  opts: CliOptions,
-  dbPath: string,
-  specs: readonly NativeImportThreadSpec[],
-): Promise<void> {
-  const runtime = opts.noRestart ? null : readRuntimeInfo(opts.t3Home);
-  const wasRunning = runtime !== null && isPidAlive(runtime.pid);
-  if (wasRunning) {
-    console.log(`\nStopping t3 serve (pid ${String(runtime.pid)}, ${runtime.origin}) for atomic import...`);
-    await stopT3Server(runtime);
-  }
-  const backupPath = `${dbPath}.pre-desktop-migrate-${String(Date.now())}.bak`;
-  copyFileSync(dbPath, backupPath);
-  console.log(`Backed up statev2.sqlite -> ${backupPath}`);
-  try {
-    const db = new DatabaseSync(dbPath);
-    try {
-      const results = writeNativeImportBatch(db, specs, { replace: opts.replace });
-      console.log("\nResults:");
-      for (const r of results) {
-        const omit = r.omittedCount > 0 ? `, ${String(r.omittedCount)} omitted` : "";
-        console.log(`  ${r.status.padEnd(16)} ${r.threadId} (${String(r.messageCount)} msgs${omit})`);
-      }
-    } finally {
-      db.close();
-    }
-  } finally {
-    if (wasRunning) {
-      console.log(`Restarting t3 serve on ${runtime.origin}...`);
-      await restartT3Server(opts.t3Home, runtime);
-      console.log("t3 serve is back online.");
-    }
-  }
-}
-
 async function ensureReadyForMutation(opts: CliOptions, dbPath: string, activeRuns: number): Promise<void> {
   if (activeRuns === 0 || opts.noRestart) return;
   if (!opts.waitIdle) {
@@ -377,7 +266,23 @@ async function main(): Promise<void> {
     return;
   }
   await ensureReadyForMutation(opts, dbPath, dbState.activeRuns);
-  await applyMigration(opts, dbPath, specs);
+  await applyMigration(
+    {
+      t3Home: opts.t3Home,
+      dbPath,
+      noRestart: opts.noRestart,
+      backupTag: "desktop-migrate",
+      logName: "desktop-migrate-restart.log",
+    },
+    (db) => {
+      const results = writeNativeImportBatch(db, specs, { replace: opts.replace });
+      console.log("\nResults:");
+      for (const r of results) {
+        const omit = r.omittedCount > 0 ? `, ${String(r.omittedCount)} omitted` : "";
+        console.log(`  ${r.status.padEnd(16)} ${r.threadId} (${String(r.messageCount)} msgs${omit})`);
+      }
+    },
+  );
 }
 
 await main();
