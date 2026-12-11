@@ -195,6 +195,7 @@
         {liveTabsByUid}
         {focusedSurfaceKey}
         {visibleSurfaceKeys}
+        splitSurfaceKeys={timeline.splitSurfaceKeysForTask(entry.task.id)}
         tasksForTab={(uid: string) => timeline.tasksForTab(uid)}
         tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}

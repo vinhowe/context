@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { copyPlain } from "../copy";
   import BrowserSidebarTabs from "../browser/BrowserSidebarTabs.svelte";
   import type { BrowserStore } from "../browser/browser.svelte";
@@ -57,27 +57,31 @@
       <span><Copy id="browser.timeline.mode_all" /></span>
     </Button>
   </div>
-  <Button
-    variant={timeline.isMultiPane ? "secondary" : "ghost"}
-    size="icon-sm"
-    tabindex={-1}
-    aria-label={copyPlain("browser.multiplex.split_right")}
-    class={cn("h-7 w-7 shrink-0", !timeline.isMultiPane && "text-muted-foreground")}
-    onclick={onSplitRight}
-  >
-    <Icon name="distribute-h" class="size-3.5" />
-  </Button>
-  <Button
-    variant={timeline.hasOutlinerPane ? "secondary" : "ghost"}
-    size="icon-sm"
-    tabindex={-1}
-    aria-pressed={timeline.hasOutlinerPane}
-    aria-label={copyPlain("browser.timeline.toggle_outliner_pane")}
-    class={cn("h-7 w-7 shrink-0", !timeline.hasOutlinerPane && "text-muted-foreground")}
-    onclick={onToggleOutlinerSplit}
-  >
-    <Icon name="list-tree" class="size-3.5" />
-  </Button>
+  <Tooltip label={copyPlain("browser.multiplex.split_right")} shortcut="⌘\" side="bottom">
+    <Button
+      variant={timeline.isMultiPane ? "secondary" : "ghost"}
+      size="icon-sm"
+      tabindex={-1}
+      aria-label={copyPlain("browser.multiplex.split_right")}
+      class={cn("h-7 w-7 shrink-0", !timeline.isMultiPane && "text-muted-foreground")}
+      onclick={onSplitRight}
+    >
+      <Icon name="distribute-h" class="size-3.5" />
+    </Button>
+  </Tooltip>
+  <Tooltip label={copyPlain("browser.timeline.toggle_outliner_pane")} side="bottom" align="end">
+    <Button
+      variant={timeline.hasOutlinerPane ? "secondary" : "ghost"}
+      size="icon-sm"
+      tabindex={-1}
+      aria-pressed={timeline.hasOutlinerPane}
+      aria-label={copyPlain("browser.timeline.toggle_outliner_pane")}
+      class={cn("h-7 w-7 shrink-0", !timeline.hasOutlinerPane && "text-muted-foreground")}
+      onclick={onToggleOutlinerSplit}
+    >
+      <Icon name="list-tree" class="size-3.5" />
+    </Button>
+  </Tooltip>
 </div>
 
 {#if timeline.sidebarMode === "all"}

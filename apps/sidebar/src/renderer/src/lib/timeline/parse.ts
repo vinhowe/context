@@ -71,15 +71,17 @@ function parseCanvasLink(raw: unknown): TaskCanvasLink | null {
 
 function parseTaskExtras(
   raw: Record<string, unknown>,
-): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId" | "layout"> {
+): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
   const lastOutlinerThreadId =
     typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
   const layout = parseWorkspaceLayout(raw.layout);
+  const splitGroups = parseArray(raw.splitGroups, (g) => parseWorkspaceLayout(g) ?? null);
   return {
     ...(itemMru.length > 0 ? { itemMru } : {}),
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
     ...(layout ? { layout } : {}),
+    ...(splitGroups.length > 0 ? { splitGroups } : {}),
   };
 }
 
@@ -127,4 +129,45 @@ export function parseTimelineState(raw: unknown): TimelineState {
     ...(taskMru.length > 0 ? { taskMru } : {}),
     ...(unassignedLayout ? { unassignedLayout } : {}),
   });
+}
+
+const STATE_STORAGE_KEY = "context-task-timeline:v1";
+const UI_STORAGE_KEY = "context-task-timeline:ui";
+
+export type ContextSidebarMode = "timeline" | "all";
+
+export function loadTimelineState(): TimelineState {
+  try {
+    const raw = localStorage.getItem(STATE_STORAGE_KEY);
+    return raw ? parseTimelineState(JSON.parse(raw) as unknown) : EMPTY_TIMELINE;
+  } catch {
+    return EMPTY_TIMELINE;
+  }
+}
+
+export function saveTimelineState(state: TimelineState): void {
+  try {
+    localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+export function loadSidebarMode(): ContextSidebarMode {
+  try {
+    const raw = localStorage.getItem(UI_STORAGE_KEY);
+    if (!raw) return "timeline";
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return parsed.sidebarMode === "all" ? "all" : "timeline";
+  } catch {
+    return "timeline";
+  }
+}
+
+export function saveSidebarMode(sidebarMode: ContextSidebarMode): void {
+  try {
+    localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({ sidebarMode }));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { copyPlain } from "../copy";
   import { taskDotClass, type TimelineTask } from "./types";
 
@@ -8,6 +8,7 @@
     title,
     selected = false,
     visible = false,
+    inSplit = false,
     dragging = false,
     otherTasks = [],
     removeLabel,
@@ -21,6 +22,7 @@
     title: string;
     selected?: boolean;
     visible?: boolean;
+    inSplit?: boolean;
     dragging?: boolean;
     otherTasks?: readonly TimelineTask[];
     removeLabel: string;
@@ -56,7 +58,13 @@
     {@render leading()}
     <span class="min-w-0 flex-1 truncate">{title}</span>
   </button>
-  {#if visible && !selected}
+  {#if inSplit}
+    <Icon
+      name="distribute-h"
+      class="size-2.5 shrink-0 text-muted-foreground/60 group-hover/row:hidden"
+      aria-label={copyPlain("browser.multiplex.visible_in_pane")}
+    />
+  {:else if visible && !selected}
     <span
       class="size-1.5 shrink-0 rounded-full bg-primary/60"
       aria-label={copyPlain("browser.multiplex.visible_in_pane")}
@@ -70,19 +78,21 @@
     </span>
   {/if}
   <span data-row-action class="contents">
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={copyPlain("browser.multiplex.open_in_split")}
-      class="opacity-0 transition-opacity group-hover/row:opacity-100"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onSplit();
-      }}
-    >
-      <Icon name="distribute-h" class="size-2.5" />
-    </Button>
+    <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.multiplex.open_in_split")}
+        class="opacity-0 transition-opacity group-hover/row:opacity-100"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onSplit();
+        }}
+      >
+        <Icon name="distribute-h" class="size-2.5" />
+      </Button>
+    </Tooltip>
     {@render extraAction?.()}
     <Button
       variant="ghost"

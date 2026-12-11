@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { copyPlain } from "../copy";
 
   type SurfaceIcon = "globe" | "bot" | "pen" | "list-tree" | "layout-grid";
@@ -88,72 +88,86 @@
         <span class="max-w-24 truncate">{canLinkLabel}</span>
       </Button>
     {/if}
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={copyPlain("browser.multiplex.swap_pane")}
-      class="text-muted-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onSwap();
-      }}
-    >
-      <Icon name="search" class="size-3" />
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={copyPlain("browser.multiplex.split_right")}
-      class="text-muted-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onSplitRight();
-      }}
-    >
-      <Icon name="distribute-h" class="size-3" />
-    </Button>
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={copyPlain("browser.multiplex.split_down")}
-      class="text-muted-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onSplitDown();
-      }}
-    >
-      <Icon name="distribute-v" class="size-3" />
-    </Button>
-    {#if paneCount > 1}
-      <Button
-        variant={zoomed ? "secondary" : "ghost"}
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain(zoomed ? "browser.multiplex.unzoom_pane" : "browser.multiplex.zoom_pane")}
-        class={cn(!zoomed && "text-muted-foreground")}
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onToggleZoom();
-        }}
-      >
-        <Icon name="maximize" class="size-3" />
-      </Button>
+    <Tooltip label={copyPlain("browser.multiplex.swap_pane")} side="bottom">
       <Button
         variant="ghost"
         size="icon-xs"
         tabindex={-1}
-        aria-label={copyPlain("browser.multiplex.close_pane")}
+        aria-label={copyPlain("browser.multiplex.swap_pane")}
         class="text-muted-foreground"
         onclick={(e: MouseEvent) => {
           e.stopPropagation();
-          onClose();
+          onSwap();
         }}
       >
-        <Icon name="x" class="size-3" />
+        <Icon name="search" class="size-3" />
       </Button>
+    </Tooltip>
+    <Tooltip label={copyPlain("browser.multiplex.split_right")} shortcut="⌘\" side="bottom">
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.multiplex.split_right")}
+        class="text-muted-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onSplitRight();
+        }}
+      >
+        <Icon name="distribute-h" class="size-3" />
+      </Button>
+    </Tooltip>
+    <Tooltip label={copyPlain("browser.multiplex.split_down")} shortcut="⇧⌘\" side="bottom">
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.multiplex.split_down")}
+        class="text-muted-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onSplitDown();
+        }}
+      >
+        <Icon name="distribute-v" class="size-3" />
+      </Button>
+    </Tooltip>
+    {#if paneCount > 1}
+      <Tooltip
+        label={copyPlain(zoomed ? "browser.multiplex.unzoom_pane" : "browser.multiplex.zoom_pane")}
+        shortcut="⇧⌘↵"
+        side="bottom"
+      >
+        <Button
+          variant={zoomed ? "secondary" : "ghost"}
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain(zoomed ? "browser.multiplex.unzoom_pane" : "browser.multiplex.zoom_pane")}
+          class={cn(!zoomed && "text-muted-foreground")}
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onToggleZoom();
+          }}
+        >
+          <Icon name="maximize" class="size-3" />
+        </Button>
+      </Tooltip>
+      <Tooltip label={copyPlain("browser.multiplex.close_pane")} shortcut="⌘W" side="bottom" align="end">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.multiplex.close_pane")}
+          class="text-muted-foreground"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onClose();
+          }}
+        >
+          <Icon name="x" class="size-3" />
+        </Button>
+      </Tooltip>
     {/if}
   </div>
 </div>

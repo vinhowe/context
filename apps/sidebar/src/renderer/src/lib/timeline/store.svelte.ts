@@ -6,24 +6,29 @@ import {
   sanitizeTimelineState,
 } from "./isolation";
 import {
-  closePane,
   cycleFocus,
   findPaneById,
   findPaneByKind,
   focusNeighbor,
   focusPane,
   listLeaves,
-  openSurfaceInLayout,
   paneSurfaceKey,
-  pruneDeadBrowserTabs,
   replaceClosedBrowserTab,
-  setPaneSurface,
   setSplitRatio,
   singlePaneLayout,
   splitPane,
   syncBrowserTabInLayout,
   toggleZoom,
 } from "./layout";
+import {
+  closePaneAndSyncGroups,
+  collectSplitSurfaceKeys,
+  fallbackSurfaceAfterTabClose,
+  openSurfaceChromeStyle,
+  reconcileClosedBrowserPanes,
+  replacePaneAndSyncGroups,
+  upsertSplitGroup,
+} from "./splits";
 import {
   createTask,
   deleteTask,
@@ -34,7 +39,6 @@ import {
   linkOutlinerThread,
   linkTab,
   moveSurfaceBetweenTasks,
-  parseTimelineState,
   pauseTask,
   promoteOutlinerToTask,
   reconcileLiveTabs,
@@ -55,6 +59,13 @@ import {
   unassignedTabs,
   unlinkTab,
 } from "./model";
+import {
+  loadSidebarMode,
+  loadTimelineState,
+  saveSidebarMode,
+  saveTimelineState,
+  type ContextSidebarMode,
+} from "./parse";
 import { buildSampleDay } from "./seed";
 import { orderTasksMru } from "./workspace";
 import type {
@@ -75,58 +86,11 @@ import type {
   WorkspaceLayout,
 } from "./types";
 
-const STATE_STORAGE_KEY = "context-task-timeline:v1";
-const UI_STORAGE_KEY = "context-task-timeline:ui";
-
-export type ContextSidebarMode = "timeline" | "all";
-
-interface UiPrefs {
-  readonly sidebarMode: ContextSidebarMode;
-}
-
-const DEFAULT_UI_PREFS: UiPrefs = { sidebarMode: "timeline" };
-
-function loadState(): TimelineState {
-  try {
-    const raw = localStorage.getItem(STATE_STORAGE_KEY);
-    return raw ? parseTimelineState(JSON.parse(raw) as unknown) : EMPTY_TIMELINE;
-  } catch {
-    return EMPTY_TIMELINE;
-  }
-}
-
-function saveState(state: TimelineState): void {
-  try {
-    localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
-}
-
-function loadUiPrefs(): UiPrefs {
-  try {
-    const raw = localStorage.getItem(UI_STORAGE_KEY);
-    if (!raw) return DEFAULT_UI_PREFS;
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return { sidebarMode: parsed.sidebarMode === "all" ? "all" : "timeline" };
-  } catch {
-    return DEFAULT_UI_PREFS;
-  }
-}
-
-function saveUiPrefs(prefs: UiPrefs): void {
-  try {
-    localStorage.setItem(UI_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Ignore storage errors in restricted contexts.
-  }
-}
-
 /** Reactive store for workspace tasks, linked surfaces, and per-workspace binary split layouts. */
 export class TimelineStore {
-  state = $state<TimelineState>(loadState());
+  state = $state<TimelineState>(loadTimelineState());
   now = $state<number>(Date.now());
-  sidebarMode = $state<ContextSidebarMode>(loadUiPrefs().sidebarMode);
+  sidebarMode = $state<ContextSidebarMode>(loadSidebarMode());
 
   private initializedTabs = false;
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal tab-diff bookkeeping mutated inside syncLiveTabs; reactive would loop
@@ -183,26 +147,34 @@ export class TimelineStore {
     const clean = sanitizeTimelineState(next);
     if (clean === this.state) return;
     this.state = clean;
-    saveState(clean);
+    saveTimelineState(clean);
   }
 
-  private commitActiveLayout(layout: WorkspaceLayout | undefined): void {
+  private commitActiveLayout(layout: WorkspaceLayout | undefined, splitGroups?: readonly WorkspaceLayout[]): void {
     const activeId = this.state.activeTaskId;
-    this.commit(activeId ? setTaskLayout(this.state, activeId, layout) : setUnassignedLayout(this.state, layout));
+    this.commit(
+      activeId ? setTaskLayout(this.state, activeId, layout, splitGroups) : setUnassignedLayout(this.state, layout),
+    );
+  }
+
+  splitSurfaceKeysForTask(taskId: string): ReadonlySet<string> {
+    const task = this.state.tasks.find((t) => t.id === taskId);
+    return collectSplitSurfaceKeys(task?.layout, task?.splitGroups);
   }
 
   setSidebarMode(mode: ContextSidebarMode): void {
     if (this.sidebarMode === mode) return;
     this.sidebarMode = mode;
-    saveUiPrefs({ sidebarMode: this.sidebarMode });
+    saveSidebarMode(this.sidebarMode);
   }
 
   openSurface(
     surface: PaneSurface,
     mode: "focus-or-replace" | "split-right" | "split-down" = "focus-or-replace",
   ): void {
-    const next = openSurfaceInLayout(this.activeLayout, surface, mode);
-    this.commitActiveLayout(next);
+    const groups = this.activeTask?.splitGroups ?? [];
+    const next = openSurfaceChromeStyle(this.activeLayout, groups, surface, mode);
+    this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
     const key = paneSurfaceKey(surface);
     if (key) {
       this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
@@ -230,7 +202,19 @@ export class TimelineStore {
   handleBrowserTabClosed(closedUid: string, nextUid: string | null): void {
     const current = this.activeLayout;
     if (!current) return;
+    const closedLeaf = listLeaves(current.root).find(
+      (l) => l.surface.kind === "browser" && l.surface.tabUid === closedUid,
+    );
+    if (closedLeaf && listLeaves(current.root).length > 1) {
+      this.closePaneById(closedLeaf.id);
+      return;
+    }
     const safeNext = resolveClosedTabReplacement(this.state, nextUid);
+    if (closedLeaf && safeNext === null && this.activeTask) {
+      const fallback = fallbackSurfaceAfterTabClose(this.activeTask, closedUid);
+      this.commitActiveLayout(singlePaneLayout(fallback, closedLeaf.id));
+      return;
+    }
     const next = replaceClosedBrowserTab(current, closedUid, safeNext);
     if (next !== current) this.commitActiveLayout(next);
   }
@@ -250,12 +234,9 @@ export class TimelineStore {
   }
 
   replacePaneSurface(paneId: string, surface: PaneSurface): void {
-    const current = this.activeLayout;
-    if (!current) {
-      this.commitActiveLayout(singlePaneLayout(surface));
-      return;
-    }
-    this.commitActiveLayout(setPaneSurface(current, paneId, surface));
+    const groups = this.activeTask?.splitGroups ?? [];
+    const next = replacePaneAndSyncGroups(this.activeLayout, groups, paneId, surface);
+    this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
     const key = paneSurfaceKey(surface);
     if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
   }
@@ -263,9 +244,10 @@ export class TimelineStore {
   closePaneById(paneId: string): boolean {
     const current = this.activeLayout;
     if (!current) return false;
-    const next = closePane(current, paneId);
+    const groups = this.activeTask?.splitGroups ?? [];
+    const next = closePaneAndSyncGroups(current, groups, paneId);
     if (!next) return false;
-    this.commitActiveLayout(next);
+    this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
     return true;
   }
 
@@ -308,7 +290,9 @@ export class TimelineStore {
   resizeSplit(splitId: string, ratio: number): void {
     const current = this.activeLayout;
     if (!current) return;
-    this.commitActiveLayout(setSplitRatio(current, splitId, ratio));
+    const next = setSplitRatio(current, splitId, ratio);
+    const groups = this.activeTask ? upsertSplitGroup(this.activeTask.splitGroups ?? [], next) : undefined;
+    this.commitActiveLayout(next, groups);
   }
 
   preferredOutlinerThreadId(fallback: string | null): string | null {
@@ -457,11 +441,19 @@ export class TimelineStore {
     let next = state;
     for (const task of state.tasks) {
       if (!task.layout) continue;
-      const pruned = pruneDeadBrowserTabs(task.layout, liveUids);
+      const pruned = reconcileClosedBrowserPanes(task.layout, liveUids, (deadUid) =>
+        fallbackSurfaceAfterTabClose(task, deadUid),
+      );
       if (pruned !== task.layout) next = setTaskLayout(next, task.id, pruned);
     }
     if (next.unassignedLayout) {
-      const pruned = pruneDeadBrowserTabs(next.unassignedLayout, liveUids);
+      const firstUnassigned = unassignedTabs(
+        next,
+        [...liveUids].map((uid) => ({ uid })),
+      )[0];
+      const pruned = reconcileClosedBrowserPanes(next.unassignedLayout, liveUids, () =>
+        firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
+      );
       if (pruned !== next.unassignedLayout) next = setUnassignedLayout(next, pruned);
     }
     return next;

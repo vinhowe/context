@@ -84,6 +84,7 @@ export interface TimelineTask {
   readonly itemMru?: readonly string[];
   readonly lastOutlinerThreadId?: string;
   readonly layout?: WorkspaceLayout;
+  readonly splitGroups?: readonly WorkspaceLayout[];
 }
 
 export interface WorkSession {

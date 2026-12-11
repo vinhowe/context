@@ -319,15 +319,17 @@ export function setTaskLayout(
   state: TimelineState,
   taskId: string,
   layout: WorkspaceLayout | undefined,
+  splitGroups?: readonly WorkspaceLayout[],
 ): TimelineState {
   return updateTask(state, taskId, (t) => {
-    if (t.layout === layout) return t;
-    if (!layout) {
-      const rest = { ...t };
-      delete rest.layout;
-      return rest;
-    }
-    return { ...t, layout };
+    const nextGroups = splitGroups !== undefined ? (splitGroups.length > 0 ? splitGroups : undefined) : t.splitGroups;
+    if (t.layout === layout && t.splitGroups === nextGroups) return t;
+    const { layout: _l, splitGroups: _g, ...rest } = t;
+    return {
+      ...rest,
+      ...(layout ? { layout } : {}),
+      ...(nextGroups ? { splitGroups: nextGroups } : {}),
+    };
   });
 }
 

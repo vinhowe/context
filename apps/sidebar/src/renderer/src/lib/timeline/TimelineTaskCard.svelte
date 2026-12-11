@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, Icon, cn } from "@context/ui";
+  import { Badge, Button, Icon, Tooltip, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { TaskDragController } from "./drag.svelte";
@@ -28,6 +28,7 @@
     liveTabsByUid,
     focusedSurfaceKey,
     visibleSurfaceKeys,
+    splitSurfaceKeys,
     tasksForTab,
     tasksForOutliner,
     tasksForAgent,
@@ -58,6 +59,7 @@
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
     focusedSurfaceKey: string | null;
     visibleSurfaceKeys: ReadonlySet<string>;
+    splitSurfaceKeys: ReadonlySet<string>;
     tasksForTab: (uid: string) => readonly TimelineTask[];
     tasksForOutliner: (threadId: string) => readonly TimelineTask[];
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
@@ -145,29 +147,80 @@
       </span>
     </button>
 
+    <div class="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+      <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.timeline.add_tab")}
+          class="text-muted-foreground hover:text-foreground"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onNewTabInTask();
+          }}
+        >
+          <Icon name="plus" class="size-3" />
+        </Button>
+      </Tooltip>
+      <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.timeline.link_items")}
+          class="text-muted-foreground hover:text-foreground"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onOpenLinkPicker("outliner");
+          }}
+        >
+          <Icon name="link" class="size-3" />
+        </Button>
+      </Tooltip>
+      {#if entry.active}
+        <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.timeline.pause_task")}
+            class="text-muted-foreground hover:text-foreground"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onPauseTask();
+            }}
+          >
+            <Icon name="pause" class="size-3" />
+          </Button>
+        </Tooltip>
+      {:else}
+        <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.timeline.delete_task")}
+            class="text-muted-foreground hover:text-destructive"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onDeleteTask();
+            }}
+          >
+            <Icon name="trash" class="size-3" />
+          </Button>
+        </Tooltip>
+      {/if}
+    </div>
+
     {#if entry.active}
-      <Badge variant="secondary" class="h-4 px-1 text-2xs tabular-nums">
+      <Badge variant="secondary" class="h-4 px-1 text-2xs tabular-nums group-hover:hidden">
         <Copy id="browser.timeline.now_badge" />
       </Badge>
-    {:else}
-      {#if entry.durationMs > 0}
-        <span class="shrink-0 text-2xs text-muted-foreground tabular-nums group-hover:hidden">
-          {formatDuration(entry.durationMs)}
-        </span>
-      {/if}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain("browser.timeline.delete_task")}
-        class="hidden text-muted-foreground hover:text-destructive group-hover:inline-flex"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onDeleteTask();
-        }}
-      >
-        <Icon name="trash" class="size-3" />
-      </Button>
+    {:else if entry.durationMs > 0}
+      <span class="shrink-0 text-2xs text-muted-foreground tabular-nums group-hover:hidden">
+        {formatDuration(entry.durationMs)}
+      </span>
     {/if}
 
     <Button
@@ -219,6 +272,7 @@
           title={outliner.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          inSplit={splitSurfaceKeys.has(key)}
           dragging={isRowDragging(key)}
           otherTasks={tasksForOutliner(outliner.threadId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
@@ -237,6 +291,7 @@
           title={agent.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          inSplit={splitSurfaceKeys.has(key)}
           dragging={isRowDragging(key)}
           otherTasks={tasksForAgent(agent.environmentId, agent.threadId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
@@ -256,6 +311,7 @@
           title={board.title}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          inSplit={splitSurfaceKeys.has(key)}
           dragging={isRowDragging(key)}
           otherTasks={tasksForCanvas(board.boardId).filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain("browser.timeline.unlink_item")}
@@ -276,6 +332,7 @@
           title={tab.title || tab.url}
           selected={focusedSurfaceKey === key}
           visible={visibleSurfaceKeys.has(key)}
+          inSplit={splitSurfaceKeys.has(key)}
           dragging={isRowDragging(key)}
           otherTasks={owners.filter((t) => t.id !== entry.task.id)}
           removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
@@ -364,52 +421,6 @@
           <Copy id="browser.timeline.empty_task" />
         </p>
       {/if}
-
-      <div class="mt-0.5 flex items-center gap-1 pt-0.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          class="h-5 px-1.5 text-2xs text-muted-foreground"
-          onclick={onNewTabInTask}
-        >
-          <Icon name="plus" class="size-2.5" />
-          <span><Copy id="browser.timeline.add_tab" /></span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          class="h-5 px-1.5 text-2xs text-muted-foreground"
-          onclick={() => onOpenLinkPicker("outliner")}
-        >
-          <Icon name="link" class="size-2.5" />
-          <span><Copy id="browser.timeline.link_items" /></span>
-        </Button>
-        {#if entry.active}
-          <Button
-            variant="ghost"
-            size="sm"
-            tabindex={-1}
-            class="ml-auto h-5 px-1.5 text-2xs text-muted-foreground"
-            onclick={onPauseTask}
-          >
-            <Icon name="pause" class="size-2.5" />
-            <span><Copy id="browser.timeline.pause_task" /></span>
-          </Button>
-        {:else}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={copyPlain("browser.timeline.delete_task")}
-            class="ml-auto text-muted-foreground hover:text-destructive"
-            onclick={onDeleteTask}
-          >
-            <Icon name="trash" class="size-2.5" />
-          </Button>
-        {/if}
-      </div>
     </div>
   {/if}
 </div>

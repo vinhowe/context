@@ -109,13 +109,35 @@ function filterLayoutSurfaces(
   return next ?? undefined;
 }
 
+function sanitizeSplitGroups(
+  task: TimelineTask,
+  groups: readonly WorkspaceLayout[] | undefined,
+): readonly WorkspaceLayout[] | undefined {
+  if (!groups || groups.length === 0) return groups;
+  let changed = false;
+  const next: WorkspaceLayout[] = [];
+  for (const group of groups) {
+    const clean = filterLayoutSurfaces(group, (surface) => isSurfaceAllowedInTask(task, surface));
+    if (clean !== group) changed = true;
+    if (clean && listLeaves(clean.root).length > 1) next.push(clean);
+    else if (clean !== undefined) changed = true;
+  }
+  if (!changed) return groups;
+  return next.length > 0 ? next : undefined;
+}
+
 function sanitizeTask(task: TimelineTask): TimelineTask {
-  if (!task.layout) return task;
-  const nextLayout = filterLayoutSurfaces(task.layout, (surface) => isSurfaceAllowedInTask(task, surface));
-  if (nextLayout === task.layout) return task;
-  if (nextLayout) return { ...task, layout: nextLayout };
-  const { layout: _removed, ...rest } = task;
-  return rest;
+  const nextLayout = task.layout
+    ? filterLayoutSurfaces(task.layout, (surface) => isSurfaceAllowedInTask(task, surface))
+    : undefined;
+  const nextGroups = sanitizeSplitGroups(task, task.splitGroups);
+  if (nextLayout === task.layout && nextGroups === task.splitGroups) return task;
+  const { layout: _l, splitGroups: _g, ...rest } = task;
+  return {
+    ...rest,
+    ...(nextLayout ? { layout: nextLayout } : {}),
+    ...(nextGroups ? { splitGroups: nextGroups } : {}),
+  };
 }
 
 /** Enforce task and Unassigned layout ownership across the entire TimelineState (zero-copy when already clean). */
