@@ -56,6 +56,7 @@ export interface ContextTimelineHost {
   readonly pauseTaskAndRestore: () => void;
   readonly deleteTaskAndSync: (taskId: string) => void;
   readonly moveSurfaceAndSync: (req: MoveSurfaceRequest) => void;
+  readonly unsplitGroupAndSync: (taskId: string, memberKey: string) => void;
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
@@ -211,6 +212,10 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     deleteTaskAndSync: (taskId) => deleteTaskWithSync(deps, taskId),
     moveSurfaceAndSync: (req) => {
       timeline.moveSurfaceBetweenTasks(req);
+      deps.pruneSlots();
+    },
+    unsplitGroupAndSync: (taskId, memberKey) => {
+      timeline.unsplitGroup(taskId, memberKey);
       deps.pruneSlots();
     },
     promoteOutlinerTask,

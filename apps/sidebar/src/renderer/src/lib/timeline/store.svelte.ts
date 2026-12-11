@@ -22,7 +22,6 @@ import {
 } from "./layout";
 import {
   closePaneAndSyncGroups,
-  collectSplitSurfaceKeys,
   fallbackSurfaceAfterTabClose,
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
@@ -45,6 +44,7 @@ import {
   recordTaskItemFocus,
   removeClosedTab,
   renameTask,
+  reorderTaskItemInState,
   setTaskLayout,
   setUnassignedLayout,
   switchTask,
@@ -58,6 +58,7 @@ import {
   toggleTabTask,
   unassignedTabs,
   unlinkTab,
+  unsplitTaskGroupInState,
 } from "./model";
 import {
   loadSidebarMode,
@@ -76,6 +77,7 @@ import type {
   PaneAxis,
   PaneDirection,
   PaneSurface,
+  ReorderTaskItemRequest,
   TaskAgentLink,
   TaskCanvasLink,
   TaskCardEntry,
@@ -155,11 +157,6 @@ export class TimelineStore {
     this.commit(
       activeId ? setTaskLayout(this.state, activeId, layout, splitGroups) : setUnassignedLayout(this.state, layout),
     );
-  }
-
-  splitSurfaceKeysForTask(taskId: string): ReadonlySet<string> {
-    const task = this.state.tasks.find((t) => t.id === taskId);
-    return collectSplitSurfaceKeys(task?.layout, task?.splitGroups);
   }
 
   setSidebarMode(mode: ContextSidebarMode): void {
@@ -400,6 +397,14 @@ export class TimelineStore {
 
   moveSurfaceBetweenTasks(req: MoveSurfaceRequest): void {
     this.commit(moveSurfaceBetweenTasks(this.state, req));
+  }
+
+  unsplitGroup(taskId: string, memberKey: string): void {
+    this.commit(unsplitTaskGroupInState(this.state, taskId, memberKey));
+  }
+
+  reorderTaskItem(req: ReorderTaskItemRequest): void {
+    this.commit(reorderTaskItemInState(this.state, req));
   }
 
   captureNewAgentThread(link: TaskAgentLink): void {

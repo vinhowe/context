@@ -8,28 +8,30 @@
     title,
     selected = false,
     visible = false,
-    inSplit = false,
     dragging = false,
+    dropLine = null,
     otherTasks = [],
     removeLabel,
     extraAction,
     leading,
     onOpen,
     onSplit,
+    onUnsplit,
     onRemove,
     onPointerDown,
   }: {
     title: string;
     selected?: boolean;
     visible?: boolean;
-    inSplit?: boolean;
     dragging?: boolean;
+    dropLine?: "before" | "after" | null;
     otherTasks?: readonly TimelineTask[];
     removeLabel: string;
     extraAction?: Snippet;
     leading: Snippet;
     onOpen: (event: MouseEvent) => void;
     onSplit: () => void;
+    onUnsplit?: () => void;
     onRemove: () => void;
     onPointerDown?: (event: PointerEvent) => void;
   } = $props();
@@ -39,7 +41,7 @@
   role="listitem"
   onpointerdown={onPointerDown}
   class={cn(
-    "group/row flex h-6 items-center gap-1 rounded-control px-1 text-xs transition-colors select-none",
+    "group/row relative flex h-6 items-center gap-1 rounded-control px-1 text-xs transition-colors select-none",
     onPointerDown && "cursor-grab active:cursor-grabbing",
     dragging && "opacity-45",
     selected
@@ -49,6 +51,11 @@
         : "text-sidebar-foreground hover:bg-sidebar-accent",
   )}
 >
+  {#if dropLine === "before"}
+    <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
+  {:else if dropLine === "after"}
+    <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
+  {/if}
   <button
     type="button"
     tabindex={-1}
@@ -58,13 +65,7 @@
     {@render leading()}
     <span class="min-w-0 flex-1 truncate">{title}</span>
   </button>
-  {#if inSplit}
-    <Icon
-      name="distribute-h"
-      class="size-2.5 shrink-0 text-muted-foreground/60 group-hover/row:hidden"
-      aria-label={copyPlain("browser.multiplex.visible_in_pane")}
-    />
-  {:else if visible && !selected}
+  {#if visible && !selected}
     <span
       class="size-1.5 shrink-0 rounded-full bg-primary/60"
       aria-label={copyPlain("browser.multiplex.visible_in_pane")}
@@ -78,21 +79,39 @@
     </span>
   {/if}
   <span data-row-action class="contents">
-    <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain("browser.multiplex.open_in_split")}
-        class="opacity-0 transition-opacity group-hover/row:opacity-100"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onSplit();
-        }}
-      >
-        <Icon name="distribute-h" class="size-2.5" />
-      </Button>
-    </Tooltip>
+    {#if onUnsplit}
+      <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.multiplex.separate_split")}
+          class="opacity-0 transition-opacity group-hover/row:opacity-100"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onUnsplit();
+          }}
+        >
+          <Icon name="ungroup" class="size-2.5" />
+        </Button>
+      </Tooltip>
+    {:else}
+      <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.multiplex.open_in_split")}
+          class="opacity-0 transition-opacity group-hover/row:opacity-100"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onSplit();
+          }}
+        >
+          <Icon name="distribute-h" class="size-2.5" />
+        </Button>
+      </Tooltip>
+    {/if}
     {@render extraAction?.()}
     <Button
       variant="ghost"

@@ -71,14 +71,16 @@ function parseCanvasLink(raw: unknown): TaskCanvasLink | null {
 
 function parseTaskExtras(
   raw: Record<string, unknown>,
-): Pick<TimelineTask, "itemMru" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
+): Pick<TimelineTask, "itemMru" | "itemOrder" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
+  const itemOrder = parseArray(raw.itemOrder, (k) => (typeof k === "string" ? k : null));
   const lastOutlinerThreadId =
     typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
   const layout = parseWorkspaceLayout(raw.layout);
   const splitGroups = parseArray(raw.splitGroups, (g) => parseWorkspaceLayout(g) ?? null);
   return {
     ...(itemMru.length > 0 ? { itemMru } : {}),
+    ...(itemOrder.length > 0 ? { itemOrder } : {}),
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
     ...(layout ? { layout } : {}),
     ...(splitGroups.length > 0 ? { splitGroups } : {}),

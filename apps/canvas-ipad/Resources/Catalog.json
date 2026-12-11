@@ -1042,6 +1042,10 @@
     "status": "draft",
     "template": "Resize split"
   },
+  "browser.multiplex.separate_split": {
+    "status": "draft",
+    "template": "Separate split"
+  },
   "browser.multiplex.single_instance_hint": {
     "status": "draft",
     "template": "Open in another pane of this workspace."

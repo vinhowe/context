@@ -71,6 +71,13 @@ export interface MoveSurfaceRequest {
   readonly copy?: boolean;
 }
 
+export interface ReorderTaskItemRequest {
+  readonly taskId: string;
+  readonly dragKey: string;
+  readonly targetKey: string;
+  readonly position: "before" | "after";
+}
+
 export interface TimelineTask {
   readonly id: string;
   readonly name: string;
@@ -82,6 +89,7 @@ export interface TimelineTask {
   readonly agentThreads: readonly TaskAgentLink[];
   readonly canvasBoards: readonly TaskCanvasLink[];
   readonly itemMru?: readonly string[];
+  readonly itemOrder?: readonly string[];
   readonly lastOutlinerThreadId?: string;
   readonly layout?: WorkspaceLayout;
   readonly splitGroups?: readonly WorkspaceLayout[];

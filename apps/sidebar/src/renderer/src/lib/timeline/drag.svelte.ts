@@ -1,21 +1,46 @@
-// Pointer-event drag-and-drop controller for moving or Option-copying items between timeline workspaces.
-// Uses window pointer events (not HTML5 draggable) so dragging works cleanly from anywhere on a row,
-// including over button text, icons, and favicons.
-import type { MoveSurfaceRequest, TaskLinkRef } from "./types";
+// Pointer-event drag-and-drop controller for reordering items within a task or moving/Option-copying
+// them between tasks and Unassigned. Uses window pointer events so dragging works from anywhere on a row.
+import type { MoveSurfaceRequest, ReorderTaskItemRequest, TaskLinkRef } from "./types";
 
 export const UNASSIGNED_DROP_ID = "__unassigned__";
 const DRAG_THRESHOLD_PX = 5;
 
 export interface TaskDragPayload {
   readonly key: string;
+  readonly surfaceKey: string;
   readonly item: TaskLinkRef;
   readonly fromTaskId: string | null;
   readonly label: string;
 }
 
+export interface TaskDragCallbacks {
+  readonly onMove: (req: MoveSurfaceRequest) => void;
+  readonly onReorder?: (req: ReorderTaskItemRequest) => void;
+}
+
 interface DropHit {
   readonly taskId: string | null;
   readonly label: string;
+}
+
+export interface ReorderHit {
+  readonly taskId: string;
+  readonly targetKey: string;
+  readonly position: "before" | "after";
+}
+
+function hitTestReorder(clientX: number, clientY: number, fromTaskId: string | null): ReorderHit | null {
+  if (!fromTaskId) return null;
+  for (const el of document.elementsFromPoint(clientX, clientY)) {
+    if (!(el instanceof HTMLElement)) continue;
+    const taskId = el.dataset.reorderTask;
+    const targetKey = el.dataset.reorderKey;
+    if (!taskId || !targetKey || taskId !== fromTaskId) continue;
+    const rect = el.getBoundingClientRect();
+    const position = clientY < rect.top + rect.height / 2 ? "before" : "after";
+    return { taskId, targetKey, position };
+  }
+  return null;
 }
 
 function hitTestDropWorkspace(clientX: number, clientY: number): DropHit | null {
@@ -48,10 +73,11 @@ export class TaskDragController {
   copyMode = $state(false);
   overTaskId = $state<string | null | undefined>(undefined);
   overLabel = $state("");
+  reorderTarget = $state<ReorderHit | null>(null);
 
   private startX = 0;
   private startY = 0;
-  private onMove: ((req: MoveSurfaceRequest) => void) | null = null;
+  private callbacks: TaskDragCallbacks | null = null;
   private cleanupListeners: (() => void) | null = null;
 
   canDropOn(targetTaskId: string | null): boolean {
@@ -62,12 +88,18 @@ export class TaskDragController {
     return this.dragging && this.overTaskId === targetTaskId;
   }
 
-  begin(event: PointerEvent, payload: TaskDragPayload, onMove: (req: MoveSurfaceRequest) => void): void {
+  reorderLineFor(taskId: string, entryKey: string): "before" | "after" | null {
+    if (!this.dragging || !this.reorderTarget) return null;
+    if (this.reorderTarget.taskId !== taskId || this.reorderTarget.targetKey !== entryKey) return null;
+    return this.reorderTarget.position;
+  }
+
+  begin(event: PointerEvent, payload: TaskDragPayload, callbacks: TaskDragCallbacks): void {
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest("[data-row-action]")) return;
     this.clear();
     this.active = payload;
-    this.onMove = onMove;
+    this.callbacks = callbacks;
     this.startX = event.clientX;
     this.startY = event.clientY;
     this.x = event.clientX;
@@ -110,6 +142,16 @@ export class TaskDragController {
     this.x = event.clientX;
     this.y = event.clientY;
     this.copyMode = event.altKey;
+
+    const reorder = hitTestReorder(event.clientX, event.clientY, payload.fromTaskId);
+    if (reorder && reorder.targetKey !== payload.surfaceKey) {
+      this.reorderTarget = reorder;
+      this.overTaskId = undefined;
+      this.overLabel = "";
+      return;
+    }
+    this.reorderTarget = null;
+
     const hit = hitTestDropWorkspace(event.clientX, event.clientY);
     if (hit && hit.taskId !== payload.fromTaskId) {
       this.overTaskId = hit.taskId;
@@ -123,14 +165,25 @@ export class TaskDragController {
   private handleUp(event: PointerEvent): void {
     const wasDragging = this.dragging;
     const payload = this.active;
-    const onMove = this.onMove;
+    const callbacks = this.callbacks;
+    const reorder = this.reorderTarget;
     const targetTaskId = this.overTaskId;
     const copy = event.altKey;
     this.clear();
     if (!wasDragging) return;
     suppressNextClick();
-    if (!payload || !onMove || targetTaskId === undefined || targetTaskId === payload.fromTaskId) return;
-    onMove({ item: payload.item, fromTaskId: payload.fromTaskId, toTaskId: targetTaskId, copy });
+    if (!payload || !callbacks) return;
+    if (reorder && callbacks.onReorder) {
+      callbacks.onReorder({
+        taskId: reorder.taskId,
+        dragKey: payload.surfaceKey,
+        targetKey: reorder.targetKey,
+        position: reorder.position,
+      });
+      return;
+    }
+    if (targetTaskId === undefined || targetTaskId === payload.fromTaskId) return;
+    callbacks.onMove({ item: payload.item, fromTaskId: payload.fromTaskId, toTaskId: targetTaskId, copy });
   }
 
   clear(): void {
@@ -138,11 +191,12 @@ export class TaskDragController {
     this.cleanupListeners?.();
     this.cleanupListeners = null;
     this.active = null;
-    this.onMove = null;
+    this.callbacks = null;
     this.dragging = false;
     this.copyMode = false;
     this.overTaskId = undefined;
     this.overLabel = "";
+    this.reorderTarget = null;
   }
 
   destroy(): void {

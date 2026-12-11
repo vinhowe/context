@@ -17,6 +17,7 @@
     MoveSurfaceRequest,
     OutlinerThreadOption,
     PaneSurface,
+    ReorderTaskItemRequest,
     TaskAgentLink,
     TaskCanvasLink,
     TaskOutlinerLink,
@@ -50,6 +51,7 @@
     onPauseTask,
     onDeleteTask,
     onMoveSurface,
+    onUnsplitGroup,
     onPromoteOutlinerTask,
   }: {
     timeline: TimelineStore;
@@ -76,6 +78,7 @@
     onPauseTask: () => void;
     onDeleteTask: (taskId: string) => void;
     onMoveSurface: (req: MoveSurfaceRequest) => void;
+    onUnsplitGroup: (taskId: string, memberKey: string) => void;
     onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   } = $props();
 
@@ -186,7 +189,6 @@
         {liveTabsByUid}
         {focusedSurfaceKey}
         {visibleSurfaceKeys}
-        splitSurfaceKeys={timeline.splitSurfaceKeysForTask(entry.task.id)}
         tasksForTab={(uid: string) => timeline.tasksForTab(uid)}
         tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
         tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
@@ -210,6 +212,8 @@
         onOpenCanvas={(link: TaskCanvasLink, split: boolean) => onOpenCanvasBoard(link.boardId, split, entry.task.id)}
         onUnlinkCanvas={(link: TaskCanvasLink) => timeline.toggleCanvasBoard(entry.task.id, link)}
         {onSplitSurface}
+        onUnsplitGroup={(memberKey: string) => onUnsplitGroup(entry.task.id, memberKey)}
+        onReorderItem={(req: ReorderTaskItemRequest) => timeline.reorderTaskItem(req)}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
@@ -295,11 +299,12 @@
                     e,
                     {
                       key: `unassigned:${key}`,
+                      surfaceKey: key,
                       item: { kind: "browser", tabUid: tab.uid },
                       fromTaskId: null,
                       label: tab.title || tab.url,
                     },
-                    onMoveSurface,
+                    { onMove: onMoveSurface },
                   )}
               >
                 {#snippet leading()}

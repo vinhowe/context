@@ -5,13 +5,14 @@
   import { copyPlain } from "../copy";
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
+  import { buildTaskSidebarEntries, type TaskSidebarItem } from "./task-items";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
-    agentLinkKey,
     taskDotClass,
     taskRailClass,
     type MoveSurfaceRequest,
     type PaneSurface,
+    type ReorderTaskItemRequest,
     type TaskAgentLink,
     type TaskCanvasLink,
     type TaskCardEntry,
@@ -20,7 +21,6 @@
     type TaskTabSnapshot,
     type TimelineTask,
   } from "./types";
-  import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, tabWorkspaceKey } from "./workspace";
 
   const {
     entry,
@@ -28,7 +28,6 @@
     liveTabsByUid,
     focusedSurfaceKey,
     visibleSurfaceKeys,
-    splitSurfaceKeys,
     tasksForTab,
     tasksForOutliner,
     tasksForAgent,
@@ -49,6 +48,8 @@
     onOpenCanvas,
     onUnlinkCanvas,
     onSplitSurface,
+    onUnsplitGroup,
+    onReorderItem,
     onOpenLinkPicker,
     onNewTabInTask,
     drag,
@@ -59,7 +60,6 @@
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
     focusedSurfaceKey: string | null;
     visibleSurfaceKeys: ReadonlySet<string>;
-    splitSurfaceKeys: ReadonlySet<string>;
     tasksForTab: (uid: string) => readonly TimelineTask[];
     tasksForOutliner: (threadId: string) => readonly TimelineTask[];
     tasksForAgent: (envId: string, threadId: string) => readonly TimelineTask[];
@@ -80,6 +80,8 @@
     onOpenCanvas: (link: TaskCanvasLink, split: boolean) => void;
     onUnlinkCanvas: (link: TaskCanvasLink) => void;
     onSplitSurface: (surface: PaneSurface) => void;
+    onUnsplitGroup: (memberKey: string) => void;
+    onReorderItem: (req: ReorderTaskItemRequest) => void;
     onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas") => void;
     onNewTabInTask: () => void;
     drag: TaskDragController;
@@ -88,25 +90,124 @@
 
   let showClosed = $state(false);
   const dropOver = $derived(drag.isOver(entry.task.id));
-
-  const liveTabs = $derived(
-    entry.task.tabUids.map((uid) => liveTabsByUid.get(uid)).filter((t): t is BrowserTabSummary => t !== undefined),
-  );
+  const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid));
+  const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
   const itemCount = $derived(
-    liveTabs.length +
-      entry.task.outlinerThreads.length +
-      entry.task.agentThreads.length +
-      entry.task.canvasBoards.length,
+    liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,
   );
 
-  function beginDrag(event: PointerEvent, key: string, item: TaskLinkRef, label: string): void {
-    drag.begin(event, { key: `${entry.task.id}:${key}`, item, fromTaskId: entry.task.id, label }, onMoveSurface);
+  function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
+    drag.begin(
+      event,
+      { key: `${entry.task.id}:${surfaceKey}`, surfaceKey, item, fromTaskId: entry.task.id, label },
+      { onMove: onMoveSurface, onReorder: onReorderItem },
+    );
   }
 
-  function isRowDragging(key: string): boolean {
-    return drag.dragging && drag.active?.key === `${entry.task.id}:${key}`;
+  function isRowDragging(surfaceKey: string): boolean {
+    return drag.dragging && drag.active?.key === `${entry.task.id}:${surfaceKey}`;
   }
 </script>
+
+{#snippet renderSidebarItem(item: TaskSidebarItem, groupKey: string | null, dropLine: "before" | "after" | null)}
+  {#if item.kind === "outliner"}
+    <TimelineItemRow
+      title={item.link.title}
+      selected={focusedSurfaceKey === item.key}
+      visible={visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={tasksForOutliner(item.link.threadId).filter((t) => t.id !== entry.task.id)}
+      removeLabel={copyPlain("browser.timeline.unlink_item")}
+      onOpen={(e: MouseEvent) => onOpenOutliner(item.link, e.shiftKey)}
+      onSplit={() => onSplitSurface({ kind: "outliner", threadId: item.link.threadId })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onUnlinkOutliner(item.link)}
+      onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "outliner", ...item.link }, item.link.title)}
+    >
+      {#snippet leading()}<Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
+    </TimelineItemRow>
+  {:else if item.kind === "agent"}
+    <TimelineItemRow
+      title={item.link.title}
+      selected={focusedSurfaceKey === item.key}
+      visible={visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={tasksForAgent(item.link.environmentId, item.link.threadId).filter((t) => t.id !== entry.task.id)}
+      removeLabel={copyPlain("browser.timeline.unlink_item")}
+      onOpen={(e: MouseEvent) => onOpenAgent(item.link, e.shiftKey)}
+      onSplit={() =>
+        onSplitSurface({ kind: "agent", environmentId: item.link.environmentId, threadId: item.link.threadId })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onUnlinkAgent(item.link)}
+      onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "agent", ...item.link }, item.link.title)}
+    >
+      {#snippet leading()}<Icon name="bot" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
+    </TimelineItemRow>
+  {:else if item.kind === "canvas"}
+    <TimelineItemRow
+      title={item.link.title}
+      selected={focusedSurfaceKey === item.key}
+      visible={visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={tasksForCanvas(item.link.boardId).filter((t) => t.id !== entry.task.id)}
+      removeLabel={copyPlain("browser.timeline.unlink_item")}
+      onOpen={(e: MouseEvent) => onOpenCanvas(item.link, e.shiftKey)}
+      onSplit={() => onSplitSurface({ kind: "canvas", boardId: item.link.boardId })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onUnlinkCanvas(item.link)}
+      onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, { kind: "canvas", ...item.link }, item.link.title)}
+    >
+      {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
+    </TimelineItemRow>
+  {:else}
+    {@const tab = item.tab}
+    {@const owners = tasksForTab(tab.uid)}
+    {@const shared = owners.length > 1}
+    <TimelineItemRow
+      title={tab.title || tab.url}
+      selected={focusedSurfaceKey === item.key}
+      visible={visibleSurfaceKeys.has(item.key)}
+      dragging={isRowDragging(item.key)}
+      {dropLine}
+      otherTasks={owners.filter((t) => t.id !== entry.task.id)}
+      removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
+      onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
+      onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
+      onUnsplit={groupKey ? () => onUnsplitGroup(groupKey) : undefined}
+      onRemove={() => onRemoveTabFromTask(tab, shared)}
+      onPointerDown={(e: PointerEvent) =>
+        beginDrag(e, item.key, { kind: "browser", tabUid: tab.uid }, tab.title || tab.url)}
+    >
+      {#snippet leading()}
+        {#if tab.loading}
+          <Icon name="loader" class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none" />
+        {:else if tab.favicon}
+          <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
+        {:else}
+          <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
+        {/if}
+      {/snippet}
+      {#snippet extraAction()}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain("browser.timeline.assign_tasks")}
+          class="opacity-0 transition-opacity group-hover/row:opacity-100"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onAssignTab(tab);
+          }}
+        >
+          <Icon name="tag" class="size-2.5" />
+        </Button>
+      {/snippet}
+    </TimelineItemRow>
+  {/if}
+{/snippet}
 
 <div
   role="region"
@@ -240,8 +341,8 @@
 
   {#if !expanded && itemCount > 0}
     <div class="flex flex-wrap items-center gap-1.5 pb-1.5 pl-5 pr-2 text-2xs text-muted-foreground tabular-nums">
-      {#if liveTabs.length > 0}
-        <span class="inline-flex items-center gap-0.5"><Icon name="globe" class="size-2.5" />{liveTabs.length}</span>
+      {#if liveTabCount > 0}
+        <span class="inline-flex items-center gap-0.5"><Icon name="globe" class="size-2.5" />{liveTabCount}</span>
       {/if}
       {#if entry.task.agentThreads.length > 0}
         <span class="inline-flex items-center gap-0.5">
@@ -266,110 +367,38 @@
 
   {#if expanded}
     <div class={cn("ml-2.5 flex flex-col gap-0.5 border-l pl-2 pb-1.5 pr-1", taskRailClass(entry.task.color))}>
-      {#each entry.task.outlinerThreads as outliner (outliner.threadId)}
-        {@const key = outlinerWorkspaceKey(outliner.threadId)}
-        <TimelineItemRow
-          title={outliner.title}
-          selected={focusedSurfaceKey === key}
-          visible={visibleSurfaceKeys.has(key)}
-          inSplit={splitSurfaceKeys.has(key)}
-          dragging={isRowDragging(key)}
-          otherTasks={tasksForOutliner(outliner.threadId).filter((t) => t.id !== entry.task.id)}
-          removeLabel={copyPlain("browser.timeline.unlink_item")}
-          onOpen={(e: MouseEvent) => onOpenOutliner(outliner, e.shiftKey)}
-          onSplit={() => onSplitSurface({ kind: "outliner", threadId: outliner.threadId })}
-          onRemove={() => onUnlinkOutliner(outliner)}
-          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "outliner", ...outliner }, outliner.title)}
-        >
-          {#snippet leading()}<Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
-        </TimelineItemRow>
-      {/each}
-
-      {#each entry.task.agentThreads as agent (agentLinkKey(agent.environmentId, agent.threadId))}
-        {@const key = agentWorkspaceKey(agent.environmentId, agent.threadId)}
-        <TimelineItemRow
-          title={agent.title}
-          selected={focusedSurfaceKey === key}
-          visible={visibleSurfaceKeys.has(key)}
-          inSplit={splitSurfaceKeys.has(key)}
-          dragging={isRowDragging(key)}
-          otherTasks={tasksForAgent(agent.environmentId, agent.threadId).filter((t) => t.id !== entry.task.id)}
-          removeLabel={copyPlain("browser.timeline.unlink_item")}
-          onOpen={(e: MouseEvent) => onOpenAgent(agent, e.shiftKey)}
-          onSplit={() =>
-            onSplitSurface({ kind: "agent", environmentId: agent.environmentId, threadId: agent.threadId })}
-          onRemove={() => onUnlinkAgent(agent)}
-          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "agent", ...agent }, agent.title)}
-        >
-          {#snippet leading()}<Icon name="bot" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
-        </TimelineItemRow>
-      {/each}
-
-      {#each entry.task.canvasBoards as board (board.boardId)}
-        {@const key = canvasWorkspaceKey(board.boardId)}
-        <TimelineItemRow
-          title={board.title}
-          selected={focusedSurfaceKey === key}
-          visible={visibleSurfaceKeys.has(key)}
-          inSplit={splitSurfaceKeys.has(key)}
-          dragging={isRowDragging(key)}
-          otherTasks={tasksForCanvas(board.boardId).filter((t) => t.id !== entry.task.id)}
-          removeLabel={copyPlain("browser.timeline.unlink_item")}
-          onOpen={(e: MouseEvent) => onOpenCanvas(board, e.shiftKey)}
-          onSplit={() => onSplitSurface({ kind: "canvas", boardId: board.boardId })}
-          onRemove={() => onUnlinkCanvas(board)}
-          onPointerDown={(e: PointerEvent) => beginDrag(e, key, { kind: "canvas", ...board }, board.title)}
-        >
-          {#snippet leading()}<Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />{/snippet}
-        </TimelineItemRow>
-      {/each}
-
-      {#each liveTabs as tab (tab.uid)}
-        {@const owners = tasksForTab(tab.uid)}
-        {@const shared = owners.length > 1}
-        {@const key = tabWorkspaceKey(tab.uid)}
-        <TimelineItemRow
-          title={tab.title || tab.url}
-          selected={focusedSurfaceKey === key}
-          visible={visibleSurfaceKeys.has(key)}
-          inSplit={splitSurfaceKeys.has(key)}
-          dragging={isRowDragging(key)}
-          otherTasks={owners.filter((t) => t.id !== entry.task.id)}
-          removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
-          onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
-          onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
-          onRemove={() => onRemoveTabFromTask(tab, shared)}
-          onPointerDown={(e: PointerEvent) =>
-            beginDrag(e, key, { kind: "browser", tabUid: tab.uid }, tab.title || tab.url)}
-        >
-          {#snippet leading()}
-            {#if tab.loading}
-              <Icon
-                name="loader"
-                class="size-3 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
-              />
-            {:else if tab.favicon}
-              <img src={tab.favicon} alt="" draggable={false} class="size-3 shrink-0 rounded-xs object-contain" />
-            {:else}
-              <Icon name="globe" class="size-3 shrink-0 text-muted-foreground" />
+      {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
+        {#if itemEntry.kind === "single"}
+          <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
+            {@render renderSidebarItem(itemEntry.item, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
+          </div>
+        {:else}
+          {@const groupVisible = itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
+          {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
+          <div
+            data-reorder-task={entry.task.id}
+            data-reorder-key={itemEntry.groupKey}
+            data-split-group={itemEntry.groupKey}
+            class={cn(
+              "relative flex flex-col rounded-control border p-0.5 transition-colors",
+              groupVisible
+                ? "border-ring/50 bg-sidebar-accent/40"
+                : "border-sidebar-border/80 bg-background/40 hover:border-border",
+            )}
+          >
+            {#if groupDropLine === "before"}
+              <span class="pointer-events-none absolute inset-x-1 -top-0.5 h-0.5 rounded-full bg-ring"></span>
+            {:else if groupDropLine === "after"}
+              <span class="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-ring"></span>
             {/if}
-          {/snippet}
-          {#snippet extraAction()}
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain("browser.timeline.assign_tasks")}
-              class="opacity-0 transition-opacity group-hover/row:opacity-100"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onAssignTab(tab);
-              }}
-            >
-              <Icon name="tag" class="size-2.5" />
-            </Button>
-          {/snippet}
-        </TimelineItemRow>
+            {#each itemEntry.items as member, idx (member.key)}
+              {#if idx > 0}
+                <div class="mx-1.5 my-0.5 border-t border-sidebar-border/60"></div>
+              {/if}
+              {@render renderSidebarItem(member, itemEntry.groupKey, null)}
+            {/each}
+          </div>
+        {/if}
       {/each}
 
       {#if entry.task.closedTabs.length > 0}

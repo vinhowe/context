@@ -348,6 +348,7 @@
     onPauseTask={timelineHost.pauseTaskAndRestore}
     onDeleteTask={timelineHost.deleteTaskAndSync}
     onMoveSurface={timelineHost.moveSurfaceAndSync}
+    onUnsplitGroup={timelineHost.unsplitGroupAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
   />
 {/snippet}

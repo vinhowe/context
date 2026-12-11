@@ -1,11 +1,13 @@
 import { removeSurfaceFromLayout, singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
+import { reorderTaskItem as reorderTaskItemInTask, unsplitTaskGroup as unsplitGroupInTask } from "./task-items";
 import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
   nextTaskColor,
   type LiveTabRef,
   type MoveSurfaceRequest,
+  type ReorderTaskItemRequest,
   type TaskAgentLink,
   type TaskCanvasLink,
   type TaskColorId,
@@ -313,6 +315,14 @@ export function moveSurfaceBetweenTasks(state: TimelineState, req: MoveSurfaceRe
     next = setUnassignedLayout(next, removeSurfaceFromLayout(next.unassignedLayout, `tab:${req.item.tabUid}`));
   }
   return next;
+}
+
+export function unsplitTaskGroupInState(state: TimelineState, taskId: string, memberKey: string): TimelineState {
+  return updateTask(state, taskId, (t) => unsplitGroupInTask(t, memberKey));
+}
+
+export function reorderTaskItemInState(state: TimelineState, req: ReorderTaskItemRequest): TimelineState {
+  return updateTask(state, req.taskId, (t) => reorderTaskItemInTask(t, req.dragKey, req.targetKey, req.position));
 }
 
 export function setTaskLayout(

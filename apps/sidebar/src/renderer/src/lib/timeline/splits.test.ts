@@ -5,11 +5,11 @@ import { listLeaves, singlePaneLayout } from "./layout";
 import { createTask, EMPTY_TIMELINE, linkAgentThread, linkTab, recordTaskItemFocus } from "./model";
 import {
   closePaneAndSyncGroups,
-  collectSplitSurfaceKeys,
   fallbackSurfaceAfterTabClose,
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
 } from "./splits";
+import { buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
 
 const T0 = Date.UTC(2026, 11, 11, 19, 0, 0);
 
@@ -23,7 +23,6 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     const s1 = openSurfaceChromeStyle(singlePaneLayout(tabA, "p1"), [], chatB, "split-right");
     expect(listLeaves(s1.layout.root).map((l) => l.surface)).toEqual([tabA, chatB]);
     expect(s1.splitGroups).toHaveLength(1);
-    expect([...collectSplitSurfaceKeys(s1.layout, s1.splitGroups)]).toEqual(["tab:u1", "agent:env/c1"]);
 
     // Plain-click tabC -> switches to full-width [tabC], keeping [tabA | chatB] remembered intact!
     const s2 = openSurfaceChromeStyle(s1.layout, s1.splitGroups, tabC, "focus-or-replace");
@@ -107,5 +106,39 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
 
     expect(plainTitleOf(m, m.get("01REF"))).toBe("episim notes");
     expect(plainTitleOf(m, m.get("01SELF"))).toBe("[[01SELF]]");
+  });
+
+  it("groups split members contiguously, supports arbitrary reorder, and separates splits cleanly", () => {
+    const a = createTask(EMPTY_TIMELINE, "Work", T0)!;
+    let state = linkAgentThread(a.state, a.task.id, { environmentId: "env", threadId: "c1", title: "everything" });
+    state = linkAgentThread(state, a.task.id, { environmentId: "env", threadId: "c2", title: "Audit" });
+    state = linkAgentThread(state, a.task.id, { environmentId: "env", threadId: "c3", title: "Migrating" });
+    const split = openSurfaceChromeStyle(
+      singlePaneLayout({ kind: "agent", environmentId: "env", threadId: "c1" }, "p1"),
+      [],
+      { kind: "agent", environmentId: "env", threadId: "c3" },
+      "split-right",
+    );
+    const task = { ...state.tasks[0]!, layout: split.layout, splitGroups: split.splitGroups };
+
+    // Split members c1 and c3 render contiguously inside one split-group entry (not split across c2!).
+    const entries = buildTaskSidebarEntries(task, new Map());
+    expect(
+      entries.map((e) => (e.kind === "split-group" ? `split:${e.items.map((i) => i.key).join("+")}` : e.item.key)),
+    ).toEqual(["split:agent:env/c1+agent:env/c3", "agent:env/c2"]);
+
+    // Reorder standalone item c2 before the split group.
+    const reordered = reorderTaskItem(task, "agent:env/c2", "agent:env/c1", "before");
+    expect(
+      buildTaskSidebarEntries(reordered, new Map()).map((e) =>
+        e.kind === "split-group" ? `split:${e.items.map((i) => i.key).join("+")}` : e.item.key,
+      ),
+    ).toEqual(["agent:env/c2", "split:agent:env/c1+agent:env/c3"]);
+
+    // Separating the split unlinks the pair into independent rows while keeping all items in the task.
+    const separated = unsplitTaskGroup(reordered, "agent:env/c1");
+    expect(separated.splitGroups).toBeUndefined();
+    expect(listLeaves(separated.layout!.root)).toHaveLength(1);
+    expect(buildTaskSidebarEntries(separated, new Map()).every((e) => e.kind === "single")).toBe(true);
   });
 });

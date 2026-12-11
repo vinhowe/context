@@ -4933,6 +4933,10 @@ template = "Resize split"
 status = "draft"
 template = "Open in split"
 
+[entries."browser.multiplex.separate_split"]
+status = "draft"
+template = "Separate split"
+
 [entries."browser.multiplex.visible_in_pane"]
 status = "draft"
 template = "Visible in pane"

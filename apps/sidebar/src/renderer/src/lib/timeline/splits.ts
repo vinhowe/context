@@ -129,25 +129,6 @@ export function closePaneAndSyncGroups(
   return { layout: next, splitGroups: upsertSplitGroup(pruned, next) };
 }
 
-/** Surface keys currently belonging to any multi-pane split group in a workspace. */
-export function collectSplitSurfaceKeys(
-  layout: WorkspaceLayout | undefined,
-  groups: readonly WorkspaceLayout[] | undefined,
-): ReadonlySet<string> {
-  const out = new Set<string>();
-  const add = (g: WorkspaceLayout | undefined): void => {
-    if (!g) return;
-    const keys = concreteSurfaceKeys(g);
-    if (keys.size < 2) return;
-    for (const k of keys) out.add(k);
-  };
-  add(layout);
-  if (groups) {
-    for (const g of groups) add(g);
-  }
-  return out;
-}
-
 function surfaceFromMruKey(task: TimelineTask, key: string, excludedTabUid: string): PaneSurface | null {
   if (key.startsWith("tab:")) {
     const uid = key.slice(4);
