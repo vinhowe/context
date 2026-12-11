@@ -155,16 +155,8 @@
         toolMode={session.toolMode}
         prefs={session.toolPrefs}
         {isDark}
-        onSelectPenPreset={session.prefsActions.selectPenPreset}
-        onSetPenPresetWidth={session.prefsActions.setPenPresetWidth}
-        onSelectHighlighterPreset={session.prefsActions.selectHighlighterPreset}
-        onSetHighlighterPresetWidth={session.prefsActions.setHighlighterPresetWidth}
+        prefsActions={session.prefsActions}
         onRunAction={session.runAction}
-        onSelectEraserPreset={session.prefsActions.selectEraserPreset}
-        onSetEraserPresetRadius={session.prefsActions.setEraserPresetRadius}
-        onSetEraserMode={session.prefsActions.setEraserMode}
-        onSelectColor={session.prefsActions.selectColor}
-        onAddColorOklch={session.prefsActions.addColorOklch}
       />
     {/if}
 

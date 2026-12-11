@@ -1,22 +1,24 @@
 <script lang="ts">
-  import { copyText, getCopyStore } from "@context/dev-review";
+  import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import type { SelectionStyleActions } from "#lib/canvas-actions";
   import { adaptOklchForTheme, type OklchColor } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
-  import SelectionAlignControls from "#lib/components/SelectionAlignControls.svelte";
+  import NumericStepper from "#lib/components/NumericStepper.svelte";
   import SelectionCardControls from "#lib/components/SelectionCardControls.svelte";
-  import SelectionLinkUnfurlControls from "#lib/components/SelectionLinkUnfurlControls.svelte";
-  import SelectionMediaControls from "#lib/components/SelectionMediaControls.svelte";
-  import SelectionStyleSwatches from "#lib/components/SelectionStyleSwatches.svelte";
   import SelectionTextControls from "#lib/components/SelectionTextControls.svelte";
-  import { Button, FloatingBar, Icon, type IconName, Separator } from "@context/ui";
-  import { formatMixedNumber, sameOklchSwatch } from "#lib/selection-style";
+  import ToolbarIconButton from "#lib/components/ToolbarIconButton.svelte";
+  import { Button, FloatingBar, type IconName, Separator } from "@context/ui";
+  import { connectorCapPreset, sameOklchSwatch } from "#lib/selection-style";
   import type {
     CardStyleView,
+    ConnectorCap,
+    ConnectorRouting,
     ConnectorStyleView,
     InkStyleView,
+    LinkUnfurlSize,
     LinkUnfurlStyleView,
+    MediaFrame,
     MediaStyleView,
     SectionStyleView,
     TextStyleView,
@@ -47,9 +49,50 @@
     onRunAction: (actionId: string) => void;
   }
 
-  const p: Props = $props();
+  const SWATCH_TOL = { l: 0.04, c: 0.04, h: 8 };
 
+  const CONNECTOR_CAPS: readonly {
+    id: "none" | "end" | "both";
+    copyId: string;
+    icon: IconName;
+    start: ConnectorCap;
+    end: ConnectorCap;
+  }[] = [
+    { id: "none", copyId: "selection.caps_none", icon: "minus", start: "none", end: "none" },
+    { id: "end", copyId: "selection.caps_end", icon: "arrow-right", start: "none", end: "arrow" },
+    { id: "both", copyId: "selection.caps_both", icon: "move-h", start: "arrow", end: "arrow" },
+  ];
+
+  const CONNECTOR_ROUTING: readonly { id: ConnectorRouting; copyId: string; icon: IconName }[] = [
+    { id: "elbow", copyId: "connector.routing_elbow", icon: "connector" },
+    { id: "straight", copyId: "connector.routing_straight", icon: "line-straight" },
+  ];
+
+  const MEDIA_FRAMES: readonly { id: MediaFrame; copyId: string; icon: IconName }[] = [
+    { id: "none", copyId: "media_style.frame_none", icon: "ban" },
+    { id: "subtle", copyId: "media_style.frame_subtle", icon: "square" },
+    { id: "photo", copyId: "media_style.frame_photo", icon: "photo-frame" },
+  ];
+
+  const LINK_UNFURL_SIZES: readonly { id: LinkUnfurlSize; copyId: string; tooltipCopyId: string }[] = [
+    { id: "small", copyId: "link_unfurl.size_small", tooltipCopyId: "link_unfurl.size_small_tooltip" },
+    { id: "big", copyId: "link_unfurl.size_big", tooltipCopyId: "link_unfurl.size_big_tooltip" },
+  ];
+
+  const ALIGN_CONTROLS: readonly { id: string; label: string; icon: IconName; minCount?: number }[] = [
+    { id: "arrange.align_left", label: "Align Left", icon: "align-left" },
+    { id: "arrange.align_center", label: "Align Horizontal Centers", icon: "align-center-h" },
+    { id: "arrange.align_right", label: "Align Right", icon: "align-right" },
+    { id: "arrange.align_top", label: "Align Top", icon: "align-top" },
+    { id: "arrange.align_middle", label: "Align Vertical Centers", icon: "align-center-v" },
+    { id: "arrange.align_bottom", label: "Align Bottom", icon: "align-bottom" },
+    { id: "arrange.distribute_horizontal", label: "Distribute Horizontally", icon: "distribute-h", minCount: 3 },
+    { id: "arrange.distribute_vertical", label: "Distribute Vertically", icon: "distribute-v", minCount: 3 },
+  ];
+
+  const p: Props = $props();
   const copyStore = getCopyStore();
+
   const canToggleLock = $derived(
     p.activeMediaLock !== null || p.contextActions.some((a) => a.id === "arrange.toggle_lock"),
   );
@@ -60,13 +103,19 @@
   );
   const hasUnlockedSelection = $derived(p.contextActions.some((a) => a.id === "edit.delete_selection"));
   const isMediaLocked = $derived(p.activeMediaLock === true);
-  const lockCopyId = $derived(isMediaLocked ? "action.unlock_selection" : "action.lock_selection");
-  const lockLabel = $derived(copyText(copyStore, lockCopyId).text);
   const isAspectLocked = $derived(p.activeAspectLock === true);
-  const aspectLockCopyId = $derived(isAspectLocked ? "action.unlock_aspect_ratio" : "action.lock_aspect_ratio");
-  const aspectLockLabel = $derived(copyText(copyStore, aspectLockCopyId).text);
-  const thinnerStrokeLabel = $derived(copyText(copyStore, "selection.thinner_stroke").text);
-  const thickerStrokeLabel = $derived(copyText(copyStore, "selection.thicker_stroke").text);
+  const sectionHidden = $derived(p.sectionStyle?.is_hidden === true);
+  const capPreset = $derived(p.connectorStyle ? connectorCapPreset(p.connectorStyle) : null);
+  const canCropMedia = $derived(p.selectedCount === 1 && p.activeMediaLock !== true);
+  const hasMediaCrop = $derived(p.mediaStyle?.is_cropped !== false);
+
+  const hasTextOrCard = $derived(p.textStyle !== null || Boolean(p.cardStyle));
+  const hasBeforeSection = $derived(hasTextOrCard || p.inkStyle !== null);
+  const hasBeforeConnector = $derived(hasBeforeSection || p.sectionStyle !== null);
+  const hasBeforeMedia = $derived(hasBeforeConnector || p.connectorStyle !== null);
+  const hasBeforeLinkUnfurl = $derived(hasBeforeMedia || Boolean(p.mediaStyle));
+  const hasAnyStyle = $derived(hasBeforeLinkUnfurl || Boolean(p.linkUnfurlStyle));
+
   const apple = $derived(Boolean(p.isApple));
   const mod = $derived(apple ? "⌘" : "Ctrl+");
   const shift = $derived(apple ? "⇧⌘" : "Ctrl+Shift+");
@@ -101,9 +150,6 @@
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     e.preventDefault();
   }
-
-  const onThinStroke = (): void => p.styleActions.adjustInkWidth(-1);
-  const onThickStroke = (): void => p.styleActions.adjustInkWidth(1);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (prevent mousedown on the floating toolbar from blurring the active canvas text editor) -->
@@ -119,28 +165,22 @@
         textStyle={p.textStyle}
         verticalAlign={p.cardStyle?.vertical_align}
         showVerticalAlign={Boolean(p.cardStyle)}
-        onSetFont={p.styleActions.setFont}
-        onSetAlign={p.styleActions.setAlign}
-        onSetVerticalAlign={p.styleActions.setVerticalAlign}
-        onSetTextSizing={p.styleActions.setTextSizing}
-        onSetTextSize={p.styleActions.setTextSize}
-        onAdjustSize={p.styleActions.adjustSize}
+        styleActions={p.styleActions}
       />
     {/if}
 
     {#if p.cardStyle}
       <SelectionCardControls
+        isDark={p.isDark ?? false}
         cardStyle={p.cardStyle}
         colorPresets={p.colorPresets}
         hasPreceding={p.textStyle !== null}
-        onSetCardFill={p.styleActions.setCardFill}
-        onSetCardShape={p.styleActions.setCardShape}
-        onSetCardStroke={p.styleActions.setCardStroke}
+        styleActions={p.styleActions}
       />
     {/if}
 
     {#if p.inkStyle}
-      {#if (p.textStyle ?? p.cardStyle) !== null}
+      {#if hasTextOrCard}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5" data-ink-inspector>
@@ -154,133 +194,209 @@
           />
         {/each}
       </div>
-      <CanvasTooltip label={thinnerStrokeLabel} side="top">
-        <Button variant="ghost" aria-label={thinnerStrokeLabel} class="px-1.5" onclick={onThinStroke}>
-          <Icon name="minus" class="size-3.5" />
-        </Button>
-      </CanvasTooltip>
-      <span
-        data-ink-width-value
-        data-mixed={p.inkStyle.base_width === null ? "" : undefined}
-        class="ui-trim inline-flex h-7 min-w-7 shrink-0 items-center justify-center px-1 text-xs tabular-nums text-muted-foreground"
-      >
-        <span>{formatMixedNumber(p.inkStyle.base_width)}</span>
-      </span>
-      <CanvasTooltip label={thickerStrokeLabel} side="top">
-        <Button variant="ghost" aria-label={thickerStrokeLabel} class="px-1.5" onclick={onThickStroke}>
-          <Icon name="plus" class="size-3.5" />
-        </Button>
-      </CanvasTooltip>
+      <NumericStepper
+        decrementCopyId="selection.thinner_stroke"
+        incrementCopyId="selection.thicker_stroke"
+        value={p.inkStyle.base_width}
+        valueProps={{ "data-ink-width-value": "" }}
+        onDecrement={() => p.styleActions.adjustInkWidth(-1)}
+        onIncrement={() => p.styleActions.adjustInkWidth(1)}
+      />
     {/if}
 
-    <SelectionStyleSwatches
-      isDark={p.isDark ?? false}
-      sectionStyle={p.sectionStyle}
-      connectorStyle={p.connectorStyle}
-      colorPresets={p.colorPresets}
-      hasPreceding={p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null}
-      onSetSectionFill={p.styleActions.setSectionFill}
-      onSetSectionHidden={p.styleActions.setSectionHidden}
-      onSetConnectorColor={p.styleActions.setConnectorColor}
-      onAdjustConnectorWidth={p.styleActions.adjustConnectorWidth}
-      onSetConnectorCaps={p.styleActions.setConnectorCaps}
-      onSetConnectorRouting={p.styleActions.setConnectorRouting}
-      onEditConnectorLabel={p.onEditConnectorLabel}
-    />
+    {#if p.sectionStyle}
+      {#if hasBeforeSection}
+        <Separator />
+      {/if}
+      <div class="flex shrink-0 items-center gap-0.5" data-section-inspector>
+        {#each p.colorPresets as swatch, idx (idx)}
+          <ColorSwatch
+            color={swatch}
+            active={sameOklchSwatch(swatch, p.sectionStyle.fill, SWATCH_TOL)}
+            label="Change section tint"
+            size="sm"
+            onclick={() => p.styleActions.setSectionFill(swatch.l, swatch.c, swatch.h)}
+          />
+        {/each}
+        <Separator />
+        <ToolbarIconButton
+          icon={sectionHidden ? "eye" : "eye-off"}
+          copyId={sectionHidden ? "section.reveal" : "section.hide"}
+          active={sectionHidden}
+          data-section-hidden={sectionHidden ? "true" : "false"}
+          onclick={() => p.styleActions.setSectionHidden(!sectionHidden)}
+        />
+      </div>
+    {/if}
+
+    {#if p.connectorStyle}
+      {#if hasBeforeConnector}
+        <Separator />
+      {/if}
+      <div class="flex shrink-0 items-center gap-0.5" data-connector-inspector>
+        {#each p.colorPresets as swatch, idx (idx)}
+          <ColorSwatch
+            color={adaptOklchForTheme(swatch, p.isDark ?? false)}
+            active={sameOklchSwatch(swatch, p.connectorStyle.color, SWATCH_TOL)}
+            label="Recolor connector"
+            size="sm"
+            onclick={() => p.styleActions.setConnectorColor(swatch.l, swatch.c, swatch.h)}
+          />
+        {/each}
+      </div>
+      <NumericStepper
+        decrementCopyId="selection.thinner_connector"
+        incrementCopyId="selection.thicker_connector"
+        value={p.connectorStyle.width}
+        valueProps={{ "data-connector-width-value": "" }}
+        onDecrement={() => p.styleActions.adjustConnectorWidth(-1)}
+        onIncrement={() => p.styleActions.adjustConnectorWidth(1)}
+      />
+      <Separator />
+      {#each CONNECTOR_CAPS as cap (cap.id)}
+        <ToolbarIconButton
+          icon={cap.icon}
+          copyId={cap.copyId}
+          active={capPreset === cap.id}
+          data-connector-caps={cap.id}
+          onclick={() => p.styleActions.setConnectorCaps(cap.start, cap.end)}
+        />
+      {/each}
+      <Separator />
+      {#each CONNECTOR_ROUTING as route (route.id)}
+        <ToolbarIconButton
+          icon={route.icon}
+          copyId={route.copyId}
+          active={p.connectorStyle.routing === route.id}
+          data-connector-routing={route.id}
+          onclick={() => p.styleActions.setConnectorRouting(route.id)}
+        />
+      {/each}
+      <ToolbarIconButton
+        icon="tag"
+        copyId="connector.edit_label_action"
+        data-connector-edit-label
+        onclick={p.onEditConnectorLabel}
+      />
+    {/if}
 
     {#if p.mediaStyle}
-      <SelectionMediaControls
-        mediaStyle={p.mediaStyle}
-        canCrop={p.selectedCount === 1 && p.activeMediaLock !== true}
-        hasPreceding={p.textStyle !== null ||
-          Boolean(p.cardStyle) ||
-          p.inkStyle !== null ||
-          p.sectionStyle !== null ||
-          p.connectorStyle !== null}
-        onSetMediaFrame={p.styleActions.setMediaFrame}
-        onSetMediaCropping={p.styleActions.setMediaCropping}
-        onResetMediaCrop={p.styleActions.resetMediaCrop}
-      />
+      {#if hasBeforeMedia}
+        <Separator />
+      {/if}
+      <div class="flex shrink-0 items-center gap-0.5" data-media-inspector>
+        {#if canCropMedia}
+          <ToolbarIconButton
+            icon="crop"
+            copyId={p.mediaStyle.is_cropping ? "media_style.done_cropping" : "media_style.crop"}
+            active={p.mediaStyle.is_cropping}
+            data-media-crop
+            onclick={() => p.styleActions.setMediaCropping(!p.mediaStyle?.is_cropping)}
+          />
+        {/if}
+        {#if hasMediaCrop}
+          <ToolbarIconButton
+            icon="rotate-ccw"
+            copyId="media_style.reset_crop"
+            data-media-crop-reset
+            onclick={p.styleActions.resetMediaCrop}
+          />
+        {/if}
+        {#if canCropMedia || hasMediaCrop}
+          <Separator />
+        {/if}
+        {#each MEDIA_FRAMES as frame (frame.id)}
+          <ToolbarIconButton
+            icon={frame.icon}
+            copyId={frame.copyId}
+            active={p.mediaStyle.frame === frame.id}
+            data-media-frame={frame.id}
+            onclick={() => p.styleActions.setMediaFrame(frame.id)}
+          />
+        {/each}
+      </div>
     {/if}
 
     {#if p.linkUnfurlStyle}
-      <SelectionLinkUnfurlControls
-        linkUnfurlStyle={p.linkUnfurlStyle}
-        hasPreceding={p.textStyle !== null ||
-          Boolean(p.cardStyle) ||
-          p.inkStyle !== null ||
-          p.sectionStyle !== null ||
-          p.connectorStyle !== null ||
-          Boolean(p.mediaStyle)}
-        onSetLinkUnfurlSize={p.styleActions.setLinkUnfurlSize}
-      />
+      {#if hasBeforeLinkUnfurl}
+        <Separator />
+      {/if}
+      <div class="flex shrink-0 items-center gap-0.5" data-link-unfurl-inspector>
+        {#each LINK_UNFURL_SIZES as opt (opt.id)}
+          {@const active = p.linkUnfurlStyle.size === opt.id}
+          {@const tooltip = copyText(copyStore, opt.tooltipCopyId).text}
+          <CanvasTooltip label={tooltip} side="top">
+            <Button
+              data-link-unfurl-size={opt.id}
+              variant={active ? "default" : "ghost"}
+              aria-pressed={active}
+              aria-label={tooltip}
+              class="px-2 text-xs"
+              onclick={() => p.styleActions.setLinkUnfurlSize(opt.id)}
+            >
+              <Copy id={opt.copyId} />
+            </Button>
+          </CanvasTooltip>
+        {/each}
+      </div>
     {/if}
 
     {#if !p.isEditing && p.hasSelection}
       {#if p.selectedCount >= 2}
-        <SelectionAlignControls
-          selectedCount={p.selectedCount}
-          disabled={!hasUnlockedSelection}
-          onRunAction={p.onRunAction}
-        />
+        <Separator />
+        <div class="flex shrink-0 items-center gap-0.5" data-align-controls>
+          {#each ALIGN_CONTROLS as ctrl (ctrl.id)}
+            {@const isDisabled =
+              !hasUnlockedSelection || (ctrl.minCount !== undefined && p.selectedCount < ctrl.minCount)}
+            <ToolbarIconButton
+              icon={ctrl.icon}
+              label={ctrl.label}
+              disabled={isDisabled}
+              data-selection-action={ctrl.id.replace("arrange.", "")}
+              class="h-7 w-7 px-0 md:w-auto md:px-1.5"
+              onclick={() => p.onRunAction(ctrl.id)}
+            />
+          {/each}
+        </div>
       {/if}
-      {#if p.textStyle !== null || Boolean(p.cardStyle) || p.inkStyle !== null || p.sectionStyle !== null || p.connectorStyle !== null || Boolean(p.mediaStyle) || Boolean(p.linkUnfurlStyle) || p.selectedCount >= 2}
+      {#if hasAnyStyle || p.selectedCount >= 2}
         <Separator />
       {/if}
       <div class="flex shrink-0 items-center gap-0.5">
         {#if canToggleLock}
-          <CanvasTooltip label={lockLabel} shortcut={`${shift}L`} side="top">
-            <Button
-              data-selection-action="toggle_lock"
-              variant={isMediaLocked ? "default" : "ghost"}
-              aria-pressed={p.activeMediaLock === null ? "mixed" : isMediaLocked}
-              aria-label={lockLabel}
-              class="px-1.5"
-              onclick={() => p.onRunAction("arrange.toggle_lock")}
-            >
-              {#if isMediaLocked}
-                <Icon name="lock-open" class="size-3.5" />
-              {:else}
-                <Icon name="lock" class="size-3.5" />
-              {/if}
-            </Button>
-          </CanvasTooltip>
+          <ToolbarIconButton
+            icon={isMediaLocked ? "lock-open" : "lock"}
+            copyId={isMediaLocked ? "action.unlock_selection" : "action.lock_selection"}
+            shortcut={`${shift}L`}
+            active={isMediaLocked}
+            pressed={p.activeMediaLock === null ? "mixed" : isMediaLocked}
+            data-selection-action="toggle_lock"
+            onclick={() => p.onRunAction("arrange.toggle_lock")}
+          />
         {/if}
         {#if canToggleAspectLock}
-          <CanvasTooltip label={aspectLockLabel} side="top">
-            <Button
-              data-selection-action="toggle_aspect_lock"
-              variant={isAspectLocked ? "default" : "ghost"}
-              aria-pressed={p.activeAspectLock === null || p.activeAspectLock === undefined ? "mixed" : isAspectLocked}
-              aria-label={aspectLockLabel}
-              class="px-1.5"
-              onclick={() => p.onRunAction("arrange.toggle_aspect_lock")}
-            >
-              <Icon name="proportions" class="size-3.5" />
-            </Button>
-          </CanvasTooltip>
+          <ToolbarIconButton
+            icon="proportions"
+            copyId={isAspectLocked ? "action.unlock_aspect_ratio" : "action.lock_aspect_ratio"}
+            active={isAspectLocked}
+            pressed={p.activeAspectLock === null || p.activeAspectLock === undefined ? "mixed" : isAspectLocked}
+            data-selection-action="toggle_aspect_lock"
+            onclick={() => p.onRunAction("arrange.toggle_aspect_lock")}
+          />
         {/if}
         {#each selectionActions as btn (btn.id)}
           {#if btn.gate === undefined || p[btn.gate]}
             {@const isDisabled = btn.gate === undefined && !hasUnlockedSelection}
-            <CanvasTooltip
+            <ToolbarIconButton
+              icon={btn.icon}
               label={btn.label}
               shortcut={btn.shortcut}
-              side="top"
               align={btn.destructive ? "end" : "center"}
+              variant={btn.destructive ? "ghost-destructive" : "ghost"}
               disabled={isDisabled}
-            >
-              <Button
-                variant={btn.destructive ? "ghost-destructive" : "ghost"}
-                data-selection-action={btn.action ?? btn.id.replace("arrange.", "")}
-                aria-label={btn.label}
-                disabled={isDisabled}
-                class="px-1.5"
-                onclick={() => p.onRunAction(btn.id)}
-              >
-                <Icon name={btn.icon} class="size-3.5" />
-              </Button>
-            </CanvasTooltip>
+              data-selection-action={btn.action ?? btn.id.replace("arrange.", "")}
+              onclick={() => p.onRunAction(btn.id)}
+            />
           {/if}
         {/each}
       </div>

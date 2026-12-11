@@ -99,6 +99,9 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
   });
 
   void it("wires SelectionBar and floating chrome bars to CanvasTooltip without native title attributes", () => {
+    const btnSource = compileSvelte("ToolbarIconButton.svelte", "client").source;
+    assert.match(btnSource, /<CanvasTooltip\b/, "ToolbarIconButton must render CanvasTooltip");
+
     const files = [
       "CanvasToolbar.svelte",
       "PresenceAvatars.svelte",
@@ -106,12 +109,18 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
       "SelectionBar.svelte",
       "SelectionTextControls.svelte",
       "SelectionTextSizeControl.svelte",
-      "SelectionAlignControls.svelte",
-      "SelectionStyleSwatches.svelte",
+      "SelectionCardControls.svelte",
+      "CanvasZoomControls.svelte",
+      "ToolbarIconButton.svelte",
+      "NumericStepper.svelte",
     ];
     for (const file of files) {
       const { source } = compileSvelte(file, "client");
-      assert.match(source, /<CanvasTooltip\b/, `${file} must render CanvasTooltip`);
+      assert.match(
+        source,
+        /<(CanvasTooltip|ToolbarIconButton)\b/,
+        `${file} must render CanvasTooltip or ToolbarIconButton`,
+      );
       assert.doesNotMatch(source, /\btitle=/, `${file} must use CanvasTooltip instead of native title attributes`);
       assert.doesNotMatch(
         source,

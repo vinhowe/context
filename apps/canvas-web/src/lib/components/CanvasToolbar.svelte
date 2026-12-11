@@ -3,6 +3,7 @@
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ContextLogo3D from "#lib/components/ContextLogo3D.svelte";
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
+  import ToolbarIconButton from "#lib/components/ToolbarIconButton.svelte";
   import { Button, FloatingBar, Icon } from "@context/ui";
   import type { SyncStatus } from "#lib/sync";
   import type { PeerCursor } from "#lib/wasm/bridge";
@@ -47,10 +48,6 @@
   const syncLabel = $derived(
     copyText(copyStore, "status.sync", { variant: syncStatus, params: { pending: syncPending } }),
   );
-  const connectAgentLabel = $derived(copyText(copyStore, "guest_mcp.button"));
-  const paletteLabel = $derived(copyText(copyStore, "palette.dialog_label").text);
-  const undoLabel = $derived(copyText(copyStore, "toolbar.undo").text);
-  const redoLabel = $derived(copyText(copyStore, "toolbar.redo").text);
 
   const syncDotClass = $derived(
     syncStatus === "online"
@@ -59,9 +56,6 @@
         ? "bg-warning animate-pulse motion-reduce:animate-none"
         : "bg-muted-foreground/40",
   );
-
-  const onUndo = (): void => onRunAction("edit.undo");
-  const onRedo = (): void => onRunAction("edit.redo");
 </script>
 
 <div data-canvas-toolbar data-pod-plane class="flex min-w-0 flex-nowrap items-center justify-between gap-2">
@@ -108,11 +102,15 @@
         </span>
       </CanvasTooltip>
 
-      <CanvasTooltip label={paletteLabel} shortcut={isApple ? "⌘K" : "Ctrl+K"} side="bottom" align="start">
-        <Button size="icon" variant="ghost" aria-label={paletteLabel} onclick={onOpenPalette}>
-          <Icon name="search" class="size-3.5" />
-        </Button>
-      </CanvasTooltip>
+      <ToolbarIconButton
+        icon="search"
+        size="icon"
+        copyId="palette.dialog_label"
+        shortcut={isApple ? "⌘K" : "Ctrl+K"}
+        side="bottom"
+        align="start"
+        onclick={onOpenPalette}
+      />
     </FloatingBar>
   </div>
 
@@ -130,43 +128,53 @@
           <Copy id="toolbar.view_only" />
         </span>
       {:else}
-        <CanvasTooltip label={undoLabel} shortcut={isApple ? "⌘Z" : "Ctrl+Z"} side="bottom" disabled={!canUndo}>
-          <Button size="icon" variant="ghost" disabled={!canUndo} aria-label={undoLabel} onclick={onUndo}>
-            <Icon name="undo" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
-
-        <CanvasTooltip
-          label={redoLabel}
+        <ToolbarIconButton
+          icon="undo"
+          size="icon"
+          copyId="toolbar.undo"
+          shortcut={isApple ? "⌘Z" : "Ctrl+Z"}
+          side="bottom"
+          disabled={!canUndo}
+          onclick={() => onRunAction("edit.undo")}
+        />
+        <ToolbarIconButton
+          icon="redo"
+          size="icon"
+          copyId="toolbar.redo"
           shortcut={isApple ? "⇧⌘Z" : "Ctrl+Shift+Z"}
           side="bottom"
           align={isGuest ? "end" : "center"}
           disabled={!canRedo}
-        >
-          <Button size="icon" variant="ghost" disabled={!canRedo} aria-label={redoLabel} onclick={onRedo}>
-            <Icon name="redo" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
+          onclick={() => onRunAction("edit.redo")}
+        />
       {/if}
     </FloatingBar>
 
     {#if !readOnly && !isGuest}
       <FloatingBar class="min-w-0 shrink-0 gap-0.5">
-        <CanvasTooltip label="Share board" side="bottom" align="end">
-          <Button variant="ghost" class="max-md:size-7 max-md:p-0" onclick={onOpenShare}>
-            <Icon name="share" class="size-3.5" />
-            <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
-          </Button>
-        </CanvasTooltip>
+        <ToolbarIconButton
+          icon="share"
+          label="Share board"
+          side="bottom"
+          align="end"
+          class="max-md:size-7 max-md:p-0"
+          onclick={onOpenShare}
+        >
+          <span class="sr-only md:not-sr-only"><Copy id="toolbar.share" /></span>
+        </ToolbarIconButton>
       </FloatingBar>
     {:else if isGuest && mcpAllowed && onOpenAgentConnect}
       <FloatingBar class="min-w-0 shrink-0 gap-0.5">
-        <CanvasTooltip label={connectAgentLabel.text} side="bottom" align="end">
-          <Button variant="ghost" class="max-md:size-7 max-md:p-0" onclick={onOpenAgentConnect}>
-            <Icon name="bot" class="size-3.5" />
-            <span class="sr-only md:not-sr-only"><Copy id="guest_mcp.button" /></span>
-          </Button>
-        </CanvasTooltip>
+        <ToolbarIconButton
+          icon="bot"
+          copyId="guest_mcp.button"
+          side="bottom"
+          align="end"
+          class="max-md:size-7 max-md:p-0"
+          onclick={onOpenAgentConnect}
+        >
+          <span class="sr-only md:not-sr-only"><Copy id="guest_mcp.button" /></span>
+        </ToolbarIconButton>
       </FloatingBar>
     {/if}
   </div>

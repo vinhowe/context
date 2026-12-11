@@ -4,15 +4,15 @@
   import type { Snippet } from "svelte";
 
   interface Props {
-    label?: string;
-    copyId?: string;
-    shortcut?: string;
+    label?: string | undefined;
+    copyId?: string | undefined;
+    shortcut?: string | undefined;
     side?: "top" | "bottom";
     align?: "center" | "start" | "end";
     disabled?: boolean;
     toggleOnClick?: boolean;
-    tooltipClass?: string;
-    content?: Snippet;
+    tooltipClass?: string | undefined;
+    content?: Snippet | undefined;
     children: Snippet;
   }
 

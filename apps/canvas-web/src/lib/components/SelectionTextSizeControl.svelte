@@ -2,6 +2,7 @@
   import { Copy, copyText, getCopyStore } from "@context/dev-review";
   import { Button, Icon } from "@context/ui";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
+  import NumericStepper from "#lib/components/NumericStepper.svelte";
   import TopLayerPopover from "#lib/components/TopLayerPopover.svelte";
   import {
     formatTextSizeTrigger,
@@ -30,8 +31,6 @@
   const activePreset = $derived(matchingTextSizePreset(p.baseFontSize, styleSchema.textSizePresets));
   const triggerLabel = $derived(copyText(copyStore, "text_size.presets_label").text);
   const customLabel = $derived(copyText(copyStore, "text_size.custom_label").text);
-  const smallerTextLabel = $derived(copyText(copyStore, "text_size.smaller").text);
-  const largerTextLabel = $derived(copyText(copyStore, "text_size.larger").text);
   const triggerDisplay = $derived(formatTextSizeTrigger(p.baseFontSize));
   const triggerAriaLabel = $derived.by(() => {
     if (p.baseFontSize === null) return `${triggerLabel}: Mixed`;
@@ -118,35 +117,30 @@
 </script>
 
 <div bind:this={containerEl} class="relative inline-flex shrink-0 items-center gap-0.5">
-  <CanvasTooltip label={smallerTextLabel} side="top">
-    <Button variant="ghost" aria-label={smallerTextLabel} class="px-1.5" onclick={() => p.onAdjustSize(-2)}>
-      <Icon name="minus" class="size-3.5" />
-    </Button>
-  </CanvasTooltip>
-
-  <CanvasTooltip copyId="text_size.presets_label" side="top" disabled={open}>
-    <Button
-      data-font-size-trigger
-      data-font-size-value
-      data-preset={activePreset?.id ?? undefined}
-      data-mixed={p.baseFontSize === null ? "" : undefined}
-      variant={open ? "default" : "ghost"}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      aria-label={triggerAriaLabel}
-      class="min-w-10 gap-0.5 px-1.5 text-xs tabular-nums"
-      onclick={toggleOpen}
-    >
-      <span>{triggerDisplay}</span>
-      <Icon name="chevron-down" class="size-3 opacity-60" aria-hidden="true" />
-    </Button>
-  </CanvasTooltip>
-
-  <CanvasTooltip label={largerTextLabel} side="top">
-    <Button variant="ghost" aria-label={largerTextLabel} class="px-1.5" onclick={() => p.onAdjustSize(2)}>
-      <Icon name="plus" class="size-3.5" />
-    </Button>
-  </CanvasTooltip>
+  <NumericStepper
+    decrementCopyId="text_size.smaller"
+    incrementCopyId="text_size.larger"
+    onDecrement={() => p.onAdjustSize(-2)}
+    onIncrement={() => p.onAdjustSize(2)}
+  >
+    <CanvasTooltip copyId="text_size.presets_label" side="top" disabled={open}>
+      <Button
+        data-font-size-trigger
+        data-font-size-value
+        data-preset={activePreset?.id ?? undefined}
+        data-mixed={p.baseFontSize === null ? "" : undefined}
+        variant={open ? "default" : "ghost"}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={triggerAriaLabel}
+        class="min-w-10 gap-0.5 px-1.5 text-xs tabular-nums"
+        onclick={toggleOpen}
+      >
+        <span>{triggerDisplay}</span>
+        <Icon name="chevron-down" class="size-3 opacity-60" aria-hidden="true" />
+      </Button>
+    </CanvasTooltip>
+  </NumericStepper>
 
   <TopLayerPopover
     {open}
