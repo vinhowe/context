@@ -19,6 +19,7 @@ import {
   reorderTasksInState,
   restoreClosedLink,
   stepTaskItemInState,
+  updateSurfaceTitleInState,
 } from "./model";
 import { parseTimelineState } from "./parse";
 import {
@@ -30,6 +31,7 @@ import {
   taskRowId,
 } from "./sidebar-tree";
 import { buildTaskSidebarEntries, listTaskClosedItems } from "./task-items";
+import { isSurfaceRenamable } from "./titles";
 
 const T0 = 1_700_000_000_000;
 
@@ -271,5 +273,21 @@ describe("sidebar tree & vim operations", () => {
     expect(seq.feedToken("a")).toBe(true);
     expect(seq.feedToken("e")).toBe(true);
     expect(calls).toEqual(["dd", "stab", "reorder:1", "D", "edit:start", "edit:end", "edit:false"]);
+  });
+
+  it("gates surface renaming by capability and propagates durable surface titles across tasks", () => {
+    expect(isSurfaceRenamable({ kind: "agent", environmentId: "local", threadId: "th1" })).toBe(true);
+    expect(isSurfaceRenamable({ kind: "outliner", threadId: "o1" })).toBe(true);
+    expect(isSurfaceRenamable({ kind: "canvas", boardId: "b1" })).toBe(true);
+    expect(isSurfaceRenamable({ kind: "browser", tabUid: "t1" })).toBe(false);
+    expect(isSurfaceRenamable({ kind: "picker" })).toBe(false);
+
+    const a = createTask(EMPTY_TIMELINE, "Work", T0)!;
+    const b = createTask(a.state, "Side", T0 + 1_000)!;
+    let state = linkAgentThread(b.state, a.task.id, { environmentId: "local", threadId: "th1", title: "Old" });
+    state = linkAgentThread(state, b.task.id, { environmentId: "local", threadId: "th1", title: "Old" });
+    state = updateSurfaceTitleInState(state, { kind: "agent", environmentId: "local", threadId: "th1" }, "Renamed");
+    expect(state.tasks.find((t) => t.id === a.task.id)?.agentThreads[0]?.title).toBe("Renamed");
+    expect(state.tasks.find((t) => t.id === b.task.id)?.agentThreads[0]?.title).toBe("Renamed");
   });
 });

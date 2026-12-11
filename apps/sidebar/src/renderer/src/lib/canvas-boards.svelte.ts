@@ -67,4 +67,21 @@ export class CanvasBoardsStore {
       return null;
     }
   }
+
+  async renameBoard(boardId: string, title: string): Promise<boolean> {
+    const trimmed = title.trim();
+    if (!trimmed) return false;
+    try {
+      const res = await fetch(`/canvas-proxy/api/boards/${encodeURIComponent(boardId)}`, {
+        method: "PATCH",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ title: trimmed }),
+      });
+      if (!res.ok) return false;
+      this.boards = this.boards.map((b) => (b.id === boardId ? { ...b, title: trimmed } : b));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }

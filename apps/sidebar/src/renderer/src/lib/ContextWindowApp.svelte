@@ -221,6 +221,7 @@
     openOutlinerThread: ws.openOutlinerThread,
     openCanvasBoard: ws.openCanvasBoard,
     createCanvasBoard: (title) => canvasBoardsStore.createBoard(title),
+    renameCanvasBoard: (boardId, title) => canvasBoardsStore.renameBoard(boardId, title),
     ensureStage,
     syncBrowserTabForSurface: ws.syncBrowserTabForSurface,
     pruneSlots: ws.pruneSlots,
@@ -390,6 +391,7 @@
     onUnsplitGroup={timelineHost.unsplitGroupAndSync}
     onFocusSplitGroup={timelineHost.focusSplitGroupAndSync}
     onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
+    onRenameSurface={timelineHost.renameSurface}
     onPruneSlots={ws.pruneSlots}
     onExitToStage={returnFocusToStage}
   />

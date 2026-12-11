@@ -188,3 +188,4 @@ export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
 export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;
+export function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void>;

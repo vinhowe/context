@@ -1,8 +1,10 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
+  import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
+  import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
   import { rowTint } from "../stance";
   import { taskDotClass, type TimelineTask } from "./types";
@@ -16,6 +18,10 @@
     visible = false,
     dragging = false,
     dropLine = null,
+    editing = null,
+    onCommitEdit,
+    onCancelEdit,
+    onEditMode,
     otherTasks = [],
     removeLabel,
     extraAction,
@@ -34,6 +40,10 @@
     visible?: boolean;
     dragging?: boolean;
     dropLine?: "before" | "after" | null;
+    editing?: { readonly doc: string; readonly insert: "start" | "end" | false } | null;
+    onCommitEdit?: (text: string) => void;
+    onCancelEdit?: () => void;
+    onEditMode?: (mode: VimMode) => void;
     otherTasks?: readonly TimelineTask[];
     removeLabel: string;
     extraAction?: Snippet;
@@ -51,10 +61,10 @@
 <div
   role="listitem"
   data-sidebar-row={rowId}
-  onpointerdown={onPointerDown}
+  onpointerdown={editing ? undefined : onPointerDown}
   class={cn(
     "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
-    onPointerDown && "cursor-grab active:cursor-grabbing",
+    onPointerDown && !editing && "cursor-grab active:cursor-grabbing",
     dragging && "opacity-45",
     tint,
     selected ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
@@ -71,14 +81,24 @@
         {@render leading()}
       </GutterMark>
     {/snippet}
-    <button
-      type="button"
-      tabindex={-1}
-      class="block w-full truncate text-left font-sans tracking-tight outline-none"
-      onclick={onOpen}
-    >
-      {title}
-    </button>
+    {#if editing}
+      <InlineVimLine
+        doc={editing.doc}
+        insert={editing.insert}
+        onsave={(text: string) => onCommitEdit?.(text)}
+        oncancel={() => onCancelEdit?.()}
+        onmode={onEditMode}
+      />
+    {:else}
+      <button
+        type="button"
+        tabindex={-1}
+        class="block w-full truncate text-left font-sans tracking-tight outline-none"
+        onclick={onOpen}
+      >
+        {title}
+      </button>
+    {/if}
   </GutterRow>
   {#if visible && !selected}
     <span

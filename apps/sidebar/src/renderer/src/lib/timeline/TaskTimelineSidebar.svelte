@@ -29,7 +29,7 @@
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
-  import { buildLiveTitleMap } from "./titles";
+  import { buildLiveTitleMap, isSurfaceRenamable } from "./titles";
   import type { TimelineStore } from "./store.svelte";
   import type {
     CanvasBoardOption,
@@ -77,6 +77,7 @@
     onUnsplitGroup,
     onFocusSplitGroup,
     onPromoteOutlinerTask,
+    onRenameSurface,
     onPruneSlots,
     onExitToStage,
   }: {
@@ -109,6 +110,7 @@
     onUnsplitGroup: (taskId: string, memberKey: string) => void;
     onFocusSplitGroup: (taskId: string, groupKey: string) => void;
     onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
+    onRenameSurface: (surface: PaneSurface, title: string) => Promise<void>;
     onPruneSlots: () => void;
     onExitToStage: () => void;
   } = $props();
@@ -141,6 +143,13 @@
         readonly rowId: string;
         readonly taskId: string;
         readonly groupKey: string;
+        readonly doc: string;
+        readonly insert: "start" | "end" | false;
+      }
+    | {
+        readonly kind: "surface";
+        readonly rowId: string;
+        readonly surface: PaneSurface;
         readonly doc: string;
         readonly insert: "start" | "end" | false;
       }
@@ -323,8 +332,10 @@
     editVimMode = null;
     if (target.kind === "task") {
       if (text.trim()) timeline.renameTask(target.taskId, text);
-    } else {
+    } else if (target.kind === "split") {
       timeline.renameSplitGroup(target.taskId, target.groupKey, text);
+    } else if (text.trim()) {
+      void onRenameSurface(target.surface, text);
     }
     void tick().then(focusTree);
   }
@@ -541,6 +552,16 @@
             doc: row.label ?? "",
             insert,
           };
+        } else if (row.kind === "item") {
+          const surface = sidebarItemSurface(row.item);
+          if (!isSurfaceRenamable(surface) || row.item.kind === "tab") return;
+          editingTarget = {
+            kind: "surface",
+            rowId: row.id,
+            surface,
+            doc: row.item.link.title,
+            insert,
+          };
         }
       },
       indent: () => {
@@ -548,6 +569,9 @@
         if (row?.kind !== "item" || row.depth !== 1) return;
         timeline.joinTaskItemWithAbove(row.taskId, row.item.key, liveTabsByUid);
         collapsedSplits.clear();
+        if (row.taskId === timeline.state.activeTaskId && row.item.kind === "tab" && row.item.tab.unloaded) {
+          browserStore.selectTab(row.item.tab.uid);
+        }
         onPruneSlots();
         setCursor(itemRowId(row.taskId, row.item.key));
       },

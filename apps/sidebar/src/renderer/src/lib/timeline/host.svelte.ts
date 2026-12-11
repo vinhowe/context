@@ -1,9 +1,10 @@
-import type { AgentThreadSummary } from "@context/agents";
+import { renameAgentThread, type AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { CyclePhase } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import { newThread as createOutlinerThread } from "../actions";
 import { store as outlinerStore } from "../store.svelte";
+import { renameThreadEntry } from "../thread-ops";
 import { isBarePickerLayout } from "./isolation";
 import { findPaneById } from "./layout";
 import { TimelineMruController } from "./mru-controller.svelte";
@@ -43,6 +44,7 @@ export interface ContextTimelineHostDeps {
   readonly openOutlinerThread: (threadId: Id, split?: boolean) => void;
   readonly openCanvasBoard: (boardId: string, split?: boolean) => void;
   readonly createCanvasBoard: (title: string) => Promise<CanvasBoardOption | null>;
+  readonly renameCanvasBoard: (boardId: string, title: string) => Promise<boolean>;
   readonly ensureStage: () => void;
   readonly syncBrowserTabForSurface: (surface: PaneSurface) => void;
   readonly pruneSlots: () => void;
@@ -65,6 +67,7 @@ export interface ContextTimelineHost {
   readonly promoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly createOutlinerForTask: (taskId: string, name: string) => Promise<void>;
   readonly createCanvasForTask: (taskId: string, title: string) => Promise<void>;
+  readonly renameSurface: (surface: PaneSurface, title: string) => Promise<void>;
   readonly selectWorkspaceItem: (item: WorkspaceItem, split?: boolean) => void;
   readonly recordBrowserTabFocus: (uid: string) => void;
   readonly recordAgentFocus: (environmentId: string, threadId: string) => void;
@@ -174,6 +177,34 @@ async function createCanvasForTaskId(deps: ContextTimelineHostDeps, taskId: stri
   deps.openCanvasBoard(created.id, true);
 }
 
+/** Single authoritative surface-rename propagator: writes back to the owning backend/store and syncs cached titles. */
+async function renameSurfaceAtSource(
+  deps: ContextTimelineHostDeps,
+  surface: PaneSurface,
+  title: string,
+): Promise<void> {
+  const trimmed = title.trim();
+  if (!trimmed) return;
+  if (surface.kind === "agent") {
+    deps.timeline.updateSurfaceTitle(surface, trimmed);
+    await renameAgentThread(surface.environmentId, surface.threadId, trimmed).catch(() => undefined);
+    return;
+  }
+  if (surface.kind === "outliner") {
+    await outlinerStore.init();
+    const entry = outlinerStore.model.get(surface.threadId);
+    if (!entry) return;
+    if (await renameThreadEntry(entry, trimmed)) {
+      deps.timeline.updateSurfaceTitle(surface, trimmed);
+    }
+    return;
+  }
+  if (surface.kind === "canvas") {
+    deps.timeline.updateSurfaceTitle(surface, trimmed);
+    await deps.renameCanvasBoard(surface.boardId, trimmed);
+  }
+}
+
 /** Coordinates workspace restoration, multiplexer surface actions, and Cmd+T palette routing. */
 export function createContextTimelineHost(deps: ContextTimelineHostDeps): ContextTimelineHost {
   const { timeline } = deps;
@@ -248,6 +279,7 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
     promoteOutlinerTask,
     createOutlinerForTask: (taskId, name) => createOutlinerNote(deps, taskId, name),
     createCanvasForTask: (taskId, title) => createCanvasForTaskId(deps, taskId, title),
+    renameSurface: (surface, title) => renameSurfaceAtSource(deps, surface, title),
     selectWorkspaceItem: (item, split = false) => applyWorkspaceItem(deps, item, split),
     recordBrowserTabFocus: (uid) => timeline.recordItemFocus(tabWorkspaceKey(uid)),
     recordAgentFocus: (environmentId, threadId) => timeline.recordItemFocus(agentWorkspaceKey(environmentId, threadId)),

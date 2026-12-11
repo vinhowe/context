@@ -72,6 +72,7 @@ import {
   unassignedTabs,
   unlinkTab,
   unsplitTaskGroupInState,
+  updateSurfaceTitleInState,
 } from "./model";
 import {
   loadSidebarMode,
@@ -470,6 +471,10 @@ export class TimelineStore {
 
   renameSplitGroup(taskId: string, groupKey: string, label: string): void {
     this.commit(renameSplitGroupInState(this.state, taskId, groupKey, label), true);
+  }
+
+  updateSurfaceTitle(surface: PaneSurface, title: string): void {
+    this.commit(updateSurfaceTitleInState(this.state, surface, title));
   }
 
   focusSplitGroup(taskId: string, groupKey: string): void {

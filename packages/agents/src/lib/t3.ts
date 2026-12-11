@@ -435,6 +435,10 @@ export async function renameThread(id: EnvironmentId, threadId: ThreadId, title:
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }
 
+export async function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void> {
+  await renameThread(environmentId as EnvironmentId, threadId as ThreadId, title);
+}
+
 export async function deleteThread(id: EnvironmentId, threadId: ThreadId) {
   unpinThreadAtom(id, threadId);
   await dispatch(id, { type: "thread.delete", commandId: newCommandId(), threadId });

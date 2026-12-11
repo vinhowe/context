@@ -1,8 +1,24 @@
 // Single canonical live-title resolver for timeline surfaces (Agent threads, Outliner notes, Canvas boards).
 // Live store data always wins; cached link titles act only as an offline fallback and never leak raw opaque IDs.
 import type { AgentThreadSummary } from "@context/agents";
-import type { CanvasBoardOption, OutlinerThreadOption } from "./types";
+import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface } from "./types";
 import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey } from "./workspace";
+
+/**
+ * Single authoritative capability check for inline surface renaming:
+ * durable surfaces propagate renames back to their owning store; browser tabs keep the page's title.
+ */
+export function isSurfaceRenamable(surface: PaneSurface): boolean {
+  switch (surface.kind) {
+    case "agent":
+    case "outliner":
+    case "canvas":
+      return true;
+    case "browser":
+    case "picker":
+      return false;
+  }
+}
 
 export interface LiveTitleSources {
   readonly agentThreads: readonly AgentThreadSummary[];

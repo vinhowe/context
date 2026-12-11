@@ -187,6 +187,7 @@
 )}
   {@const rId = itemRowId(entry.task.id, item.key)}
   {@const sel = itemSelection(item.key)}
+  {@const rowEdit = editingRow?.rowId === rId ? { doc: editingRow.doc, insert: editingRow.insert } : null}
   {#if item.kind === "outliner"}
     <TimelineItemRow
       rowId={rId}
@@ -197,6 +198,10 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      editing={rowEdit}
+      {onCommitEdit}
+      {onCancelEdit}
+      {onEditMode}
       otherTasks={tasksForOutliner(item.link.threadId).filter((t) => t.id !== entry.task.id)}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenOutliner(item.link, e.shiftKey)}
@@ -217,6 +222,10 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      editing={rowEdit}
+      {onCommitEdit}
+      {onCancelEdit}
+      {onEditMode}
       otherTasks={tasksForAgent(item.link.environmentId, item.link.threadId).filter((t) => t.id !== entry.task.id)}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenAgent(item.link, e.shiftKey)}
@@ -238,6 +247,10 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      editing={rowEdit}
+      {onCommitEdit}
+      {onCancelEdit}
+      {onEditMode}
       otherTasks={tasksForCanvas(item.link.boardId).filter((t) => t.id !== entry.task.id)}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenCanvas(item.link, e.shiftKey)}

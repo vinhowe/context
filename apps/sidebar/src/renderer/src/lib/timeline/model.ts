@@ -21,6 +21,7 @@ import {
   nextTaskColor,
   type LiveTabRef,
   type MoveSurfaceRequest,
+  type PaneSurface,
   type ReorderTaskItemRequest,
   type TaskAgentLink,
   type TaskCanvasLink,
@@ -483,6 +484,68 @@ export function renameSplitGroupInState(
   label: string,
 ): TimelineState {
   return updateTask(state, taskId, (t) => renameSplitGroupInTask(t, groupKey, label));
+}
+
+/** Update cached link/closed titles for a renamed durable surface across every task. */
+function mapWithChanged<T>(
+  items: readonly T[],
+  map: (item: T) => T,
+): { readonly items: readonly T[]; readonly changed: boolean } {
+  let changed = false;
+  const out: T[] = [];
+  for (const item of items) {
+    const next = map(item);
+    if (next !== item) changed = true;
+    out.push(next);
+  }
+  return { items: changed ? out : items, changed };
+}
+
+export function updateSurfaceTitleInState(state: TimelineState, surface: PaneSurface, title: string): TimelineState {
+  const trimmed = title.trim();
+  if (!trimmed || surface.kind === "browser" || surface.kind === "picker") return state;
+  const updated = mapWithChanged(state.tasks, (task) => {
+    if (surface.kind === "agent") {
+      const target = agentLinkKey(surface.environmentId, surface.threadId);
+      const links = mapWithChanged(task.agentThreads, (a) =>
+        agentLinkKey(a.environmentId, a.threadId) === target && a.title !== trimmed ? { ...a, title: trimmed } : a,
+      );
+      const closed = task.closedLinks
+        ? mapWithChanged(task.closedLinks, (c) =>
+            c.kind === "agent" && agentLinkKey(c.environmentId, c.threadId) === target && c.title !== trimmed
+              ? { ...c, title: trimmed }
+              : c,
+          )
+        : null;
+      if (!links.changed && !closed?.changed) return task;
+      return { ...task, agentThreads: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+    }
+    if (surface.kind === "outliner") {
+      const links = mapWithChanged(task.outlinerThreads, (o) =>
+        o.threadId === surface.threadId && o.title !== trimmed ? { ...o, title: trimmed } : o,
+      );
+      const closed = task.closedLinks
+        ? mapWithChanged(task.closedLinks, (c) =>
+            c.kind === "outliner" && c.threadId === surface.threadId && c.title !== trimmed
+              ? { ...c, title: trimmed }
+              : c,
+          )
+        : null;
+      if (!links.changed && !closed?.changed) return task;
+      return { ...task, outlinerThreads: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+    }
+    const links = mapWithChanged(task.canvasBoards, (c) =>
+      c.boardId === surface.boardId && c.title !== trimmed ? { ...c, title: trimmed } : c,
+    );
+    const closed = task.closedLinks
+      ? mapWithChanged(task.closedLinks, (c) =>
+          c.kind === "canvas" && c.boardId === surface.boardId && c.title !== trimmed ? { ...c, title: trimmed } : c,
+        )
+      : null;
+    if (!links.changed && !closed?.changed) return task;
+    return { ...task, canvasBoards: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+  });
+  return updated.changed ? { ...state, tasks: updated.items } : state;
 }
 
 export function focusSplitGroupInState(state: TimelineState, taskId: string, groupKey: string): TimelineState {
