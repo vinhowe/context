@@ -1,11 +1,37 @@
 // Context's MV3 service worker: routes Stash/Scrolling writes and off-ramp ranking directly to
 // the local threads hub over HTTP (hub.ts), manages tab open/close requests, opens Settings on
-// toolbar click, and auto-reloads when a redeploy lands (fresh.ts).
-import { intoOpenTabs, reloadIfRebuilt } from "./fresh";
+// toolbar click, and auto-reloads when a redeploy lands.
 import { flushOutbox, flushSitting, handleRankMsg, keepPage } from "./hub";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const RANK_TYPES = new Set(["pair?", "top?", "pick", "sitting over"]);
+const CONTENT_SCRIPTS = chrome.runtime.getManifest().content_scripts ?? [];
+
+let startedBuild: Promise<string | null> | null = null;
+
+async function readBuildStamp(): Promise<string | null> {
+  try {
+    return await (await fetch(chrome.runtime.getURL("build.txt"), { cache: "no-store" })).text();
+  } catch {
+    return null;
+  }
+}
+
+async function reloadIfRebuilt(): Promise<void> {
+  startedBuild ??= readBuildStamp();
+  const [was, now] = [await startedBuild, await readBuildStamp()];
+  if (was !== null && now !== null && now !== was) chrome.runtime.reload();
+}
+
+async function intoOpenTabs(): Promise<void> {
+  for (const c of CONTENT_SCRIPTS) {
+    if (!c.matches?.length || !c.js?.length) continue;
+    for (const t of await chrome.tabs.query({ url: c.matches })) {
+      if (t.id === undefined) continue;
+      await chrome.scripting.executeScript({ target: { tabId: t.id }, files: c.js }).catch(() => undefined);
+    }
+  }
+}
 
 function handleTabMsg(msg: Record<string, unknown>, tab: chrome.tabs.Tab | undefined): boolean {
   if (tab?.id === undefined) return false;

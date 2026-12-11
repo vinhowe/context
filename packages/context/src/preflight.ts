@@ -2,12 +2,38 @@
 // Now after 30s (N), or Back (B/Esc). Going through keeps it in Scrolling and grants 5 minutes.
 import type { Allowance } from "./allowance";
 import { cover, WAIT_MS, wireCover, type Cover } from "./cover";
-import { pageName } from "./pagename";
-import { keptTitle, keptUrl } from "./pages";
-import { saidOn } from "./said";
+import { keptTitle, keptUrl, pageName } from "./pages";
 import { Stopwatch } from "./stopwatch";
 
 const NAME_MS = 3000;
+
+interface Said {
+  description?: string;
+  image?: string;
+}
+
+const metaContent = (k: string): string | undefined =>
+  document.querySelector(`meta[property="${k}"],meta[name="${k}"]`)?.getAttribute("content") ?? undefined;
+
+const postRoot = (): Element | null =>
+  document.querySelector('[role="dialog"] article') ?? document.querySelector("article");
+
+function saidOn(url: string): Said {
+  if (url.startsWith("https://x.com/")) {
+    const p = postRoot();
+    const words = p?.querySelector('[data-testid="tweetText"]')?.textContent ?? metaContent("og:description");
+    const image = p?.querySelector<HTMLImageElement>('img[src*="pbs.twimg.com/media"]')?.src ?? metaContent("og:image");
+    return { ...(words ? { description: words } : {}), ...(image ? { image } : {}) };
+  }
+  if (url.startsWith("https://www.instagram.com/")) {
+    const p = postRoot();
+    const words = p?.querySelector("h1")?.textContent ?? metaContent("og:description");
+    const pic = [...(p?.querySelectorAll<HTMLImageElement>("img") ?? [])].find((i) => i.naturalWidth >= 300);
+    const image = pic?.currentSrc ?? metaContent("og:image");
+    return { ...(words ? { description: words } : {}), ...(image ? { image } : {}) };
+  }
+  return {};
+}
 
 function cameFromHere(): boolean {
   const nav = (window as { navigation?: { currentEntry?: { index: number } | null } }).navigation;
