@@ -31,6 +31,7 @@ import type { Id } from "$shared/model";
 import { AgentsBackend } from "./agents-backend.js";
 import { ContextWindow } from "./context-window.js";
 import { handleAppActivate, type ActivateTargets } from "./activate.js";
+import { installAppMenu } from "./app-menu.js";
 import { WritingWindows } from "./writing.js";
 import { startPopOuts } from "./popout.js";
 import { watchReminders } from "./remind.js";
@@ -212,6 +213,10 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     onTogglePin: () => context.togglePin(),
   });
   registerBrowserIpc(browserManager);
+  installAppMenu({
+    getContextWindow: () => context.baseWindow(),
+    onCloseActiveInContext: () => browserManager?.sendHostCommand("close-active", false),
+  });
   return { writing, context };
 }
 
