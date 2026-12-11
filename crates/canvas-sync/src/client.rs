@@ -419,10 +419,6 @@ fn wire_push_patch(patch: &AtomicPatch) -> AtomicPatch {
     if patch.agent_turn.is_some() {
         patch.clone()
     } else {
-        AtomicPatch {
-            ops: patch.ops.clone(),
-            inverse: Vec::new(),
-            agent_turn: None,
-        }
+        AtomicPatch::new(patch.ops.clone(), Vec::new(), None)
     }
 }

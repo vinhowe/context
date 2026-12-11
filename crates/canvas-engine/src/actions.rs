@@ -614,13 +614,7 @@ fn unlock_all_media(engine: &mut CanvasEngine) {
     if updated.is_empty() {
         return;
     }
-    if engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        })
-        .is_ok()
-    {
+    if engine.dispatch(&Command::update(updated)).is_ok() {
         engine.selection.clear();
         for id in unlocked_ids {
             engine.selection.insert(id);

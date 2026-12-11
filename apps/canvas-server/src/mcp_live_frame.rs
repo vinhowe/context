@@ -9,7 +9,6 @@ use canvas_math::Rect;
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const LIVE_APP_FRAME_BUNDLE_ID: &str = "app.frame";
@@ -154,10 +153,7 @@ impl BoardHub {
             let b = node.bounds;
             return Ok((
                 id,
-                Command::UpdateNodes {
-                    nodes: vec![node],
-                    agent_turn: spec.agent_turn.clone(),
-                },
+                Command::update(vec![node]).with_agent_turn(spec.agent_turn.clone()),
                 b,
             ));
         }
@@ -165,13 +161,11 @@ impl BoardHub {
             .node_id
             .clone()
             .unwrap_or_else(|| self.next_agent_node_id("live-frame"));
-        let node = Node {
-            id: id.clone(),
-            parent: None,
-            bounds: spec.bounds,
-            rotation_rad: 0.0,
-            z_order: format!("z{}", id.0),
-            kind: NodeKind::Widget {
+        let node = Node::new(
+            id.clone(),
+            spec.bounds,
+            format!("z{}", id.0),
+            NodeKind::Widget {
                 bundle_id: LIVE_APP_FRAME_BUNDLE_ID.to_owned(),
                 state_json,
                 title: Some(default_title),
@@ -180,14 +174,10 @@ impl BoardHub {
                 summary: Some(spec.url.trim().to_owned()),
                 error_message: None,
             },
-            extra: BTreeMap::new(),
-        };
+        );
         Ok((
             id,
-            Command::CreateNode {
-                node,
-                agent_turn: spec.agent_turn.clone(),
-            },
+            Command::create(node).with_agent_turn(spec.agent_turn.clone()),
             spec.bounds,
         ))
     }

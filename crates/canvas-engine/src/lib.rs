@@ -66,7 +66,7 @@ use canvas_sync::{BoardDoc, InvariantViolation, SyncClient, UndoStack, Utf16Spli
 use eraser::{begin_erase, cancel_erase, finalize_erase_patch, sweep_erase};
 use ink::{begin_wet_stroke, finalize_wet_stroke, finish_wet_sample, push_wet_sample};
 use presence::PeerTracker;
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 pub use action_policy::ActionContext;
@@ -986,23 +986,17 @@ impl CanvasEngine {
         let id = self.alloc_node_id("card");
         let z_order = self.alloc_foreground_z_order();
         let fill = Oklch::new(0.205, 0.0, 0.0, 1.0);
-        let node = Node {
-            id: id.clone(),
-            parent: None,
+        let node = Node::new(
+            id.clone(),
             bounds,
-            rotation_rad: 0.0,
             z_order,
-            kind: NodeKind::Card {
+            NodeKind::Card {
                 text_key: id.0.clone(),
                 fill,
                 style,
             },
-            extra: BTreeMap::new(),
-        };
-        self.dispatch(&Command::CreateNode {
-            node,
-            agent_turn: None,
-        })?;
+        );
+        self.dispatch(&Command::create(node))?;
         if !label.is_empty() {
             let _ = self.sync.apply_local_text_splice(
                 &id.0,
@@ -1296,10 +1290,7 @@ impl CanvasEngine {
                 finish_wet_sample(&mut wet, self.camera, sample);
                 let z_order = self.alloc_foreground_z_order();
                 let node = finalize_wet_stroke(wet, z_order);
-                let _ = self.dispatch(&Command::CreateNode {
-                    node,
-                    agent_turn: None,
-                });
+                let _ = self.dispatch(&Command::create(node));
                 self.queue_presence_screen(Some(sample.screen));
             }
             ToolState::Erasing(mut erase) => {

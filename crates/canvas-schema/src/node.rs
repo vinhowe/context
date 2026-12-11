@@ -45,6 +45,28 @@ pub struct InkPointDelta {
     pub tilt_y: f32,
 }
 
+impl InkPointDelta {
+    /// Construct an `InkPointDelta` with explicit delta, timing, pressure, and tilt.
+    #[must_use]
+    pub const fn new(
+        dx: f32,
+        dy: f32,
+        dt_ms: u32,
+        pressure: f32,
+        tilt_x: f32,
+        tilt_y: f32,
+    ) -> Self {
+        Self {
+            dx,
+            dy,
+            dt_ms,
+            pressure,
+            tilt_x,
+            tilt_y,
+        }
+    }
+}
+
 #[cfg(kani)]
 pub(crate) use crate::snapshot_url::{has_event_handler_attr, has_xml_ns_prefix_tag};
 /// Vector ink stroke stored with origin + timing deltas (plus optional OCR metadata).
@@ -66,6 +88,28 @@ pub struct InkStroke {
 }
 
 impl InkStroke {
+    /// Construct an `InkStroke` with no OCR metadata yet.
+    #[must_use]
+    pub const fn new(
+        origin: Vec2,
+        created_at_ms: i64,
+        color: Oklch,
+        base_width: f32,
+        points: Vec<InkPointDelta>,
+    ) -> Self {
+        Self {
+            origin,
+            created_at_ms,
+            color,
+            base_width,
+            points,
+            ocr_text: None,
+            ocr_confidence: None,
+            ocr_lang: None,
+            ocr_updated_at_ms: None,
+        }
+    }
+
     /// Validate finite origin, positive width, finite point deltas, and `0.0..=1.0` OCR confidence.
     #[must_use]
     pub fn is_valid(&self) -> bool {
@@ -289,6 +333,41 @@ pub const ASPECT_LOCKED_EXTRA_KEY: &str = "aspect_locked";
 pub const UNTRUSTED_WIDGET_EXTRA_KEY: &str = "untrusted_html";
 
 impl Node {
+    /// Construct a root-level, unrotated `Node` with empty `extra` metadata.
+    #[must_use]
+    pub fn new(id: NodeId, bounds: Rect, z_order: impl Into<String>, kind: NodeKind) -> Self {
+        Self {
+            id,
+            parent: None,
+            bounds,
+            rotation_rad: 0.0,
+            z_order: z_order.into(),
+            kind,
+            extra: BTreeMap::new(),
+        }
+    }
+
+    /// Attach an optional parent container ID.
+    #[must_use]
+    pub fn with_parent(mut self, parent: impl Into<Option<NodeId>>) -> Self {
+        self.parent = parent.into();
+        self
+    }
+
+    /// Set the node's rotation in radians.
+    #[must_use]
+    pub const fn with_rotation(mut self, rotation_rad: f64) -> Self {
+        self.rotation_rad = rotation_rad;
+        self
+    }
+
+    /// Set the node's opaque extra metadata map.
+    #[must_use]
+    pub fn with_extra(mut self, extra: BTreeMap<String, serde_json::Value>) -> Self {
+        self.extra = extra;
+        self
+    }
+
     /// Return `true` if this node is locked against interactive selection, transforms, and deletion.
     #[must_use]
     pub const fn is_locked(&self) -> bool {

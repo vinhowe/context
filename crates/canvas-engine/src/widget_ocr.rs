@@ -127,10 +127,7 @@ impl CanvasEngine {
         if count == 0 {
             return 0;
         }
-        let cmd = Command::UpdateNodes {
-            nodes: updated_nodes,
-            agent_turn: None,
-        };
+        let cmd = Command::update(updated_nodes);
         let Ok(patch) = resolve_command(&self.sync.view_doc, &cmd) else {
             return 0;
         };

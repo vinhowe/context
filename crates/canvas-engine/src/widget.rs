@@ -10,7 +10,6 @@ use crate::state::ToolState;
 use canvas_math::{Camera, Rect, Vec2};
 use canvas_schema::{Command, Node, NodeId, NodeKind, Rejection, is_safe_widget_snapshot_url};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 /// Visible AI widget projected to screen coordinates for `WidgetLayer` / `WidgetOverlayView`.
 /// Carries lightweight metadata only (`html_hash` + `has_snapshot`); raw HTML is fetched lazily
@@ -186,13 +185,11 @@ impl CanvasEngine {
         } else {
             spec.state_json
         };
-        let node = Node {
-            id: id.clone(),
-            parent: None,
+        let node = Node::new(
+            id.clone(),
             bounds,
-            rotation_rad: 0.0,
             z_order,
-            kind: NodeKind::Widget {
+            NodeKind::Widget {
                 bundle_id: spec.bundle_id,
                 state_json,
                 title: spec.title,
@@ -201,12 +198,8 @@ impl CanvasEngine {
                 summary: spec.summary,
                 error_message: None,
             },
-            extra: BTreeMap::new(),
-        };
-        self.dispatch(&Command::CreateNode {
-            node,
-            agent_turn: None,
-        })?;
+        );
+        self.dispatch(&Command::create(node))?;
         Ok(id)
     }
 
@@ -239,11 +232,7 @@ impl CanvasEngine {
                 Some(next_summary)
             };
         }
-        self.dispatch(&Command::UpdateNodes {
-            nodes: vec![next],
-            agent_turn: None,
-        })
-        .is_ok()
+        self.dispatch(&Command::update(vec![next])).is_ok()
     }
 
     /// Update passive widget runtime metadata (`snapshot_data_url` / `error_message`) without polluting undo.
@@ -290,10 +279,7 @@ impl CanvasEngine {
     }
 
     fn apply_non_undoable_update(&mut self, node: Node) -> bool {
-        let cmd = Command::UpdateNodes {
-            nodes: vec![node],
-            agent_turn: None,
-        };
+        let cmd = Command::update(vec![node]);
         let Ok(patch) = resolve_command(&self.sync.view_doc, &cmd) else {
             return false;
         };

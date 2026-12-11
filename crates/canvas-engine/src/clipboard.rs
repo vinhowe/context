@@ -341,11 +341,7 @@ pub fn paste_clipboard(engine: &mut CanvasEngine) -> ActionEffect {
     engine.clipboard = Some(payload);
 
     if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: cloned.nodes,
-            agent_turn: None,
-        })
+        .dispatch(&Command::replace(Vec::new(), cloned.nodes))
         .is_ok()
     {
         apply_text_copies(engine, cloned.text_copies);
@@ -383,11 +379,7 @@ pub fn duplicate_selection(engine: &mut CanvasEngine) {
     );
 
     if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: cloned.nodes,
-            agent_turn: None,
-        })
+        .dispatch(&Command::replace(Vec::new(), cloned.nodes))
         .is_ok()
     {
         apply_text_copies(engine, cloned.text_copies);

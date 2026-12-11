@@ -6,7 +6,6 @@ use crate::mcp::{
 use canvas_schema::{Command, Node, NodeId, NodeKind};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[derive(Deserialize)]
@@ -79,13 +78,11 @@ async fn call_create_widget(
     let bounds = parsed.bounds.resolve(320.0, 220.0);
     let state_json = parse_optional_state_json(parsed.state_json)?.unwrap_or_else(|| "{}".into());
     let agent_turn = to_agent_turn(parsed.agent_turn);
-    let mut node = Node {
-        id: node_id.clone(),
-        parent: None,
+    let mut node = Node::new(
+        node_id.clone(),
         bounds,
-        rotation_rad: 0.0,
-        z_order: format!("z{}", node_id.0),
-        kind: NodeKind::Widget {
+        format!("z{}", node_id.0),
+        NodeKind::Widget {
             bundle_id: parsed.bundle_id,
             state_json,
             title: parsed.title,
@@ -94,14 +91,16 @@ async fn call_create_widget(
             summary: parsed.summary,
             error_message: None,
         },
-        extra: BTreeMap::new(),
-    };
+    );
     if trust == McpTrust::Guest {
         crate::mcp_guest::sanitize_guest_node(&mut node)?;
     }
     let (server_seq, _) = state
         .hub
-        .dispatch_agent_command(&board_id, &Command::CreateNode { node, agent_turn })
+        .dispatch_agent_command(
+            &board_id,
+            &Command::create(node).with_agent_turn(agent_turn),
+        )
         .await?;
     Ok(json!({
         "board_id": board_id.0,

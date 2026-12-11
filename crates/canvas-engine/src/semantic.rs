@@ -1,18 +1,17 @@
 //! Canonical Semantic Tree projection shared across client VoiceOver/ARIA (`CanvasEngine`)
 //! and server AI MCP (`apps/canvas-server`).
 
-#[path = "semantic_labels.rs"]
-mod labels;
-
-pub(crate) use labels::concise_state_preview;
-use labels::{describe_media_label, describe_widget_label, hash_media_kind};
+pub(crate) use canvas_schema::concise_state_preview;
 
 use crate::layout_cache::{LayoutRuntime, PerFrameTextMemo};
 use crate::pack_viewport::cache::Fnv1aHasher;
 use crate::scene::EffectiveScene;
 use canvas_layout::{RatexMathLayouter, layout_card_styled_with_context};
 use canvas_math::{Camera, Rect, Vec2};
-use canvas_schema::{Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree};
+use canvas_schema::{
+    MediaSource, Node, NodeId, NodeKind, SemanticNode, SemanticRole, SemanticTree,
+    describe_media_label, describe_widget_label,
+};
 use canvas_sync::{BoardDoc, TextCrdt};
 use core::hash::{Hash, Hasher};
 use std::collections::{BTreeMap, HashMap};
@@ -244,7 +243,13 @@ fn hash_node_kind(
         }
         NodeKind::Media {
             source, is_locked, ..
-        } => hash_media_kind(source, *is_locked, h),
+        } => {
+            (6_u8, is_locked).hash(h);
+            match source {
+                MediaSource::Image { blob, mime } => (1_u8, &blob.0, mime).hash(h),
+                MediaSource::PdfPage { blob, page_index } => (2_u8, &blob.0, page_index).hash(h),
+            }
+        }
         NodeKind::Widget {
             bundle_id,
             state_json,

@@ -191,11 +191,8 @@ impl BoardHub {
                     pick_critique_bounds(&state.doc.nodes, target_node.as_ref(), spec.pos, height);
                 let (insert, conn_id) =
                     self.build_critique_nodes(&critique_id, bounds, target_node.as_ref(), spec);
-                let cmd = Command::ReplaceNodes {
-                    remove: Vec::new(),
-                    insert,
-                    agent_turn: Some(spec.agent_turn.clone()),
-                };
+                let cmd = Command::replace(Vec::new(), insert)
+                    .with_agent_turn(Some(spec.agent_turn.clone()));
                 let patch =
                     resolve_command(&state.doc, &cmd).map_err(|r| format!("rejected: {r:?}"))?;
                 let outcome = state.handle_push(op_id, patch);
@@ -251,19 +248,17 @@ impl BoardHub {
                 "resolved": false
             }),
         );
-        let critique_card = Node {
-            id: critique_id.clone(),
-            parent: None,
+        let critique_card = Node::new(
+            critique_id.clone(),
             bounds,
-            rotation_rad: 0.0,
-            z_order: format!("z{}", critique_id.0),
-            kind: NodeKind::Card {
+            format!("z{}", critique_id.0),
+            NodeKind::Card {
                 text_key: critique_id.0.clone(),
                 fill: spec.severity.card_fill(),
                 style: CardStyle::card(),
             },
-            extra,
-        };
+        )
+        .with_extra(extra);
         let mut insert = vec![critique_card];
         let end = if let Some(target) = target_node {
             Some((
@@ -338,18 +333,16 @@ fn build_critique_connector(
         (critique_bounds.x + critique_bounds.width).max(target_bounds.x + target_bounds.width);
     let max_y =
         (critique_bounds.y + critique_bounds.height).max(target_bounds.y + target_bounds.height);
-    Node {
-        id: id.clone(),
-        parent: None,
-        bounds: Rect::new(
+    Node::new(
+        id.clone(),
+        Rect::new(
             min_x,
             min_y,
             (max_x - min_x).max(1.0),
             (max_y - min_y).max(1.0),
         ),
-        rotation_rad: 0.0,
-        z_order: format!("z{}", id.0),
-        kind: NodeKind::Connector {
+        format!("z{}", id.0),
+        NodeKind::Connector {
             start: ConnectorEndpoint::bound_fixed(critique_id.clone(), Vec2::new(0.0, 0.5)),
             end: end_ep,
             color: severity.connector_color(),
@@ -359,8 +352,7 @@ fn build_critique_connector(
             routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
-        extra: BTreeMap::new(),
-    }
+    )
 }
 
 #[derive(Deserialize)]

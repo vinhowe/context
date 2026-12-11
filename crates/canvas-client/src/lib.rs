@@ -222,14 +222,7 @@ pub(crate) fn finite_ms(ts_ms: f64) -> i64 {
 }
 
 pub(crate) fn make_sample(x: f64, y: f64, ts_ms: f64, pressure: f32) -> StylusSample {
-    StylusSample {
-        screen: Vec2::new(x, y),
-        timestamp_ms: finite_ms(ts_ms),
-        pressure,
-        tilt_x: 0.0,
-        tilt_y: 0.0,
-        is_predicted: false,
-    }
+    StylusSample::new(Vec2::new(x, y), finite_ms(ts_ms), pressure)
 }
 
 pub(crate) fn decode_packed_samples(packed: &[f64]) -> Vec<StylusSample> {

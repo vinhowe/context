@@ -111,6 +111,22 @@ pub struct LiveNodePose {
     pub media_crop: Option<Rect>,
 }
 
+impl LiveNodePose {
+    /// Construct a base `LiveNodePose` with no kind-specific overrides.
+    #[must_use]
+    pub const fn new(node_id: NodeId, bounds: Rect, rotation_rad: f64) -> Self {
+        Self {
+            node_id,
+            bounds,
+            rotation_rad,
+            ink_transform: None,
+            connector_endpoints: None,
+            text_sizing: None,
+            media_crop: None,
+        }
+    }
+}
+
 /// Kind of rectangular rubber-band creation preview being dragged by a remote peer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

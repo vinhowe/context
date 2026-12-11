@@ -10,7 +10,6 @@ use canvas_schema::{
 };
 use ink_widgets::{build_ink_zone, build_widget_zone};
 use serde::Serialize;
-use std::collections::BTreeMap;
 
 /// Supported virtual stress benchmark presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,15 +136,7 @@ pub(super) fn node_shell(
     z: &mut ZGen,
     kind: NodeKind,
 ) -> Node {
-    Node {
-        id: NodeId(id),
-        parent: parent.map(|p| NodeId(p.to_owned())),
-        bounds,
-        rotation_rad: 0.0,
-        z_order: z.next(),
-        kind,
-        extra: BTreeMap::new(),
-    }
+    Node::new(NodeId(id), bounds, z.next(), kind).with_parent(parent.map(|p| NodeId(p.to_owned())))
 }
 
 pub(super) fn make_section(

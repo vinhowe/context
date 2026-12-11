@@ -154,11 +154,7 @@ pub(super) fn commit_alt_drag(engine: &mut CanvasEngine, drag: DraggingState, ac
     let _ = apply_section_drop_reparenting(engine, &ac.clones, &ac.root_ids, &mut insert_nodes);
 
     if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: insert_nodes,
-            agent_turn: None,
-        })
+        .dispatch(&Command::replace(Vec::new(), insert_nodes))
         .is_ok()
     {
         apply_text_copies(engine, ac.text_copies);

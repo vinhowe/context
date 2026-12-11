@@ -372,12 +372,7 @@ pub fn set_section_hidden(engine: &mut CanvasEngine, node_id: &NodeId, is_hidden
         return true;
     }
     *h = is_hidden;
-    engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
+    engine.dispatch(&Command::update(vec![updated])).is_ok()
 }
 
 impl CanvasEngine {

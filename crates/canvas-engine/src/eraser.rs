@@ -113,15 +113,13 @@ pub(crate) fn sweep_erase(
 
         for frag in fragments {
             let new_id = alloc_id();
-            let frag_node = Node {
-                id: new_id.clone(),
-                parent: node.parent.clone(),
-                bounds: stroke_bounds(&frag),
-                rotation_rad: 0.0,
-                z_order: node.z_order.clone(),
-                kind: NodeKind::Ink(frag),
-                extra: BTreeMap::new(),
-            };
+            let frag_node = Node::new(
+                new_id.clone(),
+                stroke_bounds(&frag),
+                node.z_order.clone(),
+                NodeKind::Ink(frag),
+            )
+            .with_parent(node.parent.clone());
             doc.nodes.insert(new_id.clone(), frag_node.clone());
             erase.created.insert(new_id.clone());
             erase
@@ -163,11 +161,7 @@ pub fn finalize_erase_patch(erase: &ActiveErase, doc: &mut BoardDoc) -> Option<A
     if ops.is_empty() {
         return None;
     }
-    Some(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn: None,
-    })
+    Some(AtomicPatch::new(ops, inverse, None))
 }
 
 /// Roll back an in-flight eraser swipe cleanly on `PointerCancel`.
@@ -279,38 +273,34 @@ fn encode_fragment(template: &InkStroke, run: &[AbsPoint]) -> Option<InkStroke> 
     let first = run.first()?;
     let origin = first.pos;
     let mut points = Vec::with_capacity(run.len());
-    points.push(InkPointDelta {
-        dx: 0.0,
-        dy: 0.0,
-        dt_ms: 0,
-        pressure: first.pressure,
-        tilt_x: first.tilt_x,
-        tilt_y: first.tilt_y,
-    });
+    points.push(InkPointDelta::new(
+        0.0,
+        0.0,
+        0,
+        first.pressure,
+        first.tilt_x,
+        first.tilt_y,
+    ));
     let mut prev = origin;
     for pt in run.iter().skip(1) {
         let delta = pt.pos - prev;
-        points.push(InkPointDelta {
-            dx: delta.x as f32,
-            dy: delta.y as f32,
-            dt_ms: pt.dt_ms,
-            pressure: pt.pressure,
-            tilt_x: pt.tilt_x,
-            tilt_y: pt.tilt_y,
-        });
+        points.push(InkPointDelta::new(
+            delta.x as f32,
+            delta.y as f32,
+            pt.dt_ms,
+            pt.pressure,
+            pt.tilt_x,
+            pt.tilt_y,
+        ));
         prev = pt.pos;
     }
-    Some(InkStroke {
+    Some(InkStroke::new(
         origin,
-        created_at_ms: template.created_at_ms,
-        color: template.color,
-        base_width: template.base_width,
+        template.created_at_ms,
+        template.color,
+        template.base_width,
         points,
-        ocr_text: None,
-        ocr_confidence: None,
-        ocr_lang: None,
-        ocr_updated_at_ms: None,
-    })
+    ))
 }
 
 fn segment_aabb(a: Vec2, b: Vec2, pad: f64) -> Rect {

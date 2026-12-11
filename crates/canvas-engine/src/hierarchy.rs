@@ -83,15 +83,8 @@ pub fn group_selection(engine: &mut CanvasEngine) {
 
     let group_id = engine.alloc_node_id("group");
     let z_order = engine.alloc_foreground_z_order();
-    let group_node = Node {
-        id: group_id.clone(),
-        parent: common_parent,
-        bounds: group_bounds,
-        rotation_rad: 0.0,
-        z_order,
-        kind: NodeKind::Group,
-        extra: BTreeMap::new(),
-    };
+    let group_node = Node::new(group_id.clone(), group_bounds, z_order, NodeKind::Group)
+        .with_parent(common_parent);
 
     let mut insert = Vec::with_capacity(selected_nodes.len() + 1);
     insert.push(group_node);
@@ -101,11 +94,7 @@ pub fn group_selection(engine: &mut CanvasEngine) {
     }
 
     if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert,
-            agent_turn: None,
-        })
+        .dispatch(&Command::replace(Vec::new(), insert))
         .is_ok()
     {
         engine.selection.clear();
@@ -159,11 +148,7 @@ pub fn ungroup_selection(engine: &mut CanvasEngine) {
             next_sel.insert(node.id.clone());
         }
     }
-    let cmd = Command::ReplaceNodes {
-        remove: container_map.keys().cloned().collect(),
-        insert,
-        agent_turn: None,
-    };
+    let cmd = Command::replace(container_map.keys().cloned().collect(), insert);
     if engine.dispatch(&cmd).is_ok() {
         engine.selection = next_sel;
         engine.entered_group = None;
@@ -208,15 +193,13 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
     let parent_section =
         section_at_point(&engine.sync.view_doc, rect_center(bounds), &BTreeSet::new());
     let fill = Oklch::new(0.62, 0.0, 0.0, 0.14);
-    let section = Node {
-        id: id.clone(),
-        parent: parent_section.clone(),
+    let section = Node::new(
+        id.clone(),
         bounds,
-        rotation_rad: 0.0,
         z_order,
-        kind: NodeKind::section(format!("Section {}", section_count + 1), fill),
-        extra: BTreeMap::new(),
-    };
+        NodeKind::section(format!("Section {}", section_count + 1), fill),
+    )
+    .with_parent(parent_section.clone());
 
     let mut insert = vec![section];
     for existing in engine.sync.view_doc.nodes.values() {
@@ -246,11 +229,7 @@ pub fn finish_create_section(engine: &mut CanvasEngine, start_world: Vec2, end_w
 
     engine.set_tool_mode(ToolMode::Select);
     if engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert,
-            agent_turn: None,
-        })
+        .dispatch(&Command::replace(Vec::new(), insert))
         .is_ok()
     {
         engine.selection.clear();
@@ -280,12 +259,7 @@ pub fn set_section_title(engine: &mut CanvasEngine, node_id: &NodeId, title: &st
         return false;
     }
     *t = next_title;
-    engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
+    engine.dispatch(&Command::update(vec![updated])).is_ok()
 }
 
 /// Set or clear a Connector's mid-line label atomically.
@@ -306,12 +280,7 @@ pub fn set_connector_label(engine: &mut CanvasEngine, node_id: &NodeId, label: &
         return false;
     }
     *cur = next_label;
-    engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
+    engine.dispatch(&Command::update(vec![updated])).is_ok()
 }
 
 /// `Enter` on single selection: drill into Group (selecting first child), edit Card, or request Connector label edit.

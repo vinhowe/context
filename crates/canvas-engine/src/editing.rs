@@ -156,11 +156,13 @@ pub fn end_editing(engine: &mut CanvasEngine) {
         && style.chrome == CardChrome::Loose
     {
         if engine.sync.text.get_text(&text_key).trim().is_empty() {
-            let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
-                ops: vec![canvas_schema::NodeOp::Remove(node_id.clone())],
-                inverse: Vec::new(),
-                agent_turn: None,
-            });
+            let _ = engine
+                .sync
+                .queue_local_patch(canvas_schema::AtomicPatch::new(
+                    vec![canvas_schema::NodeOp::Remove(node_id.clone())],
+                    Vec::new(),
+                    None,
+                ));
             engine.selection.remove(&node_id);
         } else {
             fit_card_bounds_to_layout(engine, &node_id, &text_key);
@@ -403,9 +405,11 @@ fn fit_card_bounds_to_layout(engine: &mut CanvasEngine, node_id: &NodeId, text_k
             TextAlign::Right => resized.bounds.x -= dw,
         }
     }
-    let _ = engine.sync.queue_local_patch(canvas_schema::AtomicPatch {
-        ops: vec![canvas_schema::NodeOp::Upsert(resized)],
-        inverse: vec![canvas_schema::NodeOp::Upsert(existing)],
-        agent_turn: None,
-    });
+    let _ = engine
+        .sync
+        .queue_local_patch(canvas_schema::AtomicPatch::new(
+            vec![canvas_schema::NodeOp::Upsert(resized)],
+            vec![canvas_schema::NodeOp::Upsert(existing)],
+            None,
+        ));
 }

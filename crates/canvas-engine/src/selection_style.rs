@@ -209,10 +209,7 @@ pub(crate) fn mutate_selected_nodes(
         })
         .collect();
     if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::update(updated));
     }
 }
 

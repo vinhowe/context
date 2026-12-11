@@ -228,11 +228,7 @@ impl SyncServerState {
         for patch in patches {
             inverse.extend(patch.ops.iter().cloned());
         }
-        let undo_patch = AtomicPatch {
-            ops,
-            inverse,
-            agent_turn: None,
-        };
+        let undo_patch = AtomicPatch::new(ops, inverse, None);
         if let Err(reason) = validate_patch_geometry(&undo_patch) {
             return PushOutcome::Rejected(SyncServerMsg::Rejected { op_id, reason });
         }

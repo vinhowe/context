@@ -4,7 +4,6 @@ use canvas_engine::CanvasEngine;
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{BlobHash, Command, MediaSource, Node, NodeId, NodeKind};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_MEDIA_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -205,15 +204,12 @@ fn build_media_nodes(
         };
         let id = alloc_media_node_id(eng, "media", &ids);
         ids.push(id.clone());
-        nodes.push(Node {
+        nodes.push(Node::new(
             id,
-            parent: None,
             bounds,
-            rotation_rad: 0.0,
             z_order,
-            kind: NodeKind::media(item.source, item.is_locked),
-            extra: BTreeMap::new(),
-        });
+            NodeKind::media(item.source, item.is_locked),
+        ));
     }
     nodes
 }
@@ -248,16 +244,9 @@ pub fn create_media_from_json(eng: &mut CanvasEngine, spec_json: &str) -> String
         let Some(node) = nodes.into_iter().next() else {
             return String::new();
         };
-        Command::CreateNode {
-            node,
-            agent_turn: None,
-        }
+        Command::create(node)
     } else {
-        Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: nodes,
-            agent_turn: None,
-        }
+        Command::replace(Vec::new(), nodes)
     };
     if eng.dispatch(&cmd).is_err() {
         return String::new();

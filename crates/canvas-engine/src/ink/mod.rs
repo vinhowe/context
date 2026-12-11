@@ -8,7 +8,6 @@ use canvas_math::{Camera, LinearRgb, Oklch, Rect, Vec2};
 use canvas_schema::{
     InkLiveTransform, InkPointDelta, InkStroke, Node, NodeId, NodeKind, StylusSample,
 };
-use std::collections::BTreeMap;
 
 pub(crate) use cache::InkTessCache;
 pub use tessellate::pack_ink_segments;
@@ -103,14 +102,14 @@ pub fn begin_wet_stroke(
     base_width: f32,
 ) -> WetInkStroke {
     let origin = camera.screen_to_world(sample.screen);
-    let initial = InkPointDelta {
-        dx: 0.0,
-        dy: 0.0,
-        dt_ms: 0,
-        pressure: clamp_pressure(sample.pressure),
-        tilt_x: sample.tilt_x,
-        tilt_y: sample.tilt_y,
-    };
+    let initial = InkPointDelta::new(
+        0.0,
+        0.0,
+        0,
+        clamp_pressure(sample.pressure),
+        sample.tilt_x,
+        sample.tilt_y,
+    );
     WetInkStroke {
         stroke_id,
         origin,
@@ -174,14 +173,14 @@ fn append_wet_sample(
     if dist_sq < min_step * min_step {
         return;
     }
-    wet.points.push(InkPointDelta {
-        dx: delta.x as f32,
-        dy: delta.y as f32,
+    wet.points.push(InkPointDelta::new(
+        delta.x as f32,
+        delta.y as f32,
         dt_ms,
-        pressure: clamp_pressure(sample.pressure),
-        tilt_x: sample.tilt_x,
-        tilt_y: sample.tilt_y,
-    });
+        clamp_pressure(sample.pressure),
+        sample.tilt_x,
+        sample.tilt_y,
+    ));
     wet.prev_raw_world = wet.last_raw_world;
     wet.last_raw_world = raw_world;
     wet.last_world = world;
@@ -195,27 +194,15 @@ pub fn finalize_wet_stroke(mut wet: WetInkStroke, z_order: String) -> Node {
     if !wet.is_stylus {
         smooth::smooth_committed_deltas(wet.origin, &mut wet.points);
     }
-    let stroke = InkStroke {
-        origin: wet.origin,
-        created_at_ms: wet.created_at_ms,
-        color: wet.color,
-        base_width: wet.base_width,
-        points: wet.points,
-        ocr_text: None,
-        ocr_confidence: None,
-        ocr_lang: None,
-        ocr_updated_at_ms: None,
-    };
+    let stroke = InkStroke::new(
+        wet.origin,
+        wet.created_at_ms,
+        wet.color,
+        wet.base_width,
+        wet.points,
+    );
     let bounds = stroke_bounds(&stroke);
-    Node {
-        id: wet.stroke_id,
-        parent: None,
-        bounds,
-        rotation_rad: 0.0,
-        z_order,
-        kind: NodeKind::Ink(stroke),
-        extra: BTreeMap::new(),
-    }
+    Node::new(wet.stroke_id, bounds, z_order, NodeKind::Ink(stroke))
 }
 
 /// Compute tight axis-aligned world bounds padded by half stroke width.

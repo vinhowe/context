@@ -12,7 +12,6 @@ use canvas_schema::{
     is_valid_media_mime,
 };
 use serde::Serialize;
-use std::collections::BTreeMap;
 
 /// Canonical `FigJam`-aligned dimensions for `LinkUnfurlSize::Small` (compact horizontal card).
 pub const SMALL_UNFURL_WIDTH: f64 = 480.0;
@@ -233,13 +232,11 @@ impl CanvasEngine {
         );
         let id = self.alloc_node_id("link");
         let z_order = self.alloc_foreground_z_order();
-        let node = Node {
-            id: id.clone(),
-            parent: None,
+        let node = Node::new(
+            id.clone(),
             bounds,
-            rotation_rad: 0.0,
             z_order,
-            kind: NodeKind::LinkUnfurl {
+            NodeKind::LinkUnfurl {
                 url: trimmed.to_owned(),
                 title,
                 description,
@@ -250,13 +247,8 @@ impl CanvasEngine {
                 thumbnail_mime,
                 size,
             },
-            extra: BTreeMap::new(),
-        };
-        self.dispatch(&Command::CreateNode {
-            node,
-            agent_turn: None,
-        })
-        .ok()?;
+        );
+        self.dispatch(&Command::create(node)).ok()?;
         self.selection.clear();
         self.selection.insert(id.clone());
         Some(id)
@@ -316,12 +308,8 @@ impl CanvasEngine {
             thumbnail_mime: next_thumb_mime,
             size: next_size,
         };
-        self.dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
+        self.dispatch(&Command::replace(Vec::new(), vec![updated]))
+            .is_ok()
     }
 }
 

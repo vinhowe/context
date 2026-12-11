@@ -1,5 +1,6 @@
 use super::*;
 use canvas_sync::TextCrdt;
+use std::collections::BTreeMap;
 
 fn sample(x: f64, y: f64, ts: i64) -> StylusSample {
     StylusSample {

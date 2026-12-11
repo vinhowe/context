@@ -17,14 +17,14 @@ fn build_ink_points(seed: usize) -> Vec<InkPointDelta> {
             let nx = t * 210.0;
             let ny = (t * std::f64::consts::PI * 5.0 + seed_f * 0.6).sin() * 44.0
                 + (t * std::f64::consts::PI * 2.0).cos() * 14.0;
-            let pt = InkPointDelta {
-                dx: (nx - prev_x) as f32,
-                dy: (ny - prev_y) as f32,
-                dt_ms: 8,
-                pressure: (0.35 + 0.5 * (t * std::f64::consts::PI).sin()) as f32,
-                tilt_x: 0.0,
-                tilt_y: 0.0,
-            };
+            let pt = InkPointDelta::new(
+                (nx - prev_x) as f32,
+                (ny - prev_y) as f32,
+                8,
+                (0.35 + 0.5 * (t * std::f64::consts::PI).sin()) as f32,
+                0.0,
+                0.0,
+            );
             prev_x = nx;
             prev_y = ny;
             pt
@@ -53,22 +53,18 @@ pub(super) fn build_ink_zone(
         let ox = 80.0 + ((i % spec.ink_cols) as f64) * 242.0;
         let oy = origin_y + 110.0 + ((i / spec.ink_cols) as f64) * 185.0;
         let tr = i % 2 == 1;
-        let kind = NodeKind::Ink(InkStroke {
-            origin: Vec2::new(ox, oy),
-            created_at_ms: 1_700_000_000_000_i64.saturating_add(i64::try_from(i).unwrap_or(0)),
-            color: Oklch::new(
+        let kind = NodeKind::Ink(InkStroke::new(
+            Vec2::new(ox, oy),
+            1_700_000_000_000_i64.saturating_add(i64::try_from(i).unwrap_or(0)),
+            Oklch::new(
                 if tr { 0.62 } else { 0.32 },
                 0.17,
                 ((i * 29) % 360) as f32,
                 if tr { 0.45 } else { 1.0 },
             ),
-            base_width: if tr { 10.0 } else { 3.5 },
-            points: build_ink_points(i),
-            ocr_text: None,
-            ocr_confidence: None,
-            ocr_lang: None,
-            ocr_updated_at_ms: None,
-        });
+            if tr { 10.0 } else { 3.5 },
+            build_ink_points(i),
+        ));
         nodes.push(node_shell(
             format!("vstress-ink-{i}"),
             Some(sec_id),
