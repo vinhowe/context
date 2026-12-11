@@ -43,13 +43,6 @@ export class CanvasInlineEditController {
     else styles.setWidgetTitle(id, value);
   };
 
-  readonly commitSection = (id: string, title: string): void => this.commit("section", id, title);
-  readonly cancelSection = (): void => this.set("section", null);
-  readonly commitConnector = (id: string, label: string): void => this.commit("connector", id, label);
-  readonly cancelConnector = (): void => this.set("connector", null);
-  readonly commitWidget = (id: string, title: string): void => this.commit("widget", id, title);
-  readonly cancelWidget = (): void => this.set("widget", null);
-
   readonly reset = (): void => {
     this.set("section", null, false);
     this.set("connector", null, false);
