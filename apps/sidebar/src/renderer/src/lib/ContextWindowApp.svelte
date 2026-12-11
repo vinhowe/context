@@ -269,7 +269,11 @@
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = navTargets.draft;
     const matched = agentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
-    timeline.captureNewAgentThread({ environmentId, threadId, title: matched?.title ?? pending?.title ?? threadId });
+    timeline.captureNewAgentThread({
+      environmentId,
+      threadId,
+      title: matched?.title ?? pending?.title ?? "New thread",
+    });
     ws.openAgentThread(environmentId, threadId);
     if (!pending) return;
     navTargets.draft = null;

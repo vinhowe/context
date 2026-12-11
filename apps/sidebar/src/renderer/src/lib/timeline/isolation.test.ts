@@ -4,6 +4,7 @@ import {
   isBarePickerLayout,
   isSurfaceAllowedInTask,
   isTabAllowedInActiveWorkspace,
+  preferredBrowserTabForActiveWorkspace,
   resolveClosedTabReplacement,
   resolveTargetWorkspaceForSurface,
   sanitizeTimelineState,
@@ -15,6 +16,7 @@ import {
   linkAgentThread,
   linkTab,
   parseTimelineState,
+  pauseTask,
   setTaskLayout,
   setUnassignedLayout,
 } from "./model";
@@ -150,5 +152,25 @@ describe("workspace isolation invariants", () => {
 
     const cards = buildTaskCardEntries(state, T0 + 120_000);
     expect(cards.map((c) => `${c.task.name}:${c.active}`)).toEqual(["Task B:true", "Task A:false"]);
+  });
+
+  it("scopes preferredBrowserTabForActiveWorkspace to the active workspace and ignores foreign activeTabUid", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 60_000)!;
+    let state = linkTab(b.state, a.task.id, "tab-a1");
+    state = linkTab(state, b.task.id, "tab-b1");
+    state = linkTab(state, b.task.id, "tab-b2");
+
+    // Task B is active, Chromium's global activeTabUid is Task A's tab -> must pick Task B's tab, never Task A's.
+    expect(preferredBrowserTabForActiveWorkspace(state, ["tab-a1", "tab-b1", "tab-b2"], "tab-a1")).toBe("tab-b1");
+    // When Chromium's activeTabUid belongs to Task B, prefer it.
+    expect(preferredBrowserTabForActiveWorkspace(state, ["tab-a1", "tab-b1", "tab-b2"], "tab-b2")).toBe("tab-b2");
+    // When active task has no live browser tabs, return null (open fresh in active task) instead of foreign tab.
+    const c = createTask(state, "Task C", T0 + 120_000)!;
+    expect(preferredBrowserTabForActiveWorkspace(c.state, ["tab-a1", "tab-b1"], "tab-a1")).toBeNull();
+    // When paused (Unassigned), ignore task-owned activeTabUid and pick only unassigned live tabs.
+    const paused = pauseTask(state, T0 + 180_000);
+    expect(preferredBrowserTabForActiveWorkspace(paused, ["tab-a1", "tab-free"], "tab-a1")).toBe("tab-free");
+    expect(preferredBrowserTabForActiveWorkspace(paused, ["tab-a1", "tab-b1"], "tab-a1")).toBeNull();
   });
 });

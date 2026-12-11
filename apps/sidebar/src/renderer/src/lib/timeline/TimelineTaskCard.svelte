@@ -26,6 +26,7 @@
     entry,
     expanded,
     liveTabsByUid,
+    liveTitlesByKey,
     focusedSurfaceKey,
     visibleSurfaceKeys,
     tasksForTab,
@@ -58,6 +59,7 @@
     entry: TaskCardEntry;
     expanded: boolean;
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>;
+    liveTitlesByKey: ReadonlyMap<string, string>;
     focusedSurfaceKey: string | null;
     visibleSurfaceKeys: ReadonlySet<string>;
     tasksForTab: (uid: string) => readonly TimelineTask[];
@@ -90,7 +92,7 @@
 
   let showClosed = $state(false);
   const dropOver = $derived(drag.isOver(entry.task.id));
-  const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid));
+  const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
   const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
   const itemCount = $derived(
     liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,

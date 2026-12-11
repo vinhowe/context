@@ -9,7 +9,7 @@ import {
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
 } from "./splits";
-import { buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
+import { buildLiveTitleMap, buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
 
 const T0 = Date.UTC(2026, 11, 11, 19, 0, 0);
 
@@ -140,5 +140,33 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     expect(separated.splitGroups).toBeUndefined();
     expect(listLeaves(separated.layout!.root)).toHaveLength(1);
     expect(buildTaskSidebarEntries(separated, new Map()).every((e) => e.kind === "single")).toBe(true);
+  });
+
+  it("resolves live titles for agent, outliner, and canvas links over stale or raw-ID cached titles", () => {
+    const a = createTask(EMPTY_TIMELINE, "Work", T0)!;
+    const state = linkAgentThread(a.state, a.task.id, {
+      environmentId: "env",
+      threadId: "thread:project:abc123",
+      title: "thread:project:abc123",
+    });
+    const liveTitles = buildLiveTitleMap({
+      agentThreads: [
+        {
+          key: "env/thread:project:abc123",
+          environmentId: "env",
+          threadId: "thread:project:abc123",
+          title: "Fix external URL routing",
+          projectName: "note-agent",
+          machineLabel: "local",
+          archived: false,
+        },
+      ],
+      outlinerThreads: [],
+      canvasBoards: [],
+    });
+    const entries = buildTaskSidebarEntries(state.tasks[0]!, new Map(), liveTitles);
+    expect(entries[0]?.kind === "single" && entries[0].item.kind === "agent" && entries[0].item.link.title).toBe(
+      "Fix external URL routing",
+    );
   });
 });

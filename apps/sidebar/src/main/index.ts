@@ -225,8 +225,7 @@ function watchActivate(targets: ActivateTargets & { context: ContextWindow }): v
     handleAppActivate(targets);
   };
   externalUrls?.attach((url) => {
-    targets.context.show({ kind: "browser" });
-    void browserManager?.createTab(url, true).catch(() => undefined);
+    targets.context.show({ kind: "browser", url });
   });
   app.on("activate", onActivate);
   app.on("second-instance", (_e, argv) => {

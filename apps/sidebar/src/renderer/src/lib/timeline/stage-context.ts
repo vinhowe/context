@@ -31,14 +31,15 @@ function describeBrowser(tab: BrowserTabSummary | null): PaneMeta {
   return { icon: "globe", title, subtitle: tab?.url ?? "" };
 }
 
-function describeAgent(threadId: string, info: AgentThreadSummary | null): PaneMeta {
+function describeAgent(info: AgentThreadSummary | null): PaneMeta {
   const subtitle = info ? `${info.projectName}, ${info.machineLabel}` : "";
-  return { icon: "bot", title: info?.title ?? threadId, subtitle };
+  const title = info?.title && info.title.length > 0 ? info.title : "New thread";
+  return { icon: "bot", title, subtitle };
 }
 
 export function describePaneSurface(surface: PaneSurface, info: PaneInfoLookup): PaneMeta {
   if (surface.kind === "browser") return describeBrowser(info.browserTab);
-  if (surface.kind === "agent") return describeAgent(surface.threadId, info.agentInfo);
+  if (surface.kind === "agent") return describeAgent(info.agentInfo);
   if (surface.kind === "canvas") {
     return { icon: "pen", title: info.canvasInfo?.title ?? surface.boardId, subtitle: "Canvas" };
   }
@@ -68,8 +69,7 @@ export function resolveSurfaceTitleFromLists(surface: PaneSurface, lists: Surfac
     return describeBrowser(lists.liveTabs.find((t) => t.uid === surface.tabUid) ?? null).title;
   }
   if (surface.kind === "agent") {
-    return describeAgent(surface.threadId, findAgentInfo(lists.agentThreads, surface.environmentId, surface.threadId))
-      .title;
+    return describeAgent(findAgentInfo(lists.agentThreads, surface.environmentId, surface.threadId)).title;
   }
   if (surface.kind === "canvas")
     return lists.canvasBoards.find((b) => b.id === surface.boardId)?.title ?? surface.boardId;

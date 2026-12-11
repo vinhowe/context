@@ -12,7 +12,7 @@ import type { CanvasBoardsStore } from "../canvas-boards.svelte";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
 import { pruneSlotsForLayout } from "./browser-bridge";
-import { resolveTargetWorkspaceForSurface } from "./isolation";
+import { preferredBrowserTabForActiveWorkspace, resolveTargetWorkspaceForSurface } from "./isolation";
 import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { WorkspaceStageContext } from "./stage-context";
@@ -273,7 +273,12 @@ function openBrowserTabInStage(
 }
 
 function openActiveBrowserInStage(deps: WorkspaceActionsDeps): void {
-  const uid = deps.browserStore.snapshot.activeTabUid ?? deps.browserStore.snapshot.tabs[0]?.uid;
+  const liveUids = deps.browserStore.snapshot.tabs.map((t) => t.uid);
+  const uid = preferredBrowserTabForActiveWorkspace(
+    deps.timeline.state,
+    liveUids,
+    deps.browserStore.snapshot.activeTabUid,
+  );
   if (uid) openBrowserTabInStage(deps, uid, false);
   else openTabIntoPane(deps, undefined, undefined);
 }

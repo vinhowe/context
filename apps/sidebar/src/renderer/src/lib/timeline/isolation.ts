@@ -158,6 +158,32 @@ export function sanitizeTimelineState(state: TimelineState): TimelineState {
   };
 }
 
+function preferredTabForTask(task: TimelineTask, liveSet: ReadonlySet<string>): string | null {
+  for (const key of task.itemMru ?? []) {
+    if (!key.startsWith("tab:")) continue;
+    const uid = key.slice(4);
+    if (liveSet.has(uid) && task.tabUids.includes(uid)) return uid;
+  }
+  return task.tabUids.find((uid) => liveSet.has(uid)) ?? null;
+}
+
+/** Pick the best live browser tab owned by the active workspace (never a foreign task's tab). */
+export function preferredBrowserTabForActiveWorkspace(
+  state: TimelineState,
+  liveTabUids: readonly string[],
+  activeTabUid: string | null,
+): string | null {
+  const liveSet = new Set(liveTabUids);
+  if (activeTabUid && liveSet.has(activeTabUid) && isTabAllowedInActiveWorkspace(state, activeTabUid)) {
+    return activeTabUid;
+  }
+  if (state.activeTaskId) {
+    const task = state.tasks.find((t) => t.id === state.activeTaskId);
+    return task ? preferredTabForTask(task, liveSet) : null;
+  }
+  return liveTabUids.find((uid) => !isTabOwnedByAnyTask(state, uid)) ?? null;
+}
+
 /** Only allow a browser close-tab fallback `nextUid` if it belongs to the currently active workspace. */
 export function resolveClosedTabReplacement(state: TimelineState, nextUid: string | null): string | null {
   if (nextUid === null) return null;

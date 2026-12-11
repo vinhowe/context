@@ -11,6 +11,7 @@
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
+  import { buildLiveTitleMap } from "./task-items";
   import type { TimelineStore } from "./store.svelte";
   import type {
     CanvasBoardOption,
@@ -97,6 +98,7 @@
 
   const liveTabs = $derived(browserStore.snapshot.tabs);
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
+  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards }));
   const unassigned = $derived(timeline.unassignedTabs(liveTabs));
   const unassignedActive = $derived(timeline.state.activeTaskId === null);
   const extCount = $derived(browserStore.snapshot.extensions.length);
@@ -187,6 +189,7 @@
         {entry}
         expanded={!collapsedTasks.has(entry.task.id)}
         {liveTabsByUid}
+        {liveTitlesByKey}
         {focusedSurfaceKey}
         {visibleSurfaceKeys}
         tasksForTab={(uid: string) => timeline.tasksForTab(uid)}
