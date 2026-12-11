@@ -129,4 +129,29 @@ describe("workspace multiplexer layout tree", () => {
     const afterRemoveLast = removeSurfaceFromLayout(afterRemoveOne, "agent:local/t1");
     expect(listLeaves(afterRemoveLast!.root).map((l) => l.surface)).toEqual([{ kind: "picker" }]);
   });
+
+  it("equalizes contiguous same-axis splits tmux-style (3-way and 4-way) and rebalances on close", () => {
+    const one = singlePaneLayout({ kind: "browser", tabUid: "t1" }, "p1");
+    const two = splitPane(one, "p1", "row", { kind: "browser", tabUid: "t2" });
+    const p2Id = listLeaves(two.root)[1]!.id;
+    const three = splitPane(two, p2Id, "row", { kind: "browser", tabUid: "t3" });
+    expect(three.root.kind).toBe("split");
+    if (three.root.kind === "split") {
+      expect(three.root.ratio).toBe(0.333);
+      expect(three.root.second.kind).toBe("split");
+      if (three.root.second.kind === "split") expect(three.root.second.ratio).toBe(0.5);
+    }
+
+    const p3Id = listLeaves(three.root)[2]!.id;
+    const four = splitPane(three, p3Id, "row", { kind: "browser", tabUid: "t4" });
+    if (four.root.kind === "split") expect(four.root.ratio).toBe(0.25);
+
+    // Closing back down from 3 to 2 rebalances to 50/50.
+    const backToTwo = closePane(three, p3Id)!;
+    expect(backToTwo.root.kind === "split" ? backToTwo.root.ratio : 0).toBe(0.5);
+
+    // L-shaped perpendicular split keeps 50% width for the stacked column.
+    const lShape = splitPane(two, p2Id, "col", { kind: "agent", environmentId: "local", threadId: "a1" });
+    expect(lShape.root.kind === "split" ? lShape.root.ratio : 0).toBe(0.5);
+  });
 });

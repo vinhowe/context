@@ -165,6 +165,23 @@ export function swapAdjacentLeaves(layout: WorkspaceLayout, surfaceKey: string, 
   return normalizeLayout(root, focusedPaneId, layout.zoomedPaneId, layout.label);
 }
 
+function axisSpan(node: PaneNode, axis: PaneAxis): number {
+  if (node.kind === "leaf" || node.axis !== axis) return 1;
+  return axisSpan(node.first, axis) + axisSpan(node.second, axis);
+}
+
+/** Equalize split ratios across contiguous same-axis chains (tmux even-horizontal / even-vertical). */
+function balanceAxisRatios(node: PaneNode): PaneNode {
+  if (node.kind === "leaf") return node;
+  const first = balanceAxisRatios(node.first);
+  const second = balanceAxisRatios(node.second);
+  const wFirst = axisSpan(first, node.axis);
+  const wSecond = axisSpan(second, node.axis);
+  const ratio = clampSplitRatio(wFirst / (wFirst + wSecond));
+  if (first === node.first && second === node.second && ratio === node.ratio) return node;
+  return { ...node, first, second, ratio };
+}
+
 export function splitPane(
   layout: WorkspaceLayout,
   targetPaneId: string,
@@ -185,7 +202,7 @@ export function splitPane(
     };
   });
   if (root === layout.root) return layout;
-  return normalizeLayout(root, newLeafId, null, layout.label);
+  return normalizeLayout(balanceAxisRatios(root), newLeafId, null, layout.label);
 }
 
 function removeLeaf(node: PaneNode, paneId: string): PaneNode | null {
@@ -207,7 +224,7 @@ export function closePane(layout: WorkspaceLayout, targetPaneId: string): Worksp
   if (!nextRoot) return null;
   const fallback = leaves[idx - 1]?.id ?? leaves[idx + 1]?.id ?? "";
   const nextFocus = layout.focusedPaneId === targetPaneId ? fallback : layout.focusedPaneId;
-  return normalizeLayout(nextRoot, nextFocus, layout.zoomedPaneId, layout.label);
+  return normalizeLayout(balanceAxisRatios(nextRoot), nextFocus, layout.zoomedPaneId, layout.label);
 }
 
 export function setPaneSurface(layout: WorkspaceLayout, paneId: string, surface: PaneSurface): WorkspaceLayout {
