@@ -1,48 +1,29 @@
-use canvas_engine::{CanvasEngine, KeyPress, ToolMode};
-use canvas_math::Vec2;
-use canvas_schema::{BoardId, InputEvent, NodeKind, StylusSample, ToolPreferences};
+mod common;
 
-fn stylus(x: f64, y: f64, ts_ms: i64) -> StylusSample {
-    StylusSample {
-        screen: Vec2::new(x, y),
-        pressure: 0.5,
-        tilt_x: 0.0,
-        tilt_y: 0.0,
-        timestamp_ms: ts_ms,
-        is_predicted: false,
-    }
-}
+use canvas_engine::ToolMode;
+use canvas_schema::{NodeKind, ToolPreferences};
+use common::{TestBoard, VP};
 
 #[test]
 fn highlighter_tool_emits_translucent_wide_ink_stroke_in_normal_z_order() {
-    let mut engine = CanvasEngine::new(BoardId("hl-draw".to_owned()));
-    let vp = Vec2::new(1280.0, 800.0);
+    let mut board = TestBoard::new("hl-draw");
 
     // Shift+P activates Highlighter via keymap.
-    let res = engine.handle_key_down(
-        &KeyPress {
-            key: "P",
-            code: "KeyP",
-            mods: 2,
-            now_ms: 100,
-        },
-        vp,
-    );
-    assert!(res.handled);
-    assert_eq!(engine.tool_mode, ToolMode::Highlighter);
+    assert!(board.press_key("P", "KeyP", 2, 100, VP).handled);
+    assert_eq!(board.tool_mode, ToolMode::Highlighter);
 
     // Preset selection and bracket sizing operate on highlighter presets (not pen presets).
-    engine.prefs.select_highlighter_preset(2); // 40.0px
-    assert!((engine.prefs.active_highlighter_width() - 40.0).abs() < 1e-4);
+    board.prefs.select_highlighter_preset(2); // 40.0px
+    assert!((board.prefs.active_highlighter_width() - 40.0).abs() < 1e-4);
 
-    engine.handle_input(&InputEvent::PointerDown(stylus(100.0, 100.0, 1000)));
-    engine.handle_input(&InputEvent::PointerMove(vec![
-        stylus(160.0, 110.0, 1016),
-        stylus(240.0, 120.0, 1032),
-    ]));
-    engine.handle_input(&InputEvent::PointerUp(stylus(240.0, 120.0, 1048)));
+    board.draw_stroke(&[
+        (100.0, 100.0, 1000),
+        (160.0, 110.0, 1016),
+        (240.0, 120.0, 1032),
+        (240.0, 120.0, 1048),
+    ]);
 
-    let stroke = engine
+    let stroke = board
         .doc()
         .nodes
         .values()
@@ -63,9 +44,8 @@ fn highlighter_tool_emits_translucent_wide_ink_stroke_in_normal_z_order() {
         stroke.base_width
     );
 
-    // Verify frame packing renders the translucent stroke via isolated pass without panics.
-    let _ = engine.prepare_frame(vp);
-    assert!(!engine.scratch().draw_ops().is_empty());
+    let _ = board.prepare_frame(VP);
+    assert!(!board.scratch().draw_ops().is_empty());
 }
 
 #[test]

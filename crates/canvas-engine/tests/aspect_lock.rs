@@ -1,120 +1,66 @@
-use canvas_engine::{ActionId, CanvasEngine, InvocationSource, ResizeHandle};
-use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{
-    BlobHash, BoardId, Command, MediaSource, Node, NodeId, NodeKind, StylusSample,
-};
-use std::collections::BTreeMap;
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "integration test assertions"
+)]
 
-fn sample(x: f64, y: f64, t: i64) -> StylusSample {
-    StylusSample {
-        screen: Vec2::new(x, y),
-        pressure: 0.5,
-        tilt_x: 0.0,
-        tilt_y: 0.0,
-        timestamp_ms: t,
-        is_predicted: false,
-    }
-}
+mod common;
 
-fn insert_node(
-    engine: &mut CanvasEngine,
-    id: &str,
-    bounds: Rect,
-    kind: NodeKind,
-) -> Result<NodeId, String> {
-    let node_id = NodeId(id.to_owned());
-    let node = Node {
-        id: node_id.clone(),
-        parent: None,
-        bounds,
-        rotation_rad: 0.0,
-        z_order: format!("a{id}"),
-        kind,
-        extra: BTreeMap::new(),
-    };
-    engine
-        .dispatch(&Command::ReplaceNodes {
-            remove: Vec::new(),
-            insert: vec![node],
-            agent_turn: None,
-        })
-        .map_err(|err| format!("insert_node {id} failed: {err:?}"))?;
-    Ok(node_id)
-}
+use canvas_engine::{ActionId, InvocationSource, PropertyState, ResizeHandle};
+use canvas_math::{Rect, Vec2};
+use canvas_schema::{BlobHash, MediaFrame, MediaSource};
+use common::{TestBoard, make_media_source, sample_p};
 
-fn drag_se_handle(
-    engine: &mut CanvasEngine,
-    dx: f64,
-    dy: f64,
-    mods: u8,
-) -> Result<Rect, &'static str> {
-    let overlay = engine.selection_overlay();
+fn drag_se_handle(board: &mut TestBoard, dx: f64, dy: f64, mods: u8) -> Rect {
+    let overlay = board.selection_overlay();
     let handle = overlay
         .handles
         .iter()
         .find(|h| h.kind == ResizeHandle::Se)
-        .ok_or("SE handle present")?;
+        .expect("SE handle present");
     let start = Vec2::new(handle.x, handle.y);
     let end = Vec2::new(start.x + dx, start.y + dy);
-    engine.pointer_down_unified(sample(start.x, start.y, 10), mods, false);
-    engine.pointer_move_unified(&[sample(end.x, end.y, 20)], mods);
-    engine.pointer_up_unified(sample(end.x, end.y, 30));
-    let id = engine
-        .selection
-        .iter()
-        .next()
-        .ok_or("selection non-empty after drag")?
-        .clone();
-    engine
-        .doc()
-        .nodes
-        .get(&id)
-        .map(|node| node.bounds)
-        .ok_or("selected node present in doc")
+    board.pointer_down_unified(sample_p(start.x, start.y, 10, 0.5), mods, false);
+    board.pointer_move_unified(&[sample_p(end.x, end.y, 20, 0.5)], mods);
+    board.pointer_up_unified(sample_p(end.x, end.y, 30, 0.5));
+    let id = board.selection.iter().next().unwrap().clone();
+    board.bounds(&id)
 }
 
 #[test]
 fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
-    let mut engine = CanvasEngine::new(BoardId("aspect-media-default".to_owned()));
-    let img_id = insert_node(
-        &mut engine,
+    let mut board = TestBoard::new("aspect-media-default");
+    let img_id = board.add_media(
         "img1",
         Rect::new(100.0, 100.0, 200.0, 100.0),
-        NodeKind::media(
-            MediaSource::Image {
-                blob: BlobHash("0".repeat(64)),
-                mime: "image/png".to_owned(),
-            },
-            false,
-        ),
-    )
-    .unwrap();
-    let pdf_id = insert_node(
-        &mut engine,
+        "aimg1",
+        false,
+    );
+    let pdf_id = board.insert(make_media_source(
         "pdf1",
         Rect::new(400.0, 100.0, 150.0, 200.0),
-        NodeKind::media(
-            MediaSource::PdfPage {
-                blob: BlobHash("1".repeat(64)),
-                page_index: 0,
-            },
-            false,
-        ),
-    )
-    .unwrap();
+        "apdf1",
+        MediaSource::PdfPage {
+            blob: BlobHash("1".repeat(64)),
+            page_index: 0,
+        },
+        false,
+        None,
+        MediaFrame::None,
+    ));
 
     // Both Image and PDF default aspect-locked without Shift.
-    assert!(engine.doc().nodes.get(&img_id).unwrap().is_aspect_locked());
-    assert!(engine.doc().nodes.get(&pdf_id).unwrap().is_aspect_locked());
+    assert!(board.node(&img_id).is_aspect_locked());
+    assert!(board.node(&pdf_id).is_aspect_locked());
 
-    engine.selection.insert(img_id.clone());
+    board.selection.insert(img_id.clone());
     assert_eq!(
-        engine.selection_overlay().active_aspect_lock,
-        Some(canvas_engine::PropertyState::Same(true))
+        board.selection_overlay().active_aspect_lock,
+        Some(PropertyState::Same(true))
     );
 
     // Drag SE asymmetrically WITHOUT Shift -> preserves 2:1 aspect ratio.
-    let locked_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0).unwrap();
+    let locked_bounds = drag_se_handle(&mut board, 100.0, 10.0, 0);
     let ratio = locked_bounds.width / locked_bounds.height;
     assert!(
         (ratio - 2.0).abs() < 1e-3,
@@ -122,18 +68,18 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
     );
 
     // Toggle aspect lock OFF -> now free-stretches without Shift.
-    engine.execute_action_with_source(
+    board.execute_action_with_source(
         ActionId::ToggleAspectLock,
         Vec2::new(1024.0, 768.0),
         InvocationSource::Menu,
     );
-    assert!(!engine.doc().nodes.get(&img_id).unwrap().is_aspect_locked());
+    assert!(!board.node(&img_id).is_aspect_locked());
     assert_eq!(
-        engine.selection_overlay().active_aspect_lock,
-        Some(canvas_engine::PropertyState::Same(false))
+        board.selection_overlay().active_aspect_lock,
+        Some(PropertyState::Same(false))
     );
 
-    let free_bounds = drag_se_handle(&mut engine, 100.0, 10.0, 0).unwrap();
+    let free_bounds = drag_se_handle(&mut board, 100.0, 10.0, 0);
     let free_ratio = free_bounds.width / free_bounds.height;
     assert!(
         (free_ratio - 2.0).abs() > 0.2,
@@ -141,57 +87,42 @@ fn media_images_and_pdfs_default_aspect_locked_and_can_toggle_free_stretch() {
     );
 
     // Undo restores aspect lock cleanly.
-    engine.undo(); // undo resize
-    engine.undo(); // undo toggle_aspect_lock
-    assert!(engine.doc().nodes.get(&img_id).unwrap().is_aspect_locked());
+    board.undo(); // undo resize
+    board.undo(); // undo toggle_aspect_lock
+    assert!(board.node(&img_id).is_aspect_locked());
 }
 
 #[test]
 fn non_media_nodes_default_unlocked_and_can_be_toggled_locked() {
-    let mut engine = CanvasEngine::new(BoardId("aspect-card-toggle".to_owned()));
-    let section_id = insert_node(
-        &mut engine,
+    let mut board = TestBoard::new("aspect-card-toggle");
+    let section_id = board.add_section(
         "sec1",
         Rect::new(100.0, 100.0, 200.0, 200.0),
-        NodeKind::section("Region", Oklch::new(0.9, 0.0, 0.0, 0.5)),
-    )
-    .unwrap();
-    engine.selection.insert(section_id.clone());
-
-    assert!(
-        !engine
-            .doc()
-            .nodes
-            .get(&section_id)
-            .unwrap()
-            .is_aspect_locked()
+        "Region",
+        "asec1",
     );
+    board.selection.insert(section_id.clone());
+
+    assert!(!board.node(&section_id).is_aspect_locked());
     assert_eq!(
-        engine.selection_overlay().active_aspect_lock,
-        Some(canvas_engine::PropertyState::Same(false))
+        board.selection_overlay().active_aspect_lock,
+        Some(PropertyState::Same(false))
     );
 
     // Free resize by default on Section.
-    let free_b = drag_se_handle(&mut engine, 120.0, 20.0, 0).unwrap();
+    let free_b = drag_se_handle(&mut board, 120.0, 20.0, 0);
     assert!((free_b.width - 320.0).abs() < 1e-3);
     assert!((free_b.height - 220.0).abs() < 1e-3);
 
     // Toggle aspect lock ON on Section -> preserves current ratio without Shift.
-    engine.execute_action_with_source(
+    board.execute_action_with_source(
         ActionId::ToggleAspectLock,
         Vec2::new(1024.0, 768.0),
         InvocationSource::Menu,
     );
-    assert!(
-        engine
-            .doc()
-            .nodes
-            .get(&section_id)
-            .unwrap()
-            .is_aspect_locked()
-    );
+    assert!(board.node(&section_id).is_aspect_locked());
     let before_ratio = free_b.width / free_b.height;
-    let locked_b = drag_se_handle(&mut engine, 80.0, 10.0, 0).unwrap();
+    let locked_b = drag_se_handle(&mut board, 80.0, 10.0, 0);
     let after_ratio = locked_b.width / locked_b.height;
     assert!(
         (after_ratio - before_ratio).abs() < 1e-2,

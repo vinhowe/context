@@ -51,6 +51,15 @@ mod semantic;
 mod slug;
 mod spatial;
 mod state;
+#[cfg(test)]
+#[allow(
+    dead_code,
+    reason = "shared test harness used selectively across unit and integration tests"
+)]
+mod test_kit {
+    use crate as canvas_engine;
+    include!("../tests/common/kit.rs");
+}
 mod widget;
 mod widget_header;
 pub mod z_order;

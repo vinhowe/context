@@ -1,54 +1,30 @@
-use canvas_engine::{CanvasEngine, IMAGE_FLOATS_PER_QUAD, PropertyState};
-use canvas_math::{Rect, Vec2};
-use canvas_schema::{BlobHash, BoardId, Command, MediaFrame, MediaSource, Node, NodeId, NodeKind};
-use std::collections::BTreeMap;
+mod common;
 
-fn make_image_node(id: &str, bounds: Rect, crop: Option<Rect>, frame: MediaFrame) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: None,
-        bounds,
-        rotation_rad: 0.0,
-        z_order: format!("z_{id}"),
-        kind: NodeKind::Media {
-            source: MediaSource::Image {
-                blob: BlobHash("a".repeat(64)),
-                mime: "image/png".to_owned(),
-            },
-            is_locked: false,
-            crop,
-            frame,
-        },
-        extra: BTreeMap::new(),
-    }
-}
+use canvas_engine::{IMAGE_FLOATS_PER_QUAD, PropertyState, ToolMode};
+use canvas_math::{Rect, Vec2};
+use canvas_schema::{MediaFrame, NodeKind};
+use common::{TestBoard, VP};
 
 #[test]
 fn pack_media_emits_crop_uvs_and_photo_frame_mat() {
-    let mut engine = CanvasEngine::new(BoardId("media-pack".to_owned()));
+    let mut board = TestBoard::new("media-pack");
     let crop = Rect::new(0.1, 0.2, 0.5, 0.6);
-    engine
-        .dispatch(&Command::CreateNode {
-            node: make_image_node(
-                "img1",
-                Rect::new(100.0, 100.0, 200.0, 160.0),
-                Some(crop),
-                MediaFrame::Photo,
-            ),
-            agent_turn: None,
-        })
-        .unwrap();
+    board.add_media_with(
+        "img1",
+        Rect::new(100.0, 100.0, 200.0, 160.0),
+        "z_img1",
+        false,
+        Some(crop),
+        MediaFrame::Photo,
+    );
 
-    let vp = Vec2::new(1280.0, 800.0);
-    let _ = engine.prepare_frame(vp);
-    let scratch = engine.scratch();
+    let _ = board.prepare_frame(VP);
+    let scratch = board.scratch();
     assert_eq!(scratch.image_quad_floats().len(), IMAGE_FLOATS_PER_QUAD);
-    // Photo frame emits a backing white rounded rect behind the inset image quad.
     assert!(
         !scratch.rect_floats().is_empty(),
         "MediaFrame::Photo should emit a white backing mat rect"
     );
-    // ImageQuadInstance layout: [origin_x, origin_y, width, height, uv_min_x, uv_min_y, uv_max_x, uv_max_y, ...]
     let q = scratch.image_quad_floats();
     assert!((q[4] - 0.1).abs() < 1e-4, "uv_min_x={}", q[4]);
     assert!((q[5] - 0.2).abs() < 1e-4, "uv_min_y={}", q[5]);
@@ -61,30 +37,23 @@ fn pack_media_emits_crop_uvs_and_photo_frame_mat() {
 
 #[test]
 fn interactive_crop_trims_uv_and_bounds_and_reset_restores_full_rect() {
-    let mut engine = CanvasEngine::new(BoardId("media-crop".to_owned()));
-    let id = NodeId("img-crop".to_owned());
+    let mut board = TestBoard::new("media-crop");
     let orig_bounds = Rect::new(100.0, 100.0, 400.0, 200.0);
-    engine
-        .dispatch(&Command::CreateNode {
-            node: make_image_node("img-crop", orig_bounds, None, MediaFrame::None),
-            agent_turn: None,
-        })
-        .unwrap();
+    let id = board.add_media("img-crop", orig_bounds, "z_img-crop", false);
 
-    engine.selection.insert(id.clone());
-    engine.set_media_cropping(true);
-    let ov = engine.selection_overlay();
-    let style = ov.active_media_style.expect("media style");
+    board.selection.insert(id.clone());
+    board.set_media_cropping(true);
+    let style = board.selection_overlay().active_media_style.unwrap();
     assert!(style.is_cropping);
     assert_eq!(style.is_cropped, PropertyState::Same(false));
 
     // Drag the East handle inward from x=500 to x=300 (crops right half away).
-    engine.set_tool_mode(canvas_engine::ToolMode::Select);
-    engine.select_pointer_down(Vec2::new(500.0, 200.0), false);
-    engine.select_pointer_move(Vec2::new(300.0, 200.0), false);
-    engine.select_pointer_up(Vec2::new(300.0, 200.0));
+    board.set_tool_mode(ToolMode::Select);
+    board.select_pointer_down(Vec2::new(500.0, 200.0), false);
+    board.select_pointer_move(Vec2::new(300.0, 200.0), false);
+    board.select_pointer_up(Vec2::new(300.0, 200.0));
 
-    let cropped = engine.doc().nodes.get(&id).unwrap();
+    let cropped = board.node(&id);
     assert!((cropped.bounds.x - 100.0).abs() < 1e-3);
     assert!((cropped.bounds.width - 200.0).abs() < 1e-3);
     let NodeKind::Media { crop: Some(c), .. } = cropped.kind else {
@@ -94,9 +63,8 @@ fn interactive_crop_trims_uv_and_bounds_and_reset_restores_full_rect() {
     assert!((c.width - 0.5).abs() < 1e-3);
     assert!((c.height - 1.0).abs() < 1e-3);
 
-    // Reset crop restores full uncropped bounds and clears crop UV.
-    engine.reset_selection_media_crop();
-    let restored = engine.doc().nodes.get(&id).unwrap();
+    board.reset_selection_media_crop();
+    let restored = board.node(&id);
     assert!((restored.bounds.x - orig_bounds.x).abs() < 1e-3);
     assert!((restored.bounds.width - orig_bounds.width).abs() < 1e-3);
     assert!(matches!(restored.kind, NodeKind::Media { crop: None, .. }));
