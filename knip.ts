@@ -21,6 +21,7 @@ const config: KnipConfig = {
         "scripts/gen-canvas-bindings.ts",
         "scripts/ipad.ts",
         "scripts/migrate-antigravity-chats.ts",
+        "scripts/migrate-desktop-sessions.ts",
         "scripts/perf-report.ts",
         "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",
         "scripts/**/*.test.ts",
@@ -31,6 +32,10 @@ const config: KnipConfig = {
       ignore: ["**/vendor/**", "**/.svelte-check/**"],
       // Invoked as binaries by oxlint --type-aware and svelte-check --tsgo / tsgo.
       ignoreDependencies: ["oxlint", "oxlint-tsgolint", "@typescript/native-preview"],
+    },
+    "packages/agents": {
+      // Opt-in real-binary T3 contract smoke test (`pnpm smoke:t3`).
+      entry: ["src/desktop/contract.smoke.ts"],
     },
     "packages/context": {
       // Built separately via CONTEXT_SCRIPT=content in vite.config.ts.

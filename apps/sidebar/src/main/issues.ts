@@ -2,17 +2,14 @@
 // keeps a local @context/issues store in `place.data/issues/` and syncs ops + image attachments
 // to context-hub's `/issues/*` doorway whenever `hub` is configured and reachable.
 import { join } from "node:path";
-import { buildCreatePinOp, buildPinContext, copyDecisionsToCatalog, issueToPin } from "@context/dev-review/issues";
 import {
-  defaultActor,
-  ISSUE_ASSET_EXT,
-  ISSUE_ASSET_NAME,
-  IssueStore,
-  newIssueId,
-  newOpId,
-  type CopyReviewOp,
-  type IssueAttachment,
-} from "@context/issues";
+  appendCopyToStore,
+  buildCreatePinOp,
+  buildPinContext,
+  copyDecisionsToCatalog,
+  dismissPinInStore,
+} from "@context/dev-review/issues";
+import { ISSUE_ASSET_EXT, ISSUE_ASSET_NAME, IssueStore, newIssueId, type IssueAttachment } from "@context/issues";
 import { fetchBuildInfo, issueAssetUrl } from "@context/issues/client";
 import type {
   ReviewBuildSummary,
@@ -72,7 +69,7 @@ export class ReviewSync {
   async load(): Promise<ReviewLoadResult> {
     if (this.hub) await this.sync();
     return {
-      pins: [...this.store.project().values()].map(issueToPin),
+      pins: [...this.store.project().values()],
       copy: copyDecisionsToCatalog(this.store.projectCopy()),
       ...(this.buildMeta.branch ? { branch: this.buildMeta.branch } : {}),
       ...(this.buildMeta.commit ? { commit: this.buildMeta.commit } : {}),
@@ -115,42 +112,19 @@ export class ReviewSync {
     const op = buildCreatePinOp(id, pinBody, { attachments, context, device: this.device });
     this.store.append([op]);
     void this.sync();
-    const created = this.store.project().get(id);
-    return created ? issueToPin(created) : null;
+    return this.store.project().get(id) ?? null;
   }
 
   dismissPin(id: string): boolean {
     if (!id) return false;
-    this.store.append([
-      {
-        opId: newOpId(),
-        at: new Date().toISOString(),
-        actor: defaultActor(),
-        device: this.device,
-        issueId: id,
-        type: "update",
-        status: "dismissed",
-      },
-    ]);
+    dismissPinInStore(this.store, id, this.device);
     void this.sync();
     return true;
   }
 
   saveCopy(update: ReviewCopyUpdate): ReviewCopyEntry | null {
     if (!update.id) return null;
-    const op: CopyReviewOp = {
-      opId: newOpId(),
-      at: new Date().toISOString(),
-      actor: defaultActor(),
-      device: this.device,
-      type: "copy",
-      copyId: update.id,
-      status: update.status,
-      ...(update.template !== undefined ? { template: update.template } : {}),
-      ...(update.variants ? { variants: update.variants } : {}),
-      ...(update.app ? { app: update.app } : {}),
-    };
-    this.store.append([op]);
+    appendCopyToStore(this.store, update, this.device);
     void this.sync();
     return {
       status: update.status,

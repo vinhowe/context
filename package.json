@@ -24,6 +24,8 @@
     "knip:prod": "knip --production --include files,dependencies,unlisted --no-progress --no-config-hints",
     "test": "pnpm -r test",
     "test:all": "pnpm -r --parallel test:all",
+    "bump:t3": "node scripts/bump-t3.ts",
+    "smoke:t3": "pnpm --loglevel=silent --filter @context/agents test:smoke",
     "test:behavior": "pnpm --filter @context/sidebar test:behavior",
     "usage": "pnpm --loglevel=silent --filter @context/sidebar usage",
     "crashes": "pnpm --loglevel=silent --filter @context/sidebar crashes",

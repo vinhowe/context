@@ -180,3 +180,176 @@ export function checkAgentContextBudget(
   }
   return out;
 }
+
+const EXACT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const YAML_KV_RE = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9@/_.-]+)):\s*(.+?)\s*$/;
+
+function stripYamlScalar(raw: string): string {
+  const trimmed = raw.trim();
+  const quote = trimmed[0];
+  if (quote === '"' || quote === "'") {
+    const end = trimmed.indexOf(quote, 1);
+    return end > 0 ? trimmed.slice(1, end).trim() : trimmed;
+  }
+  const commentIdx = trimmed.indexOf(" #");
+  return (commentIdx >= 0 ? trimmed.slice(0, commentIdx) : trimmed).trim();
+}
+
+function parseYamlEntry(line: string): [string, string] | null {
+  const match = YAML_KV_RE.exec(line);
+  if (!match) return null;
+  const key = match[1] ?? match[2] ?? match[3];
+  const value = match[4];
+  return key && value ? [key, stripYamlScalar(value)] : null;
+}
+
+/** Parse flat `key: value` entries under a top-level YAML mapping section (2-space indented). */
+export function parseYamlSectionMap(source: string, section: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const headerRe = new RegExp(`^${section}:\\s*(?:#.*)?$`);
+  let inSection = false;
+  for (const line of source.split(/\r?\n/)) {
+    if (!inSection) {
+      inSection = headerRe.test(line);
+      continue;
+    }
+    const trimmed = line.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    if (!line.startsWith(" ")) break;
+    const entry = parseYamlEntry(line);
+    if (entry) map.set(entry[0], entry[1]);
+  }
+  return map;
+}
+
+function readJsonStringField(source: string, path: readonly string[]): string | null {
+  try {
+    let cur: unknown = JSON.parse(source);
+    for (const seg of path) {
+      if (typeof cur !== "object" || cur === null || !(seg in cur)) return null;
+      cur = (cur as Record<string, unknown>)[seg];
+    }
+    return typeof cur === "string" ? cur.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface T3SyncInput {
+  readonly sidebarPackageJson: string;
+  readonly rootWorkspaceYaml: string;
+  readonly releasePinJson: string;
+  readonly vendorCommitSha: string | null;
+  readonly vendorWorkspaceYaml: string | null;
+  readonly vendorDirtyStatus: string | null;
+}
+
+function t3SyncIssue(file: string, subject: string, message: string): InvariantProblem {
+  return { file, line: 1, rule: "invariant/t3-version-sync", subject, message };
+}
+
+function checkEffectPin(
+  pkg: string,
+  rootCatalog: ReadonlyMap<string, string>,
+  rootOverrides: ReadonlyMap<string, string>,
+  vendorCatalog: ReadonlyMap<string, string> | null,
+): InvariantProblem[] {
+  const cat = rootCatalog.get(pkg);
+  if (!cat || !EXACT_SEMVER_RE.test(cat)) {
+    return [
+      t3SyncIssue(
+        "pnpm-workspace.yaml",
+        `catalog:${pkg}`,
+        `\`catalog.${pkg}\` must be an exact version (got ${JSON.stringify(cat ?? null)}).`,
+      ),
+    ];
+  }
+  const out: InvariantProblem[] = [];
+  const ovr = rootOverrides.get(pkg);
+  if (ovr !== cat) {
+    out.push(
+      t3SyncIssue(
+        "pnpm-workspace.yaml",
+        `overrides:${pkg}`,
+        `\`overrides.${pkg}\` (${ovr ?? "missing"}) must match \`catalog.${pkg}\` (${cat}).`,
+      ),
+    );
+  }
+  const vendorVer = vendorCatalog?.get(pkg);
+  if (vendorVer && vendorVer !== cat) {
+    out.push(
+      t3SyncIssue(
+        "pnpm-workspace.yaml",
+        `vendor:${pkg}`,
+        `note-agent \`${pkg}\` (${cat}) does not match \`vendor/t3code\` (${vendorVer}); align Effect before bumping T3.`,
+      ),
+    );
+  }
+  return out;
+}
+
+const FULL_SHA_RE = /^[0-9a-f]{40}$/;
+
+function checkT3Pin(input: T3SyncInput): InvariantProblem[] {
+  const out: InvariantProblem[] = [];
+  const t3Dep = readJsonStringField(input.sidebarPackageJson, ["dependencies", "t3"]);
+  const pinVersion = readJsonStringField(input.releasePinJson, ["version"]);
+  const pinCommit = readJsonStringField(input.releasePinJson, ["commit"]);
+  if (!t3Dep || !EXACT_SEMVER_RE.test(t3Dep)) {
+    out.push(
+      t3SyncIssue(
+        "apps/sidebar/package.json",
+        "sidebar-t3-dep",
+        `\`apps/sidebar/package.json\` \`dependencies.t3\` must be an exact version (got ${JSON.stringify(t3Dep)}).`,
+      ),
+    );
+  } else if (pinVersion !== t3Dep) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "pin-t3-version",
+        `\`packages/agents/t3-release.json\` pins \`t3@${pinVersion ?? "missing"}\`, but \`apps/sidebar/package.json\` has \`t3@${t3Dep}\`. Use \`pnpm bump:t3\` to keep client source and server binary lockstepped.`,
+      ),
+    );
+  }
+  if (!pinCommit || !FULL_SHA_RE.test(pinCommit)) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "pin-t3-commit",
+        `\`packages/agents/t3-release.json\` \`commit\` must be a 40-char git SHA (got ${JSON.stringify(pinCommit)}).`,
+      ),
+    );
+  } else if (input.vendorCommitSha !== null && input.vendorCommitSha !== pinCommit) {
+    out.push(
+      t3SyncIssue(
+        "packages/agents/t3-release.json",
+        "vendor-t3-commit",
+        `\`vendor/t3code\` is at \`${input.vendorCommitSha.slice(0, 8)}\`, but \`packages/agents/t3-release.json\` pins \`${pinCommit.slice(0, 8)}\` (\`t3@${pinVersion ?? "unknown"}\`). Update both together via \`pnpm bump:t3\`.`,
+      ),
+    );
+  }
+  return out;
+}
+
+/** Enforce lockstep between `apps/sidebar`'s `t3` package, `vendor/t3code`, and the shared `effect` version. */
+export function checkT3Sync(input: T3SyncInput): InvariantProblem[] {
+  const out = checkT3Pin(input);
+  const rootCatalog = parseYamlSectionMap(input.rootWorkspaceYaml, "catalog");
+  const rootOverrides = parseYamlSectionMap(input.rootWorkspaceYaml, "overrides");
+  const vendorCatalog =
+    input.vendorWorkspaceYaml !== null ? parseYamlSectionMap(input.vendorWorkspaceYaml, "catalog") : null;
+  out.push(...checkEffectPin("effect", rootCatalog, rootOverrides, vendorCatalog));
+  out.push(...checkEffectPin("@effect/platform-node", rootCatalog, rootOverrides, vendorCatalog));
+
+  if (input.vendorDirtyStatus !== null && input.vendorDirtyStatus.trim().length > 0) {
+    out.push(
+      t3SyncIssue(
+        "vendor/t3code",
+        "vendor-readonly",
+        "`vendor/t3code` has local modifications; upstream T3 submodule is read-only (reconcile in packages/agents/src/lib/ instead).",
+      ),
+    );
+  }
+  return out;
+}

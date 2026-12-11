@@ -4,58 +4,14 @@ import { packStrokeAtlas } from "./ink-atlas-pack.ts";
 import { collectVisibleQuadUvByTexId, type LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { SlugPass } from "./slug-pass.ts";
 import { GLYPH_FLOATS_PER_INSTANCE } from "./slug-shader.ts";
+import { createFakeGpuDevice, makeTestFrame } from "./test-harness.ts";
 import type { FrameView } from "./types.ts";
 import { DynamicStorageBuffer, writeFrameUniforms } from "./webgpu-helpers.ts";
-import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
 
-interface WriteCall {
-  readonly buffer: GpuBufferLike;
-  readonly offset: number;
-  readonly byteLength: number;
-  readonly firstFloat: number;
-}
+const makeFakeDevice = () => createFakeGpuDevice();
 
-function makeFakeDevice() {
-  const writes: WriteCall[] = [];
-  const device: GpuDeviceLike = {
-    queue: {
-      writeBuffer: (buffer, offset, data) => {
-        const view = ArrayBuffer.isView(data)
-          ? new Float32Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 4))
-          : new Float32Array(data);
-        writes.push({ buffer, offset, byteLength: data.byteLength, firstFloat: view[0] ?? 0 });
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ idx }) }),
-    createBuffer: ({ size }) => ({ size, destroy: () => undefined }),
-    createTexture: (desc) => ({
-      width: desc.size[0],
-      height: desc.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => desc,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return { device, writes };
-}
-
-function makeFrame(overrides: Partial<FrameView> = {}): FrameView {
-  return {
+const makeFrame = (overrides: Partial<FrameView> = {}): FrameView =>
+  makeTestFrame({
     originX: 100,
     originY: 200,
     zoom: 2,
@@ -70,20 +26,8 @@ function makeFrame(overrides: Partial<FrameView> = {}): FrameView {
     staticInkFloats: 0,
     staticGlyphFloats: 0,
     staticImageQuadFloats: 0,
-    rects: new Float32Array(0),
-    inkSegments: new Float32Array(0),
-    drawOps: new Float32Array(0),
-    glyphs: new Float32Array(0),
-    slugCurves: new Float32Array(0),
-    slugBands: new Uint32Array(0),
-    slugEpoch: 0n,
-    imageQuads: new Float32Array(0),
-    imageAssets: [],
-    imageAssetsEpoch: 0n,
-    reticle: null,
     ...overrides,
-  };
-}
+  });
 
 void describe("Retained Static/Dynamic WebGPU Uploads & Anchor Projection", () => {
   void it("writes 48-byte CameraUniforms including anchorOffsetRelX/Y", () => {

@@ -33,11 +33,10 @@ import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 
-import { T3_SERVER_VERSION } from "./localServer";
-
 const PROMPT_TIMEOUT_MS = 120_000;
 
 export interface SshServiceOptions {
+  readonly t3Version: string;
   readonly launcherIdPath: string;
   readonly onPasswordPrompt?: ((request: DesktopSshPasswordPromptRequest) => void) | undefined;
   readonly onPasswordPromptSettled?: ((requestId: string) => void) | undefined;
@@ -98,7 +97,7 @@ export class AgentsSshService {
       promptLayer,
     );
     const sshLayer = SshTunnel.SshEnvironmentManager.layer({
-      resolveCliRunner: Effect.succeed({ archiveVersion: T3_SERVER_VERSION }),
+      resolveCliRunner: Effect.succeed({ archiveVersion: options.t3Version }),
       resolveLauncherId: Effect.succeed(launcherId),
     }).pipe(Layer.provideMerge(baseLayer));
     this.runtime = ManagedRuntime.make(sshLayer);

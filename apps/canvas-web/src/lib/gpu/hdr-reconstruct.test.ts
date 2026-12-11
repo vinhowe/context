@@ -5,53 +5,13 @@ import type { PdfRasterizer } from "../media/pdf-rasterizer.ts";
 import { computeGainMapWeight } from "./hdr-reconstruct.ts";
 import { ImagePass } from "./image-pass.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
-import type { FrameView } from "./types.ts";
+import { createFakeGpuDevice, makeTestFrame } from "./test-harness.ts";
 import { resolveDisplayHdrHeadroom } from "./webgpu-surface.ts";
-import type { GpuBufferLike, GpuDeviceLike } from "./webgpu-types.ts";
 
-function makeFakeDevice() {
-  const createdTextures: { size: [number, number] | [number, number, number]; format: string; usage: number }[] = [];
-  const copies: { format: string; colorSpace?: string | undefined; premult?: boolean | undefined }[] = [];
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const formatByTex = new WeakMap<object, string>();
-  const device: GpuDeviceLike = {
-    limits: { maxTextureDimension2D: 8192 },
-    queue: {
-      writeBuffer: () => undefined,
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: (_src, dest) => {
-        copies.push({
-          format: formatByTex.get(dest.texture) ?? "unknown",
-          colorSpace: dest.colorSpace,
-          premult: dest.premultipliedAlpha,
-        });
-      },
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
-    createBuffer: (d) => ({ size: d.size, destroy: () => undefined }),
-    createTexture: (d) => {
-      createdTextures.push({ ...d });
-      const tex = { width: d.size[0], height: d.size[1], createView: () => ({}), destroy: () => undefined };
-      formatByTex.set(tex, d.format);
-      return tex;
-    },
-    createSampler: () => ({}),
-    createBindGroup: (d) => d,
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
-  };
-  return { device, uniformBuf, createdTextures, copies };
-}
+const makeFakeDevice = () => {
+  const gpu = createFakeGpuDevice({ maxTextureDimension2D: 8192 });
+  return { device: gpu.device, uniformBuf: gpu.uniformBuf, createdTextures: gpu.textures, copies: gpu.copies };
+};
 
 void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
   void it("resolves desktop HDR headroom and ISO 21496-1 gain-map weight across SDR and HDR displays", () => {
@@ -154,22 +114,7 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
         },
       },
     });
-    const z = new Float32Array(0);
-    const frame: FrameView = {
-      originX: 0,
-      originY: 0,
-      zoom: 1,
-      viewportW: 800,
-      viewportH: 600,
-      dpr: 1,
-      isDark: false,
-      rects: z,
-      inkSegments: z,
-      drawOps: z,
-      glyphs: z,
-      slugCurves: z,
-      slugBands: new Uint32Array(0),
-      slugEpoch: 0n,
+    const frame = makeTestFrame({
       imageQuads: new Float32Array(2 * IMAGE_FLOATS_PER_QUAD),
       imageAssets: [
         {
@@ -192,8 +137,7 @@ void describe("Desktop WebGPU HDR reconstruction & headroom adaptation", () => {
         },
       ],
       imageAssetsEpoch: 1n,
-      reticle: null,
-    };
+    });
 
     pass.prepare(frame);
     await waitForDirty(2);

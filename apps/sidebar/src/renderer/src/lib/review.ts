@@ -1,9 +1,7 @@
 // Renderer-side ReviewTransport bridging @context/dev-review over window.sidebar IPC (plain values only).
 import type { ReviewImageInput, ReviewPinInput, ReviewTransport } from "@context/dev-review";
-import type { ReviewPinCreate, ReviewPinImage } from "$shared/ipc";
 
-function cloneReviewImage(image: ReviewImageInput | undefined): ReviewPinImage | undefined {
-  if (!image) return undefined;
+function cloneReviewImage(image: ReviewImageInput): ReviewImageInput {
   return {
     bytes: new Uint8Array(image.bytes),
     ext: image.ext,
@@ -11,22 +9,13 @@ function cloneReviewImage(image: ReviewImageInput | undefined): ReviewPinImage |
   };
 }
 
-type PinStringKey = "app" | "branch" | "commit" | "selector" | "text" | "body";
-
-function toPinPayload(input: ReviewPinInput): ReviewPinCreate {
-  const out: ReviewPinCreate = { intent: input.intent, note: input.note };
-  const textKeys: readonly PinStringKey[] = ["app", "branch", "commit", "selector", "text", "body"];
-  for (const k of textKeys) {
-    const v = input[k];
-    if (v) out[k] = v;
-  }
-  if (input.status) out.status = input.status;
-  if (input.copyId !== undefined) out.copyId = input.copyId;
-  if (input.svelteLoc !== undefined) out.svelteLoc = input.svelteLoc;
-  const rawImages = input.images && input.images.length > 0 ? input.images : input.image ? [input.image] : [];
-  const cloned = rawImages.map(cloneReviewImage).filter((img): img is ReviewPinImage => img !== undefined);
-  if (cloned.length > 0) out.images = cloned;
-  return out;
+function toPinPayload(input: ReviewPinInput): ReviewPinInput {
+  const { image, images, ...rest } = input;
+  const raw = images && images.length > 0 ? images : image ? [image] : [];
+  return {
+    ...rest,
+    ...(raw.length > 0 ? { images: raw.map(cloneReviewImage) } : {}),
+  };
 }
 
 function withCanvasPerfBody(existing: string | undefined): string | undefined {
@@ -41,16 +30,8 @@ function withCanvasPerfBody(existing: string | undefined): string | undefined {
 
 export function createSidebarReviewTransport(): ReviewTransport {
   return {
-    async load() {
-      const res = await window.sidebar.reviewLoad();
-      return {
-        pins: res.pins,
-        copy: res.copy,
-        ...(res.branch ? { branch: res.branch } : {}),
-        ...(res.commit ? { commit: res.commit } : {}),
-        ...(res.dirty ? { dirty: true } : {}),
-        ...(res.label ? { label: res.label } : {}),
-      };
+    load() {
+      return window.sidebar.reviewLoad();
     },
     loadBuildSummary(sha, app) {
       return window.sidebar.reviewBuildInfo(sha, app);

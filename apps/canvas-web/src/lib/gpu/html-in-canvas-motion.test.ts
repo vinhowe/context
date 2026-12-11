@@ -12,7 +12,7 @@ import {
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import type { LiveDrawableSchedulerClock } from "./live-drawable-scheduler.ts";
 import { FULL_UV_RECT, type LiveDrawableSlice } from "./live-drawable-slice.ts";
-import type { GpuDeviceLike, GpuPipelineLike } from "./webgpu-types.ts";
+import { createFakeGpuDevice } from "./test-harness.ts";
 
 function makeVirtualClock() {
   let now = 0;
@@ -108,18 +108,8 @@ function makeCanvasHarness() {
 }
 
 function makeFakeGpu() {
-  let drawCalls = 0;
-  const device = {
-    createTexture: () => ({ createView: () => ({}), destroy: () => undefined }),
-    createBindGroup: () => ({}),
-    queue: {
-      drawElementImageToTexture: () => {
-        drawCalls += 1;
-      },
-    },
-  } as unknown as GpuDeviceLike;
-  const pipeline = { getBindGroupLayout: () => ({}) } as unknown as GpuPipelineLike;
-  return { device, pipeline, getDrawCalls: () => drawCalls };
+  const gpu = createFakeGpuDevice({ withDrawElement: true });
+  return { device: gpu.device, pipeline: gpu.pipeline, getDrawCalls: () => gpu.elementDraws.length };
 }
 
 function makeWidgetDesc(nodeId: string): ImageAssetDescriptor {

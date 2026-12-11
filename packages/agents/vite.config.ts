@@ -5,7 +5,7 @@ import { devReviewPlugin } from "@context/dev-review/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // The T3 server this UI talks to. Its API and socket are proxied so the page and the server share
 // an origin, which is what the server's cookie session expects.
@@ -47,6 +47,15 @@ const buildDirty =
     : readGit(["status", "--porcelain"]).length > 0;
 
 export default defineConfig({
+  ...(process.env.T3_SMOKE === "1"
+    ? {
+        test: {
+          include: ["src/desktop/contract.smoke.ts"],
+          testTimeout: 60_000,
+          hookTimeout: 30_000,
+        },
+      }
+    : {}),
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
     __BUILD_BRANCH__: JSON.stringify(buildBranch),

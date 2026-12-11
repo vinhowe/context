@@ -30,6 +30,7 @@ type InvariantRule =
   | "invariant/no-unbounded-image-decode"
   | "invariant/no-per-frame-json-ffi"
   | "invariant/broken-doc-paths"
+  | "invariant/t3-version-sync"
   | "invariant/no-wall-clock-in-tests"
   | "invariant/no-real-time-wait-in-tests"
   | "invariant/no-frame-waits-in-browser-tests"

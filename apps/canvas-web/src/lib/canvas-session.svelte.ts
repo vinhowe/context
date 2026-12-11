@@ -7,15 +7,12 @@ import {
 import { type BoardMetaState, type BoardSessionManager, EMPTY_BOARD_META } from "#lib/board-session";
 import type { BoardSummary, FolderSummary } from "#lib/boards-api";
 import {
-  applyCardTextSplice,
   type CanvasHudState,
   createKeyHandlers,
   createPrefsActions,
   createSelectionStyleActions,
   DEFAULT_HUD_STATE,
   executeCanvasAction,
-  filterPaletteActions,
-  panCanvasViewport,
   type PrefsActions,
   type SelectionStyleActions,
 } from "#lib/canvas-actions";
@@ -52,6 +49,7 @@ import { projectWidgetPointToCanvas, type WidgetPointerPayload } from "#lib/widg
 import {
   type ActionDescriptor,
   type CanvasBridge,
+  canvasCallVoid,
   type CanvasContextMenuState,
   DEFAULT_TOOL_PREFS,
   type MathLayout,
@@ -123,7 +121,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   constructor(initialActive = true) {
     this.active = initialActive;
-    const widgetBindings = this.initWidgetBindings();
+    const widgetBindings = createCanvasWidgetBindings(this);
     this.widgetBindings = widgetBindings;
     this.widgetCtrl = widgetBindings.widgetCtrl;
     this.widgetActions = widgetBindings.widgetActions;
@@ -157,45 +155,18 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       refreshMetadata: () => this.refreshMetadata(),
     });
 
-    const keyHandlers = createKeyHandlers({
-      getBridge: () => this.bridge,
-      togglePalette: () => this.togglePalette(),
-      toggleUi: this.toggleUi,
-      onEditConnectorLabel: this.editSelectedConnectorLabel,
-      setSpacePanning: (on) => void (this.spacePanning = on),
-      syncUiSlice: this.syncUiSlice,
-      markDirty: this.markDirty,
-    });
+    const keyHandlers = createKeyHandlers(this);
     this.onKeyDown = keyHandlers.onKeyDown;
     this.onKeyUp = keyHandlers.onKeyUp;
   }
 
-  private initWidgetBindings(): CanvasWidgetBindings {
-    return createCanvasWidgetBindings({
-      getBridge: () => this.bridge,
-      getCanvasEl: () => this.canvasEl,
-      getViewportSize: () => this.viewportSize,
-      getRenderer: () => this.renderer,
-      getLiveFrames: () => this.liveFrameCoord,
-      isActive: () => this.active,
-      isReadOnly: () => this.bootSession.readOnly,
-      isApple: () => this.isApple,
-      isSelectReady: () => !this.bootSession.readOnly && this.toolMode === "select",
-      isCaptureBusy: () => this.cameraMoving || this.canvasPointerDown || this.isDrawingInk,
-      isCameraMoving: () => this.cameraMoving,
-      getSelectedIds: () => this.view.selectionOverlay.selected_ids,
-      setWidgetView: (next) => void (this.widgetView = next),
-      onCanvasPointerActive: (down) => {
-        this.canvasPointerDown = down;
-        if (down) {
-          this.renderer?.setLiveWidgetsYielded?.(true);
-          this.widgetCtrl.noteActivity();
-        } else this.widgetCtrl.noteIdle();
-      },
-      onOverlayChanged: this.refreshAndDirty,
-      onCommitUi: this.commitAndDirty,
-    });
-  }
+  readonly onCanvasPointerActive = (down: boolean): void => {
+    this.canvasPointerDown = down;
+    if (down) {
+      this.renderer?.setLiveWidgetsYielded?.(true);
+      this.widgetCtrl.noteActivity();
+    } else this.widgetCtrl.noteIdle();
+  };
 
   readonly activeVimSubMode = $derived<VimSubMode | null>(
     this.toolPrefs.vim_mode && (this.view.editSession !== null || this.inlineEdit.isActive)
@@ -376,7 +347,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly refreshMetadata = (): Promise<void> => this.sessionManager?.refreshMetadata() ?? Promise.resolve();
 
   readonly searchPaletteActions = (query: string): ActionDescriptor[] => [
-    ...filterPaletteActions(this.bridge, query, this.isApple),
+    ...(this.bridge ? this.bridge.searchActions(query, this.isApple) : []),
     ...buildBoardArchivePaletteActions({
       query,
       isGuest: this.bootSession.isGuest,
@@ -397,21 +368,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       return;
     }
     if (!this.bridge || !this.canvasEl) return;
-    executeCanvasAction(
-      actionId,
-      {
-        bridge: this.bridge,
-        viewportW: this.canvasEl.clientWidth,
-        viewportH: this.canvasEl.clientHeight,
-        getPrefs: () => this.toolPrefs,
-        togglePalette: () => this.togglePalette(),
-        toggleUi: () => this.toggleUi(),
-        onEditConnectorLabel: this.editSelectedConnectorLabel,
-        syncUiSlice: this.syncUiSlice,
-        markDirty: this.markDirty,
-      },
-      source,
-    );
+    executeCanvasAction(actionId, this, source);
     if (actionId.startsWith("view.zoom_")) this.onCameraAction();
     if (actionId === "insert.live_frame") {
       const insertedId = this.view.selectionOverlay.selected_ids[0];
@@ -452,11 +409,24 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.markDirty();
   };
 
-  readonly applyTextSplice = (splice: TextSpliceInput): void =>
-    applyCardTextSplice(this.bridge, this.bootSession.readOnly, splice, this.commitAndDirty);
+  readonly applyTextSplice = (splice: TextSpliceInput): void => {
+    if (this.bootSession.readOnly || !this.bridge) return;
+    canvasCallVoid(this.bridge.canvas, "apply_text_splice", {
+      node_id: splice.nodeId,
+      utf16_start: splice.start,
+      utf16_delete_len: splice.delLen,
+      insert_text: splice.insert,
+      next_caret: splice.nextCaret,
+    });
+    this.commitAndDirty();
+  };
 
-  readonly panViewportBy = (dx: number, dy: number): void =>
-    panCanvasViewport(this.bridge, dx, dy, this.refreshAndDirty);
+  readonly panViewportBy = (dx: number, dy: number): void => {
+    if (!this.bridge || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    this.bridge.canvas.pan(dx, dy);
+    this.refreshAndDirty();
+  };
 
   readonly layoutMath = (latex: string, display: boolean): MathLayout | null =>
     this.bridge?.layoutMath(latex, display) ?? null;

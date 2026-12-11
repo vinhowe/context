@@ -2,101 +2,20 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SlugPass } from "./slug-pass.ts";
 import { GLYPH_FLOATS_PER_INSTANCE, SLUG_FLOATS_PER_CURVE, SLUG_WGSL } from "./slug-shader.ts";
+import { createFakeGpuDevice, makeTestFrame } from "./test-harness.ts";
 import type { FrameView } from "./types.ts";
-import type { GpuBufferLike, GpuDeviceLike, GpuPassLike } from "./webgpu-types.ts";
-
-interface WriteCall {
-  buffer: GpuBufferLike;
-  offset: number;
-  length: number;
-  byteLength: number;
-  firstValue: number;
-}
-
-interface DrawCall {
-  bindGroup0: unknown;
-  vertexCount: number;
-  instanceCount: number;
-  firstInstance: number;
-}
+import type { GpuBufferLike } from "./webgpu-types.ts";
 
 function makeFakeSlugGpu() {
-  const createdBuffers: (GpuBufferLike & { id: number; destroyed: boolean })[] = [];
-  const writes: WriteCall[] = [];
-  const bindGroups: { entries: { binding: number; resource: { buffer: GpuBufferLike } }[] }[] = [];
-  let nextId = 1;
-
-  const uniformBuf: GpuBufferLike = { size: 32, destroy: () => undefined };
-  const device: GpuDeviceLike = {
-    queue: {
-      writeBuffer: (buffer, offset, data) => {
-        const view = ArrayBuffer.isView(data)
-          ? new Float32Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 4))
-          : new Float32Array(data);
-        const u32View = ArrayBuffer.isView(data)
-          ? new Uint32Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 4))
-          : new Uint32Array(data);
-        const firstValue = data instanceof Uint32Array ? (u32View[0] ?? 0) : (view[0] ?? 0);
-        writes.push({
-          buffer,
-          offset,
-          length: data instanceof Uint32Array ? data.length : view.length,
-          byteLength: data.byteLength,
-          firstValue,
-        });
-      },
-      writeTexture: () => undefined,
-      copyExternalImageToTexture: () => undefined,
-      submit: () => undefined,
-    },
-    createShaderModule: () => ({}),
-    createRenderPipeline: () => ({ getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
-    createBuffer: ({ size }) => {
-      const buf = { id: nextId++, size, destroyed: false, destroy: () => void (buf.destroyed = true) };
-      createdBuffers.push(buf);
-      return buf;
-    },
-    createTexture: (desc) => ({
-      width: desc.size[0],
-      height: desc.size[1],
-      createView: () => ({}),
-      destroy: () => undefined,
-    }),
-    createSampler: () => ({}),
-    createBindGroup: (desc) => {
-      const typed = desc as { entries: { binding: number; resource: { buffer: GpuBufferLike } }[] };
-      bindGroups.push(typed);
-      return typed;
-    },
-    createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: () => undefined,
-        setBindGroup: () => undefined,
-        draw: () => undefined,
-        end: () => undefined,
-      }),
-      finish: () => ({}),
-    }),
-    destroy: () => undefined,
+  const gpu = createFakeGpuDevice();
+  return {
+    device: gpu.device,
+    uniformBuf: gpu.uniformBuf,
+    createdBuffers: gpu.buffers,
+    writes: gpu.writes,
+    bindGroups: gpu.bindGroups as { entries: { binding: number; resource: { buffer: GpuBufferLike } }[] }[],
+    recordPass: gpu.recordPass,
   };
-
-  function recordPass() {
-    const draws: DrawCall[] = [];
-    let currentBg0: unknown = null;
-    const pass: GpuPassLike = {
-      setPipeline: () => undefined,
-      setBindGroup: (idx, group) => {
-        if (idx === 0) currentBg0 = group;
-      },
-      draw: (vertexCount, instanceCount = 1, _fv = 0, firstInstance = 0) => {
-        draws.push({ bindGroup0: currentBg0, vertexCount, instanceCount, firstInstance });
-      },
-      end: () => undefined,
-    };
-    return { pass, draws };
-  }
-
-  return { device, uniformBuf, createdBuffers, writes, bindGroups, recordPass };
 }
 
 function makeSlugFrame(glyphCount: number, curveFloats: number, bandU32s: number, slugEpoch = 1n): FrameView {
@@ -105,26 +24,7 @@ function makeSlugFrame(glyphCount: number, curveFloats: number, bandU32s: number
   for (let i = 0; i < curveFloats; i++) slugCurves[i] = i + 1;
   const slugBands = new Uint32Array(bandU32s);
   for (let i = 0; i < bandU32s; i++) slugBands[i] = i + 100;
-  return {
-    originX: 0,
-    originY: 0,
-    zoom: 1,
-    viewportW: 800,
-    viewportH: 600,
-    dpr: 1,
-    isDark: false,
-    rects: new Float32Array(0),
-    inkSegments: new Float32Array(0),
-    drawOps: new Float32Array(0),
-    glyphs,
-    slugCurves,
-    slugBands,
-    slugEpoch,
-    imageQuads: new Float32Array(0),
-    imageAssets: [],
-    imageAssetsEpoch: 0n,
-    reticle: null,
-  };
+  return makeTestFrame({ glyphs, slugCurves, slugBands, slugEpoch });
 }
 
 void describe("SlugPass", () => {
@@ -155,11 +55,11 @@ void describe("SlugPass", () => {
     assert.equal(curveWrites3.length, 1);
     assert.equal(curveWrites3[0]!.offset, 16 * 4);
     assert.equal(curveWrites3[0]!.length, 8);
-    assert.equal(curveWrites3[0]!.firstValue, 17);
+    assert.equal(curveWrites3[0]!.firstFloat, 17);
     assert.equal(bandWrites3.length, 1);
     assert.equal(bandWrites3[0]!.offset, 8 * 4);
     assert.equal(bandWrites3[0]!.length, 4);
-    assert.equal(bandWrites3[0]!.firstValue, 108);
+    assert.equal(bandWrites3[0]!.firstU32, 108);
     pass.dispose();
   });
 
@@ -235,6 +135,7 @@ void describe("SlugPass", () => {
     assert.equal(rec.draws.length, 1);
     assert.deepEqual(rec.draws[0], {
       bindGroup0: gpu.bindGroups[0],
+      bindGroup1: null,
       vertexCount: 6,
       instanceCount: 3,
       firstInstance: 2,

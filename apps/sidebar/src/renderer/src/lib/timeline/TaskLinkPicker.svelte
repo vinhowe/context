@@ -235,6 +235,33 @@
       />
     </div>
 
+    {#snippet linkRow(
+      checked: boolean,
+      title: string,
+      onclick: () => void,
+      iconName: "list-tree" | "bot" | "pen" | "globe",
+      detail?: string,
+      favicon?: string | null,
+    )}
+      <button
+        type="button"
+        class={cn(
+          "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
+          checked && "bg-secondary/70 font-medium",
+        )}
+        {onclick}
+      >
+        {#if favicon}
+          <img src={favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
+        {:else}
+          <Icon name={iconName} class="size-3.5 shrink-0 text-muted-foreground" />
+        {/if}
+        <span class="min-w-0 flex-1 truncate">{title}</span>
+        {#if detail}<span class="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">{detail}</span>{/if}
+        {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
+      </button>
+    {/snippet}
+
     <div class="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
       {#if activeTab === "outliner"}
         {#if canCreateOutliner}
@@ -249,19 +276,7 @@
           </button>
         {/if}
         {#each filteredOutliner as thread (thread.id)}
-          {@const checked = linkedOutlinerIds.has(thread.id)}
-          <button
-            type="button"
-            class={cn(
-              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
-              checked && "bg-secondary/70 font-medium",
-            )}
-            onclick={() => onToggleOutliner(thread)}
-          >
-            <Icon name="list-tree" class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate">{thread.title}</span>
-            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
-          </button>
+          {@render linkRow(linkedOutlinerIds.has(thread.id), thread.title, () => onToggleOutliner(thread), "list-tree")}
         {:else}
           {#if !canCreateOutliner}
             <p class="px-2 py-4 text-center text-xs text-muted-foreground">
@@ -271,20 +286,13 @@
         {/each}
       {:else if activeTab === "agents"}
         {#each filteredAgents as agent (agent.key)}
-          {@const checked = linkedAgentKeys.has(agent.key)}
-          <button
-            type="button"
-            class={cn(
-              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
-              checked && "bg-secondary/70 font-medium",
-            )}
-            onclick={() => onToggleAgent(agent)}
-          >
-            <Icon name="bot" class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate">{agent.title}</span>
-            <span class="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">{agent.projectName}</span>
-            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
-          </button>
+          {@render linkRow(
+            linkedAgentKeys.has(agent.key),
+            agent.title,
+            () => onToggleAgent(agent),
+            "bot",
+            agent.projectName,
+          )}
         {:else}
           <p class="px-2 py-4 text-center text-xs text-muted-foreground">
             <Copy id="browser.timeline.picker_empty_agents" />
@@ -303,19 +311,7 @@
           </button>
         {/if}
         {#each filteredCanvas as board (board.id)}
-          {@const checked = linkedCanvasIds.has(board.id)}
-          <button
-            type="button"
-            class={cn(
-              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
-              checked && "bg-secondary/70 font-medium",
-            )}
-            onclick={() => onToggleCanvas(board)}
-          >
-            <Icon name="pen" class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate">{board.title}</span>
-            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
-          </button>
+          {@render linkRow(linkedCanvasIds.has(board.id), board.title, () => onToggleCanvas(board), "pen")}
         {:else}
           {#if !canCreateCanvas}
             <p class="px-2 py-4 text-center text-xs text-muted-foreground">
@@ -418,23 +414,14 @@
           <span><Copy id="browser.timeline.open_tab_in_task" /></span>
         </button>
         {#each filteredTabs as tab (tab.uid)}
-          {@const checked = linkedTabUids.has(tab.uid)}
-          <button
-            type="button"
-            class={cn(
-              "flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
-              checked && "bg-secondary/70 font-medium",
-            )}
-            onclick={() => onToggleTab(tab.uid)}
-          >
-            {#if tab.favicon}
-              <img src={tab.favicon} alt="" class="size-3.5 shrink-0 rounded-xs object-contain" />
-            {:else}
-              <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
-            {/if}
-            <span class="min-w-0 flex-1 truncate">{tab.title || tab.url}</span>
-            {#if checked}<Icon name="check" class="size-3.5 shrink-0 text-foreground" />{/if}
-          </button>
+          {@render linkRow(
+            linkedTabUids.has(tab.uid),
+            tab.title || tab.url,
+            () => onToggleTab(tab.uid),
+            "globe",
+            undefined,
+            tab.favicon,
+          )}
         {:else}
           <p class="px-2 py-4 text-center text-xs text-muted-foreground">
             <Copy id="browser.timeline.picker_empty_tabs" />

@@ -9,8 +9,8 @@ import { CANVAS_Z } from "./canvas-layers.ts";
 const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
 
 const VIEWPORT_LAYERS: readonly { file: string; key: keyof typeof CANVAS_Z }[] = [
-  { file: "SectionLayer.svelte", key: "sections" },
-  { file: "ConnectorLabelLayer.svelte", key: "connectorLabels" },
+  { file: "InlineTitleLayer.svelte", key: "sections" },
+  { file: "InlineTitleLayer.svelte", key: "connectorLabels" },
   { file: "WidgetLayer.svelte", key: "widgets" },
   { file: "CardEditorOverlay.svelte", key: "cardEditor" },
   { file: "CanvasToast.svelte", key: "toast" },
@@ -75,36 +75,30 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
     }
   });
 
-  void it("gates SectionLayer and ConnectorLabelLayer strictly on active inline editing", () => {
-    const sec = compileComponent("SectionLayer.svelte", "server");
-    const secClient = compileComponent("SectionLayer.svelte", "client");
-    assert.match(sec.source, /\{#if editingSection\}/);
-    assert.match(sec.source, /\{#key editingSection\.node_id\}/);
-    assert.match(sec.source, /<InlineTitleInput\b/);
-    assert.match(sec.source, /data-section-title-input/);
-    assert.equal(sec.source.includes("oklchToCss"), false);
-    assert.equal(sec.source.includes("truncate"), false);
-    assert.equal(sec.source.includes("$effect"), false);
-    assert.doesNotMatch(sec.source, /onCommit=\{[^}]*editingSection\.node_id/);
-    assert.match(sec.source, /onCommit=\{handleCommit\}/);
+  void it("gates InlineTitleLayer strictly on active inline editing", () => {
+    const inline = compileComponent("InlineTitleLayer.svelte", "server");
+    const inlineClient = compileComponent("InlineTitleLayer.svelte", "client");
+    assert.match(inline.source, /\{#if editingSection\}/);
+    assert.match(inline.source, /\{#key editingSection\.node_id\}/);
+    assert.match(inline.source, /\{#if editingConnector\}/);
+    assert.match(inline.source, /\{#key editingConnector\.node_id\}/);
+    assert.match(inline.source, /<InlineTitleInput\b/);
+    assert.match(inline.source, /data-section-title-input/);
+    assert.match(inline.source, /data-connector-label-input/);
+    assert.match(inline.source, /data-widget-title-input/);
+    assert.equal(inline.source.includes("oklchToCss"), false);
+    assert.equal(inline.source.includes("truncate"), false);
+    assert.equal(inline.source.includes("$effect"), false);
+    assert.doesNotMatch(inline.source, /onCommit=\{[^}]*editing(?:Section|Connector)\.node_id/);
+    assert.match(inline.source, /onCommit=\{commitSection\}/);
+    assert.match(inline.source, /onCommit=\{commitConnector\}/);
     assert.match(
-      secClient.js,
-      /function handleCommit[\s\S]*?const current = \$\.get\(editingSection\);\s*if \(!current\) return;/,
+      inlineClient.js,
+      /function commitSection[\s\S]*?const current = \$\.get\(editingSection\);\s*if \(!current\) return;/,
     );
-
-    const conn = compileComponent("ConnectorLabelLayer.svelte", "server");
-    const connClient = compileComponent("ConnectorLabelLayer.svelte", "client");
-    assert.match(conn.source, /\{#if editingConnector\}/);
-    assert.match(conn.source, /\{#key editingConnector\.node_id\}/);
-    assert.match(conn.source, /<InlineTitleInput\b/);
-    assert.match(conn.source, /data-connector-label-input/);
-    assert.equal(conn.source.includes("truncate"), false);
-    assert.equal(conn.source.includes("$effect"), false);
-    assert.doesNotMatch(conn.source, /onCommit=\{[^}]*editingConnector\.node_id/);
-    assert.match(conn.source, /onCommit=\{handleCommit\}/);
     assert.match(
-      connClient.js,
-      /function handleCommit[\s\S]*?const current = \$\.get\(editingConnector\);\s*if \(!current\) return;/,
+      inlineClient.js,
+      /function commitConnector[\s\S]*?const current = \$\.get\(editingConnector\);\s*if \(!current\) return;/,
     );
   });
 
@@ -150,12 +144,7 @@ void describe("M2b-1 resting overlay retirement & Focus-Swap alignment", () => {
     assert.match(editorSource, /computeKeepRectInViewportPan/);
     assert.match(editorSource, /EditorView\.scrollHandler/);
 
-    for (const file of [
-      "SectionLayer.svelte",
-      "ConnectorLabelLayer.svelte",
-      "WidgetLayer.svelte",
-      "WidgetTitleOverlay.svelte",
-    ]) {
+    for (const file of ["InlineTitleLayer.svelte", "WidgetLayer.svelte"]) {
       const source = readFileSync(join(COMPONENTS_DIR, file), "utf8");
       assert.match(source, /overflow-clip/, `${file} viewport wrapper must use overflow-clip`);
       assert.doesNotMatch(source, /overflow-hidden/, `${file} viewport wrapper must not be a scroll container`);
