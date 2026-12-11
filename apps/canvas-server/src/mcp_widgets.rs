@@ -1,8 +1,6 @@
+use super::{BoundsArgs, McpTrust, non_empty_trimmed, parse_board_args, to_agent_turn};
 use crate::AppState;
 use crate::hub::{InkOcrWriteback, WidgetUpdateSpec};
-use crate::mcp::{
-    BoundsArgs, McpTrust, non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn,
-};
 use canvas_schema::{Command, Node, NodeId, NodeKind};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -10,7 +8,6 @@ use std::sync::Arc;
 
 #[derive(Deserialize)]
 struct CreateWidgetArgs {
-    board_id: Option<String>,
     bundle_id: String,
     node_id: Option<String>,
     title: Option<String>,
@@ -24,7 +21,6 @@ struct CreateWidgetArgs {
 
 #[derive(Deserialize)]
 struct UpdateWidgetArgs {
-    board_id: Option<String>,
     node_id: String,
     title: Option<String>,
     html: Option<String>,
@@ -37,39 +33,21 @@ struct UpdateWidgetArgs {
 
 #[derive(Deserialize)]
 struct WidgetSnapshotArgs {
-    board_id: Option<String>,
     node_id: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct WriteInkOcrArgs {
-    board_id: Option<String>,
     agent_turn: Option<String>,
     updates: Option<Vec<InkOcrWriteback>>,
 }
 
-pub(super) async fn dispatch_widget_or_collab_tool(
-    name: &str,
+pub(super) async fn call_create_widget(
     args: &Value,
     state: &Arc<AppState>,
     trust: McpTrust,
 ) -> Result<Value, String> {
-    match name {
-        "canvas_create_widget" => call_create_widget(args, state, trust).await,
-        "canvas_update_widget" => call_update_widget(args, state, trust).await,
-        "canvas_get_widget_snapshot" => call_get_widget_snapshot(args, state).await,
-        "canvas_write_ink_ocr" => call_write_ink_ocr(args, state).await,
-        other => crate::mcp_collab::dispatch_collab_tool(other, args, state).await,
-    }
-}
-
-async fn call_create_widget(
-    args: &Value,
-    state: &Arc<AppState>,
-    trust: McpTrust,
-) -> Result<Value, String> {
-    let parsed: CreateWidgetArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<CreateWidgetArgs>(args, state).await?;
     if parsed.bundle_id.trim().is_empty() {
         return Err("missing `bundle_id` argument".to_owned());
     }
@@ -109,13 +87,12 @@ async fn call_create_widget(
     }))
 }
 
-async fn call_update_widget(
+pub(super) async fn call_update_widget(
     args: &Value,
     state: &Arc<AppState>,
     trust: McpTrust,
 ) -> Result<Value, String> {
-    let parsed: UpdateWidgetArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<UpdateWidgetArgs>(args, state).await?;
     if parsed.node_id.trim().is_empty() {
         return Err("missing `node_id` argument".to_owned());
     }
@@ -146,9 +123,11 @@ async fn call_update_widget(
     }))
 }
 
-async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let parsed: WidgetSnapshotArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+pub(super) async fn call_get_widget_snapshot(
+    args: &Value,
+    state: &Arc<AppState>,
+) -> Result<Value, String> {
+    let (board_id, parsed) = parse_board_args::<WidgetSnapshotArgs>(args, state).await?;
     let target_id = non_empty_trimmed(parsed.node_id).map(NodeId);
     let (seq, tree) = state.hub.semantic_tree(&board_id).await;
     let (snap_seq, widgets) = state
@@ -163,9 +142,11 @@ async fn call_get_widget_snapshot(args: &Value, state: &Arc<AppState>) -> Result
     }))
 }
 
-async fn call_write_ink_ocr(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let parsed: WriteInkOcrArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+pub(super) async fn call_write_ink_ocr(
+    args: &Value,
+    state: &Arc<AppState>,
+) -> Result<Value, String> {
+    let (board_id, parsed) = parse_board_args::<WriteInkOcrArgs>(args, state).await?;
     let updates = match parsed.updates {
         Some(list) => list,
         None => vec![

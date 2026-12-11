@@ -1,8 +1,7 @@
 use super::presence::AgentCursorPulse;
-use super::rect_center;
+use super::{non_empty_trimmed, parse_board_args, rect_center, to_agent_turn};
 use crate::AppState;
 use crate::hub::BoardHub;
-use crate::mcp::{non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn};
 use canvas_engine::resolve_command;
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
@@ -357,7 +356,6 @@ fn build_critique_connector(
 
 #[derive(Deserialize)]
 struct AddCritiqueArgs {
-    board_id: Option<String>,
     body: String,
     severity: Option<String>,
     target_node_id: Option<String>,
@@ -372,7 +370,6 @@ struct AddCritiqueArgs {
 
 #[derive(Deserialize)]
 struct ResolveCritiqueArgs {
-    board_id: Option<String>,
     node_id: String,
     agent_turn: Option<String>,
 }
@@ -381,8 +378,7 @@ pub(super) async fn call_add_critique(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let parsed: AddCritiqueArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<AddCritiqueArgs>(args, state).await?;
     if parsed.body.trim().is_empty() {
         return Err("missing `body` argument".to_owned());
     }
@@ -421,8 +417,7 @@ pub(super) async fn call_resolve_critique(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let parsed: ResolveCritiqueArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<ResolveCritiqueArgs>(args, state).await?;
     if parsed.node_id.trim().is_empty() {
         return Err("missing `node_id` argument".to_owned());
     }

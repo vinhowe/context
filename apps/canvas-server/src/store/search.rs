@@ -34,11 +34,7 @@ impl BoardStore {
             return Ok(Vec::new());
         }
         let capped_limit = i64::try_from(limit.min(MAX_SEARCH_LIMIT)).unwrap_or(20);
-        let (folder_mode, folder_val) = match folder_filter {
-            FolderFilter::All => (0_i64, None),
-            FolderFilter::RootOnly => (1_i64, None),
-            FolderFilter::InFolder(fid) => (2_i64, Some(fid.0.as_str())),
-        };
+        let (folder_mode, folder_val) = folder_filter.sql_params();
         self.with_conn(|conn| {
             let mut stmt = conn
                 .prepare(

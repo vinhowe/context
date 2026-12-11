@@ -1,10 +1,9 @@
 use super::presence::AgentCursorPulse;
-use super::{rect_center, rect_is_finite};
+use super::{
+    BoundsArgs, non_empty_trimmed, parse_board_args, rect_center, rect_is_finite, to_agent_turn,
+};
 use crate::AppState;
 use crate::hub::BoardHub;
-use crate::mcp::{
-    BoundsArgs, non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn,
-};
 use canvas_math::Rect;
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind};
 use serde::Deserialize;
@@ -185,7 +184,6 @@ impl BoardHub {
 
 #[derive(Deserialize)]
 struct UpsertLiveFrameArgs {
-    board_id: Option<String>,
     node_id: Option<String>,
     url: String,
     title: Option<String>,
@@ -200,8 +198,7 @@ pub(super) async fn call_upsert_live_frame(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let parsed: UpsertLiveFrameArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<UpsertLiveFrameArgs>(args, state).await?;
     if parsed.url.trim().is_empty() {
         return Err("missing `url` argument".to_owned());
     }

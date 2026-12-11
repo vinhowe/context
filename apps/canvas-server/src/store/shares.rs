@@ -35,21 +35,14 @@ impl BoardStore {
     #[must_use]
     pub fn list_active_share_links(&self, board_id: &str, now_secs: u64) -> Vec<ShareLinkRecord> {
         let now_i64 = i64::try_from(now_secs).unwrap_or(i64::MAX);
-        let Ok(conn) = self.conn.lock() else {
-            return Vec::new();
-        };
-        let Ok(mut stmt) = conn.prepare(
+        self.query_vec(
             "SELECT jti, board_id, role, mcp, nickname, iat, exp, revoked_at, token_hash, share_url
              FROM share_links
              WHERE board_id = ?1 AND revoked_at IS NULL AND exp > ?2
              ORDER BY iat DESC",
-        ) else {
-            return Vec::new();
-        };
-        let Ok(rows) = stmt.query_map(params![board_id, now_i64], parse_share_row) else {
-            return Vec::new();
-        };
-        rows.flatten().collect()
+            params![board_id, now_i64],
+            parse_share_row,
+        )
     }
 
     /// Mark a single share link as revoked, returning its metadata if it existed.
@@ -86,19 +79,12 @@ impl BoardStore {
     /// Collect `token_hash` values for active (unrevoked) share links on `board_id`.
     #[must_use]
     pub fn list_active_board_token_hashes(&self, board_id: &str) -> Vec<String> {
-        let Ok(conn) = self.conn.lock() else {
-            return Vec::new();
-        };
-        let Ok(mut stmt) = conn.prepare(
+        self.query_vec(
             "SELECT token_hash FROM share_links
              WHERE board_id = ?1 AND revoked_at IS NULL AND token_hash IS NOT NULL",
-        ) else {
-            return Vec::new();
-        };
-        let Ok(rows) = stmt.query_map(params![board_id], |r| r.get::<_, String>(0)) else {
-            return Vec::new();
-        };
-        rows.flatten().collect()
+            params![board_id],
+            |r| r.get::<_, String>(0),
+        )
     }
 
     /// Mark all active share links for `board_id` as revoked, returning how many were updated.

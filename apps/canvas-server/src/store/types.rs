@@ -113,6 +113,18 @@ pub enum FolderFilter {
     InFolder(FolderId),
 }
 
+impl FolderFilter {
+    /// Encode filter into `(mode, folder_id)` SQL bind parameters (`0 = all`, `1 = root`, `2 = folder`).
+    #[must_use]
+    pub(super) fn sql_params(&self) -> (i64, Option<&str>) {
+        match self {
+            Self::All => (0, None),
+            Self::RootOnly => (1, None),
+            Self::InFolder(fid) => (2, Some(fid.0.as_str())),
+        }
+    }
+}
+
 /// Filter options for listing persisted boards.
 #[derive(Debug, Clone, Default)]
 pub struct BoardListFilter {

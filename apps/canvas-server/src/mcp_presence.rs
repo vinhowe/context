@@ -1,6 +1,6 @@
+use super::{non_empty_trimmed, parse_board_args};
 use crate::AppState;
 use crate::hub::{BoardHub, BoardRoom};
-use crate::mcp::{non_empty_trimmed, parse_args, resolve_existing_board_id};
 use crate::share::now_unix_secs;
 use canvas_math::Vec2;
 use canvas_schema::{BoardId, ClientId, ClientKind, PeerPresence, deterministic_peer_hue};
@@ -158,7 +158,6 @@ fn prune_room_agent_peers(
 
 #[derive(Deserialize)]
 struct SetAgentPresenceArgs {
-    board_id: Option<String>,
     agent_id: Option<String>,
     display_name: Option<String>,
     x: Option<f64>,
@@ -177,8 +176,7 @@ pub(super) async fn call_set_agent_presence(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let parsed: SetAgentPresenceArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<SetAgentPresenceArgs>(args, state).await?;
     let agent_id = non_empty_trimmed(parsed.agent_id).unwrap_or_else(|| "default".to_owned());
     let cursor = parsed.x.zip(parsed.y).map(|(x, y)| Vec2::new(x, y));
     let spec = AgentPresenceSpec {
