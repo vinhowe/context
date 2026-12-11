@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, Icon, Tooltip, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
   import type { TaskDragController } from "./drag.svelte";
@@ -98,6 +98,14 @@
     liveTabCount + entry.task.outlinerThreads.length + entry.task.agentThreads.length + entry.task.canvasBoards.length,
   );
   const hasItems = $derived(itemCount > 0 || entry.task.closedTabs.length > 0);
+  const hasFocusedChild = $derived(
+    focusedSurfaceKey !== null &&
+      sidebarEntries.some((itemEntry) =>
+        itemEntry.kind === "single"
+          ? itemEntry.item.key === focusedSurfaceKey
+          : itemEntry.items.some((m) => m.key === focusedSurfaceKey),
+      ),
+  );
   const dotTone = $derived(
     entry.active
       ? cn(
@@ -126,9 +134,11 @@
 </script>
 
 {#snippet renderSidebarItem(item: TaskSidebarItem, groupKey: string | null, dropLine: "before" | "after" | null)}
+  {@const indent = groupKey === null}
   {#if item.kind === "outliner"}
     <TimelineItemRow
       title={item.link.title}
+      {indent}
       selected={focusedSurfaceKey === item.key}
       visible={visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
@@ -146,6 +156,7 @@
   {:else if item.kind === "agent"}
     <TimelineItemRow
       title={item.link.title}
+      {indent}
       selected={focusedSurfaceKey === item.key}
       visible={visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
@@ -164,6 +175,7 @@
   {:else if item.kind === "canvas"}
     <TimelineItemRow
       title={item.link.title}
+      {indent}
       selected={focusedSurfaceKey === item.key}
       visible={visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
@@ -184,6 +196,7 @@
     {@const shared = owners.length > 1}
     <TimelineItemRow
       title={tab.title || tab.url}
+      {indent}
       selected={focusedSurfaceKey === item.key}
       visible={visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
@@ -212,7 +225,7 @@
           size="icon-xs"
           tabindex={-1}
           aria-label={copyPlain("browser.timeline.assign_tasks")}
-          class="opacity-0 transition-opacity group-hover/row:opacity-100"
+          class="size-4 text-muted-foreground hover:text-foreground"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
             onAssignTab(tab);
@@ -228,23 +241,21 @@
 <div
   role="region"
   aria-label={entry.task.name}
-  class={cn(
-    "rounded-control border px-1.5 transition-colors",
-    dropOver
-      ? "border-ring bg-sidebar-accent/70 ring-2 ring-ring/40"
-      : entry.active
-        ? "border-border bg-sidebar-accent/45"
-        : "border-transparent hover:border-border/60",
-  )}
+  class={cn("flex flex-col transition-colors", dropOver && "rounded-control bg-sidebar-accent/60 ring-2 ring-ring/40")}
   data-timeline-task={entry.task.id}
   data-drop-workspace={entry.task.id}
   data-drop-label={entry.task.name}
 >
-  <div class="group flex h-7 items-center gap-1">
+  <div
+    class={cn(
+      "group flex items-center gap-1 rounded-control px-1.5 py-0.5 leading-4 transition-colors",
+      entry.active && (!expanded || !hasFocusedChild) && "surface-row-selected",
+    )}
+  >
     <button
       type="button"
       tabindex={-1}
-      class="flex h-full min-w-0 flex-1 items-center gap-1 text-left outline-none"
+      class="flex min-w-0 flex-1 items-center gap-1 text-left outline-none"
       onclick={onActivateTask}
     >
       <span class="flex w-3 shrink-0 items-center justify-center">
@@ -253,27 +264,30 @@
       <span
         class={cn(
           "min-w-0 flex-1 truncate text-xs",
-          entry.active ? "font-medium text-foreground" : "text-sidebar-foreground",
+          entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
         )}
       >
         {entry.task.name}
       </span>
+      {#if !expanded && itemCount > 0}
+        <span class="shrink-0 text-3xs font-normal text-muted-foreground/70 tabular-nums">{itemCount}</span>
+      {/if}
     </button>
 
-    <div class="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+    <div class="hidden shrink-0 items-center group-hover:flex">
       <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
         <Button
           variant="ghost"
           size="icon-xs"
           tabindex={-1}
           aria-label={copyPlain("browser.timeline.add_tab")}
-          class="text-muted-foreground hover:text-foreground"
+          class="size-4 text-muted-foreground hover:text-foreground"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
             onNewTabInTask();
           }}
         >
-          <Icon name="plus" class="size-3" />
+          <Icon name="plus" class="size-2.5" />
         </Button>
       </Tooltip>
       <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
@@ -282,13 +296,13 @@
           size="icon-xs"
           tabindex={-1}
           aria-label={copyPlain("browser.timeline.link_items")}
-          class="text-muted-foreground hover:text-foreground"
+          class="size-4 text-muted-foreground hover:text-foreground"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
             onOpenLinkPicker("outliner");
           }}
         >
-          <Icon name="link" class="size-3" />
+          <Icon name="link" class="size-2.5" />
         </Button>
       </Tooltip>
       {#if entry.active}
@@ -298,13 +312,13 @@
             size="icon-xs"
             tabindex={-1}
             aria-label={copyPlain("browser.timeline.pause_task")}
-            class="text-muted-foreground hover:text-foreground"
+            class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
               onPauseTask();
             }}
           >
-            <Icon name="pause" class="size-3" />
+            <Icon name="pause" class="size-2.5" />
           </Button>
         </Tooltip>
       {:else}
@@ -314,75 +328,48 @@
             size="icon-xs"
             tabindex={-1}
             aria-label={copyPlain("browser.timeline.delete_task")}
-            class="text-muted-foreground hover:text-destructive"
+            class="size-4 text-muted-foreground hover:text-destructive"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
               onDeleteTask();
             }}
           >
-            <Icon name="trash" class="size-3" />
+            <Icon name="trash" class="size-2.5" />
           </Button>
         </Tooltip>
       {/if}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+        class="size-4 text-muted-foreground hover:text-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onToggleExpand();
+        }}
+      >
+        <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+      </Button>
     </div>
 
     {#if entry.active}
-      <Badge variant="secondary" class="h-4 px-1 text-2xs tabular-nums group-hover:hidden">
+      <span class="shrink-0 text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         <Copy id="browser.timeline.now_badge" />
-      </Badge>
+      </span>
     {:else if entry.durationMs > 0}
-      <span class="shrink-0 text-2xs text-muted-foreground tabular-nums group-hover:hidden">
+      <span class="shrink-0 text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         {formatDuration(entry.durationMs)}
       </span>
     {/if}
-
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-      class="text-muted-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onToggleExpand();
-      }}
-    >
-      <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-3" />
-    </Button>
   </div>
 
-  {#if !expanded && itemCount > 0}
-    <div class="flex flex-wrap items-center gap-1.5 pb-1.5 pl-4 text-2xs text-muted-foreground tabular-nums">
-      {#if liveTabCount > 0}
-        <span class="inline-flex items-center gap-0.5"><Icon name="globe" class="size-2.5" />{liveTabCount}</span>
-      {/if}
-      {#if entry.task.agentThreads.length > 0}
-        <span class="inline-flex items-center gap-0.5">
-          <Icon name="bot" class="size-2.5" />{entry.task.agentThreads.length}
-        </span>
-      {/if}
-      {#if entry.task.canvasBoards.length > 0}
-        <span class="inline-flex items-center gap-0.5">
-          <Icon name="pen" class="size-2.5" />{entry.task.canvasBoards.length}
-        </span>
-      {/if}
-      {#if entry.task.outlinerThreads.length > 0}
-        <span class="inline-flex items-center gap-0.5">
-          <Icon name="list-tree" class="size-2.5" />{entry.task.outlinerThreads.length}
-        </span>
-      {/if}
-      {#if entry.task.closedTabs.length > 0}
-        <span><Copy id="browser.timeline.closed_count" params={{ count: entry.task.closedTabs.length }} /></span>
-      {/if}
-    </div>
-  {/if}
-
-  {#if expanded}
-    <div class="relative flex flex-col gap-0.5 pb-1.5 pl-4">
+  {#if expanded && (hasItems || entry.active)}
+    <div class="relative flex flex-col">
       <span
         aria-hidden="true"
-        class="surface-indent-rail pointer-events-none absolute top-0.5 bottom-1.5 w-px"
-        style:left="5.5px"
+        class="surface-indent-rail pointer-events-none absolute top-0.5 bottom-0.5 z-10 w-px"
+        style:left="11.5px"
       ></span>
       {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
         {#if itemEntry.kind === "single"}
@@ -397,10 +384,10 @@
             data-reorder-key={itemEntry.groupKey}
             data-split-group={itemEntry.groupKey}
             class={cn(
-              "relative flex flex-col rounded-control border p-0.5 transition-colors",
+              "relative my-0.5 ml-4 flex flex-col rounded-control border p-px transition-colors",
               groupVisible
-                ? "border-ring/50 bg-sidebar-accent/40"
-                : "border-sidebar-border/80 bg-background/40 hover:border-border",
+                ? "surface-row-selected-muted border-ring/45"
+                : "border-sidebar-border/70 hover:border-border",
             )}
           >
             {#if groupDropLine === "before"}
@@ -410,7 +397,7 @@
             {/if}
             {#each itemEntry.items as member, idx (member.key)}
               {#if idx > 0}
-                <div class="mx-1.5 my-0.5 border-t border-sidebar-border/60"></div>
+                <div class="mx-1.5 border-t border-sidebar-border/50"></div>
               {/if}
               {@render renderSidebarItem(member, itemEntry.groupKey, null)}
             {/each}
@@ -420,9 +407,9 @@
 
       <TimelineClosedTabs closedTabs={entry.task.closedTabs} {onReopenSnapshot} {onDismissSnapshot} />
 
-      {#if itemCount === 0 && entry.task.closedTabs.length === 0}
-        <p class="px-1 py-0.5 text-2xs text-muted-foreground">
-          <Copy id="browser.timeline.empty_task" />
+      {#if entry.active && itemCount === 0 && entry.task.closedTabs.length === 0}
+        <p class="px-1.5 py-0.5 text-2xs leading-4 text-muted-foreground">
+          <span class="block pl-4"><Copy id="browser.timeline.empty_task" /></span>
         </p>
       {/if}
     </div>
