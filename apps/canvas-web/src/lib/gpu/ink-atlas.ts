@@ -10,7 +10,7 @@ import {
 } from "./ink-atlas-pack.ts";
 import { COMPOSITE_WGSL, INK_ATLAS_WGSL } from "./shaders.ts";
 import type { FrameView } from "./types.ts";
-import { createPipeline } from "./webgpu-helpers.ts";
+import { beginColorPass, createBindGroup, createPipeline, GrowableGpuBuffer } from "./webgpu-helpers.ts";
 import {
   type GpuBufferLike,
   type GpuCommandEncoderLike,
@@ -20,8 +20,6 @@ import {
   type GpuTextureLike,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
-  USAGE_COPY_DST,
-  USAGE_STORAGE,
 } from "./webgpu-types.ts";
 
 export {
@@ -56,8 +54,8 @@ export class TranslucentStrokeAtlas {
   private atlasPipeline: GpuPipelineLike;
   private compositePipeline: GpuPipelineLike;
   private readonly sampler: unknown;
-  private tileBuf: GpuBufferLike;
-  private compBuf: GpuBufferLike;
+  private readonly tileBuf: GrowableGpuBuffer;
+  private readonly compBuf: GrowableGpuBuffer;
   private tileScratch = new Float32Array(TILE_FLOATS * 32);
   private compScratch = new Float32Array(COMP_FLOATS * 32);
   private atlasTexture: GpuTextureLike | null = null;
@@ -74,38 +72,16 @@ export class TranslucentStrokeAtlas {
     this.uniformBuf = uniformBuf;
     const hwMax = device.limits?.maxTextureDimension2D ?? MAX_ATLAS_DIM;
     this.maxAtlasDim = Math.min(MAX_ATLAS_DIM, hwMax);
-    this.atlasPipeline = createPipeline(
-      device,
-      { code: INK_ATLAS_WGSL, vs: "ink_atlas_vs", fs: "ink_atlas_fs" },
-      format,
-      "straight",
-    );
-    this.compositePipeline = createPipeline(
-      device,
-      { code: COMPOSITE_WGSL, vs: "composite_vs", fs: "composite_fs" },
-      format,
-      "premult",
-    );
+    ({ atlas: this.atlasPipeline, composite: this.compositePipeline } = this.buildPipelines(format));
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
-    this.tileBuf = device.createBuffer({ size: this.tileScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
-    this.compBuf = device.createBuffer({ size: this.compScratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
+    this.tileBuf = new GrowableGpuBuffer(device, this.tileScratch.byteLength);
+    this.compBuf = new GrowableGpuBuffer(device, this.compScratch.byteLength);
   }
 
   setTargetFormat(format: string): void {
     if (this.format === format) return;
     this.format = format;
-    this.atlasPipeline = createPipeline(
-      this.device,
-      { code: INK_ATLAS_WGSL, vs: "ink_atlas_vs", fs: "ink_atlas_fs" },
-      format,
-      "straight",
-    );
-    this.compositePipeline = createPipeline(
-      this.device,
-      { code: COMPOSITE_WGSL, vs: "composite_vs", fs: "composite_fs" },
-      format,
-      "premult",
-    );
+    ({ atlas: this.atlasPipeline, composite: this.compositePipeline } = this.buildPipelines(format));
     this.atlasTexture?.destroy();
     this.atlasTexture = null;
     this.atlasView = null;
@@ -151,12 +127,9 @@ export class TranslucentStrokeAtlas {
   encodePrePass(encoder: GpuCommandEncoderLike, passWrites?: (label: string) => PassTimestampWrites | undefined): void {
     const tiles = this.packed.tiles;
     if (tiles.length === 0 || !this.atlasView || !this.atlasBindGroup) return;
-    const ts = passWrites?.("atlas");
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [
-        { view: this.atlasView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
-      ],
-      ...(ts ? { timestampWrites: ts } : {}),
+    const pass = beginColorPass(encoder, this.atlasView, "clear", {
+      transparent: true,
+      timestampWrites: passWrites?.("atlas"),
     });
     pass.setPipeline(this.atlasPipeline);
     pass.setBindGroup(0, this.atlasBindGroup);
@@ -225,6 +198,23 @@ export class TranslucentStrokeAtlas {
     this.atlasView = null;
   }
 
+  private buildPipelines(format: string): { atlas: GpuPipelineLike; composite: GpuPipelineLike } {
+    return {
+      atlas: createPipeline(
+        this.device,
+        { code: INK_ATLAS_WGSL, vs: "ink_atlas_vs", fs: "ink_atlas_fs" },
+        format,
+        "straight",
+      ),
+      composite: createPipeline(
+        this.device,
+        { code: COMPOSITE_WGSL, vs: "composite_vs", fs: "composite_fs" },
+        format,
+        "premult",
+      ),
+    };
+  }
+
   private ensureAtlasTexture(dim: number): void {
     if (this.atlasTexture && this.atlasDim >= dim) return;
     this.atlasTexture?.destroy();
@@ -241,20 +231,8 @@ export class TranslucentStrokeAtlas {
   private uploadTileAndCompositeBuffers(res: AtlasPackResult, viewportW: number, viewportH: number): void {
     const count = res.tiles.length;
     const invAtlas = 1 / this.atlasDim;
-    const nextTile = growFloatBuf(this.tileScratch, count * TILE_FLOATS);
-    if (nextTile !== this.tileScratch) {
-      this.tileScratch = nextTile;
-      this.tileBuf.destroy();
-      this.tileBuf = this.device.createBuffer({ size: nextTile.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
-      this.atlasBindGroup = null;
-    }
-    const nextComp = growFloatBuf(this.compScratch, count * COMP_FLOATS);
-    if (nextComp !== this.compScratch) {
-      this.compScratch = nextComp;
-      this.compBuf.destroy();
-      this.compBuf = this.device.createBuffer({ size: nextComp.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
-      this.compositeBindGroup = null;
-    }
+    this.tileScratch = growFloatBuf(this.tileScratch, count * TILE_FLOATS);
+    this.compScratch = growFloatBuf(this.compScratch, count * COMP_FLOATS);
     for (const t of res.tiles) {
       const to = t.tileIdx * TILE_FLOATS;
       const u0 = t.atlasX * invAtlas;
@@ -271,31 +249,25 @@ export class TranslucentStrokeAtlas {
         co,
       );
     }
-    this.device.queue.writeBuffer(this.tileBuf, 0, this.tileScratch.subarray(0, count * TILE_FLOATS));
-    this.device.queue.writeBuffer(this.compBuf, 0, this.compScratch.subarray(0, count * COMP_FLOATS));
+    if (this.tileBuf.upload(this.tileScratch.subarray(0, count * TILE_FLOATS))) this.atlasBindGroup = null;
+    if (this.compBuf.upload(this.compScratch.subarray(0, count * COMP_FLOATS))) this.compositeBindGroup = null;
   }
 
   private ensureBindGroups(inkBuf: GpuBufferLike): void {
     if (!this.atlasBindGroup || this.boundInkBuf !== inkBuf) {
       this.boundInkBuf = inkBuf;
-      this.atlasBindGroup = this.device.createBindGroup({
-        layout: this.atlasPipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.uniformBuf } },
-          { binding: 1, resource: { buffer: inkBuf } },
-          { binding: 2, resource: { buffer: this.tileBuf } },
-        ],
-      });
+      this.atlasBindGroup = createBindGroup(this.device, this.atlasPipeline, [
+        { buffer: this.uniformBuf },
+        { buffer: inkBuf },
+        { buffer: this.tileBuf.buffer },
+      ]);
     }
     if (!this.compositeBindGroup && this.atlasView) {
-      this.compositeBindGroup = this.device.createBindGroup({
-        layout: this.compositePipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.compBuf } },
-          { binding: 1, resource: this.atlasView },
-          { binding: 2, resource: this.sampler },
-        ],
-      });
+      this.compositeBindGroup = createBindGroup(this.device, this.compositePipeline, [
+        { buffer: this.compBuf.buffer },
+        this.atlasView,
+        this.sampler,
+      ]);
     }
   }
 }

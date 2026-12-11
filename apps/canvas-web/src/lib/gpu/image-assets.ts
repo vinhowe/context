@@ -5,6 +5,7 @@ import { IMAGE_STATE_CORRUPT, IMAGE_STATE_LOADING, IMAGE_STATE_MISSING } from ".
 import type { LiveDrawableUvRect } from "./live-drawable-slice.ts";
 import { DEFAULT_MAX_CACHED_VRAM_BYTES, PHOTO_LOD_UPGRADE_DEBOUNCE_MS } from "./photo-lod.ts";
 import type { MediaAssetStatus, MediaRenderContext } from "./types.ts";
+import { createBindGroup } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 const MISSING_RETRY_COOLDOWN_MS = 4000;
@@ -75,13 +76,7 @@ export function makeImageTextureBindGroup(
   sampler: unknown,
   texture: GpuTextureLike,
 ): unknown {
-  return device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(1),
-    entries: [
-      { binding: 0, resource: texture.createView() },
-      { binding: 1, resource: sampler },
-    ],
-  });
+  return createBindGroup(device, pipeline, [texture.createView(), sampler], 1);
 }
 
 export function toEngineMediaStatus(status: FailureOrLoadingState | "loaded"): MediaAssetStatus {

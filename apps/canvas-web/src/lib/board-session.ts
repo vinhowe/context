@@ -17,6 +17,7 @@ import {
   resolveBoardTitle,
   writeBoardIdToUrl,
 } from "./board-session-url.ts";
+import { type BoundedRecoveryScheduler, createBoundedRecoveryScheduler } from "./gpu/webgpu-helpers.ts";
 import type { ResolvedBootSession } from "./guest.ts";
 import { canvasCallVoid } from "./wasm/client-delegates.ts";
 
@@ -36,10 +37,6 @@ export {
   writeBoardIdToUrl,
 };
 
-const MAX_GPU_RECOVERIES_IN_WINDOW = 3;
-const GPU_RECOVERY_WINDOW_MS = 30_000;
-const GPU_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
-
 class BoardSessionController<
   TBridge extends SessionBridge,
   TRenderer extends SessionRenderer,
@@ -47,6 +44,7 @@ class BoardSessionController<
 > implements BoardSessionManager {
   private readonly deps: BoardSessionDeps<TBridge, TRenderer, TSync>;
   private readonly hooks: BoardSessionHooks<TBridge, TRenderer, TSync>;
+  private readonly recovery: BoundedRecoveryScheduler;
   private canvasEl: HTMLCanvasElement | null = null;
   private boot: ResolvedBootSession | null = null;
   private bridge: TBridge | null = null;
@@ -58,15 +56,26 @@ class BoardSessionController<
   private switchAbort: AbortController | null = null;
   private unsubPopState: (() => void) | null = null;
   private readonly handlingDeletes = new Set<string>();
-  private recoveringRenderer = false;
-  private recoveryTimestamps: number[] = [];
-  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-  private cancelRecoveryWait: (() => void) | null = null;
   private disposed = false;
 
   constructor(deps: BoardSessionDeps<TBridge, TRenderer, TSync>, hooks: BoardSessionHooks<TBridge, TRenderer, TSync>) {
     this.deps = deps;
     this.hooks = hooks;
+    this.recovery = createBoundedRecoveryScheduler<TRenderer>({
+      delayMs: deps.gpuRecoveryDelayMs,
+      canRecover: () => !this.isDisposed() && this.canvasEl !== null,
+      onLost: () => this.dropRenderer(),
+      onExhausted: (reason) => {
+        this.hooks.onRendererError?.(`WebGPU device lost repeatedly: ${reason}`);
+      },
+      recover: () => (this.canvasEl ? this.initRenderer(this.canvasEl) : Promise.resolve(null)),
+      disposeRecovered: (next) => next.dispose(),
+      onRecovered: (next) => {
+        this.renderer = next;
+        this.publishResources();
+        this.hooks.onRendererRecovered?.();
+      },
+    });
   }
 
   getActiveBoardId(): string {
@@ -81,7 +90,7 @@ class BoardSessionController<
         return null;
       }
       renderer.setOnDeviceLost?.((reason) => {
-        void this.handleRendererDeviceLost(reason);
+        void this.recovery.trigger(reason);
       });
       return renderer;
     } catch (err) {
@@ -90,64 +99,10 @@ class BoardSessionController<
     }
   }
 
-  private claimRecoveryAttempt(reason: string): number | null {
-    const now = Date.now();
-    this.recoveryTimestamps = this.recoveryTimestamps.filter((ts) => now - ts < GPU_RECOVERY_WINDOW_MS);
-    const attempt = this.recoveryTimestamps.length;
-    if (attempt >= MAX_GPU_RECOVERIES_IN_WINDOW) {
-      this.dropRenderer();
-      this.hooks.onRendererError?.(`WebGPU device lost repeatedly: ${reason}`);
-      return null;
-    }
-    this.recoveryTimestamps.push(now);
-    return attempt;
-  }
-
   private dropRenderer(): void {
     this.renderer?.dispose();
     this.renderer = null;
     this.publishResources();
-  }
-
-  private currentCanvasEl(): HTMLCanvasElement | null {
-    return this.canvasEl;
-  }
-
-  private waitRecoveryBackoff(attempt: number): Promise<void> {
-    const delayMs = this.deps.gpuRecoveryDelayMs?.(attempt) ?? GPU_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
-    if (delayMs <= 0) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const finish = (): void => {
-        if (this.recoveryTimer !== null) {
-          clearTimeout(this.recoveryTimer);
-          this.recoveryTimer = null;
-        }
-        if (this.cancelRecoveryWait === finish) this.cancelRecoveryWait = null;
-        resolve();
-      };
-      this.cancelRecoveryWait = finish;
-      this.recoveryTimer = setTimeout(finish, delayMs);
-    });
-  }
-
-  private async handleRendererDeviceLost(reason: string): Promise<void> {
-    if (this.isDisposed() || this.recoveringRenderer || !this.currentCanvasEl()) return;
-    const attempt = this.claimRecoveryAttempt(reason);
-    if (attempt === null) return;
-    this.recoveringRenderer = true;
-    try {
-      this.dropRenderer();
-      await this.waitRecoveryBackoff(attempt);
-      const el = this.currentCanvasEl();
-      if (this.isDisposed() || !el) return;
-      const next = await this.initRenderer(el);
-      if (!next || this.isDisposed()) return;
-      this.renderer = next;
-      this.publishResources();
-      this.hooks.onRendererRecovered?.();
-    } finally {
-      this.recoveringRenderer = false;
-    }
   }
 
   async start(el: HTMLCanvasElement): Promise<boolean> {
@@ -207,13 +162,7 @@ class BoardSessionController<
   destroy(): void {
     this.disposed = true;
     this.canvasEl = null;
-    if (this.cancelRecoveryWait) {
-      this.cancelRecoveryWait();
-      this.cancelRecoveryWait = null;
-    } else if (this.recoveryTimer !== null) {
-      clearTimeout(this.recoveryTimer);
-      this.recoveryTimer = null;
-    }
+    this.recovery.dispose();
     this.switchAbort?.abort();
     this.switchAbort = null;
     this.unsubPopState?.();
