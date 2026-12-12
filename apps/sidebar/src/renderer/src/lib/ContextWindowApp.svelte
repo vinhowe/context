@@ -776,11 +776,7 @@
       fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
     >
       {#snippet sidebarNavExtra()}
-        <TimelineNavControls
-          {timeline}
-          onSplitRight={() => ctrl.runPaneCommand("pane-split-right")}
-          onToggleOutlinerSplit={() => ctrl.toggleOutlinerSplit(outlinerThreads[0]?.id ?? null)}
-        />
+        <TimelineNavControls />
       {/snippet}
       {#snippet stage({ overlayBlocking })}
         {#if activeLayout}

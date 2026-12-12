@@ -114,9 +114,13 @@
 
   const cursorRow = $derived<AllSidebarRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
 
+  function toggleSet<T>(set: SvelteSet<T>, key: T): void {
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+  }
+
   function toggleCollapsed(id: string): void {
-    if (collapsedNodes.has(id)) collapsedNodes.delete(id);
-    else collapsedNodes.add(id);
+    toggleSet(collapsedNodes, id);
     saveCollapsedAllNodes(collapsedNodes);
   }
 
@@ -124,21 +128,6 @@
     if (collapsed) collapsedNodes.add(id);
     else collapsedNodes.delete(id);
     saveCollapsedAllNodes(collapsedNodes);
-  }
-
-  function toggleMoreProject(projectKey: string): void {
-    if (expandedMoreProjects.has(projectKey)) expandedMoreProjects.delete(projectKey);
-    else expandedMoreProjects.add(projectKey);
-  }
-
-  function toggleArchivedProject(projectKey: string): void {
-    if (expandedArchivedProjects.has(projectKey)) expandedArchivedProjects.delete(projectKey);
-    else expandedArchivedProjects.add(projectKey);
-  }
-
-  function toggleMoreSection(section: "canvas" | "notes"): void {
-    if (expandedMoreSections.has(section)) expandedMoreSections.delete(section);
-    else expandedMoreSections.add(section);
   }
 
   function setCursor(rowId: string | null): void {
@@ -230,13 +219,13 @@
         toggleCollapsed(row.id);
         return;
       case "agent-more":
-        toggleMoreProject(row.projectKey);
+        toggleSet(expandedMoreProjects, row.projectKey);
         return;
       case "agent-archived-toggle":
-        toggleArchivedProject(row.projectKey);
+        toggleSet(expandedArchivedProjects, row.projectKey);
         return;
       case "section-more":
-        toggleMoreSection(row.section);
+        toggleSet(expandedMoreSections, row.section);
         return;
       case "tab":
         ctrl.openBrowserTab(row.tab.uid, split);
@@ -858,30 +847,28 @@
             </button>
           {/if}
         </SidebarTreeRow>
-      {:else if row.kind === "agent-more"}
-        {@const moreProjectKey = row.projectKey}
+      {:else if row.kind === "agent-more" || row.kind === "section-more"}
         {@const moreExpanded = row.expanded}
+        {@const onToggleMore =
+          row.kind === "agent-more"
+            ? () => toggleSet(expandedMoreProjects, row.projectKey)
+            : () => toggleSet(expandedMoreSections, row.section)}
         <SidebarTreeRow
           role="treeitem"
           aria-selected={isCursor}
           rowId={row.id}
-          depth={3}
+          depth={row.kind === "agent-more" ? 3 : 1}
           selected={isCursor}
           focused={isCursor}
         >
           {#snippet mark()}
-            <Bullet
-              plain
-              folded={!moreExpanded}
-              mark={isCursor ? "focused" : undefined}
-              ontoggle={() => toggleMoreProject(moreProjectKey)}
-            />
+            <Bullet plain folded={!moreExpanded} mark={isCursor ? "focused" : undefined} ontoggle={onToggleMore} />
           {/snippet}
           <button
             type="button"
             tabindex={-1}
             class="block w-full truncate text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
-            onclick={() => toggleMoreProject(moreProjectKey)}
+            onclick={onToggleMore}
           >
             {#if moreExpanded}
               <Copy id="browser.timeline.all_show_less" />
@@ -914,74 +901,41 @@
               plain
               folded={!archExpanded}
               mark={isCursor ? "focused" : undefined}
-              ontoggle={() => toggleArchivedProject(archProjectKey)}
+              ontoggle={() => toggleSet(expandedArchivedProjects, archProjectKey)}
             />
           {/snippet}
           <button
             type="button"
             tabindex={-1}
             class="block w-full truncate text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
-            onclick={() => toggleArchivedProject(archProjectKey)}
+            onclick={() => toggleSet(expandedArchivedProjects, archProjectKey)}
           >
             <Copy id="browser.timeline.all_archived" />
           </button>
         </SidebarTreeRow>
-      {:else if row.kind === "terminal"}
+      {:else}
         {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
         {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
-        <TimelineItemRow
-          rowId={row.id}
-          depth={1}
-          title={row.terminal.title}
-          selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
-          focused={isCursor}
-          visible={stageVisible}
-          {editing}
-          onCommitEdit={commitEdit}
-          onCancelEdit={cancelEdit}
-          onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForSurface({
-            kind: "terminal",
-            environmentId: row.terminal.environmentId,
-            threadId: row.terminal.threadId,
-            terminalId: row.terminal.terminalId,
-          })}
-          removeLabel={copyPlain("browser.timeline.all_close_terminal")}
-          onOpen={(e: MouseEvent) => {
-            ctrl.openTerminal(
-              {
+        {@const surface: PaneSurface =
+          row.kind === "terminal"
+            ? {
+                kind: "terminal",
                 environmentId: row.terminal.environmentId,
                 threadId: row.terminal.threadId,
                 terminalId: row.terminal.terminalId,
                 cwd: row.terminal.cwd,
-              },
-              e.shiftKey,
-            );
-            exitSidebarToStage();
-          }}
-          onSplit={() =>
-            ctrl.splitWithSurface({
-              kind: "terminal",
-              environmentId: row.terminal.environmentId,
-              threadId: row.terminal.threadId,
-              terminalId: row.terminal.terminalId,
-              cwd: row.terminal.cwd,
-            })}
-          onRemove={() => ctrl.closeTerminal(row.terminal)}
-        >
-          {#snippet leading()}
-            <Icon name="terminal" class="size-3 shrink-0 text-muted-foreground" />
-          {/snippet}
-        </TimelineItemRow>
-      {:else if row.kind === "canvas"}
-        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
-        {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
+              }
+            : row.kind === "canvas"
+              ? { kind: "canvas", boardId: row.board.id }
+              : { kind: "outliner", threadId: row.thread.id }}
+        {@const title =
+          row.kind === "terminal" ? row.terminal.title : row.kind === "canvas" ? row.board.title : row.thread.title}
+        {@const iconName = row.kind === "terminal" ? "terminal" : row.kind === "canvas" ? "pen" : "list-tree"}
         <TimelineItemRow
           rowId={row.id}
           depth={1}
-          title={row.board.title}
+          {title}
           selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
           focused={isCursor}
           visible={stageVisible}
@@ -989,75 +943,16 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForSurface({ kind: "canvas", boardId: row.board.id })}
-          onOpen={(e: MouseEvent) => {
-            ctrl.openCanvasBoard(row.board.id, e.shiftKey);
-            exitSidebarToStage();
-          }}
-          onSplit={() => ctrl.splitWithSurface({ kind: "canvas", boardId: row.board.id })}
+          otherTasks={ctrl.timeline.tasksForSurface(surface)}
+          removeLabel={row.kind === "terminal" ? copyPlain("browser.timeline.all_close_terminal") : undefined}
+          onOpen={(e: MouseEvent) => openRow(row, e.shiftKey)}
+          onSplit={() => ctrl.splitWithSurface(surface)}
+          onRemove={row.kind === "terminal" ? () => ctrl.closeTerminal(row.terminal) : undefined}
         >
           {#snippet leading()}
-            <Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />
+            <Icon name={iconName} class="size-3 shrink-0 text-muted-foreground" />
           {/snippet}
         </TimelineItemRow>
-      {:else if row.kind === "outliner"}
-        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
-        {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
-        <TimelineItemRow
-          rowId={row.id}
-          depth={1}
-          title={row.thread.title}
-          selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
-          focused={isCursor}
-          visible={stageVisible}
-          {editing}
-          onCommitEdit={commitEdit}
-          onCancelEdit={cancelEdit}
-          onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForSurface({ kind: "outliner", threadId: row.thread.id })}
-          onOpen={(e: MouseEvent) => {
-            ctrl.openOutlinerThread(row.thread.id, e.shiftKey);
-            exitSidebarToStage();
-          }}
-          onSplit={() => ctrl.splitWithSurface({ kind: "outliner", threadId: row.thread.id })}
-        >
-          {#snippet leading()}
-            <Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />
-          {/snippet}
-        </TimelineItemRow>
-      {:else}
-        {@const moreSection = row.section}
-        {@const moreExpanded = row.expanded}
-        <SidebarTreeRow
-          role="treeitem"
-          aria-selected={isCursor}
-          rowId={row.id}
-          depth={1}
-          selected={isCursor}
-          focused={isCursor}
-        >
-          {#snippet mark()}
-            <Bullet
-              plain
-              folded={!moreExpanded}
-              mark={isCursor ? "focused" : undefined}
-              ontoggle={() => toggleMoreSection(moreSection)}
-            />
-          {/snippet}
-          <button
-            type="button"
-            tabindex={-1}
-            class="block w-full truncate text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
-            onclick={() => toggleMoreSection(moreSection)}
-          >
-            {#if moreExpanded}
-              <Copy id="browser.timeline.all_show_less" />
-            {:else}
-              <Copy id="browser.timeline.all_show_more" params={{ count: row.hiddenCount }} />
-            {/if}
-          </button>
-        </SidebarTreeRow>
       {/if}
     {/each}
   </div>

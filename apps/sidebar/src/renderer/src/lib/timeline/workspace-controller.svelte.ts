@@ -924,6 +924,13 @@ export class WorkspaceController {
 
   // ── Creating & mutating surfaces ───────────────────────────────────────────
 
+  private placeInPane(paneId: string, targetTaskId: string | null, surface: PaneSurface, title: string): void {
+    if (targetTaskId && surface.kind !== "picker") {
+      this.timeline.linkSurface(targetTaskId, surface.kind === "browser" ? surface : { ...surface, title });
+    }
+    if (this.timeline.state.activeTaskId === targetTaskId) this.timeline.replacePaneSurface(paneId, surface);
+  }
+
   createOutlinerForTask = async (taskId: string, name: string): Promise<void> => {
     await outlinerStore.init();
     const id = await createOutlinerThread(name);
@@ -935,10 +942,7 @@ export class WorkspaceController {
     const targetTaskId = this.timeline.state.activeTaskId;
     await outlinerStore.init();
     const id = await createOutlinerThread(name);
-    if (targetTaskId) this.timeline.linkSurface(targetTaskId, { kind: "outliner", threadId: id, title: name });
-    if (this.timeline.state.activeTaskId === targetTaskId) {
-      this.timeline.replacePaneSurface(paneId, { kind: "outliner", threadId: id });
-    }
+    this.placeInPane(paneId, targetTaskId, { kind: "outliner", threadId: id }, name);
   };
 
   createCanvasForTask = async (taskId: string, title: string): Promise<void> => {
@@ -951,12 +955,7 @@ export class WorkspaceController {
   createCanvasForPane = async (paneId: string, title: string): Promise<void> => {
     const targetTaskId = this.timeline.state.activeTaskId;
     const created = await this.canvasBoardsStore.createBoard(title);
-    if (!created) return;
-    if (targetTaskId)
-      this.timeline.linkSurface(targetTaskId, { kind: "canvas", boardId: created.id, title: created.title });
-    if (this.timeline.state.activeTaskId === targetTaskId) {
-      this.timeline.replacePaneSurface(paneId, { kind: "canvas", boardId: created.id });
-    }
+    if (created) this.placeInPane(paneId, targetTaskId, { kind: "canvas", boardId: created.id }, created.title);
   };
 
   createNewTerminal = async (opts?: {
@@ -1020,16 +1019,18 @@ export class WorkspaceController {
       terminals: this.terminals,
     });
     if (!opened) return;
-    if (targetTaskId) this.timeline.linkSurface(targetTaskId, { kind: "terminal", ...opened });
-    if (this.timeline.state.activeTaskId === targetTaskId) {
-      this.timeline.replacePaneSurface(paneId, {
+    this.placeInPane(
+      paneId,
+      targetTaskId,
+      {
         kind: "terminal",
         environmentId: opened.environmentId,
         threadId: opened.threadId,
         terminalId: opened.terminalId,
         cwd: opened.cwd,
-      });
-    }
+      },
+      opened.title,
+    );
   };
 
   renameSurface = async (surface: PaneSurface, title: string): Promise<void> => {
