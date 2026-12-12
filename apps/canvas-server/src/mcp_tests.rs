@@ -25,6 +25,36 @@ pub(super) async fn search_api_board_ids(state: &Arc<AppState>, q: &str) -> Vec<
 }
 
 #[tokio::test]
+async fn mcp_handshake_negotiates_version_and_accepts_notifications_with_202() {
+    let app = test_app();
+    let init = app
+        .call_mcp_owner_raw(
+            "initialize",
+            json!({ "protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": { "name": "codex", "version": "1" } }),
+        )
+        .await;
+    assert_eq!(init["protocolVersion"], json!("2025-03-26"));
+    assert_eq!(init["serverInfo"]["name"], json!("context-canvas"));
+
+    let notif = mcp_handler(
+        HeaderMap::new(),
+        State(Arc::clone(&app.state)),
+        Json(JsonRpcRequest {
+            id: None,
+            method: "notifications/initialized".to_owned(),
+            params: Value::Null,
+        }),
+    )
+    .await;
+    assert_eq!(notif.status(), StatusCode::ACCEPTED);
+    let notif_body = axum::body::to_bytes(notif.into_body(), 1024).await.unwrap();
+    assert!(notif_body.is_empty());
+
+    let ping = app.call_mcp_owner_raw("ping", Value::Null).await;
+    assert_eq!(ping, json!({}));
+}
+
+#[tokio::test]
 async fn mcp_tools_list_includes_widget_and_ocr_tools() {
     let app = test_app();
     let result = app.call_mcp_owner_raw("tools/list", Value::Null).await;

@@ -18,6 +18,7 @@ use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use canvas_math::{Rect, Vec2};
 use canvas_schema::{AgentTurnId, BoardId, Command};
 use serde::de::DeserializeOwned;
@@ -135,12 +136,28 @@ fn default_empty_object() -> Value {
     json!({})
 }
 
+const SUPPORTED_PROTOCOL_VERSIONS: &[&str] =
+    &["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
+const DEFAULT_PROTOCOL_VERSION: &str = "2025-03-26";
+
+fn negotiate_protocol_version(params: &Value) -> &'static str {
+    let requested = params.get("protocolVersion").and_then(Value::as_str);
+    requested
+        .and_then(|v| {
+            SUPPORTED_PROTOCOL_VERSIONS
+                .iter()
+                .copied()
+                .find(|&s| s == v)
+        })
+        .unwrap_or(DEFAULT_PROTOCOL_VERSION)
+}
+
 /// Streamable HTTP MCP JSON-RPC 2.0 endpoint (`POST /mcp`) for AI peer reads & command writes.
 pub async fn mcp_handler(
     headers: HeaderMap,
     State(state): State<Arc<AppState>>,
     Json(req): Json<JsonRpcRequest>,
-) -> (StatusCode, Json<JsonRpcResponse>) {
+) -> Response {
     if !is_authorized(
         &headers,
         state.config.agent_token.as_deref(),
@@ -149,7 +166,8 @@ pub async fn mcp_handler(
         return (
             StatusCode::UNAUTHORIZED,
             Json(err_response(req.id, -32001, "unauthorized")),
-        );
+        )
+            .into_response();
     }
     handle_mcp_rpc(req, &McpCaller::Owner, &state).await
 }
@@ -159,7 +177,12 @@ pub(crate) async fn handle_mcp_rpc(
     req: JsonRpcRequest,
     caller: &McpCaller,
     state: &Arc<AppState>,
-) -> (StatusCode, Json<JsonRpcResponse>) {
+) -> Response {
+    // Per MCP Streamable HTTP + JSON-RPC 2.0, notifications (no `id`, e.g. `notifications/initialized`)
+    // MUST return `202 Accepted` with an empty body rather than a JSON-RPC response object.
+    if req.id.is_none() || req.method.starts_with("notifications/") {
+        return StatusCode::ACCEPTED.into_response();
+    }
     let id = req.id.unwrap_or(Value::Null);
     let resp = match req.method.as_str() {
         "initialize" => {
@@ -167,16 +190,17 @@ pub(crate) async fn handle_mcp_rpc(
                 McpCaller::Owner => "context-canvas",
                 McpCaller::Guest(_) => "context-canvas-guest",
             };
+            let protocol_version = negotiate_protocol_version(&req.params);
             ok_response(
                 id,
                 json!({
-                    "protocolVersion": "2024-11-05",
+                    "protocolVersion": protocol_version,
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": server_name, "version": "0.1.0" }
                 }),
             )
         }
-        "notifications/initialized" => ok_response(id, json!({})),
+        "ping" => ok_response(id, json!({})),
         "tools/list" => {
             let tools = match caller {
                 McpCaller::Owner => mcp_schema::tool_definitions(),
@@ -187,7 +211,7 @@ pub(crate) async fn handle_mcp_rpc(
         "tools/call" => handle_tool_call(id, req.params, caller, state).await,
         other => err_response(Some(id), -32601, &format!("method not found: {other}")),
     };
-    (StatusCode::OK, Json(resp))
+    (StatusCode::OK, Json(resp)).into_response()
 }
 
 pub(crate) fn is_authorized(headers: &HeaderMap, expected: Option<&str>, env: AppEnv) -> bool {

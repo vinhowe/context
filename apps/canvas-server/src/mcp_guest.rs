@@ -1,13 +1,12 @@
 //! Board-scoped guest MCP endpoint (`POST /mcp` on the dedicated guest listener) + guest widget sanitization.
 
 use crate::AppState;
-use crate::mcp::{
-    JsonRpcRequest, JsonRpcResponse, McpCaller, err_response, handle_mcp_rpc, tool_definitions,
-};
+use crate::mcp::{JsonRpcRequest, McpCaller, err_response, handle_mcp_rpc, tool_definitions};
 use crate::share::{ShareRole, now_unix_secs, validate_guest_claims};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use canvas_schema::{
     AgentTurnId, AtomicPatch, BoardId, Command, MediaSource, Node, NodeKind, NodeOp,
 };
@@ -215,7 +214,7 @@ pub async fn guest_mcp_handler(
     headers: HeaderMap,
     State(state): State<Arc<AppState>>,
     Json(req): Json<JsonRpcRequest>,
-) -> (StatusCode, Json<JsonRpcResponse>) {
+) -> Response {
     let caller = match validate_guest_mcp_headers(
         &headers,
         state.config.origin_secret.as_deref(),
@@ -227,7 +226,8 @@ pub async fn guest_mcp_handler(
             return (
                 status,
                 Json(err_response(req.id, -32001, "unauthorized guest mcp")),
-            );
+            )
+                .into_response();
         }
     };
     handle_mcp_rpc(req, &McpCaller::Guest(caller), &state).await

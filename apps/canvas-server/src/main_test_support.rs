@@ -370,7 +370,7 @@ impl TestApp {
     }
 
     pub(crate) async fn call_mcp_owner_raw(&self, method: &str, params: Value) -> Value {
-        let (_, Json(resp)) = mcp_handler(
+        let resp = mcp_handler(
             HeaderMap::new(),
             State(Arc::clone(&self.state)),
             Json(JsonRpcRequest {
@@ -380,7 +380,11 @@ impl TestApp {
             }),
         )
         .await;
-        resp.result.unwrap()
+        let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        body.get("result").cloned().unwrap()
     }
 
     pub(crate) async fn call_mcp_guest(
@@ -389,7 +393,7 @@ impl TestApp {
         method: &str,
         params: Value,
     ) -> (StatusCode, Value) {
-        let (status, Json(resp)) = guest_mcp_handler(
+        let resp = guest_mcp_handler(
             headers,
             State(Arc::clone(&self.state)),
             Json(JsonRpcRequest {
@@ -399,7 +403,12 @@ impl TestApp {
             }),
         )
         .await;
-        (status, serde_json::to_value(resp).unwrap())
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        (status, body)
     }
 }
 
