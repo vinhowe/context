@@ -650,6 +650,7 @@ export class BrowserTabPool {
       const tab = this.tabs.get(uid);
       if (!tab || tab.wc) continue;
       this.materializeIfNeeded(tab);
+      if (tab.uid === this.activeUid) this.notifyExtensionSelected(tab);
       materialized = true;
     }
     if (materialized) this.deps.onTabsChanged();

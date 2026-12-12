@@ -58,7 +58,11 @@ export class BrowserPaneSlotRegistry {
     this.flush();
   }
 
-  /** Evict any stale slot or measurer whose pane is no longer visible (guards against task/split reuse leaks). */
+  /**
+   * Sync allowed visible pane IDs: evict any slot outside `validPaneIds`, and re-measure any
+   * already-mounted pane that just became allowed (e.g. cold boot directly onto a tab once
+   * `browserStore` hydrates). Mounted measurers stay owned by `register()`'s cleanup lifecycle.
+   */
   pruneToPanes(validPaneIds: ReadonlySet<string>): void {
     this.allowedPaneIds = validPaneIds;
     let changed = false;
@@ -68,8 +72,10 @@ export class BrowserPaneSlotRegistry {
         changed = true;
       }
     }
-    for (const id of [...this.measurers.keys()]) {
-      if (!validPaneIds.has(id)) this.measurers.delete(id);
+    for (const [id, measure] of this.measurers) {
+      if (!validPaneIds.has(id) || this.entries.has(id)) continue;
+      this.applyMeasurement(id, measure);
+      if (this.entries.has(id)) changed = true;
     }
     if (changed) this.flush();
   }
