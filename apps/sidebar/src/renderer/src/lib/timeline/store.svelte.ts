@@ -2,7 +2,7 @@ import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { Model } from "$shared/model";
 import { syncTaskPrivacyFromModel, type TaskPartitionUpdate } from "./privacy";
-import { updateTaskInState } from "./surface-links";
+import { linkSurfaceRef, updateTaskInState } from "./surface-links";
 import {
   buildTaskCardEntries,
   isTabAllowedInActiveWorkspace,
@@ -16,8 +16,10 @@ import {
   focusNeighbor,
   focusPane,
   listLeaves,
+  moveOrInsertInLayout,
   paneSurfaceKey,
   replaceClosedBrowserTab,
+  setPaneSurface,
   setSplitRatio,
   singlePaneLayout,
   splitPane,
@@ -51,7 +53,9 @@ import {
   linkTerminal,
   moveSurfaceBetweenTasks,
   pauseTask,
+  placeTaskItemInState,
   promoteOutlinerToTask,
+  reconcileLiveAgentThreads,
   reconcileLiveTabs,
   recordTaskItemFocus,
   removeClosedTab,
@@ -90,28 +94,31 @@ import {
 } from "./parse";
 import { buildSampleDay } from "./seed";
 import { orderTasksMru } from "./workspace";
-import type {
-  LeafPaneNode,
-  LiveTabRef,
-  MoveSurfaceRequest,
-  OutlinerThreadOption,
-  PaneAxis,
-  PaneDirection,
-  PaneSurface,
-  ReorderTaskItemRequest,
-  TaskAgentLink,
-  TaskBrowserSessionMode,
-  TaskCanvasLink,
-  TaskCardEntry,
-  TaskClosedItem,
-  TaskClosedLink,
-  TaskLinkRef,
-  TaskOutlinerLink,
-  TaskTabSnapshot,
-  TaskTerminalLink,
-  TimelineState,
-  TimelineTask,
-  WorkspaceLayout,
+import {
+  taskLinkSurface,
+  type LeafPaneNode,
+  type LiveTabRef,
+  type MoveSurfaceRequest,
+  type OutlinerThreadOption,
+  type PaneAxis,
+  type PaneDirection,
+  type PaneSurface,
+  type PlaceTaskItemRequest,
+  type ReorderTaskItemRequest,
+  type StageDropRequest,
+  type TaskAgentLink,
+  type TaskBrowserSessionMode,
+  type TaskCanvasLink,
+  type TaskCardEntry,
+  type TaskClosedItem,
+  type TaskClosedLink,
+  type TaskLinkRef,
+  type TaskOutlinerLink,
+  type TaskTabSnapshot,
+  type TaskTerminalLink,
+  type TimelineState,
+  type TimelineTask,
+  type WorkspaceLayout,
 } from "./types";
 
 /** Reactive store for workspace tasks, linked surfaces, and per-workspace binary split layouts. */
@@ -495,6 +502,36 @@ export class TimelineStore {
     this.commit(reorderTaskItemInState(this.state, req), true);
   }
 
+  placeTaskItem(req: PlaceTaskItemRequest): void {
+    this.commit(placeTaskItemInState(this.state, req), true);
+  }
+
+  dropSurfaceOnStagePane(req: StageDropRequest): boolean {
+    const current = this.activeLayout;
+    if (!current) return false;
+    const activeTaskId = this.state.activeTaskId;
+    if (activeTaskId) {
+      this.commit(linkSurfaceRef(this.state, activeTaskId, req.item));
+    }
+    const surface = taskLinkSurface(req.item);
+    const refreshed = this.activeLayout;
+    let next: WorkspaceLayout;
+    if (req.zone === "center") {
+      const key = paneSurfaceKey(surface);
+      const existing = key ? listLeaves(refreshed.root).find((l) => paneSurfaceKey(l.surface) === key) : null;
+      next = existing ? focusPane(refreshed, existing.id) : setPaneSurface(refreshed, req.paneId, surface);
+    } else {
+      const axis: PaneAxis = req.zone === "left" || req.zone === "right" ? "row" : "col";
+      const side: "before" | "after" = req.zone === "left" || req.zone === "top" ? "before" : "after";
+      next = moveOrInsertInLayout(refreshed, surface, req.paneId, axis, side);
+    }
+    const groups = this.activeTask ? upsertSplitGroup(this.activeTask.splitGroups ?? [], next) : undefined;
+    this.commitActiveLayout(next, groups);
+    const key = paneSurfaceKey(surface);
+    if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
+    return true;
+  }
+
   joinTaskItemWithAbove(taskId: string, itemKey: string, liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>): void {
     this.commit(joinTaskItemWithAboveInState(this.state, taskId, itemKey, liveTabsByUid), true);
   }
@@ -551,9 +588,22 @@ export class TimelineStore {
     this.commit(removeTaskItemHard(this.state, taskId, item, allTasks, tabUrl), true);
   }
 
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal per-machine thread-diff snapshot mutated inside syncLiveAgentThreads; reactive would loop
+  private seenAgentThreadsByEnv = new Map<string, Set<string>>();
+
   captureNewAgentThread(link: TaskAgentLink): void {
     if (!this.state.activeTaskId) return;
     this.commit(linkAgentThread(this.state, this.state.activeTaskId, link));
+  }
+
+  syncLiveAgentThreads(threads: readonly AgentThreadSummary[], connectedEnvIds?: readonly string[]): void {
+    const next = reconcileLiveAgentThreads(this.state, {
+      liveThreads: threads,
+      connectedEnvIds,
+      seenByEnv: this.seenAgentThreadsByEnv,
+      now: Date.now(),
+    });
+    if (next !== this.state) this.commit(next, true);
   }
 
   syncLiveTabs(tabs: readonly LiveTabRef[]): void {

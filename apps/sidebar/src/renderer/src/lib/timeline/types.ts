@@ -116,6 +116,48 @@ export interface ReorderTaskItemRequest {
   readonly position: "before" | "after";
 }
 
+export type TaskDropPlacement =
+  | { readonly kind: "root"; readonly targetKey: string; readonly position: "before" | "after" }
+  | {
+      readonly kind: "into-split";
+      readonly groupKey: string;
+      readonly memberKey?: string;
+      readonly position?: "before" | "after";
+    };
+
+export interface PlaceTaskItemRequest {
+  readonly item: TaskLinkRef;
+  readonly dragKey: string;
+  readonly fromTaskId: string | null;
+  readonly toTaskId: string;
+  readonly placement: TaskDropPlacement;
+  readonly copy?: boolean;
+  readonly dragWholeGroup?: boolean;
+}
+
+export type StageDropZone = "left" | "right" | "top" | "bottom" | "center";
+
+export interface StageDropRequest {
+  readonly item: TaskLinkRef;
+  readonly fromTaskId: string | null;
+  readonly paneId: string;
+  readonly zone: StageDropZone;
+}
+
+export function taskLinkSurface(item: TaskLinkRef): PaneSurface {
+  if (item.kind === "browser") return { kind: "browser", tabUid: item.tabUid };
+  if (item.kind === "agent") return { kind: "agent", environmentId: item.environmentId, threadId: item.threadId };
+  if (item.kind === "canvas") return { kind: "canvas", boardId: item.boardId };
+  if (item.kind === "outliner") return { kind: "outliner", threadId: item.threadId };
+  return {
+    kind: "terminal",
+    environmentId: item.environmentId,
+    threadId: item.threadId,
+    terminalId: item.terminalId,
+    ...(item.cwd ? { cwd: item.cwd } : {}),
+  };
+}
+
 export interface TimelineTask {
   readonly id: string;
   readonly name: string;

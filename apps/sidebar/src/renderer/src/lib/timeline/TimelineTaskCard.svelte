@@ -18,7 +18,7 @@
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
-  import { buildTaskSidebarEntries, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
+  import { buildTaskSidebarEntries, listTaskClosedItems, sidebarItemLinkRef, type TaskSidebarItem } from "./task-items";
   import SidebarTreeRow from "./SidebarTreeRow.svelte";
   import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
@@ -29,7 +29,8 @@
     taskMutedDotClass,
     type MoveSurfaceRequest,
     type PaneSurface,
-    type ReorderTaskItemRequest,
+    type PlaceTaskItemRequest,
+    type StageDropRequest,
     type TaskAgentLink,
     type TaskCanvasLink,
     type TaskCardEntry,
@@ -83,7 +84,8 @@
     onUnlinkTerminal,
     onSplitSurface,
     onUnsplitGroup,
-    onReorderItem,
+    onPlaceItem,
+    onStageDrop,
     onOpenLinkPicker,
     onNewTabInTask,
     drag,
@@ -131,7 +133,8 @@
     onUnlinkTerminal: (link: TaskTerminalLink) => void;
     onSplitSurface: (surface: PaneSurface) => void;
     onUnsplitGroup: (memberKey: string) => void;
-    onReorderItem: (req: ReorderTaskItemRequest) => void;
+    onPlaceItem: (req: PlaceTaskItemRequest) => void;
+    onStageDrop: (req: StageDropRequest) => void;
     onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas" | "terminals") => void;
     onNewTabInTask: () => void;
     drag: TaskDragController;
@@ -201,11 +204,17 @@
           ),
   );
 
-  function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
+  function beginDrag(
+    event: PointerEvent,
+    surfaceKey: string,
+    item: TaskLinkRef,
+    label: string,
+    dragWholeGroup = false,
+  ): void {
     drag.begin(
       event,
-      { key: `${entry.task.id}:${surfaceKey}`, surfaceKey, item, fromTaskId: entry.task.id, label },
-      { onMove: onMoveSurface, onReorder: onReorderItem },
+      { key: `${entry.task.id}:${surfaceKey}`, surfaceKey, item, fromTaskId: entry.task.id, label, dragWholeGroup },
+      { onMove: onMoveSurface, onPlace: onPlaceItem, onStageDrop },
     );
   }
 
@@ -230,7 +239,7 @@
   item: TaskSidebarItem,
   depth: 1 | 2,
   groupKey: string | null,
-  dropLine: "before" | "after" | null,
+  dropLine: "before" | "after" | "into" | null,
 )}
   {@const rId = itemRowId(entry.task.id, item.key)}
   {@const sel = itemSelection(item.key)}
@@ -579,7 +588,7 @@
   {#if effectiveExpanded && (hasItems || entry.active)}
     {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
       {#if itemEntry.kind === "single"}
-        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
+        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key} data-reorder-role="single">
           {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
         </div>
       {:else}
@@ -590,6 +599,8 @@
         {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey)}
         {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
         {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
+        {@const firstMember = itemEntry.items[0]}
+        {@const splitHeaderTitle = itemEntry.label ?? copyPlain("browser.timeline.split_view")}
         {@const splitRollup = !splitExpanded
           ? rollupAgentStatuses(
               itemEntry.items
@@ -635,16 +646,23 @@
           dropLine={groupDropLine}
           data-reorder-task={entry.task.id}
           data-reorder-key={itemEntry.groupKey}
+          data-reorder-group={itemEntry.groupKey}
+          data-reorder-role="split-header"
           data-split-group={itemEntry.groupKey}
           actions={editingRow?.rowId === sId ? undefined : splitActions}
           class={cn(
             "select-none",
+            isRowDragging(splitGroupKey) && "opacity-45",
             splitSelected
               ? "font-medium text-foreground"
               : groupVisible
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",
           )}
+          onpointerdown={(e: PointerEvent) => {
+            if (!firstMember || editingRow?.rowId === sId) return;
+            beginDrag(e, splitGroupKey, sidebarItemLinkRef(firstMember), splitHeaderTitle, true);
+          }}
         >
           {#snippet mark()}
             <GutterMark font="font-sans">
@@ -696,7 +714,14 @@
         </SidebarTreeRow>
         {#if splitExpanded}
           {#each itemEntry.items as member (member.key)}
-            {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
+            <div
+              data-reorder-task={entry.task.id}
+              data-reorder-key={member.key}
+              data-reorder-group={itemEntry.groupKey}
+              data-reorder-role="split-member"
+            >
+              {@render renderSidebarItem(member, 2, itemEntry.groupKey, drag.reorderLineFor(entry.task.id, member.key))}
+            </div>
           {/each}
         {/if}
       {/if}

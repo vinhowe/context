@@ -30,6 +30,7 @@ import {
   closedItemKey,
   focusSplitGroupInTask,
   joinItemWithSiblingAbove,
+  placeItemInTask,
   removeItemFromSplitGroup,
   renameSplitGroupInTask,
   reorderTaskItem as reorderTaskItemInTask,
@@ -42,9 +43,11 @@ import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
   nextTaskColor,
+  taskLinkSurface,
   terminalLinkKey,
   type LiveTabRef,
   type PaneSurface,
+  type PlaceTaskItemRequest,
   type ReorderTaskItemRequest,
   type TaskClosedItem,
   type TaskClosedLink,
@@ -244,6 +247,66 @@ export function reconcileLiveTabs(state: TimelineState, opts: ReconcileTabsOptio
   return next;
 }
 
+export interface LiveAgentThreadRef {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly archived?: boolean;
+  readonly updatedAt?: string;
+}
+
+const MAX_NEW_AGENT_THREAD_AGE_MS = 5 * 60_000;
+
+/**
+ * Reconcile live top-level agent threads across connected machines against per-machine seen sets:
+ * - First hydration per machine seeds its seen set without capturing historical threads.
+ * - Any freshly created, non-archived, unlinked thread appearing after hydration is automatically
+ *   captured into the active task (covers `t3_thread_launch`, forks, CLI/other clients, and `NewThread`).
+ */
+export function reconcileLiveAgentThreads(
+  state: TimelineState,
+  opts: {
+    readonly liveThreads: readonly LiveAgentThreadRef[];
+    readonly connectedEnvIds?: readonly string[];
+    readonly seenByEnv: Map<string, Set<string>>;
+    readonly now: number;
+  },
+): TimelineState {
+  const byEnv = new Map<string, LiveAgentThreadRef[]>();
+  for (const envId of opts.connectedEnvIds ?? []) {
+    if (!byEnv.has(envId)) byEnv.set(envId, []);
+  }
+  for (const thread of opts.liveThreads) {
+    const list = byEnv.get(thread.environmentId);
+    if (list) list.push(thread);
+    else byEnv.set(thread.environmentId, [thread]);
+  }
+  let next = state;
+  for (const [envId, envThreads] of byEnv) {
+    const seen = opts.seenByEnv.get(envId);
+    if (!seen) {
+      opts.seenByEnv.set(envId, new Set(envThreads.map((t) => t.threadId)));
+      continue;
+    }
+    for (const thread of envThreads) {
+      if (seen.has(thread.threadId)) continue;
+      seen.add(thread.threadId);
+      if (thread.archived || !next.activeTaskId) continue;
+      if (tasksForAgent(next, envId, thread.threadId).length > 0) continue;
+      if (thread.updatedAt) {
+        const updatedMs = Date.parse(thread.updatedAt);
+        if (Number.isFinite(updatedMs) && opts.now - updatedMs > MAX_NEW_AGENT_THREAD_AGE_MS) continue;
+      }
+      next = linkAgentThread(next, next.activeTaskId, {
+        environmentId: envId,
+        threadId: thread.threadId,
+        title: thread.title,
+      });
+    }
+  }
+  return next;
+}
+
 export function unsplitTaskGroupInState(state: TimelineState, taskId: string, memberKey: string): TimelineState {
   return updateTaskInState(state, taskId, (t) => unsplitGroupInTask(t, memberKey));
 }
@@ -251,6 +314,23 @@ export function unsplitTaskGroupInState(state: TimelineState, taskId: string, me
 export function reorderTaskItemInState(state: TimelineState, req: ReorderTaskItemRequest): TimelineState {
   return updateTaskInState(state, req.taskId, (t) =>
     reorderTaskItemInTask(t, req.dragKey, req.targetKey, req.position),
+  );
+}
+
+/** Place a dragged sidebar item into a task root or split view (moving/copying across tasks when needed). */
+export function placeTaskItemInState(state: TimelineState, req: PlaceTaskItemRequest): TimelineState {
+  const moved =
+    req.fromTaskId !== req.toTaskId
+      ? moveSurfaceBetweenTasks(state, {
+          item: req.item,
+          fromTaskId: req.fromTaskId,
+          toTaskId: req.toTaskId,
+          copy: req.copy,
+        })
+      : state;
+  const surface = taskLinkSurface(req.item);
+  return updateTaskInState(moved, req.toTaskId, (t) =>
+    placeItemInTask(t, req.dragKey, surface, req.placement, req.dragWholeGroup === true),
   );
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { localModel } from "$shared/model";
 import { plainTitleOf, UNMASKED } from "../refchips";
-import { listLeaves, singlePaneLayout } from "./layout";
+import { listLeaves, moveOrInsertInLayout, paneSurfaceKey, singlePaneLayout } from "./layout";
 import {
   closeTaskLink,
   createTask,
@@ -9,6 +9,8 @@ import {
   linkAgentThread,
   linkOutlinerThread,
   linkTab,
+  placeTaskItemInState,
+  reconcileLiveAgentThreads,
   recordTaskItemFocus,
   setTaskLayout,
 } from "./model";
@@ -19,7 +21,7 @@ import {
   openSurfaceChromeStyle,
   reconcileClosedBrowserPanes,
 } from "./splits";
-import { buildTaskSidebarEntries, reorderTaskItem, unsplitTaskGroup } from "./task-items";
+import { buildTaskSidebarEntries, placeItemInTask, reorderTaskItem, unsplitTaskGroup } from "./task-items";
 import { buildLiveTitleMap } from "./titles";
 
 const T0 = Date.UTC(2026, 11, 11, 19, 0, 0);
@@ -222,5 +224,138 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     expect(entries[0]?.kind === "single" && entries[0].item.kind === "agent" && entries[0].item.link.title).toBe(
       "Fix external URL routing",
     );
+  });
+
+  it("places items into a split view, reorders within a split, pops members out, and supports cross-task drops", () => {
+    const a = createTask(EMPTY_TIMELINE, "Task A", T0)!;
+    const b = createTask(a.state, "Task B", T0 + 1000)!;
+    let state = linkAgentThread(b.state, a.task.id, { environmentId: "env", threadId: "c1", title: "Chat 1" });
+    state = linkAgentThread(state, a.task.id, { environmentId: "env", threadId: "c2", title: "Chat 2" });
+    state = linkAgentThread(state, a.task.id, { environmentId: "env", threadId: "c3", title: "Chat 3" });
+    state = linkAgentThread(state, b.task.id, { environmentId: "env", threadId: "c4", title: "Chat 4" });
+
+    const split = openSurfaceChromeStyle(
+      singlePaneLayout({ kind: "agent", environmentId: "env", threadId: "c1" }, "p1"),
+      [],
+      { kind: "agent", environmentId: "env", threadId: "c2" },
+      "split-right",
+    );
+    const taskA = { ...state.tasks[0]!, layout: split.layout, splitGroups: split.splitGroups };
+    const formatEntries = (t: (typeof state.tasks)[number]) =>
+      buildTaskSidebarEntries(t, new Map()).map((e) =>
+        e.kind === "split-group" ? `split:${e.items.map((i) => i.key).join("+")}` : e.item.key,
+      );
+
+    // 1. Drop standalone c3 into the split header -> joins 3-way split at the tail.
+    const joined = placeItemInTask(
+      taskA,
+      "agent:env/c3",
+      { kind: "agent", environmentId: "env", threadId: "c3" },
+      { kind: "into-split", groupKey: "agent:env/c1" },
+    );
+    expect(formatEntries(joined)).toEqual(["split:agent:env/c1+agent:env/c2+agent:env/c3"]);
+    expect(listLeaves(joined.layout!.root).map((l) => paneSurfaceKey(l.surface))).toEqual([
+      "agent:env/c1",
+      "agent:env/c2",
+      "agent:env/c3",
+    ]);
+
+    // 2. Reorder c3 before c1 inside the same split view.
+    const reorderedInSplit = placeItemInTask(
+      joined,
+      "agent:env/c3",
+      { kind: "agent", environmentId: "env", threadId: "c3" },
+      { kind: "into-split", groupKey: "agent:env/c1", memberKey: "agent:env/c1", position: "before" },
+    );
+    expect(listLeaves(reorderedInSplit.layout!.root).map((l) => paneSurfaceKey(l.surface))).toEqual([
+      "agent:env/c3",
+      "agent:env/c1",
+      "agent:env/c2",
+    ]);
+
+    // 3. Drag c2 out of the split onto root (after c3's split group) -> pops out cleanly.
+    const popped = placeItemInTask(
+      reorderedInSplit,
+      "agent:env/c2",
+      { kind: "agent", environmentId: "env", threadId: "c2" },
+      { kind: "root", targetKey: "agent:env/c3", position: "after" },
+    );
+    expect(formatEntries(popped)).toEqual(["split:agent:env/c3+agent:env/c1", "agent:env/c2"]);
+
+    // 4. Cross-task drop: drag c4 from Task B straight into Task A's split before c1.
+    const withUpdatedA = {
+      ...state,
+      tasks: state.tasks.map((t) => (t.id === a.task.id ? popped : t)),
+    };
+    const crossDropped = placeTaskItemInState(withUpdatedA, {
+      item: { kind: "agent", environmentId: "env", threadId: "c4", title: "Chat 4" },
+      dragKey: "agent:env/c4",
+      fromTaskId: b.task.id,
+      toTaskId: a.task.id,
+      placement: { kind: "into-split", groupKey: "agent:env/c3", memberKey: "agent:env/c1", position: "before" },
+    });
+    const nextA = crossDropped.tasks.find((t) => t.id === a.task.id)!;
+    const nextB = crossDropped.tasks.find((t) => t.id === b.task.id)!;
+    expect(nextB.agentThreads).toHaveLength(0);
+    expect(listLeaves(nextA.layout!.root).map((l) => paneSurfaceKey(l.surface))).toEqual([
+      "agent:env/c3",
+      "agent:env/c4",
+      "agent:env/c1",
+    ]);
+  });
+
+  it("supports directional left/top before-splits via moveOrInsertInLayout without duplicating panes", () => {
+    const base = singlePaneLayout({ kind: "agent", environmentId: "env", threadId: "c1" }, "p1");
+    const splitLeft = moveOrInsertInLayout(
+      base,
+      { kind: "agent", environmentId: "env", threadId: "c2" },
+      "p1",
+      "row",
+      "before",
+    );
+    expect(listLeaves(splitLeft.root).map((l) => paneSurfaceKey(l.surface))).toEqual(["agent:env/c2", "agent:env/c1"]);
+
+    // Moving c2 to the right of p1 repositions it instead of creating a duplicate leaf.
+    const movedRight = moveOrInsertInLayout(
+      splitLeft,
+      { kind: "agent", environmentId: "env", threadId: "c2" },
+      "p1",
+      "row",
+      "after",
+    );
+    expect(listLeaves(movedRight.root).map((l) => paneSurfaceKey(l.surface))).toEqual(["agent:env/c1", "agent:env/c2"]);
+  });
+
+  it("auto-captures newly launched top-level agent threads into the active task without capturing historical hydration", () => {
+    const a = createTask(EMPTY_TIMELINE, "Context", T0)!;
+    const seenByEnv = new Map<string, Set<string>>();
+    const nowIso = new Date(T0).toISOString();
+    const staleIso = new Date(T0 - 60 * 60_000).toISOString();
+
+    // Initial hydration seeds seen threads for env1 and empty connected env2 without capturing old threads.
+    let state = reconcileLiveAgentThreads(a.state, {
+      liveThreads: [{ environmentId: "env1", threadId: "old-1", title: "Old thread", updatedAt: nowIso }],
+      connectedEnvIds: ["env1", "env2"],
+      seenByEnv,
+      now: T0,
+    });
+    expect(state.tasks[0]?.agentThreads).toHaveLength(0);
+
+    // Newly launched thread (e.g. via t3_thread_launch) on env1 and first thread on env2 both auto-capture.
+    state = reconcileLiveAgentThreads(state, {
+      liveThreads: [
+        { environmentId: "env1", threadId: "old-1", title: "Old thread", updatedAt: nowIso },
+        { environmentId: "env1", threadId: "mcp-new", title: "Spec: Error Reporting", updatedAt: nowIso },
+        { environmentId: "env2", threadId: "first-on-env2", title: "First on env2", updatedAt: nowIso },
+        { environmentId: "env1", threadId: "unarchived-old", title: "Ancient", updatedAt: staleIso },
+      ],
+      connectedEnvIds: ["env1", "env2"],
+      seenByEnv,
+      now: T0 + 1000,
+    });
+    expect(state.tasks[0]?.agentThreads.map((t) => `${t.environmentId}/${t.threadId}`)).toEqual([
+      "env1/mcp-new",
+      "env2/first-on-env2",
+    ]);
   });
 });

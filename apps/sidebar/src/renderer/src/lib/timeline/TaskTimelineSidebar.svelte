@@ -40,7 +40,8 @@
     type MoveSurfaceRequest,
     type OutlinerThreadOption,
     type PaneSurface,
-    type ReorderTaskItemRequest,
+    type PlaceTaskItemRequest,
+    type StageDropRequest,
     type TaskAgentLink,
     type TaskCanvasLink,
     type TaskClosedItem,
@@ -92,6 +93,7 @@
     onRenameSurface,
     onPruneSlots,
     onExitToStage,
+    onDraggingChange,
   }: {
     timeline: TimelineStore;
     browserStore: BrowserStore;
@@ -142,10 +144,28 @@
     onRenameSurface: (surface: PaneSurface, title: string) => Promise<void>;
     onPruneSlots: () => void;
     onExitToStage: () => void;
+    onDraggingChange?: (dragging: boolean) => void;
   } = $props();
 
   const drag = new TaskDragController();
   let treeEl = $state<HTMLDivElement | null>(null);
+
+  // invariant-ignore: no-unreasoned-effect -- keeps shellView above native browser views during sidebar drag so stage drop zones and ghost overlays work over Chrome tabs
+  $effect(() => {
+    onDraggingChange?.(drag.dragging);
+  });
+
+  function handlePlaceItem(req: PlaceTaskItemRequest): void {
+    timeline.placeTaskItem(req);
+    onPruneSlots();
+  }
+
+  function handleStageDrop(req: StageDropRequest): void {
+    if (!timeline.dropSurfaceOnStagePane(req)) return;
+    if (req.item.kind === "browser") browserStore.selectTab(req.item.tabUid);
+    onPruneSlots();
+    exitSidebarToStage();
+  }
   let sidebarFocused = $state(false);
   let cursorRowId = $state<string | null>(null);
   let pendingKey = $state("");
@@ -868,7 +888,8 @@
         }}
         {onSplitSurface}
         onUnsplitGroup={(memberKey: string) => onUnsplitGroup(entry.task.id, memberKey)}
-        onReorderItem={(req: ReorderTaskItemRequest) => timeline.reorderTaskItem(req)}
+        onPlaceItem={handlePlaceItem}
+        onStageDrop={handleStageDrop}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
@@ -983,7 +1004,7 @@
                     fromTaskId: null,
                     label: tab.title || tab.url,
                   },
-                  { onMove: onMoveSurface },
+                  { onMove: onMoveSurface, onPlace: handlePlaceItem, onStageDrop: handleStageDrop },
                 )}
             >
               {#snippet leading()}
@@ -1078,6 +1099,29 @@
     </Button>
   </div>
 </div>
+
+{#if drag.dragging && drag.stageDrop && drag.active}
+  {@const ghost = drag.stageDrop}
+  <div
+    class="pointer-events-none fixed z-40 grid place-items-center rounded-panel border-2 border-ring/80 bg-ring/12 p-3 transition-all duration-100"
+    style={`left: ${Math.round(ghost.ghostRect.x) + 4}px; top: ${Math.round(ghost.ghostRect.y) + 4}px; width: ${Math.max(24, Math.round(ghost.ghostRect.width) - 8)}px; height: ${Math.max(24, Math.round(ghost.ghostRect.height) - 8)}px;`}
+    data-stage-drop-ghost={ghost.zone}
+  >
+    <div
+      class="flex max-w-full items-center gap-1.5 rounded-control border border-ring/60 bg-popover/95 px-2.5 py-1 text-xs font-medium text-popover-foreground shadow-sm"
+    >
+      <Icon
+        name={ghost.zone === "left" || ghost.zone === "right"
+          ? "distribute-h"
+          : ghost.zone === "top" || ghost.zone === "bottom"
+            ? "distribute-v"
+            : "layout-grid"}
+        class="size-3.5 shrink-0 text-ring"
+      />
+      <span class="truncate">{drag.active.label}</span>
+    </div>
+  </div>
+{/if}
 
 {#if drag.dragging && drag.active}
   <div
