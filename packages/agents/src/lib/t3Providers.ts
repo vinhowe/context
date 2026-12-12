@@ -5,6 +5,8 @@
  */
 import type {
   EnvironmentId,
+  McpServerConfig,
+  McpServerName,
   ProviderAuthResponse,
   ProviderAuthState,
   ProviderInstallState,
@@ -119,3 +121,21 @@ export const cancelProviderAuth = (id: EnvironmentId, instanceId: ProviderInstan
 
 export const logoutProviderAuth = (id: EnvironmentId, instanceId: ProviderInstanceId) =>
   runRpc(server.logoutProviderAuth, id, { instanceId });
+
+/** Reactive list of environment-wide MCP servers configured on `id`, sorted by name. */
+export function environmentMcpServers(id: EnvironmentId): readonly (readonly [string, McpServerConfig])[] {
+  const map = serverConfig(id)?.settings.mcpServers ?? {};
+  return Object.entries(map).sort(([a], [b]) => a.localeCompare(b));
+}
+
+export function upsertMcpServer(id: EnvironmentId, name: McpServerName, config: McpServerConfig) {
+  return runRpc(server.updateSettings, id, {
+    patch: { mcpServers: { [name]: config } },
+  });
+}
+
+export function removeMcpServer(id: EnvironmentId, name: McpServerName) {
+  return runRpc(server.updateSettings, id, {
+    patch: { mcpServers: { [name]: null } },
+  });
+}

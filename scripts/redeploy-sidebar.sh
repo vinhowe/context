@@ -52,7 +52,7 @@ git -C "$ROOT/vendor/t3code" ls-files -z -- \
   'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' '.pnpmfile.*' 'tsconfig*.json' \
   '*/package.json' 'apps/web/src/terminal/ghostty/**' ':!.repos/**' ':!packages/**' \
   | rsync -az --from0 --files-from=- "$ROOT/vendor/t3code/" "$REMOTE":dev/note-agent/vendor/t3code/
-( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/prepare-worktree.ts \
+( cd "$ROOT" && rsync -azR package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json copy/catalog.toml scripts/cdp.ts scripts/context-debug-mcp.sh scripts/prepare-worktree.ts \
   hub/package.json hub/src/protocol.ts hub/src/pagemeta.ts hub/src/pagefetch.ts packages/*/package.json apps/*/package.json "$REMOTE":dev/note-agent/ )
 
 UPDATE_JSON="$(node -e '

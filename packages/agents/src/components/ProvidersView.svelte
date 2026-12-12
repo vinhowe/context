@@ -14,6 +14,7 @@
   import { SshConnect } from "../lib/sshConnect.svelte";
   import { allProviders, refreshProviders, setProviderEnabled } from "../lib/t3Providers";
   import MainTopbar from "./MainTopbar.svelte";
+  import McpServersSection from "./McpServersSection.svelte";
   import ProviderSetupCard from "./ProviderSetupCard.svelte";
   import Text from "./Text.svelte";
 
@@ -265,6 +266,8 @@
         {/each}
       {/if}
     </section>
+
+    <McpServersSection {environmentId} {machineLabel} />
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-2xs text-muted-foreground">
       <span class="flex items-center gap-1"><Kbd>e</Kbd><Text text={copy("agents.providers.hint_machine")} /></span>

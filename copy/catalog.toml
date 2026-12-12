@@ -6013,6 +6013,86 @@ current_task = "Current task"
 all = "All threads"
 off = "Off"
 
+[entries."agents.settings.mcp_on"]
+status = "draft"
+template = "MCP servers on {machine}"
+
+[entries."agents.settings.mcp_help"]
+status = "draft"
+template = "Injected into every provider session on this machine alongside t3-code."
+
+[entries."agents.settings.mcp_empty"]
+status = "draft"
+template = "No custom MCP servers configured on {machine}."
+
+[entries."agents.settings.mcp_add"]
+status = "draft"
+template = "Add server"
+
+[entries."agents.settings.mcp_name_label"]
+status = "draft"
+template = "Server name"
+
+[entries."agents.settings.mcp_name_placeholder"]
+status = "draft"
+template = "context-debug"
+
+[entries."agents.settings.mcp_transport_label"]
+status = "draft"
+template = "Transport"
+
+[entries."agents.settings.mcp_command_label"]
+status = "draft"
+template = "Command"
+
+[entries."agents.settings.mcp_command_placeholder"]
+status = "draft"
+template = "/path/to/mcp-server.sh"
+
+[entries."agents.settings.mcp_args_label"]
+status = "draft"
+template = "Arguments (optional, space-separated)"
+
+[entries."agents.settings.mcp_url_label"]
+status = "draft"
+template = "Server URL"
+
+[entries."agents.settings.mcp_url_placeholder"]
+status = "draft"
+template = "http://127.0.0.1:4511/mcp"
+
+[entries."agents.settings.mcp_save"]
+status = "draft"
+template = "Save"
+
+[entries."agents.settings.mcp_cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."agents.settings.mcp_enabled"]
+status = "draft"
+template = "Enabled"
+
+[entries."agents.settings.mcp_disabled"]
+status = "draft"
+template = "Disabled"
+
+[entries."agents.settings.mcp_remove"]
+status = "draft"
+template = "Remove server"
+
+[entries."agents.settings.mcp_invalid_name"]
+status = "draft"
+template = "Use lowercase letters, digits, hyphens, or underscores starting with a letter."
+
+[entries."agents.settings.mcp_reserved_name"]
+status = "draft"
+template = "That name is reserved for T3 Code."
+
+[entries."agents.settings.mcp_missing_target"]
+status = "draft"
+template = "Enter a command or URL."
+
 [entries."agents.notifications.done_body"]
 status = "draft"
 template = "Finished and ready for review"
