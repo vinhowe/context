@@ -255,6 +255,7 @@
       context={row.context}
       depth={row.visualDepth}
       threadRow={row.thread}
+      privateRow={row.private}
       directory={row.depth === 0 && isDirectorySection(row.section)}
       expanded={row.expanded}
       term={termOfRow(row)}

@@ -95,4 +95,50 @@ describe("linksOf (Linked from)", () => {
     expect(unlocked?.private).toBeUndefined();
     expect(plainTitleOf(m, priv, undefined, new Set())).toBe("Doctor Notes");
   });
+
+  it("auto-collapses parent bullets in Today that reference a hidden private thread and expands them on inline peek", () => {
+    const m = build(
+      { type: "create", data: { entry: "day", text: "Today" } },
+      { type: "buffer", data: { thread: "day", span: "day", of: "2026-12-12" } },
+      { type: "create", data: { entry: "priv", text: "secret" } },
+      { type: "title", data: { entry: "priv", title: "Health Journal" } },
+      { type: "private", data: { thread: "priv", on: true } },
+      { type: "create", data: { entry: "refbullet", text: "[[priv]]" } },
+      { type: "file", data: { entry: "refbullet", thread: "day" } },
+      { type: "create", data: { entry: "child", text: "test" } },
+      { type: "file", data: { entry: "child", thread: "refbullet" } },
+    );
+    const hidden = m.privacy.scope(m);
+    const seen = {
+      members: (t: string) => m.members(t),
+      inOrder: (t: string, es: readonly NonNullable<ReturnType<Model["get"]>>[]) => inThreadOrder(m, t, es),
+      hidden,
+    };
+    const todaySection = [{ section: "today" as const, entries: [...m.members("day")] }];
+
+    // Collapsed by default even in a day section (`byDefault = true`).
+    const collapsed = buildRows(seen, undefined, todaySection, { expanded: [], shut: [], peeked: new Set() });
+    const refRow = collapsed.find((l) => isRow(l) && l.entry.id === "refbullet");
+    expect(isRow(refRow) && refRow.private).toBe(true);
+    expect(isRow(refRow) && refRow.expanded).toBe(false);
+    expect(collapsed.some((l) => isRow(l) && l.entry.id === "child")).toBe(false);
+
+    // Inline peek expands its children in place.
+    const peeked = buildRows(seen, undefined, todaySection, {
+      expanded: [],
+      shut: [],
+      peeked: new Set([refRow!.key]),
+    });
+    const peekedRow = peeked.find((l) => isRow(l) && l.entry.id === "refbullet");
+    expect(isRow(peekedRow) && peekedRow.expanded).toBe(true);
+    expect(peeked.some((l) => isRow(l) && l.entry.id === "child")).toBe(true);
+
+    // Once unlocked (not hidden), expands normally in Today.
+    const unlockedRows = buildRows({ ...seen, hidden: new Set() }, undefined, todaySection, {
+      expanded: [],
+      shut: [],
+      peeked: new Set(),
+    });
+    expect(unlockedRows.some((l) => isRow(l) && l.entry.id === "child")).toBe(true);
+  });
 });

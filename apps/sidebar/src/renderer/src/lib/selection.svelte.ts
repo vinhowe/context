@@ -74,13 +74,16 @@ class Outline {
     this._shut = next;
     saveFolds(SHUT_KEY, next);
   }
-  /** Ephemeral inline peeks of private `GroupLine`s, scoped to the current thread (auto-clears on navigation). */
-  private peekedScope = $state<{ readonly threadId: Id | null; readonly keys: readonly string[] }>({
-    threadId: null,
+  /** Ephemeral inline peeks of private groups/rows, scoped to the current view (auto-clears on navigation). */
+  private peekedScope = $state<{ readonly scopeKey: string; readonly keys: readonly string[] }>({
+    scopeKey: "",
     keys: [],
   });
+  private currentPeekScope(): string {
+    return `${this.view.current?.id ?? ""}|${this.view.date}|${this.view.over ?? ""}`;
+  }
   activePeeked: ReadonlySet<string> = $derived.by(() =>
-    this.peekedScope.threadId === (this.view.current?.id ?? null)
+    this.peekedScope.scopeKey === this.currentPeekScope()
       ? // eslint-disable-next-line svelte/prefer-svelte-reactivity -- ephemeral computed ReadonlySet
         new Set(this.peekedScope.keys)
       : // eslint-disable-next-line svelte/prefer-svelte-reactivity -- ephemeral computed ReadonlySet
@@ -89,14 +92,14 @@ class Outline {
   hasActivePeek = $derived(this.activePeeked.size > 0);
 
   setPeek(key: string, open: boolean): void {
-    const threadId = this.view.current?.id ?? null;
-    const prev = this.peekedScope.threadId === threadId ? this.peekedScope.keys : [];
+    const scopeKey = this.currentPeekScope();
+    const prev = this.peekedScope.scopeKey === scopeKey ? this.peekedScope.keys : [];
     const next = open ? (prev.includes(key) ? prev : [...prev, key]) : prev.filter((k) => k !== key);
-    this.peekedScope = { threadId, keys: next };
+    this.peekedScope = { scopeKey, keys: next };
   }
 
   clearPeeks(): void {
-    this.peekedScope = { threadId: this.view.current?.id ?? null, keys: [] };
+    this.peekedScope = { scopeKey: this.currentPeekScope(), keys: [] };
   }
   selectedKey = $state<string | null>(null);
   /** A row being moved (a key is a path, so its key changes): selected where it's going, and
@@ -118,7 +121,7 @@ class Outline {
   /** Every row, filter or not, with cross-post GroupLines and authoritative visualDepth. */
   allRows = $derived.by(() => {
     track(store.rev);
-    const open = { expanded: this.expanded, shut: this.shut };
+    const open = { expanded: this.expanded, shut: this.shut, peeked: this.activePeeked };
     const built = buildRows(this.view.seen, this.view.current, this.folding.sections, open);
     const headed = (rows: Line[]): Line[] =>
       withHeadings(rows, {

@@ -11,7 +11,7 @@ import { flash } from "./ui.svelte";
  *  thread on screen, or Glance's day/week/month sections); not under "N closed", private groups, or directory views. */
 function byDefault(r: Line | undefined): boolean {
   if (isGroup(r)) return !r.private;
-  if (!isRow(r) || !r.thread) return false;
+  if (!isRow(r) || !r.thread || r.private) return false;
   if (isDaySection(r.section)) return true;
   const c = outline.view.current;
   return !!c && r.key.startsWith(`${c.id}/`) && !r.key.startsWith(`${c.id}/closed`);
@@ -19,7 +19,7 @@ function byDefault(r: Line | undefined): boolean {
 
 export function setOpen(key: string, open: boolean): void {
   const line = outline.rows.find((r) => r.key === key);
-  if (isGroup(line) && line.private) {
+  if ((isGroup(line) || isRow(line)) && line.private) {
     outline.setPeek(key, open);
     return;
   }
@@ -49,7 +49,7 @@ export function openAsThread(key: string): void {
 export function openContainer(key: string): void {
   const line = outline.rows.find((r) => r.key === key);
   if (line && "heading" in line) folds.set(line.heading, false);
-  else if (isGroup(line) && line.private) outline.setPeek(key, true);
+  else if ((isGroup(line) || isRow(line)) && line.private) outline.setPeek(key, true);
   else if (isGroup(line)) outline.shut = outline.shut.filter((k) => k !== key);
   else openAsThread(key);
 }
@@ -122,7 +122,9 @@ export function openAllVisible(): void {
   outline.shut = [];
   outline.expanded = withKeys(
     expanded,
-    rows.filter((r) => (isRow(r) ? r.thread : !("task" in r) && !("heading" in r) && !isGroup(r))).map((r) => r.key),
+    rows
+      .filter((r) => (isRow(r) ? r.thread && !r.private : !("task" in r) && !("heading" in r) && !isGroup(r)))
+      .map((r) => r.key),
   );
 }
 
