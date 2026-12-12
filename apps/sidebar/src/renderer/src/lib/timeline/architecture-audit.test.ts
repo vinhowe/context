@@ -156,7 +156,7 @@ describe("workspace architecture audit: single-owner boundaries", () => {
     expect(mainIndex).toContain('targets.context.show({ kind: "browser", url })');
     expect(mainIndex).not.toMatch(/externalUrls\?\.attach\([\s\S]{0,160}createTab\(/);
 
-    for (const rel of ["context-window.ts", "browser/manager.ts", "browser/tabs-events.ts", "browser/shortcuts.ts"]) {
+    for (const rel of ["context-window.ts", "browser/manager.ts", "browser/tabs.ts", "browser/shortcuts.ts"]) {
       const src = readText(resolve(MAIN_DIR, rel));
       expect(src, `${rel} must not duplicate app-menu close/reopen handlers`).not.toMatch(
         /\b(isCloseTabInput|isCloseWindowInput|handleShellBeforeInput)\b/,
