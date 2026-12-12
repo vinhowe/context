@@ -9,7 +9,18 @@ import {
   threadNavKey,
   type SidebarMachineSection,
 } from "./sidebarSections";
-import { shellView, type EnvironmentId, type ThreadId } from "./t3";
+import { shellView, threadQuestionPreview, type EnvironmentId, type ThreadId } from "./t3";
+import {
+  agentStatusNeedsAttention,
+  deriveSubagentPendingRequests,
+  presentAgentThread,
+  resolveAgentThreadStatus,
+  resolveEffectiveLastVisitedAt,
+  resolveThreadWorkingStartedAt,
+  type AgentQuestionPreview,
+  type AgentThreadStatus,
+} from "./threadStatus";
+import { localVisitedAt } from "./threadVisits.svelte";
 
 export interface AgentThreadSummary {
   readonly key: string;
@@ -19,6 +30,16 @@ export interface AgentThreadSummary {
   readonly projectName: string;
   readonly machineLabel: string;
   readonly archived: boolean;
+  readonly status?: AgentThreadStatus | undefined;
+  readonly needsAttention?: boolean | undefined;
+  readonly questionPreview?: AgentQuestionPreview | null | undefined;
+  readonly workingStartedAt?: string | null | undefined;
+  readonly completedAt?: string | null | undefined;
+  readonly updatedAt?: string | undefined;
+  readonly lastVisitedAt?: string | null | undefined;
+  readonly pendingRequestId?: string | null | undefined;
+  readonly isBackgroundWake?: boolean | undefined;
+  readonly stopRequested?: boolean | undefined;
   readonly cwd?: string | undefined;
   readonly worktreePath?: string | null | undefined;
   readonly branch?: string | null | undefined;
@@ -29,7 +50,8 @@ export interface AgentSidebarThreadSummary {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly title: string;
-  readonly status: string;
+  readonly status: AgentThreadStatus;
+  readonly questionPreview?: AgentQuestionPreview | null | undefined;
   readonly pinned: boolean;
   readonly archived: boolean;
   readonly activityMs: number;
@@ -60,11 +82,16 @@ function buildSortedMachineSections(): readonly SidebarMachineSection[] {
   return sortMachineSections(
     machines().map((machine) => {
       const shell = shellView(machine.id);
+      const phase = connectionPhase(machine.id);
       return {
         machine,
-        phase: connectionPhase(machine.id),
+        phase,
         status: shell.status,
-        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
+        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
+          connectionPhase: phase,
+          localVisitedAt,
+          questionPreview: threadQuestionPreview,
+        }),
       };
     }),
   );
@@ -91,7 +118,8 @@ export function agentSidebarSections(): readonly AgentSidebarMachineSummary[] {
         environmentId: entry.environmentId,
         threadId: entry.thread.id,
         title: entry.thread.title,
-        status: entry.thread.status,
+        status: entry.status ?? "idle",
+        questionPreview: entry.questionPreview ?? null,
         pinned: entry.thread.pinnedAt != null,
         archived: false,
         activityMs: threadActivityMs(entry.thread),
@@ -101,7 +129,7 @@ export function agentSidebarSections(): readonly AgentSidebarMachineSummary[] {
         environmentId: entry.environmentId,
         threadId: entry.thread.id,
         title: entry.thread.title,
-        status: entry.thread.status,
+        status: "idle" as const,
         pinned: false,
         archived: true,
         activityMs: threadActivityMs(entry.thread),
@@ -114,8 +142,26 @@ export function agentSidebarSections(): readonly AgentSidebarMachineSummary[] {
 export function agentThreadSummaries(): readonly AgentThreadSummary[] {
   const out: AgentThreadSummary[] = [];
   for (const section of buildSortedMachineSections()) {
+    const shell = shellView(section.machine.id);
+    const subagentRequests = deriveSubagentPendingRequests(shell.threads);
     for (const group of section.groups) {
       for (const entry of group.entries) {
+        const presented = presentAgentThread(
+          entry.environmentId,
+          entry.thread,
+          subagentRequests.get(entry.thread.id) ?? null,
+          section.phase,
+        );
+        const localVisit = localVisitedAt(entry.environmentId, entry.thread.id);
+        const status = entry.status ?? resolveAgentThreadStatus(presented, localVisit);
+        const questionPreview =
+          entry.questionPreview ??
+          threadQuestionPreview(entry.environmentId, entry.thread.id, presented.hasPendingUserInput);
+        const workingStartedAt = resolveThreadWorkingStartedAt({
+          latestRun: presented.latestRun,
+          runtime: presented.runtime,
+        });
+        const effectiveVisit = resolveEffectiveLastVisitedAt(presented.lastVisitedAt, localVisit);
         out.push({
           key: threadNavKey(entry.environmentId, entry.thread.id),
           environmentId: entry.environmentId,
@@ -124,6 +170,16 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           projectName: group.project.title,
           machineLabel: section.machine.label,
           archived: entry.archived,
+          status,
+          needsAttention: agentStatusNeedsAttention(status),
+          questionPreview,
+          workingStartedAt,
+          completedAt: presented.latestRun?.completedAt ?? null,
+          updatedAt: presented.updatedAt,
+          lastVisitedAt: effectiveVisit,
+          pendingRequestId: entry.thread.pendingRuntimeRequest?.id ?? null,
+          isBackgroundWake: entry.thread.latestRunBackgroundWake === true,
+          stopRequested: entry.thread.latestRunStopRequested === true,
           cwd: entry.thread.worktreePath ?? group.project.workspaceRoot,
           worktreePath: entry.thread.worktreePath,
           branch: entry.thread.branch,

@@ -141,7 +141,7 @@
       {#if devFeedback.canCapture}
         <button type="button" class={DEV_BTN.md} onclick={() => void captureElementShot()}>
           {#if shots.count > 0}
-            <Icon name="plus" size={12} strokeWidth={2.2} />
+            <Icon name="plus" size={12} />
             <Copy id="dev.shot.add_shot" />
           {:else}
             <Copy id="dev.shot.shot" />

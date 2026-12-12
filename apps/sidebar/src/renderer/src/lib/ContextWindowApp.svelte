@@ -15,13 +15,17 @@
     AgentsView,
     archiveAgentThread,
     closeTerminalSession,
+    createAgentNotificationTracker,
     mruStore,
+    notificationPrefs,
+    seedLocalVisitBaselines,
     unarchiveAgentThread,
     type AgentDraftSeed,
     type AgentTerminalSummary,
   } from "@context/agents";
-  import type { CanvasHostConfig } from "@context/canvas-web/host";
+  import { getCanvasMemoryStats, type CanvasHostConfig } from "@context/canvas-web/host";
   import type { BuildInfo, CyclePhase } from "$shared/ipc";
+  import { formatMemKb, type ShellSurfaceItem } from "$shared/task-manager";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
   import { createBrowserPaletteProvider } from "./browser/palette";
@@ -32,7 +36,7 @@
   import BrowserOverlayLayer from "./browser/overlay/BrowserOverlayLayer.svelte";
   import { CanvasBoardsStore } from "./canvas-boards.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
-  import { copyStore } from "./copy";
+  import { copyPlain, copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createOutlinerPaletteProvider } from "./outliner-palette-provider";
@@ -103,6 +107,8 @@
   const timeline = new TimelineStore();
   const canvasBoardsStore = new CanvasBoardsStore();
   const liveFramesBridge = createLiveFramesBridge();
+  const agentNotificationTracker = createAgentNotificationTracker();
+  let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
 
   const canvasPalette = createCanvasPaletteBridge({
     copyStore,
@@ -146,6 +152,54 @@
 
   const primaryCanvasPaneId = $derived(primaryPaneIdForKind(activeLayout, "canvas"));
   const primaryOutlinerPaneId = $derived(primaryPaneIdForKind(activeLayout, "outliner"));
+
+  const currentTaskThreadKeys = $derived.by<ReadonlySet<string> | null>(() => {
+    const task = timeline.activeTask;
+    if (!task) return null;
+    return new Set(task.agentThreads.map((a) => `${a.environmentId}/${a.threadId}`));
+  });
+  const focusedAgentKey = $derived.by<string | null>(() => {
+    const paneSurface = multiplexActive ? timeline.focusedPane?.surface : null;
+    if (paneSurface?.kind === "agent") return `${paneSurface.environmentId}/${paneSurface.threadId}`;
+    if (agentsRoute.current.view === "thread" && agentsRoute.current.threadId) {
+      const env = agentsRoute.current.environmentId ?? agentsEnvironmentId();
+      if (env) return `${env}/${agentsRoute.current.threadId}`;
+    }
+    return null;
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks and forwards agent status transitions to native OS notifications
+  $effect(() => {
+    const list = agentThreads;
+    const scope = notificationPrefs.scope;
+    const taskKeys = currentTaskThreadKeys;
+    const focusedKey = focusedAgentKey;
+    const focused = windowFocused;
+    untrack(() => {
+      seedLocalVisitBaselines(list);
+      const alerts = agentNotificationTracker.observe(list, {
+        scope,
+        currentTaskThreadKeys: taskKeys,
+        focusedThreadKey: focusedKey,
+        windowFocused: focused,
+        bodies: {
+          done: copyPlain("agents.notifications.done_body"),
+          approval: copyPlain("agents.notifications.approval_body"),
+          input: copyPlain("agents.notifications.input_body"),
+          failed: copyPlain("agents.notifications.failed_body"),
+        },
+      });
+      for (const alert of alerts) {
+        window.sidebar.contextNotify({
+          key: alert.key,
+          environmentId: alert.environmentId,
+          threadId: alert.threadId,
+          title: alert.title,
+          body: alert.body,
+        });
+      }
+    });
+  });
 
   // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views, prunes stale browser slots, and syncs BaseWindow hole
   $effect(() => {
@@ -366,6 +420,12 @@
   }
 
   onMount(() => {
+    const syncFocus = () => {
+      windowFocused = document.visibilityState === "visible" && document.hasFocus();
+    };
+    window.addEventListener("focus", syncFocus);
+    window.addEventListener("blur", syncFocus);
+    document.addEventListener("visibilitychange", syncFocus);
     const disconnectBrowser = browserStore.connect({
       onHostCommand: (cmd) => hostCommands[cmd](),
       onHydrated: (snap) => reconcileHydratedBrowserState(timeline, browserStore, snap),
@@ -408,7 +468,52 @@
       },
       onResize: () => slotRegistry.remeasureAll(),
     });
+    window.__contextMemoryProbe = (): ShellSurfaceItem[] => {
+      const canvasMem = getCanvasMemoryStats();
+      const wasmKb = Math.round(canvasMem.wasmBytes / 1024);
+      const gpuKb = Math.round(canvasMem.gpuEstimateBytes / 1024);
+      const canvasLoaded = wasmKb > 0 || canvasMem.activeRenderers > 0;
+      const canvasParts: string[] = [];
+      if (wasmKb > 0) canvasParts.push(`WASM ${formatMemKb(wasmKb)}`);
+      if (gpuKb > 0) canvasParts.push(`GPU est. ${formatMemKb(gpuKb)}`);
+      const items: ShellSurfaceItem[] = [
+        {
+          id: "canvas",
+          label: "Canvas",
+          detail: canvasLoaded
+            ? `${canvasMem.activeRenderers || 1} renderer${canvasMem.activeRenderers === 1 ? "" : "s"}`
+            : "Not loaded",
+          ...(wasmKb + gpuKb > 0 ? { estimatedKb: wasmKb + gpuKb } : {}),
+          ...(canvasParts.length > 0 ? { subdetail: canvasParts.join(", ") } : {}),
+          count: canvasBoards.length,
+        },
+        {
+          id: "agents",
+          label: "Agents",
+          detail: `${agentThreads.length} thread${agentThreads.length === 1 ? "" : "s"}`,
+          count: agentThreads.length,
+        },
+        {
+          id: "terminals",
+          label: "Terminals",
+          detail: `${terminals.length} session${terminals.length === 1 ? "" : "s"}`,
+          count: terminals.length,
+        },
+        {
+          id: "outliner",
+          label: "Outliner",
+          detail: `${outlinerStore.model.entries.size} entries`,
+          subdetail: `${outlinerThreads.length} threads`,
+          count: outlinerStore.model.entries.size,
+        },
+      ];
+      return items;
+    };
     return () => {
+      window.removeEventListener("focus", syncFocus);
+      window.removeEventListener("blur", syncFocus);
+      document.removeEventListener("visibilitychange", syncFocus);
+      delete window.__contextMemoryProbe;
       stopListeners();
       slotRegistry.clear();
       stopTimelineClock();

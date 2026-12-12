@@ -5,6 +5,7 @@ import {
   normalizeMount,
   normalizeRepoPath,
   repoTargetId,
+  type AppMemoryStats,
   type DiskMachine,
   type DiskTargetConfig,
   type MemoryMachine,
@@ -30,6 +31,7 @@ class StatsStore {
   memories = $state<MemoryMachine[]>([]);
   availableHosts = $state<string[]>([]);
   slocs = $state<SlocReport[]>([]);
+  appMemory = $state<AppMemoryStats | undefined>(undefined);
   config = $state<StatsConfig>({
     defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn },
     overrides: {},
@@ -58,6 +60,7 @@ class StatsStore {
     this.memories = snap.memories;
     this.availableHosts = snap.availableHosts;
     this.slocs = snap.slocs;
+    this.appMemory = snap.appMemory;
     this.config = snap.config;
     this.polling = snap.polling;
   }
@@ -94,13 +97,19 @@ class StatsStore {
     const repos: RepoTargetConfig[] = srcRepos.map((r) =>
       r.label ? { host: r.host, path: r.path, label: r.label } : { host: r.host, path: r.path },
     );
+    const appWarnGb = "appWarnGb" in patch ? patch.appWarnGb : this.config.appWarnGb;
     return {
       defaultWarn: { unit: srcDefault.unit, value: srcDefault.value },
       overrides,
       targets,
       repos,
       memoryHosts: [...srcMemoryHosts],
+      ...(appWarnGb !== undefined ? { appWarnGb } : {}),
     };
+  }
+
+  async setAppWarnGb(gb: number): Promise<void> {
+    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ appWarnGb: gb })));
   }
 
   async setDefaultRule(rule: WarnRule): Promise<void> {

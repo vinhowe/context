@@ -199,6 +199,7 @@
 
   const liveTabs = $derived(browserStore.snapshot.tabs);
   const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
+  const agentByKey = $derived(new Map(agentThreads.map((t) => [t.key, t])));
   const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals }));
   const unassigned = $derived(timeline.unassignedTabs(liveTabs));
   const unassignedActive = $derived(timeline.state.activeTaskId === null);
@@ -829,6 +830,7 @@
         onEditMode={(m: VimMode) => (editVimMode = m)}
         {liveTabsByUid}
         {liveTitlesByKey}
+        {agentByKey}
         {focusedSurfaceKey}
         {visibleSurfaceKeys}
         tasksForTab={(uid: string) => timeline.tasksForTab(uid)}

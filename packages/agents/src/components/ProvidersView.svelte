@@ -4,10 +4,11 @@
   import { SvelteSet } from "svelte/reactivity";
 
   import { nav } from "../keys/nav.svelte";
-  import { copy, plain } from "../lib/copy";
+  import { copy, plain, variant } from "../lib/copy";
   import { desktopBridge } from "../lib/desktop";
   import { CONNECT, machineNote } from "../lib/formItems";
   import { connectionPhase, machines } from "../lib/machines";
+  import { notificationPrefs, type AgentNotificationScope } from "../lib/notificationPrefs.svelte";
   import { orderSetupProviders, setupErrorText } from "../lib/providerSetup";
   import { route } from "../lib/route.svelte";
   import { SshConnect } from "../lib/sshConnect.svelte";
@@ -23,6 +24,8 @@
     localId: EnvironmentId;
     initialEnvironmentId?: EnvironmentId | null | undefined;
   } = $props();
+
+  const NOTIFICATION_SCOPES: readonly AgentNotificationScope[] = ["current_task", "all", "off"];
 
   const allMachines = $derived(machines());
   let pickedMachineId = $derived<EnvironmentId | null>(initialEnvironmentId);
@@ -146,6 +149,42 @@
   onpointerdown={() => nav.focus("providers")}
 >
   <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5">
+    <section class="flex flex-col gap-2" aria-label={plain(copy("agents.settings.notifications"))}>
+      <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
+        <Text text={copy("agents.settings.notifications")} />
+      </span>
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-panel border bg-card px-3 py-2.5">
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-xs font-medium text-foreground">
+            <Text text={copy("agents.settings.notifications_title")} />
+          </span>
+          <span class="text-2xs text-muted-foreground">
+            <Text text={copy("agents.settings.notifications_help")} />
+          </span>
+        </div>
+        <div
+          class="flex shrink-0 items-center gap-1"
+          role="radiogroup"
+          aria-label={plain(copy("agents.settings.notifications_title"))}
+        >
+          {#each NOTIFICATION_SCOPES as scope (scope)}
+            {@const chosen = notificationPrefs.scope === scope}
+            <Button
+              size="sm"
+              variant={chosen ? "secondary" : "outline"}
+              tabindex={-1}
+              aria-pressed={chosen}
+              class={cn("h-7 px-2.5 text-2xs", chosen && "border-foreground/35")}
+              data-notification-scope={scope}
+              onclick={() => notificationPrefs.setScope(scope)}
+            >
+              <Text text={variant("agents.settings.notifications_scope", scope)} />
+            </Button>
+          {/each}
+        </div>
+      </div>
+    </section>
+
     <section class="flex flex-col gap-2" aria-label={plain(copy("agents.settings.machines"))}>
       <div class="flex items-center justify-between gap-2">
         <span class="text-3xs font-medium tracking-wider text-muted-foreground uppercase">

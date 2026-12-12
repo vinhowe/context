@@ -1,5 +1,12 @@
 import type { Machine } from "./machines";
 import type { EnvironmentId, Project, ThreadId, ThreadShell } from "./t3";
+import {
+  deriveSubagentPendingRequests,
+  presentAgentThread,
+  resolveAgentThreadStatus,
+  type AgentQuestionPreview,
+  type AgentThreadStatus,
+} from "./threadStatus";
 
 /** A thread's cursor id: thread ids are only unique on their machine. */
 export const threadNavKey = (environmentId: EnvironmentId, threadId: ThreadId): string =>
@@ -16,6 +23,18 @@ export interface SidebarThreadEntry {
   readonly environmentId: EnvironmentId;
   readonly thread: ThreadShell;
   readonly archived: boolean;
+  readonly status?: AgentThreadStatus;
+  readonly questionPreview?: AgentQuestionPreview | null;
+}
+
+export interface ProjectGroupsStatusOptions {
+  readonly connectionPhase?: string | undefined;
+  readonly localVisitedAt?: (environmentId: EnvironmentId, threadId: ThreadId) => string | undefined;
+  readonly questionPreview?: (
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    hasPendingUserInput: boolean,
+  ) => AgentQuestionPreview | null;
 }
 
 export interface SidebarProjectGroup {
@@ -148,15 +167,32 @@ export function buildProjectGroups(
   projects: readonly Project[],
   activeThreads: readonly ThreadShell[],
   archivedThreads: readonly ThreadShell[],
+  statusOptions?: ProjectGroupsStatusOptions,
 ): readonly SidebarProjectGroup[] {
   const activeIds = new Set(activeThreads.map((thread) => thread.id));
+  const subagentRequests = statusOptions ? deriveSubagentPendingRequests(activeThreads) : null;
   return projects
     .filter((project) => !project.archivedAt)
     .map((project) => {
       const entries = activeThreads
         .filter((thread) => thread.projectId === project.id && !thread.archivedAt)
         .toSorted(compareActiveThreads)
-        .map((thread) => toEntry(environmentId, thread, false));
+        .map((thread): SidebarThreadEntry => {
+          const base = toEntry(environmentId, thread, false);
+          if (!statusOptions) return base;
+          const presented = presentAgentThread(
+            environmentId,
+            thread,
+            subagentRequests?.get(thread.id) ?? null,
+            statusOptions.connectionPhase,
+          );
+          const status = resolveAgentThreadStatus(presented, statusOptions.localVisitedAt?.(environmentId, thread.id));
+          const questionPreview =
+            status === "input"
+              ? (statusOptions.questionPreview?.(environmentId, thread.id, presented.hasPendingUserInput) ?? null)
+              : null;
+          return { ...base, status, questionPreview };
+        });
       const archivedEntries = archivedThreads
         .filter((thread) => thread.projectId === project.id && !activeIds.has(thread.id))
         .toSorted((a, b) => archivedActivity(b) - archivedActivity(a) || a.id.localeCompare(b.id))

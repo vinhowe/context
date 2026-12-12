@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
 import type { SidebarApi } from "../../../preload/index";
+import type { ShellSurfaceItem } from "$shared/task-manager";
 
 declare global {
   interface Window {
     sidebar: SidebarApi;
+    __contextMemoryProbe?: () => ShellSurfaceItem[];
   }
 
   namespace svelteHTML {

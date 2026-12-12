@@ -100,7 +100,7 @@ describe("selectProjectPreviewThreads", () => {
     const threads = Array.from({ length: 10 }, (_, i) =>
       makeThread(`t${i}`, {
         pinned: i === 7,
-        status: i === 8 ? "running" : "idle",
+        status: i === 8 ? "working" : "idle",
       }),
     );
     const openKey = agentWorkspaceKey("env-1", "t9");

@@ -11,7 +11,14 @@ import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
 import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
-import { registerIpc, registerLinkIpc, registerLiveFrameIpc, registerReviewIpc, registerStatsIpc } from "./ipc.js";
+import {
+  registerIpc,
+  registerLinkIpc,
+  registerLiveFrameIpc,
+  registerReviewIpc,
+  registerStatsIpc,
+  registerTaskManagerIpc,
+} from "./ipc.js";
 import { ExternalUrlRouter } from "./browser/default-browser.js";
 import { chromeUserAgent } from "./browser/helpers.js";
 import { registerBrowserIpc } from "./browser/ipc.js";
@@ -24,6 +31,7 @@ import { watchMainStalls } from "./stalls.js";
 import { timed } from "./busy.js";
 import { startReached } from "./startup.js";
 import { StatsService } from "./stats.js";
+import { TaskManagerService, TaskManagerWindow } from "./task-manager.js";
 import { UsageLog, usedMain } from "./usage.js";
 import { summonStarted } from "./latency.js";
 import { SidebarWindow } from "./window.js";
@@ -216,6 +224,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     getContextWindow: () => context.baseWindow(),
     onCloseActiveInContext: () => browserManager?.sendHostCommand("close-active", false),
     onReopenTabInContext: () => browserManager?.sendHostCommand("reopen-tab", false),
+    onOpenTaskManager: () => taskManagerWin?.show(),
   });
   return { writing, context };
 }
@@ -233,11 +242,12 @@ function watchActivate(targets: ActivateTargets & { context: ContextWindow }): v
   });
 }
 
-function startStats(sidebar: SidebarWindow, test: boolean): void {
+function startStats(sidebar: SidebarWindow, test: boolean, tm: TaskManagerService | null): void {
   statsService = new StatsService({
     userData: app.getPath("userData"),
     appPath: sidebarRoot,
     enabled: !test,
+    ...(tm ? { sampleAppMemory: () => tm.sampleAppSummary() } : {}),
     onSnapshot: (snap) => sidebar.push("stats:snapshot", snap),
   });
   registerStatsIpc(statsService);
@@ -317,7 +327,26 @@ function start(): void {
     else scheduleWarm();
   }
   registerLinkIpc(new Icons(join(app.getPath("userData"), "icons")));
-  startStats(sidebar, place.test);
+  taskManagerService = new TaskManagerService({
+    getNative: () => native,
+    getSidebar: () => sidebar,
+    getContext: () => context,
+    getWriting: () => writing,
+    getPopouts: () => popouts,
+    getBrowser: () => browserManager,
+    getLiveFrames: () => liveFrameManager,
+    getTaskManagerWebContents: () => taskManagerWin?.webContents() ?? null,
+    onSnapshot: (snap) => taskManagerWin?.send("task-manager:snapshot", snap),
+  });
+  taskManagerWin = new TaskManagerWindow({
+    preload: join(here, "../preload/index.mjs"),
+    page: pageUrl(),
+    dir: app.getPath("userData"),
+    onOpenChange: (open) => taskManagerService?.setActive(open),
+    onWindowCreated: (win) => native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS),
+  });
+  registerTaskManagerIpc(taskManagerService, taskManagerWin);
+  startStats(sidebar, place.test, taskManagerService);
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);
@@ -348,11 +377,15 @@ function keepUp(sidebar: SidebarWindow): void {
 let liveFrameManager: LiveFrameManager | null = null;
 let browserManager: BrowserManager | null = null;
 let statsService: StatsService | null = null;
+let taskManagerService: TaskManagerService | null = null;
+let taskManagerWin: TaskManagerWindow | null = null;
 let externalUrls: ExternalUrlRouter | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
   markCleanShutdown();
+  taskManagerService?.dispose();
+  taskManagerWin?.close();
   statsService?.stop();
   liveFrameManager?.disposeAll();
   browserManager?.dispose();

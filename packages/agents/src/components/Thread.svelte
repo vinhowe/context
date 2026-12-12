@@ -34,8 +34,15 @@
     type ThreadId,
   } from "../lib/t3";
   import type { ProviderInteractionMode, RunId, RuntimeMode } from "@t3tools/contracts";
-  import { machines } from "../lib/machines";
+  import { connectionPhase, machines } from "../lib/machines";
   import { copy, isCopy } from "../lib/copy";
+  import {
+    deriveSubagentPendingRequests,
+    presentAgentThread,
+    resolveAgentThreadStatus,
+    type AgentThreadStatus,
+  } from "../lib/threadStatus";
+  import { localVisitedAt, recordThreadVisit } from "../lib/threadVisits.svelte";
   import {
     openThreadAccessPicker,
     openThreadModePicker,
@@ -74,6 +81,64 @@
   const shell = $derived(shellView(environmentId));
   const shellThread = $derived(
     shell.threads.find((t) => t.id === threadId) ?? shell.archivedThreads.find((t) => t.id === threadId),
+  );
+  const presentedShell = $derived.by(() => {
+    if (!shellThread) return null;
+    const subagentReq = deriveSubagentPendingRequests(shell.threads).get(threadId) ?? null;
+    return presentAgentThread(environmentId, shellThread, subagentReq, connectionPhase(environmentId));
+  });
+  const threadStatus = $derived<AgentThreadStatus>(
+    presentedShell ? resolveAgentThreadStatus(presentedShell, localVisitedAt(environmentId, threadId)) : "idle",
+  );
+  let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
+  // invariant-ignore: no-unreasoned-effect -- subscribes to DOM window focus and visibility events
+  $effect(() => {
+    const sync = () => {
+      windowFocused = document.visibilityState === "visible" && document.hasFocus();
+    };
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  });
+  let lastVisitViewKey: string | null = null;
+  let lastVisitCompletedAt: string | null = null;
+  // Advance visit watermark when the user is actively viewing this thread pane.
+  watch(
+    () => ({
+      viewing: paneActive && windowFocused,
+      envId: environmentId,
+      tId: threadId,
+      updatedAt: presentedShell?.updatedAt ?? null,
+      completedAt: presentedShell?.latestRun?.completedAt ?? null,
+      serverHasVisited: presentedShell ? presentedShell.lastVisitedAt !== undefined : false,
+    }),
+    (next) => {
+      if (!next.viewing || !next.updatedAt) {
+        lastVisitViewKey = null;
+        return;
+      }
+      const viewKey = `${next.envId}/${next.tId}`;
+      const visitedAt =
+        next.completedAt && Date.parse(next.completedAt) > Date.parse(next.updatedAt)
+          ? next.completedAt
+          : next.updatedAt;
+      const justOpened = viewKey !== lastVisitViewKey;
+      const justCompleted = next.completedAt !== null && next.completedAt !== lastVisitCompletedAt;
+      lastVisitViewKey = viewKey;
+      lastVisitCompletedAt = next.completedAt;
+      recordThreadVisit({
+        environmentId: next.envId,
+        threadId: next.tId,
+        visitedAt,
+        serverSupportsVisits: next.serverHasVisited,
+        immediate: justOpened || justCompleted,
+      });
+    },
   );
   const archived = $derived(Boolean(shellThread?.archivedAt ?? projection?.thread.archivedAt));
   const project = $derived(shellThread ? shell.projects.find((p) => p.id === shellThread.projectId) : undefined);
@@ -244,6 +309,7 @@
     );
   }
 
+  // invariant-ignore: no-unreasoned-effect -- registers transcript keyboard region with external nav store
   $effect(() => {
     if (!paneActive) return;
     const stop = nav.register("transcript", {
@@ -363,7 +429,7 @@
     {environmentId}
     {threadId}
     {title}
-    status={shellThread?.status ?? "idle"}
+    status={threadStatus}
     branch={shellThread?.branch}
     worktreePath={shellThread?.worktreePath}
     {remote}

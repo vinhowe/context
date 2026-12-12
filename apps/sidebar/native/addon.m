@@ -1,4 +1,5 @@
 // The Node API surface of the native module (loaded by src/main/wm.ts as NativeWM).
+#include <libproc.h>
 #include <node_api.h>
 #import "banners.h"
 #import "js.h"
@@ -256,6 +257,41 @@ static napi_value NoNap(napi_env env, napi_callback_info info) {
   return NULL;
 }
 
+/** processFootprints(pids: number[]) — exact macOS phys_footprint & resident_size (KiB) via
+ *  proc_pid_rusage(RUSAGE_INFO_V4). Matches Activity Monitor and Chrome Task Manager, capturing
+ *  Metal/IOSurface GPU memory and compressed pages that RSS misses. */
+static napi_value ProcessFootprints(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  napi_value out;
+  napi_create_object(env, &out);
+  if (argc < 1) return out;
+  bool isArr = false;
+  if (napi_is_array(env, argv[0], &isArr) != napi_ok || !isArr) return out;
+  uint32_t len = 0;
+  napi_get_array_length(env, argv[0], &len);
+  for (uint32_t i = 0; i < len; i++) {
+    napi_value el;
+    int32_t pid = 0;
+    if (napi_get_element(env, argv[0], i, &el) != napi_ok || napi_get_value_int32(env, el, &pid) != napi_ok || pid <= 0)
+      continue;
+    struct rusage_info_v4 ri;
+    memset(&ri, 0, sizeof(ri));
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&ri) != 0) continue;
+    napi_value rec, fp, res;
+    napi_create_object(env, &rec);
+    napi_create_double(env, (double)(ri.ri_phys_footprint / 1024ULL), &fp);
+    napi_create_double(env, (double)(ri.ri_resident_size / 1024ULL), &res);
+    napi_set_named_property(env, rec, "footprintKb", fp);
+    napi_set_named_property(env, rec, "residentKb", res);
+    char key[16];
+    snprintf(key, sizeof(key), "%d", pid);
+    napi_set_named_property(env, out, key, rec);
+  }
+  return out;
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"trusted", NULL, Trusted, NULL, NULL, NULL, napi_default, NULL},
@@ -272,6 +308,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"windows", NULL, Windows, NULL, NULL, NULL, napi_default, NULL},
       {"drainLog", NULL, DrainLog, NULL, NULL, NULL, napi_default, NULL},
       {"noNap", NULL, NoNap, NULL, NULL, NULL, napi_default, NULL},
+      {"processFootprints", NULL, ProcessFootprints, NULL, NULL, NULL, napi_default, NULL},
       {"watchBanners", NULL, WatchBanners, NULL, NULL, NULL, napi_default, NULL},
       {"watchTaps", NULL, WatchTaps, NULL, NULL, NULL, napi_default, NULL},
   };

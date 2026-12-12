@@ -138,11 +138,19 @@ const allSectionMoreRowId = (section: "canvas" | "notes"): string => `all:sec-mo
 
 function isActiveAgentStatus(status: string): boolean {
   return (
+    status === "working" ||
+    status === "preparing" ||
+    status === "waiting" ||
+    status === "input" ||
+    status === "approval" ||
+    status === "request" ||
+    status === "done" ||
+    status === "failed" ||
+    status === "plan_ready" ||
+    status === "limited" ||
     status === "running" ||
     status === "starting" ||
-    status === "preparing" ||
-    status === "queued" ||
-    status === "waiting"
+    status === "queued"
   );
 }
 

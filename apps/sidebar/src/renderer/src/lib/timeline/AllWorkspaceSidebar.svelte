@@ -5,7 +5,13 @@
   import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { Copy } from "@context/dev-review";
-  import type { AgentSidebarMachineSummary, AgentTerminalSummary } from "@context/agents";
+  import {
+    AgentStatusDot,
+    agentStatusVisual,
+    type AgentSidebarMachineSummary,
+    type AgentTerminalSummary,
+    type AgentThreadStatus,
+  } from "@context/agents";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { isEditingTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
@@ -503,14 +509,8 @@
     );
   }
 
-  function activeThreadDotClass(status: string, archived: boolean): string | null {
-    if (archived) return null;
-    if (status === "running" || status === "starting" || status === "preparing" || status === "queued") {
-      return "size-1.5 rounded-full bg-info animate-pulse motion-reduce:animate-none";
-    }
-    if (status === "waiting") return "size-1.5 rounded-full bg-warning";
-    if (status === "failed") return "size-1.5 rounded-full bg-destructive";
-    return null;
+  function showStatusGlyph(status: AgentThreadStatus, archived: boolean): boolean {
+    return !archived && status !== "idle";
   }
 </script>
 
@@ -768,26 +768,30 @@
         {@const rowSelected = isCursor || stageFocused || (sidebarFocused && stageVisible)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         {@const otherTasks = timeline.tasksForAgent(thread.environmentId, thread.threadId)}
-        {@const statusDot = activeThreadDotClass(thread.status, thread.archived)}
+        {@const visual = agentStatusVisual(thread.status)}
+        {@const question = !thread.archived && thread.status === "input" ? (thread.questionPreview ?? null) : null}
+        {@const hasGlyph = showStatusGlyph(thread.status, thread.archived)}
         <div
           role="treeitem"
           aria-selected={rowSelected}
           data-sidebar-row={row.id}
           class={cn(
-            "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
+            "group/row relative flex items-start gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
             rowTint(null, rowSelected, isCursor),
             rowSelected
               ? "font-medium text-foreground"
               : thread.archived
                 ? "text-muted-foreground hover:text-foreground"
-                : "text-sidebar-foreground hover:text-foreground",
+                : visual.emphasis === "strong"
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
           )}
         >
           <GutterRow depth={row.depth} selected={rowSelected}>
             {#snippet mark()}
-              {#if statusDot}
-                <GutterMark font="font-sans" tooltip={thread.status}>
-                  <span class={cn("block", statusDot)} aria-label={thread.status}></span>
+              {#if hasGlyph}
+                <GutterMark font="font-sans">
+                  <AgentStatusDot status={thread.status} />
                 </GutterMark>
               {:else}
                 <Bullet plain folded={false} mark={isCursor ? "focused" : stageFocused ? "selected" : undefined} />
@@ -805,28 +809,45 @@
               <button
                 type="button"
                 tabindex={-1}
-                class="flex w-full min-w-0 items-baseline gap-1 text-left font-sans tracking-tight outline-none"
+                class="block w-full min-w-0 text-left font-sans tracking-tight outline-none"
                 onclick={(e: MouseEvent) => {
                   onOpenAgentThread(thread.environmentId, thread.threadId, e.shiftKey);
                   exitSidebarToStage();
                 }}
               >
-                <span class="min-w-0 flex-1 truncate">{thread.title}</span>
-                {#if thread.pinned}
-                  <Icon name="pin" class="size-2.5 shrink-0 self-center text-muted-foreground/75" />
+                <span class="flex w-full min-w-0 items-baseline gap-1">
+                  <span class="min-w-0 flex-1 truncate">{thread.title}</span>
+                  {#if thread.pinned}
+                    <Icon name="pin" class="size-2.5 shrink-0 self-center text-muted-foreground/75" />
+                  {/if}
+                </span>
+                {#if question}
+                  <Tooltip label={question.text} side="right" class="mt-0.5 block w-full min-w-0">
+                    <span
+                      class="line-clamp-2 border-l-2 border-warning/50 pl-1.5 text-2xs/snug font-normal break-words text-muted-foreground"
+                      data-question-preview
+                    >
+                      {question.text}
+                    </span>
+                  </Tooltip>
+                  {#if question.extraCount > 0}
+                    <span class="block pl-2 text-3xs font-medium text-warning">
+                      <Copy id="agents.sidebar.more_questions" params={{ count: question.extraCount }} />
+                    </span>
+                  {/if}
                 {/if}
               </button>
             {/if}
           </GutterRow>
           {#if stageVisible && !rowSelected}
             <span
-              class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:opacity-0"
+              class="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60 group-hover/row:opacity-0"
               aria-label={copyPlain("browser.multiplex.visible_in_pane")}
             ></span>
           {/if}
           {#if otherTasks.length > 0}
             <span
-              class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:opacity-0"
+              class="flex h-5 shrink-0 items-center gap-0.5 group-hover/row:opacity-0"
               aria-label={otherTasks.map((o) => o.name).join(", ")}
             >
               {#each otherTasks.slice(0, 3) as other (other.id)}

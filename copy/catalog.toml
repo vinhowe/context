@@ -1365,6 +1365,28 @@ template = "Rename"
 status = "approved"
 template = "Restore"
 
+[entries."agents.sidebar.more_questions"]
+status = "draft"
+template = "+{count} more"
+
+[entries."agents.sidebar.status_label"]
+status = "draft"
+[entries."agents.sidebar.status_label".variants]
+approval = "Approval"
+input = "Input"
+request = "Request"
+preparing = "Starting"
+working = "Working"
+waiting = "Waiting"
+limited = "Limited"
+failed = "Failed"
+plan_ready = "Plan"
+done = "Done"
+connecting = "Connecting"
+reconnecting = "Reconnecting"
+offline = "Offline"
+idle = "Idle"
+
 [entries."agents.sidebar.rename_failed"]
 status = "draft"
 template = "Rename failed: {error}"
@@ -5972,6 +5994,41 @@ template = "Providers on {machine}"
 status = "draft"
 template = "Configure {machine}"
 
+[entries."agents.settings.notifications"]
+status = "draft"
+template = "Notifications"
+
+[entries."agents.settings.notifications_title"]
+status = "draft"
+template = "Desktop notifications"
+
+[entries."agents.settings.notifications_help"]
+status = "draft"
+template = "Notify when an agent finishes a turn or needs your input."
+
+[entries."agents.settings.notifications_scope"]
+status = "draft"
+[entries."agents.settings.notifications_scope".variants]
+current_task = "Current task"
+all = "All threads"
+off = "Off"
+
+[entries."agents.notifications.done_body"]
+status = "draft"
+template = "Finished and ready for review"
+
+[entries."agents.notifications.approval_body"]
+status = "draft"
+template = "Waiting for your approval"
+
+[entries."agents.notifications.input_body"]
+status = "draft"
+template = "Waiting for your answer"
+
+[entries."agents.notifications.failed_body"]
+status = "draft"
+template = "Run failed"
+
 [entries."agents.switcher.action_settings"]
 status = "draft"
 template = "Settings"
@@ -6387,3 +6444,229 @@ template = "New terminal"
 [entries."browser.timeline.picker_empty_terminals"]
 status = "draft"
 template = "No active terminals."
+
+[entries."sidebar.stats.app_label"]
+status = "draft"
+template = "Context"
+
+[entries."sidebar.stats.app_processes"]
+status = "draft"
+template = "{count} processes"
+
+[entries."sidebar.stats.app_open_hint"]
+status = "draft"
+template = "Click to open Task Manager"
+
+[entries."sidebar.stats.app_warn_label"]
+status = "draft"
+template = "Context GB"
+
+[entries."sidebar.stats.leaks_badge"]
+status = "draft"
+template = "{count} leak"
+
+[entries."sidebar.task_manager.title"]
+status = "draft"
+template = "Task Manager"
+
+[entries."sidebar.task_manager.search_placeholder"]
+status = "draft"
+template = "Filter processes, tabs, PID..."
+
+[entries."sidebar.task_manager.deep_metrics"]
+status = "draft"
+template = "Deep"
+
+[entries."sidebar.task_manager.deep_metrics_title"]
+status = "draft"
+template = "Collect DOM nodes, event listeners, and JS heap across tabs"
+
+[entries."sidebar.task_manager.pause"]
+status = "draft"
+template = "Pause"
+
+[entries."sidebar.task_manager.resume"]
+status = "draft"
+template = "Resume"
+
+[entries."sidebar.task_manager.refresh"]
+status = "draft"
+template = "Refresh"
+
+[entries."sidebar.task_manager.filter_all"]
+status = "draft"
+template = "All"
+
+[entries."sidebar.task_manager.filter_app"]
+status = "draft"
+template = "App"
+
+[entries."sidebar.task_manager.filter_tabs"]
+status = "draft"
+template = "Tabs"
+
+[entries."sidebar.task_manager.filter_extensions"]
+status = "draft"
+template = "Extensions"
+
+[entries."sidebar.task_manager.filter_leaks"]
+status = "draft"
+template = "Leaks"
+
+[entries."sidebar.task_manager.col_process"]
+status = "draft"
+template = "Process"
+
+[entries."sidebar.task_manager.col_memory"]
+status = "draft"
+template = "Memory"
+
+[entries."sidebar.task_manager.col_trend"]
+status = "draft"
+template = "Trend"
+
+[entries."sidebar.task_manager.col_heap"]
+status = "draft"
+template = "JS Heap"
+
+[entries."sidebar.task_manager.col_dom"]
+status = "draft"
+template = "DOM / Listeners"
+
+[entries."sidebar.task_manager.col_cpu"]
+status = "draft"
+template = "CPU"
+
+[entries."sidebar.task_manager.col_pid"]
+status = "draft"
+template = "PID"
+
+[entries."sidebar.task_manager.basis_footprint"]
+status = "draft"
+template = "Physical footprint"
+
+[entries."sidebar.task_manager.basis_working_set"]
+status = "draft"
+template = "Working set"
+
+[entries."sidebar.task_manager.devtools_attached"]
+status = "draft"
+template = "DevTools"
+
+[entries."sidebar.task_manager.action_focus"]
+status = "draft"
+template = "Focus"
+
+[entries."sidebar.task_manager.action_gc"]
+status = "draft"
+template = "GC"
+
+[entries."sidebar.task_manager.action_sample"]
+status = "draft"
+template = "Sample 15s"
+
+[entries."sidebar.task_manager.action_stop_sample"]
+status = "draft"
+template = "Stop sampling"
+
+[entries."sidebar.task_manager.action_snapshot"]
+status = "draft"
+template = "Snapshot"
+
+[entries."sidebar.task_manager.action_reload"]
+status = "draft"
+template = "Reload"
+
+[entries."sidebar.task_manager.action_end"]
+status = "draft"
+template = "End"
+
+[entries."sidebar.task_manager.action_reveal"]
+status = "draft"
+template = "Reveal in Finder"
+
+[entries."sidebar.task_manager.orphan_crashpads"]
+status = "draft"
+template = "{count} stale crashpad"
+
+[entries."sidebar.task_manager.cleanup_crashpads"]
+status = "draft"
+template = "Clean up"
+
+[entries."sidebar.task_manager.alloc_title"]
+status = "draft"
+template = "Allocation hotspots"
+
+[entries."sidebar.task_manager.alloc_empty"]
+status = "draft"
+template = "No sampled allocations in window."
+
+[entries."sidebar.task_manager.empty"]
+status = "draft"
+template = "No matching processes."
+
+[entries."sidebar.task_manager.loading"]
+status = "draft"
+template = "Sampling processes..."
+
+[entries."sidebar.task_manager.self_tag"]
+status = "draft"
+template = "Observer"
+
+[entries."sidebar.stats.app_warn_aria"]
+status = "draft"
+template = "Context app memory warning GB threshold"
+
+[entries."sidebar.stats.unit_gb"]
+status = "draft"
+template = "GB"
+
+[entries."sidebar.task_manager.clear_filter"]
+status = "draft"
+template = "Clear filter"
+
+[entries."sidebar.task_manager.toggle_breakdown"]
+status = "draft"
+template = "Toggle breakdown"
+
+[entries."sidebar.task_manager.sampling_badge"]
+status = "draft"
+template = "Sampling"
+
+[entries."sidebar.task_manager.alloc_summary"]
+status = "draft"
+template = "{title}, {amount} in {seconds}s"
+
+[entries."sidebar.task_manager.detail_rss_peak"]
+status = "draft"
+template = "RSS {rss}, Peak {peak}"
+
+[entries."sidebar.task_manager.detail_heap"]
+status = "draft"
+template = "Heap {used} / {total}"
+
+[entries."sidebar.task_manager.detail_external"]
+status = "draft"
+template = "External {external}, Buffers {buffers}"
+
+[entries."sidebar.task_manager.detail_blink"]
+status = "draft"
+template = "Blink {amount}"
+
+[entries."sidebar.task_manager.detail_docs"]
+status = "draft"
+template = "Docs {count}"
+
+[entries."sidebar.task_manager.footer_hints"]
+status = "draft"
+template = "j/k move, / filter, Enter expand, g GC, s snapshot, p pause, r refresh, x end, q close"
+
+[entries."sidebar.task_manager.status_paused"]
+status = "draft"
+template = "Paused"
+
+[entries."sidebar.task_manager.status_updated"]
+status = "draft"
+template = "Updated {time}"
+
+

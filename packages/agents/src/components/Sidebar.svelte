@@ -18,9 +18,10 @@
     type SidebarMachineSection,
     type SidebarThreadEntry,
   } from "../lib/sidebarSections";
-  import { shellView, type EnvironmentId } from "../lib/t3";
+  import { shellView, threadQuestionPreview, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
+  import { localVisitedAt } from "../lib/threadVisits.svelte";
   import type { AgentSurfaceIntent } from "../lib/types";
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
@@ -82,11 +83,16 @@
     sortMachineSections(
       machines().map((machine) => {
         const shell = shellView(machine.id);
+        const phase = connectionPhase(machine.id);
         return {
           machine,
-          phase: connectionPhase(machine.id),
+          phase,
           status: shell.status,
-          groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
+          groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
+            connectionPhase: phase,
+            localVisitedAt,
+            questionPreview: threadQuestionPreview,
+          }),
         };
       }),
     ),
