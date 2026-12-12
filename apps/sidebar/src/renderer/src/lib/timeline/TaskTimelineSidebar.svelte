@@ -8,10 +8,8 @@
   import { SvelteSet } from "svelte/reactivity";
   import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
-  import GutterRow from "../GutterRow.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
-  import { rowTint } from "../stance";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import type { BrowserStore } from "../browser/browser.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
@@ -24,10 +22,10 @@
     splitRowId,
     taskRowId,
     unassignedTabRowId,
-    type SidebarTreeRow,
+    type SidebarTreeRow as TimelineTreeRow,
   } from "./sidebar-tree";
   import { sidebarItemLinkRef, sidebarItemSurface, type TaskSidebarItem } from "./task-items";
-  import RowHoverActions from "./RowHoverActions.svelte";
+  import SidebarTreeRow from "./SidebarTreeRow.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
@@ -252,7 +250,7 @@
     const fallback = defaultCursorRowId(treeRows, timeline.state.activeTaskId, focusedSurfaceKey);
     return fallback ? treeRows.findIndex((r) => r.id === fallback) : 0;
   });
-  const cursorRow = $derived<SidebarTreeRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
+  const cursorRow = $derived<TimelineTreeRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
 
   function focusTree(): void {
     treeEl?.focus();
@@ -759,24 +757,22 @@
 </script>
 
 {#snippet inlineNewTaskRow()}
-  <div class={cn("rounded-control px-1.5 py-0.5", rowTint(null, true, true))}>
-    <GutterRow depth={0} selected>
-      {#snippet mark()}
-        <GutterMark font="font-sans">
-          <span class="block size-1.5 shrink-0 rounded-full bg-muted-foreground/60"></span>
-        </GutterMark>
-      {/snippet}
-      <InlineVimLine
-        doc=""
-        insert="end"
-        placeholder={copyPlain("browser.timeline.new_task_placeholder")}
-        emptyLeaveOnEsc
-        onsave={commitInlineNewTask}
-        oncancel={cancelInlineNewTask}
-        onmode={(m: VimMode) => (editVimMode = m)}
-      />
-    </GutterRow>
-  </div>
+  <SidebarTreeRow depth={0} selected focused>
+    {#snippet mark()}
+      <GutterMark font="font-sans">
+        <span class="block size-1.5 shrink-0 rounded-full bg-muted-foreground/60"></span>
+      </GutterMark>
+    {/snippet}
+    <InlineVimLine
+      doc=""
+      insert="end"
+      placeholder={copyPlain("browser.timeline.new_task_placeholder")}
+      emptyLeaveOnEsc
+      onsave={commitInlineNewTask}
+      oncancel={cancelInlineNewTask}
+      onmode={(m: VimMode) => (editVimMode = m)}
+    />
+  </SidebarTreeRow>
 {/snippet}
 
 <div class="flex min-h-0 flex-1 flex-col border-t border-sidebar-border" data-task-timeline>
@@ -980,38 +976,30 @@
           unassignedDropOver && "rounded-control border-transparent bg-sidebar-accent/60 ring-2 ring-ring/40",
         )}
       >
-        <div
-          data-sidebar-row="unassigned"
-          class={cn(
-            "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
-            rowTint(null, unassignedHeaderSelected, unassignedIsCursor),
-          )}
-        >
-          <GutterRow depth={0} selected={unassignedHeaderSelected}>
-            {#snippet mark()}
-              <GutterMark font="font-sans">
-                <Icon name="inbox" class="size-3 shrink-0 text-muted-foreground" />
-              </GutterMark>
-            {/snippet}
-            <button
-              type="button"
-              tabindex={-1}
-              class={cn(
-                "flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans tracking-tight transition-colors outline-none",
-                unassignedActive ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-              onclick={() => {
-                onPauseTask();
-                exitSidebarToStage();
-              }}
-            >
-              <span class="min-w-0 truncate"><Copy id="browser.timeline.unassigned" /></span>
-              <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                {unassigned.length}
-              </span>
-            </button>
-          </GutterRow>
-          <RowHoverActions selected={unassignedHeaderSelected}>
+        <SidebarTreeRow rowId="unassigned" depth={0} selected={unassignedHeaderSelected} focused={unassignedIsCursor}>
+          {#snippet mark()}
+            <GutterMark font="font-sans">
+              <Icon name="inbox" class="size-3 shrink-0 text-muted-foreground" />
+            </GutterMark>
+          {/snippet}
+          <button
+            type="button"
+            tabindex={-1}
+            class={cn(
+              "flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans tracking-tight transition-colors outline-none",
+              unassignedActive ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+            onclick={() => {
+              onPauseTask();
+              exitSidebarToStage();
+            }}
+          >
+            <span class="min-w-0 truncate"><Copy id="browser.timeline.unassigned" /></span>
+            <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+              {unassigned.length}
+            </span>
+          </button>
+          {#snippet actions()}
             <Button
               variant="ghost"
               size="icon-xs"
@@ -1022,8 +1010,8 @@
             >
               <Icon name={unassignedOpen ? "chevron-down" : "chevron-right"} class="size-2.5" />
             </Button>
-          </RowHoverActions>
-        </div>
+          {/snippet}
+        </SidebarTreeRow>
         {#if unassignedOpen && unassigned.length > 0}
           {#each unassigned as tab (tab.uid)}
             {@const key = tabWorkspaceKey(tab.uid)}

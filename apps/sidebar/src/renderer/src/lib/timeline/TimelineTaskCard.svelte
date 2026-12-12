@@ -13,15 +13,13 @@
   import type { VimMode } from "../editor";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import GutterMark from "../GutterMark.svelte";
-  import GutterRow from "../GutterRow.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
-  import { rowTint } from "../stance";
   import type { TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
   import { buildTaskSidebarEntries, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
-  import RowHoverActions from "./RowHoverActions.svelte";
+  import SidebarTreeRow from "./SidebarTreeRow.svelte";
   import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
@@ -183,7 +181,8 @@
   const taskIsCursor = $derived(sidebarFocused && cursorRowId === tRowId);
   const taskIsActiveStage = $derived(entry.active && (!effectiveExpanded || !hasFocusedChild));
   const taskRowSelected = $derived(taskIsCursor || taskIsActiveStage);
-  const taskRowTint = $derived(rowTint(null, taskRowSelected, taskIsCursor));
+  const showTaskMeta = $derived(editingRow?.rowId !== tRowId && !hiddenPrivate);
+  const hasTaskTrailing = $derived(showTaskMeta && (entry.active || entry.durationMs > 0));
   const dotTone = $derived(
     isPrivate
       ? entry.active
@@ -416,6 +415,97 @@
   {/if}
 {/snippet}
 
+{#snippet taskTrailing()}
+  {#if entry.active}
+    <span class="font-sans text-3xs text-muted-foreground/70 tabular-nums">
+      <Copy id="browser.timeline.now_badge" />
+    </span>
+  {:else if entry.durationMs > 0}
+    <span class="font-sans text-3xs text-muted-foreground/70 tabular-nums">
+      {formatDuration(entry.durationMs)}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet taskActions()}
+  <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-label={copyPlain("browser.timeline.add_tab")}
+      class="size-4 text-muted-foreground hover:text-foreground"
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onNewTabInTask();
+      }}
+    >
+      <Icon name="plus" class="size-2.5" />
+    </Button>
+  </Tooltip>
+  <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-label={copyPlain("browser.timeline.link_items")}
+      class="size-4 text-muted-foreground hover:text-foreground"
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onOpenLinkPicker("outliner");
+      }}
+    >
+      <Icon name="link" class="size-2.5" />
+    </Button>
+  </Tooltip>
+  {#if entry.active}
+    <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.timeline.pause_task")}
+        class="size-4 text-muted-foreground hover:text-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onPauseTask();
+        }}
+      >
+        <Icon name="pause" class="size-2.5" />
+      </Button>
+    </Tooltip>
+  {:else}
+    <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={copyPlain("browser.timeline.delete_task")}
+        class="size-4 text-muted-foreground hover:text-destructive"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onDeleteTask();
+        }}
+      >
+        <Icon name="trash" class="size-2.5" />
+      </Button>
+    </Tooltip>
+  {/if}
+  <Button
+    variant="ghost"
+    size="icon-xs"
+    tabindex={-1}
+    aria-label={copyPlain(effectiveExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+    class="size-4 text-muted-foreground hover:text-foreground"
+    onclick={(e: MouseEvent) => {
+      e.stopPropagation();
+      onToggleExpand();
+    }}
+  >
+    <Icon name={effectiveExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+  </Button>
+{/snippet}
+
 <div
   role="region"
   aria-label={displayName}
@@ -424,159 +514,63 @@
   data-drop-workspace={entry.task.id}
   data-drop-label={displayName}
 >
-  <div
-    data-sidebar-row={tRowId}
-    class={cn(
-      "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
-      taskRowTint,
-    )}
+  <SidebarTreeRow
+    rowId={tRowId}
+    depth={0}
+    selected={taskRowSelected}
+    focused={taskIsCursor}
+    trailing={hasTaskTrailing ? taskTrailing : undefined}
+    actions={showTaskMeta ? taskActions : undefined}
   >
-    <GutterRow depth={0} selected={taskRowSelected}>
-      {#snippet mark()}
-        <GutterMark font="font-sans">
-          <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
-        </GutterMark>
-      {/snippet}
-      {#if editingRow?.rowId === tRowId}
-        <InlineVimLine
-          doc={editingRow.doc}
-          insert={editingRow.insert}
-          onsave={(text: string) => onCommitEdit?.(text)}
-          oncancel={() => onCancelEdit?.()}
-          onmode={onEditMode}
-        />
-      {:else}
-        <button
-          type="button"
-          tabindex={-1}
-          class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
-          onclick={onActivateTask}
+    {#snippet mark()}
+      <GutterMark font="font-sans">
+        <span class={cn("block shrink-0 rounded-full", dotTone)}></span>
+      </GutterMark>
+    {/snippet}
+    {#if editingRow?.rowId === tRowId}
+      <InlineVimLine
+        doc={editingRow.doc}
+        insert={editingRow.insert}
+        onsave={(text: string) => onCommitEdit?.(text)}
+        oncancel={() => onCancelEdit?.()}
+        onmode={onEditMode}
+      />
+    {:else}
+      <button
+        type="button"
+        tabindex={-1}
+        class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
+        onclick={onActivateTask}
+      >
+        <span
+          class={cn(
+            "min-w-0 truncate font-sans tracking-tight",
+            entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
+          )}
         >
+          {displayName}
+        </span>
+        {#if !effectiveExpanded && !hiddenPrivate && taskAgentRollup}
+          {@const ri = rollupIcon(taskAgentRollup)}
           <span
             class={cn(
-              "min-w-0 truncate font-sans tracking-tight",
-              entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
+              "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
+              ri.text,
             )}
+            data-task-rollup={taskAgentRollup.kind}
           >
-            {displayName}
+            <AgentStatusDot status={ri.status} />
+            {#if taskAgentRollup.count > 1}{taskAgentRollup.count}{/if}
           </span>
-          {#if !effectiveExpanded && !hiddenPrivate && taskAgentRollup}
-            {@const ri = rollupIcon(taskAgentRollup)}
-            <span
-              class={cn(
-                "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
-                ri.text,
-              )}
-              data-task-rollup={taskAgentRollup.kind}
-            >
-              <AgentStatusDot status={ri.status} />
-              {#if taskAgentRollup.count > 1}{taskAgentRollup.count}{/if}
-            </span>
-          {/if}
-          {#if !effectiveExpanded && !hiddenPrivate && itemCount > 0}
-            <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-              {itemCount}
-            </span>
-          {/if}
-        </button>
-      {/if}
-    </GutterRow>
-
-    {#if editingRow?.rowId !== tRowId && !hiddenPrivate}
-      {#if entry.active}
-        <span
-          class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:opacity-0"
-        >
-          <Copy id="browser.timeline.now_badge" />
-        </span>
-      {:else if entry.durationMs > 0}
-        <span
-          class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:opacity-0"
-        >
-          {formatDuration(entry.durationMs)}
-        </span>
-      {/if}
-
-      <RowHoverActions selected={taskRowSelected}>
-        <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={copyPlain("browser.timeline.add_tab")}
-            class="size-4 text-muted-foreground hover:text-foreground"
-            onclick={(e: MouseEvent) => {
-              e.stopPropagation();
-              onNewTabInTask();
-            }}
-          >
-            <Icon name="plus" class="size-2.5" />
-          </Button>
-        </Tooltip>
-        <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={copyPlain("browser.timeline.link_items")}
-            class="size-4 text-muted-foreground hover:text-foreground"
-            onclick={(e: MouseEvent) => {
-              e.stopPropagation();
-              onOpenLinkPicker("outliner");
-            }}
-          >
-            <Icon name="link" class="size-2.5" />
-          </Button>
-        </Tooltip>
-        {#if entry.active}
-          <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain("browser.timeline.pause_task")}
-              class="size-4 text-muted-foreground hover:text-foreground"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onPauseTask();
-              }}
-            >
-              <Icon name="pause" class="size-2.5" />
-            </Button>
-          </Tooltip>
-        {:else}
-          <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain("browser.timeline.delete_task")}
-              class="size-4 text-muted-foreground hover:text-destructive"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onDeleteTask();
-              }}
-            >
-              <Icon name="trash" class="size-2.5" />
-            </Button>
-          </Tooltip>
         {/if}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain(effectiveExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onToggleExpand();
-          }}
-        >
-          <Icon name={effectiveExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
-        </Button>
-      </RowHoverActions>
+        {#if !effectiveExpanded && !hiddenPrivate && itemCount > 0}
+          <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+            {itemCount}
+          </span>
+        {/if}
+      </button>
     {/if}
-  </div>
+  </SidebarTreeRow>
 
   {#if effectiveExpanded && (hasItems || entry.active)}
     {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
@@ -585,10 +579,11 @@
           {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
         </div>
       {:else}
-        {@const sId = splitRowId(entry.task.id, itemEntry.groupKey)}
+        {@const splitGroupKey = itemEntry.groupKey}
+        {@const sId = splitRowId(entry.task.id, splitGroupKey)}
         {@const splitExpanded = !collapsedSplits.has(sId)}
         {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
-        {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
+        {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey)}
         {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
         {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
         {@const splitRollup = !splitExpanded
@@ -598,14 +593,48 @@
                 .map((m) => agentByKey.get(`${m.link.environmentId}/${m.link.threadId}`)?.status ?? "idle"),
             )
           : null}
-        <div
+        {#snippet splitActions()}
+          <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.multiplex.separate_split")}
+              class="size-4 text-muted-foreground hover:text-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onUnsplitGroup(splitGroupKey);
+              }}
+            >
+              <Icon name="ungroup" class="size-2.5" />
+            </Button>
+          </Tooltip>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+            class="size-4 text-muted-foreground hover:text-foreground"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onToggleSplitExpand(sId);
+            }}
+          >
+            <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+          </Button>
+        {/snippet}
+        <SidebarTreeRow
+          rowId={sId}
+          depth={1}
+          selected={splitSelected}
+          focused={splitIsCursor}
+          dropLine={groupDropLine}
           data-reorder-task={entry.task.id}
           data-reorder-key={itemEntry.groupKey}
           data-split-group={itemEntry.groupKey}
-          data-sidebar-row={sId}
+          actions={editingRow?.rowId === sId ? undefined : splitActions}
           class={cn(
-            "group/split relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
-            rowTint(null, splitSelected, splitIsCursor),
+            "select-none",
             splitSelected
               ? "font-medium text-foreground"
               : groupVisible
@@ -613,93 +642,54 @@
                 : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {#if groupDropLine === "before"}
-            <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
-          {:else if groupDropLine === "after"}
-            <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
-          {/if}
-          <GutterRow depth={1} selected={splitSelected}>
-            {#snippet mark()}
-              <GutterMark font="font-sans">
-                <Icon
-                  name="distribute-h"
-                  class={cn("size-3 shrink-0", groupVisible ? "text-foreground" : "text-muted-foreground")}
-                />
-              </GutterMark>
-            {/snippet}
-            {#if editingRow?.rowId === sId}
-              <InlineVimLine
-                doc={editingRow.doc}
-                insert={editingRow.insert}
-                placeholder={copyPlain("browser.timeline.split_view")}
-                onsave={(text: string) => onCommitEdit?.(text)}
-                oncancel={() => onCancelEdit?.()}
-                onmode={onEditMode}
+          {#snippet mark()}
+            <GutterMark font="font-sans">
+              <Icon
+                name="distribute-h"
+                class={cn("size-3 shrink-0", groupVisible ? "text-foreground" : "text-muted-foreground")}
               />
-            {:else}
-              <button
-                type="button"
-                tabindex={-1}
-                class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
-                onclick={() => onFocusSplitGroup(itemEntry.groupKey)}
-              >
-                <span class="min-w-0 truncate font-sans tracking-tight">
-                  {#if itemEntry.label}{itemEntry.label}{:else}<Copy id="browser.timeline.split_view" />{/if}
-                </span>
-                {#if splitRollup}
-                  {@const ri = rollupIcon(splitRollup)}
-                  <span
-                    class={cn(
-                      "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
-                      ri.text,
-                    )}
-                    data-split-rollup={splitRollup.kind}
-                  >
-                    <AgentStatusDot status={ri.status} />
-                    {#if splitRollup.count > 1}{splitRollup.count}{/if}
-                  </span>
-                {/if}
-                {#if !splitExpanded}
-                  <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                    {itemEntry.items.length}
-                  </span>
-                {/if}
-              </button>
-            {/if}
-          </GutterRow>
-          {#if editingRow?.rowId !== sId}
-            <RowHoverActions group="split" selected={splitSelected}>
-              <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  tabindex={-1}
-                  aria-label={copyPlain("browser.multiplex.separate_split")}
-                  class="size-4 text-muted-foreground hover:text-foreground"
-                  onclick={(e: MouseEvent) => {
-                    e.stopPropagation();
-                    onUnsplitGroup(itemEntry.groupKey);
-                  }}
+            </GutterMark>
+          {/snippet}
+          {#if editingRow?.rowId === sId}
+            <InlineVimLine
+              doc={editingRow.doc}
+              insert={editingRow.insert}
+              placeholder={copyPlain("browser.timeline.split_view")}
+              onsave={(text: string) => onCommitEdit?.(text)}
+              oncancel={() => onCancelEdit?.()}
+              onmode={onEditMode}
+            />
+          {:else}
+            <button
+              type="button"
+              tabindex={-1}
+              class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
+              onclick={() => onFocusSplitGroup(itemEntry.groupKey)}
+            >
+              <span class="min-w-0 truncate font-sans tracking-tight">
+                {#if itemEntry.label}{itemEntry.label}{:else}<Copy id="browser.timeline.split_view" />{/if}
+              </span>
+              {#if splitRollup}
+                {@const ri = rollupIcon(splitRollup)}
+                <span
+                  class={cn(
+                    "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
+                    ri.text,
+                  )}
+                  data-split-rollup={splitRollup.kind}
                 >
-                  <Icon name="ungroup" class="size-2.5" />
-                </Button>
-              </Tooltip>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                tabindex={-1}
-                aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-                class="size-4 text-muted-foreground hover:text-foreground"
-                onclick={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  onToggleSplitExpand(sId);
-                }}
-              >
-                <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
-              </Button>
-            </RowHoverActions>
+                  <AgentStatusDot status={ri.status} />
+                  {#if splitRollup.count > 1}{splitRollup.count}{/if}
+                </span>
+              {/if}
+              {#if !splitExpanded}
+                <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+                  {itemEntry.items.length}
+                </span>
+              {/if}
+            </button>
           {/if}
-        </div>
+        </SidebarTreeRow>
         {#if splitExpanded}
           {#each itemEntry.items as member (member.key)}
             {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
@@ -720,14 +710,12 @@
     />
 
     {#if entry.active && itemCount === 0 && closedItems.length === 0}
-      <div class="px-1.5 py-0.5 text-muted-foreground">
-        <GutterRow depth={1}>
-          {#snippet mark()}
-            <GutterMark font="font-sans" ariaHidden><span class="size-1"></span></GutterMark>
-          {/snippet}
-          <span class="font-sans text-2xs"><Copy id="browser.timeline.empty_task" /></span>
-        </GutterRow>
-      </div>
+      <SidebarTreeRow depth={1} class="text-muted-foreground">
+        {#snippet mark()}
+          <GutterMark font="font-sans" ariaHidden><span class="size-1"></span></GutterMark>
+        {/snippet}
+        <span class="font-sans text-2xs"><Copy id="browser.timeline.empty_task" /></span>
+      </SidebarTreeRow>
     {/if}
   {/if}
 </div>

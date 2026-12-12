@@ -52,10 +52,13 @@ describe("structural gutter baseline alignment (i-f69264)", () => {
     expect(taskCard).not.toMatch(/flex-col\s+gap-/);
   });
 
-  it("keeps sidebar row hover actions strictly out of flex flow so hover never shifts layout", () => {
-    const hoverActions = readLib("timeline/RowHoverActions.svelte");
-    expect(hoverActions).toMatch(/\babsolute\b/);
-    expect(hoverActions).toContain("data-row-action");
+  it("routes all workspace sidebar rows through SidebarTreeRow with out-of-flow hover actions", () => {
+    const shell = readLib("timeline/SidebarTreeRow.svelte");
+    expect(shell).toContain("<GutterRow");
+    expect(shell).toContain("data-row-action");
+    expect(shell).toMatch(/data-row-action[\s\S]*?\babsolute\b/);
+    expect(shell).toMatch(/data-row-trailing[\s\S]*?group-hover\/row:opacity-0/);
+    expect(shell).not.toMatch(/data-row-trailing[\s\S]*?group-hover\/row:hidden/);
 
     const sidebarRows = [
       "timeline/AllWorkspaceSidebar.svelte",
@@ -66,11 +69,14 @@ describe("structural gutter baseline alignment (i-f69264)", () => {
     ];
     for (const file of sidebarRows) {
       const source = readLib(file);
-      expect(source, `${file} must route hover controls through RowHoverActions`).toContain("RowHoverActions");
+      expect(source, `${file} must route rows through SidebarTreeRow`).toContain("SidebarTreeRow");
       expect(
         source,
-        `${file} must not toggle display on hover in normal flex flow (use RowHoverActions or opacity-0)`,
-      ).not.toMatch(/group-hover(?:\/[a-z-]+)?:(?:hidden|flex|inline-flex|block|inline-block)\b/);
+        `${file} must not hand-roll <GutterRow directly (use SidebarTreeRow so row geometry stays unified)`,
+      ).not.toContain("<GutterRow");
+      expect(source, `${file} must not toggle display on hover in normal flex flow`).not.toMatch(
+        /group-hover(?:\/[a-z-]+)?:(?:hidden|flex|inline-flex|block|inline-block)\b/,
+      );
     }
   });
 });
