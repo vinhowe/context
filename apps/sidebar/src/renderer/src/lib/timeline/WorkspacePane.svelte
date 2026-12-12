@@ -1,11 +1,12 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { agentsMachines, AgentTerminalPane, AgentThreadPane } from "@context/agents";
+  import { agentsMachines, AgentTerminalPane, AgentThreadPane, MainTopbar } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import BrowserHeader from "../browser/BrowserHeader.svelte";
   import BrowserViewport from "../browser/BrowserViewport.svelte";
   import EmbeddedCanvas from "../EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "../EmbeddedOutliner.svelte";
+  import { paneSurfaceKey } from "./layout";
   import { describePaneSurface, isSurfaceLinkedToTask, type WorkspaceStageContext } from "./stage-context";
   import type { TerminalLaunchTarget } from "./terminal-actions";
   import { isTaskBrowserScoped, type LeafPaneNode, type PaneSurface } from "./types";
@@ -142,6 +143,7 @@
     )}
     data-workspace-pane={paneId}
     data-pane-kind={surface.kind}
+    data-pane-surface-key={paneSurfaceKey(surface) ?? undefined}
     data-pane-focused={focused ? "true" : undefined}
     onpointerdowncapture={focusThisPane}
   >
@@ -165,9 +167,7 @@
     {/if}
 
     {#if surface.kind === "browser"}
-      <div
-        class="flex h-(--topbar-height) min-w-0 shrink-0 items-center overflow-hidden border-b border-border bg-background px-2"
-      >
+      {#snippet browserBar()}
         <BrowserHeader
           store={ctx.browserStore}
           tab={browserTab}
@@ -184,7 +184,16 @@
           }}
           onOpenExtensions={ctx.onOpenExtensions}
         />
-      </div>
+      {/snippet}
+      {#if !showHeader}
+        <MainTopbar leadingPadding="pl-2" trailingPadding="pr-2">{@render browserBar()}</MainTopbar>
+      {:else}
+        <div
+          class="flex h-(--topbar-height) min-w-0 shrink-0 items-center overflow-hidden border-b border-border bg-background px-2"
+        >
+          {@render browserBar()}
+        </div>
+      {/if}
       <BrowserViewport
         store={ctx.browserStore}
         active={focused}
