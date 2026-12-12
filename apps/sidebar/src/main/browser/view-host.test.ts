@@ -18,10 +18,9 @@ const VISIBLE_LAYOUT: BrowserViewportLayout = {
 describe("BrowserViewHost", () => {
   it("sets bounds before attaching once and makes repeated identical syncs a no-op", () => {
     const log: string[] = [];
-    const shell = fakeView("shell", log);
     const page = fakeView("page1", log);
     const win = fakeWindow(log);
-    const host = new BrowserViewHost(() => shell);
+    const host = new BrowserViewHost();
     host.attachHost(win, () => undefined);
 
     host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
@@ -35,11 +34,10 @@ describe("BrowserViewHost", () => {
 
   it("mounts two side-by-side browser panes at independent bounds and detaches removed views", () => {
     const log: string[] = [];
-    const shell = fakeView("shell", log);
     const left = fakeView("left", log);
     const right = fakeView("right", log);
     const win = fakeWindow(log);
-    const host = new BrowserViewHost(() => shell);
+    const host = new BrowserViewHost();
     host.attachHost(win, () => undefined);
 
     const slotA = {
@@ -77,37 +75,45 @@ describe("BrowserViewHost", () => {
     expect(log).toEqual(["remove:right"]);
   });
 
-  it("reorders views only when shellOnTop actually changes", () => {
+  it("reorders only page views (never shellView) when shellOnTop changes", () => {
     const log: string[] = [];
     const shell = fakeView("shell", log);
     const page = fakeView("page1", log);
     const win = fakeWindow(log);
-    const host = new BrowserViewHost(() => shell);
+    win.contentView.addChildView(shell);
+    log.length = 0;
+    const host = new BrowserViewHost();
     host.attachHost(win, () => undefined);
 
     host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
+    expect(win.contentView.children).toEqual([shell, page]);
     log.length = 0;
 
     host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
     host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    expect(log).toEqual(["add:shell"]);
+    expect(log).toEqual(["add:page1@0"]);
+    expect(win.contentView.children).toEqual([page, shell]);
 
     log.length = 0;
     host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
     host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
     expect(log).toEqual(["add:page1"]);
+    expect(win.contentView.children).toEqual([shell, page]);
   });
 
-  it("raises shell above a newly attached tab when shellOnTop is already true", () => {
+  it("mounts newly attached tabs directly below shellView when shellOnTop is already true", () => {
     const log: string[] = [];
     const shell = fakeView("shell", log);
     const page = fakeView("page1", log);
     const win = fakeWindow(log);
-    const host = new BrowserViewHost(() => shell);
+    win.contentView.addChildView(shell);
+    log.length = 0;
+    const host = new BrowserViewHost();
     host.attachHost(win, () => undefined);
 
     host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1", "add:shell"]);
+    expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1@0"]);
+    expect(win.contentView.children).toEqual([page, shell]);
   });
 
   it("removes the resize listener from the previous host window on detachHost and host switch", () => {
@@ -122,7 +128,7 @@ describe("BrowserViewHost", () => {
         contentView: { addChildView: () => undefined, removeChildView: () => undefined },
       }) as unknown as BaseWindow;
 
-    const host = new BrowserViewHost(() => null);
+    const host = new BrowserViewHost();
     const w1 = makeTrackedWin("w1");
     const w2 = makeTrackedWin("w2");
     const onResize1 = () => undefined;
@@ -142,7 +148,6 @@ describe("BrowserViewHost", () => {
 
   it("clamps explicit multi-pane slot widths on window resize without overflowing sibling panes", () => {
     const log: string[] = [];
-    const shell = fakeView("shell", log);
     const left = fakeView("left", log);
     let winSize = { width: 1200, height: 800 };
     const win = {
@@ -156,7 +161,7 @@ describe("BrowserViewHost", () => {
       },
     } as unknown as BaseWindow;
 
-    const host = new BrowserViewHost(() => shell);
+    const host = new BrowserViewHost();
     host.attachHost(win, () => undefined);
 
     const slotA = {

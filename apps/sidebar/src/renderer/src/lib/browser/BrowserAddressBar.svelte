@@ -93,6 +93,18 @@
     }
   }
 
+  function handleBlur(): void {
+    cancelSuggestTimer();
+    dropdownOpen = false;
+    editing = false;
+    inlineCompletion = null;
+    // Losing WebContents/OS focus fires blur without clearing document.activeElement;
+    // explicitly blur so returning focus to shellView never auto-reopens the omnibox dropdown.
+    if (addressEl && document.activeElement === addressEl) {
+      addressEl.blur();
+    }
+  }
+
   function applyInlineAutofill(typed: string, nextItems: readonly OmniboxItem[]): void {
     const comp = computeInlineCompletion(typed, nextItems);
     inlineCompletion = comp;
@@ -286,7 +298,7 @@
     )}
     oninput={handleInput}
     onfocus={handleFocus}
-    onblur={() => closeDropdown(false)}
+    onblur={handleBlur}
     onkeydown={handleKeydown}
   />
   {#if store.urlCopied}
@@ -311,10 +323,13 @@
 
 {#if dropdownOpen && items.length > 0}
   <div
-    class="fixed inset-0 z-40"
+    class="fixed inset-x-0 bottom-0 z-40"
+    style={`top: ${Math.max(0, Math.round(dropdownRect.y - 4))}px;`}
     role="presentation"
     data-modal-dialog="true"
-    onpointerdown={() => closeDropdown(true)}
+    onpointerdown={(e) => {
+      if (e.target === e.currentTarget) closeDropdown(true);
+    }}
   >
     <FloatingSurface
       kind="popover"
@@ -322,7 +337,10 @@
       role="listbox"
       class="fixed flex max-h-96 flex-col gap-0.5 overflow-y-auto p-1.5 select-none"
       style={`left: ${Math.round(dropdownRect.x)}px; top: ${Math.round(dropdownRect.y)}px; width: ${Math.round(dropdownRect.width)}px;`}
-      onpointerdown={(e: PointerEvent) => e.preventDefault()}
+      onpointerdown={(e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
     >
       {#each items as item, idx (item.id)}
         {@const selected = idx === selectedIndex}

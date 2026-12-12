@@ -54,6 +54,7 @@
   let devtoolsWidth = $state(readSavedDevToolsWidth());
   let draggingDivider = $state(false);
   let domOverlayOpen = $state(false);
+  let shellHasFocus = $state(false);
   let lastSentLayoutKey = "";
   let lastFocusFindSeq = 0;
 
@@ -66,6 +67,7 @@
     height: 0,
     visible: false,
     shellOnTop: false,
+    shellHasFocus: false,
   } as const;
 
   const effectiveTabUid = $derived(tabUid !== undefined ? tabUid : store.snapshot.activeTabUid);
@@ -99,6 +101,7 @@
         active,
       },
       shellOnTop,
+      shellHasFocus,
     };
   }
 
@@ -118,6 +121,7 @@
     height: number;
     visible: boolean;
     shellOnTop: boolean;
+    shellHasFocus: boolean;
     devtoolsWidth?: number;
   }): void {
     if (slotRegistry && paneId) {
@@ -138,10 +142,11 @@
           active,
         },
         shellOnTop: next.shellOnTop,
+        shellHasFocus: next.shellHasFocus,
       });
       return;
     }
-    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
+    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.shellHasFocus}:${next.devtoolsWidth ?? 0}`;
     if (key === lastSentLayoutKey) return;
     lastSentLayoutKey = key;
     store.api.setLayout(next);
@@ -167,6 +172,7 @@
       height: r.height,
       visible: r.width > 0 && r.height > 0,
       shellOnTop,
+      shellHasFocus,
       devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
     });
   }
@@ -196,17 +202,19 @@
   }
 
   const layoutKey = $derived(
-    `${paneVisible}:${active}:${shellOnTop}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
+    `${paneVisible}:${active}:${shellOnTop}:${shellHasFocus}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
   );
 
-  // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes so native browser views yield z-order to any shell/dev-review overlay
+  // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes and shell text focus so native browser views yield z-order without stealing focus from shell inputs
   $effect(() => {
     if (!paneVisible) {
       domOverlayOpen = false;
+      shellHasFocus = false;
       return;
     }
-    return observeShellOverlays((open) => {
-      domOverlayOpen = open;
+    return observeShellOverlays(({ overlayOpen, inputFocused }) => {
+      domOverlayOpen = overlayOpen;
+      shellHasFocus = inputFocused;
     });
   });
 

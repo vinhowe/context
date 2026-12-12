@@ -245,7 +245,7 @@ export class BrowserTabPool {
   private suppressingFocusActivate = false;
 
   constructor(private readonly deps: TabPoolDeps) {
-    this.viewHost = new BrowserViewHost(deps.getShellView);
+    this.viewHost = new BrowserViewHost();
   }
 
   get activeTabUid(): string | null {
@@ -585,7 +585,7 @@ export class BrowserTabPool {
   }
 
   private activeBrowserFocusTarget(layout: BrowserViewportLayout): string | null {
-    if (!layout.visible || layout.shellOnTop) return null;
+    if (!layout.visible || layout.shellOnTop || layout.shellHasFocus) return null;
     if (layout.slots && layout.slots.length > 0) {
       return layout.slots.find((s) => s.active)?.tabUid ?? null;
     }
@@ -602,6 +602,7 @@ export class BrowserTabPool {
     if (!this.canFocusHost()) return;
     const tab = this.tabs.get(uid);
     if (!tab?.wc || tab.wc.isDestroyed()) return;
+    if (typeof tab.wc.isFocused === "function" && tab.wc.isFocused()) return;
     this.suppressingFocusActivate = true;
     try {
       tab.wc.focus();
@@ -613,7 +614,9 @@ export class BrowserTabPool {
   private focusShell(): void {
     if (!this.canFocusHost()) return;
     const shellWc = this.deps.getShellView()?.webContents;
-    if (shellWc && !shellWc.isDestroyed()) shellWc.focus();
+    if (!shellWc || shellWc.isDestroyed()) return;
+    if (typeof shellWc.isFocused === "function" && shellWc.isFocused()) return;
+    shellWc.focus();
   }
 
   setLayout(next: BrowserViewportLayout): void {

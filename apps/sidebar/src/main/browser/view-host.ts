@@ -1,5 +1,6 @@
 // Manages attaching, z-ordering, and resizing one or more child WebContentsViews inside BaseWindow
-// without redundant addChildView() or setBounds() calls that cause AppKit CALayer flashes on macOS.
+// without touching shellView or making redundant addChildView() / setBounds() calls that cause
+// AppKit CALayer flashes and First Responder resignations on macOS.
 import type { BaseWindow, Rectangle, WebContentsView } from "electron";
 import type { BrowserPaneSlot, BrowserViewportLayout } from "../../shared/browser-ipc.js";
 import { computeSplitBounds } from "./devtools.js";
@@ -120,8 +121,6 @@ export class BrowserViewHost {
   private topLayer: TopLayer | null = null;
   private devToolsBounds: Rectangle | null = null;
 
-  constructor(private readonly getShellView: () => WebContentsView | null) {}
-
   attachHost(win: BaseWindow, onResize: () => void): boolean {
     if (this.hostWindow === win) return false;
     if (this.hostWindow) this.detachHost(this.hostWindow);
@@ -176,15 +175,11 @@ export class BrowserViewHost {
       return;
     }
     const visibleTargets = this.selectVisibleTargets(targets, htmlFullscreen);
-    let structureChanged = this.detachRemovedPages(win, new Set(visibleTargets.map((t) => t.view)));
-    const devTools = this.layoutVisibleTargets(win, visibleTargets, layout, htmlFullscreen);
-    if (devTools.changed) structureChanged = true;
-    if (this.swapDevTools(win, devTools.view, devTools.bounds)) structureChanged = true;
-    this.syncZOrder(win, visibleTargets, {
-      dt: devTools.view,
-      shellOnTop: Boolean(layout.shellOnTop),
-      force: structureChanged,
-    });
+    const shellOnTop = Boolean(layout.shellOnTop);
+    this.detachRemovedPages(win, new Set(visibleTargets.map((t) => t.view)));
+    const devTools = this.layoutVisibleTargets(win, visibleTargets, layout, htmlFullscreen, shellOnTop);
+    this.swapDevTools(win, devTools.view, devTools.bounds, shellOnTop);
+    this.syncZOrder(win, visibleTargets, { dt: devTools.view, shellOnTop });
   }
 
   private selectVisibleTargets(
@@ -201,9 +196,9 @@ export class BrowserViewHost {
     targets: readonly MountableTabViews[],
     layout: BrowserViewportLayout,
     htmlFullscreen: boolean,
-  ): { readonly view: WebContentsView | null; readonly bounds: Rectangle | null; readonly changed: boolean } {
+    belowShell: boolean,
+  ): { readonly view: WebContentsView | null; readonly bounds: Rectangle | null } {
     const hostBounds = win.getContentBounds();
-    let changed = false;
     let dtView: WebContentsView | null = null;
     let dtBounds: Rectangle | null = null;
     for (const target of targets) {
@@ -211,16 +206,16 @@ export class BrowserViewHost {
       const full = computeTabBounds(slot, hostBounds, htmlFullscreen, target.slot !== undefined);
       const split = computeSplitBounds(full, target.devtoolsView !== null, slot.devtoolsWidth, htmlFullscreen);
       if (split.page.width <= 0 || split.page.height <= 0) {
-        if (this.detachPage(win, target.view)) changed = true;
+        this.detachPage(win, target.view);
         continue;
       }
-      if (this.mountOrResizePage(win, target.view, split.page)) changed = true;
+      this.mountOrResizePage(win, target.view, split.page, belowShell);
       if (target.devtoolsView && split.devtools) {
         dtView = target.devtoolsView;
         dtBounds = split.devtools;
       }
     }
-    return { view: dtView, bounds: dtBounds, changed };
+    return { view: dtView, bounds: dtBounds };
   }
 
   private liveHost(): BaseWindow | null {
@@ -251,7 +246,7 @@ export class BrowserViewHost {
     return changed;
   }
 
-  private mountOrResizePage(win: BaseWindow, page: WebContentsView, bounds: Rectangle): boolean {
+  private mountOrResizePage(win: BaseWindow, page: WebContentsView, bounds: Rectangle, belowShell: boolean): boolean {
     const prev = this.attachedPages.get(page);
     if (prev) {
       if (!sameRect(prev, bounds)) {
@@ -261,12 +256,18 @@ export class BrowserViewHost {
       return false;
     }
     page.setBounds(bounds);
-    win.contentView.addChildView(page);
+    if (belowShell) win.contentView.addChildView(page, 0);
+    else win.contentView.addChildView(page);
     this.attachedPages.set(page, bounds);
     return true;
   }
 
-  private swapDevTools(win: BaseWindow, dt: WebContentsView | null, bounds: Rectangle | null): boolean {
+  private swapDevTools(
+    win: BaseWindow,
+    dt: WebContentsView | null,
+    bounds: Rectangle | null,
+    belowShell: boolean,
+  ): boolean {
     if (this.attachedDevTools === dt) {
       if (dt && bounds && !sameRect(this.devToolsBounds, bounds)) {
         dt.setBounds(bounds);
@@ -280,7 +281,8 @@ export class BrowserViewHost {
       dt.setBounds(bounds);
       this.devToolsBounds = bounds;
     }
-    win.contentView.addChildView(dt);
+    if (belowShell) win.contentView.addChildView(dt, 0);
+    else win.contentView.addChildView(dt);
     this.attachedDevTools = dt;
     return true;
   }
@@ -288,18 +290,24 @@ export class BrowserViewHost {
   private syncZOrder(
     win: BaseWindow,
     targets: readonly MountableTabViews[],
-    opts: { readonly dt: WebContentsView | null; readonly shellOnTop: boolean; readonly force: boolean },
+    opts: { readonly dt: WebContentsView | null; readonly shellOnTop: boolean },
   ): void {
     const desired: TopLayer = opts.shellOnTop ? "shell" : "browser";
+    const mounted = targets.filter((t) => this.attachedPages.has(t.view));
     if (desired === "shell") {
-      if (!opts.force && this.topLayer === "shell") return;
-      const shell = this.getShellView();
-      if (shell) win.contentView.addChildView(shell);
+      // Never pass shellView to addChildView(): re-parenting shellView in AppKit flashes its CALayer
+      // and resigns First Responder. Move page/DevTools views below shellView at indices 0..N instead.
+      if (this.topLayer === "browser") {
+        for (const [idx, target] of mounted.entries()) {
+          win.contentView.addChildView(target.view, idx);
+        }
+        if (opts.dt) win.contentView.addChildView(opts.dt, mounted.length);
+      }
       this.topLayer = "shell";
       return;
     }
     if (this.topLayer === "shell") {
-      for (const target of targets) win.contentView.addChildView(target.view);
+      for (const target of mounted) win.contentView.addChildView(target.view);
       if (opts.dt) win.contentView.addChildView(opts.dt);
     }
     this.topLayer = "browser";

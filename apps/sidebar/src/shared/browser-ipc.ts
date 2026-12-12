@@ -159,6 +159,8 @@ export interface BrowserViewportLayout {
   readonly height: number;
   readonly visible: boolean;
   readonly shellOnTop?: boolean;
+  /** True while a shell text control owns keyboard focus, so z-order changes never steal focus into the page. */
+  readonly shellHasFocus?: boolean;
   readonly devtoolsWidth?: number;
   readonly slots?: readonly BrowserPaneSlot[];
 }

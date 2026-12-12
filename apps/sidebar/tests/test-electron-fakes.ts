@@ -24,6 +24,7 @@ export class FakeWebContents extends EventEmitter {
   title = "";
   muted = false;
   focused = 0;
+  currentlyFocused = false;
   throttled = false;
   loadedUrl = "";
   sent: { channel: string; payload: unknown }[] = [];
@@ -72,6 +73,7 @@ export class FakeWebContents extends EventEmitter {
   send = (channel: string, payload: unknown) => {
     this.sent.push({ channel, payload });
   };
+  isFocused = () => this.currentlyFocused;
   focus = () => {
     this.focused += 1;
   };
@@ -140,7 +142,7 @@ export class FakeBaseWindow extends EventEmitter {
   setBoundsCalls: Rectangle[] = [];
   readonly contentView: {
     children: FakeWebContentsView[];
-    addChildView: (view: FakeWebContentsView) => void;
+    addChildView: (view: FakeWebContentsView, index?: number) => void;
     removeChildView: (view: FakeWebContentsView) => void;
   };
 
@@ -170,11 +172,15 @@ export class FakeBaseWindow extends EventEmitter {
     const children: FakeWebContentsView[] = [];
     this.contentView = {
       children,
-      addChildView: (view) => {
+      addChildView: (view, index) => {
         const idx = children.indexOf(view);
         if (idx >= 0) children.splice(idx, 1);
-        children.push(view);
-        if (opts?.log) opts.log.push(`add:${view.name ?? "unknown"}`);
+        if (index !== undefined) children.splice(Math.max(0, Math.min(index, children.length)), 0, view);
+        else children.push(view);
+        if (opts?.log) {
+          const suffix = index !== undefined ? `@${String(index)}` : "";
+          opts.log.push(`add:${view.name ?? "unknown"}${suffix}`);
+        }
       },
       removeChildView: (view) => {
         const idx = children.indexOf(view);

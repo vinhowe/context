@@ -302,6 +302,22 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     tabWc.focused = 0;
     h.pool.setLayout(visibleLayoutFor(a.uid));
     expect(tabWc.focused).toBeGreaterThan(0);
+
+    // While a shell text input holds focus (shellHasFocus), toggling shellOnTop never steals focus
+    // back into the browser tab or redundantly re-focuses an already-focused shell.
+    h.shellView.webContents.focused = 0;
+    h.shellView.webContents.currentlyFocused = true;
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: true, shellHasFocus: true });
+    expect(h.shellView.webContents.focused).toBe(0);
+
+    tabWc.focused = 0;
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: false, shellHasFocus: true });
+    expect(tabWc.focused).toBe(0);
+
+    // Once the shell input blurs (shellHasFocus -> false), focus returns cleanly to the browser tab.
+    h.shellView.webContents.currentlyFocused = false;
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: false, shellHasFocus: false });
+    expect(tabWc.focused).toBeGreaterThan(0);
   });
 
   it("sets a white #ffffff backing color for web page tabs in both dark and light modes", () => {

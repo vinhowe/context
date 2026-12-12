@@ -1,5 +1,6 @@
-// Observes declarative shell overlay attributes in the DOM so native child WebContentsViews
-// automatically yield z-order whenever any modal, drawer, popover, or dev-review surface is open.
+// Observes declarative shell overlay attributes and editable-input focus in the DOM so native
+// child WebContentsViews yield z-order when an overlay opens and never steal focus while a shell
+// text control (address bar, find bar, inline rename, etc.) owns keyboard input.
 export const SHELL_OVERLAY_SELECTOR = [
   "[data-modal-dialog]",
   "[data-form-dialog]",
@@ -22,18 +23,43 @@ const OBSERVED_ATTRIBUTES = [
   "open",
 ];
 
+export interface ShellPresence {
+  readonly overlayOpen: boolean;
+  readonly inputFocused: boolean;
+}
+
+export function isEditableShellElement(el: EventTarget | null): boolean {
+  if (!el || typeof el !== "object") return false;
+  const node = el as { readonly tagName?: unknown; readonly isContentEditable?: unknown };
+  if (node.isContentEditable === true) return true;
+  const tag = typeof node.tagName === "string" ? node.tagName.toUpperCase() : "";
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
 function hasShellOverlay(root: ParentNode = document): boolean {
   return root.querySelector(SHELL_OVERLAY_SELECTOR) !== null;
 }
 
-export function observeShellOverlays(onChange: (open: boolean) => void, root: HTMLElement = document.body): () => void {
-  let open = hasShellOverlay(root);
-  onChange(open);
+export function observeShellOverlays(
+  onChange: (state: ShellPresence) => void,
+  root: HTMLElement = document.body,
+): () => void {
+  const doc = root.ownerDocument;
+  const win = doc.defaultView ?? window;
+  let overlayOpen = hasShellOverlay(root);
+  let inputFocused =
+    (typeof doc.hasFocus === "function" ? doc.hasFocus() : true) && isEditableShellElement(doc.activeElement);
+  const emit = (nextOverlay: boolean, nextInput: boolean): void => {
+    if (nextOverlay === overlayOpen && nextInput === inputFocused) return;
+    overlayOpen = nextOverlay;
+    inputFocused = nextInput;
+    onChange({ overlayOpen, inputFocused });
+  };
+  onChange({ overlayOpen, inputFocused });
   const observer = new MutationObserver(() => {
-    const next = hasShellOverlay(root);
-    if (next === open) return;
-    open = next;
-    onChange(open);
+    const nextInput =
+      (typeof doc.hasFocus === "function" ? doc.hasFocus() : true) && isEditableShellElement(doc.activeElement);
+    emit(hasShellOverlay(root), nextInput);
   });
   observer.observe(root, {
     childList: true,
@@ -41,5 +67,22 @@ export function observeShellOverlays(onChange: (open: boolean) => void, root: HT
     attributes: true,
     attributeFilter: OBSERVED_ATTRIBUTES,
   });
-  return () => observer.disconnect();
+  const onFocusIn = (e: FocusEvent): void => {
+    emit(overlayOpen, isEditableShellElement(e.target) || isEditableShellElement(doc.activeElement));
+  };
+  const onFocusOut = (e: FocusEvent): void => {
+    emit(overlayOpen, isEditableShellElement(e.relatedTarget));
+  };
+  const onWindowBlur = (): void => {
+    emit(overlayOpen, false);
+  };
+  doc.addEventListener("focusin", onFocusIn, true);
+  doc.addEventListener("focusout", onFocusOut, true);
+  win.addEventListener("blur", onWindowBlur);
+  return () => {
+    observer.disconnect();
+    doc.removeEventListener("focusin", onFocusIn, true);
+    doc.removeEventListener("focusout", onFocusOut, true);
+    win.removeEventListener("blur", onWindowBlur);
+  };
 }
