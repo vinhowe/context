@@ -1,11 +1,10 @@
 <script lang="ts">
   // Full-featured T3 terminal pane powered by libghostty-vt WASM + T3's client-runtime
   // terminal attach/write/resize/clear streams (works identically for local and SSH machines).
-  import { untrack } from "svelte";
   import type { TerminalBufferState } from "@t3tools/client-runtime/state/terminal";
   import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, Icon, Tooltip, cn } from "@context/ui";
+  import { Badge, Button, Icon, Tooltip, cn, watch } from "@context/ui";
 
   import { copy, plain } from "../lib/copy";
   import { machines } from "../lib/machines";
@@ -88,23 +87,22 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  // invariant-ignore: no-unreasoned-effect -- mounts GhosttySurface, T3 attach stream, and live theme observer
-  $effect(() => {
-    const element = mountEl;
-    if (!element) return;
-    const envId = environmentId;
-    const tId = threadId;
-    const termId = terminalId;
-    const initialCwd = cwd;
-    const wtPath = worktreePath;
-    const mounted = untrack(() =>
-      mountTerminalAttachment({
-        element,
-        environmentId: envId,
-        threadId: tId,
-        terminalId: termId,
-        cwd: initialCwd,
-        worktreePath: wtPath,
+  watch(
+    () =>
+      mountEl
+        ? {
+            element: mountEl,
+            environmentId,
+            threadId,
+            terminalId,
+            cwd,
+            worktreePath,
+          }
+        : null,
+    (target) => {
+      if (!target) return;
+      const mounted = mountTerminalAttachment({
+        ...target,
         autoFocus: paneActive,
         onClear: handleClear,
         onOpenUrl,
@@ -113,16 +111,14 @@
           errorText = nextError;
         },
         onScrollStateChange: (next) => (atBottom = next),
-      }),
-    );
-    surfaceRef = mounted.surface;
-    return () => {
-      mounted.dispose();
-      untrack(() => {
-        if (surfaceRef === mounted.surface) surfaceRef = null;
       });
-    };
-  });
+      surfaceRef = mounted.surface;
+      return () => {
+        mounted.dispose();
+        if (surfaceRef === mounted.surface) surfaceRef = null;
+      };
+    },
+  );
 </script>
 
 <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background" data-terminal-pane={terminalId}>
