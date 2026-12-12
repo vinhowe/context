@@ -52,4 +52,12 @@ export type {
   SurfacePaletteItem,
   SurfacePaletteProvider,
 } from "./lib/palette-provider";
+export {
+  agentUsageLimits,
+  refreshAgentUsageLimits,
+  type AgentUsageLimitPace,
+  type AgentUsageLimitPlan,
+  type AgentUsageLimitTone,
+  type AgentUsageLimitWindow,
+} from "./lib/usageLimits";
 export type { AgentDraftSeed, AgentIssuesTarget, AgentSurfaceIntent, AgentThreadRef } from "./lib/types";

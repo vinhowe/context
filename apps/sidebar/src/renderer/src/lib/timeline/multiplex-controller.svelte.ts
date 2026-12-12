@@ -225,7 +225,7 @@ function applySurfaceTarget(
   } else if (target.kind === "browser") {
     if (target.url) ws.openNewBrowserTab(target.url);
     else ws.openActiveBrowser();
-  } else {
+  } else if (target.kind === "extensions") {
     next.extensionsSeq = nextSeq();
   }
 }

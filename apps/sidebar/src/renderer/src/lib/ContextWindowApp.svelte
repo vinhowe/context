@@ -12,12 +12,14 @@
     agentSidebarSections,
     agentTerminalSummaries,
     agentThreadSummaries,
+    agentUsageLimits,
     AgentsView,
     archiveAgentThread,
     closeTerminalSession,
     createAgentNotificationTracker,
     mruStore,
     notificationPrefs,
+    refreshAgentUsageLimits,
     seedLocalVisitBaselines,
     unarchiveAgentThread,
     type AgentDraftSeed,
@@ -433,6 +435,16 @@
     linkEntryToAgentThread(pending.entryId, environmentId, threadId);
   }
 
+  let lastUsageLimitsJson = "";
+  // invariant-ignore: no-unreasoned-effect -- syncs reactive T3 usage limits from the agents store over IPC to the sidebar stats service
+  $effect(() => {
+    const plans = agentUsageLimits();
+    const json = JSON.stringify(plans);
+    if (json === lastUsageLimitsJson) return;
+    lastUsageLimitsJson = json;
+    window.sidebar.statsSetUsageLimits(plans.map((p) => ({ ...p, windows: [...p.windows] })));
+  });
+
   onMount(() => {
     const syncFocus = () => {
       windowFocused = document.visibilityState === "visible" && document.hasFocus();
@@ -467,7 +479,14 @@
       buildInfo = mergePendingUpdate(buildInfo, pending);
     });
     window.sidebar.onContextNavigate((target) => {
+      if (target.kind === "providers") {
+        agentsRoute.openProviders(target.environmentId);
+        return;
+      }
       navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);
+    });
+    window.sidebar.onStatsRefreshUsageLimits(() => {
+      void refreshAgentUsageLimits();
     });
     window.sidebar.contextReady();
     const stopListeners = attachContextWindowListeners({

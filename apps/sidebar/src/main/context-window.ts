@@ -41,6 +41,7 @@ const CONTEXT_OPEN_KINDS = new Set([
   "canvas",
   "browser",
   "extensions",
+  "providers",
   "thread",
   "draft",
   "issues",
