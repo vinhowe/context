@@ -11,6 +11,7 @@
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { BrowserStore } from "../browser/browser.svelte";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
+  import Bullet from "../Bullet.svelte";
   import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
   import GutterRow from "../GutterRow.svelte";
@@ -491,24 +492,24 @@
     vimKeys.reset();
   }
 
-  function machineDotClass(phase: string, expanded: boolean): string {
-    if (!expanded) {
-      return phase === "connected"
-        ? "size-1.5 rounded-full border border-success/80 bg-transparent"
-        : "size-1.5 rounded-full border border-warning/80 bg-transparent";
+  function machineDotClass(phase: string, folded: boolean): string {
+    if (phase === "connected") {
+      return cn("size-1.5 rounded-full bg-success", folded && "ring-2 ring-success/25");
     }
-    if (phase === "connected") return "size-1.5 rounded-full bg-success";
-    return "size-1.5 rounded-full bg-warning animate-pulse motion-reduce:animate-none";
+    return cn(
+      "size-1.5 rounded-full bg-warning animate-pulse motion-reduce:animate-none",
+      folded && "ring-2 ring-warning/25",
+    );
   }
 
-  function threadDotClass(status: string, archived: boolean): string {
-    if (archived) return "size-1 rounded-full bg-muted-foreground/30";
+  function activeThreadDotClass(status: string, archived: boolean): string | null {
+    if (archived) return null;
     if (status === "running" || status === "starting" || status === "preparing" || status === "queued") {
-      return "size-1 rounded-full bg-info animate-pulse motion-reduce:animate-none";
+      return "size-1.5 rounded-full bg-info animate-pulse motion-reduce:animate-none";
     }
-    if (status === "waiting") return "size-1 rounded-full bg-warning";
-    if (status === "failed") return "size-1 rounded-full bg-destructive";
-    return "size-1 rounded-full bg-muted-foreground/55";
+    if (status === "waiting") return "size-1.5 rounded-full bg-warning";
+    if (status === "failed") return "size-1.5 rounded-full bg-destructive";
+    return null;
   }
 </script>
 
@@ -531,12 +532,13 @@
       {@const isCursor = sidebarFocused && cursorRow?.id === row.id}
 
       {#if row.kind === "section"}
+        {@const sectionRow = row}
         {@const rowSelected = isCursor}
         <div
           role="treeitem"
           aria-selected={rowSelected}
-          aria-expanded={row.hasChildren ? row.expanded : undefined}
-          data-sidebar-row={row.id}
+          aria-expanded={sectionRow.hasChildren ? sectionRow.expanded : undefined}
+          data-sidebar-row={sectionRow.id}
           class={cn(
             "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
             idx > 0 && "mt-1.5",
@@ -545,39 +547,30 @@
         >
           <GutterRow depth={0} selected={rowSelected}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <button
-                  type="button"
-                  tabindex={-1}
-                  aria-label={copyPlain(row.expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-                  class="flex size-3 items-center justify-center outline-none"
-                  onclick={(e: MouseEvent) => {
-                    e.stopPropagation();
-                    toggleCollapsed(row.id);
-                  }}
-                >
-                  <span
-                    class={cn(
-                      "block size-1.5 rounded-full transition-colors",
-                      row.expanded ? "bg-foreground/75" : "border border-muted-foreground/70 bg-transparent",
-                    )}
-                  ></span>
-                </button>
-              </GutterMark>
+              <Bullet
+                plain
+                folded={sectionRow.hasChildren && !sectionRow.expanded}
+                mark={isCursor ? "focused" : undefined}
+                ontoggle={sectionRow.hasChildren ? () => toggleCollapsed(sectionRow.id) : undefined}
+              />
             {/snippet}
             <button
               type="button"
               tabindex={-1}
               class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans font-medium tracking-tight text-foreground outline-none"
-              onclick={() => toggleCollapsed(row.id)}
+              onclick={() => toggleCollapsed(sectionRow.id)}
             >
-              <span class="min-w-0 truncate"><Copy id={SECTION_COPY_ID[row.section]} /></span>
-              <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                {row.count}
-              </span>
+              <span class="min-w-0 truncate"><Copy id={SECTION_COPY_ID[sectionRow.section]} /></span>
+              {#if !sectionRow.expanded && sectionRow.count > 0}
+                <span
+                  class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                >
+                  {sectionRow.count}
+                </span>
+              {/if}
             </button>
           </GutterRow>
-          {#if row.section === "tabs"}
+          {#if sectionRow.section === "tabs"}
             <Button
               variant="ghost"
               size="icon-xs"
@@ -642,12 +635,15 @@
       {:else if row.kind === "agent-machine"}
         {@const machine = row.machine}
         {@const machineExpanded = row.expanded}
+        {@const machineHasChildren = row.hasChildren}
+        {@const machineRowId = row.id}
+        {@const machineTooltip = [machine.label, machine.note, machine.phase].filter(Boolean).join(", ")}
         {@const rowSelected = isCursor}
         <div
           role="treeitem"
           aria-selected={rowSelected}
-          aria-expanded={row.hasChildren ? machineExpanded : undefined}
-          data-sidebar-row={row.id}
+          aria-expanded={machineHasChildren ? machineExpanded : undefined}
+          data-sidebar-row={machineRowId}
           data-machine={machine.environmentId}
           class={cn(
             "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
@@ -656,39 +652,41 @@
         >
           <GutterRow depth={1} selected={rowSelected}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <button
-                  type="button"
-                  tabindex={-1}
-                  aria-label={copyPlain(machineExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-                  class="flex size-3 items-center justify-center outline-none"
-                  onclick={(e: MouseEvent) => {
-                    e.stopPropagation();
-                    toggleCollapsed(row.id);
-                  }}
-                >
-                  <span class={cn("block transition-colors", machineDotClass(machine.phase, machineExpanded))}></span>
-                </button>
+              <GutterMark
+                font="font-sans"
+                tooltip={machineTooltip}
+                onclick={machineHasChildren
+                  ? (e: MouseEvent) => {
+                      e.stopPropagation();
+                      toggleCollapsed(machineRowId);
+                    }
+                  : undefined}
+              >
+                <span
+                  class={cn(
+                    "block transition-colors",
+                    machineDotClass(machine.phase, machineHasChildren && !machineExpanded),
+                  )}
+                ></span>
               </GutterMark>
             {/snippet}
-            <button
-              type="button"
-              tabindex={-1}
-              class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans font-medium tracking-tight text-sidebar-foreground outline-none hover:text-foreground"
-              onclick={() => toggleCollapsed(row.id)}
-            >
-              <span class="min-w-0 truncate">{machine.label}</span>
-              {#if machine.phase !== "connected"}
-                <span class="shrink-0 font-sans text-3xs font-normal text-warning">{machine.phase}</span>
-              {:else if machine.note}
-                <span class="shrink-0 truncate font-sans text-3xs font-normal text-muted-foreground/70">
-                  {machine.note}
-                </span>
-              {/if}
-              <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                {row.threadCount}
-              </span>
-            </button>
+            <Tooltip label={machineTooltip} side="bottom" align="start" class="block w-full min-w-0">
+              <button
+                type="button"
+                tabindex={-1}
+                class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans font-medium tracking-tight text-sidebar-foreground outline-none hover:text-foreground"
+                onclick={() => toggleCollapsed(machineRowId)}
+              >
+                <span class="min-w-0 truncate">{machine.label}</span>
+                {#if !machineExpanded && row.threadCount > 0}
+                  <span
+                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                  >
+                    {row.threadCount}
+                  </span>
+                {/if}
+              </button>
+            </Tooltip>
           </GutterRow>
           <Tooltip label={copyPlain("browser.timeline.all_machine_settings")} side="top">
             <Button
@@ -710,12 +708,13 @@
         {@const project = row.project}
         {@const projectExpanded = row.expanded}
         {@const projectHasChildren = row.hasChildren}
+        {@const projectRowId = row.id}
         {@const rowSelected = isCursor}
         <div
           role="treeitem"
           aria-selected={rowSelected}
           aria-expanded={projectHasChildren ? projectExpanded : undefined}
-          data-sidebar-row={row.id}
+          data-sidebar-row={projectRowId}
           class={cn(
             "group relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
             rowTint(null, rowSelected, isCursor),
@@ -723,41 +722,33 @@
         >
           <GutterRow depth={2} selected={rowSelected}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <button
-                  type="button"
-                  tabindex={-1}
-                  aria-label={copyPlain(projectExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-                  class="flex size-3 items-center justify-center outline-none"
-                  onclick={(e: MouseEvent) => {
-                    e.stopPropagation();
-                    if (projectHasChildren) toggleCollapsed(row.id);
-                  }}
-                >
-                  <span
-                    class={cn(
-                      "block size-1.5 rounded-full transition-colors",
-                      projectExpanded || !projectHasChildren
-                        ? "bg-muted-foreground/65"
-                        : "border border-muted-foreground/70 bg-transparent",
-                    )}
-                  ></span>
-                </button>
-              </GutterMark>
+              <Bullet
+                plain
+                folded={projectHasChildren && !projectExpanded}
+                mark={isCursor ? "focused" : undefined}
+                ontoggle={projectHasChildren ? () => toggleCollapsed(projectRowId) : undefined}
+              />
             {/snippet}
             <Tooltip label={project.workspaceRoot} side="bottom" align="start" class="block w-full min-w-0">
               <button
                 type="button"
                 tabindex={-1}
-                class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
+                class={cn(
+                  "flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans tracking-tight outline-none hover:text-foreground",
+                  project.threads.length > 0 ? "text-sidebar-foreground" : "text-muted-foreground",
+                )}
                 onclick={() => {
-                  if (projectHasChildren) toggleCollapsed(row.id);
+                  if (projectHasChildren) toggleCollapsed(projectRowId);
                 }}
               >
                 <span class="min-w-0 truncate">{project.title}</span>
-                <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                  {project.threads.length}
-                </span>
+                {#if !projectExpanded && project.threads.length > 0}
+                  <span
+                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                  >
+                    {project.threads.length}
+                  </span>
+                {/if}
               </button>
             </Tooltip>
           </GutterRow>
@@ -769,6 +760,7 @@
         {@const rowSelected = isCursor || stageFocused || (sidebarFocused && stageVisible)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         {@const otherTasks = timeline.tasksForAgent(thread.environmentId, thread.threadId)}
+        {@const statusDot = activeThreadDotClass(thread.status, thread.archived)}
         <div
           role="treeitem"
           aria-selected={rowSelected}
@@ -785,12 +777,13 @@
         >
           <GutterRow depth={row.depth} selected={rowSelected}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <Tooltip label={thread.status} side="top">
-                  <span class={cn("block", threadDotClass(thread.status, thread.archived))} aria-label={thread.status}
-                  ></span>
-                </Tooltip>
-              </GutterMark>
+              {#if statusDot}
+                <GutterMark font="font-sans" tooltip={thread.status}>
+                  <span class={cn("block", statusDot)} aria-label={thread.status}></span>
+                </GutterMark>
+              {:else}
+                <Bullet plain folded={false} mark={isCursor ? "focused" : stageFocused ? "selected" : undefined} />
+              {/if}
             {/snippet}
             {#if editing}
               <InlineVimLine
@@ -872,6 +865,8 @@
           </span>
         </div>
       {:else if row.kind === "agent-more"}
+        {@const moreProjectKey = row.projectKey}
+        {@const moreExpanded = row.expanded}
         <div
           role="treeitem"
           aria-selected={isCursor}
@@ -883,17 +878,20 @@
         >
           <GutterRow depth={3} selected={isCursor}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <span class="block size-1 rounded-full border border-muted-foreground/55 bg-transparent"></span>
-              </GutterMark>
+              <Bullet
+                plain
+                folded={!moreExpanded}
+                mark={isCursor ? "focused" : undefined}
+                ontoggle={() => toggleMoreProject(moreProjectKey)}
+              />
             {/snippet}
             <button
               type="button"
               tabindex={-1}
-              class="block w-full truncate text-left font-sans text-xs text-muted-foreground outline-none hover:text-foreground"
-              onclick={() => toggleMoreProject(row.projectKey)}
+              class="block w-full truncate text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
+              onclick={() => toggleMoreProject(moreProjectKey)}
             >
-              {#if row.expanded}
+              {#if moreExpanded}
                 <Copy id="browser.timeline.all_show_less" />
               {:else}
                 <Copy id="browser.timeline.all_show_more" params={{ count: row.hiddenCount }} />
@@ -902,6 +900,7 @@
           </GutterRow>
         </div>
       {:else if row.kind === "agent-archived-toggle"}
+        {@const archProjectKey = row.projectKey}
         {@const archExpanded = row.expanded}
         <div
           role="treeitem"
@@ -915,23 +914,27 @@
         >
           <GutterRow depth={3} selected={isCursor}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <span
-                  class={cn(
-                    "block size-1 rounded-full transition-colors",
-                    archExpanded ? "bg-muted-foreground/55" : "border border-muted-foreground/50 bg-transparent",
-                  )}
-                ></span>
-              </GutterMark>
+              <Bullet
+                plain
+                folded={!archExpanded}
+                mark={isCursor ? "focused" : undefined}
+                ontoggle={() => toggleArchivedProject(archProjectKey)}
+              />
             {/snippet}
             <button
               type="button"
               tabindex={-1}
-              class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans text-xs text-muted-foreground outline-none hover:text-foreground"
-              onclick={() => toggleArchivedProject(row.projectKey)}
+              class="flex w-full min-w-0 items-baseline gap-1.5 text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
+              onclick={() => toggleArchivedProject(archProjectKey)}
             >
               <span class="truncate"><Copy id="browser.timeline.all_archived" /></span>
-              <span class="shrink-0 text-3xs text-muted-foreground/70 tabular-nums">{row.count}</span>
+              {#if !archExpanded && row.count > 0}
+                <span
+                  class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                >
+                  {row.count}
+                </span>
+              {/if}
             </button>
           </GutterRow>
         </div>
@@ -1025,6 +1028,8 @@
           {/snippet}
         </TimelineItemRow>
       {:else}
+        {@const moreSection = row.section}
+        {@const moreExpanded = row.expanded}
         <div
           role="treeitem"
           aria-selected={isCursor}
@@ -1036,17 +1041,20 @@
         >
           <GutterRow depth={1} selected={isCursor}>
             {#snippet mark()}
-              <GutterMark font="font-sans">
-                <span class="block size-1 rounded-full border border-muted-foreground/55 bg-transparent"></span>
-              </GutterMark>
+              <Bullet
+                plain
+                folded={!moreExpanded}
+                mark={isCursor ? "focused" : undefined}
+                ontoggle={() => toggleMoreSection(moreSection)}
+              />
             {/snippet}
             <button
               type="button"
               tabindex={-1}
-              class="block w-full truncate text-left font-sans text-xs text-muted-foreground outline-none hover:text-foreground"
-              onclick={() => toggleMoreSection(row.section)}
+              class="block w-full truncate text-left font-sans tracking-tight text-muted-foreground outline-none hover:text-foreground"
+              onclick={() => toggleMoreSection(moreSection)}
             >
-              {#if row.expanded}
+              {#if moreExpanded}
                 <Copy id="browser.timeline.all_show_less" />
               {:else}
                 <Copy id="browser.timeline.all_show_more" params={{ count: row.hiddenCount }} />
