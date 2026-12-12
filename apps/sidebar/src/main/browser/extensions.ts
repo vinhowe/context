@@ -1,7 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { app, BrowserWindow, dialog, net, shell, type BaseWindow, type Session, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  net,
+  screen,
+  shell,
+  type BaseWindow,
+  type Session,
+  type WebContents,
+} from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
+import type { EventEmitter } from "node:events";
 import {
   installChromeWebStore,
   installExtension,
@@ -12,6 +23,8 @@ import type { BrowserActionResult, BrowserExtensionInfo, BrowserExtensionLogEntr
 import {
   buildDisabledRecord,
   buildGoogleAuthUaPreloadCjs,
+  clampExtensionPopupPosition,
+  computeExtensionWindowBounds,
   describeExtension,
   disabledToInfo,
   EXTENSION_BROWSER_SYNC_CJS,
@@ -117,7 +130,13 @@ async function findServiceWorkerInspectorUrl(extId: string): Promise<string | nu
   }
 }
 
+interface ExtensionPopupLike extends EventEmitter {
+  readonly browserWindow?: BrowserWindow;
+  readonly parent?: BaseWindow;
+}
+
 export interface ExtensionTabBridge {
+  getHostWindow?: () => BaseWindow | null;
   createTab(url: string, active: boolean): [WebContents, BaseWindow];
   selectTab(tab: WebContents): void;
   removeTab(tab: WebContents): void;
@@ -152,18 +171,58 @@ export class BrowserExtensionHost {
       selectTab: (tab) => bridge.selectTab(tab),
       removeTab: (tab) => bridge.removeTab(tab),
       createWindow: (details) => {
+        const host = bridge.getHostWindow?.() ?? null;
+        const hostBounds = host && !host.isDestroyed() ? host.getBounds() : null;
+        const display = hostBounds
+          ? screen.getDisplayMatching(hostBounds)
+          : screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const bounds = computeExtensionWindowBounds(
+          {
+            ...(typeof details.left === "number" ? { left: details.left } : {}),
+            ...(typeof details.top === "number" ? { top: details.top } : {}),
+            ...(typeof details.width === "number" ? { width: details.width } : {}),
+            ...(typeof details.height === "number" ? { height: details.height } : {}),
+          },
+          hostBounds,
+          display.workArea,
+        );
         const win = new BrowserWindow({
-          width: typeof details.width === "number" ? details.width : 420,
-          height: typeof details.height === "number" ? details.height : 620,
-          ...(typeof details.left === "number" ? { x: details.left } : {}),
-          ...(typeof details.top === "number" ? { y: details.top } : {}),
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height,
           webPreferences: { session: browserSession, sandbox: true, contextIsolation: true },
         });
+        // Keep popup-type extension windows (e.g. Bitwarden unlock/popout) above the floating sidebar.
+        if (details.type === "popup" || details.type === "panel") {
+          win.setAlwaysOnTop(true, "pop-up-menu");
+        }
         const url = firstUrl(details.url);
         if (url) void win.loadURL(url);
         return Promise.resolve(win);
       },
     });
+    // Layer toolbar popups above the floating Accessibility sidebar and clamp inside Context's bounds.
+    (this.chromeExtensions as unknown as EventEmitter).on(
+      "browser-action-popup-created",
+      (popup: ExtensionPopupLike) => {
+        const popupWin = popup.browserWindow;
+        if (popupWin && !popupWin.isDestroyed()) {
+          popupWin.setAlwaysOnTop(true, "pop-up-menu");
+        }
+        popup.on("will-move", (pos: { x: number; y: number }) => {
+          const bw = popup.browserWindow;
+          const parent = popup.parent;
+          if (!bw || bw.isDestroyed() || !parent || parent.isDestroyed()) return;
+          const parentBounds = parent.getBounds();
+          const viewBounds = bw.getBounds();
+          const workArea = screen.getDisplayMatching(parentBounds).workArea;
+          const clamped = clampExtensionPopupPosition(pos, viewBounds, parentBounds, workArea);
+          pos.x = clamped.x;
+          pos.y = clamped.y;
+        });
+      },
+    );
   }
 
   async init(): Promise<void> {

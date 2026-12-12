@@ -205,6 +205,7 @@ export class BrowserManager {
 
   private createExtensionHost(): BrowserExtensionHost {
     return new BrowserExtensionHost(this.browserSession, {
+      getHostWindow: () => this.opts.getHostWindow(),
       createTab: (url, active) => {
         const win = this.ensureHost();
         if (!win) throw new Error("Context window unavailable");

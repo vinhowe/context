@@ -402,3 +402,67 @@ export class ExtensionWatchManager {
     this.timers.set(extensionId, timer);
   }
 }
+
+export interface ScreenRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const POPUP_INSET_PX = 8;
+
+function clampAxis(pos: number, size: number, min: number, max: number): number {
+  const hi = max - size;
+  if (hi < min) return Math.round(min);
+  return Math.round(Math.max(min, Math.min(pos, hi)));
+}
+
+/**
+ * Clamp an extension popup (`PopupView`) inside its host window & display workArea so it never
+ * spills past Context's edge underneath the always-on-top Accessibility sidebar strip.
+ */
+export function clampExtensionPopupPosition(
+  pos: { readonly x: number; readonly y: number },
+  size: { readonly width: number; readonly height: number },
+  parentBounds: ScreenRect,
+  workArea: ScreenRect,
+): { readonly x: number; readonly y: number } {
+  const minX = Math.max(parentBounds.x + POPUP_INSET_PX, workArea.x + POPUP_INSET_PX);
+  const maxX = Math.min(
+    parentBounds.x + parentBounds.width - POPUP_INSET_PX,
+    workArea.x + workArea.width - POPUP_INSET_PX,
+  );
+  const fitsParentX = maxX - minX >= size.width;
+  const x = fitsParentX
+    ? clampAxis(pos.x, size.width, minX, maxX)
+    : clampAxis(pos.x, size.width, workArea.x + POPUP_INSET_PX, workArea.x + workArea.width - POPUP_INSET_PX);
+
+  const minY = workArea.y + POPUP_INSET_PX;
+  const maxY = workArea.y + workArea.height - POPUP_INSET_PX;
+  const y = clampAxis(pos.y, size.height, minY, maxY);
+  return { x, y };
+}
+
+/**
+ * Compute initial bounds for `chrome.windows.create(...)` extension popouts (e.g. Bitwarden unlock
+ * or passkey windows) inside the un-obscured host window bounds so they never open under the sidebar.
+ */
+export function computeExtensionWindowBounds(
+  requested: {
+    readonly left?: number;
+    readonly top?: number;
+    readonly width?: number;
+    readonly height?: number;
+  },
+  hostBounds: ScreenRect | null,
+  workArea: ScreenRect,
+): ScreenRect {
+  const width = Math.max(240, Math.round(typeof requested.width === "number" ? requested.width : 420));
+  const height = Math.max(200, Math.round(typeof requested.height === "number" ? requested.height : 620));
+  const anchor = hostBounds ?? workArea;
+  const rawX = typeof requested.left === "number" ? requested.left : anchor.x + Math.round((anchor.width - width) / 2);
+  const rawY = typeof requested.top === "number" ? requested.top : anchor.y + Math.round((anchor.height - height) / 2);
+  const clamped = clampExtensionPopupPosition({ x: rawX, y: rawY }, { width, height }, anchor, workArea);
+  return { x: clamped.x, y: clamped.y, width, height };
+}

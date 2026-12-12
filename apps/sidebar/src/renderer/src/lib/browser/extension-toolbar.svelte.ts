@@ -124,7 +124,9 @@ class ExtensionToolbarStore {
         eventType,
         extensionId,
         tabId: effectiveTabId,
-        alignment: "bottom right",
+        // In electron-chrome-extensions, "bottom left" right-aligns the popup to the anchor button
+        // so it extends leftward into the Context window instead of rightward under the pinned sidebar.
+        alignment: "bottom left",
         anchorRect: {
           x: anchorRect.x,
           y: anchorRect.y,

@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { useTempDirs } from "$tests/test-electron-fakes";
 import {
   buildGoogleAuthUaPreloadCjs,
+  clampExtensionPopupPosition,
+  computeExtensionWindowBounds,
   EXTENSION_BROWSER_SYNC_CJS,
   EXTENSION_SW_SHIM_CJS,
   ExtensionLogStore,
@@ -162,5 +164,35 @@ describe("MV3 extension CJS preload shims", () => {
     expect(nav.userAgent).toBe(fx);
     expect(nav.vendor).toBe("");
     expect(nav.userAgentData).toBeUndefined();
+  });
+
+  it("clamps extension popups and created windows inside Context bounds so they never slide under the sidebar", () => {
+    const workArea = { x: 0, y: 33, width: 1728, height: 1084 };
+    // Pinned Accessibility sidebar occupies x=1420..1728; Context window occupies x=0..1412.
+    const contextBounds = { x: 0, y: 33, width: 1412, height: 1083 };
+
+    // A Bitwarden popup trying to open rightward at x=1280 (width 380 -> right 1660) gets clamped inside Context.
+    const clampedPopup = clampExtensionPopupPosition(
+      { x: 1280, y: 80 },
+      { width: 380, height: 600 },
+      contextBounds,
+      workArea,
+    );
+    expect(clampedPopup.x).toBe(1412 - 8 - 380);
+    expect(clampedPopup.x + 380).toBeLessThanOrEqual(contextBounds.x + contextBounds.width - 8);
+    expect(clampedPopup.y).toBe(80);
+
+    // A chrome.windows.create popout without explicit coordinates centers cleanly inside Context (away from sidebar).
+    const centered = computeExtensionWindowBounds({ width: 400, height: 600 }, contextBounds, workArea);
+    expect(centered.x).toBe(Math.round((1412 - 400) / 2));
+    expect(centered.x + centered.width).toBeLessThan(1420);
+
+    // A chrome.windows.create popout requesting left=1500 (under the right sidebar) is clamped inside Context.
+    const clampedWin = computeExtensionWindowBounds(
+      { left: 1500, top: 100, width: 400, height: 600 },
+      contextBounds,
+      workArea,
+    );
+    expect(clampedWin.x).toBe(1412 - 8 - 400);
   });
 });
