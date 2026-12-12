@@ -4,7 +4,7 @@
   // entry to name it without leaving the view.
   import { tick } from "svelte";
   import { Copy } from "@context/dev-review";
-  import { Tooltip } from "@context/ui";
+  import { Tooltip, afterFocusLoss } from "@context/ui";
   import type { Entry } from "$shared/model";
   import { copyPlain } from "./copy";
   import { canModifyThread, clearThreadTitle, renameThreadEntry } from "./thread-ops";
@@ -79,8 +79,10 @@
     placeholder={copyPlain("sidebar.header.add_title")}
     class="h-6 min-w-20 flex-1 rounded-sm bg-muted/60 px-1.5 font-sans text-xs font-medium text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
     {onkeydown}
-    onblur={() => {
-      if (!skipBlur) void commit();
+    onblur={(e) => {
+      afterFocusLoss(inputEl, e, () => {
+        if (!skipBlur) void commit();
+      });
     }}
   />
 {:else if canEdit}

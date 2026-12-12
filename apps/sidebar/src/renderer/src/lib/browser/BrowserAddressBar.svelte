@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, FloatingSurface, Icon, cn } from "@context/ui";
+  import { Badge, Button, FloatingSurface, Icon, afterFocusLoss, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import type { BrowserHistoryEntry } from "$shared/chrome-import";
@@ -93,16 +93,18 @@
     }
   }
 
-  function handleBlur(): void {
+  function handleBlur(event: FocusEvent): void {
     cancelSuggestTimer();
-    dropdownOpen = false;
-    editing = false;
-    inlineCompletion = null;
-    // Losing WebContents/OS focus fires blur without clearing document.activeElement;
-    // explicitly blur so returning focus to shellView never auto-reopens the omnibox dropdown.
-    if (addressEl && document.activeElement === addressEl) {
-      addressEl.blur();
-    }
+    afterFocusLoss(addressEl, event, () => {
+      dropdownOpen = false;
+      editing = false;
+      inlineCompletion = null;
+      // Losing WebContents/OS focus fires blur without clearing document.activeElement;
+      // explicitly blur so returning focus to shellView never auto-reopens the omnibox dropdown.
+      if (addressEl && document.activeElement === addressEl) {
+        addressEl.blur();
+      }
+    });
   }
 
   function applyInlineAutofill(typed: string, nextItems: readonly OmniboxItem[]): void {

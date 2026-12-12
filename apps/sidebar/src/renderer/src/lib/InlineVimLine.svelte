@@ -4,6 +4,7 @@
   // `e` normal mode, `Esc` insert -> normal -> save, `Enter` / `⌘Enter` / `:w` save, `:q!` discard.
   import { onDestroy, onMount } from "svelte";
   import type { EditorView } from "@codemirror/view";
+  import { afterFocusLoss } from "@context/ui";
   import { createEditor, isPlainKey, type VimMode } from "./editor";
 
   const {
@@ -80,15 +81,17 @@
       { capture: true },
     );
     v.dom.addEventListener("focusout", (e) => {
-      const next = e.relatedTarget as Node | null;
-      if (next && host.contains(next)) return;
-      finish(true);
+      afterFocusLoss(host, e, () => {
+        if (!destroyed) finish(true);
+      });
     });
     onmode?.(insert ? "insert" : "normal");
     v.focus();
   });
 
+  let destroyed = false;
   onDestroy(() => {
+    destroyed = true;
     view?.destroy();
   });
 </script>

@@ -46,10 +46,12 @@ export function observeShellOverlays(
 ): () => void {
   const doc = root.ownerDocument;
   const win = doc.defaultView ?? window;
+  let alive = true;
   let overlayOpen = hasShellOverlay(root);
   let inputFocused =
     (typeof doc.hasFocus === "function" ? doc.hasFocus() : true) && isEditableShellElement(doc.activeElement);
   const emit = (nextOverlay: boolean, nextInput: boolean): void => {
+    if (!alive) return;
     if (nextOverlay === overlayOpen && nextInput === inputFocused) return;
     overlayOpen = nextOverlay;
     inputFocused = nextInput;
@@ -67,11 +69,20 @@ export function observeShellOverlays(
     attributes: true,
     attributeFilter: OBSERVED_ATTRIBUTES,
   });
+  const syncFocus = (): void => {
+    if (!alive) return;
+    const nextInput =
+      (typeof doc.hasFocus === "function" ? doc.hasFocus() : true) && isEditableShellElement(doc.activeElement);
+    emit(overlayOpen, nextInput);
+  };
   const onFocusIn = (e: FocusEvent): void => {
     emit(overlayOpen, isEditableShellElement(e.target) || isEditableShellElement(doc.activeElement));
   };
-  const onFocusOut = (e: FocusEvent): void => {
-    emit(overlayOpen, isEditableShellElement(e.relatedTarget));
+  const onFocusOut = (): void => {
+    // Defer focus loss off the synchronous DOM-removal stack: Svelte 5 fires `focusout` during
+    // `remove_effect_dom` inside a `BLOCK_EFFECT`, where synchronous `$state` writes in `onChange`
+    // throw `state_unsafe_mutation` and abort the flush batch.
+    queueMicrotask(syncFocus);
   };
   const onWindowBlur = (): void => {
     emit(overlayOpen, false);
@@ -80,6 +91,7 @@ export function observeShellOverlays(
   doc.addEventListener("focusout", onFocusOut, true);
   win.addEventListener("blur", onWindowBlur);
   return () => {
+    alive = false;
     observer.disconnect();
     doc.removeEventListener("focusin", onFocusIn, true);
     doc.removeEventListener("focusout", onFocusOut, true);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Tooltip, cn } from "@context/ui";
+  import { Icon, Tooltip, afterFocusLoss, cn } from "@context/ui";
 
   import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
@@ -69,7 +69,7 @@
         cancel();
       }
     };
-    const onBlur = () => commit(false);
+    const onBlur = (event: FocusEvent) => afterFocusLoss(node, event, () => commit(false));
     node.addEventListener("keydown", onKeyDown);
     node.addEventListener("blur", onBlur);
     return {

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, afterFocusLoss, cn } from "@context/ui";
   import { hasBlockingModal, isForeignTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
@@ -148,7 +148,7 @@
   const cursorRow = $derived<TimelineTreeRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
 
   function focusTree(): void {
-    treeEl?.focus();
+    treeEl?.focus({ preventScroll: true });
   }
 
   function revealRow(rowId: string | null): void {
@@ -167,10 +167,12 @@
     const seq = ctrl.sidebarFocusSeq;
     if (seq === lastFocusSeq) return;
     lastFocusSeq = seq;
-    const initial = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
+    const initial = untrack(() =>
+      defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey),
+    );
     cursorRowId = initial;
     void tick().then(() => {
-      treeEl?.focus();
+      treeEl?.focus({ preventScroll: true });
       revealRow(initial);
     });
   });
@@ -623,11 +625,10 @@
   }
 
   function handleTreeFocusOut(e: FocusEvent): void {
-    const next = e.relatedTarget as Node | null;
-    if (!next || !treeEl?.contains(next)) {
+    afterFocusLoss(treeEl, e, () => {
       sidebarFocused = false;
       vimSeq.reset();
-    }
+    });
   }
 </script>
 

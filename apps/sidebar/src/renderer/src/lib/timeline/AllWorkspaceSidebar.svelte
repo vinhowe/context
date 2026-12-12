@@ -12,7 +12,7 @@
     type AgentTerminalSummary,
     type AgentThreadStatus,
   } from "@context/agents";
-  import { Button, Icon, Tooltip, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, afterFocusLoss, cn } from "@context/ui";
   import { isEditingTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
@@ -457,10 +457,10 @@
   }
 
   function handleTreeFocusOut(e: FocusEvent): void {
-    const next = e.relatedTarget;
-    if (next instanceof Node && treeEl?.contains(next)) return;
-    sidebarFocused = false;
-    vimKeys.reset();
+    afterFocusLoss(treeEl, e, () => {
+      sidebarFocused = false;
+      vimKeys.reset();
+    });
   }
 
   function machineDotClass(phase: string, folded: boolean): string {

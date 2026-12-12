@@ -2,6 +2,7 @@
   // Full Outliner mounted inside the primary Context window (#context): shares the same LiveStore and
   // keyboard model as the sidebar edge strip without taking over window-level shortcuts or chores.
   import { onMount, tick } from "svelte";
+  import { afterFocusLoss } from "@context/ui";
   import type { Id } from "$shared/model";
   import { onKeydown } from "./bindings";
   import { copyPlain } from "./copy";
@@ -99,7 +100,16 @@
   }
 
   function handleFocusOut(e: FocusEvent): void {
-    if (!hostEl?.contains(e.relatedTarget as Node | null)) ui.windowFocused = false;
+    afterFocusLoss(
+      hostEl,
+      e,
+      (disconnected) => {
+        if (!disconnected || !document.activeElement?.closest("[data-outliner-embedded]")) {
+          ui.windowFocused = false;
+        }
+      },
+      { whenDisconnected: true },
+    );
   }
 </script>
 

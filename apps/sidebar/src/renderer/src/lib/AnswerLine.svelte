@@ -4,6 +4,7 @@
   // day's answer, the line done, and the reminder answered: one undo. Esc puts it away.
   import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
+  import { afterFocusLoss } from "@context/ui";
   import { answerDrafts } from "$shared/daythreads";
   import type { Matched } from "$shared/events";
   import type { Id } from "$shared/model";
@@ -82,8 +83,10 @@
     )}"
     placeholder={copyPlain("sidebar.answer.placeholder")}
     onkeydown={key}
-    onblur={() => {
-      if (ui.answering === entry) ui.answering = null;
+    onblur={(e) => {
+      afterFocusLoss(e.currentTarget, e, () => {
+        if (ui.answering === entry) ui.answering = null;
+      });
     }}
   />
   {#if asking}

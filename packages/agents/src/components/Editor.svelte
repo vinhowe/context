@@ -18,7 +18,7 @@
   import { draftAt, plain, type Text as Shown } from "../lib/copy";
   import { clipboardFiles, clipboardImageFile } from "../lib/editorHelpers";
   import { getLinkMeta } from "../lib/linkMeta";
-  import { cn } from "@context/ui";
+  import { afterFocusLoss, cn } from "@context/ui";
   import "../lib/vimHooks";
 
   /**
@@ -256,9 +256,12 @@
       mode = event.subMode ? `${event.mode} ${event.subMode}` : event.mode;
       if (focused) nav.editorMode = mode;
     });
+    let destroyed = false;
     const onFocusIn = () => setFocused(true);
     const onFocusOut = (event: FocusEvent) =>
-      setFocused(event.relatedTarget instanceof Node && host.contains(event.relatedTarget));
+      afterFocusLoss(host, event, () => {
+        if (!destroyed) setFocused(false);
+      });
     host.addEventListener("keydown", onKeydown, true);
     host.addEventListener("focusin", onFocusIn);
     host.addEventListener("focusout", onFocusOut);
@@ -266,11 +269,13 @@
     onViewReady?.(view);
     onready?.({ enter, submitNow: (alternate?: boolean) => void submit(alternate), setText, getText });
     return () => {
+      destroyed = true;
       editorHandle = null;
       host.removeEventListener("keydown", onKeydown, true);
       host.removeEventListener("focusin", onFocusIn);
       host.removeEventListener("focusout", onFocusOut);
       if (focused) {
+        focused = false;
         nav.editorMode = null;
         // Transient editors (e.g. an approval/question card that closed mid-sentence) hold plain keys
         // until Esc. Composers unmount on deliberate thread/pane switches and must never deadlock `i`.

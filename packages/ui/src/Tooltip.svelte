@@ -44,6 +44,7 @@
 
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
+  import { afterFocusLoss } from "./focus.ts";
   import Icon from "./Icon.svelte";
   import { parseShortcutKeys } from "./shortcut-keys.ts";
   import {
@@ -199,8 +200,8 @@
     }
   }
 
-  function handleFocusOut(): void {
-    tooltipGroup.dismiss(tooltipId);
+  function handleFocusOut(e: FocusEvent): void {
+    afterFocusLoss(triggerEl, e, () => tooltipGroup.dismiss(tooltipId), { whenDisconnected: true });
   }
 
   function handleKeyDown(e: KeyboardEvent): void {
