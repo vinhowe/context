@@ -166,7 +166,11 @@ class Outline {
    *  thread), with what's open beneath them and cross-post groups respecting day/time breaks. */
   rows = $derived.by(() => {
     if (!this.found) return this.allRows;
-    const raw = filingRows(this.view.seen, this.found, this.expanded);
+    const raw = filingRows(this.view.seen, this.found, {
+      expanded: this.expanded,
+      shut: this.shut,
+      peeked: this.activePeeked,
+    });
     const breaks = buildLayout(raw);
     return groupOutline(raw, {
       model: store.model,
