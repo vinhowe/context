@@ -66,11 +66,13 @@
     threadId,
     paneActive = true,
     showTopbar = true,
+    onArchived,
   }: {
     environmentId: EnvironmentId;
     threadId: ThreadId;
     paneActive?: boolean | undefined;
     showTopbar?: boolean | undefined;
+    onArchived?: (() => void) | undefined;
   } = $props();
 
   const detail = $derived(threadState(environmentId, threadId));
@@ -434,6 +436,7 @@
     {remote}
     {runId}
     {archived}
+    {onArchived}
   />
 {/if}
 

@@ -1062,6 +1062,24 @@ export class WorkspaceController {
     void archiveAgentThread(environmentId, threadId).catch(() => undefined);
   };
 
+  handleArchivedAgentPane = (paneId: string, environmentId: string, threadId: string, title: string): void => {
+    const activeTask = this.timeline.activeTask;
+    if (activeTask) {
+      this.timeline.removeTaskItemHard(activeTask.id, { kind: "agent", environmentId, threadId, title }, true);
+    }
+    const stillOpen = this.timeline.activeLayout ? findPaneById(this.timeline.activeLayout.root, paneId) : null;
+    if (
+      stillOpen?.surface.kind === "agent" &&
+      stillOpen.surface.environmentId === environmentId &&
+      stillOpen.surface.threadId === threadId
+    ) {
+      if (!this.timeline.closePaneById(paneId)) {
+        this.timeline.replacePaneSurface(paneId, { kind: "picker" });
+      }
+    }
+    this.pruneSlots();
+  };
+
   unarchiveAgent = (environmentId: string, threadId: string): void => {
     void unarchiveAgentThread(environmentId, threadId).catch(() => undefined);
   };

@@ -1,6 +1,14 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { agentsMachines, AgentTerminalPane, AgentThreadPane, MainTopbar } from "@context/agents";
+  import {
+    agentsMachines,
+    AgentStatusDot,
+    AgentTerminalActions,
+    AgentTerminalPane,
+    AgentThreadActions,
+    AgentThreadPane,
+    MainTopbar,
+  } from "@context/agents";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import BrowserHeader from "../browser/BrowserHeader.svelte";
   import BrowserViewport from "../browser/BrowserViewport.svelte";
@@ -174,7 +182,11 @@
       >
         <div class="flex min-w-0 flex-1 items-center gap-1.5">
           <span class={cn("size-1.5 shrink-0 rounded-full", focused ? "bg-primary" : "bg-muted-foreground/30")}></span>
-          <Icon name={meta.icon} class="size-3 shrink-0" />
+          {#if agentRef && agentInfo}
+            <AgentStatusDot status={agentInfo.status ?? "idle"} />
+          {:else}
+            <Icon name={meta.icon} class="size-3 shrink-0" />
+          {/if}
           <span class={cn("truncate", focused && "font-medium")}>{meta.title}</span>
           {#if meta.subtitle}
             <span class="hidden truncate text-2xs text-muted-foreground/75 @sm:inline">{meta.subtitle}</span>
@@ -195,6 +207,24 @@
         </div>
 
         <div class="flex shrink-0 items-center gap-0.5">
+          {#if agentRef && agentMachineKnown}
+            <AgentThreadActions
+              environmentId={agentEnvId}
+              threadId={agentThreadId}
+              compact
+              onArchived={() => ctrl.handleArchivedAgentPane(paneId, agentEnvId, agentThreadId, meta.title)}
+            />
+            <span class="mx-0.5 h-3 w-px shrink-0 bg-sidebar-border" aria-hidden="true"></span>
+          {:else if terminalRef && terminalMachineKnown}
+            <AgentTerminalActions
+              environmentId={terminalRef.environmentId}
+              threadId={terminalRef.threadId}
+              terminalId={terminalRef.terminalId}
+              cwd={terminalRef.cwd}
+              compact
+            />
+            <span class="mx-0.5 h-3 w-px shrink-0 bg-sidebar-border" aria-hidden="true"></span>
+          {/if}
           {#if canLinkLabel}
             <Button
               variant="ghost"
@@ -334,6 +364,7 @@
               threadId={agentThreadId}
               paneActive={focused}
               showTopbar={!showHeader}
+              onArchived={() => ctrl.handleArchivedAgentPane(paneId, agentEnvId, agentThreadId, meta.title)}
             />
           </div>
         {/key}

@@ -4,9 +4,8 @@
   import type { TerminalBufferState } from "@t3tools/client-runtime/state/terminal";
   import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, Icon, Tooltip, cn, watch } from "@context/ui";
+  import { Badge, Button, Icon, cn, watch } from "@context/ui";
 
-  import { copy, plain } from "../lib/copy";
   import { machines } from "../lib/machines";
   import {
     agentTerminalSummaries,
@@ -17,6 +16,7 @@
   } from "../lib/t3Terminal";
   import type { GhosttySurface } from "../lib/terminal/ghosttySurface";
   import { mountTerminalAttachment } from "../lib/terminal/terminalAttachment";
+  import TerminalActions from "./TerminalActions.svelte";
 
   const {
     environmentId,
@@ -137,43 +137,16 @@
         <span class="flex-1"></span>
       {/if}
       <Badge variant="outline" size="xs" class="shrink-0">{machineLabel}</Badge>
-      <div class="flex shrink-0 items-center gap-0.5">
-        <Tooltip label={plain(copy("agents.terminal.clear"))} shortcut="⌘K" side="bottom">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={plain(copy("agents.terminal.clear"))}
-            onclick={handleClear}
-          >
-            <Icon name="eraser" class="size-3" />
-          </Button>
-        </Tooltip>
-        <Tooltip label={plain(copy("agents.terminal.restart"))} side="bottom">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={plain(copy("agents.terminal.restart"))}
-            onclick={handleRestart}
-          >
-            <Icon name="rotate-ccw" class="size-3" />
-          </Button>
-        </Tooltip>
-        {#if onClose}
-          <Tooltip label={plain(copy("agents.terminal.close"))} side="bottom">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={plain(copy("agents.terminal.close"))}
-              onclick={handleClose}
-            >
-              <Icon name="x" class="size-3" />
-            </Button>
-          </Tooltip>
-        {/if}
-      </div>
+      <TerminalActions
+        {environmentId}
+        {threadId}
+        {terminalId}
+        {cwd}
+        {worktreePath}
+        onClear={handleClear}
+        onRestart={handleRestart}
+        onClose={onClose ? handleClose : undefined}
+      />
     </div>
   {/if}
 

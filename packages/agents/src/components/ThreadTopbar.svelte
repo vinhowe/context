@@ -1,16 +1,15 @@
 <script lang="ts">
   import type { RunId } from "@t3tools/contracts";
-  import { Badge, Button, Icon, Kbd, Tooltip } from "@context/ui";
+  import { Badge, Icon, Tooltip } from "@context/ui";
 
-  import { nav } from "../keys/nav.svelte";
-  import { copy, plain } from "../lib/copy";
+  import { copy } from "../lib/copy";
   import type { Machine } from "../lib/machines";
-  import { route } from "../lib/route.svelte";
-  import { archiveThread, interrupt, unarchiveThread, type EnvironmentId, type ThreadId } from "../lib/t3";
+  import type { EnvironmentId, ThreadId } from "../lib/t3";
 
   import MainTopbar from "./MainTopbar.svelte";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
+  import ThreadActions from "./ThreadActions.svelte";
 
   const {
     environmentId,
@@ -22,6 +21,7 @@
     remote,
     runId,
     archived,
+    onArchived,
   }: {
     environmentId: EnvironmentId;
     threadId: ThreadId;
@@ -32,17 +32,8 @@
     remote: Machine | undefined;
     runId: RunId | null;
     archived: boolean;
+    onArchived?: (() => void) | undefined;
   } = $props();
-
-  async function archive() {
-    await archiveThread(environmentId, threadId);
-    route.openNew();
-  }
-
-  async function unarchive() {
-    await unarchiveThread(environmentId, threadId);
-    if (title) nav.message = copy("agents.sidebar.unarchived", { title });
-  }
 </script>
 
 <MainTopbar class="gap-2">
@@ -77,47 +68,5 @@
       </Tooltip>
     {/if}
   </div>
-  <div data-no-drag class="flex shrink-0 items-center gap-1">
-    {#if runId !== null}
-      <Button
-        variant="destructive"
-        size="sm"
-        tabindex={-1}
-        data-action="stop"
-        onclick={() => interrupt(environmentId, threadId, runId)}
-      >
-        <Icon name="square" /><Text text={copy("agents.thread.stop")} />
-        <Kbd class="hidden @[34rem]:inline-flex">Ctrl+C</Kbd>
-      </Button>
-    {/if}
-    {#if archived}
-      <Tooltip label={plain(copy("agents.thread.unarchive"))} side="bottom" align="end">
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          aria-label={plain(copy("agents.thread.unarchive"))}
-          onclick={unarchive}
-        >
-          <Icon name="archive-restore" /><span class="hidden @[28rem]:inline">
-            <Text text={copy("agents.thread.unarchive")} />
-          </span>
-        </Button>
-      </Tooltip>
-    {:else}
-      <Tooltip label={plain(copy("agents.thread.archive"))} side="bottom" align="end">
-        <Button
-          variant="ghost"
-          size="sm"
-          tabindex={-1}
-          aria-label={plain(copy("agents.thread.archive"))}
-          onclick={archive}
-        >
-          <Icon name="archive" /><span class="hidden @[28rem]:inline">
-            <Text text={copy("agents.thread.archive")} />
-          </span>
-        </Button>
-      </Tooltip>
-    {/if}
-  </div>
+  <ThreadActions {environmentId} {threadId} {title} {runId} {archived} {onArchived} />
 </MainTopbar>

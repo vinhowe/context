@@ -217,6 +217,14 @@ export interface AgentThreadPaneProps {
   threadId: string;
   paneActive?: boolean | undefined;
   showTopbar?: boolean | undefined;
+  onArchived?: (() => void) | undefined;
+}
+
+export interface AgentThreadActionsProps {
+  environmentId: string;
+  threadId: string;
+  compact?: boolean | undefined;
+  onArchived?: (() => void) | undefined;
 }
 
 export interface AgentTerminalPaneProps {
@@ -228,6 +236,16 @@ export interface AgentTerminalPaneProps {
   paneActive?: boolean | undefined;
   showTopbar?: boolean | undefined;
   onOpenUrl?: ((url: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
+}
+
+export interface AgentTerminalActionsProps {
+  environmentId: string;
+  threadId: string;
+  terminalId: string;
+  cwd?: string | undefined;
+  worktreePath?: string | null | undefined;
+  compact?: boolean | undefined;
   onClose?: (() => void) | undefined;
 }
 
@@ -313,7 +331,9 @@ export const AgentsView: Component<AgentsViewProps>;
 export const MainTopbar: Component<MainTopbarProps>;
 export const PaletteDialog: Component<PaletteDialogProps>;
 export const AgentStatusDot: Component<{ status: string; class?: string }>;
+export const AgentThreadActions: Component<AgentThreadActionsProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
+export const AgentTerminalActions: Component<AgentTerminalActionsProps>;
 export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
 export function agentStatusVisual(status: AgentThreadStatus): AgentStatusVisual;
 export function rollupAgentStatuses(statuses: readonly AgentThreadStatus[]): AgentStatusRollup | null;
