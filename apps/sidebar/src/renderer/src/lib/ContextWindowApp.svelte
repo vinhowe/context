@@ -108,6 +108,8 @@
   const canvasBoardsStore = new CanvasBoardsStore();
   const liveFramesBridge = createLiveFramesBridge();
   const agentNotificationTracker = createAgentNotificationTracker();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive IPC dedupe bookkeeping mutated inside untrack
+  const activeNotifiedKeys = new Set<string>();
   let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
 
   const canvasPalette = createCanvasPaletteBridge({
@@ -190,6 +192,7 @@
         },
       });
       for (const alert of alerts) {
+        activeNotifiedKeys.add(alert.key);
         window.sidebar.contextNotify({
           key: alert.key,
           environmentId: alert.environmentId,
@@ -197,6 +200,17 @@
           title: alert.title,
           body: alert.body,
         });
+      }
+      if (focused && focusedKey && activeNotifiedKeys.has(focusedKey)) {
+        activeNotifiedKeys.delete(focusedKey);
+        window.sidebar.contextNotifyDismiss(focusedKey);
+      }
+      for (const thread of list) {
+        if (!activeNotifiedKeys.has(thread.key)) continue;
+        if (thread.status === "working" || thread.status === "preparing" || thread.status === "idle") {
+          activeNotifiedKeys.delete(thread.key);
+          window.sidebar.contextNotifyDismiss(thread.key);
+        }
       }
     });
   });

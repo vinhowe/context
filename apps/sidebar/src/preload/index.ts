@@ -91,6 +91,7 @@ const api = {
       openWriting: "write:open",
       openContext: "context:open",
       contextNotify: "context:notify",
+      contextNotifyDismiss: "context:notify-dismiss",
       contextReady: "context:ready",
       popOut: "win:pop-out",
       inPrivate: "attention:private",

@@ -253,6 +253,8 @@ export interface Commands extends BrowserCommands {
   "context:open": [target: ContextOpenTarget];
   /** Show a native OS notification for an agent thread; clicking focuses that thread in Context. */
   "context:notify": [notification: ContextAgentNotification];
+  /** Dismiss any active OS notification for the given agent thread key (`${environmentId}/${threadId}`). */
+  "context:notify-dismiss": [key: string];
   /** The primary Context window's page mounted and is listening for `context:navigate`. */
   "context:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
