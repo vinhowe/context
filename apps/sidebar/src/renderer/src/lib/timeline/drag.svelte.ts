@@ -17,6 +17,8 @@ import type {
 export const UNASSIGNED_DROP_ID = "__unassigned__";
 const DRAG_THRESHOLD_PX = 5;
 const SPLIT_HEADER_EDGE_FRACTION = 0.25;
+const EXPANDED_SPLIT_HEADER_TOP_FRACTION = 0.2;
+const SPLIT_DEDENT_X_PX = 28;
 const STAGE_HORIZONTAL_EDGE = 0.3;
 const STAGE_VERTICAL_EDGE = 0.25;
 
@@ -115,16 +117,26 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
 
     if (role === "split-header") {
       if (payload.dragWholeGroup && taskId === payload.fromTaskId && targetKey === payload.surfaceKey) return null;
-      if (!payload.dragWholeGroup && relY >= SPLIT_HEADER_EDGE_FRACTION && relY <= 1 - SPLIT_HEADER_EDGE_FRACTION) {
-        return {
-          taskId,
-          targetKey,
-          role: "split-header",
-          indicator: "into",
-          placement: { kind: "into-split", groupKey: groupKey ?? targetKey },
-        };
+      const expanded = el.dataset.reorderExpanded === "true";
+      if (!payload.dragWholeGroup) {
+        // Expanded split headers are immediately followed by their children, so never draw a
+        // confusing "after" line between the header and its first child: top 20% = before group,
+        // rest of the header = drop into split. Collapsed headers allow top/middle/bottom.
+        const inIntoZone = expanded
+          ? relY >= EXPANDED_SPLIT_HEADER_TOP_FRACTION
+          : relY >= SPLIT_HEADER_EDGE_FRACTION && relY <= 1 - SPLIT_HEADER_EDGE_FRACTION;
+        if (inIntoZone) {
+          return {
+            taskId,
+            targetKey,
+            role: "split-header",
+            indicator: "into",
+            placement: { kind: "into-split", groupKey: groupKey ?? targetKey },
+          };
+        }
       }
-      const position: "before" | "after" = relY < 0.5 ? "before" : "after";
+      const position: "before" | "after" =
+        expanded && !payload.dragWholeGroup ? "before" : relY < 0.5 ? "before" : "after";
       return {
         taskId,
         targetKey,
@@ -138,6 +150,18 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
       if (payload.dragWholeGroup) return null;
       if (taskId === payload.fromTaskId && targetKey === payload.surfaceKey) return null;
       const position: "before" | "after" = relY < 0.5 ? "before" : "after";
+      const isLastMember = el.dataset.reorderLastMember === "true";
+      // Pulling left past the depth-2 indent on the bottom half of the last split member
+      // drops at task root right below the split (standard outliner dedent gesture).
+      if (isLastMember && position === "after" && clientX - rect.left < SPLIT_DEDENT_X_PX) {
+        return {
+          taskId,
+          targetKey,
+          role: "split-member",
+          indicator: "after",
+          placement: { kind: "root", targetKey: groupKey ?? targetKey, position: "after" },
+        };
+      }
       return {
         taskId,
         targetKey,
@@ -204,6 +228,14 @@ export class TaskDragController {
 
   isOver(targetTaskId: string | null): boolean {
     return this.dragging && this.overTaskId === targetTaskId;
+  }
+
+  reorderDepthFor(taskId: string, entryKey: string, role: TreeDropRole): 1 | 2 | undefined {
+    if (!this.dragging || !this.treeTarget) return undefined;
+    if (this.treeTarget.taskId !== taskId || this.treeTarget.targetKey !== entryKey || this.treeTarget.role !== role) {
+      return undefined;
+    }
+    return this.treeTarget.placement.kind === "into-split" ? 2 : 1;
   }
 
   reorderLineFor(taskId: string, entryKey: string, role: TreeDropRole): "before" | "after" | "into" | null {

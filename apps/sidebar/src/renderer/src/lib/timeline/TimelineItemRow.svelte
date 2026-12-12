@@ -17,6 +17,7 @@
     visible = false,
     dragging = false,
     dropLine = null,
+    dropDepth,
     editing = null,
     onCommitEdit,
     onCancelEdit,
@@ -41,6 +42,7 @@
     visible?: boolean;
     dragging?: boolean;
     dropLine?: "before" | "after" | "into" | null;
+    dropDepth?: number | undefined;
     editing?: { readonly doc: string; readonly insert: "start" | "end" | false } | null;
     onCommitEdit?: (text: string) => void;
     onCancelEdit?: () => void;
@@ -136,6 +138,7 @@
   {selected}
   {focused}
   {dropLine}
+  {dropDepth}
   onpointerdown={editing ? undefined : onPointerDown}
   trailing={hasTrailing ? trailingDots : undefined}
   actions={editing ? undefined : rowActions}

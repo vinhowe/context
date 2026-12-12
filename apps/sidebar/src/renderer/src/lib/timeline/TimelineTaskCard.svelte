@@ -247,6 +247,7 @@
   depth: 1 | 2,
   groupKey: string | null,
   dropLine: "before" | "after" | "into" | null,
+  dropDepth?: number,
 )}
   {@const rId = itemRowId(entry.task.id, item.key)}
   {@const sel = itemSelection(item.key)}
@@ -261,6 +262,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      {dropDepth}
       editing={rowEdit}
       {onCommitEdit}
       {onCancelEdit}
@@ -295,6 +297,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      {dropDepth}
       editing={rowEdit}
       {onCommitEdit}
       {onCancelEdit}
@@ -338,6 +341,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      {dropDepth}
       editing={rowEdit}
       {onCommitEdit}
       {onCancelEdit}
@@ -362,6 +366,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      {dropDepth}
       editing={rowEdit}
       {onCommitEdit}
       {onCancelEdit}
@@ -398,6 +403,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      {dropDepth}
       otherTasks={visibleOtherTasks(owners)}
       removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
       onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
@@ -660,6 +666,7 @@
           data-reorder-key={itemEntry.groupKey}
           data-reorder-group={itemEntry.groupKey}
           data-reorder-role="split-header"
+          data-reorder-expanded={splitExpanded ? "true" : "false"}
           data-split-group={itemEntry.groupKey}
           actions={editingRow?.rowId === sId ? undefined : splitActions}
           class={cn(
@@ -725,18 +732,20 @@
           {/if}
         </SidebarTreeRow>
         {#if splitExpanded}
-          {#each itemEntry.items as member (member.key)}
+          {#each itemEntry.items as member, mIdx (member.key)}
             <div
               data-reorder-task={entry.task.id}
               data-reorder-key={member.key}
               data-reorder-group={itemEntry.groupKey}
               data-reorder-role="split-member"
+              data-reorder-last-member={mIdx === itemEntry.items.length - 1 ? "true" : undefined}
             >
               {@render renderSidebarItem(
                 member,
                 2,
                 itemEntry.groupKey,
                 drag.reorderLineFor(entry.task.id, member.key, "split-member"),
+                drag.reorderDepthFor(entry.task.id, member.key, "split-member"),
               )}
             </div>
           {/each}

@@ -20,6 +20,7 @@
     focused = false,
     rowId,
     dropLine = null,
+    dropDepth,
     class: className,
     mark,
     children,
@@ -32,6 +33,7 @@
     focused?: boolean;
     rowId?: string | undefined;
     dropLine?: "before" | "after" | "into" | null;
+    dropDepth?: number | undefined;
     class?: string | undefined;
     mark: Snippet;
     children: Snippet;
@@ -40,7 +42,8 @@
   } = $props();
 
   const tint = $derived(rowTint(null, selected, focused));
-  const dropIndentStyle = $derived(depth > 1 ? `left: ${(depth - 1) * 14 + 6}px; right: 4px;` : undefined);
+  const lineDepth = $derived(dropDepth ?? depth);
+  const dropIndentStyle = $derived(lineDepth > 1 ? `left: ${(lineDepth - 1) * 14 + 6}px; right: 4px;` : undefined);
 </script>
 
 <div
