@@ -382,7 +382,7 @@
       if (text.trim()) timeline.renameTask(target.taskId, text);
     } else if (target.kind === "split") {
       timeline.renameSplitGroup(target.taskId, target.groupKey, text);
-    } else if (text.trim()) {
+    } else if (text.trim() || target.surface.kind === "terminal") {
       void onRenameSurface(target.surface, text);
     }
     void tick().then(focusTree);

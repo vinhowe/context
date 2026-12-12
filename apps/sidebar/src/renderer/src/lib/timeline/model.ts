@@ -42,6 +42,7 @@ import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
   nextTaskColor,
+  terminalLinkKey,
   type LiveTabRef,
   type PaneSurface,
   type ReorderTaskItemRequest,
@@ -387,9 +388,48 @@ function mapWithChanged<T>(
   return { items: changed ? out : items, changed };
 }
 
+function updateTerminalTitleInState(
+  state: TimelineState,
+  surface: Extract<PaneSurface, { kind: "terminal" }>,
+  trimmed: string,
+): TimelineState {
+  const key = terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId);
+  const existing = state.terminalTitles ?? {};
+  const nextTitles: Record<string, string> = { ...existing };
+  let titlesChanged = false;
+  if (trimmed) {
+    if (nextTitles[key] !== trimmed) {
+      nextTitles[key] = trimmed;
+      titlesChanged = true;
+    }
+  } else if (key in nextTitles) {
+    delete nextTitles[key];
+    titlesChanged = true;
+  }
+  const updatedTasks = trimmed
+    ? mapWithChanged(state.tasks, (task) => {
+        if (!task.terminals || task.terminals.length === 0) return task;
+        const links = mapWithChanged(task.terminals, (t) =>
+          terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key && t.title !== trimmed
+            ? { ...t, title: trimmed }
+            : t,
+        );
+        return links.changed ? { ...task, terminals: links.items } : task;
+      })
+    : { items: state.tasks, changed: false };
+  if (!titlesChanged && !updatedTasks.changed) return state;
+  const { terminalTitles: _prev, ...rest } = state;
+  return {
+    ...rest,
+    tasks: updatedTasks.items,
+    ...(Object.keys(nextTitles).length > 0 ? { terminalTitles: nextTitles } : {}),
+  };
+}
+
 export function updateSurfaceTitleInState(state: TimelineState, surface: PaneSurface, title: string): TimelineState {
   const trimmed = title.trim();
-  if (!trimmed || surface.kind === "browser" || surface.kind === "terminal" || surface.kind === "picker") return state;
+  if (surface.kind === "terminal") return updateTerminalTitleInState(state, surface, trimmed);
+  if (!trimmed || surface.kind === "browser" || surface.kind === "picker") return state;
   const updated = mapWithChanged(state.tasks, (task) => {
     if (surface.kind === "agent") {
       const target = agentLinkKey(surface.environmentId, surface.threadId);

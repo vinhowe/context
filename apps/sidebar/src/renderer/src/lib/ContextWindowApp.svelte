@@ -181,11 +181,17 @@
     rawAgentThreads.filter((a) => !hiddenSurfaces.agents.has(agentLinkKey(a.environmentId, a.threadId))),
   );
   const canvasBoards = $derived(rawCanvasBoards.filter((b) => !hiddenSurfaces.boards.has(b.id)));
-  const terminals = $derived(
-    rawTerminals.filter(
+  const terminals = $derived.by(() => {
+    const customTitles = timeline.state.terminalTitles;
+    const visible = rawTerminals.filter(
       (t) => !hiddenSurfaces.terminals.has(terminalLinkKey(t.environmentId, t.threadId, t.terminalId)),
-    ),
-  );
+    );
+    if (!customTitles) return visible;
+    return visible.map((t) => {
+      const custom = customTitles[terminalLinkKey(t.environmentId, t.threadId, t.terminalId)];
+      return custom && custom !== t.title ? { ...t, title: custom } : t;
+    });
+  });
   const isActiveTaskPrivate = $derived(Boolean(timeline.activeTask && isTaskPrivate(timeline.activeTask)));
   const contextSecret = $derived(isActiveTaskPrivate || outlinerSecret);
 

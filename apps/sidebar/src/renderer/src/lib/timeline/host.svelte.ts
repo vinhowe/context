@@ -214,6 +214,10 @@ async function renameSurfaceAtSource(
   title: string,
 ): Promise<void> {
   const trimmed = title.trim();
+  if (surface.kind === "terminal") {
+    deps.timeline.updateSurfaceTitle(surface, trimmed);
+    return;
+  }
   if (!trimmed) return;
   if (surface.kind === "agent") {
     deps.timeline.updateSurfaceTitle(surface, trimmed);

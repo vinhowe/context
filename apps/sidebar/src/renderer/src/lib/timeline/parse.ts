@@ -194,6 +194,20 @@ function parseSession(raw: unknown, taskIds: ReadonlySet<string>): WorkSession |
   };
 }
 
+function parseTerminalTitles(raw: unknown): Readonly<Record<string, string>> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    const trimmedKey = key.trim();
+    const trimmedVal = typeof value === "string" ? value.trim() : "";
+    if (!trimmedKey || !trimmedVal) continue;
+    out[trimmedKey] = trimmedVal;
+    count += 1;
+  }
+  return count > 0 ? out : undefined;
+}
+
 export function parseTimelineState(raw: unknown): TimelineState {
   if (!isRecord(raw) || raw.version !== 1) return EMPTY_TIMELINE;
   const tasks = parseArray(raw.tasks, parseTask);
@@ -203,6 +217,7 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const taskMru = parseArray(raw.taskMru, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
   const taskOrder = parseArray(raw.taskOrder, (id) => (typeof id === "string" && taskIds.has(id) ? id : null));
   const unassignedLayout = parseWorkspaceLayout(raw.unassignedLayout);
+  const terminalTitles = parseTerminalTitles(raw.terminalTitles);
   return sanitizeTimelineState({
     version: 1,
     tasks,
@@ -211,6 +226,7 @@ export function parseTimelineState(raw: unknown): TimelineState {
     ...(taskMru.length > 0 ? { taskMru } : {}),
     ...(taskOrder.length > 0 ? { taskOrder } : {}),
     ...(unassignedLayout ? { unassignedLayout } : {}),
+    ...(terminalTitles ? { terminalTitles } : {}),
   });
 }
 

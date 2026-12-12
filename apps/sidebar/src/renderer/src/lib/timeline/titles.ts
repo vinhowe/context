@@ -6,17 +6,17 @@ import { agentWorkspaceKey, canvasWorkspaceKey, outlinerWorkspaceKey, terminalWo
 
 /**
  * Single authoritative capability check for inline surface renaming:
- * durable surfaces propagate renames back to their owning store; browser tabs and PTY terminals
- * reflect live page/OSC titles rather than user-edited names.
+ * durable surfaces propagate renames back to their owning store; terminals persist custom names
+ * in workspace state (clearing restores the live process/shell title); browser tabs reflect live page titles.
  */
 export function isSurfaceRenamable(surface: PaneSurface): boolean {
   switch (surface.kind) {
     case "agent":
     case "outliner":
     case "canvas":
+    case "terminal":
       return true;
     case "browser":
-    case "terminal":
     case "picker":
       return false;
   }

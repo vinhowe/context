@@ -282,7 +282,7 @@ describe("sidebar tree & vim operations", () => {
     expect(isSurfaceRenamable({ kind: "browser", tabUid: "t1" })).toBe(false);
     expect(
       isSurfaceRenamable({ kind: "terminal", environmentId: "local", threadId: "th1", terminalId: "term-1" }),
-    ).toBe(false);
+    ).toBe(true);
     expect(isSurfaceRenamable({ kind: "picker" })).toBe(false);
 
     const a = createTask(EMPTY_TIMELINE, "Work", T0)!;

@@ -156,6 +156,8 @@ export interface TimelineState {
   readonly taskMru?: readonly string[];
   readonly taskOrder?: readonly string[];
   readonly unassignedLayout?: WorkspaceLayout;
+  /** User-assigned custom names for terminals, keyed by `terminalLinkKey(env, thread, terminalId)`. */
+  readonly terminalTitles?: Readonly<Record<string, string>>;
 }
 
 export interface LiveTabRef {

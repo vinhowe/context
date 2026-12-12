@@ -7,6 +7,7 @@ import {
   EMPTY_TIMELINE,
   formatDuration,
   linkTab,
+  linkTerminal,
   moveSurfaceBetweenTasks,
   parseTimelineState,
   pauseTask,
@@ -26,11 +27,13 @@ import {
   toggleTabTask,
   unassignedTabs,
   unlinkTab,
+  updateSurfaceTitleInState,
 } from "./model";
 import { listLeaves, singlePaneLayout, splitPane } from "./layout";
 import { buildSampleDay } from "./seed";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
-import type { LiveTabRef } from "./types";
+import { isSurfaceRenamable } from "./titles";
+import { terminalLinkKey, type LiveTabRef } from "./types";
 import { orderTasksMru, orderUnassignedWorkspaceItems, orderWorkspaceItems, tabWorkspaceKey } from "./workspace";
 
 const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
@@ -345,5 +348,37 @@ describe("task timeline model", () => {
       toTaskId: null,
     });
     expect(tasksForCanvas(withCanvas, "b1")).toEqual([]);
+  });
+
+  it("persists custom terminal names across tasks and clears back to live process title on empty rename", () => {
+    const surface = {
+      kind: "terminal" as const,
+      environmentId: "env-1",
+      threadId: "thread-1",
+      terminalId: "default",
+    };
+    expect(isSurfaceRenamable(surface)).toBe(true);
+    expect(isSurfaceRenamable({ kind: "browser", tabUid: "u1" })).toBe(false);
+
+    const a = createTask(EMPTY_TIMELINE, "Context app", T0)!;
+    let state = linkTerminal(a.state, a.task.id, {
+      environmentId: "env-1",
+      threadId: "thread-1",
+      terminalId: "default",
+      title: "zsh",
+    });
+    const key = terminalLinkKey("env-1", "thread-1", "default");
+
+    state = updateSurfaceTitleInState(state, surface, "  dev server  ");
+    expect(state.terminalTitles?.[key]).toBe("dev server");
+    expect(state.tasks[0]?.terminals?.[0]?.title).toBe("dev server");
+
+    // Round-trips cleanly through persisted JSON parsing.
+    const roundTripped = parseTimelineState(JSON.parse(JSON.stringify(state)) as unknown);
+    expect(roundTripped.terminalTitles?.[key]).toBe("dev server");
+
+    // Clearing the title removes the custom override so live binary/shell title resumes.
+    const cleared = updateSurfaceTitleInState(roundTripped, surface, "   ");
+    expect(cleared.terminalTitles).toBeUndefined();
   });
 });

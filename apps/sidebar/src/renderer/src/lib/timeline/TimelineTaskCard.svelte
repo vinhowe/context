@@ -346,6 +346,10 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
+      editing={rowEdit}
+      {onCommitEdit}
+      {onCancelEdit}
+      {onEditMode}
       otherTasks={visibleOtherTasks(
         tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId),
       )}

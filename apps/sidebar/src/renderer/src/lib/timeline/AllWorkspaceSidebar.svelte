@@ -328,11 +328,35 @@
       };
       return;
     }
+    if (row.kind === "terminal") {
+      editingTarget = {
+        rowId: row.id,
+        surface: {
+          kind: "terminal",
+          environmentId: row.terminal.environmentId,
+          threadId: row.terminal.threadId,
+          terminalId: row.terminal.terminalId,
+          cwd: row.terminal.cwd,
+        },
+        doc: row.terminal.title,
+        insert,
+      };
+      return;
+    }
     if (row.kind === "canvas") {
       editingTarget = {
         rowId: row.id,
         surface: { kind: "canvas", boardId: row.board.id },
         doc: row.board.title,
+        insert,
+      };
+      return;
+    }
+    if (row.kind === "outliner") {
+      editingTarget = {
+        rowId: row.id,
+        surface: { kind: "outliner", threadId: row.thread.id },
+        doc: row.thread.title,
         insert,
       };
     }
@@ -343,7 +367,7 @@
     editingTarget = null;
     editVimMode = null;
     const trimmed = raw.trim();
-    if (target && trimmed && trimmed !== target.doc) {
+    if (target && (trimmed || target.surface.kind === "terminal") && trimmed !== target.doc) {
       onRenameSurface(target.surface, trimmed);
     }
     void tick().then(() => treeEl?.focus({ preventScroll: true }));
@@ -950,6 +974,7 @@
       {:else if row.kind === "terminal"}
         {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
         {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         <TimelineItemRow
           rowId={row.id}
           depth={1}
@@ -957,6 +982,10 @@
           selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
           focused={isCursor}
           visible={stageVisible}
+          {editing}
+          onCommitEdit={commitEdit}
+          onCancelEdit={cancelEdit}
+          onEditMode={(m: VimMode) => (editVimMode = m)}
           otherTasks={timeline.tasksForTerminal(
             row.terminal.environmentId,
             row.terminal.threadId,
@@ -1018,6 +1047,7 @@
       {:else if row.kind === "outliner"}
         {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
         {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         <TimelineItemRow
           rowId={row.id}
           depth={1}
@@ -1025,6 +1055,10 @@
           selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
           focused={isCursor}
           visible={stageVisible}
+          {editing}
+          onCommitEdit={commitEdit}
+          onCancelEdit={cancelEdit}
+          onEditMode={(m: VimMode) => (editVimMode = m)}
           otherTasks={timeline.tasksForOutliner(row.thread.id)}
           onOpen={(e: MouseEvent) => {
             onOpenOutlinerThread(row.thread.id, e.shiftKey);
