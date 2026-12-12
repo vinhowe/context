@@ -1,8 +1,7 @@
 <script lang="ts">
   // Top row of the bottom stats pod: compact subscription remaining-quota bars with T3 pace ticks
-  // and rich multi-window hover tooltips. Hidden automatically when no provider reports limits.
+  // and rich multi-window inverted tooltips. Hidden automatically when no provider reports limits.
   import { onMount } from "svelte";
-  import { Copy } from "@context/dev-review";
   import { Icon, Tooltip, type IconName } from "@context/ui";
   import { formatCountdownShort, type UsageLimitPlan, type UsageLimitWindow } from "$shared/stats";
   import { copyPlain } from "./copy";
@@ -46,17 +45,23 @@
     return "text-foreground/90";
   }
 
-  function barFillClass(w: UsageLimitWindow): string {
+  function tileBarFillClass(w: UsageLimitWindow): string {
     if (w.remainingPercent <= 5) return "bg-destructive";
     if (w.remainingPercent <= 20 || w.pace === "ahead") return "bg-warning";
     return "bg-foreground/65";
   }
 
-  function paceCopyId(w: UsageLimitWindow): string | null {
-    if (w.remainingPercent === 0) return "sidebar.stats.usage_limit_reached";
-    if (w.pace === "ahead") return "sidebar.stats.usage_pace_ahead";
-    if (w.pace === "under") return "sidebar.stats.usage_pace_under";
-    if (w.pace === "on") return "sidebar.stats.usage_pace_on";
+  function tooltipBarFillClass(w: UsageLimitWindow): string {
+    if (w.remainingPercent <= 5) return "bg-destructive";
+    if (w.remainingPercent <= 20 || w.pace === "ahead") return "bg-warning";
+    return "bg-current opacity-85";
+  }
+
+  function paceLabel(w: UsageLimitWindow): string | null {
+    if (w.remainingPercent === 0) return copyPlain("sidebar.stats.usage_limit_reached");
+    if (w.pace === "ahead") return copyPlain("sidebar.stats.usage_pace_ahead");
+    if (w.pace === "under") return copyPlain("sidebar.stats.usage_pace_under");
+    if (w.pace === "on") return copyPlain("sidebar.stats.usage_pace_on");
     return null;
   }
 
@@ -75,6 +80,16 @@
     // Only call out expiry when within 7 days so long-dated promos stay quiet.
     const ms = plan.resetCreditsNextExpiresAt ? Date.parse(plan.resetCreditsNextExpiresAt) - now : Infinity;
     return ms < 7 * 86_400_000 ? copyPlain("sidebar.stats.usage_credits_expiring", { summary: base, time: exp }) : base;
+  }
+
+  function compactSource(sourceLabel: string | undefined): string {
+    if (!sourceLabel) return "";
+    const parts = sourceLabel
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length <= 2) return parts.join(", ");
+    return `${parts.slice(0, 2).join(", ")} +${parts.length - 2}`;
   }
 
   function planAriaLabel(plan: UsageLimitPlan): string {
@@ -97,8 +112,9 @@
       {#each plans as plan (plan.id)}
         {@const w = plan.primaryWindow}
         {@const reset = formatCountdownShort(w.resetsAt, now)}
-        {@const paceId = paceCopyId(w)}
+        {@const pace = paceLabel(w)}
         {@const credits = creditsText(plan)}
+        {@const source = compactSource(plan.sourceLabel)}
         <Tooltip
           side="top"
           align="center"
@@ -106,26 +122,26 @@
           tooltipClass="w-56 max-w-[calc(100vw-20px)] flex-col items-stretch p-2.5 whitespace-normal leading-snug"
         >
           {#snippet content()}
-            <div class="flex flex-col gap-1.5 text-2xs">
+            <div class="flex w-full min-w-0 flex-col gap-1.5 text-2xs font-normal">
               <div class="flex items-center justify-between gap-2">
-                <span class="flex min-w-0 items-center gap-1 font-semibold text-foreground">
+                <span class="flex min-w-0 items-center gap-1 font-semibold">
                   <Icon name={driverIcon(plan.driver)} class="size-3 shrink-0 opacity-75" />
                   <span class="truncate">{plan.label}</span>
                   {#if plan.accountCount > 1}
-                    <span class="font-normal text-muted-foreground">
-                      <Copy id="sidebar.stats.usage_accounts" params={{ count: plan.accountCount }} />
+                    <span class="font-normal opacity-65">
+                      {copyPlain("sidebar.stats.usage_accounts", { count: plan.accountCount })}
                     </span>
                   {/if}
                 </span>
-                {#if paceId}
+                {#if pace}
                   <span
                     class="shrink-0 text-3xs {plan.tone === 'critical'
                       ? 'font-medium text-destructive'
                       : plan.tone === 'warn'
                         ? 'font-medium text-warning'
-                        : 'text-muted-foreground'}"
+                        : 'opacity-70'}"
                   >
-                    <Copy id={paceId} />
+                    {pace}
                   </span>
                 {/if}
               </div>
@@ -134,59 +150,52 @@
                 {@const winReset = formatCountdownShort(win.resetsAt, now)}
                 <div class="flex flex-col gap-0.5">
                   <div class="flex items-baseline justify-between gap-2 tabular-nums">
-                    <span class="truncate text-foreground/85">{win.label}</span>
-                    <span class="shrink-0 font-medium text-foreground">
-                      <Copy id="sidebar.stats.usage_left" params={{ pct: win.remainingPercent }} />
+                    <span class="truncate opacity-85">{win.label}</span>
+                    <span class="shrink-0 font-semibold">
+                      {copyPlain("sidebar.stats.usage_left", { pct: win.remainingPercent })}
                     </span>
                   </div>
-                  <div class="relative h-1 w-full">
-                    <div class="absolute inset-0 overflow-hidden rounded-full bg-foreground/15">
-                      <div
-                        class="h-full rounded-full {barFillClass(win)}"
-                        style:width="{win.remainingPercent === 0 ? 0 : Math.max(3, win.remainingPercent)}%"
-                      ></div>
-                    </div>
+                  <div class="relative h-1.5 w-full overflow-hidden rounded-full bg-current/15">
+                    <div
+                      class="h-full rounded-full {tooltipBarFillClass(win)}"
+                      style:width="{win.remainingPercent === 0 ? 0 : Math.max(3, win.remainingPercent)}%"
+                    ></div>
                     {#if win.paceRemainingPercent !== null}
                       <div
-                        class="pointer-events-none absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80"
+                        class="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-background/90"
                         style:left="clamp(3px, {win.paceRemainingPercent}%, calc(100% - 3px))"
                       ></div>
                     {/if}
                   </div>
                   {#if winReset || win.paceRemainingPercent !== null}
-                    <div class="flex items-center justify-between gap-2 text-3xs text-muted-foreground tabular-nums">
+                    <div class="flex items-center justify-between gap-2 text-3xs opacity-65 tabular-nums">
                       <span>
                         {#if winReset === "now"}
-                          <Copy id="sidebar.stats.usage_resets_now" />
+                          {copyPlain("sidebar.stats.usage_resets_now")}
                         {:else if winReset}
-                          <Copy id="sidebar.stats.usage_resets_in" params={{ time: winReset }} />
+                          {copyPlain("sidebar.stats.usage_resets_in", { time: winReset })}
                         {/if}
                       </span>
                       {#if win.paceRemainingPercent !== null}
-                        <span>
-                          <Copy id="sidebar.stats.usage_time_left" params={{ pct: win.paceRemainingPercent }} />
-                        </span>
+                        <span>{copyPlain("sidebar.stats.usage_time_left", { pct: win.paceRemainingPercent })}</span>
                       {/if}
                     </div>
                   {/if}
                 </div>
               {/each}
 
-              <div
-                class="flex items-center justify-between gap-2 border-t border-border/70 pt-1 text-3xs text-muted-foreground tabular-nums"
-              >
-                <span class="truncate">
-                  {#if credits}
-                    {credits}
-                  {:else}
-                    <Copy id="sidebar.stats.usage_open_hint" />
-                  {/if}
-                </span>
-                {#if plan.sourceLabel}
-                  <span class="shrink-0">
-                    <Copy id="sidebar.stats.usage_source" params={{ source: plan.sourceLabel }} />
-                  </span>
+              <div class="flex flex-col gap-0.5 border-t border-current/15 pt-1 text-3xs opacity-70 tabular-nums">
+                {#if credits}
+                  <div class="truncate opacity-95">{credits}</div>
                 {/if}
+                <div class="flex items-center justify-between gap-2">
+                  <span class="shrink-0">{copyPlain("sidebar.stats.usage_open_hint")}</span>
+                  {#if source}
+                    <span class="min-w-0 truncate text-right">
+                      {copyPlain("sidebar.stats.usage_source", { source })}
+                    </span>
+                  {/if}
+                </div>
               </div>
             </div>
           {/snippet}
@@ -215,7 +224,7 @@
             <div class="relative h-1 w-full">
               <div class="absolute inset-0 overflow-hidden rounded-full bg-foreground/15">
                 <div
-                  class="h-full rounded-full {barFillClass(w)}"
+                  class="h-full rounded-full {tileBarFillClass(w)}"
                   style:width="{w.remainingPercent === 0 ? 0 : Math.max(4, w.remainingPercent)}%"
                 ></div>
               </div>
@@ -233,7 +242,7 @@
                 <span class="truncate">{reset}</span>
                 {#if plan.resetCreditsCount > 0}
                   <span class="shrink-0 rounded-sm bg-foreground/8 px-1 py-0.5 text-3xs text-foreground/80">
-                    <Copy id="sidebar.stats.usage_credits_short" params={{ count: plan.resetCreditsCount }} />
+                    {copyPlain("sidebar.stats.usage_credits_short", { count: plan.resetCreditsCount })}
                   </span>
                 {/if}
               </div>
