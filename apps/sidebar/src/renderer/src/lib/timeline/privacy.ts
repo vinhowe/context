@@ -36,12 +36,15 @@ export function isExactNameMatch(query: string, title: string): boolean {
   return q.length > 0 && q === title.trim().toLowerCase();
 }
 
-/** Mirror Outliner thread privacy onto linked TimelineTasks (fail-closed to scoped browser session on transition). */
+/** Mirror Outliner thread privacy onto linked TimelineTasks (fail-closed to scoped browser session on transition).
+ *  Never clears a cached `private: true` flag until `allowClear` is true and every linked thread is loaded in `model`. */
 export function syncTaskPrivacyFromModel(
   state: TimelineState,
   model: Model,
+  opts: { readonly allowClear?: boolean } = {},
 ): { readonly state: TimelineState; readonly partitionUpdates: readonly TaskPartitionUpdate[] } {
   const scope = model.privacy.scope(model);
+  const allowClear = opts.allowClear !== false;
   let changed = false;
   const partitionUpdates: TaskPartitionUpdate[] = [];
 
@@ -49,6 +52,14 @@ export function syncTaskPrivacyFromModel(
   for (const task of state.tasks) {
     const privateThread = task.outlinerThreads.find((o) => scope.has(o.threadId));
     const derivedPrivate = privateThread !== undefined;
+    if (!derivedPrivate && isTaskPrivate(task)) {
+      const canClear =
+        allowClear && model.entries.size > 0 && task.outlinerThreads.every((o) => model.get(o.threadId) !== undefined);
+      if (!canClear) {
+        nextTasks.push(task);
+        continue;
+      }
+    }
     const nextPrivate = derivedPrivate ? true : undefined;
     const nextLabel = privateThread ? model.privacy.genericLabel(model, privateThread.threadId) : undefined;
     const transitionedPrivate = derivedPrivate && !isTaskPrivate(task);

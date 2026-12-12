@@ -119,6 +119,8 @@
   const timeline = new TimelineStore();
   const canvasBoardsStore = new CanvasBoardsStore();
   const liveFramesBridge = createLiveFramesBridge();
+  // Kick off IndexedDB load + hub sync immediately rather than waiting for onMount.
+  void outlinerStore.init().catch(() => undefined);
   const agentNotificationTracker = createAgentNotificationTracker();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive IPC dedupe bookkeeping mutated inside untrack
   const activeNotifiedKeys = new Set<string>();
@@ -327,8 +329,9 @@
   // invariant-ignore: no-unreasoned-effect -- mirrors Outliner thread privacy onto linked TimelineTasks and enforces fail-closed partitions
   $effect(() => {
     track(outlinerStore.rev);
+    const allowClear = outlinerStore.caughtUp;
     if (!outlinerStore.ready || timeline.state.tasks.length === 0) return;
-    const updates = untrack(() => timeline.syncPrivacyFromModel(outlinerStore.model));
+    const updates = untrack(() => timeline.syncPrivacyFromModel(outlinerStore.model, { allowClear }));
     for (const u of updates) {
       if (u.tabUids.length > 0) void browserStore.setTabPartition(u.tabUids, u.partition);
     }

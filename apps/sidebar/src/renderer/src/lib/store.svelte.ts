@@ -30,6 +30,7 @@ class Store {
   private readonly listeners: (() => void)[] = [];
   rev = $state(0);
   ready = $state(false);
+  caughtUp = $state(false);
   sync = $state<SyncStatus>({ state: "off", pending: 0 });
 
   /** This device: what its facts say they came from. */
@@ -62,7 +63,10 @@ class Store {
         if (this.ready) this.changed();
       },
       onStatus: (s) => {
-        if (this.ready) this.sync = s;
+        if (this.ready) {
+          this.sync = s;
+          this.caughtUp = log.isCaughtUp;
+        }
       },
     });
     this.log = log;
@@ -71,6 +75,7 @@ class Store {
     window.addEventListener("online", () => log.reconnectNow());
     if (this.early.length) this.commit(this.early.splice(0));
     this.sync = log.status;
+    this.caughtUp = log.isCaughtUp;
     this.ready = true;
     this.changed();
   }
