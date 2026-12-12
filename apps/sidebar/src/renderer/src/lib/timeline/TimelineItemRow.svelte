@@ -7,6 +7,7 @@
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
   import { rowTint } from "../stance";
+  import RowHoverActions from "./RowHoverActions.svelte";
   import { taskDotClass, type TimelineTask } from "./types";
 
   const {
@@ -102,13 +103,13 @@
   </GutterRow>
   {#if visible && !selected}
     <span
-      class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:hidden"
+      class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:opacity-0"
       aria-label={copyPlain("browser.multiplex.visible_in_pane")}
     ></span>
   {/if}
   {#if otherTasks.length > 0}
     <span
-      class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:hidden"
+      class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:opacity-0"
       aria-label={otherTasks.map((o) => o.name).join(", ")}
     >
       {#each otherTasks.slice(0, 3) as other (other.id)}
@@ -116,55 +117,57 @@
       {/each}
     </span>
   {/if}
-  <span data-row-action class="hidden shrink-0 items-center self-center group-hover/row:flex">
-    {#if onUnsplit}
-      <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+  {#if !editing}
+    <RowHoverActions group="row" {selected}>
+      {#if onUnsplit}
+        <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.multiplex.separate_split")}
+            class="size-4 text-muted-foreground hover:text-foreground"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onUnsplit();
+            }}
+          >
+            <Icon name="ungroup" class="size-2.5" />
+          </Button>
+        </Tooltip>
+      {:else}
+        <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.multiplex.open_in_split")}
+            class="size-4 text-muted-foreground hover:text-foreground"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onSplit();
+            }}
+          >
+            <Icon name="distribute-h" class="size-2.5" />
+          </Button>
+        </Tooltip>
+      {/if}
+      {@render extraAction?.()}
+      {#if onRemove}
         <Button
           variant="ghost"
           size="icon-xs"
           tabindex={-1}
-          aria-label={copyPlain("browser.multiplex.separate_split")}
+          aria-label={removeLabel ?? copyPlain("browser.timeline.close")}
           class="size-4 text-muted-foreground hover:text-foreground"
           onclick={(e: MouseEvent) => {
             e.stopPropagation();
-            onUnsplit();
+            onRemove();
           }}
         >
-          <Icon name="ungroup" class="size-2.5" />
+          <Icon name="x" class="size-2.5" />
         </Button>
-      </Tooltip>
-    {:else}
-      <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.multiplex.open_in_split")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onSplit();
-          }}
-        >
-          <Icon name="distribute-h" class="size-2.5" />
-        </Button>
-      </Tooltip>
-    {/if}
-    {@render extraAction?.()}
-    {#if onRemove}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={removeLabel ?? copyPlain("browser.timeline.close")}
-        class="size-4 text-muted-foreground hover:text-foreground"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-      >
-        <Icon name="x" class="size-2.5" />
-      </Button>
-    {/if}
-  </span>
+      {/if}
+    </RowHoverActions>
+  {/if}
 </div>

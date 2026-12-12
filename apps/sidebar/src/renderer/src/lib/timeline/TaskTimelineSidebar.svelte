@@ -26,6 +26,7 @@
     type SidebarTreeRow,
   } from "./sidebar-tree";
   import { sidebarItemLinkRef, sidebarItemSurface, type TaskSidebarItem } from "./task-items";
+  import RowHoverActions from "./RowHoverActions.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
@@ -981,16 +982,18 @@
               </span>
             </button>
           </GutterRow>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabindex={-1}
-            aria-label={copyPlain(unassignedOpen ? "browser.timeline.collapse" : "browser.timeline.expand")}
-            class="hidden size-4 self-center text-muted-foreground hover:text-foreground group-hover:inline-flex"
-            onclick={() => (unassignedOpen = !unassignedOpen)}
-          >
-            <Icon name={unassignedOpen ? "chevron-down" : "chevron-right"} class="size-2.5" />
-          </Button>
+          <RowHoverActions selected={unassignedHeaderSelected}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain(unassignedOpen ? "browser.timeline.collapse" : "browser.timeline.expand")}
+              class="size-4 text-muted-foreground hover:text-foreground"
+              onclick={() => (unassignedOpen = !unassignedOpen)}
+            >
+              <Icon name={unassignedOpen ? "chevron-down" : "chevron-right"} class="size-2.5" />
+            </Button>
+          </RowHoverActions>
         </div>
         {#if unassignedOpen && unassigned.length > 0}
           {#each unassigned as tab (tab.uid)}

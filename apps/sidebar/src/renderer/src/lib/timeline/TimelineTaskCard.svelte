@@ -13,6 +13,7 @@
   import { formatDuration } from "./model";
   import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
   import { buildTaskSidebarEntries, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
+  import RowHoverActions from "./RowHoverActions.svelte";
   import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
@@ -406,93 +407,99 @@
       {/if}
     </GutterRow>
 
-    <div class="hidden shrink-0 items-center self-center group-hover:flex">
-      <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.timeline.add_tab")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onNewTabInTask();
-          }}
-        >
-          <Icon name="plus" class="size-2.5" />
-        </Button>
-      </Tooltip>
-      <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.timeline.link_items")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onOpenLinkPicker("outliner");
-          }}
-        >
-          <Icon name="link" class="size-2.5" />
-        </Button>
-      </Tooltip>
+    {#if editingRow?.rowId !== tRowId}
       {#if entry.active}
-        <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+        <span
+          class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:opacity-0"
+        >
+          <Copy id="browser.timeline.now_badge" />
+        </span>
+      {:else if entry.durationMs > 0}
+        <span
+          class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:opacity-0"
+        >
+          {formatDuration(entry.durationMs)}
+        </span>
+      {/if}
+
+      <RowHoverActions selected={taskRowSelected}>
+        <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
           <Button
             variant="ghost"
             size="icon-xs"
             tabindex={-1}
-            aria-label={copyPlain("browser.timeline.pause_task")}
+            aria-label={copyPlain("browser.timeline.add_tab")}
             class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              onPauseTask();
+              onNewTabInTask();
             }}
           >
-            <Icon name="pause" class="size-2.5" />
+            <Icon name="plus" class="size-2.5" />
           </Button>
         </Tooltip>
-      {:else}
-        <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+        <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
           <Button
             variant="ghost"
             size="icon-xs"
             tabindex={-1}
-            aria-label={copyPlain("browser.timeline.delete_task")}
-            class="size-4 text-muted-foreground hover:text-destructive"
+            aria-label={copyPlain("browser.timeline.link_items")}
+            class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              onDeleteTask();
+              onOpenLinkPicker("outliner");
             }}
           >
-            <Icon name="trash" class="size-2.5" />
+            <Icon name="link" class="size-2.5" />
           </Button>
         </Tooltip>
-      {/if}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-        class="size-4 text-muted-foreground hover:text-foreground"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onToggleExpand();
-        }}
-      >
-        <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
-      </Button>
-    </div>
-
-    {#if entry.active}
-      <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
-        <Copy id="browser.timeline.now_badge" />
-      </span>
-    {:else if entry.durationMs > 0}
-      <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
-        {formatDuration(entry.durationMs)}
-      </span>
+        {#if entry.active}
+          <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.timeline.pause_task")}
+              class="size-4 text-muted-foreground hover:text-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onPauseTask();
+              }}
+            >
+              <Icon name="pause" class="size-2.5" />
+            </Button>
+          </Tooltip>
+        {:else}
+          <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.timeline.delete_task")}
+              class="size-4 text-muted-foreground hover:text-destructive"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onDeleteTask();
+              }}
+            >
+              <Icon name="trash" class="size-2.5" />
+            </Button>
+          </Tooltip>
+        {/if}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+          class="size-4 text-muted-foreground hover:text-foreground"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onToggleExpand();
+          }}
+        >
+          <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+        </Button>
+      </RowHoverActions>
     {/if}
   </div>
 
@@ -565,36 +572,38 @@
               </button>
             {/if}
           </GutterRow>
-          <span data-row-action class="hidden shrink-0 items-center self-center group-hover/split:flex">
-            <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+          {#if editingRow?.rowId !== sId}
+            <RowHoverActions group="split" selected={splitSelected}>
+              <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabindex={-1}
+                  aria-label={copyPlain("browser.multiplex.separate_split")}
+                  class="size-4 text-muted-foreground hover:text-foreground"
+                  onclick={(e: MouseEvent) => {
+                    e.stopPropagation();
+                    onUnsplitGroup(itemEntry.groupKey);
+                  }}
+                >
+                  <Icon name="ungroup" class="size-2.5" />
+                </Button>
+              </Tooltip>
               <Button
                 variant="ghost"
                 size="icon-xs"
                 tabindex={-1}
-                aria-label={copyPlain("browser.multiplex.separate_split")}
+                aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
                 class="size-4 text-muted-foreground hover:text-foreground"
                 onclick={(e: MouseEvent) => {
                   e.stopPropagation();
-                  onUnsplitGroup(itemEntry.groupKey);
+                  onToggleSplitExpand(sId);
                 }}
               >
-                <Icon name="ungroup" class="size-2.5" />
+                <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
               </Button>
-            </Tooltip>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-              class="size-4 text-muted-foreground hover:text-foreground"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onToggleSplitExpand(sId);
-              }}
-            >
-              <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
-            </Button>
-          </span>
+            </RowHoverActions>
+          {/if}
         </div>
         {#if splitExpanded}
           {#each itemEntry.items as member (member.key)}

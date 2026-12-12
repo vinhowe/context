@@ -30,6 +30,7 @@
     type AllSidebarRow,
   } from "./all-tree";
   import { SidebarVimKeySeq } from "./sidebar-tree";
+  import RowHoverActions from "./RowHoverActions.svelte";
   import type { TimelineStore } from "./store.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
@@ -563,7 +564,10 @@
               <span class="min-w-0 truncate"><Copy id={SECTION_COPY_ID[sectionRow.section]} /></span>
               {#if !sectionRow.expanded && sectionRow.count > 0}
                 <span
-                  class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                  class={cn(
+                    "ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-3xs font-normal text-muted-foreground tabular-nums",
+                    sectionRow.section === "tabs" && "group-hover:opacity-0",
+                  )}
                 >
                   {sectionRow.count}
                 </span>
@@ -571,19 +575,21 @@
             </button>
           </GutterRow>
           {#if sectionRow.section === "tabs"}
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain("browser.sidebar.new_tab")}
-              class="hidden size-4 self-center text-muted-foreground hover:text-foreground group-hover:inline-flex"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onNewTab();
-              }}
-            >
-              <Icon name="plus" class="size-2.5" />
-            </Button>
+            <RowHoverActions selected={rowSelected}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={copyPlain("browser.sidebar.new_tab")}
+                class="size-4 text-muted-foreground hover:text-foreground"
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  onNewTab();
+                }}
+              >
+                <Icon name="plus" class="size-2.5" />
+              </Button>
+            </RowHoverActions>
           {/if}
         </div>
       {:else if row.kind === "tab"}
@@ -680,7 +686,7 @@
                 <span class="min-w-0 truncate">{machine.label}</span>
                 {#if !machineExpanded && row.threadCount > 0}
                   <span
-                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-3xs font-normal text-muted-foreground tabular-nums group-hover:opacity-0"
                   >
                     {row.threadCount}
                   </span>
@@ -688,21 +694,23 @@
               </button>
             </Tooltip>
           </GutterRow>
-          <Tooltip label={copyPlain("browser.timeline.all_machine_settings")} side="top">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain("browser.timeline.all_machine_settings")}
-              class="hidden size-4 self-center text-muted-foreground hover:text-foreground group-hover:inline-flex"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                onOpenMachineSettings(machine.environmentId);
-              }}
-            >
-              <Icon name="settings" class="size-2.5" />
-            </Button>
-          </Tooltip>
+          <RowHoverActions selected={rowSelected}>
+            <Tooltip label={copyPlain("browser.timeline.all_machine_settings")} side="top">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={copyPlain("browser.timeline.all_machine_settings")}
+                class="size-4 text-muted-foreground hover:text-foreground"
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  onOpenMachineSettings(machine.environmentId);
+                }}
+              >
+                <Icon name="settings" class="size-2.5" />
+              </Button>
+            </Tooltip>
+          </RowHoverActions>
         </div>
       {:else if row.kind === "agent-project"}
         {@const project = row.project}
@@ -744,7 +752,7 @@
                 <span class="min-w-0 truncate">{project.title}</span>
                 {#if !projectExpanded && project.threads.length > 0}
                   <span
-                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                    class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-3xs font-normal text-muted-foreground tabular-nums"
                   >
                     {project.threads.length}
                   </span>
@@ -812,13 +820,13 @@
           </GutterRow>
           {#if stageVisible && !rowSelected}
             <span
-              class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:hidden"
+              class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:opacity-0"
               aria-label={copyPlain("browser.multiplex.visible_in_pane")}
             ></span>
           {/if}
           {#if otherTasks.length > 0}
             <span
-              class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:hidden"
+              class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:opacity-0"
               aria-label={otherTasks.map((o) => o.name).join(", ")}
             >
               {#each otherTasks.slice(0, 3) as other (other.id)}
@@ -826,43 +834,45 @@
               {/each}
             </span>
           {/if}
-          <span data-row-action class="hidden shrink-0 items-center self-center group-hover/row:flex">
-            <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+          {#if !editing}
+            <RowHoverActions group="row" selected={rowSelected}>
+              <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  tabindex={-1}
+                  aria-label={copyPlain("browser.multiplex.open_in_split")}
+                  class="size-4 text-muted-foreground hover:text-foreground"
+                  onclick={(e: MouseEvent) => {
+                    e.stopPropagation();
+                    onSplitSurface({
+                      kind: "agent",
+                      environmentId: thread.environmentId,
+                      threadId: thread.threadId,
+                    });
+                  }}
+                >
+                  <Icon name="distribute-h" class="size-2.5" />
+                </Button>
+              </Tooltip>
               <Button
                 variant="ghost"
                 size="icon-xs"
                 tabindex={-1}
-                aria-label={copyPlain("browser.multiplex.open_in_split")}
+                aria-label={copyPlain(
+                  thread.archived ? "browser.timeline.all_unarchive_thread" : "browser.timeline.all_archive_thread",
+                )}
                 class="size-4 text-muted-foreground hover:text-foreground"
                 onclick={(e: MouseEvent) => {
                   e.stopPropagation();
-                  onSplitSurface({
-                    kind: "agent",
-                    environmentId: thread.environmentId,
-                    threadId: thread.threadId,
-                  });
+                  if (thread.archived) onUnarchiveAgentThread(thread.environmentId, thread.threadId);
+                  else onArchiveAgentThread(thread.environmentId, thread.threadId);
                 }}
               >
-                <Icon name="distribute-h" class="size-2.5" />
+                <Icon name={thread.archived ? "archive-restore" : "archive"} class="size-2.5" />
               </Button>
-            </Tooltip>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabindex={-1}
-              aria-label={copyPlain(
-                thread.archived ? "browser.timeline.all_unarchive_thread" : "browser.timeline.all_archive_thread",
-              )}
-              class="size-4 text-muted-foreground hover:text-foreground"
-              onclick={(e: MouseEvent) => {
-                e.stopPropagation();
-                if (thread.archived) onUnarchiveAgentThread(thread.environmentId, thread.threadId);
-                else onArchiveAgentThread(thread.environmentId, thread.threadId);
-              }}
-            >
-              <Icon name={thread.archived ? "archive-restore" : "archive"} class="size-2.5" />
-            </Button>
-          </span>
+            </RowHoverActions>
+          {/if}
         </div>
       {:else if row.kind === "agent-more"}
         {@const moreProjectKey = row.projectKey}
@@ -930,7 +940,7 @@
               <span class="truncate"><Copy id="browser.timeline.all_archived" /></span>
               {#if !archExpanded && row.count > 0}
                 <span
-                  class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-2xs font-normal text-muted-foreground tabular-nums"
+                  class="ml-auto shrink-0 rounded-sm bg-muted px-1 font-sans text-3xs font-normal text-muted-foreground tabular-nums"
                 >
                   {row.count}
                 </span>

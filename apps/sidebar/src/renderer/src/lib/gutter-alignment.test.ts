@@ -45,4 +45,26 @@ describe("structural gutter baseline alignment (i-f69264)", () => {
       expect(readLib(file)).toMatch(/flex w-full items-start gap-1/);
     }
   });
+
+  it("keeps sidebar row hover actions strictly out of flex flow so hover never shifts layout", () => {
+    const hoverActions = readLib("timeline/RowHoverActions.svelte");
+    expect(hoverActions).toMatch(/\babsolute\b/);
+    expect(hoverActions).toContain("data-row-action");
+
+    const sidebarRows = [
+      "timeline/AllWorkspaceSidebar.svelte",
+      "timeline/TaskTimelineSidebar.svelte",
+      "timeline/TimelineTaskCard.svelte",
+      "timeline/TimelineItemRow.svelte",
+      "timeline/TimelineClosedTabs.svelte",
+    ];
+    for (const file of sidebarRows) {
+      const source = readLib(file);
+      expect(source, `${file} must route hover controls through RowHoverActions`).toContain("RowHoverActions");
+      expect(
+        source,
+        `${file} must not toggle display on hover in normal flex flow (use RowHoverActions or opacity-0)`,
+      ).not.toMatch(/group-hover(?:\/[a-z-]+)?:(?:hidden|flex|inline-flex|block|inline-block)\b/);
+    }
+  });
 });
