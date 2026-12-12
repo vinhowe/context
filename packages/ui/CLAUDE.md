@@ -6,7 +6,7 @@ Non-focus-trapping Svelte 5 UI primitives shared across `apps/canvas-web`, `pack
 
 - **Always use `<Icon name="..." />` from `@context/ui`** (never Lucide or Unicode UI symbols; enforced by `invariant/no-lucide-icons`).
 - All icons are stroke-only centerlines compiled from upstream `phosphor-icons/core/raw/duotone/` (MIT) into compact 1-line-per-icon definitions in `packages/ui/src/icons/data.ts`, grouped into four domains (`CORE_ICONS`, `CANVAS_ICONS`, `STATUS_ICONS`, `WORKSPACE_ICONS`).
-- **Visual contract (`Icon.svelte`, `icons/lighting.ts`):** top-left `(36,28)`→`(220,228)` studio key-light gradient (`Floor 0.38`, Lambertian `45%` mid-stop), per-icon contrast gain (`--icon-gain`, `--icon-surface-l`), and SVG `<mask>` precomposition per tier.
+- **Visual contract (`Icon.svelte`, `icons/lighting.ts`):** top-left `(36,28)`→`(220,228)` studio key-light gradient (`Floor 0.38`, Lambertian `45%` mid-stop), per-icon contrast gain (`--icon-gain`, `--icon-surface-l`), SVG `<mask>` precomposition per tier, and automatic optical stroke compensation below `16px` (`2 * (16 / px)^0.42`, inferred from `size` or Tailwind `size-*` classes — avoid manual `strokeWidth` magic numbers for small icons).
 
 ## Adding a Missing Icon
 

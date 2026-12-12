@@ -21,7 +21,7 @@
         onclick={() => onRemove(shot.id)}
       >
         <Copy id="dev.shot.chip_label" params={{ index: idx + 1, ext: shot.image.ext }} />
-        <Icon name="x" size={11} strokeWidth={2.2} />
+        <Icon name="x" size={11} />
       </button>
     {/each}
   </div>

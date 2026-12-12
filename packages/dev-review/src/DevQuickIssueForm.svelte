@@ -191,7 +191,7 @@
     {:else}
       <Tooltip label="Attach image files (or paste)" shortcut="⌘V" side="top">
         <button type="button" class={DEV_BTN.sm} data-add-shot-btn="true" onclick={() => fileInputEl?.click()}>
-          <Icon name="plus" size={12} strokeWidth={2.2} />
+          <Icon name="plus" size={12} />
           <span>{quickDraft.count > 0 ? "Add image" : "Image"}</span>
         </button>
       </Tooltip>
