@@ -10,6 +10,7 @@ import type { Feature } from "$shared/features";
 import { Assets, httpOf } from "./assets.js";
 import { capture } from "./capture.js";
 import { Cycle } from "./cycle.js";
+import { startContextDebugDaemon, type ContextDebugDaemon } from "./debug-daemon.js";
 import { initDiagnostics, markCleanShutdown, recordBreadcrumb } from "./diag.js";
 import {
   registerIpc,
@@ -269,6 +270,12 @@ function start(): void {
   // the first key after a while would wait on it (a frame held back for seconds).
   native?.noNap();
   const place = placeOf({ userData: app.getPath("userData"), logs: app.getPath("logs") });
+  if (!place.test && process.env.CONTEXT_DEBUG_SOCKET !== "0") {
+    debugDaemon = startContextDebugDaemon({
+      userData: app.getPath("userData"),
+      build: readRunningBuild(here),
+    });
+  }
   const device = deviceName();
   usage = startUsage(place.usage, device);
   const assets = new Assets(join(place.data, "assets"), place.hub ? httpOf(place.hub) : null);
@@ -386,10 +393,13 @@ let statsService: StatsService | null = null;
 let taskManagerService: TaskManagerService | null = null;
 let taskManagerWin: TaskManagerWindow | null = null;
 let externalUrls: ExternalUrlRouter | null = null;
+let debugDaemon: ContextDebugDaemon | null = null;
 
 /** Unified clean shutdown across ⌘Q (will-quit), SIGTERM/launchctl, and Restart to update. */
 async function prepareShutdown(): Promise<void> {
   markCleanShutdown();
+  await debugDaemon?.stop();
+  debugDaemon = null;
   taskManagerService?.dispose();
   taskManagerWin?.close();
   statsService?.stop();

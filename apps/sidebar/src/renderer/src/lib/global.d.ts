@@ -6,6 +6,7 @@ declare global {
   interface Window {
     sidebar: SidebarApi;
     __contextMemoryProbe?: () => ShellSurfaceItem[];
+    __contextDebug?: { readonly snapshot: () => Record<string, unknown> };
   }
 
   namespace svelteHTML {

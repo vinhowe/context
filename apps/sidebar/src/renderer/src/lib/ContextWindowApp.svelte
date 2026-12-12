@@ -49,6 +49,7 @@
   import { createContextTimelineHost } from "./timeline/host.svelte";
   import {
     hasLiveBrowserHoleInLayout,
+    listLeaves,
     primaryPaneIdForKind,
     visibleBrowserPaneIdsForLayout,
     visibleSurfaceKeysForLayout,
@@ -672,11 +673,82 @@
       ];
       return items;
     };
+    window.__contextDebug = {
+      snapshot: () => {
+        if (contextSecret || document.documentElement.hasAttribute("data-private")) {
+          return { private: true };
+        }
+        const layout = timeline.activeLayout;
+        const leaves = layout
+          ? listLeaves(layout.root).map((leaf) => {
+              const s = leaf.surface;
+              return {
+                paneId: leaf.id,
+                focused: leaf.id === layout.focusedPaneId,
+                kind: s.kind,
+                ...(s.kind === "agent"
+                  ? {
+                      environmentId: s.environmentId,
+                      threadId: s.threadId,
+                      summary:
+                        agentThreads.find((t) => t.environmentId === s.environmentId && t.threadId === s.threadId) ??
+                        null,
+                    }
+                  : s.kind === "terminal"
+                    ? { environmentId: s.environmentId, threadId: s.threadId, terminalId: s.terminalId }
+                    : s.kind === "browser"
+                      ? { tabUid: s.tabUid }
+                      : s.kind === "canvas"
+                        ? { boardId: s.boardId }
+                        : s.kind === "outliner"
+                          ? { threadId: s.threadId }
+                          : {}),
+              };
+            })
+          : [];
+        return {
+          private: false,
+          windowFocused,
+          sidebarMode: timeline.sidebarMode,
+          activeTask: timeline.activeTask
+            ? { id: timeline.activeTask.id, name: timeline.activeTask.name, color: timeline.activeTask.color }
+            : null,
+          taskCount: timeline.state.tasks.length,
+          focusedPaneId: layout?.focusedPaneId ?? null,
+          visiblePanes: leaves,
+          counts: {
+            liveTabs: liveTabs.length,
+            agentThreads: agentThreads.length,
+            terminals: terminals.length,
+            canvasBoards: canvasBoards.length,
+            outlinerThreads: outlinerThreads.length,
+          },
+          agentMachines: agentSections.map((m) => ({
+            environmentId: m.environmentId,
+            label: m.label,
+            kind: m.kind,
+            phase: m.phase,
+            note: m.note,
+            projectCount: m.projects.length,
+          })),
+          route: { view: agentsRoute.current.view },
+          build: buildInfo
+            ? {
+                runningSha: buildInfo.runningSha,
+                runningBranch: buildInfo.runningBranch ?? null,
+                runningDirty: buildInfo.runningDirty ?? false,
+                stagedSha: buildInfo.stagedSha,
+              }
+            : null,
+        };
+      },
+    };
     return () => {
       window.removeEventListener("focus", syncFocus);
       window.removeEventListener("blur", syncFocus);
       document.removeEventListener("visibilitychange", syncFocus);
       delete window.__contextMemoryProbe;
+      delete window.__contextDebug;
       stopListeners();
       slotRegistry.clear();
       stopTimelineClock();

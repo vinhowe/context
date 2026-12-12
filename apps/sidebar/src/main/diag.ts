@@ -20,11 +20,21 @@ export interface Problem {
 }
 
 const MAX_BYTES = 1_000_000;
+const MAX_RECENT_PROBLEMS = 200;
 /** Chromium console levels: 0 verbose, 1 info, 2 warning, 3 error. */
 const WARNING = 2;
 const ERROR = 3;
 const RELOAD_AFTER_MS = 500;
 const BREADCRUMB_FLUSH_MS = 2000;
+
+export interface RecordedProblem extends Problem {
+  readonly at: number;
+}
+
+export interface WatchedShell {
+  readonly wc: WebContents;
+  readonly label: string;
+}
 
 let logDir = "";
 let file = "";
@@ -34,6 +44,42 @@ let sessionClean = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 const breadcrumbs = new BreadcrumbRing();
 const watchedContents = new WeakSet<WebContents>();
+const activeShells = new Map<number, WatchedShell>();
+const recentProblems: RecordedProblem[] = [];
+const problemListeners = new Set<(p: RecordedProblem) => void>();
+const shellListeners = new Set<(shell: WatchedShell) => void>();
+
+/** Subscribe to live diagnostic problems reported in main or watched renderers. */
+export function subscribeDiagProblems(fn: (p: RecordedProblem) => void): () => void {
+  problemListeners.add(fn);
+  return () => {
+    problemListeners.delete(fn);
+  };
+}
+
+/** Subscribe to watched Context app shells (immediately replays currently active shells). */
+export function subscribeWatchedShells(fn: (shell: WatchedShell) => void): () => void {
+  shellListeners.add(fn);
+  for (const shell of activeShells.values()) {
+    if (!shell.wc.isDestroyed()) fn(shell);
+  }
+  return () => {
+    shellListeners.delete(fn);
+  };
+}
+
+/** Snapshot of main-process build info, lifecycle breadcrumbs, and recent problems. */
+export function getDiagSnapshot(): {
+  readonly build?: BuildMeta;
+  readonly breadcrumbs: ReturnType<BreadcrumbRing["snapshot"]>;
+  readonly recentProblems: readonly RecordedProblem[];
+} {
+  return {
+    ...(runningBuild ? { build: runningBuild } : {}),
+    breadcrumbs: breadcrumbs.snapshot(),
+    recentProblems: [...recentProblems],
+  };
+}
 
 function processMeta() {
   return {
@@ -88,10 +134,20 @@ function persistCrash(kind: CrashKind, details: { message: string; stack?: strin
 }
 
 export function report(p: Problem): void {
+  const recorded: RecordedProblem = { ...p, at: Date.now() };
+  recentProblems.push(recorded);
+  if (recentProblems.length > MAX_RECENT_PROBLEMS) recentProblems.shift();
+  for (const fn of problemListeners) {
+    try {
+      fn(recorded);
+    } catch {
+      /* listeners must never break diagnostics */
+    }
+  }
   try {
     if (!file) return;
     if (existsSync(file) && statSync(file).size > MAX_BYTES) renameSync(file, file.replace(/\.jsonl$/, ".1.jsonl"));
-    appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...p }) + "\n", "utf8");
+    appendFileSync(file, JSON.stringify({ at: new Date(recorded.at).toISOString(), ...p }) + "\n", "utf8");
   } catch {
     /* diagnostics must never take the app down */
   }
@@ -209,6 +265,19 @@ export function markCleanShutdown(): void {
 export function watchRenderer(wc: WebContents, label = "renderer", onGone?: () => void): void {
   if (watchedContents.has(wc)) return;
   watchedContents.add(wc);
+  const shell: WatchedShell = { wc, label };
+  const wcId = wc.id;
+  activeShells.set(wcId, shell);
+  wc.once("destroyed", () => {
+    activeShells.delete(wcId);
+  });
+  for (const fn of shellListeners) {
+    try {
+      fn(shell);
+    } catch {
+      /* listeners must never break window setup */
+    }
+  }
   wc.on("console-message", (ev) => {
     const level = ev.level === "error" ? ERROR : ev.level === "warning" ? WARNING : 0;
     if (level < WARNING) return;
