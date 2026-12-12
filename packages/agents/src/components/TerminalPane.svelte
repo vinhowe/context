@@ -92,22 +92,29 @@
   $effect(() => {
     const element = mountEl;
     if (!element) return;
-    const mounted = mountTerminalAttachment({
-      element,
-      environmentId,
-      threadId,
-      terminalId,
-      cwd,
-      worktreePath,
-      autoFocus: paneActive,
-      onClear: handleClear,
-      onOpenUrl,
-      onStatusChange: (nextStatus, nextError) => {
-        status = nextStatus;
-        errorText = nextError;
-      },
-      onScrollStateChange: (next) => (atBottom = next),
-    });
+    const envId = environmentId;
+    const tId = threadId;
+    const termId = terminalId;
+    const initialCwd = cwd;
+    const wtPath = worktreePath;
+    const mounted = untrack(() =>
+      mountTerminalAttachment({
+        element,
+        environmentId: envId,
+        threadId: tId,
+        terminalId: termId,
+        cwd: initialCwd,
+        worktreePath: wtPath,
+        autoFocus: paneActive,
+        onClear: handleClear,
+        onOpenUrl,
+        onStatusChange: (nextStatus, nextError) => {
+          status = nextStatus;
+          errorText = nextError;
+        },
+        onScrollStateChange: (next) => (atBottom = next),
+      }),
+    );
     surfaceRef = mounted.surface;
     return () => {
       mounted.dispose();

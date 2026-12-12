@@ -164,7 +164,7 @@
         class={cn(
           "flex h-7 shrink-0 items-center justify-between gap-1.5 border-b px-2 text-xs select-none transition-colors",
           focused
-            ? "border-primary/40 bg-sidebar-accent/70 text-foreground"
+            ? "border-primary/40 bg-sidebar-accent text-foreground"
             : "border-sidebar-border bg-sidebar text-muted-foreground",
         )}
         data-workspace-pane-header
