@@ -116,6 +116,7 @@ export class GhosttySurface {
 
   private mountListeners(): void {
     this.textarea.addEventListener("focus", this.onFocus);
+    // invariant-ignore: no-raw-dom-focus-loss -- pure Canvas2D terminal surface; mutates no Svelte state
     this.textarea.addEventListener("blur", this.onBlur);
     this.detachInput = attachGhosttyInput({
       container: this.container,

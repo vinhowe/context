@@ -322,7 +322,17 @@ export function attachLiveDrawableActivityListeners(
     { signal: ac.signal },
   );
   hostEl.addEventListener("focusin", () => setFocused(true), passive);
-  hostEl.addEventListener("focusout", () => setFocused(false), passive);
+  hostEl.addEventListener(
+    "focusout",
+    () => {
+      queueMicrotask(() => {
+        if (!ac.signal.aborted && !hostEl.contains(hostEl.ownerDocument.activeElement)) {
+          setFocused(false);
+        }
+      });
+    },
+    passive,
+  );
 
   return () => {
     ac.abort();

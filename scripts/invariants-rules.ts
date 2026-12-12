@@ -25,6 +25,7 @@ type InvariantRule =
   | "invariant/no-raw-popover-api"
   | "invariant/no-window-viewport-in-embedded-canvas"
   | "invariant/no-raw-focusout-close"
+  | "invariant/no-raw-dom-focus-loss"
   | "invariant/single-key-scope-classifier"
   | "invariant/no-main-thread-metal-wait"
   | "invariant/no-unbounded-image-decode"
@@ -340,6 +341,68 @@ function lintRawFocusoutClose(ctx: Ctx): void {
   });
 }
 
+const WINDOW_RECEIVER_RE = /^(?:window|win|globalThis)\??$/;
+const DEFERRED_FOCUS_LOSS_RE = /\b(?:afterFocusLoss|queueMicrotask)\s*\(/;
+
+function splitTopLevelArgs(args: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < args.length; i++) {
+    const ch = args[i];
+    if (ch === "(" || ch === "{" || ch === "[") depth++;
+    else if (ch === ")" || ch === "}" || ch === "]") depth = Math.max(0, depth - 1);
+    else if (ch === "," && depth === 0) {
+      parts.push(args.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = args.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function handlerDefersFocusLoss(masked: string, handlerExpr: string): boolean {
+  if (DEFERRED_FOCUS_LOSS_RE.test(handlerExpr)) return true;
+  if (!/^[A-Za-z_$][\w$]*$/.test(handlerExpr)) return false;
+  const declRe = new RegExp(`\\b(?:const|let|var|function)\\s+${handlerExpr}\\b`);
+  const decl = declRe.exec(masked);
+  if (!decl) return false;
+  const afterDecl = masked.slice(decl.index);
+  const brace = afterDecl.indexOf("{");
+  const semi = afterDecl.indexOf(";");
+  if (brace >= 0 && (semi < 0 || brace < semi)) {
+    const close = findBalanced(afterDecl, brace, "{", "}");
+    const body = afterDecl.slice(0, close < 0 ? afterDecl.length : close + 1);
+    return DEFERRED_FOCUS_LOSS_RE.test(body);
+  }
+  const stmt = semi < 0 ? afterDecl : afterDecl.slice(0, semi + 1);
+  return DEFERRED_FOCUS_LOSS_RE.test(stmt);
+}
+
+function lintRawDomFocusLoss(ctx: Ctx): void {
+  if (!isAppOrPkgSource(ctx.file) || ctx.file === "packages/ui/src/focus.ts") return;
+  const masked = ctx.view("allComments");
+  const re = /([A-Za-z0-9_$?.]+)\s*\.addEventListener\s*\(\s*["'](blur|focusout)["']\s*,/g;
+  for (const m of masked.matchAll(re)) {
+    const receiver = m[1] ?? "";
+    const eventName = m[2] ?? "focusout";
+    if (WINDOW_RECEIVER_RE.test(receiver)) continue;
+    const openParen = masked.indexOf("(", m.index + receiver.length);
+    const closeParen = openParen >= 0 ? findBalanced(masked, openParen, "(", ")") : -1;
+    const args = openParen >= 0 && closeParen > openParen ? masked.slice(openParen + 1, closeParen) : "";
+    const handlerExpr = splitTopLevelArgs(args)[1] ?? "";
+    if (handlerExpr && handlerDefersFocusLoss(masked, handlerExpr)) continue;
+    pushFinding(ctx, {
+      line: lineAt(ctx.starts, m.index),
+      rule: "invariant/no-raw-dom-focus-loss",
+      subject: `addEventListener(${eventName})`,
+      message:
+        "Defer reactive updates inside manual DOM `blur`/`focusout` listeners using `afterFocusLoss(...)` from `@context/ui` (or `queueMicrotask`). Svelte 5 only wraps template `onblur`/`onfocusout` with `without_reactive_context`, so synchronous DOM-teardown `blur`/`focusout` in manual listeners throws `state_unsafe_mutation`. For non-Svelte DOM listeners, add `// invariant-ignore: no-raw-dom-focus-loss -- <reason>`.",
+    });
+  }
+}
+
 function findLoopBodies(masked: string, headerRe: RegExp): { headerIndex: number; body: string }[] {
   const out: { headerIndex: number; body: string }[] = [];
   for (const m of masked.matchAll(headerRe)) {
@@ -451,6 +514,7 @@ export function lintInvariantFile(file: string, source: string): InvariantProble
   runRegexRules(ctx, PER_FILE_RULES);
   if (file.endsWith(".swift")) return ctx.out;
   lintRawFocusoutClose(ctx);
+  lintRawDomFocusLoss(ctx);
   lintSvelteEffectSafety(ctx);
   if (isTestOrBrowser(file)) lintLoopInvariants(ctx);
   return ctx.out;

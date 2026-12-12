@@ -356,6 +356,7 @@ function createRarityPlugin(triggers: ReadonlySet<CharFindKey>): Extension {
 
       constructor(view: EditorView) {
         this.view = view;
+        // invariant-ignore: no-raw-dom-focus-loss -- pure CodeMirror ViewPlugin; mutates no Svelte state
         view.dom.addEventListener("focusout", this.onFocusOut);
         this.attach();
       }

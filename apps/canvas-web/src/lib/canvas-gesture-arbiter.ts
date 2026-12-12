@@ -156,6 +156,7 @@ export class CanvasGestureArbiter {
     this.target.addEventListener("pointermove", this.handlePointerMove, true);
     this.target.addEventListener("pointerup", this.handlePointerUp, true);
     this.target.addEventListener("pointercancel", this.handlePointerCancel, true);
+    // invariant-ignore: no-raw-dom-focus-loss -- Window blur listener; mutates no Svelte state
     this.target.addEventListener("blur", this.handleBlur);
   }
 

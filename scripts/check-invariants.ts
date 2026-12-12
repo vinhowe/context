@@ -46,6 +46,7 @@ const ALWAYS_CLEAN_RULES = new Set([
   "invariant/no-raw-popover-api",
   "invariant/no-window-viewport-in-embedded-canvas",
   "invariant/no-raw-focusout-close",
+  "invariant/no-raw-dom-focus-loss",
   "invariant/single-key-scope-classifier",
   "invariant/no-main-thread-metal-wait",
   "invariant/no-unbounded-image-decode",

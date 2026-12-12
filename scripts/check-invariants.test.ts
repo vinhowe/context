@@ -447,4 +447,30 @@ void describe("test-hygiene and suppression invariants", () => {
     // Canonical key-scope.ts is allowed to own the selector.
     assert.deepEqual(lintInvariantFile("packages/ui/src/key-scope.ts", badScope), []);
   });
+
+  void it("flags synchronous state-mutating manual DOM blur/focusout listeners and accepts afterFocusLoss/queueMicrotask/window", () => {
+    const bad = `
+      const onFocusOut = () => setFocused(false);
+      host.addEventListener("focusout", onFocusOut);
+      node.addEventListener("blur", () => commit(false));
+    `;
+    assert.deepEqual(
+      lintInvariantFile("packages/agents/src/components/Foo.svelte", bad).map((p) => [p.rule, p.subject]),
+      [
+        ["invariant/no-raw-dom-focus-loss", "addEventListener(focusout)"],
+        ["invariant/no-raw-dom-focus-loss", "addEventListener(blur)"],
+      ],
+    );
+
+    const good = `
+      const onFocusOut = (e) => afterFocusLoss(host, e, () => setFocused(false));
+      host.addEventListener("focusout", onFocusOut);
+      doc.addEventListener("focusout", () => queueMicrotask(sync), true);
+      window.addEventListener("blur", () => onBlur());
+      win?.addEventListener("blur", () => onBlur());
+      // invariant-ignore: no-raw-dom-focus-loss -- pure CodeMirror plugin
+      view.dom.addEventListener("focusout", this.onFocusOut);
+    `;
+    assert.deepEqual(lintInvariantFile("packages/agents/src/components/Foo.svelte", good), []);
+  });
 });
