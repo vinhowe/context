@@ -501,4 +501,48 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     });
     expect(hOnlyScoped.pool.activeTabUid).toBeNull();
   });
+
+  it("prevents stale single-slot setLayout and non-split focus bounces from flashing between tabs", () => {
+    const h = makeHarness();
+    const a = h.pool.create(h.win, "https://a.example/", true, false);
+    const b = h.pool.create(h.win, "https://b.example/", false, false);
+    const slotRect = { x: 240, y: 40, rightInset: 0, bottomInset: 0, width: 900, height: 700 };
+
+    // Mount Tab A in single-slot layout.
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      shellOnTop: false,
+      slots: [{ ...slotRect, tabUid: a.uid, active: true }],
+    });
+    h.tabEvents.length = 0;
+
+    // Switch to Tab B, then simulate a stale pre-switch setLayout(A) + delayed focus bounce on Tab A.
+    h.pool.select(b.uid);
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      shellOnTop: false,
+      slots: [{ ...slotRect, tabUid: a.uid, active: true }],
+    });
+    (a.wc as unknown as { emit: (ev: string) => void }).emit("focus");
+
+    // Tab B stays active and mounted; zero ping-pong `activated: A` events emitted.
+    expect(h.pool.activeTabUid).toBe(b.uid);
+    expect(h.tabEvents).toEqual([]);
+
+    // In a real 2-tab split, clicking inside the unfocused mounted pane DOES emit `activated`.
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      shellOnTop: false,
+      slots: [
+        { ...slotRect, width: 450, tabUid: b.uid, active: true },
+        { ...slotRect, x: 690, width: 450, tabUid: a.uid, active: false },
+      ],
+    });
+    (a.wc as unknown as { emit: (ev: string) => void }).emit("focus");
+    expect(h.pool.activeTabUid).toBe(a.uid);
+    expect(h.tabEvents).toEqual([{ kind: "activated", uid: a.uid }]);
+  });
 });

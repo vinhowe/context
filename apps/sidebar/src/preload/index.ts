@@ -26,9 +26,15 @@ function parseUvRect(raw: unknown): CanvasLiveFrameUvRect | undefined {
 }
 
 function ipcListen<T>(channel: string, cb: (payload: T) => void): () => void {
-  const handler = (_e: Electron.IpcRendererEvent, payload: T) => cb(payload);
+  // Always discard `cb`'s return value: returning a Svelte `$state` proxy from a shorthand
+  // arrow callback across Electron's contextBridge throws `An object could not be cloned`.
+  const handler = (_e: Electron.IpcRendererEvent, payload: T) => {
+    cb(payload);
+  };
   ipcRenderer.on(channel, handler);
-  return () => ipcRenderer.removeListener(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
 }
 
 function bindEntries(
@@ -56,7 +62,9 @@ function buildCoreBridge(): CorePreloadApi {
         ipcRenderer.send(ch, ...args),
   );
   bindEntries(out, CORE_IPC_SPEC.on, (ch) => (cb: (payload: unknown) => void) => {
-    ipcRenderer.on(ch, (_e, payload: unknown) => cb(payload));
+    ipcRenderer.on(ch, (_e, payload: unknown) => {
+      cb(payload);
+    });
   });
   bindEntries(out, CORE_IPC_SPEC.listen, (ch) => (cb: (payload: unknown) => void) => ipcListen(ch, cb));
   return out as unknown as CorePreloadApi;

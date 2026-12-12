@@ -231,6 +231,8 @@ function reorderPinnedTabsFirst(tabs: Map<string, ManagedTab>): void {
   for (const [k, v] of ordered) tabs.set(k, v);
 }
 
+const STALE_SINGLE_SLOT_GUARD_MS = 250;
+
 export class BrowserTabPool {
   private readonly tabs = new Map<string, ManagedTab>();
   private readonly viewHost: BrowserViewHost;
@@ -238,6 +240,9 @@ export class BrowserTabPool {
   private layout: BrowserViewportLayout = EMPTY_VIEWPORT_LAYOUT;
   private htmlFullscreen = false;
   private notifyingExtensions = false;
+  private pendingSingleSlotUid: string | null = null;
+  private pendingSingleSlotAt = 0;
+  private suppressingFocusActivate = false;
 
   constructor(private readonly deps: TabPoolDeps) {
     this.viewHost = new BrowserViewHost(deps.getShellView);
@@ -396,6 +401,12 @@ export class BrowserTabPool {
     this.materializeIfNeeded(tab);
     const changed = this.activeUid !== tab.uid;
     this.activeUid = tab.uid;
+    if (!this.layout.slots || this.layout.slots.length <= 1) {
+      this.pendingSingleSlotUid = tab.uid;
+      this.pendingSingleSlotAt = Date.now();
+    } else {
+      this.pendingSingleSlotUid = null;
+    }
     this.deps.onTargetUrl?.("");
     if (changed) this.notifyExtensionSelected(tab);
     this.syncSingleSlotLayout(tab);
@@ -590,7 +601,13 @@ export class BrowserTabPool {
   private focusTabByUid(uid: string): void {
     if (!this.canFocusHost()) return;
     const tab = this.tabs.get(uid);
-    if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.focus();
+    if (!tab?.wc || tab.wc.isDestroyed()) return;
+    this.suppressingFocusActivate = true;
+    try {
+      tab.wc.focus();
+    } finally {
+      this.suppressingFocusActivate = false;
+    }
   }
 
   private focusShell(): void {
@@ -600,14 +617,28 @@ export class BrowserTabPool {
   }
 
   setLayout(next: BrowserViewportLayout): void {
-    const becameVisible = !this.layout.visible && next.visible;
+    let effectiveNext = next;
+    if (!next.visible || next.slots?.length !== 1) {
+      this.pendingSingleSlotUid = null;
+    } else if (this.pendingSingleSlotUid !== null) {
+      const only = next.slots[0];
+      const fresh = Date.now() - this.pendingSingleSlotAt <= STALE_SINGLE_SLOT_GUARD_MS;
+      if (only?.tabUid === this.pendingSingleSlotUid || !fresh || !this.tabs.has(this.pendingSingleSlotUid)) {
+        this.pendingSingleSlotUid = null;
+      } else if (only) {
+        // Stale pre-switch geometry arrived before renderer flushed `selectTab`: keep bounds
+        // without flashing the mounted WebContentsView back to the previous tab.
+        effectiveNext = { ...next, slots: [{ ...only, tabUid: this.pendingSingleSlotUid }] };
+      }
+    }
+    const becameVisible = !this.layout.visible && effectiveNext.visible;
     const prevFocusTarget = this.activeBrowserFocusTarget(this.layout);
-    this.layout = next;
+    this.layout = effectiveNext;
     // Never mutate `activeUid` from layout geometry (otherwise stale in-flight layouts oscillate with `browser:tabs`).
-    const uidsToMaterialize = !next.visible
+    const uidsToMaterialize = !effectiveNext.visible
       ? []
-      : next.slots && next.slots.length > 0
-        ? next.slots.map((s) => s.tabUid)
+      : effectiveNext.slots && effectiveNext.slots.length > 0
+        ? effectiveNext.slots.map((s) => s.tabUid)
         : becameVisible && this.activeUid !== null
           ? [this.activeUid]
           : [];
@@ -620,7 +651,7 @@ export class BrowserTabPool {
     }
     if (materialized) this.deps.onTabsChanged();
     this.syncMountedView();
-    const nextFocusTarget = this.activeBrowserFocusTarget(next);
+    const nextFocusTarget = this.activeBrowserFocusTarget(effectiveNext);
     if (nextFocusTarget !== null && nextFocusTarget !== prevFocusTarget) {
       this.focusTabByUid(nextFocusTarget);
     } else if (prevFocusTarget !== null && nextFocusTarget === null) {
@@ -844,7 +875,12 @@ export class BrowserTabPool {
       this.deps.onInputAction?.(action);
     });
     wc.on("focus", () => {
-      if (tab.uid === this.activeUid) return;
+      if (this.suppressingFocusActivate || tab.uid === this.activeUid) return;
+      // Only treat native WebContents focus as a tab switch when multiple browser tabs are
+      // simultaneously mounted in a split view and the user clicked a different mounted pane.
+      const slots = this.layout.slots;
+      if (!this.layout.visible || !slots || slots.length < 2) return;
+      if (!slots.some((s) => s.tabUid === tab.uid)) return;
       this.activeUid = tab.uid;
       this.notifyExtensionSelected(tab);
       this.deps.onTabsChanged();
