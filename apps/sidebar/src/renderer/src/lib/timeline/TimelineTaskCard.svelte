@@ -99,17 +99,12 @@
       terminalCount,
   );
   const hasItems = $derived(itemCount > 0 || closedItems.length > 0);
-  const taskAgentRollup = $derived<AgentStatusRollup | null>(
-    rollupAgentStatuses(
-      entry.task.agentThreads.map((a) => agentByKey.get(`${a.environmentId}/${a.threadId}`)?.status ?? "idle"),
-    ),
-  );
+  const taskAgentRollup = $derived<AgentStatusRollup | null>(ctrl.taskAgentRollups.get(entry.task.id) ?? null);
 
   function rollupIcon(rollup: AgentStatusRollup): { readonly status: AgentThreadStatus; readonly text: string } {
     if (rollup.kind === "attention") return { status: "input", text: "text-warning" };
     if (rollup.kind === "failed") return { status: "failed", text: "text-destructive" };
-    if (rollup.kind === "done") return { status: "done", text: "text-success" };
-    return { status: "working", text: "text-info" };
+    return { status: "done", text: "text-success" };
   }
 
   const hasFocusedChild = $derived(
@@ -506,17 +501,18 @@
         >
           {displayName}
         </span>
-        {#if !effectiveExpanded && !hiddenPrivate && taskAgentRollup}
+        {#if !effectiveExpanded && taskAgentRollup}
           {@const ri = rollupIcon(taskAgentRollup)}
           <span
             class={cn(
               "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
+              hiddenPrivate && "ml-auto",
               ri.text,
             )}
             data-task-rollup={taskAgentRollup.kind}
           >
             <AgentStatusDot status={ri.status} />
-            {#if taskAgentRollup.count > 1}{taskAgentRollup.count}{/if}
+            {#if !hiddenPrivate && taskAgentRollup.count > 1}{taskAgentRollup.count}{/if}
           </span>
         {/if}
         {#if !effectiveExpanded && !hiddenPrivate && itemCount > 0}

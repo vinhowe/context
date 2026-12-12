@@ -55,7 +55,7 @@ export interface AgentQuestionPreview {
   readonly extraCount: number;
 }
 
-export type AgentStatusRollupKind = "attention" | "failed" | "done" | "working";
+export type AgentStatusRollupKind = "attention" | "failed" | "done";
 
 export interface AgentStatusRollup {
   readonly kind: AgentStatusRollupKind;

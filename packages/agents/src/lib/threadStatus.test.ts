@@ -172,10 +172,11 @@ describe("threadStatus", () => {
     expect(formatQuestionPreview([])).toBeNull();
   });
 
-  it("rolls up collapsed task statuses by urgency (attention > failed > done > working)", () => {
+  it("rolls up collapsed task statuses by urgency (attention > failed > done) and stays quiet when only working", () => {
     expect(rollupAgentStatuses(["idle", "working", "done"])).toEqual({ kind: "done", count: 1 });
     expect(rollupAgentStatuses(["done", "failed", "working"])).toEqual({ kind: "failed", count: 1 });
-    expect(rollupAgentStatuses(["failed", "input", "approval"])).toEqual({ kind: "attention", count: 2 });
+    expect(rollupAgentStatuses(["failed", "done", "input", "approval"])).toEqual({ kind: "attention", count: 2 });
+    expect(rollupAgentStatuses(["working", "preparing", "waiting", "idle"])).toBeNull();
     expect(rollupAgentStatuses(["idle"])).toBeNull();
   });
 
