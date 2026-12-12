@@ -1,21 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft, type Ev } from "./model";
+import { createClock, createDraft as create } from "$tests/test-helpers";
+import type { Draft, Model } from "./model";
 import { addDays, dayOf, suggestions, waitingUntil, type DayItem } from "./plan";
 import { inverseOf } from "./undo";
-import { newId } from "./ids";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-03T09:00:00Z");
-function stamp(d: Draft): Ev {
-  clock += 1000;
-  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
-}
-function run(...drafts: Draft[]): Model {
-  const m = localModel();
-  for (const d of drafts) m.apply(stamp(d));
-  return m;
-}
-const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
+const { stamp, makeModel: run } = createClock("2026-10-03T09:00:00Z");
 const commit = (entry: string, day: string, more: { limit?: number; at?: string } = {}): Draft => ({
   type: "commit",
   data: { entry, day, ...more },

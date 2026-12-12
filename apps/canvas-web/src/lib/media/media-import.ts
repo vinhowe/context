@@ -1,38 +1,37 @@
-import { isTypingTarget } from "../pointer-modifiers.ts";
+import { canvasApiUrl } from "../host-config.ts";
 import { extractBareHttpUrl, pasteBareUrlToCanvas } from "../link-unfurl.ts";
+import { isTypingTarget } from "../pointer-modifiers.ts";
 import type { CanvasBridge } from "../wasm/bridge.ts";
-import { canvasCall } from "../wasm/client-delegates.ts";
-import { type BlobCache, MAX_BLOB_BYTES, type MediaMime, validateMediaMagic } from "./blob-cache.ts";
-import {
-  clampMediaWorldSize,
-  clampPdfPageSize,
-  decodeImageNaturalSize,
-  MAX_AUTO_PDF_PAGES,
-  type MediaCreateItem,
-  PDF_COLUMN_GAP,
-  uploadAndSeedMediaBlob,
-  type WorldPoint,
-} from "./media-import-helpers.ts";
-import { type MediaNoticeId, type PdfRangePromptState, promptPdfRange, showMediaNotice } from "./media-import-ui.ts";
+import { canvasCall, staticCall } from "../wasm/client-delegates.ts";
+import { type BlobCache, computeSha256Hex, MAX_BLOB_BYTES, type MediaMime, validateMediaMagic } from "./blob-cache.ts";
+import { decodeHtmlImageSource } from "./hdr-image.ts";
 import type { PdfRasterizer } from "./pdf-rasterizer.ts";
 
-export interface AttachMediaDropPasteOptions {
-  getBridge: () => CanvasBridge | null;
-  isReadOnly: () => boolean;
-  isGuest: () => boolean;
-  isActive?: (() => boolean) | undefined;
-  blobCache: BlobCache;
-  pdfRasterizer: PdfRasterizer;
-  onCommitted: () => void;
-  fetchImpl?: typeof fetch | undefined;
-  onReady?: ((importFiles: (files: readonly File[]) => void) => void) | undefined;
+export type MediaNoticeId = "media.import_unsupported" | "media.import_too_large" | "media.import_failed";
+
+export interface PdfRangePromptState {
+  fileName: string;
+  pageCount: number;
+}
+
+export interface MediaImportUiState {
+  noticeCopyId: MediaNoticeId | null;
+  pdfPrompt: PdfRangePromptState | null;
+}
+
+export interface MediaCreateItem {
+  source: { kind: "image"; blob: string; mime: MediaMime } | { kind: "pdf_page"; blob: string; page_index: number };
+  width: number;
+  height: number;
+  is_locked: false;
 }
 
 export interface MediaImportContext {
   getBridge: () => CanvasBridge | null;
-  getViewportSize: () => { width: number; height: number };
+  getViewportSize?: (() => { width: number; height: number }) | undefined;
   isReadOnly: () => boolean;
   isGuest: () => boolean;
+  isActive?: (() => boolean) | undefined;
   blobCache: BlobCache;
   pdfRasterizer: PdfRasterizer;
   onCommitted: () => void;
@@ -41,58 +40,166 @@ export interface MediaImportContext {
   promptRange?: ((prompt: PdfRangePromptState) => Promise<number[] | null>) | undefined;
   showNotice?: ((copyId: MediaNoticeId) => void) | undefined;
   createImageBitmapImpl?: ((blob: Blob) => Promise<ImageBitmap>) | undefined;
+  onReady?: ((importFiles: (files: readonly File[]) => void) => void) | undefined;
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!target || typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
-  return isTypingTarget(target) || target.closest("[contenteditable='true'], [contenteditable='']") !== null;
+const MAX_AUTO_PDF_PAGES = 10;
+const PDF_COLUMN_GAP = 24;
+const DEFAULT_NOTICE_MS = 5_000;
+
+let uiState: MediaImportUiState = { noticeCopyId: null, pdfPrompt: null };
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingResolve: ((pages: number[] | null) => void) | null = null;
+const uiListeners = new Set<(next: MediaImportUiState) => void>();
+
+function notifyUi(): void {
+  const snapshot: MediaImportUiState = { ...uiState };
+  for (const listener of uiListeners) listener(snapshot);
 }
 
-function hasFileTransfer(dt: DataTransfer | null): boolean {
-  if (!dt) return false;
-  if (dt.files.length > 0) return true;
-  return Array.from(dt.types).includes("Files");
-}
-
-function extractClipboardFiles(dt: DataTransfer | null): File[] {
-  if (!dt) return [];
-  if (dt.files.length > 0) return Array.from(dt.files);
-  const out: File[] = [];
-  for (const item of Array.from(dt.items)) {
-    if (item.kind !== "file") continue;
-    const file = item.getAsFile();
-    if (file) out.push(file);
+function clearNoticeTimer(): void {
+  if (noticeTimer !== null) {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
   }
-  return out;
+}
+
+function resolvePendingPrompt(pages: number[] | null): void {
+  const resolve = pendingResolve;
+  pendingResolve = null;
+  resolve?.(pages);
+}
+
+/** Subscribe to media import notices and PDF range prompt state; invokes immediately with current state. */
+export function subscribeMediaImportUi(listener: (next: MediaImportUiState) => void): () => void {
+  uiListeners.add(listener);
+  listener({ ...uiState });
+  return () => {
+    uiListeners.delete(listener);
+  };
+}
+
+/** Display a transient media import error notice (`role="status"`), auto-dismissed after `durationMs`. */
+export function showMediaNotice(copyId: MediaNoticeId, durationMs = DEFAULT_NOTICE_MS): void {
+  clearNoticeTimer();
+  uiState = { ...uiState, noticeCopyId: copyId };
+  notifyUi();
+  if (durationMs > 0) {
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      if (uiState.noticeCopyId === copyId) {
+        uiState = { ...uiState, noticeCopyId: null };
+        notifyUi();
+      }
+    }, durationMs);
+  }
+}
+
+/** Dismiss any currently visible media import notice immediately. */
+export function dismissMediaNotice(): void {
+  clearNoticeTimer();
+  if (uiState.noticeCopyId === null) return;
+  uiState = { ...uiState, noticeCopyId: null };
+  notifyUi();
+}
+
+/** Open the `>10`-page PDF range dialog, resolving any previously open prompt with `null`. */
+export function promptPdfRange(prompt: PdfRangePromptState): Promise<number[] | null> {
+  resolvePendingPrompt(null);
+  return new Promise((resolve) => {
+    pendingResolve = resolve;
+    uiState = { ...uiState, pdfPrompt: prompt };
+    notifyUi();
+  });
+}
+
+/** Confirm the active PDF range prompt with 0-based page indices. */
+export function confirmPdfRange(pages: number[]): void {
+  uiState = { ...uiState, pdfPrompt: null };
+  notifyUi();
+  resolvePendingPrompt(pages);
+}
+
+/** Cancel the active PDF range prompt (`null` resolution). */
+export function cancelPdfRange(): void {
+  uiState = { ...uiState, pdfPrompt: null };
+  notifyUi();
+  resolvePendingPrompt(null);
+}
+
+/** Clear timers, cancel any pending PDF range prompt (`null`), and reset UI state. */
+export function resetMediaImportUi(): void {
+  clearNoticeTimer();
+  const hadState = uiState.noticeCopyId !== null || uiState.pdfPrompt !== null;
+  uiState = { noticeCopyId: null, pdfPrompt: null };
+  resolvePendingPrompt(null);
+  if (hadState) notifyUi();
+}
+
+/** Parse 1-based page range string (`"all"`, `"1-3"`, `"2, 4-6"`) via canonical Rust `canvas-client`. */
+export function parsePdfPageRange(raw: string, maxPages: number): number[] | null {
+  if (!Number.isInteger(maxPages) || maxPages < 1) return null;
+  return staticCall<number[] | null>("parse_pdf_page_range", { raw, max_pages: maxPages });
+}
+
+/** Clamp raster image natural dimensions to `[24..640]` world units via canonical Rust `canvas-client`. */
+export function clampMediaWorldSize(naturalW: number, naturalH: number): { width: number; height: number } {
+  return staticCall<{ width: number; height: number }>("clamp_media_world_size", {
+    natural_w: naturalW,
+    natural_h: naturalH,
+  });
+}
+
+/** Scale PDF point dimensions to bounded canvas world size via canonical Rust `canvas-client`. */
+export function clampPdfPageSize(page: { widthPt: number; heightPt: number } | undefined): {
+  width: number;
+  height: number;
+} {
+  return staticCall<{ width: number; height: number }>("clamp_pdf_page_size", {
+    width_pt: page?.widthPt ?? Number.NaN,
+    height_pt: page?.heightPt ?? Number.NaN,
+  });
+}
+
+function noticeForUploadStatus(status: number): MediaNoticeId {
+  if (status === 413) return "media.import_too_large";
+  if (status === 400 || status === 415) return "media.import_unsupported";
+  return "media.import_failed";
+}
+
+async function decodeImageNaturalSize(
+  bytes: Uint8Array,
+  mime: MediaMime,
+  createBitmapImpl?: (blob: Blob) => Promise<ImageBitmap>,
+): Promise<{ width: number; height: number } | null> {
+  const createBitmap =
+    createBitmapImpl ??
+    (typeof globalThis.createImageBitmap === "function" ? globalThis.createImageBitmap.bind(globalThis) : null);
+  if (createBitmap) {
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createBitmap(new Blob([new Uint8Array(bytes)], { type: mime }));
+      if (Number.isFinite(bitmap.width) && Number.isFinite(bitmap.height) && bitmap.width > 0 && bitmap.height > 0) {
+        return { width: bitmap.width, height: bitmap.height };
+      }
+    } catch {
+      // Fall through to HTMLImageElement fallback when no explicit test stub was passed.
+    } finally {
+      bitmap?.close();
+    }
+  }
+  if (createBitmapImpl) return null;
+  const html = await decodeHtmlImageSource(bytes, mime);
+  if (!html) return null;
+  try {
+    return { width: html.width, height: html.height };
+  } finally {
+    html.release();
+  }
 }
 
 function isContextActive(ctx: MediaImportContext, startBridge: CanvasBridge): boolean {
   return !ctx.signal?.aborted && !ctx.isReadOnly() && ctx.getBridge() === startBridge;
-}
-
-function commitMediaItems(args: SingleImportArgs, items: readonly MediaCreateItem[]): void {
-  if (!isContextActive(args.ctx, args.startBridge) || items.length === 0) return;
-  const spec = {
-    items,
-    ...(args.anchorScreen ? { screen_x: args.anchorScreen.x, screen_y: args.anchorScreen.y } : {}),
-    gap: PDF_COLUMN_GAP,
-    select_created: true,
-  };
-  try {
-    const created = canvasCall<string[] | null>(
-      args.startBridge.canvas,
-      "create_media",
-      { spec_json: JSON.stringify(spec) },
-      null,
-    );
-    if (!Array.isArray(created) || created.length === 0) {
-      args.notify("media.import_failed");
-      return;
-    }
-    args.ctx.onCommitted();
-  } catch {
-    args.notify("media.import_failed");
-  }
 }
 
 async function readValidatedMediaFile(
@@ -124,134 +231,53 @@ async function readValidatedMediaFile(
   return { bytes, mime };
 }
 
-interface SingleImportArgs {
-  file: File;
-  bytes: Uint8Array;
-  mime: MediaMime;
-  anchorScreen: WorldPoint | null;
-  startBridge: CanvasBridge;
-  ctx: MediaImportContext;
-  fetchImpl: typeof fetch;
-  notify: (id: MediaNoticeId) => void;
-}
-
-function uploadForActiveContext(args: SingleImportArgs): Promise<{ sha256: string; mime: MediaMime } | null> {
-  const isActive = () => isContextActive(args.ctx, args.startBridge);
-  return uploadAndSeedMediaBlob({
-    bytes: args.bytes,
-    mime: args.mime,
-    blobCache: args.ctx.blobCache,
-    fetchImpl: args.fetchImpl,
-    showNotice: (id) => {
-      if (isActive()) args.notify(id);
-    },
-    isActive,
-  });
-}
-
-async function importSingleImage(args: SingleImportArgs): Promise<void> {
-  const natural = await decodeImageNaturalSize(args.bytes, args.mime, args.ctx.createImageBitmapImpl);
-  if (!isContextActive(args.ctx, args.startBridge)) return;
-  if (!natural) {
-    args.notify("media.import_unsupported");
-    return;
-  }
-  const { width, height } = clampMediaWorldSize(natural.width, natural.height);
-  const uploaded = await uploadForActiveContext(args);
-  if (!uploaded || !isContextActive(args.ctx, args.startBridge)) return;
-  const item: MediaCreateItem = {
-    source: { kind: "image", blob: uploaded.sha256, mime: uploaded.mime },
-    width,
-    height,
-    is_locked: false,
-  };
-  commitMediaItems(args, [item]);
-}
-
-async function selectPdfPages(fileName: string, pageCount: number, ctx: MediaImportContext): Promise<number[] | null> {
-  if (pageCount <= MAX_AUTO_PDF_PAGES) {
-    return Array.from({ length: pageCount }, (_, i) => i);
-  }
-  const prompt = ctx.promptRange ?? promptPdfRange;
-  return prompt({ fileName: fileName || "document.pdf", pageCount });
-}
-
-async function inspectValidPdf(
-  args: SingleImportArgs,
-): Promise<Awaited<ReturnType<PdfRasterizer["inspectPdf"]>> | null> {
-  try {
-    const inspection = await args.ctx.pdfRasterizer.inspectPdf(args.bytes);
-    if (!isContextActive(args.ctx, args.startBridge)) return null;
-    if (inspection.pageCount > 0 && inspection.pages.length > 0) return inspection;
-    args.notify("media.import_unsupported");
-    return null;
-  } catch {
-    args.notify("media.import_unsupported");
-    return null;
-  }
-}
-
-async function importSinglePdf(args: SingleImportArgs): Promise<void> {
-  const inspection = await inspectValidPdf(args);
-  if (!inspection) return;
-  const selected = await selectPdfPages(args.file.name, inspection.pageCount, args.ctx);
-  if (!isContextActive(args.ctx, args.startBridge) || !selected?.length) return;
-
-  const uploaded = await uploadForActiveContext(args);
-  if (!uploaded || !isContextActive(args.ctx, args.startBridge)) return;
-  const items: MediaCreateItem[] = selected.map((pageIndex) => {
-    const { width, height } = clampPdfPageSize(inspection.pages[pageIndex]);
-    return {
-      source: { kind: "pdf_page", blob: uploaded.sha256, page_index: pageIndex },
-      width,
-      height,
-      is_locked: false,
-    };
-  });
-  commitMediaItems(args, items);
-}
-
-async function processMediaFile(
-  file: File,
-  anchorScreen: WorldPoint | null,
-  startBridge: CanvasBridge,
+async function uploadAndSeedBlob(
+  bytes: Uint8Array,
+  mime: MediaMime,
   ctx: MediaImportContext,
-): Promise<boolean> {
-  const rawNotify = ctx.showNotice ?? ((id: MediaNoticeId) => showMediaNotice(id));
-  const notify = (id: MediaNoticeId) => {
-    if (isContextActive(ctx, startBridge)) rawNotify(id);
-  };
+  isActive: () => boolean,
+  notify: (id: MediaNoticeId) => void,
+): Promise<{ sha256: string; mime: MediaMime } | null> {
   const fetchImpl = ctx.fetchImpl ?? globalThis.fetch.bind(globalThis);
-  const validated = await readValidatedMediaFile(file, notify);
-  if (!isContextActive(ctx, startBridge)) return false;
-  if (!validated) return true;
-  if (ctx.isGuest()) {
+  let response: Response | null = null;
+  try {
+    response = await fetchImpl(canvasApiUrl("/api/blobs"), {
+      method: "POST",
+      headers: { "Content-Type": mime },
+      body: new Uint8Array(bytes),
+    });
+  } catch {
+    response = null;
+  }
+  if (!isActive()) return null;
+  if (!response?.ok) {
+    notify(response ? noticeForUploadStatus(response.status) : "media.import_failed");
+    return null;
+  }
+  let remoteSha: string | null = null;
+  try {
+    const parsed = (await response.json()) as { sha256?: unknown };
+    if (typeof parsed.sha256 === "string") remoteSha = parsed.sha256;
+  } catch {
+    remoteSha = null;
+  }
+  const localSha = remoteSha && isActive() ? await computeSha256Hex(bytes) : null;
+  if (!isActive()) return null;
+  if (!localSha || remoteSha !== localSha) {
     notify("media.import_failed");
-    return true;
+    return null;
   }
-  const args: SingleImportArgs = {
-    file,
-    bytes: validated.bytes,
-    mime: validated.mime,
-    anchorScreen,
-    startBridge,
-    ctx,
-    fetchImpl,
-    notify,
-  };
-  if (validated.mime === "application/pdf") {
-    await importSinglePdf(args);
-  } else {
-    await importSingleImage(args);
-  }
-  return isContextActive(ctx, startBridge);
+  await ctx.blobCache.putLocal(localSha, mime, bytes);
+  return isActive() ? { sha256: localSha, mime } : null;
 }
 
-function resolveFileAnchor(anchorScreen: WorldPoint | null, index: number, ctx: MediaImportContext): WorldPoint | null {
-  if (anchorScreen) {
-    return { x: anchorScreen.x + index * PDF_COLUMN_GAP, y: anchorScreen.y + index * PDF_COLUMN_GAP };
-  }
-  if (index === 0) return null;
+function resolveFileAnchor(
+  anchorScreen: { x: number; y: number } | null,
+  index: number,
+  ctx: MediaImportContext,
+): { x: number; y: number } | null {
+  if (anchorScreen) return { x: anchorScreen.x + index * PDF_COLUMN_GAP, y: anchorScreen.y + index * PDF_COLUMN_GAP };
+  if (index === 0 || !ctx.getViewportSize) return null;
   const vp = ctx.getViewportSize();
   return { x: vp.width * 0.5 + index * PDF_COLUMN_GAP, y: vp.height * 0.5 + index * PDF_COLUMN_GAP };
 }
@@ -259,63 +285,122 @@ function resolveFileAnchor(anchorScreen: WorldPoint | null, index: number, ctx: 
 /** Validate, upload, seed local `BlobCache`, and invoke Rust `create_media` for dropped/pasted files. */
 export async function importMediaFiles(
   files: readonly File[],
-  anchorScreen: WorldPoint | null,
+  anchorScreen: { x: number; y: number } | null,
   ctx: MediaImportContext,
 ): Promise<void> {
   if (files.length === 0 || ctx.isReadOnly() || ctx.signal?.aborted) return;
   const startBridge = ctx.getBridge();
   if (!startBridge) return;
+  const isActive = (): boolean => isContextActive(ctx, startBridge);
+  const rawNotify = ctx.showNotice ?? ((id: MediaNoticeId) => showMediaNotice(id));
+  const notify = (id: MediaNoticeId): void => {
+    if (isActive()) rawNotify(id);
+  };
+  const commit = (anchor: { x: number; y: number } | null, items: readonly MediaCreateItem[]): void => {
+    if (!isActive() || items.length === 0) return;
+    const spec = {
+      items,
+      ...(anchor ? { screen_x: anchor.x, screen_y: anchor.y } : {}),
+      gap: PDF_COLUMN_GAP,
+      select_created: true,
+    };
+    try {
+      const created = canvasCall<string[] | null>(
+        startBridge.canvas,
+        "create_media",
+        { spec_json: JSON.stringify(spec) },
+        null,
+      );
+      if (!Array.isArray(created) || created.length === 0) {
+        notify("media.import_failed");
+        return;
+      }
+      ctx.onCommitted();
+    } catch {
+      notify("media.import_failed");
+    }
+  };
 
   for (const [i, file] of files.entries()) {
-    if (!isContextActive(ctx, startBridge)) break;
+    if (!isActive()) break;
     const fileAnchor = resolveFileAnchor(anchorScreen, i, ctx);
-    if (!(await processMediaFile(file, fileAnchor, startBridge, ctx))) break;
+    const validated = await readValidatedMediaFile(file, notify);
+    if (!isActive()) break;
+    if (!validated) continue;
+    if (ctx.isGuest()) {
+      notify("media.import_failed");
+      continue;
+    }
+    if (validated.mime === "application/pdf") {
+      let inspection: Awaited<ReturnType<PdfRasterizer["inspectPdf"]>> | null = null;
+      try {
+        const res = await ctx.pdfRasterizer.inspectPdf(validated.bytes);
+        if (!isActive()) break;
+        if (res.pageCount > 0 && res.pages.length > 0) inspection = res;
+        else notify("media.import_unsupported");
+      } catch {
+        notify("media.import_unsupported");
+      }
+      if (!inspection) continue;
+      const selected =
+        inspection.pageCount <= MAX_AUTO_PDF_PAGES
+          ? Array.from({ length: inspection.pageCount }, (_, idx) => idx)
+          : await (ctx.promptRange ?? promptPdfRange)({
+              fileName: file.name || "document.pdf",
+              pageCount: inspection.pageCount,
+            });
+      if (!isActive() || !selected?.length) continue;
+      const uploaded = await uploadAndSeedBlob(validated.bytes, validated.mime, ctx, isActive, notify);
+      if (!uploaded || !isActive()) continue;
+      commit(
+        fileAnchor,
+        selected.map((pageIndex) => {
+          const { width, height } = clampPdfPageSize(inspection.pages[pageIndex]);
+          return {
+            source: { kind: "pdf_page", blob: uploaded.sha256, page_index: pageIndex },
+            width,
+            height,
+            is_locked: false,
+          };
+        }),
+      );
+    } else {
+      const natural = await decodeImageNaturalSize(validated.bytes, validated.mime, ctx.createImageBitmapImpl);
+      if (!isActive()) break;
+      if (!natural) {
+        notify("media.import_unsupported");
+        continue;
+      }
+      const { width, height } = clampMediaWorldSize(natural.width, natural.height);
+      const uploaded = await uploadAndSeedBlob(validated.bytes, validated.mime, ctx, isActive, notify);
+      if (!uploaded || !isActive()) continue;
+      commit(fileAnchor, [
+        { source: { kind: "image", blob: uploaded.sha256, mime: uploaded.mime }, width, height, is_locked: false },
+      ]);
+    }
   }
 }
 
-function tryPasteBareUrl(e: ClipboardEvent, opts: AttachMediaDropPasteOptions, ctx: MediaImportContext): void {
-  const raw = typeof e.clipboardData?.getData === "function" ? e.clipboardData.getData("text/plain") : "";
-  const bareUrl = extractBareHttpUrl(raw);
-  const startBridge = opts.getBridge();
-  if (!bareUrl || !startBridge) return;
-  e.preventDefault();
-  pasteBareUrlToCanvas({
-    url: bareUrl,
-    bridge: startBridge,
-    isGuest: opts.isGuest(),
-    onCommitted: opts.onCommitted,
-    isStillActive: () => isContextActive(ctx, startBridge),
-    fetchImpl: opts.fetchImpl,
-  });
-}
-
-function handleWindowPaste(e: ClipboardEvent, opts: AttachMediaDropPasteOptions, ctx: MediaImportContext): void {
-  if ((opts.isActive && !opts.isActive()) || opts.isReadOnly()) return;
-  const active = typeof document !== "undefined" ? document.activeElement : null;
-  if (isEditableTarget(e.target) || isEditableTarget(active)) return;
-  const files = extractClipboardFiles(e.clipboardData);
-  if (files.length > 0) {
-    e.preventDefault();
-    void importMediaFiles(files, null, ctx);
-    return;
+function extractClipboardFiles(dt: DataTransfer | null): File[] {
+  if (!dt) return [];
+  if (dt.files.length > 0) return Array.from(dt.files);
+  const out: File[] = [];
+  for (const item of Array.from(dt.items)) {
+    if (item.kind !== "file") continue;
+    const file = item.getAsFile();
+    if (file) out.push(file);
   }
-  tryPasteBareUrl(e, opts, ctx);
+  return out;
 }
 
 /** Attach canvas `dragover`/`drop` and `window` `paste` media import listeners; returns cleanup callback. */
-export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDropPasteOptions): () => void {
+export function attachMediaDropPaste(el: HTMLCanvasElement, opts: MediaImportContext): () => void {
   const abort = new AbortController();
   const { signal } = abort;
   const ctx: MediaImportContext = {
-    getBridge: opts.getBridge,
-    getViewportSize: () => ({ width: el.clientWidth, height: el.clientHeight }),
-    isReadOnly: opts.isReadOnly,
-    isGuest: opts.isGuest,
-    blobCache: opts.blobCache,
-    pdfRasterizer: opts.pdfRasterizer,
-    onCommitted: opts.onCommitted,
+    ...opts,
+    getViewportSize: opts.getViewportSize ?? (() => ({ width: el.clientWidth, height: el.clientHeight })),
     signal,
-    fetchImpl: opts.fetchImpl,
   };
 
   opts.onReady?.((files) => {
@@ -325,9 +410,10 @@ export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDro
   el.addEventListener(
     "dragover",
     (e) => {
-      if (opts.isReadOnly() || !hasFileTransfer(e.dataTransfer)) return;
+      const dt = e.dataTransfer;
+      if (opts.isReadOnly() || !dt || (dt.files.length === 0 && !Array.from(dt.types).includes("Files"))) return;
       e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      dt.dropEffect = "copy";
     },
     { signal },
   );
@@ -345,6 +431,33 @@ export function attachMediaDropPaste(el: HTMLCanvasElement, opts: AttachMediaDro
     { signal },
   );
 
-  window.addEventListener("paste", (e) => handleWindowPaste(e, opts, ctx), { signal });
+  window.addEventListener(
+    "paste",
+    (e) => {
+      if ((opts.isActive && !opts.isActive()) || opts.isReadOnly()) return;
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (isTypingTarget(e.target) || isTypingTarget(active)) return;
+      const files = extractClipboardFiles(e.clipboardData);
+      if (files.length > 0) {
+        e.preventDefault();
+        void importMediaFiles(files, null, ctx);
+        return;
+      }
+      const raw = typeof e.clipboardData?.getData === "function" ? e.clipboardData.getData("text/plain") : "";
+      const bareUrl = extractBareHttpUrl(raw);
+      const startBridge = opts.getBridge();
+      if (!bareUrl || !startBridge) return;
+      e.preventDefault();
+      pasteBareUrlToCanvas({
+        url: bareUrl,
+        bridge: startBridge,
+        isGuest: opts.isGuest(),
+        onCommitted: opts.onCommitted,
+        isStillActive: () => isContextActive(ctx, startBridge),
+        fetchImpl: opts.fetchImpl,
+      });
+    },
+    { signal },
+  );
   return () => abort.abort();
 }

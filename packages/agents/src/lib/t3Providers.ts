@@ -3,7 +3,6 @@
  * installation, authentication flows, config edits, and provider refreshes). Works for any
  * connected environment (local or remote SSH).
  */
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   ProviderAuthResponse,
@@ -13,24 +12,28 @@ import type {
   ProviderInstanceId,
   ServerProvider,
 } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AsyncResult, Atom } from "effect/reactivity";
 
-import { read, registry } from "./atoms.svelte";
-import { settle } from "./commands";
+import { read } from "./atoms.svelte";
 import { buildProviderInstanceUpsert, setupErrorText } from "./providerSetup";
-import { server, serverConfig } from "./t3";
+import { readQuery, runRpc, server, serverConfig } from "./t3";
 
 export interface ProviderSubscriptionState<T> {
   readonly data: T | null;
   readonly error: string | null;
 }
 
-/** Every provider reported by `id` (including disabled, uninstalled, or unauthenticated ones). */
+function readProviderSub<T, E>(atom: Atom.Atom<AsyncResult.AsyncResult<T, E>>): ProviderSubscriptionState<T> {
+  return readQuery<T, E, ProviderSubscriptionState<T>>(atom, (data) => ({ data, error: null }), {
+    loading: { data: null, error: null },
+    failed: (cause) => ({ data: null, error: setupErrorText(cause) }),
+  });
+}
+
 export function allProviders(id: EnvironmentId): readonly ServerProvider[] {
   return read(server.providersValueAtom(id)) ?? [];
 }
 
-/** Existing persisted `ProviderInstanceConfig` for `instanceId` on `id`, if configured. */
 export function providerInstanceConfig(
   id: EnvironmentId,
   instanceId: ProviderInstanceId,
@@ -38,101 +41,65 @@ export function providerInstanceConfig(
   return serverConfig(id)?.settings.providerInstances[instanceId];
 }
 
-/** Live managed runtime installation stream for `instanceId` on `id`. */
 export function providerInstallState(
   id: EnvironmentId,
   instanceId: ProviderInstanceId,
 ): ProviderSubscriptionState<ProviderInstallState> {
-  const result = read(server.providerInstallState({ environmentId: id, input: { instanceId } }));
-  if (AsyncResult.isSuccess(result)) return { data: result.value, error: null };
-  if (AsyncResult.isFailure(result)) return { data: null, error: setupErrorText(result.cause) };
-  return { data: null, error: null };
+  return readProviderSub(server.providerInstallState({ environmentId: id, input: { instanceId } }));
 }
 
-/** Live provider authentication stream for `instanceId` on `id`. */
 export function providerAuthState(
   id: EnvironmentId,
   instanceId: ProviderInstanceId,
 ): ProviderSubscriptionState<ProviderAuthState> {
-  const result = read(server.providerAuthState({ environmentId: id, input: { instanceId } }));
-  if (AsyncResult.isSuccess(result)) return { data: result.value, error: null };
-  if (AsyncResult.isFailure(result)) return { data: null, error: setupErrorText(result.cause) };
-  return { data: null, error: null };
+  return readProviderSub(server.providerAuthState({ environmentId: id, input: { instanceId } }));
 }
 
-/** Refreshes live install/auth/model status on `id` (all providers or one instance). */
+function upsertProviderInstance(
+  id: EnvironmentId,
+  provider: ServerProvider,
+  patch: { readonly enabled?: boolean; readonly config?: Record<string, unknown> },
+) {
+  const instance = buildProviderInstanceUpsert(provider, providerInstanceConfig(id, provider.instanceId), patch);
+  return runRpc(server.mutateProviderInstance, id, {
+    patch: {},
+    providerInstanceMutation: { operation: "upsert", instanceId: provider.instanceId, instance },
+  });
+}
+
 export function refreshProviders(id: EnvironmentId, instanceId?: ProviderInstanceId) {
-  return settle(
-    runAtomCommand(registry, server.refreshProviders, {
-      environmentId: id,
-      input: { ...(instanceId ? { instanceId } : {}), fresh: true, refreshModels: true },
-    }),
-  );
+  return runRpc(server.refreshProviders, id, {
+    ...(instanceId ? { instanceId } : {}),
+    fresh: true,
+    refreshModels: true,
+  });
 }
 
-/** Enables or disables a provider instance on `id`. */
 export function setProviderEnabled(id: EnvironmentId, provider: ServerProvider, enabled: boolean) {
-  const existing = providerInstanceConfig(id, provider.instanceId);
-  const instance = buildProviderInstanceUpsert(provider, existing, { enabled });
-  return settle(
-    runAtomCommand(registry, server.mutateProviderInstance, {
-      environmentId: id,
-      input: {
-        patch: {},
-        providerInstanceMutation: { operation: "upsert", instanceId: provider.instanceId, instance },
-      },
-    }),
-  );
+  return upsertProviderInstance(id, provider, { enabled });
 }
 
-/** Updates provider-specific config fields (such as `binaryPath` or Antigravity `authMethod`) on `id`. */
 export function updateProviderConfig(
   id: EnvironmentId,
   provider: ServerProvider,
   configPatch: Record<string, unknown>,
 ) {
-  const existing = providerInstanceConfig(id, provider.instanceId);
-  const instance = buildProviderInstanceUpsert(provider, existing, { config: configPatch });
-  return settle(
-    runAtomCommand(registry, server.mutateProviderInstance, {
-      environmentId: id,
-      input: {
-        patch: {},
-        providerInstanceMutation: { operation: "upsert", instanceId: provider.instanceId, instance },
-      },
-    }),
-  );
+  return upsertProviderInstance(id, provider, { config: configPatch });
 }
 
-export function startProviderInstall(id: EnvironmentId, instanceId: ProviderInstanceId) {
-  return settle(runAtomCommand(registry, server.startProviderInstall, { environmentId: id, input: { instanceId } }));
-}
+export const startProviderInstall = (id: EnvironmentId, instanceId: ProviderInstanceId) =>
+  runRpc(server.startProviderInstall, id, { instanceId });
 
-export function cancelProviderInstall(id: EnvironmentId, instanceId: ProviderInstanceId, operationId: string) {
-  return settle(
-    runAtomCommand(registry, server.cancelProviderInstall, {
-      environmentId: id,
-      input: { instanceId, operationId },
-    }),
-  );
-}
+export const cancelProviderInstall = (id: EnvironmentId, instanceId: ProviderInstanceId, operationId: string) =>
+  runRpc(server.cancelProviderInstall, id, { instanceId, operationId });
 
-export function removeProviderInstallation(id: EnvironmentId, instanceId: ProviderInstanceId) {
-  return settle(
-    runAtomCommand(registry, server.removeProviderInstallation, { environmentId: id, input: { instanceId } }),
-  );
-}
+export const removeProviderInstallation = (id: EnvironmentId, instanceId: ProviderInstanceId) =>
+  runRpc(server.removeProviderInstallation, id, { instanceId });
 
-export function startProviderAuth(id: EnvironmentId, instanceId: ProviderInstanceId, methodId?: string) {
-  return settle(
-    runAtomCommand(registry, server.startProviderAuth, {
-      environmentId: id,
-      input: { instanceId, ...(methodId ? { methodId } : {}) },
-    }),
-  );
-}
+export const startProviderAuth = (id: EnvironmentId, instanceId: ProviderInstanceId, methodId?: string) =>
+  runRpc(server.startProviderAuth, id, { instanceId, ...(methodId ? { methodId } : {}) });
 
-export function respondProviderAuth(
+export const respondProviderAuth = (
   id: EnvironmentId,
   input: {
     readonly instanceId: ProviderInstanceId;
@@ -140,26 +107,15 @@ export function respondProviderAuth(
     readonly interactionId: string;
     readonly response: ProviderAuthResponse;
   },
-) {
-  return settle(runAtomCommand(registry, server.respondProviderAuth, { environmentId: id, input }));
-}
+) => runRpc(server.respondProviderAuth, id, input);
 
-export function completeProviderAuth(
+export const completeProviderAuth = (
   id: EnvironmentId,
   input: { readonly instanceId: ProviderInstanceId; readonly flowId: string; readonly callbackUrl: string },
-) {
-  return settle(runAtomCommand(registry, server.completeProviderAuth, { environmentId: id, input }));
-}
+) => runRpc(server.completeProviderAuth, id, input);
 
-export function cancelProviderAuth(id: EnvironmentId, instanceId: ProviderInstanceId, flowId: string) {
-  return settle(
-    runAtomCommand(registry, server.cancelProviderAuth, {
-      environmentId: id,
-      input: { instanceId, flowId },
-    }),
-  );
-}
+export const cancelProviderAuth = (id: EnvironmentId, instanceId: ProviderInstanceId, flowId: string) =>
+  runRpc(server.cancelProviderAuth, id, { instanceId, flowId });
 
-export function logoutProviderAuth(id: EnvironmentId, instanceId: ProviderInstanceId) {
-  return settle(runAtomCommand(registry, server.logoutProviderAuth, { environmentId: id, input: { instanceId } }));
-}
+export const logoutProviderAuth = (id: EnvironmentId, instanceId: ProviderInstanceId) =>
+  runRpc(server.logoutProviderAuth, id, { instanceId });

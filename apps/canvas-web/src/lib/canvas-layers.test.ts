@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
 import { CANVAS_Z } from "./canvas-layers.ts";
+import { compileSvelteComponent as compileComponent } from "./test-fixtures.ts";
 
-const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
+const COMPONENTS_DIR = join(import.meta.dirname, "components");
 
 const VIEWPORT_LAYERS: readonly { file: string; key: keyof typeof CANVAS_Z }[] = [
   { file: "InlineTitleLayer.svelte", key: "sections" },
@@ -17,13 +16,6 @@ const VIEWPORT_LAYERS: readonly { file: string; key: keyof typeof CANVAS_Z }[] =
 ];
 
 const RETIRED_ZERO_DOM_LAYERS = ["CardLayer.svelte", "SelectionLayer.svelte", "PeerCursors.svelte"] as const;
-
-function compileComponent(file: string, generate: "client" | "server") {
-  const filename = join(COMPONENTS_DIR, file);
-  const source = readFileSync(filename, "utf8");
-  const result = compile(source, { filename, generate, dev: false });
-  return { source, js: result.js.code };
-}
 
 void describe("CANVAS_Z layer hierarchy", () => {
   void it("stacks peer presence above resting cards and active editors, below chrome, modals, and toasts", () => {

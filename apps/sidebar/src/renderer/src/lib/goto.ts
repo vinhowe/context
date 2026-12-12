@@ -7,7 +7,7 @@ import type { Entry, Id, Model } from "$shared/model";
 import { refsIn } from "$shared/refs";
 import { otherParentsOf } from "./crossposts";
 import { isGlance } from "./glance";
-import { enterSection } from "./glancekeys";
+import { enterSection } from "./outline-commands";
 import { isDaySection, isGroup, isRow, type GroupLine, type Row } from "./outline";
 import { setOpen } from "./folding";
 import { folds } from "./sections.svelte";

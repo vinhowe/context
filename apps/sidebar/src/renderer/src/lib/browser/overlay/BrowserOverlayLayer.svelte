@@ -34,7 +34,7 @@
   };
 
   function dispatch(action: BrowserOverlayAction): void {
-    store.overlayAction(action);
+    void store.api.overlayAction(action);
   }
 
   // Compile-time exhaustiveness guard: adding a new BrowserOverlaySpec kind without updating this file fails typecheck.

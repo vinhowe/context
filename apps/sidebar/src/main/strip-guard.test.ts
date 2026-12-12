@@ -1,60 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { BaseWindow, Rectangle } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-class FakeBaseWindow extends EventEmitter {
-  static instances: FakeBaseWindow[] = [];
-  bounds: Rectangle;
-  minWidth: number;
-  visible = true;
-  minimized = false;
-  fullscreen = false;
-  movable = true;
-  destroyed = false;
-  setBoundsCalls: Rectangle[] = [];
-
-  constructor(bounds: Rectangle, minWidth = 0) {
-    super();
-    this.bounds = { ...bounds };
-    this.minWidth = minWidth;
-    FakeBaseWindow.instances.push(this);
-  }
-
-  static getAllWindows(): FakeBaseWindow[] {
-    return FakeBaseWindow.instances.filter((w) => !w.destroyed);
-  }
-
-  isDestroyed(): boolean {
-    return this.destroyed;
-  }
-
-  isVisible(): boolean {
-    return this.visible;
-  }
-
-  isMinimized(): boolean {
-    return this.minimized;
-  }
-
-  isFullScreen(): boolean {
-    return this.fullscreen;
-  }
-
-  isMovable(): boolean {
-    return this.movable;
-  }
-
-  getBounds(): Rectangle {
-    return { ...this.bounds };
-  }
-
-  setBounds(next: Rectangle): void {
-    this.setBoundsCalls.push({ ...next });
-    this.bounds = { ...next, width: Math.max(this.minWidth, next.width) };
-    this.emit("moved");
-    this.emit("resized");
-  }
-}
+import { FakeBaseWindow } from "$tests/test-electron-fakes";
 
 const appBus = new EventEmitter();
 

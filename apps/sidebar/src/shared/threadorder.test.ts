@@ -1,34 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "./ids";
-import { type Model, type Draft, type Ev } from "./model";
+import { apply as run, createDraft, fileDraft, makeModel } from "$tests/test-helpers";
+import type { Draft, Model } from "./model";
 import { inverseOf } from "./undo";
 import { inThreadOrder, movedIn, placedIn } from "./threadorder";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-11-08T15:00:00Z");
-const stamp = (d: Draft): Ev => {
-  clock += 1000;
-  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
-};
-const run = (m: Model, ...drafts: Draft[]): Model => {
-  for (const d of drafts) m.apply(stamp(d));
-  return m;
-};
-const write = (entry: string): Draft[] => [
-  { type: "create", data: { entry, text: entry } },
-  { type: "file", data: { entry, thread: "T" } },
-];
+const write = (entry: string): Draft[] => [createDraft(entry), fileDraft(entry, "T")];
 const order = (...ids: string[]): Draft => ({ type: "order", data: { thread: "T", order: ids } });
 const shown = (m: Model) => inThreadOrder(m, "T", m.members("T")).map((e) => e.id);
 const thread = (): Model =>
-  run(
-    localModel(),
-    { type: "create", data: { entry: "T", text: "T" } },
-    { type: "open", data: { entry: "T" } },
-    ...write("a"),
-    ...write("b"),
-    ...write("c"),
-  );
+  makeModel(createDraft("T"), { type: "open", data: { entry: "T" } }, ...write("a"), ...write("b"), ...write("c"));
 
 describe("a thread in your order", () => {
   it("reads as written until something's moved", () => {

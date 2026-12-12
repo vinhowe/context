@@ -8,7 +8,6 @@ mod hub;
 mod links;
 mod links_html;
 mod mcp;
-mod mcp_collab;
 mod mcp_guest;
 #[cfg(test)]
 mod mcp_guest_tests;

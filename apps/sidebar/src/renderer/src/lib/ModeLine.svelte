@@ -13,7 +13,7 @@
   import { tally } from "./tally";
   import { setLayout, toggleHelp, ui } from "./ui.svelte";
   import CommandLine from "./CommandLine.svelte";
-  import Rich from "./Rich.svelte";
+  import Keys from "./Keys.svelte";
 
   const { part }: { part: "toast" | "rail" } = $props();
 
@@ -21,6 +21,17 @@
   const quietEcho = $derived(ui.message && !ui.message.toast ? ui.message : null);
   const showToastOverlay = $derived(part === "toast" && (ui.overlay?.kind === "command" || activeToast !== null));
 </script>
+
+{#snippet richText(text: string)}
+  {@const parts = text.split(/\[\[(.+?)\]\]/)}
+  <span class="inline-flex max-w-full items-center gap-1 align-middle">
+    {#each parts as p, i (i)}{#if i % 2}<Keys keys={p} class="h-3.5 shrink-0" />{:else if p}<span
+          class="truncate whitespace-pre"
+        >
+          {p.trim()}
+        </span>{/if}{/each}
+  </span>
+{/snippet}
 
 {#if showToastOverlay}
   <div class="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
@@ -42,7 +53,7 @@
           <Icon name="alert-triangle" class="size-3.5 shrink-0 text-warning" />
         {/if}
         <span class="min-w-0 truncate py-0.5 leading-normal">
-          <Rich text={activeToast.text} />
+          {@render richText(activeToast.text)}
         </span>
         {#if activeToast.undo}
           <Tooltip label={copyPlain("sidebar.toast.undo")} shortcut="u" side="top" align="end">
@@ -72,7 +83,7 @@
             ? 'text-warning'
             : 'text-foreground/80'}"
         >
-          <Rich text={quietEcho.text} />
+          {@render richText(quietEcho.text)}
         </span>
       {:else if ui.pending}
         <span class="font-mono font-semibold text-foreground">{ui.pending}</span>

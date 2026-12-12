@@ -1,7 +1,4 @@
-// A card as the panel sends it (pane/rank.ts carded), checked, since it comes from another
-// process: the entry's words cut at their links, its first link, what the link's preview has
-// (description, site, picture and icon as data URLs), and the list it's in.
-import { isPieces } from "./linked";
+// Card and link-piece wire guards and DOM link rendering shared by the off-ramp.
 import type { Piece } from "./words";
 
 export interface Shown {
@@ -21,8 +18,25 @@ export interface Pair {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const OPTIONAL = ["description", "site", "image", "icon", "from"] as const;
+const isPiece = (v: unknown): v is Piece =>
+  typeof v === "string" || (isRecord(v) && typeof v.words === "string" && typeof v.url === "string");
+export const isPieces = (v: unknown): v is Piece[] => Array.isArray(v) && v.every(isPiece);
 
+/** Render pieces as DOM text and anchor nodes. */
+export function linked(pieces: Piece[]): Node[] {
+  return pieces.map((p) => {
+    if (typeof p === "string") return document.createTextNode(p);
+    const a = document.createElement("a");
+    a.href = p.url;
+    a.textContent = p.words;
+    a.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+    return a;
+  });
+}
+
+const OPTIONAL = ["description", "site", "image", "icon", "from"] as const;
 const isShown = (v: unknown): v is Shown =>
   isRecord(v) &&
   typeof v.id === "string" &&

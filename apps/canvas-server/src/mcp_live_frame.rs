@@ -1,15 +1,13 @@
 use super::presence::AgentCursorPulse;
-use super::{rect_center, rect_is_finite};
+use super::{
+    BoundsArgs, non_empty_trimmed, parse_board_args, rect_center, rect_is_finite, to_agent_turn,
+};
 use crate::AppState;
 use crate::hub::BoardHub;
-use crate::mcp::{
-    BoundsArgs, non_empty_trimmed, parse_args, resolve_existing_board_id, to_agent_turn,
-};
 use canvas_math::Rect;
 use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const LIVE_APP_FRAME_BUNDLE_ID: &str = "app.frame";
@@ -154,10 +152,7 @@ impl BoardHub {
             let b = node.bounds;
             return Ok((
                 id,
-                Command::UpdateNodes {
-                    nodes: vec![node],
-                    agent_turn: spec.agent_turn.clone(),
-                },
+                Command::update(vec![node]).with_agent_turn(spec.agent_turn.clone()),
                 b,
             ));
         }
@@ -165,13 +160,11 @@ impl BoardHub {
             .node_id
             .clone()
             .unwrap_or_else(|| self.next_agent_node_id("live-frame"));
-        let node = Node {
-            id: id.clone(),
-            parent: None,
-            bounds: spec.bounds,
-            rotation_rad: 0.0,
-            z_order: format!("z{}", id.0),
-            kind: NodeKind::Widget {
+        let node = Node::new(
+            id.clone(),
+            spec.bounds,
+            format!("z{}", id.0),
+            NodeKind::Widget {
                 bundle_id: LIVE_APP_FRAME_BUNDLE_ID.to_owned(),
                 state_json,
                 title: Some(default_title),
@@ -180,14 +173,10 @@ impl BoardHub {
                 summary: Some(spec.url.trim().to_owned()),
                 error_message: None,
             },
-            extra: BTreeMap::new(),
-        };
+        );
         Ok((
             id,
-            Command::CreateNode {
-                node,
-                agent_turn: spec.agent_turn.clone(),
-            },
+            Command::create(node).with_agent_turn(spec.agent_turn.clone()),
             spec.bounds,
         ))
     }
@@ -195,7 +184,6 @@ impl BoardHub {
 
 #[derive(Deserialize)]
 struct UpsertLiveFrameArgs {
-    board_id: Option<String>,
     node_id: Option<String>,
     url: String,
     title: Option<String>,
@@ -210,8 +198,7 @@ pub(super) async fn call_upsert_live_frame(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<Value, String> {
-    let parsed: UpsertLiveFrameArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<UpsertLiveFrameArgs>(args, state).await?;
     if parsed.url.trim().is_empty() {
         return Err("missing `url` argument".to_owned());
     }

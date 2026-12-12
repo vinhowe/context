@@ -1,3 +1,4 @@
+import { isDarkTheme } from "../dom-observers.ts";
 import type { IconMeshRange } from "./toolbar-3d-mesh.ts";
 import type {
   GpuBufferLike,
@@ -81,14 +82,5 @@ export function createIconSpring(): IconSpring {
 }
 
 export function detectLightTheme(): boolean {
-  if (typeof document === "undefined") return false;
-  const root = document.documentElement;
-  const attr = root.getAttribute("data-theme");
-  if (attr === "light") return true;
-  if (attr === "dark") return false;
-  if (root.classList.contains("dark")) return false;
-  if (root.classList.contains("light")) return true;
-  return typeof globalThis.matchMedia === "function"
-    ? !globalThis.matchMedia("(prefers-color-scheme: dark)").matches
-    : true;
+  return typeof document !== "undefined" && !isDarkTheme();
 }

@@ -1,18 +1,65 @@
 /**
- * Reactive layout state for `@context/agents`: collapsible sidebar preference, responsive
- * overlay drawer and single-pane issues breakpoints, and global Cmd+S / Ctrl+S / Esc handling.
+ * Responsive breakpoints, sidebar collapse persistence, global shortcut detection,
+ * and reactive layout state for `@context/agents`.
  */
 import { hasBlockingModal, isEditingTarget } from "@context/ui/keys";
-import {
-  isCompactIssuesPane,
-  isNarrowContainer,
-  isPlainEscape,
-  isSettingsShortcut,
-  isSidebarToggleShortcut,
-  loadSidebarCollapsed,
-  saveSidebarCollapsed,
-  type StorageLike,
-} from "./layout";
+import { defaultLocalStorage, readStorage, writeStorage, type StorageLike } from "@context/ui/storage";
+import type { Region } from "../keys/keymap";
+
+export const SIDEBAR_COLLAPSED_KEY = "agents.sidebar.collapsed";
+export const SIDEBAR_DRAWER_BREAKPOINT = 860;
+export const ISSUES_SPLIT_BREAKPOINT = 760;
+
+export type { StorageLike };
+
+export type SidebarKeyInput = Pick<
+  KeyboardEvent,
+  "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing"
+>;
+
+export function isNarrowContainer(width: number): boolean {
+  return width > 0 && width < SIDEBAR_DRAWER_BREAKPOINT;
+}
+
+export function isCompactIssuesPane(width: number): boolean {
+  return width > 0 && width < ISSUES_SPLIT_BREAKPOINT;
+}
+
+export function loadSidebarCollapsed(storage: StorageLike | null = defaultLocalStorage()): boolean {
+  const raw = readStorage(SIDEBAR_COLLAPSED_KEY, storage);
+  return raw === "1" || raw === "true";
+}
+
+export function saveSidebarCollapsed(collapsed: boolean, storage: StorageLike | null = defaultLocalStorage()): void {
+  writeStorage(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0", storage);
+}
+
+export function isSidebarToggleShortcut(event: SidebarKeyInput): boolean {
+  if (event.isComposing || event.altKey || event.shiftKey) return false;
+  if (event.key.toLowerCase() !== "s") return false;
+  return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
+}
+
+export function isSettingsShortcut(event: SidebarKeyInput): boolean {
+  if (event.isComposing || event.altKey || event.shiftKey) return false;
+  if (event.key !== ",") return false;
+  return (event.metaKey && !event.ctrlKey) || (event.ctrlKey && !event.metaKey);
+}
+
+export function isPlainEscape(event: SidebarKeyInput): boolean {
+  return (
+    !event.isComposing && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.key === "Escape"
+  );
+}
+
+export function mainRegionForView(
+  view: "new" | "providers" | "thread" | "issues" | "outliner" | "canvas" | "browser" | "extensions",
+): Region {
+  if (view === "issues") return "issues";
+  if (view === "providers") return "providers";
+  if (view === "thread") return "transcript";
+  return "form";
+}
 
 export class LayoutStore {
   readonly #storage: StorageLike | null | undefined;
@@ -26,32 +73,26 @@ export class LayoutStore {
     this.sidebarCollapsed = loadSidebarCollapsed(storage);
   }
 
-  /** True when the window is narrow enough that the sidebar acts as an overlay drawer. */
   get narrow(): boolean {
     return isNarrowContainer(this.containerWidth);
   }
 
-  /** True when the main pane should render Issues as single-pane master-detail instead of a split. */
   get issuesCompact(): boolean {
     return isCompactIssuesPane(this.mainWidth);
   }
 
-  /** Whether the sidebar is currently rendered on screen (docked or as an overlay drawer). */
   get sidebarVisible(): boolean {
     return this.narrow ? this.drawerOpen : !this.sidebarCollapsed;
   }
 
-  /** Whether the sidebar occupies the docked left grid column. */
   get sidebarDocked(): boolean {
     return !this.narrow && !this.sidebarCollapsed;
   }
 
-  /** Whether the sidebar is currently rendered as a backdrop-dimmed overlay drawer. */
   get sidebarOverlay(): boolean {
     return this.narrow && this.drawerOpen;
   }
 
-  /** True when the main pane reaches the left window edge (needs macOS traffic-light clearance + toggle). */
   get mainHasLeadingChrome(): boolean {
     return !this.sidebarDocked;
   }
@@ -84,7 +125,6 @@ export class LayoutStore {
 
 export const layout = new LayoutStore();
 
-/** Observe container and main-pane widths to drive responsive sidebar and Issues layouts. */
 export function observeLayoutSizes(rootEl: HTMLElement, mainEl: HTMLElement): () => void {
   const sync = () => {
     const containerWidth = rootEl.clientWidth || window.innerWidth;
@@ -108,7 +148,6 @@ export interface LayoutKeyOptions {
   readonly onEscapeDrawer?: () => boolean;
 }
 
-/** Capture-phase plain-Escape listener gated on no active input, modal, or dev-review shield. */
 export function startEscapeListener(canHandle: () => boolean, onEscape: () => void): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isPlainEscape(event) || event.defaultPrevented || event.repeat) return;
@@ -122,7 +161,6 @@ export function startEscapeListener(canHandle: () => boolean, onEscape: () => vo
   return () => window.removeEventListener("keydown", onKeyDown, true);
 }
 
-/** Capture-phase Cmd+S / Ctrl+S and Cmd+, / Ctrl+, listeners plus Esc to close the overlay drawer. */
 export function startLayoutKeys(opts: LayoutKeyOptions): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat || document.querySelector("[data-dev-shield]") !== null) return;

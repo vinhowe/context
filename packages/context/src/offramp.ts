@@ -11,15 +11,104 @@
 // minutes on these sites (allowance.ts); once they're spent the cover comes back where you are,
 // but not over something playing with its sound on (the user: it interferes with videos), which
 // it waits out.
-import { plainKey } from "./cover";
-import { Stopwatch } from "./stopwatch";
 import type { Allowance } from "./allowance";
-import { icon, keys } from "./icons";
+import { plainKey } from "./cover";
+import { CARD_CSS, Deck, TABLE_CSS } from "./holo/deck";
 import { rampHere } from "./pages";
-import { pageOf, TOP_CSS, topList } from "./toplist";
-import { Deck } from "./holo/deck";
-import { CARD_CSS, TABLE_CSS } from "./holocss";
-import { pairOf, type Pair } from "./shown";
+import { isPieces, linked, pairOf, type Pair } from "./shown";
+import { Stopwatch } from "./stopwatch";
+import type { Piece } from "./words";
+
+const ICON_PATHS = {
+  "arrow-left": '<path d="M216,128H40" stroke-opacity="0.55"/><path d="M112,56L40,128L112,200"/>',
+  "arrow-right": '<path d="M40,128H216" stroke-opacity="0.55"/><path d="M144,56L216,128L144,200"/>',
+  "arrow-down": '<path d="M128,40V216" stroke-opacity="0.55"/><path d="M56,144L128,216L200,144"/>',
+  "corner-down-left": '<path d="M192,56V152H48" stroke-opacity="0.55"/><path d="M96,104L48,152L96,200"/>',
+  "chevron-left": '<path d="M160,208L80,128L160,48"/>',
+  "chevron-right": '<path d="M96,48L176,128L96,208"/>',
+} as const;
+
+type IconName = keyof typeof ICON_PATHS;
+
+function icon(name: IconName): SVGSVGElement {
+  const holder = document.createElement("span");
+  holder.innerHTML =
+    `<svg viewBox="0 0 256 256" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="21.3" ` +
+    `stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.125em">${ICON_PATHS[name]}</svg>`;
+  const svg = holder.firstElementChild;
+  if (!(svg instanceof SVGSVGElement)) throw new Error("not an svg");
+  return svg;
+}
+
+function keys(...parts: string[]): HTMLElement {
+  const k = document.createElement("kbd");
+  for (const p of parts) k.append(p in ICON_PATHS ? icon(p as IconName) : document.createTextNode(p));
+  return k;
+}
+
+interface TopPage {
+  items: { words: Piece[] }[];
+  page: number;
+  pages: number;
+  first: number;
+  list: string;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+function pageOf(v: unknown): TopPage | null {
+  if (!isRecord(v) || !Array.isArray(v.items)) return null;
+  const { page, pages, first, list } = v;
+  if (typeof page !== "number" || typeof pages !== "number" || typeof first !== "number") return null;
+  if (typeof list !== "string") return null;
+  const items = (v.items as unknown[]).filter((it): it is { words: Piece[] } => isRecord(it) && isPieces(it.words));
+  return { items, page, pages, first, list };
+}
+
+const TOP_CSS = `.top{width:100%;max-width:820px;margin-top:10px;border-top:1px solid rgb(128 128 128/.25);padding-top:10px}
+.tophead{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.6}
+.tophead span{flex:1}
+.tophead button{font:600 12px/1 -apple-system,system-ui,sans-serif;padding:3px 8px;border-radius:6px;cursor:pointer;border:1px solid currentColor;background:transparent;color:inherit}
+ol{margin:6px 0 0;padding-left:28px;font-size:14px}
+li{padding:2px 0}li a{color:inherit;font-weight:600;text-decoration:none}li a:hover{text-decoration:underline}`;
+
+function topList(turn: (by: number) => void): { el: HTMLElement; show: (p: TopPage | null) => void } {
+  const el = document.createElement("div");
+  el.className = "top";
+  const head = document.createElement("div");
+  head.className = "tophead";
+  const words = document.createElement("span");
+  const prev = document.createElement("button");
+  prev.append(icon("chevron-left"));
+  prev.title = "Earlier ([)";
+  prev.addEventListener("click", () => turn(-1));
+  const next = document.createElement("button");
+  next.append(icon("chevron-right"));
+  next.title = "Later (])";
+  next.addEventListener("click", () => turn(1));
+  head.append(words, prev, next);
+  const list = document.createElement("ol");
+  el.append(head, list);
+  return {
+    el,
+    show: (p) => {
+      el.hidden = !p?.items.length;
+      if (!p) return;
+      const of = p.pages > 1 ? `, ${String(p.page + 1)} of ${String(p.pages)}` : "";
+      words.textContent = `Top of ${p.list} so far${of}`;
+      prev.disabled = p.page === 0;
+      next.disabled = p.page >= p.pages - 1;
+      list.start = p.first;
+      list.replaceChildren(
+        ...p.items.map((it) => {
+          const li = document.createElement("li");
+          li.append(...linked(it.words));
+          return li;
+        }),
+      );
+    },
+  };
+}
 
 const WAIT_MS = 30_000;
 /** Something playing with its sound on: being watched or listened to, not a feed's silent

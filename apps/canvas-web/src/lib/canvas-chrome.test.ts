@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-import { compile } from "svelte/compiler";
+import { compileSvelteComponent as compileSvelte } from "./test-fixtures.ts";
 
-const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
-const REPO_ROOT = resolve(COMPONENTS_DIR, "../../../../..");
-
-function compileSvelte(fileName: string, generate: "client" | "server") {
-  const filename = join(COMPONENTS_DIR, fileName);
-  const source = readFileSync(filename, "utf8");
-  const result = compile(source, { filename, generate, dev: false });
-  return { source, js: result.js.code };
-}
+const REPO_ROOT = resolve(import.meta.dirname, "../../../..");
 
 void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
   void it("keeps CanvasToolbar strictly single-row without wrapping onto an orphan second row", () => {
@@ -33,14 +24,20 @@ void describe("Canvas tight-viewport chrome invariants (i-92bb7a)", () => {
     assert.match(menu, /max-h-\[calc\(100%-16px\)\]/);
     assert.match(menu, /overflow-y-auto/);
 
+    const modal = compileSvelte("CanvasModalDialog.svelte", "client").source;
+    assert.match(modal, /max-h-full/, "CanvasModalDialog must bound height inside tight viewports");
+
     for (const file of [
       "CommandPalette.svelte",
       "BoardSwitcher.svelte",
       "ShareDialog.svelte",
       "GuestAgentDialog.svelte",
+      "PdfRangeDialog.svelte",
+      "CanvasChrome.svelte",
     ]) {
       const src = compileSvelte(file, "client").source;
-      assert.match(src, /max-h-full/, `${file} dialog must bound height inside tight viewports`);
+      assert.match(src, /<CanvasModalDialog\b/, `${file} must render via shared CanvasModalDialog`);
+      assert.doesNotMatch(src, /<dialog\b/, `${file} must delegate native <dialog> to CanvasModalDialog`);
     }
   });
 });
@@ -99,6 +96,9 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
   });
 
   void it("wires SelectionBar and floating chrome bars to CanvasTooltip without native title attributes", () => {
+    const btnSource = compileSvelte("ToolbarIconButton.svelte", "client").source;
+    assert.match(btnSource, /<CanvasTooltip\b/, "ToolbarIconButton must render CanvasTooltip");
+
     const files = [
       "CanvasToolbar.svelte",
       "PresenceAvatars.svelte",
@@ -106,12 +106,18 @@ void describe("Canvas floating chrome tooltip coverage (i-d304b3)", () => {
       "SelectionBar.svelte",
       "SelectionTextControls.svelte",
       "SelectionTextSizeControl.svelte",
-      "SelectionAlignControls.svelte",
-      "SelectionStyleSwatches.svelte",
+      "SelectionCardControls.svelte",
+      "CanvasZoomControls.svelte",
+      "ToolbarIconButton.svelte",
+      "NumericStepper.svelte",
     ];
     for (const file of files) {
       const { source } = compileSvelte(file, "client");
-      assert.match(source, /<CanvasTooltip\b/, `${file} must render CanvasTooltip`);
+      assert.match(
+        source,
+        /<(CanvasTooltip|ToolbarIconButton)\b/,
+        `${file} must render CanvasTooltip or ToolbarIconButton`,
+      );
       assert.doesNotMatch(source, /\btitle=/, `${file} must use CanvasTooltip instead of native title attributes`);
       assert.doesNotMatch(
         source,

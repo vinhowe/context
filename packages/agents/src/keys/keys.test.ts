@@ -4,18 +4,9 @@ import * as Cursor from "./cursor";
 import { initialCatalog } from "virtual:copy-catalog";
 
 import { ALL_REGION_NAMES, BINDINGS, bindingsFor, helpFor, shellBindingsFor } from "./keymap";
-import { keyName, parseKeys, type KeyInput } from "@context/ui/keys";
+import { keyName, parseKeys } from "@context/ui/keys";
 import { claims, EMPTY, step, type Pending } from "@context/ui/keys";
-
-const press = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({
-  key,
-  ctrlKey: false,
-  altKey: false,
-  metaKey: false,
-  shiftKey: false,
-  isComposing: false,
-  ...mods,
-});
+import { press } from "../test/fixtures";
 
 describe("keyName", () => {
   it("names printable keys by the character typed", () => {

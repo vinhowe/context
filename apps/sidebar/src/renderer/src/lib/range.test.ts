@@ -1,29 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "$shared/model";
+import { makeRow } from "$tests/test-outliner-harness";
 import type { GroupLine, Line, Row } from "./outline";
 import { computeVisualRange, visualStep } from "./range";
 
-function row(id: string, key: string, depth: number): Row {
-  const m = localModel();
-  m.apply({
-    id: `e_${id}`,
-    at: "2026-12-05T12:00:00.000Z",
-    actor: "you",
-    device: "t",
-    type: "create",
-    data: { entry: id, text: id },
-  });
-  return {
-    key,
-    entry: m.get(id)!,
-    depth,
-    visualDepth: depth,
-    context: "root",
-    thread: false,
-    expanded: false,
-    section: null,
-  };
-}
+const row = (id: string, key: string, depth: number): Row => makeRow(id, key, depth);
 
 describe("visualStep", () => {
   const lines: Line[] = [

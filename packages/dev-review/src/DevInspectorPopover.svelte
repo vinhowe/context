@@ -1,13 +1,10 @@
 <script lang="ts">
-  import { Icon } from "@context/ui";
+  import { Icon, watch } from "@context/ui";
   import Copy from "./Copy.svelte";
-  import CopyProvenanceSection from "./CopyProvenanceSection.svelte";
   import { copyText } from "./copy-ref.ts";
   import { type CopyReviewAdapter, getCopyStore } from "./copy-store.svelte";
-  import { devFeedback, type FeedbackIntent } from "./feedback.svelte";
+  import { createReactiveShots, devFeedback, type FeedbackIntent } from "./feedback.svelte";
   import { computePopoverPosition, paddedCaptureRect, type InspectedTarget } from "./inspect";
-  import PopoverShotChips from "./PopoverShotChips.svelte";
-  import { createReactiveShots } from "./quick-draft.svelte.ts";
   import { cycleContainerTab, readPastedImages } from "./transport.ts";
   import { DEV_BTN } from "./ui-classes.ts";
 
@@ -37,6 +34,8 @@
   let later = $state(false);
   const shots = createReactiveShots();
   let saving = $state(false);
+  let draftTemplate = $state("");
+  let draftVariants = $state<Record<string, string>>({});
   let popoverEl: HTMLDialogElement | undefined = $state();
   let noteEl: HTMLTextAreaElement | undefined = $state();
 
@@ -49,7 +48,30 @@
     queueMicrotask(() => noteEl?.focus());
   });
 
+  watch(
+    () => copyEntry,
+    (nextEntry) => {
+      draftTemplate = nextEntry?.template ?? "";
+      draftVariants = nextEntry?.variants ? { ...nextEntry.variants } : {};
+    },
+  );
+
   const popoverPos = $derived(computePopoverPosition(target.rect, Boolean(copyEntry)));
+
+  async function saveCopy(status: "draft" | "approved"): Promise<void> {
+    if (!copy || !copyEntry || !target.copyId || saving) return;
+    saving = true;
+    try {
+      const hasVariants = copyEntry.variants !== undefined;
+      await copy.saveEntry(target.copyId, {
+        status,
+        ...(hasVariants ? { variants: { ...draftVariants } } : { template: draftTemplate }),
+      });
+      devFeedback.selectTarget(null);
+    } finally {
+      saving = false;
+    }
+  }
 
   async function onPaste(e: ClipboardEvent): Promise<void> {
     const pasted = await readPastedImages(e);
@@ -116,7 +138,46 @@
   </div>
 
   {#if copy && copyEntry && target.copyId}
-    <CopyProvenanceSection copyId={target.copyId} {copyEntry} {copy} onSaved={() => devFeedback.selectTarget(null)} />
+    <div class="h-px bg-border"></div>
+    <div class="flex flex-col gap-2">
+      <div class="text-2xs font-medium text-muted-foreground"><Copy id="dev.copy_review.provenance_heading" /></div>
+      {#if copyEntry.variants}
+        {#each Object.keys(draftVariants) as key (key)}
+          <label class="flex flex-col gap-1 font-mono text-3xs text-muted-foreground">
+            <span>{key}</span>
+            <input
+              type="text"
+              class="h-7 w-full rounded-control border border-input bg-background px-2.5 font-sans text-xs text-foreground outline-none focus:border-ring"
+              bind:value={draftVariants[key]}
+            />
+          </label>
+        {/each}
+      {:else}
+        <input
+          type="text"
+          class="h-7 w-full rounded-control border border-input bg-background px-2.5 text-xs text-foreground outline-none focus:border-ring"
+          bind:value={draftTemplate}
+        />
+      {/if}
+      <div class="flex justify-end gap-1.5">
+        <button
+          type="button"
+          disabled={saving}
+          class="h-7 cursor-pointer rounded-control border border-border bg-transparent px-2.5 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+          onclick={() => void saveCopy("draft")}
+        >
+          <Copy id="dev.copy_review.save_draft" />
+        </button>
+        <button
+          type="button"
+          disabled={saving}
+          class="h-7 cursor-pointer rounded-control border border-transparent bg-success px-2.5 text-xs font-medium text-primary-foreground hover:bg-success/90 disabled:opacity-50"
+          onclick={() => void saveCopy("approved")}
+        >
+          <Copy id="dev.copy_review.approve_copy" />
+        </button>
+      </div>
+    </div>
   {/if}
 
   <div class="h-px bg-border"></div>
@@ -136,7 +197,21 @@
       class="w-full resize-y rounded-control border border-input bg-background px-2.5 py-2 font-sans text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-ring"
       bind:value={note}
       onpaste={(e) => void onPaste(e)}></textarea>
-    <PopoverShotChips shots={shots.shots} onRemove={(id: string) => shots.remove(id)} />
+    {#if shots.shots.length > 0}
+      <div class="flex flex-wrap gap-1">
+        {#each shots.shots as shot, idx (shot.id)}
+          <button
+            type="button"
+            class="inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-sm border border-border bg-muted/60 px-1.5 text-2xs text-foreground hover:border-destructive hover:text-destructive"
+            aria-label="Remove shot {idx + 1}"
+            onclick={() => shots.remove(shot.id)}
+          >
+            <Copy id="dev.shot.chip_label" params={{ index: idx + 1, ext: shot.image.ext }} />
+            <Icon name="x" size={11} />
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="flex justify-end gap-1.5">
       {#if devFeedback.canCapture}
         <button type="button" class={DEV_BTN.md} onclick={() => void captureElementShot()}>

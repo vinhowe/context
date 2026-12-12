@@ -9,7 +9,6 @@ pub use card_palette::{
     CARD_FILL_DEFAULT, CARD_FILL_NONE, CARD_FILL_PRESETS, CardFillPreset, CardStyleView,
     card_shape_contains_local, node_local_contains, resolve_card_fill_oklch,
     resolve_card_stroke_oklch, resolve_card_text_oklch, selected_card_style,
-    set_selection_card_fill, set_selection_card_shape, set_selection_card_stroke,
 };
 use serde::Serialize;
 
@@ -88,70 +87,4 @@ pub const STYLE_SCHEMA: StyleSchema = StyleSchema {
 #[must_use]
 pub fn style_schema_json() -> String {
     serde_json::to_string(&STYLE_SCHEMA).unwrap_or_else(|_| "{}".to_owned())
-}
-
-impl crate::CanvasEngine {
-    pub fn set_selection_font(&mut self, font: canvas_schema::TextFont) {
-        super::set_selected_font(self, font);
-    }
-
-    pub fn set_selection_align(&mut self, align: canvas_schema::TextAlign) {
-        super::set_selected_align(self, align);
-    }
-
-    pub fn set_selected_text_sizing(&mut self, sizing: canvas_schema::TextSizing) {
-        super::set_selected_text_sizing(self, sizing);
-    }
-
-    pub fn set_selected_text_size(&mut self, size_px: f64) {
-        super::set_selected_text_size(self, size_px);
-    }
-
-    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
-        super::adjust_selected_font_size(self, delta_px);
-    }
-
-    pub fn set_selection_ink_color(&mut self, color: canvas_math::Oklch) {
-        super::set_selected_ink_color(self, color);
-    }
-
-    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
-        super::adjust_selected_ink_width(self, delta);
-    }
-
-    pub fn set_selection_section_fill(&mut self, color: canvas_math::Oklch) {
-        super::set_selection_section_fill(self, color);
-    }
-
-    pub fn set_selection_connector_color(&mut self, color: canvas_math::Oklch) {
-        super::set_selection_connector_color(self, color);
-    }
-
-    pub fn adjust_selection_connector_width(&mut self, delta: f32) {
-        super::adjust_selection_connector_width(self, delta);
-    }
-
-    pub fn set_selection_connector_caps(
-        &mut self,
-        start_cap: canvas_schema::ConnectorCap,
-        end_cap: canvas_schema::ConnectorCap,
-    ) {
-        super::set_selection_connector_caps(self, start_cap, end_cap);
-    }
-
-    pub fn set_selection_connector_routing(&mut self, routing: canvas_schema::ConnectorRouting) {
-        super::set_selection_connector_routing(self, routing);
-    }
-
-    pub fn cycle_selection_connector_caps(&mut self) {
-        super::cycle_selection_connector_caps(self);
-    }
-
-    pub fn set_section_title(&mut self, node_id: &canvas_schema::NodeId, title: &str) -> bool {
-        crate::hierarchy::set_section_title(self, node_id, title)
-    }
-
-    pub fn set_connector_label(&mut self, node_id: &canvas_schema::NodeId, label: &str) -> bool {
-        crate::hierarchy::set_connector_label(self, node_id, label)
-    }
 }

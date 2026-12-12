@@ -1,84 +1,41 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    reason = "integration test assertions"
+)]
+
+mod common;
+
 use canvas_engine::{
     CanvasEngine, DRAW_OP_FLOATS, DRAW_OP_GLYPH, DRAW_OP_IMAGE, DRAW_OP_INK, DRAW_OP_RECT,
     DoubleClickOutcome, GLYPH_FLOATS_PER_INSTANCE, IMAGE_FLAG_BORDER, IMAGE_FLAG_LOCKED,
-    IMAGE_FLOATS_PER_QUAD, INK_FLOATS_PER_SEGMENT, KeyPress, MOD_PRIMARY, RECT_FLOATS_PER_INSTANCE,
+    IMAGE_FLOATS_PER_QUAD, INK_FLOATS_PER_SEGMENT, MOD_PRIMARY, RECT_FLOATS_PER_INSTANCE,
     SLUG_FLOATS_PER_CURVE, WidgetCreateSpec,
 };
 use canvas_math::{Rect, Vec2};
-use canvas_schema::{BoardId, ClientId, ClientKind, PeerPresence, SyncClientMsg, SyncServerMsg};
-use canvas_sync::{PushOutcome, SyncServerState, TextCrdt, Utf16Splice};
+use canvas_schema::{ClientId, ClientKind, PeerPresence, SyncServerMsg};
+use canvas_sync::{TextCrdt, Utf16Splice};
+use common::{TestBoard, TestPair, VP};
 use std::collections::BTreeSet;
 
-fn make_peer_engine(board: &str, id: &str, name: &str, kind: ClientKind) -> CanvasEngine {
-    let mut eng = CanvasEngine::new(BoardId(board.to_owned()));
-    eng.set_client_identity(ClientId(id.to_owned()), name.to_owned(), kind);
-    eng.sync_connected();
-    eng
-}
-
-fn deliver_outbox(server: &mut SyncServerState, engines: &mut [CanvasEngine], sender_idx: usize) {
-    let Some(sender) = engines.get_mut(sender_idx) else {
-        return;
-    };
-    let cid = sender.sync.client_id.clone();
-    let msgs = sender.drain_sync_outbox();
-    for msg in msgs {
-        match msg {
-            SyncClientMsg::Hello { last_seen_seq, .. } => {
-                for reply in server.handle_hello(last_seen_seq) {
-                    if let Some(e) = engines.get_mut(sender_idx) {
-                        let _ = e.receive_sync_msg(reply);
-                    }
-                }
-            }
-            SyncClientMsg::PushPatch { op_id, patch } => match server.handle_push(op_id, patch) {
-                PushOutcome::Broadcast(b) => {
-                    for eng in engines.iter_mut() {
-                        let _ = eng.receive_sync_msg(b.clone());
-                    }
-                }
-                PushOutcome::IdempotentAck(r) | PushOutcome::Rejected(r) => {
-                    if let Some(e) = engines.get_mut(sender_idx) {
-                        let _ = e.receive_sync_msg(r);
-                    }
-                }
-            },
-            SyncClientMsg::TextUpdate {
-                update_b64,
-                agent_turn,
-            } => {
-                if let Ok(Some(b)) = server.handle_text_update(cid.clone(), update_b64, agent_turn)
-                {
-                    for eng in engines.iter_mut() {
-                        let _ = eng.receive_sync_msg(b.clone());
-                    }
-                }
-            }
-            SyncClientMsg::Presence { .. } => {}
-        }
-    }
-}
-
-fn sync_pair(server: &mut SyncServerState, engines: &mut [CanvasEngine; 2]) {
-    for _ in 0..3 {
-        deliver_outbox(server, engines, 0);
-        deliver_outbox(server, engines, 1);
-    }
+fn web_ipad_pair(board: &str) -> TestPair {
+    TestPair::with_kinds(
+        board,
+        ("web-1", "Web", ClientKind::Web),
+        ("ipad-1", "iPad", ClientKind::Ipad),
+    )
 }
 
 #[test]
 fn web_and_ipad_engines_converge_over_sync_and_canv1_binary_hydration() {
-    let mut server = SyncServerState::new(BoardId("parity-sync".to_owned()));
-    let mut engines = [
-        make_peer_engine("parity-sync", "web-1", "Web", ClientKind::Web),
-        make_peer_engine("parity-sync", "ipad-1", "iPad", ClientKind::Ipad),
-    ];
-    sync_pair(&mut server, &mut engines);
+    let mut pair = web_ipad_pair("parity-sync");
 
-    let card_id = engines[0]
-        .create_card(Rect::new(40.0, 60.0, 240.0, 120.0), "Shared note")
-        .unwrap();
-    let widget_id = engines[0]
+    let card_id = pair
+        .a
+        .add_card(Rect::new(40.0, 60.0, 240.0, 120.0), "Shared note");
+    let widget_id = pair
+        .a
         .create_widget(
             Rect::new(340.0, 60.0, 280.0, 180.0),
             WidgetCreateSpec {
@@ -90,31 +47,24 @@ fn web_and_ipad_engines_converge_over_sync_and_canv1_binary_hydration() {
             },
         )
         .unwrap();
-    let frame_id = engines[0]
-        .create_widget(
-            Rect::new(660.0, 60.0, 320.0, 200.0),
-            WidgetCreateSpec {
-                bundle_id: "app.frame".to_owned(),
-                title: Some("App".to_owned()),
-                html: None,
-                state_json: r#"{"url":"http://localhost:5175"}"#.to_owned(),
-                summary: None,
-            },
-        )
-        .unwrap();
-    sync_pair(&mut server, &mut engines);
+    let frame_id = pair.a.add_widget(
+        Rect::new(660.0, 60.0, 320.0, 200.0),
+        "app.frame",
+        r#"{"url":"http://localhost:5175"}"#,
+    );
+    pair.sync_both();
 
-    assert_eq!(engines[0].doc().nodes, engines[1].doc().nodes);
-    assert_eq!(engines[1].sync.text.get_text(&card_id.0), "Shared note");
-    assert!(engines[1].doc().nodes.contains_key(&widget_id));
-    assert!(engines[1].doc().nodes.contains_key(&frame_id));
+    assert_eq!(pair.a.doc().nodes, pair.b.doc().nodes);
+    assert_eq!(pair.b.sync.text.get_text(&card_id.0), "Shared note");
+    assert!(pair.b.doc().nodes.contains_key(&widget_id));
+    assert!(pair.b.doc().nodes.contains_key(&frame_id));
 
     // Export CANV1 binary snapshot from iPad and hydrate a fresh 3rd engine identically.
-    let bin = engines[1].export_snapshot_bin().unwrap();
-    let mut hydrated = CanvasEngine::new(BoardId("parity-sync".to_owned()));
+    let bin = pair.b.export_snapshot_bin().unwrap();
+    let mut hydrated = TestBoard::new("parity-sync");
     assert!(hydrated.receive_snapshot_bin(&bin).unwrap());
-    assert_eq!(hydrated.last_seen_seq(), engines[1].last_seen_seq());
-    assert_eq!(hydrated.doc().nodes, engines[1].doc().nodes);
+    assert_eq!(hydrated.last_seen_seq(), pair.b.last_seen_seq());
+    assert_eq!(hydrated.doc().nodes, pair.b.doc().nodes);
     assert_eq!(hydrated.sync.text.get_text(&card_id.0), "Shared note");
 
     // Corrupt CANV1 bytes must fail cleanly without mutating hydrated board state.
@@ -131,21 +81,14 @@ fn web_and_ipad_engines_converge_over_sync_and_canv1_binary_hydration() {
 
 #[test]
 fn remote_surrogate_pair_text_edit_preserves_caret_and_remote_delete_closes_edit_session() {
-    let mut server = SyncServerState::new(BoardId("parity-edit".to_owned()));
-    let mut engines = [
-        make_peer_engine("parity-edit", "web-1", "Web", ClientKind::Web),
-        make_peer_engine("parity-edit", "ipad-1", "iPad", ClientKind::Ipad),
-    ];
-    sync_pair(&mut server, &mut engines);
+    let mut pair = web_ipad_pair("parity-edit");
 
-    let card_id = engines[0]
-        .create_card(Rect::new(80.0, 80.0, 240.0, 120.0), "🚀hi")
-        .unwrap();
-    sync_pair(&mut server, &mut engines);
+    let card_id = pair.a.add_card(Rect::new(80.0, 80.0, 240.0, 120.0), "🚀hi");
+    pair.sync_both();
 
     // Web opens editing with caret right after "🚀" (UTF-16 index 2).
-    assert!(engines[0].begin_editing_node(&card_id).is_some());
-    assert!(engines[0].apply_text_splice(
+    assert!(pair.a.begin_editing_node(&card_id).is_some());
+    assert!(pair.a.apply_text_splice(
         &card_id,
         &Utf16Splice {
             utf16_start: 2,
@@ -156,7 +99,7 @@ fn remote_surrogate_pair_text_edit_preserves_caret_and_remote_delete_closes_edit
     ));
 
     // iPad prepends "🎉" (U+1F389, 2 UTF-16 code units) and syncs to Web.
-    assert!(engines[1].apply_text_splice(
+    assert!(pair.b.apply_text_splice(
         &card_id,
         &Utf16Splice {
             utf16_start: 0,
@@ -165,27 +108,19 @@ fn remote_surrogate_pair_text_edit_preserves_caret_and_remote_delete_closes_edit
         },
         2,
     ));
-    sync_pair(&mut server, &mut engines);
+    pair.sync_both();
 
-    let session = engines[0].active_edit_session().unwrap();
+    let session = pair.a.active_edit_session().unwrap();
     assert_eq!(session.text, "🎉🚀hi");
     assert_eq!(session.caret_utf16, 4);
 
     // iPad deletes the card while Web is editing; Web's active edit session must close cleanly.
-    let _ = engines[1].selection.insert(card_id);
-    let _ = engines[1].handle_key_down(
-        &KeyPress {
-            key: "Backspace",
-            code: "Backspace",
-            mods: 0,
-            now_ms: 100,
-        },
-        Vec2::new(1280.0, 800.0),
-    );
-    sync_pair(&mut server, &mut engines);
+    let _ = pair.b.selection.insert(card_id);
+    let _ = pair.b.press_key("Backspace", "Backspace", 0, 100, VP);
+    pair.sync_both();
 
-    assert!(engines[0].active_edit_session().is_none());
-    assert!(engines[0].doc().nodes.is_empty());
+    assert!(pair.a.active_edit_session().is_none());
+    assert!(pair.a.doc().nodes.is_empty());
 }
 
 #[test]
@@ -219,7 +154,6 @@ fn gpu_abi_strides_and_flag_bits_are_frozen() {
     );
 }
 
-#[expect(clippy::unwrap_used, reason = "integration test contract assertion")]
 fn assert_widget_and_semantic_wire_json(eng: &CanvasEngine, vp: Vec2) {
     let widgets_json = serde_json::to_value(eng.visible_widgets(vp)).unwrap();
     let w0 = widgets_json.as_array().unwrap().first().unwrap();
@@ -252,12 +186,9 @@ fn assert_widget_and_semantic_wire_json(eng: &CanvasEngine, vp: Vec2) {
 
 #[test]
 fn wire_json_contracts_match_web_and_ipad_decoders() {
-    let mut eng = CanvasEngine::new(BoardId("parity-wire".to_owned()));
-    let vp = Vec2::new(1280.0, 800.0);
-    let card_id = eng
-        .create_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Contract")
-        .unwrap();
-    let wid = eng
+    let mut board = TestBoard::new("parity-wire");
+    let card_id = board.add_card(Rect::new(40.0, 40.0, 220.0, 120.0), "Contract");
+    let wid = board
         .create_widget(
             Rect::new(320.0, 100.0, 280.0, 180.0),
             WidgetCreateSpec {
@@ -269,11 +200,11 @@ fn wire_json_contracts_match_web_and_ipad_decoders() {
             },
         )
         .unwrap();
-    let _ = eng.selection.insert(wid.clone());
-    let _ = eng.prepare_frame(vp);
-    assert_widget_and_semantic_wire_json(&eng, vp);
+    let _ = board.selection.insert(wid.clone());
+    let _ = board.prepare_frame(VP);
+    assert_widget_and_semantic_wire_json(&board, VP);
 
-    let overlay_json = serde_json::to_value(eng.selection_overlay()).unwrap();
+    let overlay_json = serde_json::to_value(board.selection_overlay()).unwrap();
     assert_eq!(
         overlay_json["selected_ids"][0].as_str(),
         Some(wid.0.as_str())
@@ -289,13 +220,13 @@ fn wire_json_contracts_match_web_and_ipad_decoders() {
     peer.cursor = Some(Vec2::new(100.0, 100.0));
     peer.selected = vec![card_id.clone()];
     peer.focused = Some(card_id);
-    let _ = eng.receive_sync_msg(SyncServerMsg::PeerPresence { peers: vec![peer] });
-    let peers_json = serde_json::to_value(eng.remote_peers_screen()).unwrap();
+    let _ = board.receive_sync_msg(SyncServerMsg::PeerPresence { peers: vec![peer] });
+    let peers_json = serde_json::to_value(board.remote_peers_screen()).unwrap();
     let p0 = peers_json.as_array().unwrap().first().unwrap();
     assert_eq!(p0["client_kind"].as_str(), Some("ipad"));
     assert!(p0["selected_ids"].is_array());
 
-    let dc = eng.resolve_double_click_at(Vec2::new(400.0, 180.0));
+    let dc = board.resolve_double_click_at(Vec2::new(400.0, 180.0));
     assert_eq!(
         dc,
         DoubleClickOutcome::ActivateWidget {
@@ -309,15 +240,14 @@ fn wire_json_contracts_match_web_and_ipad_decoders() {
 
 #[test]
 fn keymap_apple_vs_non_apple_shortcuts_space_pan_and_read_only_parity() {
-    let mut eng = CanvasEngine::new(BoardId("parity-keys".to_owned()));
-    let vp = Vec2::new(1280.0, 800.0);
+    let mut board = TestBoard::new("parity-keys");
 
-    let apple_ids: BTreeSet<String> = eng
+    let apple_ids: BTreeSet<String> = board
         .search_actions("", true)
         .into_iter()
         .map(|a| a.id)
         .collect();
-    let non_apple_ids: BTreeSet<String> = eng
+    let non_apple_ids: BTreeSet<String> = board
         .search_actions("", false)
         .into_iter()
         .map(|a| a.id)
@@ -328,60 +258,33 @@ fn keymap_apple_vs_non_apple_shortcuts_space_pan_and_read_only_parity() {
     assert!(apple_ids.contains("ui.command_palette"));
 
     // Mod+K, Mod+/, and Mod+\ resolve consistently.
-    let pal_k = eng.handle_key_down(
-        &KeyPress {
-            key: "k",
-            code: "KeyK",
-            mods: MOD_PRIMARY,
-            now_ms: 10,
-        },
-        vp,
+    assert_eq!(
+        board.press_key("k", "KeyK", MOD_PRIMARY, 10, VP).effect,
+        "open_palette"
     );
-    assert_eq!(pal_k.effect, "open_palette");
-
-    let pal_slash = eng.handle_key_down(
-        &KeyPress {
-            key: "/",
-            code: "Slash",
-            mods: MOD_PRIMARY,
-            now_ms: 20,
-        },
-        vp,
+    assert_eq!(
+        board.press_key("/", "Slash", MOD_PRIMARY, 20, VP).effect,
+        "open_palette"
     );
-    assert_eq!(pal_slash.effect, "open_palette");
-
-    let ui_toggle = eng.handle_key_down(
-        &KeyPress {
-            key: "\\",
-            code: "Backslash",
-            mods: MOD_PRIMARY,
-            now_ms: 30,
-        },
-        vp,
+    assert_eq!(
+        board
+            .press_key("\\", "Backslash", MOD_PRIMARY, 30, VP)
+            .effect,
+        "toggle_ui"
     );
-    assert_eq!(ui_toggle.effect, "toggle_ui");
 
     // Spring-loaded Space pan activates on down and releases on up.
-    let sp_down = eng.handle_key_down(
-        &KeyPress {
-            key: " ",
-            code: "Space",
-            mods: 0,
-            now_ms: 40,
-        },
-        vp,
+    assert_eq!(
+        board.press_key(" ", "Space", 0, 40, VP).space_pan,
+        Some(true)
     );
-    assert_eq!(sp_down.space_pan, Some(true));
-    let sp_up = eng.handle_key_up("Space", 140);
-    assert_eq!(sp_up.space_pan, Some(false));
+    assert_eq!(board.handle_key_up("Space", 140).space_pan, Some(false));
 
     // Read-only mode blocks double-click activation/editing.
-    let _ = eng
-        .create_card(Rect::new(40.0, 40.0, 200.0, 100.0), "ReadOnly")
-        .unwrap();
-    eng.set_read_only(true);
+    let _ = board.add_card(Rect::new(40.0, 40.0, 200.0, 100.0), "ReadOnly");
+    board.set_read_only(true);
     assert_eq!(
-        eng.resolve_double_click_at(Vec2::new(100.0, 80.0)),
+        board.resolve_double_click_at(Vec2::new(100.0, 80.0)),
         DoubleClickOutcome::None
     );
 }

@@ -16,7 +16,7 @@ import { pinGroups, stripPins } from "./pinview";
 import { childrenOf } from "./kin";
 import { dateOf, type Chip } from "./plantext";
 import { store } from "./store.svelte";
-import { kindOf, logOf, threadsTop, type DayAt, type ThreadSort } from "./today";
+import { kindOf, logOf, mapOf, setOf, threadsTop, type DayAt, type ThreadSort } from "./today";
 import { track } from "./track";
 import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
@@ -24,7 +24,6 @@ import { forwarding } from "./forward";
 import { glanceSaid, glanceTop } from "./glance";
 import { privacyContext } from "./privacy-context.svelte";
 import { folds } from "./sections.svelte";
-import { mapOf, setOf } from "./readonly";
 
 const resolved = (t: Entry): boolean => t.state === "resolved";
 /** A thread's entries: a buffer's are those of every thread made as it (buffers.ts). */

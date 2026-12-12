@@ -59,10 +59,7 @@ impl BoardStore {
     /// List all folders ordered by `sort_order`, `name`, `folder_id` with non-archived board counts.
     #[must_use]
     pub fn list_folders(&self) -> Vec<FolderSummary> {
-        let Ok(conn) = self.conn.lock() else {
-            return Vec::new();
-        };
-        let Ok(mut stmt) = conn.prepare(
+        self.query_vec(
             "SELECT f.folder_id, f.name, f.parent_folder_id, f.sort_order,
                     COUNT(b.board_id) AS board_count,
                     f.created_at_ms, f.updated_at_ms
@@ -71,13 +68,9 @@ impl BoardStore {
                ON b.parent_folder_id = f.folder_id AND b.archived = 0
              GROUP BY f.folder_id
              ORDER BY f.sort_order ASC, f.name ASC, f.folder_id ASC",
-        ) else {
-            return Vec::new();
-        };
-        let Ok(rows) = stmt.query_map([], parse_folder_summary_row) else {
-            return Vec::new();
-        };
-        rows.flatten().collect()
+            [],
+            parse_folder_summary_row,
+        )
     }
 
     /// Update folder metadata (`name`, `parent_folder_id`, `sort_order`), rejecting parent cycles.

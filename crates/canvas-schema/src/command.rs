@@ -51,6 +51,51 @@ pub enum Command {
     },
 }
 
+impl Command {
+    /// Construct `Command::CreateNode` with no agent-turn correlation.
+    #[must_use]
+    pub const fn create(node: Node) -> Self {
+        Self::CreateNode {
+            node,
+            agent_turn: None,
+        }
+    }
+
+    /// Construct `Command::UpdateNodes` with no agent-turn correlation.
+    #[must_use]
+    pub const fn update(nodes: Vec<Node>) -> Self {
+        Self::UpdateNodes {
+            nodes,
+            agent_turn: None,
+        }
+    }
+
+    /// Construct `Command::ReplaceNodes` with no agent-turn correlation.
+    #[must_use]
+    pub const fn replace(remove: Vec<NodeId>, insert: Vec<Node>) -> Self {
+        Self::ReplaceNodes {
+            remove,
+            insert,
+            agent_turn: None,
+        }
+    }
+
+    /// Attach an optional `AgentTurnId` to this command.
+    #[must_use]
+    pub fn with_agent_turn(mut self, turn: Option<AgentTurnId>) -> Self {
+        match &mut self {
+            Self::CreateNode { agent_turn, .. }
+            | Self::DeleteNodes { agent_turn, .. }
+            | Self::TranslateNodes { agent_turn, .. }
+            | Self::TransformNodes { agent_turn, .. }
+            | Self::UpdateNodes { agent_turn, .. }
+            | Self::ReparentNode { agent_turn, .. }
+            | Self::ReplaceNodes { agent_turn, .. } => *agent_turn = turn,
+        }
+        self
+    }
+}
+
 /// Atomic low-level mutation produced by pure command resolution.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", content = "data", rename_all = "snake_case")]
@@ -69,6 +114,22 @@ pub struct AtomicPatch {
     pub ops: Vec<NodeOp>,
     pub inverse: Vec<NodeOp>,
     pub agent_turn: Option<AgentTurnId>,
+}
+
+impl AtomicPatch {
+    /// Construct a validated `AtomicPatch`.
+    #[must_use]
+    pub const fn new(
+        ops: Vec<NodeOp>,
+        inverse: Vec<NodeOp>,
+        agent_turn: Option<AgentTurnId>,
+    ) -> Self {
+        Self {
+            ops,
+            inverse,
+            agent_turn,
+        }
+    }
 }
 
 /// Explicit, typed command rejection (never panics).

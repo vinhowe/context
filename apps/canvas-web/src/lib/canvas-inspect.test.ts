@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
-import type { CanvasViewportInspection } from "./wasm/inspect-types.ts";
+import type { CanvasViewportInspection } from "./wasm/generated-inspect-dtos.ts";
 
 function makeInspection(dpr: number): CanvasViewportInspection {
   return {
@@ -71,14 +71,16 @@ export default async function init() {
   return { memory: new WebAssembly.Memory({ initial: 1 }) };
 }
 `,
-  "#lib/canvas-helpers": `
-export function buildInputController() {
-  return { attach() {}, detach() {}, resetForBoardSwitch() {} };
+  "#lib/gpu/webgpu-renderer": "export async function createWebGpuRenderer() { return null; }",
+  "#lib/sync": "export class CanvasSyncTransport { start() {} flushOutbox() {} sendPresence() {} dispose() {} }",
+  "#lib/input": `
+export class CanvasInputController {
+  attach() {}
+  detach() {}
+  resetForBoardSwitch() {}
+  flushFrame() { return false; }
+  hasPendingFrame() { return false; }
 }
-export function createBrowserBoardDeps() { return {}; }
-export function stepCanvasFrame() { return { dirty: false, presenceActive: false }; }
-export function watchPrimaryPointerModality() { return () => undefined; }
-export function parseToolMode(v) { return v; }
 `,
   "#lib/board-session": `
 export function createBoardSessionManager() {
@@ -87,8 +89,8 @@ export function createBoardSessionManager() {
 `,
   "#lib/media/pdf-rasterizer": "export class PdfRasterizer { dispose() {} }",
   "#lib/media/blob-cache": "export class BlobCache { dispose() {} }",
-  "#lib/media/media-import": "export function attachMediaDropPaste() { return () => undefined; }",
-  "#lib/media/media-import-ui": "export function resetMediaImportUi() {}",
+  "#lib/media/media-import":
+    "export function attachMediaDropPaste() { return () => undefined; } export function resetMediaImportUi() {}",
 };
 
 (globalThis as Record<string, unknown>).__mockWasmHooks = {
@@ -124,7 +126,7 @@ registerHooks({
 });
 
 const { createCanvasBridge } = await import("./wasm/bridge.ts");
-const { readOverlaySnapshot, syncInlineEdit } = await import("./canvas-projection.ts");
+const { readOverlaySnapshot, syncInlineEdit } = await import("./canvas-perf.ts");
 
 function installFakeBrowserGlobals(devicePixelRatio: number): () => void {
   const prevWin = (globalThis as { window?: unknown }).window;

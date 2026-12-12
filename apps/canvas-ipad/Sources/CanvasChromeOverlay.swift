@@ -407,72 +407,10 @@ struct CanvasChromeOverlay: View {
   private var selectionBar: some View {
     let insets = contextualInsets
     let availableBarWidth = max(120, viewportSize.width - insets.leading - insets.trailing)
-    let inlineEditing = bridge.isInlineTextEditing
-    let hasMediaSelection = bridge.selectionOverlay.context_actions.contains {
-      $0.id == "arrange.toggle_lock"
-    }
-    let hasAspectLockSelection = bridge.selectionOverlay.context_actions.contains {
-      $0.id == "arrange.toggle_aspect_lock"
-    }
-    let hasUnlockedSelection = bridge.selectionOverlay.context_actions.contains {
-      $0.id == "edit.delete_selection"
-    }
     return SelectionBarView(
-      hasSelection: !bridge.selectionOverlay.selected_ids.isEmpty,
-      selectedCount: bridge.selectionOverlay.selected_ids.count,
-      isEditing: inlineEditing,
-      canGroup: bridge.selectionOverlay.can_group,
-      canUngroup: bridge.selectionOverlay.can_ungroup,
-      hasMediaSelection: hasMediaSelection,
-      activeMediaLock: bridge.activeMediaLock,
-      hasAspectLockSelection: hasAspectLockSelection,
-      activeAspectLock: bridge.activeAspectLock,
-      hasUnlockedSelection: hasUnlockedSelection,
-      maxWidth: availableBarWidth,
-      textStyle: bridge.editSession.map { CanvasTextStyle(cardStyle: $0.style) }
-        ?? bridge.selectionOverlay.active_text_style,
-      cardStyle: inlineEditing ? nil : bridge.selectionOverlay.active_card_style,
-      inkStyle: inlineEditing ? nil : bridge.selectionOverlay.active_ink_style,
-      sectionStyle: inlineEditing ? nil : bridge.selectionOverlay.active_section_style,
-      connectorStyle: inlineEditing ? nil : bridge.selectionOverlay.active_connector_style,
-      mediaStyle: inlineEditing ? nil : bridge.selectionOverlay.active_media_style,
-      linkUnfurlStyle: inlineEditing ? nil : bridge.selectionOverlay.active_link_unfurl_style,
-      colors: bridge.colors,
-      onSetFont: { bridge.setSelectionFont($0) },
-      onSetAlign: { bridge.setSelectionAlign($0) },
-      onSetVerticalAlign: { bridge.setSelectionVerticalAlign($0) },
-      onSetTextSizing: { bridge.setSelectedTextSizing($0) },
-      onSetTextSize: { bridge.setSelectedTextSize($0) },
-      onAdjustSize: { bridge.adjustSelectionFontSize($0) },
-      onSetCardFill: { bridge.setSelectionCardFill($0) },
-      onSetCardShape: { bridge.setSelectionCardShape($0) },
-      onSetCardStroke: { bridge.setSelectionCardStroke($0, width: $1) },
-      onSetInkColor: { bridge.setSelectionInkColor($0) },
-      onAdjustInkWidth: { bridge.adjustSelectionInkWidth($0) },
-      onSetSectionFill: { bridge.setSelectionSectionFill($0) },
-      onSetSectionHidden: { bridge.setSelectionSectionHidden($0) },
-      onSetConnectorColor: { bridge.setSelectionConnectorColor($0) },
-      onAdjustConnectorWidth: { bridge.adjustSelectionConnectorWidth($0) },
-      onSetConnectorCaps: { bridge.setSelectionConnectorCaps(startCap: $0, endCap: $1) },
-      onSetConnectorRouting: { bridge.setSelectionConnectorRouting($0) },
-      onSetMediaFrame: { bridge.setSelectionMediaFrame($0) },
-      onSetMediaCropping: { bridge.setMediaCropping($0) },
-      onResetMediaCrop: { bridge.resetSelectionMediaCrop() },
-      onSetLinkUnfurlSize: { bridge.setSelectionLinkUnfurlSize($0) },
-      onEditConnectorLabel: {
-        bridge.runAction(
-          id: "connector.edit_label",
-          viewportW: viewportSize.width,
-          viewportH: viewportSize.height
-        )
-      },
-      onRunAction: { actionId in
-        bridge.runAction(
-          id: actionId,
-          viewportW: viewportSize.width,
-          viewportH: viewportSize.height
-        )
-      }
+      bridge: bridge,
+      viewportSize: viewportSize,
+      maxWidth: availableBarWidth
     )
   }
 }

@@ -8,8 +8,7 @@ import { nav } from "../keys/nav.svelte";
 import { catalogStatus } from "./catalog";
 import { copy } from "./copy";
 import { desktopBridge } from "./desktop";
-import { parseSshTarget } from "./ssh";
-import { HOST_ROW, MACHINE_ROW, sshRows, TYPED_ROW, type KnownMachine } from "./sshHosts";
+import { HOST_ROW, MACHINE_ROW, parseSshTarget, sshRows, TYPED_ROW, type KnownMachine } from "./ssh";
 import { connectSsh, machines } from "./machines";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));

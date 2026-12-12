@@ -1,6 +1,7 @@
 <script lang="ts">
   // A row being written in place (o / O: newrow.ts), drawn as a row: its bullet, and the editor
   // where its text will be, using the same visualDepth and cross-post grouping rules as saved rows.
+  import { Copy } from "@context/dev-review";
   import { untrack } from "svelte";
   import { newRowPreview } from "./crossposts";
   import { cancelEdit } from "./edit";
@@ -8,15 +9,14 @@
   import { besideNew, keepNew, leaveNew, shiftNew } from "./newrow";
   import { thisPane } from "./panes.svelte";
   import { bulletMark } from "./rowmark";
-  import { rowTint } from "./stance";
+  import { rowTint, STANCE_TONE } from "./stance";
   import { store } from "./store.svelte";
   import { track } from "./track";
-  import { ui, type NewRow } from "./ui.svelte";
+  import { ui, type NewRow, type RowChoices } from "./ui.svelte";
   import Bullet from "./Bullet.svelte";
   import CrossPosts from "./CrossPosts.svelte";
   import Editor from "./Editor.svelte";
   import GutterRow from "./GutterRow.svelte";
-  import RowChips from "./RowChips.svelte";
 
   const { view, outline } = thisPane();
 
@@ -56,6 +56,20 @@
   const rowClass = $derived(`flex items-baseline rounded-control px-1.5 py-0.5 ${tint}`);
 </script>
 
+{#snippet rowChips(c: RowChoices)}
+  {#if !!c.stance || c.pin !== null || c.today}
+    <div class="mt-0.5 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">
+      {#if c.stance}<span class="rounded-sm px-1 {STANCE_TONE[c.stance]}">
+          <Copy id="sidebar.composer.stance_chip" params={{ stance: c.stance }} />
+        </span>{/if}
+      {#if c.pin !== null}<span class="rounded-sm bg-muted px-1">
+          <Copy id="sidebar.composer.pin_chip" variant="here" params={{ term: c.pin }} />
+        </span>{/if}
+      {#if c.today}<span class="rounded-sm bg-muted px-1"><Copy id="sidebar.composer.on_today" /></span>{/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet rowBody()}
   <GutterRow depth={preview.rowDepth}>
     {#snippet mark()}
@@ -74,7 +88,7 @@
       choosing
       {onmode}
     />
-    {#if choices}<RowChips {choices} />{/if}
+    {#if choices}{@render rowChips(choices)}{/if}
   </GutterRow>
 {/snippet}
 

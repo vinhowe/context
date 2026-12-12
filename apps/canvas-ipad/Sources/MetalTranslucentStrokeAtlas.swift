@@ -13,8 +13,8 @@ final class MetalTranslucentStrokeAtlas {
 
   private var atlasTexture: MTLTexture?
   private var atlasDim: Int = 0
-  private var tileBuffers: [MTLBuffer?] = Array(repeating: nil, count: PrefixTailRingBuffer.slotCount)
-  private var compBuffers: [MTLBuffer?] = Array(repeating: nil, count: PrefixTailRingBuffer.slotCount)
+  private var tileBuffers = MetalSharedBufferRing(minCapacity: 1024)
+  private var compBuffers = MetalSharedBufferRing(minCapacity: 1024)
   private let prePassDesc = MTLRenderPassDescriptor()
   private let scratchPassDesc = MTLRenderPassDescriptor()
   private let resumePassDesc = MTLRenderPassDescriptor()
@@ -93,10 +93,9 @@ final class MetalTranslucentStrokeAtlas {
     slotIndex: Int,
     pipelines: MetalCanvasPipelines
   ) {
-    let slot = ((slotIndex % PrefixTailRingBuffer.slotCount) + PrefixTailRingBuffer.slotCount) % PrefixTailRingBuffer.slotCount
     guard !packed.tiles.isEmpty,
       let atlas = atlasTexture,
-      let tileBuf = tileBuffers[slot]
+      let tileBuf = tileBuffers[slotIndex]
     else { return }
 
     prePassDesc.colorAttachments[0].texture = atlas
@@ -133,10 +132,9 @@ final class MetalTranslucentStrokeAtlas {
     slotIndex: Int,
     pipelines: MetalCanvasPipelines
   ) {
-    let slot = ((slotIndex % PrefixTailRingBuffer.slotCount) + PrefixTailRingBuffer.slotCount) % PrefixTailRingBuffer.slotCount
     guard count > 0,
       let atlas = atlasTexture,
-      let compBuf = compBuffers[slot]
+      let compBuf = compBuffers[slotIndex]
     else { return }
     enc.setRenderPipelineState(pipelines.composite)
     enc.setVertexBuffer(compBuf, offset: 0, index: 0)
@@ -252,12 +250,11 @@ final class MetalTranslucentStrokeAtlas {
     viewportPt: SIMD2<Float>,
     slotIndex: Int
   ) {
-    let slot = ((slotIndex % PrefixTailRingBuffer.slotCount) + PrefixTailRingBuffer.slotCount) % PrefixTailRingBuffer.slotCount
     let count = result.tiles.count
     let tileBytes = count * MemoryLayout<AtlasTileUniform>.stride
     let compBytes = count * MemoryLayout<CompositeEntry>.stride
-    guard let tileBuf = ensureBuffer(&tileBuffers[slot], bytes: tileBytes),
-      let compBuf = ensureBuffer(&compBuffers[slot], bytes: compBytes)
+    guard let (tileBuf, _) = tileBuffers.ensure(device: device, slot: slotIndex, bytes: tileBytes),
+      let (compBuf, _) = compBuffers.ensure(device: device, slot: slotIndex, bytes: compBytes)
     else {
       packed = MetalAtlasPackResult(
         atlasDim: 0,
@@ -292,13 +289,5 @@ final class MetalTranslucentStrokeAtlas {
         opacity: tile.opacity
       )
     }
-  }
-
-  private func ensureBuffer(_ slot: inout MTLBuffer?, bytes: Int) -> MTLBuffer? {
-    if let existing = slot, existing.length >= bytes { return existing }
-    var capacity = max(1024, slot?.length ?? 1024)
-    while capacity < bytes { capacity *= 2 }
-    slot = device.makeBuffer(length: capacity, options: .storageModeShared)
-    return slot
   }
 }

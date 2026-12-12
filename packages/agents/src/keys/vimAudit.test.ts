@@ -9,8 +9,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { Issue } from "@context/issues/core";
-import * as DateTime from "effect/DateTime";
 import { initialCatalog } from "virtual:copy-catalog";
 import { describe, expect, it } from "vitest";
 
@@ -20,13 +18,13 @@ import {
   buildSidebarNav,
   type SidebarMachineSection,
 } from "../lib/sidebarSections";
-import type { EnvironmentId, Project, ThreadId, ThreadShell } from "../lib/t3";
 import {
   groupVerifyIssues,
   VERIFY_NOT_DEPLOYED_HEADER_ID,
   VERIFY_STAGED_HEADER_ID,
   visibleVerifyNavIds,
 } from "../lib/verify-groups";
+import { envId, makeIssue, makeProject, makeThread } from "../test/fixtures";
 import { BINDINGS, CANVAS_BINDINGS, EMBEDDED_BINDINGS, OUTLINER_BINDINGS, helpFor, type Region } from "./keymap";
 import { Nav } from "./nav.svelte";
 
@@ -44,34 +42,15 @@ const REGION_OWNERS: Record<Region, string> = {
 
 /** Components inside form/editor subtrees where native focus/tab order is intentionally scoped. */
 const FORM_OR_EDITOR_COMPONENTS = new Set([
-  "AppPillSelect.svelte",
   "Composer.svelte",
   "Editor.svelte",
   "IssueNotes.svelte",
   "IssuePromptBar.svelte",
-  "IssuePromptFooter.svelte",
   "Markdown.svelte",
-  "ThreadRenameInput.svelte",
 ]);
 
 function readSource(path: string): string {
   return readFileSync(path, "utf8");
-}
-
-function makeIssue(id: string): Issue {
-  return {
-    id,
-    title: `Issue ${id}`,
-    status: "verify",
-    tags: [],
-    createdAt: "2026-11-28T00:00:00Z",
-    updatedAt: "2026-11-28T00:00:00Z",
-    createdBy: "vin",
-    device: "photon",
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-  };
 }
 
 describe("vim-readiness audit: keymap & handlers", () => {
@@ -154,27 +133,14 @@ describe("vim-readiness audit: collapsible sections", () => {
   });
 
   it("walks Sidebar Archived sections and expands/collapses without stranding the cursor", () => {
-    const env = "env-1" as EnvironmentId;
-    const ts = DateTime.makeUnsafe(1000);
-    const project = {
-      id: "p1" as Project["id"],
-      title: "p1",
-      workspaceRoot: "/repo",
-      archivedAt: null,
-    } as unknown as Project;
-    const makeThread = (id: string, archivedAt: DateTime.Utc | null) =>
-      ({
-        id: id as ThreadId,
-        projectId: project.id,
-        title: id,
-        status: "idle",
-        latestRunRequestedAt: ts,
-        latestRunStartedAt: null,
-        archivedAt,
-        updatedAt: ts,
-      }) as unknown as ThreadShell;
-
-    const groups = buildProjectGroups(env, [project], [makeThread("t1", null)], [makeThread("a1", ts)]);
+    const env = envId("env-1");
+    const project = makeProject("p1");
+    const groups = buildProjectGroups(
+      env,
+      [project],
+      [makeThread("t1", "p1", { activeMs: 1000 })],
+      [makeThread("a1", "p1", { activeMs: 1000, archivedMs: 1000 })],
+    );
     const sections: SidebarMachineSection[] = [
       {
         machine: { id: env, label: "local", kind: "local", address: null },

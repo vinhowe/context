@@ -8,8 +8,6 @@ import { createFakeGpuDevice, makeTestFrame } from "./test-harness.ts";
 import type { FrameView } from "./types.ts";
 import { DynamicStorageBuffer, writeFrameUniforms } from "./webgpu-helpers.ts";
 
-const makeFakeDevice = () => createFakeGpuDevice();
-
 const makeFrame = (overrides: Partial<FrameView> = {}): FrameView =>
   makeTestFrame({
     originX: 100,
@@ -31,7 +29,7 @@ const makeFrame = (overrides: Partial<FrameView> = {}): FrameView =>
 
 void describe("Retained Static/Dynamic WebGPU Uploads & Anchor Projection", () => {
   void it("writes 48-byte CameraUniforms including anchorOffsetRelX/Y", () => {
-    const { device, writes } = makeFakeDevice();
+    const { device, writes } = createFakeGpuDevice();
     const uniformBuf = device.createBuffer({ size: 48, usage: 0 });
     const reticleBuf = device.createBuffer({ size: 32, usage: 0 });
     const scratch = new Float32Array(12);
@@ -50,7 +48,7 @@ void describe("Retained Static/Dynamic WebGPU Uploads & Anchor Projection", () =
   });
 
   void it("DynamicStorageBuffer skips static prefix on same staticEpoch and sub-uploads only dynamic tail", () => {
-    const { device, writes } = makeFakeDevice();
+    const { device, writes } = createFakeGpuDevice();
     const uniformBuf = device.createBuffer({ size: 48, usage: 0 });
     const pipeline = device.createRenderPipeline({});
     const store = new DynamicStorageBuffer(device, pipeline, uniformBuf);
@@ -87,7 +85,7 @@ void describe("Retained Static/Dynamic WebGPU Uploads & Anchor Projection", () =
   });
 
   void it("SlugPass skips static glyph uploads when staticEpoch is unchanged", () => {
-    const { device, writes } = makeFakeDevice();
+    const { device, writes } = createFakeGpuDevice();
     const uniformBuf = device.createBuffer({ size: 48, usage: 0 });
     const pass = new SlugPass(device, "bgra8unorm", uniformBuf);
     const glyphs = new Float32Array(GLYPH_FLOATS_PER_INSTANCE * 4);

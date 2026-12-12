@@ -1,128 +1,41 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ImageAssetDescriptor } from "../wasm/types.ts";
-import type { VisibleWidget } from "../wasm/widget-types.ts";
+import { makeWidget } from "../test-fixtures.ts";
 import { LiveWidgetBudget } from "../widget-live-budget.ts";
-import { type DrawableCanvasLike, HtmlInCanvasPool } from "./html-in-canvas.ts";
+import { HtmlInCanvasPool } from "./html-in-canvas.ts";
 import {
   attachLiveDrawableActivityListeners,
   type LiveDrawableHost,
   syncLiveDrawableGeometry,
 } from "./html-in-canvas-live.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
-import type { LiveDrawableSchedulerClock } from "./live-drawable-scheduler.ts";
 import { FULL_UV_RECT, type LiveDrawableSlice } from "./live-drawable-slice.ts";
-import { createFakeGpuDevice } from "./test-harness.ts";
-
-function makeVirtualClock() {
-  let now = 0;
-  let nextTimerId = 1;
-  let nextRafId = 1;
-  const timers = new Map<number, { at: number; cb: () => void }>();
-  const rafs = new Map<number, () => void>();
-
-  const clock: LiveDrawableSchedulerClock = {
-    requestFrame(cb) {
-      const id = nextRafId++;
-      rafs.set(id, cb);
-      return id;
-    },
-    cancelFrame(id) {
-      rafs.delete(id);
-    },
-    setTimer(cb, ms) {
-      const id = nextTimerId++;
-      timers.set(id, { at: now + ms, cb });
-      return id as unknown as ReturnType<typeof setTimeout>;
-    },
-    clearTimer(id) {
-      timers.delete(id as unknown as number);
-    },
-    now() {
-      return now;
-    },
-  };
-
-  function advanceMs(deltaMs: number): void {
-    const target = now + deltaMs;
-    for (let step = 0; step < 1000; step += 1) {
-      let soonestId: number | null = null;
-      let soonestAt = target + 1;
-      for (const [id, t] of timers) {
-        if (t.at <= target && t.at < soonestAt) {
-          soonestAt = t.at;
-          soonestId = id;
-        }
-      }
-      if (soonestId === null) break;
-      const entry = timers.get(soonestId);
-      timers.delete(soonestId);
-      if (!entry) continue;
-      now = entry.at;
-      entry.cb();
-    }
-    now = target;
-  }
-
-  function flushFrames(): number {
-    const pending = [...rafs.entries()];
-    rafs.clear();
-    for (const [, cb] of pending) cb();
-    return pending.length;
-  }
-
-  return { clock, advanceMs, flushFrames, pendingTimers: () => timers.size, pendingFrames: () => rafs.size };
-}
+import {
+  createFakeGpuDevice,
+  makeDrawableCanvasHarness,
+  makeVirtualClock,
+  makeWidgetHtmlDesc,
+} from "./test-harness.ts";
 
 function makeFakeElement(id: string): HTMLElement {
   return { id, style: { contentVisibility: "" } } as unknown as HTMLElement;
 }
 
-function makeCanvasHarness() {
-  const listeners = new Map<string, ((ev: Event) => void)[]>();
-  let paintRequests = 0;
-  const canvas = {
-    content: "fallback",
-    setAttribute: () => undefined,
-    addEventListener(type: string, fn: (ev: Event) => void) {
-      listeners.set(type, [...(listeners.get(type) ?? []), fn]);
-    },
-    removeEventListener(type: string, fn: (ev: Event) => void) {
-      listeners.set(
-        type,
-        (listeners.get(type) ?? []).filter((f) => f !== fn),
-      );
-    },
-    requestPaint() {
-      paintRequests += 1;
-    },
-    captureElementImage: () => ({ width: 320, height: 240, close: () => undefined }),
-    clearElementGeometry: () => undefined,
-  } as unknown as DrawableCanvasLike;
-  const dispatchPaint = (changedElements?: Element[]) => {
-    for (const fn of listeners.get("paint") ?? []) {
-      fn({ changedElements } as unknown as Event);
-    }
-  };
-  return { canvas, dispatchPaint, getPaintRequests: () => paintRequests };
-}
+const makeCanvasHarness = () => makeDrawableCanvasHarness({ mode: "captureElementImage", width: 320, height: 240 });
 
 function makeFakeGpu() {
   const gpu = createFakeGpuDevice({ withDrawElement: true });
   return { device: gpu.device, pipeline: gpu.pipeline, getDrawCalls: () => gpu.elementDraws.length };
 }
 
-function makeWidgetDesc(nodeId: string): ImageAssetDescriptor {
-  return {
+const makeWidgetDesc = (nodeId: string) =>
+  makeWidgetHtmlDesc(nodeId, {
     texture_id: 1,
-    kind: "widget_html",
-    node_id: nodeId,
     world_width: 320,
     world_height: 240,
     target_px_w: 320,
     target_px_h: 240,
-  };
-}
+  });
 
 function makePool(
   h: ReturnType<typeof makeCanvasHarness>,
@@ -383,26 +296,8 @@ void describe("HTML-in-Canvas native content-visibility scheduler", () => {
 
   void it("defers mounting new live widgets while deferNewMounts is true and admits them when idle", () => {
     const budget = new LiveWidgetBudget(4);
-    const makeWidget = (id: string): VisibleWidget => ({
-      node_id: id,
-      bundle_id: "demo",
-      title: id,
-      html: "<div>hi</div>",
-      state_json: "{}",
-      summary: null,
-      snapshot_data_url: null,
-      error_message: null,
-      screen_x: 0,
-      screen_y: 0,
-      screen_width: 640,
-      screen_height: 480,
-      zoom: 1,
-      rotation_rad: 0,
-      is_selected: false,
-      is_interacting: false,
-    });
-    const w1 = makeWidget("w-1");
-    const w2 = makeWidget("w-2");
+    const w1 = makeWidget("w-1", { screen_width: 640, screen_height: 480 });
+    const w2 = makeWidget("w-2", { screen_width: 640, screen_height: 480 });
 
     const r1 = budget.reconcile([w1], null, { readOnly: false, erroredIds: new Set() });
     assert.deepEqual([...r1.liveIds], ["w-1"]);

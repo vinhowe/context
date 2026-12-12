@@ -6,6 +6,8 @@
 // - Subtree-aware Visual selection & `visualStep` j/k stepping invariants (commit 09872118)
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { stampBatch } from "$tests/test-helpers";
+import { makeRow as buildRow } from "$tests/test-outliner-harness";
 import { exactMatch } from "./fuzzy";
 import { mergeThreadDrafts } from "./merge";
 import { localModel, titleOf, type Draft, type Entry, type Ev, type Id, type Model } from "./model";
@@ -101,15 +103,8 @@ const extendedDraft: fc.Arbitrary<Draft> = fc.oneof(
   }),
 );
 
-function stamp(drafts: readonly Draft[], offset = 0): Ev[] {
-  return drafts.map((d, i) => ({
-    id: `ev-${String(offset + i).padStart(5, "0")}`,
-    at: new Date(T0 + (offset + i) * 1000).toISOString(),
-    actor: "you",
-    device: "laptop",
-    ...d,
-  }));
-}
+const stamp = (drafts: readonly Draft[], offset = 0): Ev[] =>
+  stampBatch(drafts, { device: "laptop", baseMs: T0, idPrefix: "ev-", idPad: 5, idOffset: offset });
 
 const seedCreates: Draft[] = IDS.map((entry, i) => ({
   type: "create",
@@ -361,34 +356,12 @@ describe("subtree-aware Visual selection & visualStep j/k invariants", () => {
     children: { id: string; grand: string[] }[];
   }
 
-  function makeDummyEntry(id: string): Entry {
-    return {
-      id,
-      text: id,
-      attachments: [],
-      createdAt: "2026-10-03T09:00:00Z",
-      createdBy: "you",
-      versions: 1,
-      filings: new Map(),
-      members: new Set(),
-      state: "none",
-      activeAt: "2026-10-03T09:00:00Z",
-    };
-  }
-
-  function makeRow(key: string, id: string, depth: number, groupKey?: string): Row {
-    return {
-      key,
-      entry: makeDummyEntry(id),
-      depth,
+  const makeRow = (key: string, id: string, depth: number, groupKey?: string): Row =>
+    buildRow(id, key, depth, {
       visualDepth: groupKey ? depth + 1 : depth,
-      context: "root",
-      thread: false,
       expanded: true,
-      section: null,
       ...(groupKey ? { groupKey } : {}),
-    };
-  }
+    });
 
   function buildSyntheticLines(specs: readonly TreeSpec[]): Line[] {
     const lines: Line[] = [];

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { readJson, writeJson } from "../files.js";
+import { DebouncedJsonStore, readJson, writeJson } from "../files.js";
 
 const SESSION_FILE = "browser-tabs.json";
 const MAX_CLOSED = 25;
@@ -34,14 +34,16 @@ function isSavedTab(value: unknown): value is SavedTabRecord {
   );
 }
 
+function parseSavedSession(raw: unknown): SavedBrowserSession {
+  const parsed = (typeof raw === "object" && raw !== null ? raw : {}) as { tabs?: unknown; activeIndex?: unknown };
+  const tabs = Array.isArray(parsed.tabs) ? parsed.tabs.filter(isSavedTab) : [];
+  const rawIdx = typeof parsed.activeIndex === "number" ? parsed.activeIndex : 0;
+  const activeIndex = tabs.length === 0 ? -1 : Math.max(0, Math.min(rawIdx, tabs.length - 1));
+  return { tabs, activeIndex };
+}
+
 export function loadSavedSession(userDataDir: string): SavedBrowserSession {
-  return readJson(join(userDataDir, SESSION_FILE), EMPTY_SESSION, (raw) => {
-    const parsed = (typeof raw === "object" && raw !== null ? raw : {}) as { tabs?: unknown; activeIndex?: unknown };
-    const tabs = Array.isArray(parsed.tabs) ? parsed.tabs.filter(isSavedTab) : [];
-    const rawIdx = typeof parsed.activeIndex === "number" ? parsed.activeIndex : 0;
-    const activeIndex = tabs.length === 0 ? -1 : Math.max(0, Math.min(rawIdx, tabs.length - 1));
-    return { tabs, activeIndex };
-  });
+  return readJson(join(userDataDir, SESSION_FILE), EMPTY_SESSION, parseSavedSession);
 }
 
 export function saveBrowserSession(userDataDir: string, session: SavedBrowserSession): void {
@@ -51,17 +53,25 @@ export function saveBrowserSession(userDataDir: string, session: SavedBrowserSes
 /** Tracks debounced tab persistence and a bounded recently-closed stack for Cmd+Shift+T. */
 export class BrowserSessionStore {
   private readonly closed: SavedTabRecord[] = [];
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly store: DebouncedJsonStore<SavedBrowserSession>;
   private latest: SavedBrowserSession = EMPTY_SESSION;
 
-  constructor(private readonly userDataDir: string) {}
+  constructor(userDataDir: string) {
+    this.store = new DebouncedJsonStore(join(userDataDir, SESSION_FILE), {
+      fallback: EMPTY_SESSION,
+      parse: parseSavedSession,
+      serialize: () => this.latest,
+      debounceMs: 350,
+      pretty: true,
+    });
+  }
 
   get canReopenClosed(): boolean {
     return this.closed.length > 0;
   }
 
   load(): SavedBrowserSession {
-    return loadSavedSession(this.userDataDir);
+    return this.store.load();
   }
 
   recordClosed(tab: SavedTabRecord): void {
@@ -76,19 +86,10 @@ export class BrowserSessionStore {
 
   scheduleSave(session: SavedBrowserSession): void {
     this.latest = session;
-    if (this.timer) return;
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      saveBrowserSession(this.userDataDir, this.latest);
-    }, 350);
-    this.timer.unref();
+    this.store.schedule();
   }
 
   flush(): void {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-    saveBrowserSession(this.userDataDir, this.latest);
+    this.store.flush();
   }
 }

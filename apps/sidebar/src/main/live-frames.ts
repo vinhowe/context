@@ -5,28 +5,21 @@
  * forwards interactive mouse/wheel/keyboard input, captures bounded Retina snapshots for
  * iPad/Safari/offline durability, and runs live DOM design linting.
  */
-import { BrowserWindow, sharedTexture, type OffscreenSharedTexture, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  sharedTexture,
+  type NativeImage,
+  type OffscreenSharedTexture,
+  type WebContents,
+} from "electron";
 import type {
   CanvasLiveFrameInput,
   CanvasLiveFrameLintReport,
+  CanvasLiveFrameSlice,
   CanvasLiveFrameSpec,
   CanvasLiveFrameStatus,
   CanvasLiveFrameUvRect,
 } from "$shared/ipc";
-import {
-  DESIGN_LINT_SCRIPT,
-  dispatchLiveFrameInput,
-  encodeBoundedNativeSnapshot,
-  isAllowedElectronLiveFrameUrl,
-} from "./live-frames-helpers.js";
-import {
-  applyOffscreenFrameSlice,
-  detachFrameDebugger,
-  isFullFrameUvRect,
-  type ResolvedFrameSlice,
-  resolveFrameSlice,
-  sameResolvedSlice,
-} from "./live-frames-slice.js";
 
 const MAX_LIVE_FRAMES = 8;
 const ACTIVE_FRAME_FPS = 60;
@@ -34,6 +27,81 @@ const RESTING_FRAME_FPS = 12;
 const ACTIVE_PAINT_INTERVAL_MS = 16;
 const RESTING_PAINT_INTERVAL_MS = 80;
 const SCROLL_RESYNC_MS = 32;
+const MAX_BACKING_PX = 3840;
+const MAX_SNAPSHOT_BYTES = 512 * 1024;
+const FULL_UV: CanvasLiveFrameUvRect = { u0: 0, v0: 0, u1: 1, v1: 1 };
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+const DESIGN_LINT_SCRIPT = `(() => {
+  const issues = [];
+  const docEl = document.documentElement;
+  const overflowPx = Math.max(0, Math.round(docEl.scrollWidth - docEl.clientWidth));
+  if (overflowPx > 2) {
+    issues.push({
+      severity: "warn",
+      kind: "overflow",
+      message: "Horizontal overflow of " + overflowPx + "px at viewport width " + docEl.clientWidth + "px",
+    });
+  }
+  let brokenImages = 0;
+  for (const img of document.querySelectorAll("img")) {
+    if (img.complete && img.naturalWidth === 0) {
+      brokenImages++;
+      if (brokenImages <= 4) {
+        issues.push({ severity: "error", kind: "broken-image", message: "Broken <img>: " + (img.getAttribute("src") || "(empty)") });
+      }
+    }
+  }
+  let tinyTextCount = 0;
+  for (const el of document.querySelectorAll("p,span,a,button,label,li,td,th,div")) {
+    if (el.children.length > 0 || !(el.textContent || "").trim()) continue;
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const fs = parseFloat(style.fontSize);
+    if (Number.isFinite(fs) && fs > 0 && fs < 11) tinyTextCount++;
+  }
+  if (tinyTextCount > 0) {
+    issues.push({ severity: "warn", kind: "tiny-text", message: tinyTextCount + " text leaf node(s) smaller than 11px" });
+  }
+  for (const btn of document.querySelectorAll("button")) {
+    const label = (btn.textContent || "").trim() || btn.getAttribute("aria-label") || btn.getAttribute("title") || "";
+    if (!label && issues.length < 16) {
+      issues.push({ severity: "warn", kind: "missing-label", message: "Button missing visible text or aria-label" });
+    }
+  }
+  return {
+    url: location.href,
+    title: document.title || location.host,
+    issues,
+    metrics: { horizontalOverflowPx: overflowPx, brokenImages, tinyTextCount, consoleErrors: 0 },
+  };
+})()`;
+
+export interface ResolvedFrameSlice {
+  readonly worldW: number;
+  readonly worldH: number;
+  readonly cropX: number;
+  readonly cropY: number;
+  readonly cropW: number;
+  readonly cropH: number;
+  readonly rasterScale: number;
+  readonly dpr: number;
+  readonly texW: number;
+  readonly texH: number;
+  readonly uvRect: CanvasLiveFrameUvRect;
+  readonly isFull: boolean;
+  readonly needsEmulation: boolean;
+}
+
+export interface SliceableFrameState {
+  win: BrowserWindow;
+  slice: ResolvedFrameSlice;
+  committedUvRect: CanvasLiveFrameUvRect;
+  usingEmulation: boolean;
+  applyingSlice: boolean;
+  sliceGen: number;
+  scrollTimer: ReturnType<typeof setTimeout> | null;
+}
 
 type FrameSlotState =
   | { kind: "launching"; loadGen: number }
@@ -41,22 +109,232 @@ type FrameSlotState =
   | { kind: "failed"; loadGen: number; phase: "offline" | "error"; reason: string }
   | { kind: "disposed" };
 
-interface ManagedFrame {
+interface ManagedFrame extends SliceableFrameState {
   frameId: string;
   url: string;
   active: boolean;
-  slice: ResolvedFrameSlice;
-  committedUvRect: CanvasLiveFrameUvRect;
-  usingEmulation: boolean;
-  applyingSlice: boolean;
-  sliceGen: number;
-  scrollTimer: ReturnType<typeof setTimeout> | null;
-  win: BrowserWindow;
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
   slot: FrameSlotState;
   consoleErrors: string[];
+}
+
+function isFullFrameUvRect(uv: CanvasLiveFrameUvRect): boolean {
+  return uv.u0 <= 1e-6 && uv.v0 <= 1e-6 && uv.u1 >= 1 - 1e-6 && uv.v1 >= 1 - 1e-6;
+}
+
+function clampFinite(raw: number | undefined, min: number, max: number, fallback: number): number {
+  return typeof raw === "number" && Number.isFinite(raw) ? Math.max(min, Math.min(max, raw)) : fallback;
+}
+
+function resolveRawSlice(width: number, height: number, raw: CanvasLiveFrameSlice) {
+  const cropX = Math.round(clampFinite(raw.cropX, 0, Math.max(0, width - 1), 0));
+  const cropY = Math.round(clampFinite(raw.cropY, 0, Math.max(0, height - 1), 0));
+  const cropW = Math.round(clampFinite(raw.cropW, 1, width - cropX, width - cropX));
+  const cropH = Math.round(clampFinite(raw.cropH, 1, height - cropY, height - cropY));
+  return {
+    cropX,
+    cropY,
+    cropW,
+    cropH,
+    rasterScale: clampFinite(raw.rasterScale, 1, 32, 1),
+    dpr: clampFinite(raw.dpr, 1, 4, 1),
+    uvRect: {
+      u0: cropX / width,
+      v0: cropY / height,
+      u1: Math.min(1, (cropX + cropW) / width),
+      v1: Math.min(1, (cropY + cropH) / height),
+    },
+  };
+}
+
+/** Normalize an incoming `CanvasLiveFrameSpec` into bounded offscreen texture dimensions and slice parameters. */
+export function resolveFrameSlice(spec: CanvasLiveFrameSpec): ResolvedFrameSlice {
+  const rawW = Number.isFinite(spec.width) && spec.width > 0 ? spec.width : 1280;
+  const rawH = Number.isFinite(spec.height) && spec.height > 0 ? spec.height : 800;
+  const fit = Math.min(1, 1920 / rawW, 1440 / rawH);
+  const worldW = Math.max(160, Math.round(rawW * fit));
+  const worldH = Math.max(160, Math.round(rawH * fit));
+  const base = spec.slice
+    ? resolveRawSlice(worldW, worldH, spec.slice)
+    : {
+        cropX: 0,
+        cropY: 0,
+        cropW: worldW,
+        cropH: worldH,
+        rasterScale: clampFinite(spec.zoomFactor, 1, 4, 1),
+        dpr: 1,
+        uvRect: FULL_UV,
+      };
+  const texW = Math.max(160, Math.min(MAX_BACKING_PX, Math.round(base.cropW * base.rasterScale * base.dpr)));
+  const texH = Math.max(160, Math.min(MAX_BACKING_PX, Math.round(base.cropH * base.rasterScale * base.dpr)));
+  const isFull = isFullFrameUvRect(base.uvRect);
+  return {
+    worldW,
+    worldH,
+    ...base,
+    texW,
+    texH,
+    isFull,
+    needsEmulation: !isFull || base.dpr > 1 || base.rasterScale > 1,
+  };
+}
+
+function sameResolvedSlice(a: ResolvedFrameSlice, b: ResolvedFrameSlice): boolean {
+  return (
+    a.worldW === b.worldW &&
+    a.worldH === b.worldH &&
+    a.cropX === b.cropX &&
+    a.cropY === b.cropY &&
+    a.cropW === b.cropW &&
+    a.cropH === b.cropH &&
+    a.rasterScale === b.rasterScale &&
+    a.dpr === b.dpr &&
+    a.texW === b.texW &&
+    a.texH === b.texH
+  );
+}
+
+/** Validate that a Live App Frame URL is an allowed loopback `http:` or `https:` URL. */
+export function isAllowedElectronLiveFrameUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 2048) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") return true;
+    return parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+/** Encode a `NativeImage` into a validated PNG/JPEG data URL guaranteed within 512 KB. */
+export function encodeBoundedNativeSnapshot(image: NativeImage): string | null {
+  if (image.isEmpty()) return null;
+  const pngUrl = `data:image/png;base64,${image.toPNG().toString("base64")}`;
+  if (Buffer.byteLength(pngUrl, "utf8") <= MAX_SNAPSHOT_BYTES) return pngUrl;
+
+  for (const quality of [88, 72]) {
+    const jpgUrl = `data:image/jpeg;base64,${image.toJPEG(quality).toString("base64")}`;
+    if (Buffer.byteLength(jpgUrl, "utf8") <= MAX_SNAPSHOT_BYTES) return jpgUrl;
+  }
+  const { width, height } = image.getSize();
+  const longest = Math.max(width, height);
+  if (longest <= 0) return null;
+  for (const maxEdge of [1024, 768, 512]) {
+    const scale = Math.min(1, maxEdge / longest);
+    const resized = image.resize({
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      quality: "good",
+    });
+    for (const quality of [82, 62, 45]) {
+      const jpgUrl = `data:image/jpeg;base64,${resized.toJPEG(quality).toString("base64")}`;
+      if (Buffer.byteLength(jpgUrl, "utf8") <= MAX_SNAPSHOT_BYTES) return jpgUrl;
+    }
+  }
+  return null;
+}
+
+function dispatchLiveFrameInput(wc: WebContents, event: CanvasLiveFrameInput): void {
+  if (event.type === "mouseWheel") {
+    wc.sendInputEvent({
+      type: "mouseWheel",
+      x: Math.round(event.x),
+      y: Math.round(event.y),
+      deltaX: Math.round(event.deltaX),
+      deltaY: Math.round(event.deltaY),
+      canScroll: true,
+    });
+    return;
+  }
+  if (event.type === "mouseDown" || event.type === "mouseUp" || event.type === "mouseMove") {
+    wc.sendInputEvent({
+      type: event.type,
+      x: Math.round(event.x),
+      y: Math.round(event.y),
+      button: event.button ?? "left",
+      clickCount: event.clickCount ?? 1,
+    });
+    return;
+  }
+  if ("keyCode" in event) wc.sendInputEvent({ type: event.type, keyCode: event.keyCode });
+}
+
+async function readPageScrollOffset(wc: WebContents): Promise<{ scrollX: number; scrollY: number }> {
+  try {
+    const res = (await wc.executeJavaScript("[window.scrollX||0,window.scrollY||0]", false)) as unknown;
+    if (Array.isArray(res) && typeof res[0] === "number" && typeof res[1] === "number") {
+      return { scrollX: Number.isFinite(res[0]) ? res[0] : 0, scrollY: Number.isFinite(res[1]) ? res[1] : 0 };
+    }
+  } catch {
+    // Page may still be navigating; fall back to origin.
+  }
+  return { scrollX: 0, scrollY: 0 };
+}
+
+/**
+ * Apply a full or viewport-clipped Retina slice to an offscreen Electron `BrowserWindow`.
+ * Uses CDP `Emulation.setDeviceMetricsOverride` with `dontSetVisibleSize: true` so the page's CSS layout
+ * viewport stays fixed at `worldW x worldH` while Chromium rasterizes only the clipped `texW x texH` tile.
+ */
+export async function applyOffscreenFrameSlice(entry: SliceableFrameState, next: ResolvedFrameSlice): Promise<void> {
+  if (entry.win.isDestroyed()) return;
+  const gen = ++entry.sliceGen;
+  const stale = () => gen !== entry.sliceGen || entry.win.isDestroyed();
+  entry.slice = next;
+  entry.applyingSlice = true;
+  try {
+    entry.win.setContentSize(next.texW, next.texH);
+    const wc = entry.win.webContents;
+    if (next.needsEmulation) {
+      if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+      const scroll = next.isFull ? { scrollX: 0, scrollY: 0 } : await readPageScrollOffset(wc);
+      if (stale()) return;
+      await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", {
+        width: next.worldW,
+        height: next.worldH,
+        deviceScaleFactor: next.dpr,
+        mobile: false,
+        dontSetVisibleSize: true,
+        viewport: {
+          x: scroll.scrollX + next.cropX,
+          y: scroll.scrollY + next.cropY,
+          width: next.cropW,
+          height: next.cropH,
+          scale: next.rasterScale,
+        },
+      });
+      if (stale()) return;
+      entry.usingEmulation = true;
+    } else {
+      if (wc.debugger.isAttached()) {
+        await wc.debugger.sendCommand("Emulation.clearDeviceMetricsOverride").catch(() => undefined);
+      }
+      if (stale()) return;
+      wc.setZoomFactor(1);
+      entry.usingEmulation = false;
+    }
+    entry.committedUvRect = next.uvRect;
+    entry.applyingSlice = false;
+    wc.invalidate();
+  } catch {
+    if (gen === entry.sliceGen) entry.applyingSlice = false;
+  }
+}
+
+function detachFrameDebugger(entry: SliceableFrameState): void {
+  if (entry.scrollTimer !== null) {
+    clearTimeout(entry.scrollTimer);
+    entry.scrollTimer = null;
+  }
+  if (entry.win.isDestroyed()) return;
+  try {
+    if (entry.win.webContents.debugger.isAttached()) entry.win.webContents.debugger.detach();
+  } catch {
+    // Ignore detach races during destroy.
+  }
 }
 
 function isAbortedLoadError(err: unknown): boolean {
@@ -87,7 +365,10 @@ export class LiveFrameManager {
     for (const [id, entry] of this.frames) {
       if (!wanted.has(id)) this.transitionSlot(entry, { kind: "disposed" });
     }
-    this.enforcePoolLimit();
+    for (const entry of [...this.frames.values()]) {
+      if (this.frames.size <= MAX_LIVE_FRAMES) break;
+      this.transitionSlot(entry, { kind: "disposed" });
+    }
   }
 
   sendInput(frameId: string, event: CanvasLiveFrameInput): void {
@@ -102,9 +383,9 @@ export class LiveFrameManager {
   reload(frameId: string): void {
     const entry = this.getLiveEntry(frameId);
     if (!entry || entry.slot.kind === "disposed") return;
-    const nextGen = entry.slot.loadGen + 1;
-    if (!this.transitionSlot(entry, { kind: "launching", loadGen: nextGen })) return;
-    entry.win.webContents.reload();
+    if (this.transitionSlot(entry, { kind: "launching", loadGen: entry.slot.loadGen + 1 })) {
+      entry.win.webContents.reload();
+    }
   }
 
   async captureSnapshot(frameId: string): Promise<string | null> {
@@ -173,8 +454,7 @@ export class LiveFrameManager {
 
   private getLiveEntry(frameId: string): ManagedFrame | null {
     const entry = this.frames.get(frameId);
-    if (!entry || entry.slot.kind === "disposed" || entry.win.isDestroyed()) return null;
-    return entry;
+    return !entry || entry.slot.kind === "disposed" || entry.win.isDestroyed() ? null : entry;
   }
 
   private watchOwner(owner: WebContents): void {
@@ -283,17 +563,19 @@ export class LiveFrameManager {
     });
     wc.on("render-process-gone", (_ev, details) => {
       if (details.reason === "clean-exit" || entry.slot.kind === "disposed") return;
-      const reason = `Renderer exited: ${details.reason}`;
-      this.transitionSlot(entry, { kind: "failed", loadGen: entry.slot.loadGen, phase: "error", reason });
+      this.transitionSlot(entry, {
+        kind: "failed",
+        loadGen: entry.slot.loadGen,
+        phase: "error",
+        reason: `Renderer exited: ${details.reason}`,
+      });
     });
     wc.on("console-message", (_ev, level, message) => {
       if (entry.slot.kind !== "disposed" && level >= 3 && entry.consoleErrors.length < 20) {
         entry.consoleErrors.push(message);
       }
     });
-    entry.win.once("closed", () => {
-      this.transitionSlot(entry, { kind: "disposed" });
-    });
+    entry.win.once("closed", () => this.transitionSlot(entry, { kind: "disposed" }));
   }
 
   private updateExistingFrame(
@@ -306,9 +588,7 @@ export class LiveFrameManager {
     this.frames.delete(entry.frameId);
     this.frames.set(entry.frameId, entry);
     entry.win.webContents.setFrameRate(next.active ? ACTIVE_FRAME_FPS : RESTING_FRAME_FPS);
-    if (!sameResolvedSlice(entry.slice, next.slice)) {
-      void applyOffscreenFrameSlice(entry, next.slice);
-    }
+    if (!sameResolvedSlice(entry.slice, next.slice)) void applyOffscreenFrameSlice(entry, next.slice);
     if (entry.url !== next.url) this.loadFrameUrl(entry, next.url);
   }
 
@@ -373,12 +653,5 @@ export class LiveFrameManager {
       ...(error ? { error } : {}),
     };
     entry.owner.send("canvas-frame:status", payload);
-  }
-
-  private enforcePoolLimit(): void {
-    for (const entry of [...this.frames.values()]) {
-      if (this.frames.size <= MAX_LIVE_FRAMES) break;
-      this.transitionSlot(entry, { kind: "disposed" });
-    }
   }
 }

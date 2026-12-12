@@ -72,10 +72,7 @@ impl BoardHub {
                     .ok_or_else(|| format!("widget node not found: {}", spec.node_id))?;
                 apply_widget_update_fields(&mut updated, spec)?;
                 Ok((
-                    Command::UpdateNodes {
-                        nodes: vec![updated],
-                        agent_turn: spec.agent_turn.clone(),
-                    },
+                    Command::update(vec![updated]).with_agent_turn(spec.agent_turn.clone()),
                     (),
                 ))
             })
@@ -156,10 +153,7 @@ impl BoardHub {
                 }
                 let count = next_nodes.len();
                 Ok((
-                    Command::UpdateNodes {
-                        nodes: next_nodes,
-                        agent_turn,
-                    },
+                    Command::update(next_nodes).with_agent_turn(agent_turn),
                     count,
                 ))
             })

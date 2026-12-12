@@ -310,18 +310,16 @@ fn scope_guest_args(name: &str, args: Value, caller: &GuestMcpCaller) -> Result<
     }
 
     let label = format!("{} (Agent)", caller.nickname.as_deref().unwrap_or("Guest"));
-    if name == "canvas_set_agent_presence" {
+    if let Some(name_key) = match name {
+        "canvas_set_agent_presence" => Some("display_name"),
+        "canvas_add_critique" => Some("author"),
+        _ => None,
+    } {
         map.insert(
             "agent_id".to_owned(),
             Value::String(format!("guest-agent:{}", caller.jti)),
         );
-        map.insert("display_name".to_owned(), Value::String(label));
-    } else if name == "canvas_add_critique" {
-        map.insert(
-            "agent_id".to_owned(),
-            Value::String(format!("guest-agent:{}", caller.jti)),
-        );
-        map.insert("author".to_owned(), Value::String(label));
+        map.insert(name_key.to_owned(), Value::String(label));
     }
     Ok(Value::Object(map))
 }

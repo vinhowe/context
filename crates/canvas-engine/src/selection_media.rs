@@ -2,8 +2,8 @@ use crate::CanvasEngine;
 use crate::geometry::{node_local_to_world, world_to_node_local};
 use crate::select::MIN_NODE_SIZE;
 use crate::selection_style::{
-    PropertyFold, PropertyState, fold_active_property, fold_selected_nodes,
-    is_selection_style_active, mutate_selected_nodes,
+    PropertyState, fold_active_property, fold_style_view, is_selection_style_active,
+    mutate_selected_nodes,
 };
 use crate::state::{ResizeHandle, ResizingState};
 use canvas_math::{Rect, Vec2};
@@ -16,12 +16,6 @@ pub struct MediaStyleView {
     pub frame: PropertyState<MediaFrame>,
     pub is_cropped: PropertyState<bool>,
     pub is_cropping: bool,
-}
-
-#[derive(Default)]
-struct MediaStyleFold {
-    frame: PropertyFold<MediaFrame>,
-    is_cropped: PropertyFold<bool>,
 }
 
 /// Returns the single selected unlocked `Media` node ID if eligible for interactive crop mode.
@@ -67,19 +61,18 @@ pub fn selected_media_style(engine: &CanvasEngine) -> Option<MediaStyleView> {
     if !is_selection_style_active(engine) {
         return None;
     }
-    let fold = fold_selected_nodes(engine, |acc: &mut MediaStyleFold, node| {
-        if let NodeKind::Media { crop, frame, .. } = &node.kind {
-            acc.frame.push_eq(*frame);
-            acc.is_cropped.push_eq(crop.is_some());
+    fold_style_view!(
+        engine,
+        MediaStyleView,
+        NodeKind::Media { crop, frame, .. } => {
+            frame: *frame,
+            is_cropped: crop.is_some(),
+        },
+        extra {
+            is_cropping: single_croppable_media_id(engine)
+                .is_some_and(|id| engine.inline_edit.cropping_media.as_ref() == Some(&id)),
         }
-    });
-    let is_cropping = single_croppable_media_id(engine)
-        .is_some_and(|id| engine.inline_edit.cropping_media.as_ref() == Some(&id));
-    Some(MediaStyleView {
-        frame: fold.frame.finish()?,
-        is_cropped: fold.is_cropped.finish()?,
-        is_cropping,
-    })
+    )
 }
 
 fn normalize_crop(crop: Option<Rect>) -> Option<Rect> {
@@ -93,83 +86,6 @@ fn normalize_crop(crop: Option<Rect>) -> Option<Rect> {
     } else {
         Some(Rect::new(uv_x, uv_y, uv_w, uv_h))
     }
-}
-
-/// Set frame treatment (`None`, `Subtle`, `Photo`) across targeted `Media` nodes atomically.
-pub fn set_selection_media_frame(engine: &mut CanvasEngine, frame: MediaFrame) {
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(n.kind, NodeKind::Media { .. }),
-        |_, next| {
-            if let NodeKind::Media { frame: f, .. } = &mut next.kind {
-                *f = frame;
-            }
-            true
-        },
-    );
-}
-
-/// Set normalized `0..1` UV crop rect across targeted unlocked `Media` nodes atomically.
-pub fn set_selection_media_crop(engine: &mut CanvasEngine, crop: Option<Rect>) {
-    let clean = normalize_crop(crop);
-    mutate_selected_nodes(
-        engine,
-        |n| {
-            matches!(
-                n.kind,
-                NodeKind::Media {
-                    is_locked: false,
-                    ..
-                }
-            )
-        },
-        |_, next| {
-            if let NodeKind::Media { crop: c, .. } = &mut next.kind {
-                *c = clean;
-            }
-            true
-        },
-    );
-}
-
-/// Clear non-destructive crop across targeted unlocked `Media` nodes and restore their full uncropped bounds.
-pub fn reset_selection_media_crop(engine: &mut CanvasEngine) {
-    engine.inline_edit.cropping_media = None;
-    mutate_selected_nodes(
-        engine,
-        |n| {
-            matches!(
-                n.kind,
-                NodeKind::Media {
-                    is_locked: false,
-                    crop: Some(_),
-                    ..
-                }
-            )
-        },
-        |_, next| {
-            let NodeKind::Media { crop, .. } = &mut next.kind else {
-                return false;
-            };
-            let Some(old) = crop.take() else {
-                return false;
-            };
-            if old.width > 1e-3 && old.height > 1e-3 {
-                let full_w = next.bounds.width / old.width;
-                let full_h = next.bounds.height / old.height;
-                let full_center_local = Vec2::new((0.5 - old.x) * full_w, (0.5 - old.y) * full_h);
-                let world_center =
-                    node_local_to_world(full_center_local, next.bounds, next.rotation_rad);
-                next.bounds = Rect::new(
-                    world_center.x - full_w * 0.5,
-                    world_center.y - full_h * 0.5,
-                    full_w,
-                    full_h,
-                );
-            }
-            true
-        },
-    );
 }
 
 /// Compute updated `(bounds, crop)` while dragging a resize handle in interactive media crop mode.
@@ -240,16 +156,82 @@ pub(crate) fn compute_cropped_resize(
 }
 
 impl CanvasEngine {
+    /// Set frame treatment (`None`, `Subtle`, `Photo`) across targeted `Media` nodes atomically.
     pub fn set_selection_media_frame(&mut self, frame: MediaFrame) {
-        set_selection_media_frame(self, frame);
+        mutate_selected_nodes(
+            self,
+            |n| matches!(n.kind, NodeKind::Media { .. }),
+            |_, next| {
+                if let NodeKind::Media { frame: f, .. } = &mut next.kind {
+                    *f = frame;
+                }
+                true
+            },
+        );
     }
 
+    /// Set normalized `0..1` UV crop rect across targeted unlocked `Media` nodes atomically.
     pub fn set_selection_media_crop(&mut self, crop: Option<Rect>) {
-        set_selection_media_crop(self, crop);
+        let clean = normalize_crop(crop);
+        mutate_selected_nodes(
+            self,
+            |n| {
+                matches!(
+                    n.kind,
+                    NodeKind::Media {
+                        is_locked: false,
+                        ..
+                    }
+                )
+            },
+            |_, next| {
+                if let NodeKind::Media { crop: c, .. } = &mut next.kind {
+                    *c = clean;
+                }
+                true
+            },
+        );
     }
 
+    /// Clear non-destructive crop across targeted unlocked `Media` nodes and restore their full uncropped bounds.
     pub fn reset_selection_media_crop(&mut self) {
-        reset_selection_media_crop(self);
+        self.inline_edit.cropping_media = None;
+        mutate_selected_nodes(
+            self,
+            |n| {
+                matches!(
+                    n.kind,
+                    NodeKind::Media {
+                        is_locked: false,
+                        crop: Some(_),
+                        ..
+                    }
+                )
+            },
+            |_, next| {
+                let NodeKind::Media { crop, .. } = &mut next.kind else {
+                    return false;
+                };
+                let Some(old) = crop.take() else {
+                    return false;
+                };
+                if old.width > 1e-3 && old.height > 1e-3 {
+                    let full_w = next.bounds.width / old.width;
+                    let full_h = next.bounds.height / old.height;
+                    let full_center_local =
+                        Vec2::new((0.5 - old.x) * full_w, (0.5 - old.y) * full_h);
+                    let world_center =
+                        node_local_to_world(full_center_local, next.bounds, next.rotation_rad);
+                    next.bounds = Rect::new(
+                        world_center.x - full_w * 0.5,
+                        world_center.y - full_h * 0.5,
+                        full_w,
+                        full_h,
+                    );
+                }
+                true
+            },
+        );
     }
 
     pub fn set_media_cropping(&mut self, active: bool) {

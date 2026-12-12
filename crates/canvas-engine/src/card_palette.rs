@@ -5,8 +5,8 @@ use crate::CanvasEngine;
 use crate::frame::surface_oklch;
 use crate::pack_viewport::foreground_oklch;
 use crate::selection_style::{
-    PropertyState, is_selection_style_active, mutate_selected_card_style, mutate_selected_nodes,
-    oklch_eq, sanitize_oklch, selected_style_target_ids,
+    PropertyState, approx_eq_f32, fold_style_view, is_selection_style_active,
+    mutate_selected_card_style, mutate_selected_nodes, oklch_eq, sanitize_oklch,
 };
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{CardChrome, CardShape, CardStroke, NodeKind};
@@ -227,134 +227,52 @@ pub fn selected_card_style(engine: &CanvasEngine) -> Option<CardStyleView> {
     if !is_selection_style_active(engine) {
         return None;
     }
-    let mut fill: Option<PropertyState<Oklch>> = None;
-    let mut shape: Option<PropertyState<CardShape>> = None;
-    let mut vertical_align: Option<PropertyState<canvas_schema::TextVerticalAlign>> = None;
-    let mut stroke_color: Option<PropertyState<Oklch>> = None;
-    let mut stroke_width: Option<PropertyState<f32>> = None;
-
-    for id in selected_style_target_ids(engine) {
-        let Some(node) = engine.sync.view_doc.nodes.get(&id) else {
-            continue;
-        };
-        let NodeKind::Card {
-            fill: node_fill,
-            style,
-            ..
-        } = &node.kind
-        else {
-            continue;
-        };
-        if style.chrome != CardChrome::Card {
-            continue;
-        }
-        fold_prop(&mut fill, *node_fill, oklch_eq);
-        fold_prop(&mut shape, style.shape, |a, b| a == b);
-        fold_prop(&mut vertical_align, style.vertical_align, |a, b| a == b);
-        let (sc, sw) = style
-            .stroke
-            .map_or((NO_STROKE_COLOR, 0.0), |st| (st.color, st.width));
-        fold_prop(&mut stroke_color, sc, oklch_eq);
-        fold_prop(&mut stroke_width, sw, |a, b| (a - b).abs() < 1e-3);
-    }
-
-    Some(CardStyleView {
-        fill: fill?,
-        shape: shape?,
-        vertical_align: vertical_align?,
-        stroke_color: stroke_color?,
-        stroke_width: stroke_width?,
-    })
-}
-
-fn fold_prop<T: Copy>(
-    slot: &mut Option<PropertyState<T>>,
-    value: T,
-    eq: impl FnOnce(T, T) -> bool,
-) {
-    match slot {
-        None => *slot = Some(PropertyState::Same(value)),
-        Some(PropertyState::Same(existing)) if !eq(*existing, value) => {
-            *slot = Some(PropertyState::Mixed);
-        }
-        Some(_) => {}
-    }
-}
-
-/// Set fill across all selected framed `Card` nodes (`a <= 0.01` makes the fill transparent).
-pub fn set_selection_card_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let clean = if color.a.is_finite() && color.a <= 0.01 {
-        CARD_FILL_NONE
-    } else {
-        let Some(c) = sanitize_oklch(color) else {
-            return;
-        };
-        c
-    };
-    mutate_selected_nodes(
+    fold_style_view!(
         engine,
-        |n| matches!(&n.kind, NodeKind::Card { style, .. } if style.chrome == CardChrome::Card),
-        |_, next| {
-            if let NodeKind::Card { fill, .. } = &mut next.kind {
-                *fill = clean;
-            }
-            true
-        },
-    );
-}
-
-/// Set geometric shape (`Rect`, `Ellipse`, `Diamond`) across all selected framed `Card` nodes.
-pub fn set_selection_card_shape(engine: &mut CanvasEngine, shape: CardShape) {
-    mutate_selected_card_style(engine, |style| {
-        if style.chrome == CardChrome::Card {
-            style.shape = shape;
-            if matches!(shape, CardShape::Ellipse | CardShape::Diamond) {
-                style.vertical_align = canvas_schema::TextVerticalAlign::Middle;
-            }
+        CardStyleView,
+        NodeKind::Card { fill, style, .. } if style.chrome == CardChrome::Card => {
+            fill: *fill => oklch_eq,
+            shape: style.shape,
+            vertical_align: style.vertical_align,
+            stroke_color: style.stroke.map_or(NO_STROKE_COLOR, |st| st.color) => oklch_eq,
+            stroke_width: style.stroke.map_or(0.0, |st| st.width) => approx_eq_f32,
         }
-    });
-}
-
-/// Set vertical text alignment (`Top`, `Middle`, `Bottom`) across all selected framed `Card` nodes.
-pub fn set_selection_vertical_align(
-    engine: &mut CanvasEngine,
-    vertical_align: canvas_schema::TextVerticalAlign,
-) {
-    mutate_selected_card_style(engine, |style| {
-        if style.chrome == CardChrome::Card {
-            style.vertical_align = vertical_align;
-        }
-    });
-}
-
-/// Set or clear explicit outline stroke across all selected framed `Card` nodes.
-/// Passing `color.a <= 0.01` or `width <= 0.0` clears `style.stroke` back to `None`.
-pub fn set_selection_card_stroke(engine: &mut CanvasEngine, color: Oklch, width: f32) {
-    let next_stroke =
-        if !width.is_finite() || width <= 0.0 || !color.a.is_finite() || color.a <= 0.01 {
-            None
-        } else {
-            let Some(clean) = sanitize_oklch(color) else {
-                return;
-            };
-            Some(CardStroke::new(clean, width.clamp(1.0, 12.0)))
-        };
-    mutate_selected_card_style(engine, |style| {
-        if style.chrome == CardChrome::Card {
-            style.stroke = next_stroke;
-        }
-    });
+    )
 }
 
 impl CanvasEngine {
     /// Set surface fill across selected framed `Card` nodes (`a <= 0.01` = transparent).
     pub fn set_selection_card_fill(&mut self, color: Oklch) {
-        set_selection_card_fill(self, color);
+        let clean = if color.a.is_finite() && color.a <= 0.01 {
+            CARD_FILL_NONE
+        } else {
+            let Some(c) = sanitize_oklch(color) else {
+                return;
+            };
+            c
+        };
+        mutate_selected_nodes(
+            self,
+            |n| matches!(&n.kind, NodeKind::Card { style, .. } if style.chrome == CardChrome::Card),
+            |_, next| {
+                if let NodeKind::Card { fill, .. } = &mut next.kind {
+                    *fill = clean;
+                }
+                true
+            },
+        );
     }
 
     /// Set geometric shape (`Rect`, `Ellipse`, `Diamond`) across selected framed `Card` nodes.
     pub fn set_selection_card_shape(&mut self, shape: CardShape) {
-        set_selection_card_shape(self, shape);
+        mutate_selected_card_style(self, |style| {
+            if style.chrome == CardChrome::Card {
+                style.shape = shape;
+                if matches!(shape, CardShape::Ellipse | CardShape::Diamond) {
+                    style.vertical_align = canvas_schema::TextVerticalAlign::Middle;
+                }
+            }
+        });
     }
 
     /// Set vertical text alignment (`Top`, `Middle`, `Bottom`) across selected framed `Card` nodes.
@@ -362,11 +280,29 @@ impl CanvasEngine {
         &mut self,
         vertical_align: canvas_schema::TextVerticalAlign,
     ) {
-        set_selection_vertical_align(self, vertical_align);
+        mutate_selected_card_style(self, |style| {
+            if style.chrome == CardChrome::Card {
+                style.vertical_align = vertical_align;
+            }
+        });
     }
 
     /// Set or clear explicit outline stroke across selected framed `Card` nodes.
+    /// Passing `color.a <= 0.01` or `width <= 0.0` clears `style.stroke` back to `None`.
     pub fn set_selection_card_stroke(&mut self, color: Oklch, width: f32) {
-        set_selection_card_stroke(self, color, width);
+        let next_stroke =
+            if !width.is_finite() || width <= 0.0 || !color.a.is_finite() || color.a <= 0.01 {
+                None
+            } else {
+                let Some(clean) = sanitize_oklch(color) else {
+                    return;
+                };
+                Some(CardStroke::new(clean, width.clamp(1.0, 12.0)))
+            };
+        mutate_selected_card_style(self, |style| {
+            if style.chrome == CardChrome::Card {
+                style.stroke = next_stroke;
+            }
+        });
     }
 }

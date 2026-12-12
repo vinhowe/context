@@ -106,49 +106,6 @@ export function sanitizeThreadTitle(raw: string, fallback = "Untitled thread"): 
   return `${collapsed.slice(0, DEFAULT_MAX_TITLE_CHARS - 3).trimEnd()}...`;
 }
 
-export function buildAppThreadPayload(
-  spec: NativeImportThreadSpec,
-  threadId: string,
-  projectId: string,
-  providerThreadId: string,
-): Record<string, unknown> {
-  return {
-    createdBy: "system",
-    creationSource: "server",
-    id: threadId,
-    projectId,
-    title: sanitizeThreadTitle(spec.title),
-    providerInstanceId: spec.providerInstanceId,
-    modelSelection: { instanceId: spec.providerInstanceId, model: spec.model },
-    runtimeMode: "full-access",
-    interactionMode: "default",
-    branch: spec.branch,
-    worktreePath: spec.worktreePath,
-    linkedPullRequest: null,
-    pullRequests: [],
-    branchPullRequest: null,
-    activeProviderThreadId: providerThreadId,
-    historyOrigin: "v1_import",
-    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-    forkedFrom: null,
-    createdAt: spec.createdAt,
-    updatedAt: spec.updatedAt,
-    archivedAt: null,
-    settledOverride: null,
-    settledAt: null,
-    unsettledAt: null,
-    snoozedUntil: null,
-    snoozedAt: null,
-    pinnedAt: spec.pinnedAt,
-    pinOrderKey: null,
-    activeOrderKey: null,
-    lastVisitedAt: spec.updatedAt,
-    titleRegeneration: null,
-    titleRenamed: true,
-    deletedAt: null,
-  };
-}
-
 export function buildProviderThreadPayload(
   spec: NativeImportThreadSpec,
   threadId: string,
@@ -202,50 +159,6 @@ export function buildTruncatedNoticePayload(
     type: "system_notice",
     message: `${omittedCount} earlier ${noun} not imported. This thread keeps the first user message and the most recent history. The original session transcript is unchanged.`,
   });
-}
-
-export function buildTurnItemPayload(
-  threadId: string,
-  turnItemId: string,
-  ordinal: number,
-  msg: NativeImportedMessage,
-): { readonly type: string; readonly payloadJson: string } {
-  const messageId = `${threadId}:${String(ordinal - 1).padStart(6, "0")}`;
-  const common = {
-    id: turnItemId,
-    threadId,
-    runId: null,
-    nodeId: null,
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    parentItemId: null,
-    ordinal,
-    status: "completed",
-    title: null,
-    startedAt: msg.createdAt,
-    completedAt: msg.createdAt,
-    updatedAt: msg.createdAt,
-  };
-  if (msg.role === "user") {
-    return {
-      type: "user_message",
-      payloadJson: JSON.stringify({
-        ...common,
-        createdBy: "user",
-        creationSource: "server",
-        type: "user_message",
-        messageId,
-        inputIntent: "turn_start",
-        text: msg.text,
-        attachments: [],
-      }),
-    };
-  }
-  return {
-    type: "assistant_message",
-    payloadJson: JSON.stringify({ ...common, type: "assistant_message", messageId, text: msg.text, streaming: false }),
-  };
 }
 
 /** Keeps the first user message plus the most recent messages so giant JSONLs never bloat SQLite. */

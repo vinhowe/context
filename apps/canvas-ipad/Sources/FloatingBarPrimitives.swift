@@ -264,3 +264,85 @@ struct HorizontalOverflowBar<Content: View>: View {
     }
   }
 }
+
+/// Shared concentric icon button primitive for floating chrome bars:
+/// encapsulates tooltip dismissal, `ConcentricBarButtonStyle`, disabled dimming,
+/// accessibility metadata, and hover tooltips.
+struct ChromeIconButton: View {
+  @Environment(CanvasTooltipCoordinator.self) private var tooltipCoordinator: CanvasTooltipCoordinator?
+
+  let icon: ContextIconName
+  var iconSize: CGFloat = 15
+  var strokeWidth: CGFloat = 2
+  var active: Bool = false
+  var selectable: Bool = false
+  var enabled: Bool = true
+  var dismissTooltip: Bool = true
+  var tint: Color? = nil
+  var horizontalPadding: CGFloat = 12
+  var minWidth: CGFloat = 0
+  let label: String
+  var tooltipLabel: String? = nil
+  var accessibilityValue: String? = nil
+  var identifier: String? = nil
+  let tooltipId: String
+  var tooltipPlacement: CanvasTooltipPlacement = .top
+  var tooltipEnabled: Bool? = nil
+  var shortcut: String? = nil
+  let action: () -> Void
+
+  var body: some View {
+    let base = Button {
+      if dismissTooltip { tooltipCoordinator?.dismiss() }
+      action()
+    } label: {
+      if let tint {
+        ContextIcon(icon, size: iconSize, strokeWidth: strokeWidth)
+          .foregroundStyle(tint)
+      } else {
+        ContextIcon(icon, size: iconSize, strokeWidth: strokeWidth)
+      }
+    }
+    .buttonStyle(
+      ConcentricBarButtonStyle(
+        active: active,
+        horizontalPadding: horizontalPadding,
+        minWidth: minWidth
+      )
+    )
+    .disabled(!enabled)
+    .opacity(enabled ? 1.0 : 0.38)
+    .accessibilityLabel(label)
+    .canvasHoverTooltip(
+      id: tooltipId,
+      label: tooltipLabel ?? label,
+      shortcut: shortcut,
+      placement: tooltipPlacement,
+      enabled: tooltipEnabled ?? enabled
+    )
+
+    applyAccessibility(to: base)
+  }
+
+  @ViewBuilder
+  private func applyAccessibility<V: View>(to view: V) -> some View {
+    if let identifier {
+      applySelectionState(to: view.accessibilityIdentifier(identifier))
+    } else {
+      applySelectionState(to: view)
+    }
+  }
+
+  @ViewBuilder
+  private func applySelectionState<V: View>(to view: V) -> some View {
+    if selectable {
+      view
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityRemoveTraits(active ? [] : .isSelected)
+    } else if let accessibilityValue {
+      view.accessibilityValue(accessibilityValue)
+    } else {
+      view
+    }
+  }
+}

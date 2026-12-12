@@ -3,11 +3,8 @@ import UIKit
 
 /// Active preview surface for the selected screenshot (inline highlight/crop) or video playback.
 struct ActiveAttachmentPreviewCard: View {
+  @Environment(ReviewStore.self) private var review
   let attachment: PendingReviewAttachment
-  let onUpdateAnnotations: ([NormHighlightBox], ShotAnnotateMode) -> Void
-  let onExpand: () -> Void
-  let onRetake: () -> Void
-  let onRemove: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -20,8 +17,10 @@ struct ActiveAttachmentPreviewCard: View {
 
         HStack(spacing: 8) {
           Spacer()
-          cardPillButton(label: "Retake", icon: .rotateCw, action: onRetake)
-          cardRemoveButton(action: onRemove)
+          cardPillButton(label: "Retake", icon: .rotateCw) {
+            review.beginCaptureFromSheet(videoMode: true, replaceAttachmentId: attachment.id)
+          }
+          cardRemoveButton { review.removeAttachment(attachment.id) }
         }
       } else if let uiImage = UIImage(data: attachment.data) {
         InlineShotAnnotatorCanvas(
@@ -29,7 +28,7 @@ struct ActiveAttachmentPreviewCard: View {
           boxes: attachment.boxes,
           mode: attachment.mode,
           onAddBox: { box in
-            onUpdateAnnotations(attachment.boxes + [box], attachment.mode)
+            review.updateAttachmentAnnotations(id: attachment.id, boxes: attachment.boxes + [box], mode: attachment.mode)
           }
         )
 
@@ -58,7 +57,7 @@ struct ActiveAttachmentPreviewCard: View {
           ForEach(ShotAnnotateMode.allCases, id: \.self) { m in
             let selected = attachment.mode == m
             Button {
-              onUpdateAnnotations(attachment.boxes, m)
+              review.updateAttachmentAnnotations(id: attachment.id, boxes: attachment.boxes, mode: m)
             } label: {
               Text(m.rawValue)
                 .font(.caption.weight(selected ? .semibold : .medium))
@@ -75,19 +74,23 @@ struct ActiveAttachmentPreviewCard: View {
 
           cardPillButton(label: "Undo", icon: .undo) {
             guard !attachment.boxes.isEmpty else { return }
-            onUpdateAnnotations(Array(attachment.boxes.dropLast()), attachment.mode)
+            review.updateAttachmentAnnotations(id: attachment.id, boxes: Array(attachment.boxes.dropLast()), mode: attachment.mode)
           }
 
           cardPillButton(label: "Clear", icon: nil) {
-            onUpdateAnnotations([], attachment.mode)
+            review.updateAttachmentAnnotations(id: attachment.id, boxes: [], mode: attachment.mode)
           }
         }
 
         Divider().frame(height: 16)
 
-        cardPillButton(label: "Expand", icon: .maximize, action: onExpand)
-        cardPillButton(label: "Retake", icon: .rotateCw, action: onRetake)
-        cardRemoveButton(action: onRemove)
+        cardPillButton(label: "Expand", icon: .maximize) {
+          review.beginAnnotateFromSheet(attachmentId: attachment.id)
+        }
+        cardPillButton(label: "Retake", icon: .rotateCw) {
+          review.beginCaptureFromSheet(videoMode: false, replaceAttachmentId: attachment.id)
+        }
+        cardRemoveButton { review.removeAttachment(attachment.id) }
       }
     }
   }

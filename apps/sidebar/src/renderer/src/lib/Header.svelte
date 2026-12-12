@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, FloatingBar, Icon, Separator, Tooltip } from "@context/ui";
+  import { Button, FloatingBar, Icon, Separator, Tooltip, type IconName } from "@context/ui";
   // Top floating Island Pods matching Canvas's 38px FloatingBar grammar (`p-1` + `h-7` controls +
   // 1px border, `10 + 4 = 14px` concentric squircle). Secondary context (parent breadcrumbs,
   // private/order/plan badges, section chips) sits quietly beneath on the Tier 0 plane.
@@ -10,23 +10,24 @@
   import { nameFontOf } from "./namefont";
   import { bufferName } from "$shared/buffers";
   import { dayTitle } from "./plantext";
+  import { openSection, sectionCounts } from "./outline-commands";
   import { hasKeys, panes, thisPane } from "./panes.svelte";
+  import { folds } from "./sections.svelte";
   import { syncTitle } from "./status";
   import { tally } from "./tally";
   import { used } from "./usage";
   import { switchTo, toggleThreads, toggleThreadSort } from "./view.svelte";
   import Keys from "./Keys.svelte";
   import PinnedStrip from "./PinnedStrip.svelte";
-  import SectionChips from "./SectionChips.svelte";
   import { store } from "./store.svelte";
   import { track } from "./track";
   import { openSwitcher } from "./pickers";
   import { ui } from "./ui.svelte";
   import HeaderTitle from "./HeaderTitle.svelte";
-  import ViewName from "./ViewName.svelte";
 
   const pane = thisPane();
-  const { view } = pane;
+  const { view, outline } = pane;
+  const chips = $derived(sectionCounts(outline.allRows, outline.folding.counts));
   /** Several panes: a pane without the keyboard has its name dimmed. */
   const many = $derived(panes.list.length > 1);
   const here = $derived(hasKeys(pane));
@@ -58,6 +59,45 @@
   );
 </script>
 
+{#snippet viewName(label: string, icon: IconName = "layers", count?: number, detail?: string)}
+  <Tooltip label={copyPlain("sidebar.view.title")} side="bottom" align="start">
+    <h1 class="ui-trim flex shrink-0 items-center gap-1.5 text-xs font-medium text-foreground">
+      <Icon name={icon} class="size-3.5 shrink-0 text-muted-foreground" />
+      <span><Copy id={label} /></span>
+    </h1>
+  </Tooltip>
+  {#if count !== undefined}
+    <span class="ui-trim shrink-0 font-sans text-3xs tabular-nums text-muted-foreground">{count}</span>
+  {:else if detail}
+    <span class="ui-trim min-w-0 truncate font-sans text-3xs text-muted-foreground">{detail}</span>
+  {/if}
+{/snippet}
+
+{#snippet sectionChips()}
+  <div class="mt-1.5 flex h-5 items-center gap-1 overflow-x-auto overflow-y-hidden text-3xs [scrollbar-width:none]">
+    {#each chips as c (c.s)}
+      {@const chipLabel = copyPlain("sidebar.section_chip.title", undefined, folds.has(c.s) ? "folded" : "open")}
+      <Tooltip label={chipLabel} side="bottom">
+        <button
+          type="button"
+          aria-label={chipLabel}
+          class="flex h-5 shrink-0 items-center gap-1 rounded-control px-1.5 whitespace-nowrap hover:bg-muted hover:text-foreground {folds.has(
+            c.s,
+          )
+            ? 'bg-muted/40 text-muted-foreground/70'
+            : 'bg-muted/80 text-muted-foreground'}"
+          onclick={() => {
+            used("section.chip", "click");
+            void openSection(c.s);
+          }}
+        >
+          <Copy id="sidebar.section.{c.s}" /><span class="font-sans tabular-nums text-foreground/60">{c.n}</span>
+        </button>
+      </Tooltip>
+    {/each}
+  </div>
+{/snippet}
+
 <header class="shrink-0 px-2 pt-2 pb-1">
   <div class="flex min-w-0 items-center justify-between gap-2">
     <!-- Left anchor: sculptural Context mark (opens main window) + 38px FloatingBar pod -->
@@ -86,13 +126,13 @@
               <HeaderTitle entry={view.current} {name} dim={many && !here} />
             {/key}
           {:else if view.pins}
-            <ViewName name="sidebar.view.pins" icon="pin" count={pinsTotal || undefined} />
+            {@render viewName("sidebar.view.pins", "pin", pinsTotal || undefined)}
           {:else if view.threadsView}
-            <ViewName name="sidebar.view.threads" icon="layers" count={threadCount || undefined} />
+            {@render viewName("sidebar.view.threads", "layers", threadCount || undefined)}
           {:else if view.over === "log"}
-            <ViewName name="sidebar.view.log" icon="clock" detail={dayTitle(view.date, view.today)} />
+            {@render viewName("sidebar.view.log", "clock", undefined, dayTitle(view.date, view.today))}
           {:else if view.atGlance}
-            <ViewName name="sidebar.view.glance" icon="layout-grid" />
+            {@render viewName("sidebar.view.glance", "layout-grid")}
           {:else}
             <Icon name="layers" class="size-3.5 shrink-0 text-muted-foreground" />
             <h1
@@ -253,7 +293,7 @@
     </div>
   {/if}
 
-  {#if view.over}<SectionChips />{/if}
+  {#if view.over}{@render sectionChips()}{/if}
 </header>
 
 <PinnedStrip />

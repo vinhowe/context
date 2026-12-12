@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Tooltip, cn } from "@context/ui";
 
-  import { formatBytes, type ComposerAttachmentItem } from "../lib/composerAttachments";
+  import { formatBytes, type ComposerAttachmentItem } from "../lib/composerAttachments.svelte";
   import { copy, plain } from "../lib/copy";
   import ImageLightbox from "./ImageLightbox.svelte";
 

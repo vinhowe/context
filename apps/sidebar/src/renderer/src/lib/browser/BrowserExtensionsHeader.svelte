@@ -22,7 +22,7 @@
     if (!raw || installing) return;
     installing = true;
     try {
-      const res = await store.installByIdOrUrl(raw);
+      const res = await store.runAction(store.api.extInstallId(raw));
       if (res.ok) installInput = "";
     } finally {
       installing = false;
@@ -41,7 +41,7 @@
       size="default"
       tabindex={-1}
       data-action="load-unpacked-extension"
-      onclick={() => void store.loadUnpacked()}
+      onclick={() => void store.runAction(store.api.extLoadUnpacked(), true)}
     >
       <Icon name="folder-plus" />
       <Copy id="browser.extensions.load_unpacked" />
@@ -64,7 +64,7 @@
       tabindex={-1}
       class="text-muted-foreground"
       data-action="import-from-chrome"
-      onclick={() => store.openChromeImport()}
+      onclick={() => void store.api.openChromeImport()}
     >
       <Icon name="download" />
       <Copy id="browser.chrome_import.open" />

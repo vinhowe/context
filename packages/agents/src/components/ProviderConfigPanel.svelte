@@ -10,8 +10,14 @@
 
   import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
-  import { readAntigravityConfig, readBinaryPath, setupErrorText } from "../lib/providerSetup";
+  import {
+    readAntigravityConfig,
+    readBinaryPath,
+    runProviderAction,
+    type ProviderActionState,
+  } from "../lib/providerSetup";
   import { updateProviderConfig } from "../lib/t3Providers";
+  import FormInput from "./FormInput.svelte";
   import Text from "./Text.svelte";
 
   const {
@@ -33,8 +39,7 @@
   let apiKey = $state("");
   let gcpProject = $derived(initialAntigravity.gcpProject);
   let gcpLocation = $derived(initialAntigravity.gcpLocation);
-  let saving = $state(false);
-  let error = $state<string | null>(null);
+  const action = $state<ProviderActionState>({ busy: false, error: null });
   let saved = $state(false);
 
   const needsApiKey = $derived(isAntigravity && (authMethod === "gemini-api-key" || authMethod === "agent-platform"));
@@ -67,27 +72,12 @@
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (saving) return;
-    saving = true;
-    error = null;
     saved = false;
-    try {
-      await updateProviderConfig(environmentId, provider, buildConfigPatch());
-      apiKey = "";
-      saved = true;
-      setTimeout(() => (saved = false), 1500);
-    } catch (cause: unknown) {
-      error = setupErrorText(cause);
-    } finally {
-      saving = false;
-    }
-  }
-
-  function onInputKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    (event.currentTarget as HTMLInputElement).blur();
-    nav.leaveEditor();
+    const ok = await runProviderAction(action, () => updateProviderConfig(environmentId, provider, buildConfigPatch()));
+    if (!ok) return;
+    apiKey = "";
+    saved = true;
+    setTimeout(() => (saved = false), 1500);
   }
 </script>
 
@@ -95,86 +85,67 @@
   {#if isAntigravity}
     <div class="flex items-center justify-between gap-2">
       <span class="text-2xs text-muted-foreground"><Text text={copy("agents.providers.config_auth_method")} /></span>
-      <Button type="button" size="sm" variant="outline" tabindex={-1} disabled={saving} onclick={pickAuthMethod}>
+      <Button type="button" size="sm" variant="outline" tabindex={-1} disabled={action.busy} onclick={pickAuthMethod}>
         {methodLabel}
       </Button>
     </div>
 
     {#if needsApiKey}
-      <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-        <span><Text text={copy("agents.providers.config_api_key")} /></span>
-        <input
-          type="password"
-          autocomplete="off"
-          spellcheck={false}
-          disabled={saving}
-          placeholder={plain(copy("agents.providers.config_optional"))}
-          value={apiKey}
-          oninput={(event) => (apiKey = event.currentTarget.value)}
-          onkeydown={onInputKeydown}
-          class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-        />
-      </label>
+      <FormInput
+        label={copy("agents.providers.config_api_key")}
+        type="password"
+        disabled={action.busy}
+        placeholder={plain(copy("agents.providers.config_optional"))}
+        value={apiKey}
+        onInput={(next: string) => {
+          apiKey = next;
+        }}
+      />
     {/if}
 
     {#if needsGcp}
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-          <span><Text text={copy("agents.providers.config_gcp_project")} /></span>
-          <input
-            type="text"
-            autocomplete="off"
-            spellcheck={false}
-            disabled={saving}
-            placeholder={plain(copy("agents.providers.config_gcp_project_placeholder"))}
-            value={gcpProject}
-            oninput={(event) => (gcpProject = event.currentTarget.value)}
-            onkeydown={onInputKeydown}
-            class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-          <span><Text text={copy("agents.providers.config_gcp_location")} /></span>
-          <input
-            type="text"
-            autocomplete="off"
-            spellcheck={false}
-            disabled={saving}
-            placeholder={plain(copy("agents.providers.config_gcp_location_placeholder"))}
-            value={gcpLocation}
-            oninput={(event) => (gcpLocation = event.currentTarget.value)}
-            onkeydown={onInputKeydown}
-            class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-          />
-        </label>
+        <FormInput
+          label={copy("agents.providers.config_gcp_project")}
+          disabled={action.busy}
+          placeholder={plain(copy("agents.providers.config_gcp_project_placeholder"))}
+          value={gcpProject}
+          onInput={(next: string) => {
+            gcpProject = next;
+          }}
+        />
+        <FormInput
+          label={copy("agents.providers.config_gcp_location")}
+          disabled={action.busy}
+          placeholder={plain(copy("agents.providers.config_gcp_location_placeholder"))}
+          value={gcpLocation}
+          onInput={(next: string) => {
+            gcpLocation = next;
+          }}
+        />
       </div>
     {/if}
   {/if}
 
-  <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-    <span><Text text={copy("agents.providers.config_binary_path")} /></span>
-    <input
-      type="text"
-      autocomplete="off"
-      spellcheck={false}
-      disabled={saving}
-      placeholder={plain(copy("agents.providers.config_binary_placeholder"))}
-      value={binaryPath}
-      oninput={(event) => (binaryPath = event.currentTarget.value)}
-      onkeydown={onInputKeydown}
-      class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-    />
-  </label>
+  <FormInput
+    label={copy("agents.providers.config_binary_path")}
+    disabled={action.busy}
+    placeholder={plain(copy("agents.providers.config_binary_placeholder"))}
+    value={binaryPath}
+    onInput={(next: string) => {
+      binaryPath = next;
+    }}
+  />
 
-  {#if error}
-    <p role="alert" class="text-2xs text-destructive">{error}</p>
+  {#if action.error}
+    <p role="alert" class="text-2xs text-destructive">{action.error}</p>
   {/if}
 
   <div class="flex items-center justify-end gap-2">
     {#if saved}
       <span class="text-2xs text-success"><Text text={copy("agents.providers.config_saved")} /></span>
     {/if}
-    <Button type="submit" size="sm" variant="outline" tabindex={-1} disabled={saving}>
+    <Button type="submit" size="sm" variant="outline" tabindex={-1} disabled={action.busy}>
       <Text text={copy("agents.providers.config_save")} />
     </Button>
   </div>

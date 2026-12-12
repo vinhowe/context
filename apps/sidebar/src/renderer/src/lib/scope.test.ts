@@ -1,26 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft } from "$shared/model";
+import { createClock, createDraft as create, fileDraft as file } from "$tests/test-helpers";
+import type { Draft } from "$shared/model";
 import { parseFilter, type Filter } from "./filter";
 import { filingsIn, insideOf, matching, scopeWords, type Filing } from "./scope";
-import { localModel } from "$shared/model";
 
-/** Facts, a minute apart from 9:00. */
-function modelOf(...drafts: Draft[]): Model {
-  const m = localModel();
-  drafts.forEach((d, i) =>
-    m.apply({
-      id: `E${String(i).padStart(3, "0")}`,
-
-      at: `2026-10-01T09:${String(i).padStart(2, "0")}:00.000Z`,
-      actor: "you",
-      device: "test",
-      ...d,
-    }),
-  );
-  return m;
-}
-const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
-const file = (entry: string, thread: string): Draft => ({ type: "file", data: { entry, thread } });
+const { makeModel: modelOf } = createClock("2026-10-01T08:59:00.000Z", 60_000);
 const feel = (entry: string, stance: 1 | 2 | 3 | 4 | 5): Draft => ({ type: "feel", data: { entry, stance } });
 const pin = (entry: string, thread: string | null): Draft => ({ type: "pin", data: { entry, thread, until: null } });
 

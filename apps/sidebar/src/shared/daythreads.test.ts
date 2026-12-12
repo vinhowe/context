@@ -2,12 +2,11 @@
 // day-proto): the facts, the day, and each day's lines (in order, done that day or not), the days an
 // entry is on, and the day a challenge's answer is for. Recorded here (UPDATE_CASES=1 writes
 // daythreads.cases.json); this test holds them to the cases too.
-import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { createClock, entryIdsIn, makeFactBuilder, outOf as replayOutOf, verifyCases } from "$tests/test-helpers";
 import { answerDay, answerDrafts, daysOf, doneDrafts, doneOn, linesOn, offDay, onDay } from "./daythreads";
-import { type Model, type Draft, type Ev } from "./model";
+import { localModel, type Draft, type Ev, type Model } from "./model";
 import { inverseOf } from "./undo";
-import { localModel } from "$shared/model";
 
 const TODAY = "2026-11-18";
 const DAYS = ["2026-11-16", "2026-11-17", TODAY, "2026-11-19"];
@@ -26,17 +25,7 @@ interface Case {
   putsOn: string | null;
 }
 
-let n = 0;
-const fact = (type: string, data: Record<string, unknown>): Ev =>
-  ({
-    id: `t${String(++n).padStart(4, "0")}`,
-    type,
-
-    at: `2026-11-17T12:00:${String(n % 60).padStart(2, "0")}.000Z`,
-    actor: "you",
-    device: "cases",
-    data,
-  }) as Ev;
+const fact = makeFactBuilder("t", "2026-11-17T12:00:00.000Z");
 const entry = (id: string): Ev => fact("create", { entry: id, text: id });
 /** A day's thread, made (`id` names it, so two can be made for one day). */
 const thread = (day: string, id = `day ${day}`): Ev[] => [
@@ -149,52 +138,31 @@ const SAID: [string, Ev[]][] = [
   ],
 ];
 
-const ids = (facts: Ev[]): string[] => [...new Set(facts.flatMap((f) => ("entry" in f.data ? [f.data.entry] : [])))];
-
 function outOf(name: string, facts: Ev[]): Case {
-  const m = localModel();
-  for (const f of facts) m.apply(f);
-  const lines = Object.fromEntries(
-    DAYS.flatMap((d) => {
-      const ls = linesOn(m, d).map((e): [string, boolean] => [e.id, doneOn(m, e.id, d)]);
-      return ls.length ? [[d, ls]] : [];
-    }),
-  );
-  const days = Object.fromEntries(ids(facts).flatMap((e) => (daysOf(m, e).length ? [[e, daysOf(m, e).sort()]] : [])));
-  const said = ids(facts).filter((e) => m.predictions.of(e));
-  const answers = Object.fromEntries(said.map((e) => [e, answerDay(m, e, TODAY)]));
-  const putsOn = onDay(m, "new line", TODAY).find((d) => d.type === "file");
-  const target = putsOn?.type === "file" && m.get(putsOn.data.thread) ? putsOn.data.thread : null;
-  return { name, today: TODAY, facts, lines, days, answerDay: answers, putsOn: target };
+  return replayOutOf(facts, (m) => {
+    const lines = Object.fromEntries(
+      DAYS.flatMap((d) => {
+        const ls = linesOn(m, d).map((e): [string, boolean] => [e.id, doneOn(m, e.id, d)]);
+        return ls.length ? [[d, ls]] : [];
+      }),
+    );
+    const entryIds = entryIdsIn(facts);
+    const days = Object.fromEntries(entryIds.flatMap((e) => (daysOf(m, e).length ? [[e, daysOf(m, e).sort()]] : [])));
+    const said = entryIds.filter((e) => m.predictions.of(e));
+    const answers = Object.fromEntries(said.map((e) => [e, answerDay(m, e, TODAY)]));
+    const putsOn = onDay(m, "new line", TODAY).find((d) => d.type === "file");
+    const target = putsOn?.type === "file" && m.get(putsOn.data.thread) ? putsOn.data.thread : null;
+    return { name, today: TODAY, facts, lines, days, answerDay: answers, putsOn: target };
+  });
 }
 
 const cases = SAID.map(([name, facts]) => outOf(name, facts));
 
 describe("day threads: a day's lines, done on a day, and the switch", () => {
-  if (process.env.UPDATE_CASES)
-    writeFileSync(new URL("./daythreads.cases.json", import.meta.url), `${JSON.stringify(cases, null, 2)}\n`);
-  const recorded = JSON.parse(readFileSync(new URL("./daythreads.cases.json", import.meta.url), "utf8")) as Case[];
-  it.each(recorded.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    expect(outOf(c.name, c.facts)).toEqual(c);
-  });
-  it("the cases recorded are these", () => {
-    expect(recorded.map((c) => c.name)).toEqual(cases.map((c) => c.name));
-  });
+  verifyCases(new URL("./daythreads.cases.json", import.meta.url), cases, outOf);
 });
 
-let clock = Date.parse("2026-11-18T15:00:00Z");
-function apply(m: Model, ...drafts: Draft[]): Model {
-  for (const d of drafts)
-    m.apply({
-      id: `x${String((clock += 1000))}`,
-
-      at: new Date(clock).toISOString(),
-      actor: "you",
-      device: "mac",
-      ...d,
-    });
-  return m;
-}
+const { apply } = createClock("2026-11-18T15:00:00Z", 1000, "mac");
 
 describe("putting on, taking off, done and answered", () => {
   const afternoon = new Date(2026, 10, 18, 14);

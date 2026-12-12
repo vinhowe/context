@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "./model";
-import type { Draft, Ev, Model } from "./model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, type Draft, type Model } from "./model";
 import { pinOf } from "./pins";
 import { mergeThreadDrafts } from "./merge";
 
-let seq = 0;
-function applyDrafts(model: Model, drafts: readonly Draft[]): void {
-  const evs = drafts.map((d): Ev => ({
-    ...d,
-    id: `ev-${++seq}`,
-    at: `2026-12-03T12:00:${String(seq).padStart(2, "0")}Z`,
-    actor: "you",
-    device: "test",
-  }));
-  model.applyAll(evs);
-}
+const { apply } = createClock("2026-12-03T12:00:00Z");
+const applyDrafts = (model: Model, drafts: readonly Draft[]): void => void apply(model, ...drafts);
 
 describe("mergeThreadDrafts", () => {
   it("moves entries, preserves non-duplicate filings, transfers pins and notes, and deletes source", () => {

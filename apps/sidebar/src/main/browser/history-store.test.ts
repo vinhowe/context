@@ -1,19 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { BrowserHistoryStore } from "./history-store.js";
 
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "browser-history-"));
-  temps.push(dir);
-  return dir;
-}
+const makeDir = useTempDirs("browser-history-");
 
 describe("BrowserHistoryStore", () => {
   it("records visits, updates titles without inflating visit count, and ignores non-http URLs", () => {

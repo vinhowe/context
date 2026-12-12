@@ -118,10 +118,7 @@ pub(super) fn commit_transform_from_originals(
         })
     });
     let cmd = if needs_full_update {
-        Command::UpdateNodes {
-            nodes: updated_nodes,
-            agent_turn: None,
-        }
+        Command::update(updated_nodes)
     } else {
         Command::TransformNodes {
             updates: transforms,
@@ -287,8 +284,5 @@ pub fn reorder_selection(engine: &mut CanvasEngine, forward: bool) {
             next.z_order = prev_z;
         }
     }
-    let _ = engine.dispatch(&Command::UpdateNodes {
-        nodes: selected,
-        agent_turn: None,
-    });
+    let _ = engine.dispatch(&Command::update(selected));
 }

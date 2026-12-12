@@ -24,7 +24,6 @@ export {
   TEX_USAGE_SAMPLED,
   USAGE_COPY_DST,
   USAGE_MAP_READ,
-  USAGE_UNIFORM,
 };
 
 const STRAIGHT_BLEND = {
@@ -40,6 +39,28 @@ const PREMULT_BLEND = {
 type BlendKind = "none" | "straight" | "premult";
 
 export type ShaderSource = string | { readonly code: string; readonly vs: string; readonly fs: string };
+
+/** Shared fullscreen triangle vertex shader (`vs_main`) outputting clip position and `[0, 1]` UVs. */
+export const FULLSCREEN_VS_WGSL = /* wgsl */ `
+struct VsOut {
+  @builtin(position) pos: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
+  var corners = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0),
+  );
+  let ndc = corners[vid];
+  var out: VsOut;
+  out.pos = vec4<f32>(ndc, 0.0, 1.0);
+  out.uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+  return out;
+}
+`;
 
 const shaderModuleCache = new WeakMap<GpuDeviceLike, Map<string, unknown>>();
 const pipelineCache = new WeakMap<GpuDeviceLike, Map<string, GpuPipelineLike>>();
@@ -88,6 +109,142 @@ export function createPipeline(
   return pipeline;
 }
 
+export function createBindGroup(
+  device: GpuDeviceLike,
+  pipeline: GpuPipelineLike,
+  resources: readonly unknown[],
+  groupIndex = 0,
+): unknown {
+  return device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(groupIndex),
+    entries: resources.map((entry, binding) =>
+      typeof entry === "object" && entry !== null && "binding" in entry && "resource" in entry
+        ? entry
+        : { binding, resource: entry },
+    ),
+  });
+}
+
+export function createLinearSampler(device: GpuDeviceLike, opts?: { readonly mipmap?: boolean }): unknown {
+  return device.createSampler({
+    magFilter: "linear",
+    minFilter: "linear",
+    ...(opts?.mipmap ? { mipmapFilter: "linear" } : {}),
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
+}
+
+export function createUniformBuffer(
+  device: GpuDeviceLike,
+  size: number,
+  initialData?: ArrayBufferView | ArrayBuffer,
+): GpuBufferLike {
+  const buf = device.createBuffer({ size, usage: USAGE_UNIFORM | USAGE_COPY_DST });
+  if (initialData) device.queue.writeBuffer(buf, 0, initialData);
+  return buf;
+}
+
+/** Encode a single-triangle fullscreen render pass clearing `targetView` to transparent black. */
+export function encodeFullscreenPass(
+  encoder: GpuCommandEncoderLike,
+  targetView: unknown,
+  pipeline: GpuPipelineLike,
+  bindGroup: unknown,
+): void {
+  const pass = beginColorPass(encoder, targetView, "clear", true);
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, bindGroup);
+  pass.draw(3);
+  pass.end();
+}
+
+/**
+ * Power-of-two growable GPU storage buffer supporting full, retained-prefix, and append-only uploads
+ * with strictly zero heap allocations on steady-state 120Hz frames.
+ */
+export class GrowableGpuBuffer {
+  buffer: GpuBufferLike;
+  private readonly device: GpuDeviceLike;
+  private readonly usage: number;
+  private uploadedLen = 0;
+  private lastEpoch: bigint | null = null;
+  private uploadedStaticFloats = 0;
+
+  constructor(device: GpuDeviceLike, initialBytes = 4096, usage = USAGE_STORAGE | USAGE_COPY_DST) {
+    this.device = device;
+    this.usage = usage;
+    this.buffer = device.createBuffer({ size: Math.max(4, initialBytes), usage });
+  }
+
+  get size(): number {
+    return this.buffer.size;
+  }
+
+  ensureCapacity(byteLength: number): boolean {
+    if (byteLength <= this.buffer.size) return false;
+    let next = this.buffer.size;
+    while (next < byteLength) next *= 2;
+    this.buffer.destroy();
+    this.buffer = this.device.createBuffer({ size: next, usage: this.usage });
+    return true;
+  }
+
+  upload(data: ArrayBufferView): boolean {
+    if (data.byteLength === 0) return false;
+    const reallocated = this.ensureCapacity(data.byteLength);
+    this.device.queue.writeBuffer(this.buffer, 0, data);
+    return reallocated;
+  }
+
+  uploadRetained(data: Float32Array, staticFloats = 0, staticEpoch?: bigint): boolean {
+    if (data.byteLength === 0) {
+      this.lastEpoch = staticEpoch ?? null;
+      this.uploadedStaticFloats = 0;
+      return false;
+    }
+    const reallocated = this.ensureCapacity(data.byteLength);
+    const canSkipStatic =
+      !reallocated &&
+      staticEpoch !== undefined &&
+      staticEpoch > 0n &&
+      this.lastEpoch === staticEpoch &&
+      staticFloats >= 0 &&
+      staticFloats <= data.length &&
+      this.uploadedStaticFloats === staticFloats;
+    if (canSkipStatic) {
+      if (data.length > staticFloats) {
+        this.device.queue.writeBuffer(this.buffer, staticFloats * 4, data.subarray(staticFloats));
+      }
+      return false;
+    }
+    this.device.queue.writeBuffer(this.buffer, 0, data);
+    this.lastEpoch = staticEpoch ?? null;
+    this.uploadedStaticFloats = staticFloats;
+    return reallocated;
+  }
+
+  uploadAppendOnly(data: Float32Array | Uint32Array, epoch: bigint): boolean {
+    if (this.lastEpoch !== epoch || data.length < this.uploadedLen) {
+      this.uploadedLen = 0;
+      this.lastEpoch = epoch;
+    }
+    if (data.length === 0 || data.length === this.uploadedLen) return false;
+    if (this.ensureCapacity(data.byteLength)) {
+      this.device.queue.writeBuffer(this.buffer, 0, data);
+      this.uploadedLen = data.length;
+      return true;
+    }
+    this.device.queue.writeBuffer(this.buffer, this.uploadedLen * 4, data.subarray(this.uploadedLen));
+    this.uploadedLen = data.length;
+    return false;
+  }
+
+  destroy(): void {
+    this.buffer.destroy();
+  }
+}
+
 export interface ExtraUniformBinding {
   readonly binding: number;
   readonly buffer: GpuBufferLike;
@@ -95,14 +252,12 @@ export interface ExtraUniformBinding {
 }
 
 export class DynamicStorageBuffer {
-  buffer: GpuBufferLike;
   bindGroup: unknown;
   private readonly device: GpuDeviceLike;
   private pipeline: GpuPipelineLike;
   private readonly uniformBuf: GpuBufferLike;
   private readonly extraBindings: readonly ExtraUniformBinding[];
-  private uploadedStaticEpoch: bigint | null = null;
-  private uploadedStaticFloats = 0;
+  private readonly storage: GrowableGpuBuffer;
 
   constructor(
     device: GpuDeviceLike,
@@ -115,8 +270,12 @@ export class DynamicStorageBuffer {
     this.uniformBuf = uniformBuf;
     const initialBytes = typeof opts === "number" ? opts : (opts?.initialBytes ?? 4096);
     this.extraBindings = typeof opts === "number" ? [] : (opts?.extraBindings ?? []);
-    this.buffer = this.alloc(initialBytes);
+    this.storage = new GrowableGpuBuffer(device, initialBytes);
     this.bindGroup = this.makeBindGroup();
+  }
+
+  get buffer(): GpuBufferLike {
+    return this.storage.buffer;
   }
 
   rebindPipeline(pipeline: GpuPipelineLike): void {
@@ -124,59 +283,25 @@ export class DynamicStorageBuffer {
     this.bindGroup = this.makeBindGroup();
   }
 
-  private canSkipStaticPrefix(dataLen: number, staticFloats: number, staticEpoch?: bigint): boolean {
-    if (staticEpoch === undefined || staticEpoch <= 0n || this.uploadedStaticEpoch !== staticEpoch) return false;
-    return staticFloats >= 0 && staticFloats <= dataLen && this.uploadedStaticFloats === staticFloats;
-  }
-
-  private ensureCapacity(byteLength: number): boolean {
-    if (byteLength <= this.buffer.size) return false;
-    let next = this.buffer.size;
-    while (next < byteLength) next *= 2;
-    this.buffer.destroy();
-    this.buffer = this.alloc(next);
-    this.bindGroup = this.makeBindGroup();
-    return true;
-  }
-
   upload(data: Float32Array, staticFloats = 0, staticEpoch?: bigint): void {
-    if (data.byteLength === 0) {
-      this.uploadedStaticEpoch = staticEpoch ?? null;
-      this.uploadedStaticFloats = 0;
-      return;
+    if (this.storage.uploadRetained(data, staticFloats, staticEpoch)) {
+      this.bindGroup = this.makeBindGroup();
     }
-    const reallocated = this.ensureCapacity(data.byteLength);
-    if (!reallocated && this.canSkipStaticPrefix(data.length, staticFloats, staticEpoch)) {
-      if (data.length > staticFloats) {
-        this.device.queue.writeBuffer(this.buffer, staticFloats * 4, data.subarray(staticFloats));
-      }
-      return;
-    }
-    this.device.queue.writeBuffer(this.buffer, 0, data);
-    this.uploadedStaticEpoch = staticEpoch ?? null;
-    this.uploadedStaticFloats = staticFloats;
   }
 
   destroy(): void {
-    this.buffer.destroy();
+    this.storage.destroy();
     for (const extra of this.extraBindings) {
       if (extra.owned) extra.buffer.destroy();
     }
   }
 
-  private alloc(size: number): GpuBufferLike {
-    return this.device.createBuffer({ size, usage: USAGE_STORAGE | USAGE_COPY_DST });
-  }
-
   private makeBindGroup(): unknown {
-    return this.device.createBindGroup({
-      layout: this.pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.uniformBuf } },
-        { binding: 1, resource: { buffer: this.buffer } },
-        ...this.extraBindings.map((extra) => ({ binding: extra.binding, resource: { buffer: extra.buffer } })),
-      ],
-    });
+    return createBindGroup(this.device, this.pipeline, [
+      { binding: 0, resource: { buffer: this.uniformBuf } },
+      { binding: 1, resource: { buffer: this.storage.buffer } },
+      ...this.extraBindings.map((extra) => ({ binding: extra.binding, resource: { buffer: extra.buffer } })),
+    ]);
   }
 }
 
@@ -321,7 +446,7 @@ export class InkCompositePass {
   private readonly device: GpuDeviceLike;
   private readonly compositeWgsl: string;
   private format: string;
-  private compositeBuf: GpuBufferLike;
+  private readonly compositeBuf: GrowableGpuBuffer;
   private compositeScratch = new Float32Array(FALLBACK_COMP_FLOATS * 16);
   private compositePipeline: GpuPipelineLike;
   private sampler: unknown;
@@ -333,28 +458,15 @@ export class InkCompositePass {
     this.device = device;
     this.format = format;
     this.compositeWgsl = compositeWgsl;
-    this.compositeBuf = device.createBuffer({
-      size: this.compositeScratch.byteLength,
-      usage: USAGE_STORAGE | USAGE_COPY_DST,
-    });
+    this.compositeBuf = new GrowableGpuBuffer(device, this.compositeScratch.byteLength);
     this.sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
-    this.compositePipeline = createPipeline(
-      device,
-      { code: compositeWgsl, vs: "composite_vs", fs: "composite_fs" },
-      format,
-      "premult",
-    );
+    this.compositePipeline = this.makePipeline(format);
   }
 
   setTargetFormat(format: string): void {
     if (this.format === format) return;
     this.format = format;
-    this.compositePipeline = createPipeline(
-      this.device,
-      { code: this.compositeWgsl, vs: "composite_vs", fs: "composite_fs" },
-      format,
-      "premult",
-    );
+    this.compositePipeline = this.makePipeline(format);
     this.scratchTexture?.destroy();
     this.scratchTexture = null;
     this.scratchView = null;
@@ -362,16 +474,12 @@ export class InkCompositePass {
   }
 
   prepare(frame: FrameView, pixelW: number, pixelH: number): void {
-    const prevLen = this.compositeScratch.length;
     const { scratch, count } = packCompositeEntries(frame, this.compositeScratch);
     this.compositeScratch = scratch;
-    if (scratch.length > prevLen) {
-      this.compositeBuf.destroy();
-      this.compositeBuf = this.device.createBuffer({ size: scratch.byteLength, usage: USAGE_STORAGE | USAGE_COPY_DST });
-      this.compositeBindGroup = null;
-    }
     if (count > 0) {
-      this.device.queue.writeBuffer(this.compositeBuf, 0, scratch.subarray(0, count * FALLBACK_COMP_FLOATS));
+      if (this.compositeBuf.upload(scratch.subarray(0, count * FALLBACK_COMP_FLOATS))) {
+        this.compositeBindGroup = null;
+      }
       this.ensureScratch(pixelW, pixelH);
     }
   }
@@ -390,12 +498,9 @@ export class InkCompositePass {
   ): GpuPassLike {
     if (!this.scratchView || !this.compositeBindGroup || batch.items.length === 0) return pass;
     pass.end();
-    const scratchTs = batch.passWrites?.("scratch");
-    const scratchPass = encoder.beginRenderPass({
-      colorAttachments: [
-        { view: this.scratchView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
-      ],
-      ...(scratchTs ? { timestampWrites: scratchTs } : {}),
+    const scratchPass = beginColorPass(encoder, this.scratchView, "clear", {
+      transparent: true,
+      timestampWrites: batch.passWrites?.("scratch"),
     });
     scratchPass.setPipeline(batch.pipeline);
     scratchPass.setBindGroup(0, batch.bindGroup);
@@ -416,6 +521,15 @@ export class InkCompositePass {
     this.scratchTexture?.destroy();
   }
 
+  private makePipeline(format: string): GpuPipelineLike {
+    return createPipeline(
+      this.device,
+      { code: this.compositeWgsl, vs: "composite_vs", fs: "composite_fs" },
+      format,
+      "premult",
+    );
+  }
+
   private ensureScratch(pixelW: number, pixelH: number): void {
     if (this.scratchTexture?.width === pixelW && this.scratchTexture.height === pixelH && this.compositeBindGroup) {
       return;
@@ -427,13 +541,104 @@ export class InkCompositePass {
       usage: TEX_USAGE_RENDER_TARGET | TEX_USAGE_SAMPLED,
     });
     this.scratchView = this.scratchTexture.createView();
-    this.compositeBindGroup = this.device.createBindGroup({
-      layout: this.compositePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.compositeBuf } },
-        { binding: 1, resource: this.scratchView },
-        { binding: 2, resource: this.sampler },
-      ],
-    });
+    this.compositeBindGroup = createBindGroup(this.device, this.compositePipeline, [
+      { buffer: this.compositeBuf.buffer },
+      this.scratchView,
+      this.sampler,
+    ]);
   }
+}
+
+const DEFAULT_MAX_RECOVERIES = 3;
+const DEFAULT_RECOVERY_WINDOW_MS = 30_000;
+const DEFAULT_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
+
+export interface BoundedRecoveryOptions<T = void> {
+  readonly maxRecoveries?: number;
+  readonly windowMs?: number;
+  readonly delayMs?: ((attempt: number) => number) | undefined;
+  readonly canRecover?: () => boolean;
+  readonly onLost?: (reason: string) => void;
+  readonly onExhausted: (reason: string) => void;
+  readonly recover: (attempt: number, reason: string) => Promise<T | null>;
+  readonly onRecovered?: (value: T) => void;
+  readonly disposeRecovered?: (value: T) => void;
+}
+
+export interface BoundedRecoveryScheduler {
+  readonly trigger: (reason: string) => Promise<void>;
+  readonly dispose: () => void;
+}
+
+/**
+ * Sliding-window exponential-backoff recovery scheduler shared across main canvas and 3D chrome
+ * WebGPU `device.lost` handlers (max 3 recoveries in 30s by default, cleanly cancellable on dispose).
+ */
+export function createBoundedRecoveryScheduler<T = void>(opts: BoundedRecoveryOptions<T>): BoundedRecoveryScheduler {
+  const maxRecoveries = opts.maxRecoveries ?? DEFAULT_MAX_RECOVERIES;
+  const windowMs = opts.windowMs ?? DEFAULT_RECOVERY_WINDOW_MS;
+  let disposed = false;
+  let recovering = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let cancelWait: (() => void) | null = null;
+  let timestamps: number[] = [];
+  const isDisposed = (): boolean => disposed;
+
+  const waitDelay = (attempt: number): Promise<void> => {
+    const ms = opts.delayMs?.(attempt) ?? DEFAULT_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
+    if (ms <= 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const finish = (): void => {
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        if (cancelWait === finish) cancelWait = null;
+        resolve();
+      };
+      cancelWait = finish;
+      timer = setTimeout(finish, ms);
+    });
+  };
+
+  const trigger = async (reason: string): Promise<void> => {
+    if (isDisposed() || recovering || (opts.canRecover && !opts.canRecover())) return;
+    opts.onLost?.(reason);
+    const now = Date.now();
+    timestamps = timestamps.filter((ts) => now - ts < windowMs);
+    const attempt = timestamps.length;
+    if (attempt >= maxRecoveries) {
+      opts.onExhausted(reason);
+      return;
+    }
+    timestamps.push(now);
+    recovering = true;
+    let recovered: T | null = null;
+    try {
+      await waitDelay(attempt);
+      if (isDisposed() || (opts.canRecover && !opts.canRecover())) return;
+      recovered = await opts.recover(attempt, reason);
+    } finally {
+      recovering = false;
+    }
+    if (recovered === null) return;
+    if (isDisposed() || (opts.canRecover && !opts.canRecover())) {
+      opts.disposeRecovered?.(recovered);
+      return;
+    }
+    opts.onRecovered?.(recovered);
+  };
+
+  const dispose = (): void => {
+    disposed = true;
+    if (cancelWait) {
+      cancelWait();
+      cancelWait = null;
+    } else if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  return { trigger, dispose };
 }

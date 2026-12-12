@@ -1,25 +1,5 @@
 import { COLOR_MATH_WGSL } from "./shaders.ts";
-
-const FULLSCREEN_VS_WGSL = /* wgsl */ `
-struct VsOut {
-  @builtin(position) pos: vec4<f32>,
-  @location(0) uv: vec2<f32>,
-};
-
-@vertex
-fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
-  var corners = array<vec2<f32>, 3>(
-    vec2<f32>(-1.0, -1.0),
-    vec2<f32>(3.0, -1.0),
-    vec2<f32>(-1.0, 3.0),
-  );
-  let ndc = corners[vid];
-  var out: VsOut;
-  out.pos = vec4<f32>(ndc, 0.0, 1.0);
-  out.uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-  return out;
-}
-`;
+import { FULLSCREEN_VS_WGSL } from "./webgpu-helpers.ts";
 
 const TONE_MAP_P3_WGSL = /* wgsl */ `
 fn srgb_to_p3(s: vec3<f32>) -> vec3<f32> {

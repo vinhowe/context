@@ -1,3 +1,4 @@
+import type { CanvasSessionController } from "#lib/canvas-session.svelte";
 import type { OklchColor } from "#lib/color";
 import { type InvocationSource, showCanvasToast } from "#lib/canvas-toast-state";
 import type { RawKeyEvent } from "#lib/input";
@@ -17,7 +18,6 @@ import {
   type TextFont,
   type TextSizing,
   type TextVerticalAlign,
-  type ToolPrefsSnapshot,
 } from "#lib/wasm/bridge";
 
 export interface CanvasHudState {
@@ -51,22 +51,10 @@ function downloadFlightTrace(bridge: CanvasBridge): void {
   URL.revokeObjectURL(url);
 }
 
-export interface CanvasActionHost {
-  readonly bridge: CanvasBridge | null;
-  readonly canvasEl: HTMLCanvasElement | undefined;
-  readonly toolPrefs: ToolPrefsSnapshot;
-  spacePanning: boolean;
-  readonly togglePalette: () => void;
-  readonly toggleUi: () => void;
-  readonly editSelectedConnectorLabel: () => void;
-  readonly syncUiSlice: () => void;
-  readonly markDirty: () => void;
-}
-
 function applyBridgeEffect(
   effect: string | null | undefined,
   bridge: CanvasBridge,
-  host: CanvasActionHost,
+  host: CanvasSessionController,
   markDirtyOnConnectorEdit: boolean,
 ): boolean {
   if (effect === "open_palette") {
@@ -91,7 +79,7 @@ function applyBridgeEffect(
 }
 
 /** Route normalized key-down / key-up events through Rust's unified keymap. */
-export function createKeyHandlers(host: CanvasActionHost): {
+export function createKeyHandlers(host: CanvasSessionController): {
   onKeyDown: (ev: RawKeyEvent) => boolean;
   onKeyUp: (code: string, nowMs: number) => void;
 } {
@@ -134,7 +122,7 @@ export function createKeyHandlers(host: CanvasActionHost): {
 /** Execute a registered Rust action with its invocation source and persist updated tool preferences. */
 export function executeCanvasAction(
   actionId: string,
-  host: CanvasActionHost,
+  host: CanvasSessionController,
   source: InvocationSource = "toolbar",
 ): void {
   const { bridge, canvasEl } = host;

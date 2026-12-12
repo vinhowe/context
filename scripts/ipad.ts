@@ -145,7 +145,7 @@ async function runNodeScript(relPath: string): Promise<void> {
 
 async function executeBuild(ctx: r.IpadContext, mode: "sim" | "device"): Promise<void> {
   if (mode === "device" && !ctx.deviceUdid) fail(1, "[build-ipad] Set IPAD_DEVICE_UDID in .env for device installs");
-  console.log("[build-ipad] Syncing canonical 2.5D icons & design tokens -> apps/canvas-ipad/Sources...");
+  console.log("[build-ipad] Generating canonical 2.5D icons & design tokens -> apps/canvas-ipad/.generated...");
   await runNodeScript("scripts/export-ipad-icons.ts");
   await runNodeScript("scripts/export-ipad-tokens.ts");
   await r.syncWorkspace(ctx, "build-ipad");
@@ -155,6 +155,7 @@ async function executeBuild(ctx: r.IpadContext, mode: "sim" | "device"): Promise
     rustProfile: ctx.rustProfile,
     forceBuild: true,
     rustFp: mode === "sim" ? r.fingerprintRust(ctx.repoRoot) : "",
+    shaderFp: r.fingerprintShaders(ctx.repoRoot),
     xcgFp: r.fingerprintXcodegen(ctx.repoRoot),
   });
   const xcode =
@@ -238,7 +239,7 @@ function buildTestScript(
   ctx: r.IpadContext,
   opts: TestOpts,
   sim: r.SimInfo,
-  fps: { rustFp: string; xcgFp: string },
+  fps: { rustFp: string; shaderFp: string; xcgFp: string },
 ): string {
   const buildSection = opts.skipBuild
     ? "cd apps/canvas-ipad"
@@ -266,11 +267,13 @@ TEST_PASSED=1\n`;
 }
 
 async function cmdTest(ctx: r.IpadContext, opts: TestOpts): Promise<void> {
-  const fps = { rustFp: "", xcgFp: "" };
+  const fps = { rustFp: "", shaderFp: "", xcgFp: "" };
   if (!opts.skipBuild) {
+    await runNodeScript("scripts/export-ipad-icons.ts");
     await runNodeScript("scripts/export-ipad-tokens.ts");
     await r.syncWorkspace(ctx, "test-ipad");
     fps.rustFp = r.fingerprintRust(ctx.repoRoot);
+    fps.shaderFp = r.fingerprintShaders(ctx.repoRoot);
     fps.xcgFp = r.fingerprintXcodegen(ctx.repoRoot);
   }
   console.log(

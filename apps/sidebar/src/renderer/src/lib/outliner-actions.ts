@@ -4,7 +4,7 @@ import type { IconName } from "@context/ui";
 import { titleOf, type Entry } from "$shared/model";
 import { startFilter } from "./filters.svelte";
 import { togglePlain } from "./mdmode.svelte";
-import { byTimeCommand } from "./orderkeys";
+import { byTimeCommand } from "./outline-commands";
 import { glance } from "./panes.svelte";
 import { openIn, openMerge, openRename, openSwitcher } from "./pickers";
 import { popOut } from "./popout";

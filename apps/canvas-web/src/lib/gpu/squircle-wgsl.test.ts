@@ -82,22 +82,12 @@ void describe("continuous Apple-matched canvas squircle SDF", () => {
     assert.ok(Math.abs(dIn + 1.0) < 0.03, `1px inward normal step should read ~-1.0, got ${dIn}`);
   });
 
-  void it("keeps WebGPU WGSL, iPad Metal, and Rust dashed-frame constants in parity", () => {
-    const metalShapes = readFileSync(
-      new URL("../../../../../apps/canvas-ipad/Sources/GeneratedShaders/GeneratedRectShader.metal", import.meta.url),
-      "utf8",
-    );
-    const metalImages = readFileSync(
-      new URL("../../../../../apps/canvas-ipad/Sources/GeneratedShaders/GeneratedImageShader.metal", import.meta.url),
-      "utf8",
-    );
+  void it("keeps WebGPU WGSL and Rust dashed-frame constants in parity", () => {
     const rustHeader = readFileSync(
       new URL("../../../../../crates/canvas-engine/src/pack_viewport/widget_header.rs", import.meta.url),
       "utf8",
     );
     assert.ok(SD_ROUND_BOX_WGSL.includes("3.2490096"));
-    assert.ok(metalShapes.includes("3.2490096"), "iPad GeneratedRectShader.metal must match WGSL squircle exponent");
-    assert.ok(metalImages.includes("3.2490096"), "iPad GeneratedImageShader.metal must match WGSL squircle exponent");
     assert.ok(rustHeader.includes("3.249_009_6"), "Rust widget_header.rs dashed frame must match squircle exponent");
   });
 });

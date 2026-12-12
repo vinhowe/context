@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { compile } from "svelte/compiler";
 import { editorBoxStyle, editorMountKey, editorPresentationKey } from "./card-editor-geometry.ts";
+import { compileSvelteComponent } from "./test-fixtures.ts";
 import type { EditSessionView } from "./wasm/types.ts";
 
 function makeSession(overrides: Partial<EditSessionView> = {}): EditSessionView {
@@ -103,9 +103,7 @@ void describe("CardEditorOverlay live pose tracking", () => {
   });
 
   void it("wires CardEditorOverlay.svelte to editorMountKey and editorBoxStyle with absolute top-0 left-0", () => {
-    const filename = resolve(import.meta.dirname, "components", "CardEditorOverlay.svelte");
-    const source = readFileSync(filename, "utf8");
-    const compiled = compile(source, { filename, generate: "client", dev: false }).js.code;
+    const { source, js: compiled } = compileSvelteComponent("CardEditorOverlay.svelte", "client");
 
     assert.ok(source.includes("editorMountKey(session)"));
     assert.ok(source.includes("editorPresentationKey(session)"));
@@ -118,9 +116,9 @@ void describe("CardEditorOverlay live pose tracking", () => {
     assert.ok(compiled.includes("editorBoxStyle("));
 
     // Verify scene-motion presence ticks refresh overlay projection including editSession.
-    const helpers = readFileSync(resolve(import.meta.dirname, "canvas-helpers.ts"), "utf8");
-    const projection = readFileSync(resolve(import.meta.dirname, "canvas-projection.ts"), "utf8");
-    assert.match(helpers, /if \(\(step & 2\) !== 0[^)]*\) session\.refreshOverlayProjection\(\);/);
-    assert.ok(projection.includes("editSession: bridge.readActiveEditSession()"));
+    const runtime = readFileSync(resolve(import.meta.dirname, "canvas-runtime.ts"), "utf8");
+    const perf = readFileSync(resolve(import.meta.dirname, "canvas-perf.ts"), "utf8");
+    assert.match(runtime, /if \(\(step & 2\) !== 0[^)]*\) session\.refreshOverlayProjection\(\);/);
+    assert.ok(perf.includes("editSession: bridge.readActiveEditSession()"));
   });
 });

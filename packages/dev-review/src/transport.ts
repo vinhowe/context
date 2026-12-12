@@ -5,7 +5,15 @@ import {
   type BuildIncludedIssue,
   type BuildInfoSummary,
 } from "@context/issues/client";
-import { mimeToAssetExt, type CopyEntry, type CopyStatus, type Issue, type IssueStatus } from "@context/issues/core";
+import {
+  isRecord,
+  mimeToAssetExt,
+  nonEmptyStr,
+  type CopyEntry,
+  type CopyStatus,
+  type Issue,
+  type IssueStatus,
+} from "@context/issues/core";
 
 export type FeedbackIntent = "remove" | "change" | "move" | "style" | "note";
 export type FeedbackStatus = IssueStatus;
@@ -154,8 +162,6 @@ export async function readPastedImage(event: ClipboardEvent): Promise<ReviewImag
   return images[0] ?? null;
 }
 
-const nonEmptyString = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 ? v : undefined);
-
 function httpLoadBuildSummary(sha: string, app?: string): Promise<ReviewBuildSummary | null> {
   return fetchBuildInfo("", sha, { app });
 }
@@ -164,20 +170,15 @@ async function httpLoad(feedbackEndpoint: string): Promise<ReviewSnapshot> {
   if (!feedbackEndpoint) return { pins: [] };
   const res = await fetch(feedbackEndpoint);
   if (!res.ok) return { pins: [] };
-  const data = (await res.json()) as {
-    pins?: Issue[];
-    copy?: Record<string, CopyEntry>;
-    branch?: string;
-    commit?: string;
-    dirty?: boolean;
-    feedbackPath?: string;
-  };
-  const branch = nonEmptyString(data.branch);
-  const commit = nonEmptyString(data.commit);
-  const label = nonEmptyString(data.feedbackPath);
+  const data: unknown = await res.json();
+  if (!isRecord(data)) return { pins: [] };
+  const branch = nonEmptyStr(data.branch);
+  const commit = nonEmptyStr(data.commit);
+  const label = nonEmptyStr(data.feedbackPath);
+  const copy = isRecord(data.copy) ? (data.copy as Record<string, CopyEntry>) : undefined;
   return {
-    pins: Array.isArray(data.pins) ? data.pins : [],
-    ...(data.copy ? { copy: data.copy } : {}),
+    pins: Array.isArray(data.pins) ? (data.pins as Issue[]) : [],
+    ...(copy ? { copy } : {}),
     ...(branch ? { branch } : {}),
     ...(commit ? { commit } : {}),
     ...(typeof data.dirty === "boolean" ? { dirty: data.dirty } : {}),

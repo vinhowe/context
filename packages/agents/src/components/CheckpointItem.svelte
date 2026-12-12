@@ -8,7 +8,7 @@
     summarizeCheckpointItem,
     type CheckpointRewindContext,
     type CheckpointTurnItem,
-  } from "../lib/checkpointRewind";
+  } from "../lib/checkpointRewind.svelte";
   import { copy, plain } from "../lib/copy";
   import Text from "./Text.svelte";
 

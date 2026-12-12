@@ -7,8 +7,7 @@
 //   node scripts/migrate-antigravity-chats.ts --only "Interactive 3D Demo Apps" --dry-run
 //   node scripts/migrate-antigravity-chats.ts --only "Interactive 3D Demo Apps"
 //   node scripts/migrate-antigravity-chats.ts --all --include-archived
-import { spawn } from "node:child_process";
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +21,7 @@ import {
   type MigrationFilterOptions,
   type T3ProjectRow,
 } from "./lib/antigravity-source.ts";
+import { applyMigration } from "./lib/t3-sqlite-import.ts";
 
 interface CliOptions extends MigrationFilterOptions {
   readonly dryRun: boolean;
@@ -29,13 +29,6 @@ interface CliOptions extends MigrationFilterOptions {
   readonly replace: boolean;
   readonly noRestart: boolean;
   readonly t3Home: string;
-}
-
-interface ServerRuntimeInfo {
-  readonly pid: number;
-  readonly port: number;
-  readonly origin: string;
-  readonly serverVersion: string;
 }
 
 function printUsage(): void {
@@ -93,74 +86,6 @@ function parseCliArgs(argv: readonly string[]): CliOptions {
   };
 }
 
-function readRuntimeInfo(t3Home: string): ServerRuntimeInfo | null {
-  const path = join(t3Home, "userdata", "server-runtime.json");
-  if (!existsSync(path)) return null;
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const r = parsed as Record<string, unknown>;
-    if (typeof r.pid !== "number" || typeof r.port !== "number" || typeof r.origin !== "string") return null;
-    return {
-      pid: r.pid,
-      port: r.port,
-      origin: r.origin,
-      serverVersion: typeof r.serverVersion === "string" ? r.serverVersion : "0.1.13",
-    };
-  } catch {
-    return null;
-  }
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function stopT3Server(runtime: ServerRuntimeInfo): Promise<void> {
-  if (!isPidAlive(runtime.pid)) return;
-  process.kill(runtime.pid, "SIGTERM");
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if (!isPidAlive(runtime.pid)) return;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error(`Timed out waiting for t3 serve (pid ${String(runtime.pid)}) to stop.`);
-}
-
-async function restartT3Server(t3Home: string, runtime: ServerRuntimeInfo): Promise<void> {
-  const bin = join(t3Home, "runtime", "versions", runtime.serverVersion, "t3");
-  if (!existsSync(bin)) throw new Error(`T3 runtime binary not found at ${bin}`);
-  const logsDir = join(t3Home, "userdata", "logs");
-  mkdirSync(logsDir, { recursive: true });
-  const logFd = openSync(join(logsDir, "migrate-restart.log"), "a");
-  try {
-    const child = spawn(bin, ["serve", "--host", "127.0.0.1", "--port", String(runtime.port), "--base-dir", t3Home], {
-      detached: true,
-      stdio: ["ignore", logFd, logFd],
-      env: { ...process.env, T3CODE_HOME: t3Home },
-    });
-    child.unref();
-  } finally {
-    closeSync(logFd);
-  }
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${runtime.origin}/.well-known/t3/environment`, { signal: AbortSignal.timeout(1_000) });
-      if (res.ok) return;
-    } catch {
-      // Starting.
-    }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error(`Timed out waiting for restarted t3 server on ${runtime.origin}`);
-}
-
 function readProjectsAndExisting(dbPath: string): {
   readonly projects: T3ProjectRow[];
   readonly existingIds: Set<string>;
@@ -206,34 +131,6 @@ function printPlan(
   for (const line of skipped) console.log(`  - ${line}`);
 }
 
-async function applyMigration(opts: CliOptions, dbPath: string, specs: readonly T3ImportThreadSpec[]): Promise<void> {
-  const runtime = opts.noRestart ? null : readRuntimeInfo(opts.t3Home);
-  const wasRunning = runtime !== null && isPidAlive(runtime.pid);
-  if (wasRunning) {
-    console.log(`\nStopping t3 serve (pid ${String(runtime.pid)}, ${runtime.origin}) for atomic import...`);
-    await stopT3Server(runtime);
-  }
-  const backupPath = `${dbPath}.pre-agy-migrate-${String(Date.now())}.bak`;
-  copyFileSync(dbPath, backupPath);
-  console.log(`Backed up statev2.sqlite -> ${backupPath}`);
-  try {
-    const db = new DatabaseSync(dbPath);
-    try {
-      const results = writeT3ImportBatch(db, specs, { replace: opts.replace });
-      console.log("\nResults:");
-      for (const r of results) console.log(`  ${r.status.padEnd(16)} ${r.threadId} (${String(r.messageCount)} msgs)`);
-    } finally {
-      db.close();
-    }
-  } finally {
-    if (wasRunning) {
-      console.log(`Restarting t3 serve on ${runtime.origin}...`);
-      await restartT3Server(opts.t3Home, runtime);
-      console.log("t3 serve is back online.");
-    }
-  }
-}
-
 async function main(): Promise<void> {
   const opts = parseCliArgs(process.argv.slice(2));
   if (!opts.dryRun && !opts.all && opts.only.length === 0) {
@@ -257,7 +154,20 @@ async function main(): Promise<void> {
   if (activeRuns > 0 && !opts.noRestart) {
     throw new Error(`Refusing to restart T3 while ${String(activeRuns)} T3 run(s) are active.`);
   }
-  await applyMigration(opts, dbPath, specs);
+  await applyMigration(
+    {
+      t3Home: opts.t3Home,
+      dbPath,
+      noRestart: opts.noRestart,
+      backupTag: "agy-migrate",
+      logName: "migrate-restart.log",
+    },
+    (db) => {
+      const results = writeT3ImportBatch(db, specs, { replace: opts.replace });
+      console.log("\nResults:");
+      for (const r of results) console.log(`  ${r.status.padEnd(16)} ${r.threadId} (${String(r.messageCount)} msgs)`);
+    },
+  );
 }
 
 await main();

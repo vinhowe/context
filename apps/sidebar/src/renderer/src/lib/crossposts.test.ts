@@ -1,35 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "$shared/model";
-import type { Draft, Id } from "$shared/model";
+import { createClock } from "$tests/test-helpers";
+import { makeRow } from "$tests/test-outliner-harness";
+import type { Draft, Id, Model } from "$shared/model";
 import { crossPostsOf, groupOutline, newRowPreview } from "./crossposts";
 import { isGroup, isRow, type GroupLine, type Line, type Row } from "./outline";
 
-function seed(drafts: Draft[]) {
-  const model = localModel();
-  drafts.forEach((d, i) => {
-    model.apply({ id: `E${String(i + 1)}`, at: "2026-12-01T12:00:00.000Z", actor: "you", device: "test", ...d });
-  });
-  return model;
-}
-
-function rowOf(
-  model: ReturnType<typeof localModel>,
+const { makeModel } = createClock("2026-12-01T12:00:00.000Z", 0);
+const seed = (drafts: Draft[]): Model => makeModel(...drafts);
+const rowOf = (
+  model: Model,
   entryId: Id,
   context: Id | null,
   extra: Partial<Pick<Row, "key" | "depth" | "section" | "thread" | "expanded">> = {},
-): Row {
-  const depth = extra.depth ?? 0;
-  return {
-    key: extra.key ?? `today/${entryId}`,
-    entry: model.get(entryId)!,
-    depth,
-    visualDepth: depth,
-    context,
-    thread: extra.thread ?? false,
-    expanded: extra.expanded ?? false,
-    section: extra.section ?? null,
-  };
-}
+): Row => makeRow(model, entryId, context, { key: extra.key ?? `today/${entryId}`, ...extra });
 
 describe("groupOutline", () => {
   it("coalesces consecutive siblings with the same cross-post parents under one GroupLine", () => {

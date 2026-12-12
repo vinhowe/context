@@ -6,7 +6,7 @@ import { Gating } from "./gating";
 import { hnLinks } from "./hnlinks";
 import { offramp } from "./offramp";
 import { preflight } from "./preflight";
-import { appOf } from "./sites";
+import { appOf } from "./pages";
 
 const extensionId = (): string | undefined => (chrome.runtime as { id?: string } | undefined)?.id;
 

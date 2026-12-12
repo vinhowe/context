@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Deterministic single-source-of-truth exporter: packages/ui/src/icons/* -> apps/canvas-ipad/Sources/Icons/*.swift
+// Deterministic single-source-of-truth exporter:
+//   - packages/ui/src/icons/* -> apps/canvas-ipad/Sources/Icons/ContextIconName.swift (checked-in enum)
+//   - packages/ui/src/icons/* -> apps/canvas-ipad/.generated/Swift/ContextIconData*.swift (build-time data)
 // Usage:
 //   node scripts/export-ipad-icons.ts         # generate Swift icon modules
 //   node scripts/export-ipad-icons.ts --check # exit non-zero if generated Swift files are out of sync
@@ -222,7 +224,10 @@ export function buildIpadIconFiles(): ReadonlyMap<string, string> {
 
 if (process.argv[1] === import.meta.filename) {
   const files = [...buildIpadIconFiles()].map(([filename, content]) => ({
-    relPath: `apps/canvas-ipad/Sources/Icons/${filename}`,
+    relPath:
+      filename === "ContextIconName.swift"
+        ? `apps/canvas-ipad/Sources/Icons/${filename}`
+        : `apps/canvas-ipad/.generated/Swift/${filename}`,
     content,
   }));
   process.exitCode = runGeneratedCli({

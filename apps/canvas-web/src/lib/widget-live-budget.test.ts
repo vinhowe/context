@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { makeWidget, makeWidgetControllerHarness } from "./test-fixtures.ts";
 import type { VisibleWidget } from "./wasm/widget-types.ts";
 import {
   isWidgetLiveEligible,
@@ -9,30 +10,8 @@ import {
   projectWidgetPointToCanvas,
   unscaleWidgetWheelDeltas,
 } from "./widget-live-budget.ts";
-import { createWidgetController, type WidgetViewState } from "./widget-session.ts";
+import type { WidgetViewState } from "./widget-session.ts";
 import { buildWidgetSrcdoc } from "./widget-srcdoc.ts";
-
-function makeWidget(id: string, overrides?: Partial<VisibleWidget>): VisibleWidget {
-  return {
-    node_id: id,
-    bundle_id: "demo.widget",
-    title: id,
-    html: "<div>hi</div>",
-    state_json: "{}",
-    snapshot_data_url: null,
-    summary: null,
-    error_message: null,
-    screen_x: 0,
-    screen_y: 0,
-    screen_width: 320,
-    screen_height: 220,
-    rotation_rad: 0,
-    zoom: 1,
-    is_selected: false,
-    is_interacting: false,
-    ...overrides,
-  };
-}
 
 void describe("LiveWidgetBudget LRU & eligibility", () => {
   void it("gates live mounting on zoom, size, bundle type, error state, and readOnly", () => {
@@ -170,29 +149,24 @@ void describe("LiveWidgetBudget LRU & eligibility", () => {
     const capturedHtml: string[] = [];
     let htmlReads = 0;
     let latestView: WidgetViewState | null = null;
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [
-        metaWidget,
-        { ...metaWidget, node_id: "w-snapped", html_hash: 999, has_snapshot: true },
-      ],
-      readActiveWidgetSession: () => null,
-      readWidgetHtml: (id) => {
-        htmlReads += 1;
-        return id === "w-meta" ? "<div>lazy-body</div>" : null;
+    const { ctrl } = makeWidgetControllerHarness(
+      [metaWidget, { ...metaWidget, node_id: "w-snapped", html_hash: 999, has_snapshot: true }],
+      {
+        extra: {
+          readWidgetHtml: (id) => {
+            htmlReads += 1;
+            return id === "w-meta" ? "<div>lazy-body</div>" : null;
+          },
+          captureRasterSnapshot: (req) => {
+            capturedHtml.push(req.html);
+            return Promise.resolve("data:image/png;base64,AQID");
+          },
+          onWidgetsUpdated: (view) => {
+            latestView = view;
+          },
+        },
       },
-      beginWidgetInteractionAt: () => null,
-      endWidgetInteraction: () => undefined,
-      updateWidgetState: () => true,
-      updateWidgetRuntime: () => true,
-      captureRasterSnapshot: (req) => {
-        capturedHtml.push(req.html);
-        return Promise.resolve("data:image/png;base64,AQID");
-      },
-      onWidgetsUpdated: (view) => {
-        latestView = view;
-      },
-      onCommitUi: () => undefined,
-    });
+    );
 
     ctrl.refresh();
     assert.equal(latestView!.liveIds.has("w-meta"), true);

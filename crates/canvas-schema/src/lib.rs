@@ -28,7 +28,10 @@ pub use node::{
     is_valid_media_mime,
 };
 pub use prefs::{EraserMode, ToolPreferences};
-pub use semantic::{SemanticNode, SemanticRole, SemanticTree};
+pub use semantic::{
+    SemanticNode, SemanticRole, SemanticTree, concise_state_preview, describe_media_label,
+    describe_widget_label,
+};
 pub use snapshot_url::{is_safe_widget_snapshot_url, is_valid_http_link_url};
 pub use sync::{
     ClientId, ClientKind, DraftRectKind, EphemeralDraft, EphemeralScene, InkLiveTransform,

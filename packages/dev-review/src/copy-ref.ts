@@ -1,4 +1,32 @@
-import { type CopyEntry, type RenderedSegment, renderTemplateSegments } from "./toml.js";
+import type { CopyEntry } from "@context/issues/core";
+
+interface RenderedSegment {
+  text: string;
+  isParam: boolean;
+}
+
+/** Split a template string into prose vs. interpolated value segments for visual provenance. */
+function renderTemplateSegments(template: string, params: Record<string, string | number>): RenderedSegment[] {
+  const segments: RenderedSegment[] = [];
+  const regex = /\{([a-zA-Z0-9_]+)\}/g;
+  let lastIndex = 0;
+
+  for (const match of template.matchAll(regex)) {
+    const start = match.index;
+    if (start > lastIndex) {
+      segments.push({ text: template.slice(lastIndex, start), isParam: false });
+    }
+    const key = match[1] ?? "";
+    const value = params[key];
+    segments.push({ text: value !== undefined ? String(value) : match[0], isParam: true });
+    lastIndex = start + match[0].length;
+  }
+
+  if (lastIndex < template.length) {
+    segments.push({ text: template.slice(lastIndex), isParam: false });
+  }
+  return segments;
+}
 
 export type CopyParams = Readonly<Record<string, string | number>>;
 

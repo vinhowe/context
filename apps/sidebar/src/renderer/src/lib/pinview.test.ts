@@ -1,25 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { type Model, type Draft, type Stance } from "$shared/model";
+import { createClock, createDraft, fileDraft } from "$tests/test-helpers";
+import { localModel, type Draft, type Model, type Stance } from "$shared/model";
 import { pinOf } from "$shared/pins";
 import { pinCount, pinGroups, pinnedWords, pinOffer, stripPins, termOf } from "./pinview";
-import { localModel } from "$shared/model";
 
 const SAT = "2026-10-03";
-let clock = Date.parse("2026-09-20T15:00:00Z");
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 1000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const { apply } = createClock("2026-09-20T15:00:00Z");
 const pin = (entry: string, thread: string | null, until: string | null): Draft => ({
   type: "pin",
   data: { entry, thread, until },
 });
 const filed = (entry: string, thread: string, stance?: Stance): Draft[] => [
-  { type: "create", data: { entry, text: entry } },
-  { type: "file", data: { entry, thread } },
+  createDraft(entry),
+  fileDraft(entry, thread),
   ...(stance ? [{ type: "feel", data: { entry, stance } } satisfies Draft] : []),
 ];
 

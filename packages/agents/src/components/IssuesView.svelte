@@ -12,6 +12,8 @@
     isIssuesViewIdle,
     issuesNavIds,
     openIssueLinkedThread,
+    openIssueBlockersPicker,
+    openIssueFilterPicker,
     parkIssue,
     submitIssuePrompt,
     triggerVerifyRestart,
@@ -27,7 +29,6 @@
     type IssuePromptSubmitPayload,
     type PromptImage,
   } from "../lib/issues-helpers";
-  import { openIssueBlockersPicker, openIssueFilterPicker } from "../lib/issues-pickers";
   import { issuesStore, type CopyDecision, type Issue, type IssueTab, type IssueThreadRef } from "../lib/issues.svelte";
   import { layout, startEscapeListener } from "../lib/layout.svelte";
   import { route } from "../lib/route.svelte";

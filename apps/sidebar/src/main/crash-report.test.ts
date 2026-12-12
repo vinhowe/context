@@ -1,21 +1,11 @@
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { BreadcrumbRing, matchesAppIps, parseIpsReport } from "$shared/crashes";
 import { previousCrashes, readUncleanPreviousSession, writeCrashBundle, writeSessionRecord } from "./crash-report.js";
 
-const tempDirs: string[] = [];
-
-function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "crash-report-test-"));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const makeTempDir = useTempDirs("crash-report-test-");
 
 const SAMPLE_IPS = [
   JSON.stringify({ app_name: "Context", timestamp: "2026-12-02 10:00:00.00 -0700" }),

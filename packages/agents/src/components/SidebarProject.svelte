@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { Icon, Tooltip, cn } from "@context/ui";
+
+  import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
   import { agentStatusVisual, type AgentThreadStatus } from "../lib/threadStatus";
-  import { Icon, Tooltip, cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
-  import ThreadRenameInput from "./ThreadRenameInput.svelte";
 
   const {
     group,
@@ -38,7 +39,60 @@
   } = $props();
 
   const cursorBorder = (id: string) => id === cursor && (active ? "border-primary" : "border-muted-foreground/40");
+
+  function renameInputAction(node: HTMLInputElement, entry: SidebarThreadEntry) {
+    let settled = false;
+    node.value = entry.thread.title;
+    node.focus();
+    node.select();
+
+    const commit = (restoreFocus: boolean) => {
+      if (settled) return;
+      settled = true;
+      onCommitRename(entry, node.value);
+      if (restoreFocus) nav.leaveEditor();
+    };
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      onCancelRename();
+      nav.leaveEditor();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        commit(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    };
+    const onBlur = () => commit(false);
+    node.addEventListener("keydown", onKeyDown);
+    node.addEventListener("blur", onBlur);
+    return {
+      destroy() {
+        node.removeEventListener("keydown", onKeyDown);
+        node.removeEventListener("blur", onBlur);
+      },
+    };
+  }
 </script>
+
+{#snippet renameInput(entry: SidebarThreadEntry)}
+  <input
+    use:renameInputAction={entry}
+    type="text"
+    aria-label={plain(copy("agents.sidebar.rename_label"))}
+    data-thread-rename-input
+    class="h-5 min-w-0 flex-1 rounded-control border border-primary bg-background px-1.5 text-xs text-foreground outline-none"
+    onclick={(event) => event.stopPropagation()}
+    onpointerdown={(event) => event.stopPropagation()}
+    oncontextmenu={(event) => event.stopPropagation()}
+  />
+{/snippet}
 
 <section class="mt-2">
   <Tooltip label={group.project.workspaceRoot} side="bottom" align="start" class="flex w-full min-w-0">
@@ -62,11 +116,7 @@
         data-cursor={entry.key === cursor || undefined}
       >
         <StatusDot {status} />
-        <ThreadRenameInput
-          title={entry.thread.title}
-          onCommit={(nextTitle: string) => onCommitRename(entry, nextTitle)}
-          onCancel={onCancelRename}
-        />
+        {@render renameInput(entry)}
       </div>
     {:else}
       <button
@@ -165,11 +215,7 @@
             {#if entry.key === renamingKey}
               <div class="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-xs">
                 <StatusDot status={entry.thread.status} />
-                <ThreadRenameInput
-                  title={entry.thread.title}
-                  onCommit={(nextTitle: string) => onCommitRename(entry, nextTitle)}
-                  onCancel={onCancelRename}
-                />
+                {@render renameInput(entry)}
               </div>
             {:else}
               <button

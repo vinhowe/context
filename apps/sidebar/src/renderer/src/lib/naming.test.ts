@@ -1,22 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft } from "$shared/model";
+import { createClock } from "$tests/test-helpers";
 import { namesFor, unnamed } from "./naming";
-import { localModel } from "$shared/model";
 
-const run = (...drafts: Draft[]): Model => {
-  const m = localModel();
-  drafts.forEach((d, i) =>
-    m.apply({
-      id: String(i).padStart(4, "0"),
-
-      at: `2026-11-23T00:00:${String(i).padStart(2, "0")}Z`,
-      actor: "you",
-      device: "d",
-      ...d,
-    }),
-  );
-  return m;
-};
+const { makeModel: run } = createClock("2026-11-23T00:00:00Z", 1000, "d");
 
 describe(":names", () => {
   const m = run(

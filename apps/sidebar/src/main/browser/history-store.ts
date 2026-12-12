@@ -1,7 +1,7 @@
 // Persisted browser history store: records visited web URLs and merges Chrome history imports.
 import { join } from "node:path";
 import type { BrowserHistoryEntry } from "../../shared/chrome-import.js";
-import { readJson, writeJson } from "../files.js";
+import { DebouncedJsonStore } from "../files.js";
 
 const HISTORY_FILE = "browser-history.json";
 const MAX_ENTRIES = 4000;
@@ -25,14 +25,26 @@ function isTrackableUrl(rawUrl: string): boolean {
   return rawUrl.startsWith("https://") || rawUrl.startsWith("http://");
 }
 
+function parseHistoryEntries(raw: unknown): BrowserHistoryEntry[] {
+  if (typeof raw !== "object" || raw === null) return [];
+  const list = (raw as { entries?: unknown }).entries;
+  return Array.isArray(list)
+    ? list.filter((item): item is BrowserHistoryEntry => isHistoryEntry(item) && isTrackableUrl(item.url))
+    : [];
+}
+
 export class BrowserHistoryStore {
   private readonly entries = new Map<string, BrowserHistoryEntry>();
-  private readonly file: string;
-  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly store: DebouncedJsonStore<BrowserHistoryEntry[]>;
 
   constructor(userDataDir: string) {
-    this.file = join(userDataDir, HISTORY_FILE);
-    this.load();
+    this.store = new DebouncedJsonStore(join(userDataDir, HISTORY_FILE), {
+      fallback: [],
+      parse: parseHistoryEntries,
+      serialize: () => ({ entries: [...this.entries.values()].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt) }),
+      debounceMs: SAVE_DEBOUNCE_MS,
+    });
+    for (const item of this.store.load()) this.entries.set(item.url, item);
   }
 
   get size(): number {
@@ -43,15 +55,14 @@ export class BrowserHistoryStore {
     if (!isTrackableUrl(url)) return;
     const prev = this.entries.get(url);
     const trimmed = title.trim();
-    const nextTitle = trimmed.length > 0 ? trimmed : (prev?.title ?? url);
     this.entries.set(url, {
       url,
-      title: nextTitle,
+      title: trimmed.length > 0 ? trimmed : (prev?.title ?? url),
       visitCount: (prev?.visitCount ?? 0) + 1,
       lastVisitedAt: Math.max(prev?.lastVisitedAt ?? 0, now),
     });
     this.prune();
-    this.scheduleSave();
+    this.store.schedule();
   }
 
   updateTitle(url: string, title: string): void {
@@ -60,7 +71,7 @@ export class BrowserHistoryStore {
     const prev = this.entries.get(url);
     if (!prev || prev.title === clean) return;
     this.entries.set(url, { ...prev, title: clean });
-    this.scheduleSave();
+    this.store.schedule();
   }
 
   mergeEntries(incoming: readonly BrowserHistoryEntry[]): number {
@@ -70,7 +81,7 @@ export class BrowserHistoryStore {
     }
     if (addedOrUpdated > 0) {
       this.prune();
-      this.flush();
+      this.store.flush();
     }
     return addedOrUpdated;
   }
@@ -121,15 +132,14 @@ export class BrowserHistoryStore {
   }
 
   deleteEntry(url: string): void {
-    if (!this.entries.delete(url)) return;
-    this.flush();
+    if (this.entries.delete(url)) this.store.flush();
   }
 
   clearSince(sinceMs: number): void {
     if (sinceMs <= 0) {
       if (this.entries.size === 0) return;
       this.entries.clear();
-      this.flush();
+      this.store.flush();
       return;
     }
     let removed = false;
@@ -139,25 +149,11 @@ export class BrowserHistoryStore {
         removed = true;
       }
     }
-    if (removed) this.flush();
+    if (removed) this.store.flush();
   }
 
   flush(): void {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-      this.saveTimer = null;
-    }
-    const sorted = [...this.entries.values()].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt);
-    writeJson(this.file, { entries: sorted });
-  }
-
-  private scheduleSave(): void {
-    if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      this.flush();
-    }, SAVE_DEBOUNCE_MS);
-    this.saveTimer.unref();
+    this.store.flush();
   }
 
   private prune(): void {
@@ -165,15 +161,5 @@ export class BrowserHistoryStore {
     const sorted = [...this.entries.values()].sort((a, b) => b.lastVisitedAt - a.lastVisitedAt);
     this.entries.clear();
     for (const entry of sorted.slice(0, MAX_ENTRIES)) this.entries.set(entry.url, entry);
-  }
-
-  private load(): void {
-    const parsed = readJson<unknown>(this.file, null);
-    if (typeof parsed !== "object" || parsed === null) return;
-    const raw = (parsed as { entries?: unknown }).entries;
-    if (!Array.isArray(raw)) return;
-    for (const item of raw) {
-      if (isHistoryEntry(item) && isTrackableUrl(item.url)) this.entries.set(item.url, item);
-    }
   }
 }

@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { FEATURES } from "$shared/features";
 import { commandWord, type Count } from "$shared/usage";
 import { parseFilter, shapeOf } from "../renderer/src/lib/filter";
@@ -9,6 +9,7 @@ import { configureUsage, flushUsage, used } from "../renderer/src/lib/usage";
 import { catalogOf, UsageLog, usedMain } from "./usage";
 
 const NOW = Date.parse("2026-10-05T14:03:20Z");
+const makeDir = useTempDirs("usage-");
 let dir = "";
 
 const lines = (month: string): unknown[] =>
@@ -19,12 +20,11 @@ const lines = (month: string): unknown[] =>
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
-  dir = join(mkdtempSync(join(tmpdir(), "usage-")), "usage");
+  dir = join(makeDir(), "usage");
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  rmSync(join(dir, ".."), { recursive: true, force: true });
 });
 
 describe("the usage log", () => {

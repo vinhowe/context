@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Model, type Draft } from "./model";
+import { createClock, createDraft, fileDraft } from "$tests/test-helpers";
+import type { Draft, Model } from "./model";
 import { isDue, pinOf, pinsAll, pinsDue } from "./pins";
 import { inverseOf } from "./undo";
-import { newId } from "./ids";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-04T15:00:00Z");
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 1000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const { apply, makeModel } = createClock("2026-10-04T15:00:00Z");
 const TODAY = "2026-10-04";
 const pin = (entry: string, until: string | null, thread: string | null = "T"): Draft => ({
   type: "pin",
@@ -19,18 +12,8 @@ const pin = (entry: string, until: string | null, thread: string | null = "T"): 
 });
 
 /** A thread T with entries a and b filed in it. */
-function thread(): Model {
-  const m = localModel();
-  apply(
-    m,
-    { type: "create", data: { entry: "T", text: "Research" } },
-    ...["a", "b"].flatMap((e): Draft[] => [
-      { type: "create", data: { entry: e, text: e } },
-      { type: "file", data: { entry: e, thread: "T" } },
-    ]),
-  );
-  return m;
-}
+const thread = (): Model =>
+  makeModel(createDraft("T", "Research"), ...["a", "b"].flatMap((e) => [createDraft(e), fileDraft(e, "T")]));
 
 describe("pins", () => {
   it("hold an entry as filed in a thread, until a day or always; pinning again changes the term", () => {

@@ -1,4 +1,5 @@
-// Runtime validation for IssueOp values coming from JSONL files, HTTP requests, or edge caches.
+// Runtime validation and canonical op builders for IssueOp values.
+import { newIssueId, newOpId } from "./ids.ts";
 import {
   COPY_STATUSES,
   ISSUE_ASSET_EXT,
@@ -28,8 +29,9 @@ const COPY_STATUS_SET = new Set<string>(COPY_STATUSES);
 const LINK_SET = new Set<string>(ISSUE_LINK_KINDS);
 const MAX_ID = 64;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const nonEmptyStr = (v: unknown, max = 4096): string | undefined =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+export const nonEmptyStr = (v: unknown, max = 4096): string | undefined =>
   typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined;
 const optStr = (v: unknown, max = 16384): string | undefined =>
   typeof v === "string" && v.length <= max ? v : undefined;
@@ -104,10 +106,58 @@ function parseBase(r: Record<string, unknown>) {
 
 type DefinedProps<T extends Record<string, unknown>> = { [K in keyof T]?: Exclude<T[K], undefined> };
 
-function compact<T extends Record<string, unknown>>(obj: T): DefinedProps<T> {
+export function compact<T extends Record<string, unknown>>(obj: T): DefinedProps<T> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) if (v !== undefined) out[k] = v;
   return out as DefinedProps<T>;
+}
+
+export interface CreateIssueOpInput {
+  readonly opId?: string | undefined;
+  readonly at?: string | undefined;
+  readonly actor: string;
+  readonly device: string;
+  readonly issueId?: string | undefined;
+  readonly session?: string | undefined;
+  readonly transcript?: string | undefined;
+  readonly title: string;
+  readonly body?: string | undefined;
+  readonly status?: IssueStatus | undefined;
+  readonly app?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly blockedBy?: readonly string[] | undefined;
+  readonly parent?: string | undefined;
+  readonly from?: string | undefined;
+  readonly context?: IssueContext | undefined;
+  readonly attachments?: readonly IssueAttachment[] | undefined;
+}
+
+const optList = <T>(v: readonly T[] | undefined): T[] | undefined => (v && v.length > 0 ? [...v] : undefined);
+
+/** Build a canonical `create` IssueOp with default opId/at/issueId and empty optional fields omitted. */
+export function buildCreateIssueOp(input: CreateIssueOpInput): CreateIssueOp {
+  return {
+    opId: input.opId ?? newOpId(),
+    at: input.at ?? new Date().toISOString(),
+    actor: input.actor,
+    device: input.device,
+    issueId: input.issueId ?? newIssueId(),
+    type: "create",
+    title: input.title,
+    ...compact({
+      session: nonEmptyStr(input.session),
+      transcript: nonEmptyStr(input.transcript),
+      body: nonEmptyStr(input.body, 16384),
+      status: input.status,
+      app: nonEmptyStr(input.app),
+      tags: optList(input.tags),
+      blockedBy: optList(input.blockedBy),
+      parent: nonEmptyStr(input.parent),
+      from: nonEmptyStr(input.from),
+      context: input.context && Object.keys(input.context).length > 0 ? input.context : undefined,
+      attachments: optList(input.attachments),
+    }),
+  };
 }
 
 function optIssueId(v: unknown): string | undefined {

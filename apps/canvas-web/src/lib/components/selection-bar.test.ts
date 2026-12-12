@@ -2,76 +2,71 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
-import { compile } from "svelte/compiler";
+import { compileSvelteComponent as compileSvelte } from "../test-fixtures.ts";
 
 const COMPONENTS_DIR = import.meta.dirname;
 const REPO_ROOT = resolve(COMPONENTS_DIR, "../../../../..");
-
-function compileSvelte(fileName: string, generate: "client" | "server") {
-  const filename = resolve(COMPONENTS_DIR, fileName);
-  const source = readFileSync(filename, "utf8");
-  const result = compile(source, { filename, generate, dev: false });
-  return { source, js: result.js.code, warnings: result.warnings };
-}
 
 void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", () => {
   void it("SelectionBar compiles cleanly, uses Lock/LockOpen (not Unlock), and gates Lock + unlocked actions", () => {
     const { source, js } = compileSvelte("SelectionBar.svelte", "client");
     const server = compileSvelte("SelectionBar.svelte", "server");
+    const btn = compileSvelte("ToolbarIconButton.svelte", "server");
+    const stepper = compileSvelte("NumericStepper.svelte", "server");
 
     assert.equal(/\bUnlock\b/.test(source), false, "SelectionBar must not import deprecated Lucide Unlock");
-    assert.match(source, /name="lock"/);
-    assert.match(source, /name="lock-open"/);
+    assert.match(source, /"lock"/);
+    assert.match(source, /"lock-open"/);
     assert.match(source, /data-selection-action="toggle_lock"/);
     assert.match(
       source,
       /activeMediaLock !== null \|\| p\.contextActions\.some\(\(a\) => a\.id === "arrange\.toggle_lock"\)/,
     );
     assert.match(source, /p\.contextActions\.some\(\(a\) => a\.id === "edit\.delete_selection"\)/);
-    assert.match(source, /disabled=\{!hasUnlockedSelection\}/);
+    assert.match(source, /!hasUnlockedSelection/);
     assert.match(js, /arrange\.toggle_lock/);
     assert.match(source, /data-selection-action="toggle_aspect_lock"/);
     assert.match(js, /arrange\.toggle_aspect_lock/);
     assert.match(server.js, /'data-selection-action':\s*'toggle_lock'/);
     assert.match(server.js, /'data-selection-action':\s*'toggle_aspect_lock'/);
-    assert.match(server.js, /'aria-pressed'/);
+    assert.match(btn.js, /'aria-pressed'/);
+    assert.match(stepper.js, /formatMixedNumber/);
   });
 
-  void it("SelectionLinkUnfurlControls compiles cleanly with Small and Big size options", () => {
-    const { source, js } = compileSvelte("SelectionLinkUnfurlControls.svelte", "client");
-    const server = compileSvelte("SelectionLinkUnfurlControls.svelte", "server");
+  void it("SelectionBar includes link unfurl Small/Big size options and unlocked-gated align/distribute controls", () => {
+    const { source, js } = compileSvelte("SelectionBar.svelte", "client");
+    const server = compileSvelte("SelectionBar.svelte", "server");
     assert.match(source, /data-link-unfurl-inspector/);
     assert.match(source, /link_unfurl\.size_small/);
     assert.match(source, /link_unfurl\.size_big/);
-    assert.match(js, /onSetLinkUnfurlSize/);
+    assert.match(js, /setLinkUnfurlSize/);
     assert.match(server.js, /data-link-unfurl-size/);
-  });
-
-  void it("SelectionAlignControls accepts optional disabled prop and gates align + distribute buttons", () => {
-    const { source, js } = compileSvelte("SelectionAlignControls.svelte", "server");
-    assert.match(source, /disabled\?: boolean;/);
-    assert.match(js, /Boolean\(p\.disabled\)/);
+    assert.match(source, /data-align-controls/);
     assert.match(js, /arrange\.align_left/);
     assert.match(js, /arrange\.distribute_vertical/);
   });
 
-  void it("PdfRangeDialog compiles cleanly as a native modal dialog with single text input, alert, and cancel/Enter handling", () => {
+  void it("PdfRangeDialog and CanvasModalDialog compile cleanly with native modal dialog, single input, alert, and cancel/Enter handling", () => {
     const { source, js } = compileSvelte("PdfRangeDialog.svelte", "client");
     const server = compileSvelte("PdfRangeDialog.svelte", "server");
+    const modal = compileSvelte("CanvasModalDialog.svelte", "client");
+    const segmented = compileSvelte("SegmentedToggle.svelte", "client");
 
-    assert.match(source, /<dialog\b/);
-    assert.match(source, /showModal\(\)/);
-    assert.match(source, /oncancel=/);
-    assert.doesNotMatch(source, /role="dialog"/);
-    assert.doesNotMatch(source, /aria-modal="true"/);
+    assert.match(modal.source, /<dialog\b/);
+    assert.match(modal.source, /showModal\(\)/);
+    assert.match(modal.source, /oncancel=/);
+    assert.match(modal.source, /stopPropagation\(\)/);
+    assert.doesNotMatch(modal.source, /role="dialog"/);
+    assert.doesNotMatch(modal.source, /aria-modal="true"/);
+    assert.match(source, /<CanvasModalDialog\b/);
     assert.match(source, /role="alert"/);
     assert.match(source, /type="text"/);
     assert.equal(source.match(/<input\b/g)?.length ?? 0, 1, "PdfRangeDialog must render a single <input>");
-    assert.match(source, /stopPropagation\(\)/);
     assert.match(js, /parsePdfPageRange/);
     assert.match(js, /Enter/);
     assert.match(server.js, /media\.pdf_range_title/);
     assert.match(server.js, /media\.pdf_range_invalid/);
+    assert.match(segmented.js, /onChange/);
   });
 
   void it("CanvasChrome subscribes to media-import-ui, wires SelectionBar lock props, and mounts PdfRangeDialog", () => {
@@ -96,7 +91,8 @@ void describe("SelectionBar, PdfRangeDialog, CanvasChrome & copy/catalog.toml", 
   void it("contains zero centered dot (·) in edited Svelte components and new media.* copy entries", () => {
     for (const file of [
       "SelectionBar.svelte",
-      "SelectionAlignControls.svelte",
+      "ToolbarIconButton.svelte",
+      "NumericStepper.svelte",
       "PdfRangeDialog.svelte",
       "CanvasChrome.svelte",
     ]) {

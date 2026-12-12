@@ -1,24 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "$shared/ids";
-import { type Model, type Draft, type Entry } from "$shared/model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, type Draft, type Entry, type Model } from "$shared/model";
 import { areasIn } from "./areas";
 import { buildRows, isRow, type Line } from "./outline";
 import { heldOf, holdOf } from "./held";
 import { activityOf, RECENT_MAX, RECENT_MIN, recentOf } from "./recency";
 import { threadsTop, type DayAt } from "./today";
-import { localModel } from "$shared/model";
 
 const SAT = "2026-10-03";
 const NOW = new Date(2026, 9, 3, 12, 0).getTime();
-let clock = 0;
+const clock = createClock(0);
 /** The clock, `days` days before Saturday noon. */
-const daysAgo = (days: number) => (clock = NOW - days * 24 * 60 * 60_000);
-function apply(m: Model, ...drafts: Draft[]): void {
-  for (const d of drafts) {
-    clock += 1000;
-    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-}
+const daysAgo = (days: number) => clock.set(NOW - days * 24 * 60 * 60_000);
+const { apply } = clock;
 const create = (entry: string): Draft => ({ type: "create", data: { entry, text: entry } });
 const file = (entry: string, thread: string): Draft => ({ type: "file", data: { entry, thread } });
 const open = (entry: string): Draft => ({ type: "open", data: { entry } });

@@ -489,21 +489,20 @@ fn rect_contains(outer: Rect, inner: Rect) -> bool {
         && inner.y + inner.height <= outer.y + outer.height
 }
 
-pub(crate) fn step_presence(
-    engine: &mut crate::CanvasEngine,
-    dt_secs: f64,
-) -> crate::presence::PresenceStep {
-    let mut step =
-        engine
+impl crate::CanvasEngine {
+    /// Advance world-space critically-damped cursor springs, wet-ink playout, and smooth-zoom settle by `dt_secs`.
+    pub fn step_presence(&mut self, dt_secs: f64) -> crate::presence::PresenceStep {
+        let mut step = self
             .scratch
             .retained
-            .step_zoom(&mut engine.peers, engine.camera.zoom, dt_secs);
-    let (tiles_dirty, tiles_settling) = engine.scratch.tile_planner.step(dt_secs);
-    if tiles_dirty {
-        step.scene_moved = true;
+            .step_zoom(&mut self.peers, self.camera.zoom, dt_secs);
+        let (tiles_dirty, tiles_settling) = self.scratch.tile_planner.step(dt_secs);
+        if tiles_dirty {
+            step.scene_moved = true;
+        }
+        if tiles_settling {
+            step.zoom_settling = true;
+        }
+        step
     }
-    if tiles_settling {
-        step.zoom_settling = true;
-    }
-    step
 }

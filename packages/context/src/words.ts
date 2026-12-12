@@ -40,3 +40,20 @@ export const ownWords = (text: string): boolean =>
       .filter((p) => typeof p === "string")
       .join(""),
   );
+
+function tidyRest(rest: Piece[]): Piece[] {
+  const [first, ...more] = rest;
+  if (typeof first !== "string") return rest;
+  const t = first.replace(/^[\s,.;:–—-]+/, "");
+  return t ? [t, ...more] : more;
+}
+
+/** Split a card's pieces into its name plate (first link or first line) and text box remainder. */
+export function nameAndRest(words: readonly Piece[]): { name: Piece[]; rest: Piece[] } {
+  const at = words.findIndex((p) => typeof p !== "string");
+  const link = words[at];
+  if (link !== undefined) return { name: [link], rest: tidyRest([...words.slice(0, at), ...words.slice(at + 1)]) };
+  const text = words.filter((p) => typeof p === "string").join("");
+  const nl = text.indexOf("\n");
+  return nl < 0 ? { name: [text], rest: [] } : { name: [text.slice(0, nl)], rest: tidyRest([text.slice(nl + 1)]) };
+}

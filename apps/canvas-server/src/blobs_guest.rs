@@ -48,103 +48,100 @@ pub fn validate_guest_blob_headers(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::{GuestHeadersBuilder, TEST_ORIGIN_SECRET};
 
-    fn sample_headers(secret: &str) -> HeaderMap {
-        let mut h = HeaderMap::new();
-        h.insert("x-canvas-origin-secret", secret.parse().unwrap());
-        h.insert("x-canvas-guest", "1".parse().unwrap());
-        h.insert("x-canvas-board-id", "board-a".parse().unwrap());
-        h.insert("x-canvas-role", "view".parse().unwrap());
-        h.insert("x-canvas-share-exp", "1700003600".parse().unwrap());
-        h.insert("x-canvas-share-jti", "jti_ok".parse().unwrap());
-        h
+    fn sample_builder() -> GuestHeadersBuilder {
+        GuestHeadersBuilder::new("board-a")
+            .secret(TEST_ORIGIN_SECRET)
+            .exp(1_700_003_600)
+            .jti("jti_ok")
     }
 
     #[test]
     fn guest_blob_header_validation_fails_closed() {
-        let secret = "origin-secret-at-least-32-bytes-long!";
+        let secret = TEST_ORIGIN_SECRET;
         let now = 1_700_000_000;
-        let base = || sample_headers(secret);
+        let base = sample_builder().build();
 
-        assert_eq!(
-            validate_guest_blob_headers(&base(), Some("board=board-a"), Some(secret), now, |_| {
-                false
-            }),
-            Ok("board-a".to_owned())
-        );
-        assert_eq!(
-            validate_guest_blob_headers(&base(), None, Some(secret), now, |_| false),
-            Ok("board-a".to_owned())
-        );
-        assert_eq!(
-            validate_guest_blob_headers(&base(), None, None, now, |_| false),
-            Err(StatusCode::SERVICE_UNAVAILABLE)
-        );
-        let mut wrong_sec = base();
-        wrong_sec.insert("x-canvas-origin-secret", "nope".parse().unwrap());
-        assert_eq!(
-            validate_guest_blob_headers(&wrong_sec, None, Some(secret), now, |_| false),
-            Err(StatusCode::UNAUTHORIZED)
-        );
-        let mut no_guest = base();
-        no_guest.remove("x-canvas-guest");
-        assert_eq!(
-            validate_guest_blob_headers(&no_guest, None, Some(secret), now, |_| false),
-            Err(StatusCode::FORBIDDEN)
-        );
-        assert_eq!(
-            validate_guest_blob_headers(&base(), Some("board=board-b"), Some(secret), now, |_| {
-                false
-            }),
-            Err(StatusCode::FORBIDDEN)
-        );
-        assert_eq!(
-            validate_guest_blob_headers(
-                &base(),
+        for q in [Some("board=board-a"), None] {
+            assert_eq!(
+                validate_guest_blob_headers(&base, q, Some(secret), now, |_| false),
+                Ok("board-a".to_owned())
+            );
+        }
+
+        let cases = [
+            (
+                base.clone(),
+                None,
+                None,
+                "",
+                StatusCode::SERVICE_UNAVAILABLE,
+            ),
+            (
+                sample_builder().secret("nope").build(),
+                None,
+                Some(secret),
+                "",
+                StatusCode::UNAUTHORIZED,
+            ),
+            (
+                sample_builder().without("x-canvas-guest").build(),
+                None,
+                Some(secret),
+                "",
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                base.clone(),
+                Some("board=board-b"),
+                Some(secret),
+                "",
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                base.clone(),
                 Some("board=board-a&board=board-b"),
                 Some(secret),
-                now,
-                |_| false
+                "",
+                StatusCode::FORBIDDEN,
             ),
-            Err(StatusCode::FORBIDDEN)
-        );
-        let mut expired = base();
-        expired.insert("x-canvas-share-exp", "1700000000".parse().unwrap());
-        assert_eq!(
-            validate_guest_blob_headers(&expired, None, Some(secret), now, |_| false),
-            Err(StatusCode::UNAUTHORIZED)
-        );
-        let mut revoked = base();
-        revoked.insert("x-canvas-share-jti", "jti_revoked".parse().unwrap());
-        assert_eq!(
-            validate_guest_blob_headers(&revoked, None, Some(secret), now, |j| j == "jti_revoked"),
-            Err(StatusCode::FORBIDDEN)
-        );
+            (
+                sample_builder().exp(now).build(),
+                None,
+                Some(secret),
+                "",
+                StatusCode::UNAUTHORIZED,
+            ),
+            (
+                sample_builder().jti("jti_revoked").build(),
+                None,
+                Some(secret),
+                "jti_revoked",
+                StatusCode::FORBIDDEN,
+            ),
+        ];
+        for (headers, query, exp_secret, revoked_jti, expected) in cases {
+            assert_eq!(
+                validate_guest_blob_headers(&headers, query, exp_secret, now, |j| j == revoked_jti),
+                Err(expected)
+            );
+        }
     }
 
     #[test]
     fn guest_blob_header_requires_role_exp_and_jti() {
-        let secret = "origin-secret-at-least-32-bytes-long!";
         let now = 1_700_000_000;
-        let base = || sample_headers(secret);
-
-        let mut no_jti = base();
-        no_jti.remove("x-canvas-share-jti");
-        assert_eq!(
-            validate_guest_blob_headers(&no_jti, None, Some(secret), now, |_| false),
-            Err(StatusCode::UNAUTHORIZED)
-        );
-        let mut no_exp = base();
-        no_exp.remove("x-canvas-share-exp");
-        assert_eq!(
-            validate_guest_blob_headers(&no_exp, None, Some(secret), now, |_| false),
-            Err(StatusCode::UNAUTHORIZED)
-        );
-        let mut no_role = base();
-        no_role.remove("x-canvas-role");
-        assert_eq!(
-            validate_guest_blob_headers(&no_role, None, Some(secret), now, |_| false),
-            Err(StatusCode::FORBIDDEN)
-        );
+        for (missing, expected) in [
+            ("x-canvas-share-jti", StatusCode::UNAUTHORIZED),
+            ("x-canvas-share-exp", StatusCode::UNAUTHORIZED),
+            ("x-canvas-role", StatusCode::FORBIDDEN),
+        ] {
+            let h = sample_builder().without(missing).build();
+            assert_eq!(
+                validate_guest_blob_headers(&h, None, Some(TEST_ORIGIN_SECRET), now, |_| false),
+                Err(expected)
+            );
+        }
     }
 }

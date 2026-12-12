@@ -5,7 +5,7 @@
 // a draft of its own: going to another thread puts this one aside, and coming back brings it
 // back (drafts.ts).
 import { bufferFor, bufferName, bufferOf, type Span } from "$shared/buffers";
-import { glanceSpot } from "./glancekeys";
+import { glanceSpot } from "./outline-commands";
 import { titleOf, type Draft, type Id, type Stance } from "$shared/model";
 import type { EditorView } from "@codemirror/view";
 import { dayName, parseTerm } from "$shared/when";

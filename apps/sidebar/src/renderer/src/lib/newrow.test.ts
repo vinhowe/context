@@ -1,178 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localModel } from "$shared/model";
-import type { Draft, Entry, Id, Model } from "$shared/model";
-import { inThreadOrder } from "$shared/threadorder";
-import { FOLDED_ON_ARRIVAL, GLANCE, glanceSaid, glanceTop } from "./glance";
-import { groupOutline } from "./crossposts";
-import { withHeadings } from "./headings";
-import { buildRows, isRow, type Line, type Section, type TopSection } from "./outline";
+import type { Draft } from "$shared/model";
+import { GLANCE } from "./glance";
+import { isRow } from "./outline";
 import type { NewRow } from "./ui.svelte";
 
-const state = vi.hoisted(() => ({
-  today: "2026-11-21",
-  at: "2026-11-21T15:00:00.000Z",
-  model: null as unknown as Model,
-  seq: 0,
-  folded: [] as Section[],
-  expanded: [] as string[],
-  shut: [] as string[],
-  selectedKey: null as string | null,
-  current: undefined as Entry | undefined,
-  atGlance: true,
-  editing: null as NewRow | null,
-}));
+const h = await vi.hoisted(async () =>
+  (await import("$tests/test-outliner-harness")).createOutlinerHarness({
+    today: "2026-11-21",
+    at: "2026-11-21T15:00:00.000Z",
+    atGlance: true,
+    stepSeconds: false,
+  }),
+);
+const { state, computeRows } = h;
 
-let cachedSig = "";
-let cachedRows: Line[] = [];
-
-function computeRows(): Line[] {
-  const sig = `${state.seq}|${state.folded.join()}|${state.expanded.join()}|${state.shut.join()}|${state.current?.id ?? ""}|${String(state.atGlance)}`;
-  if (sig === cachedSig) return cachedRows;
-  const top: TopSection[] = state.current ? [] : glanceTop(state.model, state.today);
-  const counts: Partial<Record<Section, number>> = {};
-  const sections = top.map((s) => {
-    if (!state.folded.includes(s.section)) return s;
-    counts[s.section] = s.entries.length;
-    return { ...s, entries: [] };
-  });
-  const built = buildRows(state.model, state.current, sections, { expanded: state.expanded, shut: state.shut });
-  const raw = state.current
-    ? built
-    : withHeadings(built, {
-        folded: counts,
-        kept: state.atGlance ? GLANCE : [],
-        waiting: {},
-        said: state.atGlance ? glanceSaid(state.model, state.today, state.today) : undefined,
-      });
-  cachedSig = sig;
-  cachedRows = groupOutline(raw, { model: state.model, shut: state.shut, atGlance: state.atGlance });
-  return cachedRows;
-}
-
-const selLineOf = (): Line | undefined => {
-  const rows = computeRows();
-  return rows.find((r) => r.key === state.selectedKey) ?? rows.at(-1);
-};
-
-vi.mock("./store.svelte", () => ({
-  store: {
-    get model() {
-      return state.model;
-    },
-    append: (drafts: Draft[]) =>
-      drafts.map((d) => {
-        const id = `EV${String(++state.seq)}`;
-        state.model.apply({ id, at: state.at, actor: "you", device: "test", ...d });
-        return id;
-      }),
-  },
-}));
-
-vi.mock("./sections.svelte", () => ({
-  folds: {
-    get folded() {
-      return state.folded;
-    },
-    has: (s: Section | null) => s !== null && state.folded.includes(s),
-    set(s: Section, fold: boolean) {
-      state.folded = fold ? [...new Set([...state.folded, s])] : state.folded.filter((x) => x !== s);
-    },
-  },
-}));
-
-vi.mock("./view.svelte", () => ({
-  view: {
-    get current() {
-      return state.current;
-    },
-    get id() {
-      return state.current?.id ?? null;
-    },
-    get atGlance() {
-      return state.atGlance;
-    },
-    over: null,
-    span: "day" as const,
-    date: state.today,
-    today: state.today,
-    seen: {
-      members: (thread: Id) => state.model.members(thread),
-      inOrder: (thread: Id, entries: readonly Entry[]) => inThreadOrder(state.model, thread, entries),
-    },
-  },
-}));
-
-vi.mock("./selection.svelte", () => ({
-  outline: {
-    get view() {
-      return { current: state.current };
-    },
-    found: undefined,
-    get rows() {
-      return computeRows();
-    },
-    get expanded() {
-      return state.expanded;
-    },
-    set expanded(v: string[]) {
-      state.expanded = v;
-    },
-    get shut() {
-      return state.shut;
-    },
-    set shut(v: string[]) {
-      state.shut = v;
-    },
-    get selectedKey() {
-      return state.selectedKey;
-    },
-    set selectedKey(v: string | null) {
-      state.selectedKey = v;
-    },
-    get selLine() {
-      return selLineOf();
-    },
-    get selIndex() {
-      return computeRows().findIndex((r) => r.key === selLineOf()?.key);
-    },
-  },
-  move: vi.fn(),
-}));
-
-vi.mock("./ui.svelte", () => ({
-  ui: {
-    get editing() {
-      return state.editing;
-    },
-    set editing(v: NewRow | null) {
-      state.editing = v;
-    },
-  },
-  flash: vi.fn(),
-  focusComposer: vi.fn(),
-  focusRoot: vi.fn(),
-}));
-
-vi.mock("./edit", () => ({ editableFrom: vi.fn(), editInto: vi.fn(), handoff: vi.fn() }));
+vi.mock("./store.svelte", () => h.mocks.store);
+vi.mock("./sections.svelte", () => h.mocks.sections);
+vi.mock("./view.svelte", () => h.mocks.view);
+vi.mock("./selection.svelte", () => h.mocks.selection);
+vi.mock("./ui.svelte", () => h.mocks.ui);
+vi.mock("./edit", () => h.mocks.edit);
 
 import { keepNew, openNew, shiftNew } from "./newrow";
 
 const apply = (...drafts: Draft[]): void => {
-  for (const d of drafts)
-    state.model.apply({ id: `S${String(++state.seq)}`, at: state.at, actor: "you", device: "test", ...d });
+  h.applyDrafts(drafts, "S");
 };
 
 function resetGlance(): void {
-  cachedSig = "";
-  state.model = localModel();
-  state.seq = 0;
-  state.folded = [...FOLDED_ON_ARRIVAL];
-  state.expanded = [];
-  state.shut = [];
-  state.current = undefined;
-  state.atGlance = true;
-  state.editing = null;
-  state.selectedKey = "section:next";
+  h.reset({ atGlance: true, selectedKey: "section:next" });
 }
 
 function seedCollapsedSubthread(): void {

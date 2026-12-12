@@ -1,7 +1,13 @@
+#[path = "mcp_critique.rs"]
+mod critique;
+#[path = "mcp_live_frame.rs"]
+mod live_frame;
 #[path = "mcp_schema.rs"]
 mod mcp_schema;
 #[path = "mcp_widgets.rs"]
 mod mcp_widgets;
+#[path = "mcp_presence.rs"]
+mod presence;
 
 use crate::api::CreateBoardRequest;
 use crate::mcp_guest::{GuestMcpCaller, filtered_guest_tools, prepare_guest_call};
@@ -12,7 +18,7 @@ use crate::{AppEnv, AppState};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use canvas_math::Rect;
+use canvas_math::{Rect, Vec2};
 use canvas_schema::{AgentTurnId, BoardId, Command};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -88,22 +94,20 @@ struct ToolCallParams {
 }
 
 #[derive(Deserialize)]
-struct RenderViewportArgs {
+struct BoardScopedArgs<T> {
     board_id: Option<String>,
     #[serde(flatten)]
-    req: ViewportRenderRequest,
+    inner: T,
 }
 
 #[derive(Deserialize)]
 struct DispatchCommandArgs {
-    board_id: Option<String>,
     command: Command,
     agent_turn: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct EditCardTextArgs {
-    board_id: Option<String>,
     node_id: String,
     #[serde(default)]
     utf16_start: usize,
@@ -116,8 +120,15 @@ struct EditCardTextArgs {
 
 #[derive(Deserialize)]
 struct UndoAgentTurnArgs {
-    board_id: Option<String>,
     agent_turn: String,
+}
+
+fn rect_is_finite(r: Rect) -> bool {
+    r.x.is_finite() && r.y.is_finite() && r.width.is_finite() && r.height.is_finite()
+}
+
+fn rect_center(r: Rect) -> Vec2 {
+    Vec2::new(r.x + r.width * 0.5, r.y + r.height * 0.5)
 }
 
 fn default_empty_object() -> Value {
@@ -249,12 +260,29 @@ async fn dispatch_json_tool(
         "canvas_dispatch_command" => call_dispatch_command(args, state, trust).await,
         "canvas_edit_card_text" => call_edit_card_text(args, state).await,
         "canvas_undo_agent_turn" => call_undo_agent_turn(args, state).await,
-        other => mcp_widgets::dispatch_widget_or_collab_tool(other, args, state, trust).await,
+        "canvas_create_widget" => mcp_widgets::call_create_widget(args, state, trust).await,
+        "canvas_update_widget" => mcp_widgets::call_update_widget(args, state, trust).await,
+        "canvas_get_widget_snapshot" => mcp_widgets::call_get_widget_snapshot(args, state).await,
+        "canvas_write_ink_ocr" => mcp_widgets::call_write_ink_ocr(args, state).await,
+        "canvas_set_agent_presence" => presence::call_set_agent_presence(args, state).await,
+        "canvas_add_critique" => critique::call_add_critique(args, state).await,
+        "canvas_resolve_critique" => critique::call_resolve_critique(args, state).await,
+        "canvas_upsert_live_frame" => live_frame::call_upsert_live_frame(args, state).await,
+        _ => Err(format!("unknown tool: {name}")),
     }
 }
 
 pub(crate) fn parse_args<T: DeserializeOwned>(args: &Value) -> Result<T, String> {
     serde_json::from_value(args.clone()).map_err(|e| format!("invalid arguments: {e}"))
+}
+
+async fn parse_board_args<T: DeserializeOwned>(
+    args: &Value,
+    state: &AppState,
+) -> Result<(BoardId, T), String> {
+    let scoped: BoardScopedArgs<T> = parse_args(args)?;
+    let board_id = resolve_existing_board_id(scoped.board_id.as_deref(), state).await?;
+    Ok((board_id, scoped.inner))
 }
 
 pub(crate) fn non_empty_trimmed(raw: Option<String>) -> Option<String> {
@@ -341,9 +369,8 @@ async fn call_render_viewport(
     args: &Value,
     state: &Arc<AppState>,
 ) -> Result<crate::render::RenderedViewport, String> {
-    let parsed: RenderViewportArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
-    render_board_viewport(state, &board_id, parsed.req).await
+    let (board_id, req) = parse_board_args::<ViewportRenderRequest>(args, state).await?;
+    render_board_viewport(state, &board_id, req).await
 }
 
 async fn call_dispatch_command(
@@ -351,8 +378,7 @@ async fn call_dispatch_command(
     state: &Arc<AppState>,
     trust: McpTrust,
 ) -> Result<Value, String> {
-    let mut parsed: DispatchCommandArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, mut parsed) = parse_board_args::<DispatchCommandArgs>(args, state).await?;
     if trust == McpTrust::Guest {
         let scoped_turn = to_agent_turn(parsed.agent_turn);
         crate::mcp_guest::prepare_guest_dispatch_command(
@@ -374,8 +400,7 @@ async fn call_dispatch_command(
 }
 
 async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let parsed: EditCardTextArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<EditCardTextArgs>(args, state).await?;
     if parsed.node_id.is_empty() {
         return Err("missing `node_id` argument".to_owned());
     }
@@ -400,8 +425,7 @@ async fn call_edit_card_text(args: &Value, state: &Arc<AppState>) -> Result<Valu
 }
 
 async fn call_undo_agent_turn(args: &Value, state: &Arc<AppState>) -> Result<Value, String> {
-    let parsed: UndoAgentTurnArgs = parse_args(args)?;
-    let board_id = resolve_existing_board_id(parsed.board_id.as_deref(), state).await?;
+    let (board_id, parsed) = parse_board_args::<UndoAgentTurnArgs>(args, state).await?;
     if parsed.agent_turn.is_empty() {
         return Err("missing `agent_turn` argument".to_owned());
     }
@@ -447,6 +471,9 @@ pub(crate) fn err_response(id: Option<Value>, code: i32, message: &str) -> JsonR
     }
 }
 
+#[cfg(test)]
+#[path = "mcp_collab_tests.rs"]
+mod collab_tests;
 #[cfg(test)]
 #[path = "mcp_tests.rs"]
 mod tests;

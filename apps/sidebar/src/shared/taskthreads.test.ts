@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { newId } from "./ids";
-import { type Model, type Draft } from "./model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, type Model } from "./model";
 import { hereNow, likelyParents } from "./taskthreads";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-12T15:00:00.000Z");
-/** Applied in order; the id of the last fact. */
-function apply(m: Model, ...drafts: Draft[]): string {
-  let id = "";
-  for (const d of drafts) {
-    clock += 1000;
-    id = newId(clock);
-    m.apply({ id, at: new Date(clock).toISOString(), actor: "you", device: "test", ...d });
-  }
-  return id;
-}
+const { applyIds } = createClock("2026-10-12T15:00:00.000Z");
+const apply = (m: Model, ...drafts: Parameters<typeof applyIds> extends [Model, ...infer R] ? R : never): string =>
+  applyIds(m, ...drafts).at(-1) ?? "";
 const thread = (m: Model, entry: string, text: string): void => {
   apply(m, { type: "create", data: { entry, text } }, { type: "open", data: { entry } });
 };

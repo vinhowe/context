@@ -17,10 +17,9 @@ import { getTerminalLabel, nextTerminalId } from "@t3tools/shared/terminalLabels
 import { AsyncResult } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
-import { settle } from "./commands";
 import { environmentId as localEnvironmentId, machines } from "./machines";
 import { runtime } from "./runtime";
-import { server, shellView } from "./t3";
+import { server, settle, shellView } from "./t3";
 
 export interface AgentTerminalSummary {
   readonly key: string;

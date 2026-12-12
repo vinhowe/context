@@ -26,7 +26,7 @@ import {
 import { EditorPopupController } from "./editorPopup.svelte";
 import type { TextEdit } from "./issueAttachments";
 import { server } from "./t3";
-import { searchWorkspaceEntries } from "./t3Projects";
+import { searchWorkspaceEntries } from "./t3";
 
 const FILE_SEARCH_LIMIT = 20;
 const FILE_SEARCH_DEBOUNCE_MS = 90;

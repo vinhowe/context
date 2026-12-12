@@ -4,8 +4,8 @@ use crate::CanvasEngine;
 use crate::geometry::section_header_rect;
 use crate::pack_viewport::cache::FastSet;
 use crate::selection_style::{
-    PropertyFold, PropertyState, fold_selected_nodes, is_selection_style_active,
-    mutate_selected_nodes, oklch_eq, sanitize_oklch,
+    PropertyState, fold_style_view, is_selection_style_active, mutate_selected_nodes, oklch_eq,
+    sanitize_oklch,
 };
 use canvas_math::{Oklch, Vec2};
 use canvas_schema::{BoardId, Command, Node, NodeId, NodeKind};
@@ -133,48 +133,19 @@ pub struct SectionStyleView {
     pub is_hidden: PropertyState<bool>,
 }
 
-#[derive(Default)]
-struct SectionStyleFold {
-    fill: PropertyFold<Oklch>,
-    is_hidden: PropertyFold<bool>,
-}
-
 #[must_use]
 pub fn selected_section_style(engine: &CanvasEngine) -> Option<SectionStyleView> {
     if !is_selection_style_active(engine) {
         return None;
     }
-    let fold = fold_selected_nodes(engine, |acc: &mut SectionStyleFold, node| {
-        if let NodeKind::Section {
-            fill, is_hidden, ..
-        } = &node.kind
-        {
-            acc.fill.push(*fill, oklch_eq);
-            acc.is_hidden.push_eq(*is_hidden);
-        }
-    });
-    Some(SectionStyleView {
-        fill: fold.fill.finish()?,
-        is_hidden: fold.is_hidden.finish()?,
-    })
-}
-
-/// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
-pub fn set_selection_section_fill(engine: &mut CanvasEngine, color: Oklch) {
-    let Some(clean) = sanitize_oklch(color) else {
-        return;
-    };
-    let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
-    mutate_selected_nodes(
+    fold_style_view!(
         engine,
-        |n| matches!(n.kind, NodeKind::Section { .. }),
-        |_, next| {
-            if let NodeKind::Section { fill: f, .. } = &mut next.kind {
-                *f = fill;
-            }
-            true
-        },
-    );
+        SectionStyleView,
+        NodeKind::Section { fill, is_hidden, .. } => {
+            fill: *fill => oklch_eq,
+            is_hidden: *is_hidden,
+        }
+    )
 }
 
 /// Hit-test visible (non-masked) Section title pills, preferring deepest nested section first.
@@ -342,50 +313,55 @@ pub(crate) fn hidden_section_cover_colors(fill: Oklch, is_dark: bool) -> (Oklch,
     }
 }
 
-/// Set `is_hidden` uniformly across targeted `Section` nodes atomically.
-pub fn set_selection_section_hidden(engine: &mut CanvasEngine, is_hidden: bool) {
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(n.kind, NodeKind::Section { .. }),
-        |_, next| {
-            if let NodeKind::Section { is_hidden: h, .. } = &mut next.kind {
-                *h = is_hidden;
-            }
-            true
-        },
-    );
-}
-
-/// Set `is_hidden` on a specific `Section` node atomically.
-pub fn set_section_hidden(engine: &mut CanvasEngine, node_id: &NodeId, is_hidden: bool) -> bool {
-    let Some(mut updated) = engine.sync.view_doc.nodes.get(node_id).cloned() else {
-        return false;
-    };
-    let NodeKind::Section {
-        is_hidden: ref mut h,
-        ..
-    } = updated.kind
-    else {
-        return false;
-    };
-    if *h == is_hidden {
-        return true;
-    }
-    *h = is_hidden;
-    engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
-}
-
 impl CanvasEngine {
-    pub fn set_selection_section_hidden(&mut self, is_hidden: bool) {
-        set_selection_section_hidden(self, is_hidden);
+    /// Recolor targeted Sections atomically (preserving gentle `FigJam` translucent tint alpha).
+    pub fn set_selection_section_fill(&mut self, color: Oklch) {
+        let Some(clean) = sanitize_oklch(color) else {
+            return;
+        };
+        let fill = Oklch::new(clean.l, clean.c, clean.h, 0.16);
+        mutate_selected_nodes(
+            self,
+            |n| matches!(n.kind, NodeKind::Section { .. }),
+            |_, next| {
+                if let NodeKind::Section { fill: f, .. } = &mut next.kind {
+                    *f = fill;
+                }
+                true
+            },
+        );
     }
 
+    /// Set `is_hidden` uniformly across targeted `Section` nodes atomically.
+    pub fn set_selection_section_hidden(&mut self, is_hidden: bool) {
+        mutate_selected_nodes(
+            self,
+            |n| matches!(n.kind, NodeKind::Section { .. }),
+            |_, next| {
+                if let NodeKind::Section { is_hidden: h, .. } = &mut next.kind {
+                    *h = is_hidden;
+                }
+                true
+            },
+        );
+    }
+
+    /// Set `is_hidden` on a specific `Section` node atomically.
     pub fn set_section_hidden(&mut self, node_id: &NodeId, is_hidden: bool) -> bool {
-        set_section_hidden(self, node_id, is_hidden)
+        let Some(mut updated) = self.sync.view_doc.nodes.get(node_id).cloned() else {
+            return false;
+        };
+        let NodeKind::Section {
+            is_hidden: ref mut h,
+            ..
+        } = updated.kind
+        else {
+            return false;
+        };
+        if *h == is_hidden {
+            return true;
+        }
+        *h = is_hidden;
+        self.dispatch(&Command::update(vec![updated])).is_ok()
     }
 }

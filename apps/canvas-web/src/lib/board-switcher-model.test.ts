@@ -11,45 +11,15 @@ import {
   resolveSwitcherKeyAction,
   stepSwitcherIndex,
 } from "./board-switcher-model.ts";
-import type { BoardSummary, FolderSummary } from "./boards-api.ts";
-
-function makeFolder(id: string, name: string, sortOrder = 0): FolderSummary {
-  return {
-    id,
-    name,
-    parent_folder_id: null,
-    sort_order: sortOrder,
-    board_count: 0,
-    created_at_ms: 1,
-    updated_at_ms: 1,
-  };
-}
-
-function makeBoard(
-  id: string,
-  title: string,
-  opts: { folder?: string | null; tags?: string[]; archived?: boolean } = {},
-): BoardSummary {
-  return {
-    id,
-    title,
-    parent_folder_id: opts.folder ?? null,
-    tags: opts.tags ?? [],
-    archived: opts.archived ?? false,
-    server_seq: 1,
-    node_count: 1,
-    created_at_ms: 1,
-    updated_at_ms: 1,
-  };
-}
+import { makeBoard, makeFolder } from "./test-fixtures.ts";
 
 void describe("board-switcher-model", () => {
   const folders = [makeFolder("fld_work", "Work", 0), makeFolder("fld_life", "Life", 1)];
   const boards = [
     makeBoard("home", "Home", { tags: ["inbox"] }),
-    makeBoard("b1", "Roadmap", { folder: "fld_work", tags: ["q4", "planning"] }),
-    makeBoard("b2", "Old Plan", { folder: "fld_work", archived: true }),
-    makeBoard("b3", "Orphan Board", { folder: "fld_deleted" }),
+    makeBoard("b1", "Roadmap", { parent_folder_id: "fld_work", tags: ["q4", "planning"] }),
+    makeBoard("b2", "Old Plan", { parent_folder_id: "fld_work", archived: true }),
+    makeBoard("b3", "Orphan Board", { parent_folder_id: "fld_deleted" }),
   ];
 
   void it("partitions active sections and archived boards across folder scope and query", () => {

@@ -1,6 +1,14 @@
 import { TILE_COMPOSITE_WGSL } from "./shaders.ts";
 import type { FrameView, TileBakeFrameView } from "./types.ts";
-import { beginColorPass, createPipeline, type FrameUniformBuffers, writeFrameUniforms } from "./webgpu-helpers.ts";
+import {
+  beginColorPass,
+  createBindGroup,
+  createLinearSampler,
+  createPipeline,
+  type FrameUniformBuffers,
+  GrowableGpuBuffer,
+  writeFrameUniforms,
+} from "./webgpu-helpers.ts";
 import {
   type GpuBufferLike,
   type GpuCommandEncoderLike,
@@ -12,8 +20,6 @@ import {
   TEX_USAGE_COPY_SRC,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
-  USAGE_COPY_DST,
-  USAGE_STORAGE,
 } from "./webgpu-types.ts";
 
 export const TILE_POOL_CAPACITY_WEBGPU = 64;
@@ -36,7 +42,7 @@ export class TileAtlasPool {
   private format: string;
   private pipeline: GpuPipelineLike;
   private readonly sampler: unknown;
-  private quadBuf: GpuBufferLike;
+  private readonly quadBuf: GrowableGpuBuffer;
   private arrayTexture: GpuTextureLike | null = null;
   private arrayView: unknown = null;
   private downsampleScratch: GpuTextureLike | null = null;
@@ -52,16 +58,8 @@ export class TileAtlasPool {
     this.uniformBuf = uniformBuf;
     this.capacity = Math.max(1, capacity);
     this.pipeline = this.makePipeline(format);
-    this.sampler = device.createSampler({
-      magFilter: "linear",
-      minFilter: "linear",
-      addressModeU: "clamp-to-edge",
-      addressModeV: "clamp-to-edge",
-    });
-    this.quadBuf = device.createBuffer({
-      size: INITIAL_QUAD_BUFFER_BYTES,
-      usage: USAGE_STORAGE | USAGE_COPY_DST,
-    });
+    this.sampler = createLinearSampler(device);
+    this.quadBuf = new GrowableGpuBuffer(device, INITIAL_QUAD_BUFFER_BYTES);
   }
 
   get isAllocated(): boolean {
@@ -158,16 +156,10 @@ export class TileAtlasPool {
       return;
     }
     const count = Math.floor(quads.length / TILE_QUAD_FLOATS);
-    const byteLength = count * TILE_QUAD_FLOATS * 4;
-    if (byteLength > this.quadBuf.size) {
-      let next = this.quadBuf.size;
-      while (next < byteLength) next *= 2;
-      this.quadBuf.destroy();
-      this.quadBuf = this.device.createBuffer({ size: next, usage: USAGE_STORAGE | USAGE_COPY_DST });
+    const uploadSlice = quads.length === count * TILE_QUAD_FLOATS ? quads : quads.subarray(0, count * TILE_QUAD_FLOATS);
+    if (this.quadBuf.upload(uploadSlice)) {
       this.bindGroup = this.makeBindGroup();
     }
-    const uploadSlice = quads.length === count * TILE_QUAD_FLOATS ? quads : quads.subarray(0, count * TILE_QUAD_FLOATS);
-    this.device.queue.writeBuffer(this.quadBuf, 0, uploadSlice);
     this.quadCount = count;
   }
 
@@ -241,15 +233,12 @@ export class TileAtlasPool {
 
   private makeBindGroup(): unknown {
     if (!this.arrayView) return null;
-    return this.device.createBindGroup({
-      layout: this.pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.uniformBuf } },
-        { binding: 1, resource: { buffer: this.quadBuf } },
-        { binding: 2, resource: this.arrayView },
-        { binding: 3, resource: this.sampler },
-      ],
-    });
+    return createBindGroup(this.device, this.pipeline, [
+      { buffer: this.uniformBuf },
+      { buffer: this.quadBuf.buffer },
+      this.arrayView,
+      this.sampler,
+    ]);
   }
 }
 

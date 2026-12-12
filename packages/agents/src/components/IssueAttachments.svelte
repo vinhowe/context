@@ -7,7 +7,6 @@
   import { formatAttachmentCitation } from "../lib/issueAttachments";
   import { issuesStore } from "../lib/issues.svelte";
   import ImageLightbox, { type LightboxItem } from "./ImageLightbox.svelte";
-  import IssueAttachmentCard from "./IssueAttachmentCard.svelte";
   import Text from "./Text.svelte";
 
   const {
@@ -71,13 +70,32 @@
     <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {#each attachments as att (`${att.sha}.${att.ext}`)}
         {@const name = `${att.sha}.${att.ext}`}
+        {@const src = issuesStore.assetUrl(att)}
+        {@const isVideo = isVideoAssetExt(att.ext)}
+        {@const label = att.caption ?? `${att.sha.slice(0, 8)}.${att.ext}`}
         <div class="group relative" data-issue-attachment={name}>
-          <IssueAttachmentCard
-            attachment={att}
-            src={issuesStore.assetUrl(att)}
-            onOpenImage={() => openImageLightbox(att)}
-          />
-          {#if !isVideoAssetExt(att.ext)}
+          {#if isVideo}
+            <div class="overflow-hidden rounded-panel border bg-card">
+              <!-- svelte-ignore a11y_media_has_caption (silent dev screen recording attachment has no audio track) -->
+              <video {src} controls playsinline preload="metadata" class="max-h-64 w-full bg-black/90 object-contain"
+              ></video>
+              <div class="flex items-center gap-1.5 border-t px-2.5 py-1 text-2xs text-muted-foreground">
+                <Icon name="video" class="size-3 shrink-0" />
+                <span class="truncate">{label}</span>
+              </div>
+            </div>
+          {:else}
+            <button
+              type="button"
+              tabindex={-1}
+              class="block w-full cursor-zoom-in overflow-hidden rounded-panel border bg-card text-left transition hover:border-primary"
+              onclick={() => openImageLightbox(att)}
+            >
+              <img {src} alt={label} class="max-h-56 w-full bg-muted/30 object-contain" loading="lazy" />
+              {#if att.caption}
+                <div class="border-t px-2.5 py-1 text-2xs text-muted-foreground">{att.caption}</div>
+              {/if}
+            </button>
             <Tooltip
               label={onCite ? `Insert ${formatAttachmentCitation(att)}` : `Copy ${formatAttachmentCitation(att)}`}
               side="top"

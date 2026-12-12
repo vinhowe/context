@@ -19,12 +19,9 @@ pub mod selection_media;
 #[path = "style_schema.rs"]
 pub mod style_schema;
 
-pub use section_nested::{SectionStyleView, selected_section_style, set_selection_section_fill};
+pub use section_nested::{SectionStyleView, selected_section_style};
+pub use selection_connector::ConnectorStyleView;
 pub(crate) use selection_connector::aggregate_connector_style;
-pub use selection_connector::{
-    ConnectorStyleView, adjust_selection_connector_width, cycle_selection_connector_caps,
-    set_selection_connector_caps, set_selection_connector_color, set_selection_connector_routing,
-};
 pub use selection_media::{MediaStyleView, selected_media_lock, selected_media_style};
 
 use style_schema::{TEXT_FONT_SIZE_MAX_PX, TEXT_FONT_SIZE_MIN_PX};
@@ -164,18 +161,46 @@ pub(crate) fn is_selection_style_active(engine: &CanvasEngine) -> bool {
     !engine.selection.is_empty() && !matches!(engine.tool, ToolState::EditingText { .. })
 }
 
-pub(crate) fn fold_selected_nodes<A: Default>(
-    engine: &CanvasEngine,
-    mut step: impl FnMut(&mut A, &Node),
-) -> A {
-    let mut acc = A::default();
-    for id in selected_style_target_ids(engine) {
-        if let Some(node) = engine.sync.view_doc.nodes.get(&id) {
-            step(&mut acc, node);
+/// Fold matching targeted selection nodes into a `*StyleView` using `PropertyFold` per field.
+/// Supports both `==` fields (`field: expr`) and custom-comparator fields (`field: expr => eq_fn`),
+/// plus optional extra non-folded view fields (`extra { field: expr }`).
+macro_rules! fold_style_view {
+    (@push $acc:ident . $field:ident, $val:expr) => {
+        $acc.$field.push_eq($val);
+    };
+    (@push $acc:ident . $field:ident, $val:expr, $eq:expr) => {
+        $acc.$field.push($val, $eq);
+    };
+    (
+        $engine:expr,
+        $view:ident,
+        $pat:pat $(if $guard:expr)? => {
+            $( $field:ident : $val:expr $(=> $eq:expr)? ),* $(,)?
         }
-    }
-    acc
+        $(, extra { $( $extra_field:ident : $extra_val:expr ),* $(,)? })?
+    ) => {{
+        struct FoldAcc<$(#[allow(non_camel_case_types, reason = "macro type param")] $field),*> {
+            $( $field: $crate::selection_style::PropertyFold<$field>, )*
+        }
+        let mut acc = FoldAcc {
+            $( $field: $crate::selection_style::PropertyFold::Empty, )*
+        };
+        for id in $crate::selection_style::selected_style_target_ids($engine) {
+            if let Some(node) = ($engine).sync.view_doc.nodes.get(&id)
+                && let $pat = &node.kind
+                $( && $guard )?
+            {
+                $( fold_style_view!(@push acc.$field, $val $(, $eq)?); )*
+            }
+        }
+        Some($view {
+            $( $field: acc.$field.finish()?, )*
+            $( $( $extra_field: $extra_val, )* )?
+        })
+    }};
 }
+
+pub(crate) use fold_style_view;
 
 pub(crate) fn fold_active_property<T: Copy>(
     engine: &CanvasEngine,
@@ -185,12 +210,15 @@ pub(crate) fn fold_active_property<T: Copy>(
     if !is_selection_style_active(engine) {
         return None;
     }
-    fold_selected_nodes(engine, |fold: &mut PropertyFold<T>, node| {
-        if let Some(val) = extract(node) {
+    let mut fold = PropertyFold::Empty;
+    for id in selected_style_target_ids(engine) {
+        if let Some(node) = engine.sync.view_doc.nodes.get(&id)
+            && let Some(val) = extract(node)
+        {
             fold.push(val, &eq);
         }
-    })
-    .finish()
+    }
+    fold.finish()
 }
 
 /// Clone and mutate every matching targeted selection node atomically via `Command::UpdateNodes`.
@@ -209,37 +237,17 @@ pub(crate) fn mutate_selected_nodes(
         })
         .collect();
     if !updated.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::update(updated));
     }
 }
 
 #[must_use]
 pub(crate) fn aggregate_text_style(engine: &CanvasEngine) -> Option<TextStyleView> {
-    let (sizing, align, font, base_font_size) = fold_selected_nodes(
-        engine,
-        |(sizing, align, font, size): &mut (
-            PropertyFold<_>,
-            PropertyFold<_>,
-            PropertyFold<_>,
-            PropertyFold<_>,
-        ),
-         node| {
-            if let NodeKind::Card { style, .. } = &node.kind {
-                sizing.push_eq(style.sizing);
-                align.push_eq(style.align);
-                font.push_eq(style.font);
-                size.push(style.base_font_size, approx_eq_f64);
-            }
-        },
-    );
-    Some(TextStyleView {
-        sizing: sizing.finish()?,
-        align: align.finish()?,
-        font: font.finish()?,
-        base_font_size: base_font_size.finish()?,
+    fold_style_view!(engine, TextStyleView, NodeKind::Card { style, .. } => {
+        sizing: style.sizing,
+        align: style.align,
+        font: style.font,
+        base_font_size: style.base_font_size => approx_eq_f64,
     })
 }
 
@@ -255,18 +263,9 @@ pub fn selected_ink_style(engine: &CanvasEngine) -> Option<InkStyleView> {
     if !is_selection_style_active(engine) {
         return None;
     }
-    let (color, base_width) = fold_selected_nodes(
-        engine,
-        |(color, width): &mut (PropertyFold<_>, PropertyFold<_>), node| {
-            if let NodeKind::Ink(stroke) = &node.kind {
-                color.push(stroke.color, oklch_eq);
-                width.push(stroke.base_width, approx_eq_f32);
-            }
-        },
-    );
-    Some(InkStyleView {
-        color: color.finish()?,
-        base_width: base_width.finish()?,
+    fold_style_view!(engine, InkStyleView, NodeKind::Ink(stroke) => {
+        color: stroke.color => oklch_eq,
+        base_width: stroke.base_width => approx_eq_f32,
     })
 }
 
@@ -321,14 +320,6 @@ pub fn mutate_selected_card_style(engine: &mut CanvasEngine, mut f: impl FnMut(&
     );
 }
 
-pub fn set_selected_font(engine: &mut CanvasEngine, font: TextFont) {
-    mutate_selected_card_style(engine, |style| style.font = font);
-}
-
-pub fn set_selected_align(engine: &mut CanvasEngine, align: TextAlign) {
-    mutate_selected_card_style(engine, |style| style.align = align);
-}
-
 pub(crate) fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
     if !(color.l.is_finite() && color.c.is_finite() && color.h.is_finite() && color.a.is_finite()) {
         return None;
@@ -339,91 +330,6 @@ pub(crate) fn sanitize_oklch(color: Oklch) -> Option<Oklch> {
         color.h.rem_euclid(360.0),
         color.a.clamp(0.0, 1.0),
     ))
-}
-
-/// Switch Figma text sizing mode (`AutoWidth` | `AutoHeight` | `Fixed`) atomically across all
-/// targeted Card/Loose-Text nodes without unexpected layout jumps:
-/// - `AutoWidth -> AutoHeight / Fixed` and `AutoHeight -> Fixed` freeze current rendered bounds.
-/// - `Fixed -> AutoHeight` preserves width and recomputes height from layout.
-/// - `* -> AutoWidth` recomputes intrinsic width and height while honoring alignment anchor.
-pub fn set_selected_text_sizing(engine: &mut CanvasEngine, sizing: TextSizing) {
-    mutate_selected_nodes(
-        engine,
-        |n| matches!(&n.kind, NodeKind::Card { style, .. } if style.sizing != sizing),
-        |engine, next| {
-            let NodeKind::Card {
-                text_key, style, ..
-            } = &mut next.kind
-            else {
-                return false;
-            };
-            let old_style = *style;
-            let text = engine.sync.text.get_text(text_key);
-            let prev_layout = engine.layout_card(&text, next.bounds.width, &old_style);
-            let (prev_w, prev_h) = effective_card_size(next.bounds, old_style, &prev_layout);
-            style.sizing = sizing;
-            match sizing {
-                TextSizing::Fixed => {
-                    next.bounds.width = prev_w;
-                    next.bounds.height = prev_h;
-                }
-                TextSizing::AutoHeight => {
-                    let laid = engine.layout_card(&text, prev_w, style);
-                    next.bounds.width = prev_w.max(laid.size_width);
-                    next.bounds.height = match style.chrome {
-                        CardChrome::Loose => laid.size_height,
-                        CardChrome::Card if old_style.sizing == TextSizing::AutoWidth => {
-                            prev_h.max(laid.size_height)
-                        }
-                        CardChrome::Card => laid.size_height.max(130.0),
-                    };
-                }
-                TextSizing::AutoWidth => {
-                    let laid = engine.layout_card(&text, prev_w, style);
-                    let dw = laid.size_width - prev_w;
-                    if dw.abs() >= 0.25 {
-                        match style.align {
-                            TextAlign::Left => {}
-                            TextAlign::Center => next.bounds.x -= dw * 0.5,
-                            TextAlign::Right => next.bounds.x -= dw,
-                        }
-                    }
-                    next.bounds.width = laid.size_width;
-                    next.bounds.height = match style.chrome {
-                        CardChrome::Loose => laid.size_height,
-                        CardChrome::Card => laid.size_height.max(130.0),
-                    };
-                }
-            }
-            true
-        },
-    );
-}
-
-/// Set an explicit base font size (`10..=128` px) atomically across all targeted Card/Loose-Text nodes.
-pub fn set_selected_text_size(engine: &mut CanvasEngine, size_px: f64) {
-    if !size_px.is_finite() {
-        return;
-    }
-    let clamped = size_px.clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
-    if aggregate_text_style(engine).is_none_or(|s| {
-        s.base_font_size
-            .as_same()
-            .is_some_and(|&v| approx_eq_f64(v, clamped))
-    }) {
-        return;
-    }
-    mutate_selected_card_style(engine, |style| style.base_font_size = clamped);
-}
-
-pub fn adjust_selected_font_size(engine: &mut CanvasEngine, delta_px: f64) {
-    if !delta_px.is_finite() {
-        return;
-    }
-    mutate_selected_card_style(engine, |style| {
-        style.base_font_size =
-            (style.base_font_size + delta_px).clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
-    });
 }
 
 fn mutate_selected_ink(engine: &mut CanvasEngine, mut f: impl FnMut(&mut InkStroke)) {
@@ -440,16 +346,111 @@ fn mutate_selected_ink(engine: &mut CanvasEngine, mut f: impl FnMut(&mut InkStro
     );
 }
 
-pub fn set_selected_ink_color(engine: &mut CanvasEngine, color: Oklch) {
-    if let Some(clean) = sanitize_oklch(color) {
-        mutate_selected_ink(engine, |stroke| stroke.color = clean);
+impl CanvasEngine {
+    pub fn set_selection_font(&mut self, font: TextFont) {
+        mutate_selected_card_style(self, |style| style.font = font);
     }
-}
 
-pub fn adjust_selected_ink_width(engine: &mut CanvasEngine, delta: f32) {
-    if delta.is_finite() {
-        mutate_selected_ink(engine, |stroke| {
-            stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
+    pub fn set_selection_align(&mut self, align: TextAlign) {
+        mutate_selected_card_style(self, |style| style.align = align);
+    }
+
+    /// Switch Figma text sizing mode (`AutoWidth` | `AutoHeight` | `Fixed`) atomically across all
+    /// targeted Card/Loose-Text nodes without unexpected layout jumps:
+    /// - `AutoWidth -> AutoHeight / Fixed` and `AutoHeight -> Fixed` freeze current rendered bounds.
+    /// - `Fixed -> AutoHeight` preserves width and recomputes height from layout.
+    /// - `* -> AutoWidth` recomputes intrinsic width and height while honoring alignment anchor.
+    pub fn set_selected_text_sizing(&mut self, sizing: TextSizing) {
+        mutate_selected_nodes(
+            self,
+            |n| matches!(&n.kind, NodeKind::Card { style, .. } if style.sizing != sizing),
+            |engine, next| {
+                let NodeKind::Card {
+                    text_key, style, ..
+                } = &mut next.kind
+                else {
+                    return false;
+                };
+                let old_style = *style;
+                let text = engine.sync.text.get_text(text_key);
+                let prev_layout = engine.layout_card(&text, next.bounds.width, &old_style);
+                let (prev_w, prev_h) = effective_card_size(next.bounds, old_style, &prev_layout);
+                style.sizing = sizing;
+                match sizing {
+                    TextSizing::Fixed => {
+                        next.bounds.width = prev_w;
+                        next.bounds.height = prev_h;
+                    }
+                    TextSizing::AutoHeight => {
+                        let laid = engine.layout_card(&text, prev_w, style);
+                        next.bounds.width = prev_w.max(laid.size_width);
+                        next.bounds.height = match style.chrome {
+                            CardChrome::Loose => laid.size_height,
+                            CardChrome::Card if old_style.sizing == TextSizing::AutoWidth => {
+                                prev_h.max(laid.size_height)
+                            }
+                            CardChrome::Card => laid.size_height.max(130.0),
+                        };
+                    }
+                    TextSizing::AutoWidth => {
+                        let laid = engine.layout_card(&text, prev_w, style);
+                        let dw = laid.size_width - prev_w;
+                        if dw.abs() >= 0.25 {
+                            match style.align {
+                                TextAlign::Left => {}
+                                TextAlign::Center => next.bounds.x -= dw * 0.5,
+                                TextAlign::Right => next.bounds.x -= dw,
+                            }
+                        }
+                        next.bounds.width = laid.size_width;
+                        next.bounds.height = match style.chrome {
+                            CardChrome::Loose => laid.size_height,
+                            CardChrome::Card => laid.size_height.max(130.0),
+                        };
+                    }
+                }
+                true
+            },
+        );
+    }
+
+    /// Set an explicit base font size (`10..=128` px) atomically across all targeted Card/Loose-Text nodes.
+    pub fn set_selected_text_size(&mut self, size_px: f64) {
+        if !size_px.is_finite() {
+            return;
+        }
+        let clamped = size_px.clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
+        if aggregate_text_style(self).is_none_or(|s| {
+            s.base_font_size
+                .as_same()
+                .is_some_and(|&v| approx_eq_f64(v, clamped))
+        }) {
+            return;
+        }
+        mutate_selected_card_style(self, |style| style.base_font_size = clamped);
+    }
+
+    pub fn adjust_selection_font_size(&mut self, delta_px: f64) {
+        if !delta_px.is_finite() {
+            return;
+        }
+        mutate_selected_card_style(self, |style| {
+            style.base_font_size = (style.base_font_size + delta_px)
+                .clamp(TEXT_FONT_SIZE_MIN_PX, TEXT_FONT_SIZE_MAX_PX);
         });
+    }
+
+    pub fn set_selection_ink_color(&mut self, color: Oklch) {
+        if let Some(clean) = sanitize_oklch(color) {
+            mutate_selected_ink(self, |stroke| stroke.color = clean);
+        }
+    }
+
+    pub fn adjust_selection_ink_width(&mut self, delta: f32) {
+        if delta.is_finite() {
+            mutate_selected_ink(self, |stroke| {
+                stroke.base_width = (stroke.base_width + delta).clamp(1.0, 24.0);
+            });
+        }
     }
 }

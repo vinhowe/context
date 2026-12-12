@@ -1,16 +1,11 @@
 import type { WasmCanvas } from "$canvas-wasm";
 import type { ActionOutcome, ActionToast } from "#lib/canvas-toast-state";
 import type { FrameView, HoverReticle, TileBakeFrameView } from "#lib/gpu/types";
-import { canvasCall, canvasCallRaw, canvasCallVoid } from "./client-delegates.ts";
+import { canvasCall, canvasCallRaw } from "./client-delegates.ts";
 import { ensureFallbackFonts } from "#lib/wasm/fallback-fonts";
-import type { CanvasViewportInspection } from "#lib/wasm/inspect-types";
+import type { CanvasViewportInspection } from "#lib/wasm/generated-inspect-dtos";
 import type { ImageAssetDescriptor, ToolPrefsSnapshot } from "#lib/wasm/types";
-import {
-  parseActiveWidgetSession,
-  parseVisibleWidgets,
-  type VisibleWidget,
-  type WidgetRuntimeCommit,
-} from "#lib/wasm/widget-types";
+import { parseActiveWidgetSession, parseVisibleWidgets, type WidgetRuntimeCommit } from "#lib/wasm/widget-types";
 
 export interface KeyOutcome {
   handled: boolean;
@@ -65,8 +60,6 @@ export const IGNORED_KEY: KeyOutcome = {
   prefs_changed: false,
   toast: null,
 };
-
-export { canvasCall, canvasCallRaw, canvasCallVoid };
 
 export function parseJson<T>(raw: string, fallback: T): T {
   try {
@@ -281,28 +274,20 @@ export function readViewportInspection(
   return JSON.parse(canvasCallRaw(canvas, "inspect_viewport")) as CanvasViewportInspection;
 }
 
-export function buildWidgetMethods(canvas: WasmCanvas): {
-  readVisibleWidgets: (viewportW: number, viewportH: number) => VisibleWidget[];
-  readWidgetHtml: (nodeId: string) => string | null;
-  readImageAssetDataUrl: (textureId: number) => string | null;
-  readActiveWidgetSession: () => VisibleWidget | null;
-  beginWidgetInteraction: (nodeId: string) => VisibleWidget | null;
-  beginWidgetInteractionAt: (screenX: number, screenY: number) => VisibleWidget | null;
-  updateWidgetRuntime: (commit: WidgetRuntimeCommit) => boolean;
-} {
+export function buildWidgetMethods(canvas: WasmCanvas) {
   return {
-    readVisibleWidgets: (viewportW, viewportH) =>
+    readVisibleWidgets: (viewportW: number, viewportH: number) =>
       parseVisibleWidgets(
         canvasCall<unknown>(canvas, "visible_widgets", { viewport_w: viewportW, viewport_h: viewportH }, []),
       ),
-    readWidgetHtml: (nodeId) => canvasCall<string | null>(canvas, "widget_html", { node_id: nodeId }, null),
-    readImageAssetDataUrl: (textureId) =>
+    readWidgetHtml: (nodeId: string) => canvasCall<string | null>(canvas, "widget_html", { node_id: nodeId }, null),
+    readImageAssetDataUrl: (textureId: number) =>
       canvasCall<string | null>(canvas, "image_asset_data_url", { texture_id: textureId }, null),
     readActiveWidgetSession: () =>
       parseActiveWidgetSession(canvasCall<unknown>(canvas, "active_widget_session", undefined, null)),
-    beginWidgetInteraction: (nodeId) =>
+    beginWidgetInteraction: (nodeId: string) =>
       parseActiveWidgetSession(canvasCall<unknown>(canvas, "begin_widget_interaction", { node_id: nodeId }, null)),
-    beginWidgetInteractionAt: (screenX, screenY) => {
+    beginWidgetInteractionAt: (screenX: number, screenY: number) => {
       const z = Math.min(Math.max(canvas.cameraZoom(), 0.02), 32.0);
       const worldX = canvas.cameraOriginX() + screenX / z;
       const worldY = canvas.cameraOriginY() + screenY / z;
@@ -310,7 +295,7 @@ export function buildWidgetMethods(canvas: WasmCanvas): {
         canvasCall<unknown>(canvas, "begin_widget_interaction_at", { world_x: worldX, world_y: worldY }, null),
       );
     },
-    updateWidgetRuntime: (commit) =>
+    updateWidgetRuntime: (commit: WidgetRuntimeCommit) =>
       canvasCall<boolean>(
         canvas,
         "update_widget_runtime",

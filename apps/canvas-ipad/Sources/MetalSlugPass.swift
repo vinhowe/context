@@ -8,8 +8,6 @@ import MetalKit
 final class MetalSlugPass {
   static let floatsPerGlyph = 16
   static let floatsPerCurve = 8
-  private static let maxInFlightSlots = PrefixTailRingBuffer.slotCount
-  private static let minBufferBytes = 64
   private static let initialBufferBytes = 4096
 
   private let device: MTLDevice
@@ -18,8 +16,8 @@ final class MetalSlugPass {
   private var pipeline: MTLRenderPipelineState
   private var glyphRing = PrefixTailRingBuffer()
   private var activeGlyphBuffer: MTLBuffer?
-  private var curveBuffer: MTLBuffer
-  private var bandBuffer: MTLBuffer
+  private var curveBuffer: MTLBuffer?
+  private var bandBuffer: MTLBuffer?
 
   private var lastSlugEpoch: UInt64? = nil
   private var uploadedCurveFloats: Int = 0
@@ -32,7 +30,10 @@ final class MetalSlugPass {
 
   init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat) {
     guard
-      let pipelineState = Self.makePipeline(device: device, library: library, pixelFormat: pixelFormat),
+      let pipelineState = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "slug_vs", fs: "slug_fs",
+        format: pixelFormat, blend: .straightAlpha
+      ),
       let cBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared),
       let bBuf = device.makeBuffer(length: Self.initialBufferBytes, options: .storageModeShared)
     else {
@@ -49,40 +50,16 @@ final class MetalSlugPass {
 
   func setTargetPixelFormat(_ format: MTLPixelFormat) {
     guard format != pixelFormat,
-      let next = Self.makePipeline(device: device, library: library, pixelFormat: format)
+      let next = MetalCanvasPipelines.makePipeline(
+        device: device, library: library, vs: "slug_vs", fs: "slug_fs",
+        format: format, blend: .straightAlpha
+      )
     else { return }
     pixelFormat = format
     pipeline = next
   }
 
-  private static func makePipeline(
-    device: MTLDevice,
-    library: MTLLibrary,
-    pixelFormat: MTLPixelFormat
-  ) -> MTLRenderPipelineState? {
-    guard
-      let vsFunc = library.makeFunction(name: "slug_vs"),
-      let fsFunc = library.makeFunction(name: "slug_fs")
-    else {
-      return nil
-    }
-    let desc = MTLRenderPipelineDescriptor()
-    desc.vertexFunction = vsFunc
-    desc.fragmentFunction = fsFunc
-    let att = desc.colorAttachments[0]
-    att?.pixelFormat = pixelFormat
-    att?.isBlendingEnabled = true
-    att?.rgbBlendOperation = .add
-    att?.alphaBlendOperation = .add
-    att?.sourceRGBBlendFactor = .sourceAlpha
-    att?.destinationRGBBlendFactor = .oneMinusSourceAlpha
-    att?.sourceAlphaBlendFactor = .one
-    att?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-    return try? device.makeRenderPipelineState(descriptor: desc)
-  }
-
   func prepareFrame(frame: CanvasFrameView, slotIndex: Int = 0) {
-    let slot = ((slotIndex % Self.maxInFlightSlots) + Self.maxInFlightSlots) % Self.maxInFlightSlots
     let epochChanged = lastSlugEpoch != frame.slug_epoch
     if epochChanged {
       lastSlugEpoch = frame.slug_epoch
@@ -93,7 +70,7 @@ final class MetalSlugPass {
     let glyphCount = Int(frame.glyph_float_len) / Self.floatsPerGlyph
     if glyphCount > 0,
       let gBuf = glyphRing.upload(
-        device: device, slot: slot, ptr: frame.glyph_ptr,
+        device: device, slot: slotIndex, ptr: frame.glyph_ptr,
         baseFloats: Int(frame.glyph_float_len),
         staticFloats: Int(frame.static_glyph_float_len),
         staticEpoch: frame.static_epoch
@@ -106,55 +83,57 @@ final class MetalSlugPass {
       preparedGlyphCount = 0
     }
 
-    let curveFloats = Int(frame.slug_curve_float_len)
-    if curveFloats == 0 || frame.slug_curve_ptr == nil {
-      uploadedCurveFloats = 0
-    } else if let curvePtr = frame.slug_curve_ptr {
-      let totalBytes = curveFloats * MemoryLayout<Float>.stride
-      guard let (cBuf, reallocated) = ensureBuffer(&curveBuffer, bytes: totalBytes) else {
-        uploadedCurveFloats = 0
-        preparedGlyphCount = 0
-        return
-      }
-      if epochChanged || reallocated || uploadedCurveFloats == 0 || curveFloats < uploadedCurveFloats {
-        memcpy(cBuf.contents(), curvePtr, totalBytes)
-        uploadedCurveFloats = curveFloats
-      } else if curveFloats > uploadedCurveFloats {
-        let prevBytes = uploadedCurveFloats * MemoryLayout<Float>.stride
-        let deltaBytes = (curveFloats - uploadedCurveFloats) * MemoryLayout<Float>.stride
-        memcpy(
-          cBuf.contents().advanced(by: prevBytes),
-          curvePtr.advanced(by: uploadedCurveFloats),
-          deltaBytes
-        )
-        uploadedCurveFloats = curveFloats
-      }
+    if !uploadAppendOnly(
+      buffer: &curveBuffer,
+      uploaded: &uploadedCurveFloats,
+      ptr: frame.slug_curve_ptr,
+      count: Int(frame.slug_curve_float_len),
+      epochChanged: epochChanged
+    ) {
+      preparedGlyphCount = 0
+      return
     }
+    if !uploadAppendOnly(
+      buffer: &bandBuffer,
+      uploaded: &uploadedBandU32s,
+      ptr: frame.slug_band_ptr,
+      count: Int(frame.slug_band_u32_len),
+      epochChanged: epochChanged
+    ) {
+      preparedGlyphCount = 0
+    }
+  }
 
-    let bandU32s = Int(frame.slug_band_u32_len)
-    if bandU32s == 0 || frame.slug_band_ptr == nil {
-      uploadedBandU32s = 0
-    } else if let bandPtr = frame.slug_band_ptr {
-      let totalBytes = bandU32s * MemoryLayout<UInt32>.stride
-      guard let (bBuf, reallocated) = ensureBuffer(&bandBuffer, bytes: totalBytes) else {
-        uploadedBandU32s = 0
-        preparedGlyphCount = 0
-        return
-      }
-      if epochChanged || reallocated || uploadedBandU32s == 0 || bandU32s < uploadedBandU32s {
-        memcpy(bBuf.contents(), bandPtr, totalBytes)
-        uploadedBandU32s = bandU32s
-      } else if bandU32s > uploadedBandU32s {
-        let prevBytes = uploadedBandU32s * MemoryLayout<UInt32>.stride
-        let deltaBytes = (bandU32s - uploadedBandU32s) * MemoryLayout<UInt32>.stride
-        memcpy(
-          bBuf.contents().advanced(by: prevBytes),
-          bandPtr.advanced(by: uploadedBandU32s),
-          deltaBytes
-        )
-        uploadedBandU32s = bandU32s
-      }
+  private func uploadAppendOnly<T>(
+    buffer: inout MTLBuffer?,
+    uploaded: inout Int,
+    ptr: UnsafePointer<T>?,
+    count: Int,
+    epochChanged: Bool
+  ) -> Bool {
+    guard count > 0, let ptr else {
+      uploaded = 0
+      return true
     }
+    let totalBytes = count * MemoryLayout<T>.stride
+    guard let (buf, reallocated) = ensureSharedMetalBuffer(
+      &buffer, device: device, bytes: totalBytes, minCapacity: Self.initialBufferBytes
+    ) else {
+      uploaded = 0
+      return false
+    }
+    if epochChanged || reallocated || uploaded == 0 || count < uploaded {
+      memcpy(buf.contents(), ptr, totalBytes)
+    } else if count > uploaded {
+      let prevBytes = uploaded * MemoryLayout<T>.stride
+      memcpy(
+        buf.contents().advanced(by: prevBytes),
+        ptr.advanced(by: uploaded),
+        (count - uploaded) * MemoryLayout<T>.stride
+      )
+    }
+    uploaded = count
+    return true
   }
 
   func encode(
@@ -167,7 +146,9 @@ final class MetalSlugPass {
     guard glyphCount > 0,
       startGlyph >= 0,
       startGlyph + glyphCount <= preparedGlyphCount,
-      let glyphBuf = activeGlyphBuffer
+      let glyphBuf = activeGlyphBuffer,
+      let curveBuffer,
+      let bandBuffer
     else {
       return
     }
@@ -184,22 +165,5 @@ final class MetalSlugPass {
       instanceCount: glyphCount,
       baseInstance: startGlyph
     )
-  }
-
-  private func ensureBuffer(
-    _ slot: inout MTLBuffer,
-    bytes: Int
-  ) -> (buffer: MTLBuffer, reallocated: Bool)? {
-    let required = max(Self.minBufferBytes, bytes)
-    if slot.length >= required {
-      return (slot, false)
-    }
-    var capacity = max(Self.initialBufferBytes, slot.length)
-    while capacity < required { capacity *= 2 }
-    guard let next = device.makeBuffer(length: capacity, options: .storageModeShared) else {
-      return nil
-    }
-    slot = next
-    return (next, true)
   }
 }

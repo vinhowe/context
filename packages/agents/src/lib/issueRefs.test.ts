@@ -1,6 +1,6 @@
-import type { Issue } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
 
+import { makeIssue } from "../test/fixtures";
 import {
   buildIssueRefCandidates,
   extractIssueRefs,
@@ -9,23 +9,6 @@ import {
   formatIssueRefTooltip,
   issueRefReplacement,
 } from "./issueRefs";
-
-function makeIssue(id: string, overrides: Partial<Issue> = {}): Issue {
-  return {
-    id,
-    title: `Issue ${id}`,
-    status: "open",
-    tags: [],
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-    createdAt: "2026-11-28T00:00:00.000Z",
-    updatedAt: "2026-11-28T00:00:00.000Z",
-    createdBy: "vin",
-    device: "agents-ui",
-    ...overrides,
-  };
-}
 
 describe("findActiveIssueRefQuery", () => {
   it("triggers on # at start of line, after whitespace, or after opening punctuation", () => {

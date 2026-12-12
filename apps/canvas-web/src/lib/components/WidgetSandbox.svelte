@@ -13,6 +13,7 @@
   import type { DrawableActivityTier } from "#lib/gpu/live-drawable-scheduler";
   import { computeLiveDrawableSlice, type LiveDrawableSlice } from "#lib/gpu/live-drawable-slice";
   import { getHostRefreshHz, subscribeHostRefreshHz } from "#lib/host-refresh";
+  import { isTypingTarget } from "#lib/pointer-modifiers";
   import { parseWidgetPostMessage, type VisibleWidget, type WidgetPostMessage } from "#lib/wasm/widget-types";
   import {
     parseWidgetPointerMessage,
@@ -61,18 +62,13 @@
   let viewportSize = $state.raw({ w: 1, h: 1 });
   const useSandboxHostUrl = typeof window !== "undefined" && window.location.protocol === "app:";
 
-  function isEditableTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
-  }
-
   function isPauseShortcut(e: KeyboardEvent): boolean {
     return e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && e.code === "KeyP";
   }
 
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (!p.liveInCanvas || !isReady || !p.widget.is_selected) return;
-    if (!isPauseShortcut(e) || isEditableTarget(e.target)) return;
+    if (!isPauseShortcut(e) || isTypingTarget(e.target)) return;
     e.preventDefault();
     p.liveCanvasHost?.togglePaused(widgetId);
   }

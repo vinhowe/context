@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type Model, stanceOf, type Draft, type Ev } from "./model";
+import { createClock } from "$tests/test-helpers";
+import { localModel, stanceOf, type Draft, type Model } from "./model";
 import { hereNow } from "./taskthreads";
 import { inverseOf, isUndoable } from "./undo";
-import { newId } from "./ids";
-import { localModel } from "$shared/model";
 
-let clock = Date.parse("2026-10-03T09:00:00Z");
-const stamp = (d: Draft): Ev => {
-  clock += 1000;
-  return { id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "test", ...d };
-};
-const apply = (m: Model, batch: Draft[]) => batch.forEach((d) => m.apply(stamp(d)));
+const { apply: applyAll } = createClock("2026-10-03T09:00:00Z");
+const apply = (m: Model, batch: Draft[]) => applyAll(m, ...batch);
 
 /** What a person can see: the outline, texts, stances, pursuit state. */
 function snapshot(m: Model) {

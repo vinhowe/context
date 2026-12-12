@@ -13,10 +13,7 @@ final class MetalPdfSnapshotCache {
   private let uploader: MetalTextureUploadTarget
   private let blobCache: BlobCache
   private let pdfRasterizer: PdfRasterizer
-  private let onNeedsRedraw: @MainActor () -> Void
-  private let onReportStatus: @MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void
-  private let onSetHeadroom: @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void
-  var onFetchSnapshotDataUrl: (@MainActor (_ textureId: UInt32) -> String?)? = nil
+  private weak var host: (any MetalImageAssetHost)?
 
   private let pdfStore: MetalLruTextureStore<String, Int>
   private let snapshotStore: MetalLruTextureStore<UInt64, Void>
@@ -30,19 +27,15 @@ final class MetalPdfSnapshotCache {
     isLinearTarget: Bool,
     blobCache: BlobCache,
     pdfRasterizer: PdfRasterizer,
-    onNeedsRedraw: @escaping @MainActor () -> Void,
-    onReportStatus: @escaping @MainActor (_ sha256: String, _ pageIndex: UInt32?, _ status: String) -> Void,
-    onSetHeadroom: @escaping @MainActor (_ texture: MTLTexture, _ headroom: Float) -> Void,
-    onRemoveHeadroom: @escaping @MainActor (_ texture: MTLTexture) -> Void
+    host: any MetalImageAssetHost
   ) {
     self.uploader = MetalTextureUploadTarget(device: device, uploadQueue: uploadQueue, isLinearTarget: isLinearTarget)
     self.blobCache = blobCache
     self.pdfRasterizer = pdfRasterizer
-    self.onNeedsRedraw = onNeedsRedraw
-    self.onReportStatus = onReportStatus
-    self.onSetHeadroom = onSetHeadroom
-    self.pdfStore = MetalLruTextureStore(onEvict: onRemoveHeadroom)
-    self.snapshotStore = MetalLruTextureStore(onEvict: onRemoveHeadroom)
+    self.host = host
+    let onEvict: @MainActor (MTLTexture) -> Void = { [weak host] tex in host?.imageAssetDidEvict(tex) }
+    self.pdfStore = MetalLruTextureStore(onEvict: onEvict)
+    self.snapshotStore = MetalLruTextureStore(onEvict: onEvict)
   }
 
   func debugHasPdfTexture(sha256: String, pageIndex: UInt32) -> Bool {
@@ -51,7 +44,9 @@ final class MetalPdfSnapshotCache {
 
   func resolvePdfPage(_ asset: CanvasImageAssetDescriptor) -> (UInt32, MTLTexture?) {
     guard let rawSha = asset.sha256?.lowercased(), BlobCache.isValidSha256(rawSha), let pageIndex = asset.page_index else {
-      if let badSha = asset.sha256, !badSha.isEmpty { onReportStatus(badSha, asset.page_index, "error") }
+      if let badSha = asset.sha256, !badSha.isEmpty {
+        host?.imageAssetReportStatus(sha256: badSha, pageIndex: asset.page_index, status: "error")
+      }
       return (MetalImagePass.stateCorrupt, nil)
     }
     let key = "\(rawSha):\(pageIndex)"
@@ -66,11 +61,11 @@ final class MetalPdfSnapshotCache {
     if let prior, prior.meta >= bucket {
       pdfRasterizer.cancelPending(sha256: rawSha, pageIndex: Int(pageIndex))
       pdfStore.touch(key)
-      onReportStatus(rawSha, pageIndex, "loaded")
+      host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: "loaded")
       return (MetalImagePass.stateTexture, prior.texture)
     }
     if prior == nil, let failed = pdfStore.activeFailure(for: key) {
-      onReportStatus(rawSha, pageIndex, failed.statusLabel)
+      host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: failed.statusLabel)
       return (failed.passState, nil)
     }
 
@@ -91,30 +86,30 @@ final class MetalPdfSnapshotCache {
           let built = await uploader.buildOffMainThread { imgBox.value }
           guard let self else { return }
           if let (tex, headroom) = built {
-            self.onSetHeadroom(tex, headroom)
+            self.host?.imageAssetSetHeadroom(tex, headroom: headroom)
             self.pdfStore.store(tex, meta: readyBucket, for: key)
-            self.onReportStatus(rawSha, pageIndex, "loaded")
+            self.host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: "loaded")
           } else {
             self.pdfStore.markCorrupt(key)
-            self.onReportStatus(rawSha, pageIndex, "error")
+            self.host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: "error")
           }
-          self.onNeedsRedraw()
+          self.host?.imageAssetNeedsRedraw()
         }
       },
       onStatus: { [weak self] status in
         guard let self else { return }
         if status == .corrupt { self.pdfStore.markCorrupt(key) } else { self.pdfStore.markMissing(key) }
-        self.onReportStatus(rawSha, pageIndex, status == .corrupt ? "error" : "missing")
-        self.onNeedsRedraw()
+        self.host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: status == .corrupt ? "error" : "missing")
+        self.host?.imageAssetNeedsRedraw()
       }
     )
 
     if let prior {
       pdfStore.touch(key)
-      onReportStatus(rawSha, pageIndex, "loaded")
+      host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: "loaded")
       return (MetalImagePass.stateTexture, prior.texture)
     }
-    onReportStatus(rawSha, pageIndex, "loading")
+    host?.imageAssetReportStatus(sha256: rawSha, pageIndex: pageIndex, status: "loading")
     return (MetalImagePass.stateLoading, nil)
   }
 
@@ -145,7 +140,7 @@ final class MetalPdfSnapshotCache {
     }
     if let failed = snapshotStore.activeFailure(for: key) { return (failed.passState, nil) }
     if inFlightSnapshots.contains(key) { return (MetalImagePass.stateLoading, nil) }
-    guard let url = asset.data_url ?? onFetchSnapshotDataUrl?(asset.texture_id), !url.isEmpty else {
+    guard let url = asset.data_url ?? host?.imageAssetSnapshotDataUrl(forTextureId: asset.texture_id), !url.isEmpty else {
       return (MetalImagePass.stateMissing, nil)
     }
     guard Self.isSafeSnapshotDataUrl(url),
@@ -165,12 +160,12 @@ final class MetalPdfSnapshotCache {
       guard let self else { return }
       self.inFlightSnapshots.remove(key)
       if let (tex, headroom) = built {
-        self.onSetHeadroom(tex, headroom)
+        self.host?.imageAssetSetHeadroom(tex, headroom: headroom)
         self.snapshotStore.store(tex, for: key)
       } else {
         self.snapshotStore.markCorrupt(key)
       }
-      self.onNeedsRedraw()
+      self.host?.imageAssetNeedsRedraw()
     }
     return (MetalImagePass.stateLoading, nil)
   }

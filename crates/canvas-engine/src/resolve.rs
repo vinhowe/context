@@ -16,11 +16,11 @@ pub fn resolve_command(doc: &BoardDoc, cmd: &Command) -> Result<AtomicPatch, Rej
     match cmd {
         Command::CreateNode { node, agent_turn } => {
             validate_node(doc, node)?;
-            Ok(AtomicPatch {
-                ops: vec![NodeOp::Upsert(node.clone())],
-                inverse: vec![NodeOp::Remove(node.id.clone())],
-                agent_turn: agent_turn.clone(),
-            })
+            Ok(AtomicPatch::new(
+                vec![NodeOp::Upsert(node.clone())],
+                vec![NodeOp::Remove(node.id.clone())],
+                agent_turn.clone(),
+            ))
         }
         Command::DeleteNodes { ids, agent_turn } => resolve_delete(doc, ids, agent_turn.clone()),
         Command::TranslateNodes {
@@ -178,11 +178,7 @@ fn resolve_delete(
         inverse.push(NodeOp::Upsert(original));
     }
 
-    Ok(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn,
-    })
+    Ok(AtomicPatch::new(ops, inverse, agent_turn))
 }
 
 fn prune_empty_group_ancestors(doc: &BoardDoc, to_delete: &mut BTreeSet<NodeId>) {
@@ -272,11 +268,7 @@ fn resolve_translate(
         ops.push(NodeOp::Upsert(moved));
         inverse.push(NodeOp::Upsert(existing.clone()));
     }
-    Ok(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn,
-    })
+    Ok(AtomicPatch::new(ops, inverse, agent_turn))
 }
 
 fn resolve_transform(
@@ -305,11 +297,7 @@ fn resolve_transform(
         ops.push(NodeOp::Upsert(next));
         inverse.push(NodeOp::Upsert(existing.clone()));
     }
-    Ok(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn,
-    })
+    Ok(AtomicPatch::new(ops, inverse, agent_turn))
 }
 
 fn resolve_update_nodes(
@@ -329,11 +317,7 @@ fn resolve_update_nodes(
         ops.push(NodeOp::Upsert(node.clone()));
         inverse.push(NodeOp::Upsert(existing.clone()));
     }
-    Ok(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn,
-    })
+    Ok(AtomicPatch::new(ops, inverse, agent_turn))
 }
 
 fn resolve_reparent(
@@ -362,11 +346,11 @@ fn resolve_reparent(
     }
     let mut updated = existing.clone();
     updated.parent = new_parent.cloned();
-    Ok(AtomicPatch {
-        ops: vec![NodeOp::Upsert(updated)],
-        inverse: vec![NodeOp::Upsert(existing.clone())],
+    Ok(AtomicPatch::new(
+        vec![NodeOp::Upsert(updated)],
+        vec![NodeOp::Upsert(existing.clone())],
         agent_turn,
-    })
+    ))
 }
 
 fn resolve_replace(
@@ -413,9 +397,5 @@ fn resolve_replace(
         }
     }
 
-    Ok(AtomicPatch {
-        ops,
-        inverse,
-        agent_turn,
-    })
+    Ok(AtomicPatch::new(ops, inverse, agent_turn))
 }

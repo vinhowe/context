@@ -1,4 +1,4 @@
-import { createCanvasRectCache } from "./canvas-perf.ts";
+import { observeElementRect } from "./dom-observers.ts";
 import type { CanvasSyncHandle } from "./sync.ts";
 
 export interface ViewportPresenceTarget {
@@ -54,14 +54,7 @@ function createBoundsReader(
   useWindowCache: boolean,
 ): { read(): ViewportBounds; dispose(): void } {
   if (useWindowCache && typeof window !== "undefined") {
-    const originCache = createCanvasRectCache(canvas, signal);
-    return {
-      read(): ViewportBounds {
-        const origin = originCache.read();
-        return { left: origin.left, top: origin.top, width: canvas.clientWidth, height: canvas.clientHeight };
-      },
-      dispose: () => originCache.dispose(),
-    };
+    return observeElementRect(canvas, signal);
   }
   return {
     read(): ViewportBounds {

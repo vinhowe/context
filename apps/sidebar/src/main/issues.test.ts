@@ -1,19 +1,15 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { ReviewSync } from "./issues.js";
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
+const makeDir = useTempDirs("sidebar-review-");
 
 describe("ReviewSync (offline-first Electron issue & copy store)", () => {
   it("persists pins, image attachments, and copy approvals locally across restarts without a hub", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "sidebar-review-"));
-    dirs.push(dir);
+    const dir = makeDir("sidebar-review-");
     const bytes = new Uint8Array(Buffer.from("fake-screenshot"));
 
     const first = new ReviewSync(dir, null, "photon", "abc1234deadbeef");
@@ -53,8 +49,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
   });
 
   it("persists multiple image attachments on a single pin atomically", () => {
-    const dir = mkdtempSync(join(tmpdir(), "sidebar-review-multi-"));
-    dirs.push(dir);
+    const dir = makeDir("sidebar-review-multi-");
     const firstImg = new Uint8Array(Buffer.from("screenshot-one"));
     const secondImg = new Uint8Array(Buffer.from("screenshot-two"));
 
@@ -79,8 +74,7 @@ describe("ReviewSync (offline-first Electron issue & copy store)", () => {
   });
 
   it("propagates branch, commit, and dirty build metadata into load() and created pins", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "sidebar-review-meta-"));
-    dirs.push(dir);
+    const dir = makeDir("sidebar-review-meta-");
     const sync = new ReviewSync(dir, null, "photon", {
       commit: "deadbeef1234567",
       branch: "fix/build-pill",

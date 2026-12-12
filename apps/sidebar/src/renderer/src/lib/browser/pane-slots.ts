@@ -86,7 +86,7 @@ export class BrowserPaneSlotRegistry {
     if (this.entries.size === 0) {
       if (this.lastKey !== "hidden") {
         this.lastKey = "hidden";
-        this.store.setLayout(HIDDEN_LAYOUT);
+        this.store.api.setLayout(HIDDEN_LAYOUT);
       }
       return;
     }
@@ -112,7 +112,7 @@ export class BrowserPaneSlotRegistry {
     if (this.suppressed || this.entries.size === 0) {
       if (this.lastKey !== "hidden") {
         this.lastKey = "hidden";
-        this.store.setLayout(HIDDEN_LAYOUT);
+        this.store.api.setLayout(HIDDEN_LAYOUT);
       }
       return;
     }
@@ -124,7 +124,7 @@ export class BrowserPaneSlotRegistry {
     const key = `${shellOnTop}|${slots.map(slotKey).join(";")}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
-    this.store.setLayout({
+    this.store.api.setLayout({
       x: primary.x,
       y: primary.y,
       rightInset: primary.rightInset,

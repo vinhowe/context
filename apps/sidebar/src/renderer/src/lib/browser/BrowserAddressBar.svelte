@@ -108,7 +108,7 @@
   function refreshSuggestions(typed: string, allowInline: boolean): void {
     const seq = ++querySeq;
     cancelSuggestTimer();
-    void store.listHistory(typed, 20).then((rows) => {
+    void store.api.listHistory(typed, 20).then((rows) => {
       if (seq !== querySeq) return;
       historyResults = rows;
       if (allowInline) {
@@ -129,7 +129,7 @@
     }
     suggestTimer = setTimeout(() => {
       suggestTimer = null;
-      void store.suggestSearch(clean).then((list) => {
+      void store.api.suggestSearch(clean).then((list) => {
         if (seq === querySeq) searchSuggestions = list;
       });
     }, 120);
@@ -145,7 +145,7 @@
     }
     const target = item.kind === "search" ? item.query : item.url;
     if (newTab) void store.openTab(target);
-    else store.navigate(target);
+    else void store.api.navigate(target);
   }
 
   function submitCurrent(newTab: boolean): void {
@@ -153,7 +153,7 @@
       const url = inlineCompletion.url;
       closeDropdown(true);
       if (newTab) void store.openTab(url);
-      else store.navigate(url);
+      else void store.api.navigate(url);
       return;
     }
     const chosen = dropdownOpen ? items[selectedIndex] : undefined;
@@ -165,7 +165,7 @@
     closeDropdown(true);
     if (!target) return;
     if (newTab) void store.openTab(target);
-    else store.navigate(target);
+    else void store.api.navigate(target);
   }
 
   function handleFocus(): void {
@@ -302,7 +302,7 @@
       aria-pressed={active.pinned}
       aria-label={copyPlain(active.pinned ? "browser.header.unpin_url" : "browser.header.pin_url")}
       class={cn("shrink-0", !active.pinned && "text-muted-foreground")}
-      onclick={() => store.togglePinTab(active.uid)}
+      onclick={() => void store.api.togglePinTab(active.uid)}
     >
       <Icon name="pin" class="size-3" />
     </Button>

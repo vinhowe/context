@@ -1,41 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { localModel } from "$shared/model";
-import type { Entry, Id, Model } from "$shared/model";
-import { inThreadOrder, movedIn } from "$shared/threadorder";
-import { buildRows, isRow, type Row, type Seen } from "./outline";
+import { makeEntryModel } from "$tests/test-outliner-harness";
+import type { Entry } from "$shared/model";
+import { movedIn } from "$shared/threadorder";
+import { buildRows, isRow, type Row } from "./outline";
 import { reorderThreadOf, shownSiblings } from "./reorder";
-
-function makeEntryModel(entries: readonly [Id, Id[]][]): { model: Model; seen: Seen } {
-  const model = localModel();
-  let seq = 0;
-  for (const [id] of entries) {
-    model.apply({
-      id: `E${seq++}`,
-      at: `2026-11-29T12:${String(seq).padStart(2, "0")}:00.000Z`,
-      actor: "you",
-      device: "test",
-      type: "create",
-      data: { entry: id, text: id },
-    });
-  }
-  for (const [id, parents] of entries) {
-    for (const thread of parents) {
-      model.apply({
-        id: `E${seq++}`,
-        at: `2026-11-29T13:${String(seq).padStart(2, "0")}:00.000Z`,
-        actor: "you",
-        device: "test",
-        type: "file",
-        data: { entry: id, thread },
-      });
-    }
-  }
-  const seen: Seen = {
-    members: (t) => model.members(t),
-    inOrder: (t, items) => inThreadOrder(model, t, items),
-  };
-  return { model, seen };
-}
 
 describe("reorder (nested J / K reordering)", () => {
   it("resolves the parent thread at depth 0 and nested depths, while excluding non-ordered views", () => {

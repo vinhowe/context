@@ -1,45 +1,58 @@
 import { createBoardCameraNavigator } from "#lib/camera-navigation";
-import { type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
-import { type BoardSummary, type FolderSummary, searchWorkspace } from "#lib/boards-api";
+import { type BoardSessionDeps, type BoardSessionManager, createBoardSessionManager } from "#lib/board-session";
 import {
-  buildInputController,
-  type CanvasInputSession,
-  createBrowserBoardDeps,
-  stepCanvasFrame,
-  type StepFrameSession,
-  watchPrimaryPointerModality,
-} from "#lib/canvas-helpers";
+  type BoardSummary,
+  createBoard,
+  type FolderSummary,
+  listBoards,
+  listFolders,
+  searchWorkspace,
+} from "#lib/boards-api";
 import { createCanvasRafLoop } from "#lib/canvas-loop";
 import {
   type CanvasEditState,
   CanvasFrameProfiler,
+  type CanvasOverlaySnapshot,
   createCameraProjectionScheduler,
   mountCanvasDiagnostics,
-  observeCanvasViewportSize,
 } from "#lib/canvas-perf";
-import type { CanvasOverlaySnapshot } from "#lib/canvas-projection";
 import type { InvocationSource } from "#lib/canvas-toast-state";
+import { adaptOklchForTheme, oklchToLinearRgba } from "#lib/color";
+import { createVirtualStressSync, isVirtualStressBoard } from "#lib/dev-stress-board";
+import { observeElementRect } from "#lib/dom-observers";
+import { openExternalLink } from "#lib/favicon-loader";
+import type { ImagePassOptions } from "#lib/gpu/image-pass";
 import { TILE_POOL_CAPACITY_WEBGPU } from "#lib/gpu/tile-atlas";
-import type { SurfaceRenderer } from "#lib/gpu/types";
-import type { ResolvedBootSession } from "#lib/guest";
+import type { HoverReticle, SurfaceRenderer } from "#lib/gpu/types";
+import { createWebGpuRenderer } from "#lib/gpu/webgpu-renderer";
+import { type ResolvedBootSession, resolveBootSession } from "#lib/guest";
 import { getCanvasHostConfig } from "#lib/host-config";
+import { CanvasInputController, type PointerDownArgs, type RawKeyEvent, type ToolMode } from "#lib/input";
 import { createLiveFrameCoordinator, type LiveFrameCoordinator } from "#lib/live-frame-controller";
 import type { LiveAppFrameStatus } from "#lib/live-frames";
 import { BlobCache } from "#lib/media/blob-cache";
-import { attachMediaDropPaste } from "#lib/media/media-import";
-import { resetMediaImportUi } from "#lib/media/media-import-ui";
+import { attachMediaDropPaste, resetMediaImportUi } from "#lib/media/media-import";
 import { PdfRasterizer } from "#lib/media/pdf-rasterizer";
+import { loadUserPrefsJson, setGuestSessionMode } from "#lib/prefs-sync";
 import { attachViewportPresenceTracker } from "#lib/presence-pointer";
-import type { CanvasSyncHandle, SyncStatus } from "#lib/sync";
-import type { ActionDescriptor, CanvasBridge } from "#lib/wasm/bridge";
-import { canvasCallVoid } from "#lib/wasm/client-delegates";
+import { isCoarsePrimaryPointer, observePrimaryInputCoarse } from "#lib/selection-overlay";
+import { type CanvasSyncHandle, CanvasSyncTransport, type SyncStatus } from "#lib/sync";
+import {
+  type ActionDescriptor,
+  type CanvasBridge,
+  canvasCallVoid,
+  createCanvasBridge,
+  DEFAULT_TOOL_PREFS,
+  type PeerCursor,
+  type ToolPrefsSnapshot,
+} from "#lib/wasm/bridge";
 
 export type { LiveAppFrameStatus, LiveFrameCoordinator };
 
 export const EMPTY_LIVE_FRAME_STATUSES: ReadonlyMap<string, LiveAppFrameStatus> = new Map();
 
-/** Runtime contract implemented by `CanvasSessionController` (and lightweight test doubles). */
-export interface CanvasRuntimeSession extends CanvasInputSession, StepFrameSession {
+/** Compact runtime contract implemented by `CanvasSessionController` (and lightweight test doubles). */
+export interface CanvasRuntimeSession {
   bridge: CanvasBridge | null;
   renderer: SurfaceRenderer | null;
   syncTransport: CanvasSyncHandle | null;
@@ -48,7 +61,15 @@ export interface CanvasRuntimeSession extends CanvasInputSession, StepFrameSessi
   liveFrameStatuses: ReadonlyMap<string, LiveAppFrameStatus>;
   bootSession: ResolvedBootSession;
   readonly meta: { readonly boards: readonly BoardSummary[] };
+  readonly toolMode: ToolMode;
+  readonly toolPrefs: ToolPrefsSnapshot;
+  readonly active: boolean;
+  readonly hideReticle: boolean;
   readonly editState: CanvasEditState;
+  spacePanning: boolean;
+  hoverPos: { x: number; y: number } | null;
+  isDrawingInk: boolean;
+  dirty: boolean;
   viewportSize?: { width: number; height: number } | undefined;
   view: CanvasOverlaySnapshot;
   wakeLoop: () => void;
@@ -66,12 +87,226 @@ export interface CanvasRuntimeSession extends CanvasInputSession, StepFrameSessi
   onCameraAction?: () => void;
   setBoardDeletedNotice(title: string): void;
   setGpuError(message: string): void;
+  readonly setPeers: (peers: PeerCursor[]) => void;
   readonly resetOverlays: () => void;
+  readonly closeContextMenu: () => void;
+  readonly onKeyDown: (ev: RawKeyEvent) => boolean;
+  readonly onKeyUp: (code: string, nowMs: number) => void;
   readonly refreshWidgets: () => void;
+  readonly refreshOverlayProjection: () => void;
+  readonly commitAndDirty: () => void;
   readonly setCameraMoving?: ((moving: boolean) => void) | undefined;
   readonly searchPaletteActions: (query: string) => ActionDescriptor[];
   readonly runAction: (actionId: string, source?: InvocationSource) => void;
   readonly selectBoard: (boardId: string) => void;
+}
+
+function isDrawTool(mode: ToolMode): boolean {
+  return mode === "ink" || mode === "highlighter";
+}
+
+function buildInputController(
+  el: HTMLCanvasElement,
+  s: CanvasRuntimeSession,
+  hooks: {
+    readonly onCameraMoved: () => void;
+    readonly onDragOverlayMoved: () => void;
+    readonly onHoverChanged: () => void;
+    readonly markDirty: () => void;
+    readonly onScheduleFrame: () => void;
+  },
+): CanvasInputController {
+  let pendingLinkDown: { x: number; y: number } | null = null;
+  return new CanvasInputController(el, {
+    onPan: (dx, dy) => {
+      s.bridge?.canvas.pan(dx, dy);
+      hooks.onCameraMoved();
+    },
+    onZoom: (ax, ay, factor) => {
+      s.bridge?.canvas.zoom(ax, ay, factor);
+      hooks.onCameraMoved();
+    },
+    onKeyDown: s.onKeyDown,
+    onKeyUp: s.onKeyUp,
+    onPointerDown: (ev: PointerDownArgs) => {
+      s.closeContextMenu();
+      const mode = s.toolMode;
+      const idlePointer = !ev.forcePan && !s.spacePanning;
+      pendingLinkDown = mode === "select" && idlePointer && ev.mods === 0 ? { x: ev.x, y: ev.y } : null;
+      s.isDrawingInk = idlePointer && isDrawTool(mode);
+      if (mode === "eraser") s.hoverPos = { x: ev.x, y: ev.y };
+      s.bridge?.canvas.pointerDownUnified(ev.x, ev.y, ev.ts, ev.pressure, ev.mods, ev.forcePan);
+      s.syncTransport?.sendPresence(ev.x, ev.y, true, true);
+      s.refreshOverlayProjection();
+      hooks.markDirty();
+    },
+    onPointerMoveBatch: (packed: Float64Array, mods: number) => {
+      s.bridge?.canvas.pointerMoveUnifiedBatch(packed, mods);
+      if (packed.length >= 4) {
+        const x = packed[packed.length - 4];
+        const y = packed[packed.length - 3];
+        if (x !== undefined && y !== undefined) {
+          if (s.toolMode === "eraser") s.hoverPos = { x, y };
+          s.syncTransport?.sendPresence(x, y, true);
+        }
+      }
+      if (s.spacePanning || (s.toolMode !== "ink" && s.toolMode !== "eraser")) hooks.onDragOverlayMoved();
+      hooks.markDirty();
+    },
+    onPointerUp: (x: number, y: number, ts: number, p: number) => {
+      const down = pendingLinkDown;
+      pendingLinkDown = null;
+      s.isDrawingInk = false;
+      s.hoverPos = { x, y };
+      s.bridge?.canvas.pointerUpUnified(x, y, ts, p);
+      if (down && Math.hypot(x - down.x, y - down.y) <= 4 && s.bridge) {
+        const hitUrl = s.bridge.hitTestLinkAt(x, y);
+        if (hitUrl) openExternalLink(hitUrl);
+      }
+      s.syncTransport?.sendPresence(x, y, true, true);
+      s.commitAndDirty();
+    },
+    onPointerCancel: () => {
+      pendingLinkDown = null;
+      s.isDrawingInk = false;
+      s.bridge?.canvas.pointerCancel();
+      s.syncTransport?.sendPresence(0, 0, false, true);
+      s.refreshOverlayProjection();
+      hooks.markDirty();
+    },
+    onResetModifiers: () => {
+      if (!s.spacePanning) return;
+      s.spacePanning = false;
+      s.bridge?.handleKeyUp("Space", performance.now());
+      s.refreshOverlayProjection();
+      hooks.markDirty();
+    },
+    onHover: (x, y, mods) => {
+      s.hoverPos = { x, y };
+      s.bridge?.canvas.pointerHoverUnified(x, y, mods);
+      hooks.onHoverChanged();
+      if (
+        s.toolMode === "ink" ||
+        s.toolMode === "highlighter" ||
+        s.toolMode === "eraser" ||
+        s.bridge?.canvas.needsRedraw()
+      ) {
+        hooks.markDirty();
+      }
+    },
+    onHoverEnd: (enteredWidgetOverlay) => {
+      s.hoverPos = null;
+      if (!enteredWidgetOverlay) {
+        s.bridge?.canvas.clearHover();
+        hooks.onHoverChanged();
+      }
+      hooks.markDirty();
+    },
+    isActive: () => s.active,
+    onScheduleFrame: hooks.onScheduleFrame,
+  });
+}
+
+function activeDrawReticleRadius(toolMode: ToolMode, toolPrefs: ToolPrefsSnapshot, bridge: CanvasBridge): number {
+  if (!isDrawTool(toolMode)) return Math.max(bridge.canvas.activeEraserRadius(), 4);
+  const hlWidth = (toolPrefs.highlighter_presets ?? [16, 24, 40])[toolPrefs.active_highlighter_preset ?? 1] ?? 24;
+  const width = toolMode === "highlighter" ? hlWidth : bridge.canvas.activePenWidth();
+  return Math.max(width * 0.45 * bridge.canvas.cameraZoom(), 2);
+}
+
+function computeHoverReticle(
+  session: CanvasRuntimeSession,
+  bridge: CanvasBridge,
+  isDark: boolean,
+): HoverReticle | null {
+  if (session.hideReticle || !session.hoverPos) return null;
+  const isDraw = isDrawTool(session.toolMode);
+  if (!isDraw && session.toolMode !== "eraser") return null;
+  const col =
+    session.toolPrefs.color_presets[session.toolPrefs.active_color_index] ?? DEFAULT_TOOL_PREFS.color_presets[0];
+  const lin = col ? oklchToLinearRgba(adaptOklchForTheme(col, isDark)) : { r: 0.25, g: 0.45, b: 0.95, a: 1 };
+  const radius = activeDrawReticleRadius(session.toolMode, session.toolPrefs, bridge);
+  const a = session.toolMode === "highlighter" ? 0.55 : lin.a;
+  return { x: session.hoverPos.x, y: session.hoverPos.y, radius, kind: isDraw ? "pen" : "eraser", ...lin, a };
+}
+
+function createBrowserBoardDeps(
+  mediaOptions?: ImagePassOptions,
+  onFontsUpdated?: () => void,
+): BoardSessionDeps<CanvasBridge, SurfaceRenderer, CanvasSyncHandle> {
+  return {
+    resolveSession: resolveBootSession,
+    setGuestMode: setGuestSessionMode,
+    createRenderer: (el) => createWebGpuRenderer(el, mediaOptions),
+    createBridge: async (boardId) => {
+      const bridge = await createCanvasBridge(boardId, onFontsUpdated ? { onFontsUpdated } : undefined);
+      canvasCallVoid(bridge.canvas, "set_primary_input_coarse", { coarse: isCoarsePrimaryPointer() });
+      return bridge;
+    },
+    loadPrefs: loadUserPrefsJson,
+    createSync: (bridge, boardId, callbacks, opts) =>
+      isVirtualStressBoard(boardId)
+        ? createVirtualStressSync(bridge, callbacks, { boardId, blobCache: mediaOptions?.blobCache })
+        : new CanvasSyncTransport(bridge, boardId, callbacks, opts),
+    listBoards,
+    listFolders,
+    createBoard: (input) => createBoard(input ?? {}),
+  };
+}
+
+function watchPrimaryPointerModality(getBridge: () => CanvasBridge | null, onChange: () => void): () => void {
+  return observePrimaryInputCoarse((coarse) => {
+    const b = getBridge();
+    if (b) canvasCallVoid(b.canvas, "set_primary_input_coarse", { coarse });
+    onChange();
+  });
+}
+
+function stepCanvasFrame(
+  el: HTMLCanvasElement,
+  session: CanvasRuntimeSession,
+  dtSecs: number,
+  isDark: boolean,
+  frameStartMs: number | undefined,
+  viewportSize: { width: number; height: number },
+  profiler: CanvasFrameProfiler,
+): boolean {
+  const { bridge, renderer } = session;
+  if (!bridge) return false;
+  const step = bridge.canvas.stepPresence(dtSecs);
+  const engineRedraw = bridge.canvas.takeNeedsRedraw();
+  if ((step & 1) !== 0) session.setPeers(bridge.readRemotePeers());
+  if ((step & 2) !== 0 || engineRedraw) session.refreshOverlayProjection();
+  let dirty = session.dirty || (step & 2) !== 0 || engineRedraw;
+  if (!dirty || !renderer) {
+    session.dirty = dirty;
+    return renderer !== null && (dirty || step !== 0);
+  }
+  dirty = false;
+  const tStart = frameStartMs ?? performance.now();
+  const reticle = computeHoverReticle(session, bridge, isDark);
+  const viewportW = viewportSize.width > 0 ? viewportSize.width : el.clientWidth;
+  const viewportH = viewportSize.height > 0 ? viewportSize.height : el.clientHeight;
+  const view = bridge.readFrameView({
+    viewportW,
+    viewportH,
+    dpr: window.devicePixelRatio || 1,
+    isDark,
+    reticle,
+  });
+  const tAfterWasm = performance.now();
+  renderer.render(view);
+  const tEnd = performance.now();
+  profiler.record({
+    nowMs: tEnd,
+    wasmPrepMs: tAfterWasm - tStart,
+    gpuRenderMs: tEnd - tAfterWasm,
+    cpuMs: tEnd - tStart,
+    zoom: view.zoom,
+    renderPhase: renderer.lastSlowRenderPhase?.(),
+  });
+  session.dirty = dirty;
+  return step !== 0 || bridge.canvas.needsRedraw() || bridge.canvas.stepPresence(0) !== 0;
 }
 
 function configureTilePool(bridge: CanvasBridge | null, renderer: SurfaceRenderer | null): void {
@@ -105,7 +340,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   const abort = new AbortController();
   const media = { blobCache: new BlobCache(), pdfRasterizer: new PdfRasterizer() };
   const profiler = new CanvasFrameProfiler();
-  const vp = observeCanvasViewportSize(el);
+  const vp = observeElementRect(el, abort.signal);
   session.viewportSize = vp.size;
   let loop: ReturnType<typeof createCanvasRafLoop> | null = null;
   const markDirty = (): void => {
@@ -281,14 +516,13 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     onDirty: markDirty,
     onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),
     onStep: (dtSecs, isDark, frameStartMs) => {
-      const res = stepCanvasFrame(el, session, { dtSecs, isDark, frameStartMs, viewportSize: vp.size, profiler });
+      const keepGoing = stepCanvasFrame(el, session, dtSecs, isDark, frameStartMs, vp.size, profiler);
       cam.flushDragOverlay();
       const canvas = session.bridge?.canvas;
       if (canvas && typeof canvas.isContentOffscreen === "function") {
         session.setContentOffscreen?.(canvas.isContentOffscreen());
       }
-      session.dirty = res.dirty;
-      return session.renderer !== null && (res.dirty || res.presenceActive);
+      return keepGoing;
     },
   });
   session.wakeLoop = () => loop.schedule();

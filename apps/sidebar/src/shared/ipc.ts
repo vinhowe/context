@@ -190,110 +190,6 @@ export interface CanvasLiveFrameLintReport {
   };
 }
 
-/** Renderer asks, main answers. */
-export interface Requests extends BrowserRequests {
-  /** Where the store keeps the log and syncs it. */
-  "store:options": { args: []; result: StoreOptions };
-  /** A web page's title (null: none, or it couldn't be fetched). */
-  "link:title": { args: [url: string]; result: string | null };
-  /** The icon of the site a link is on, as a data URL (null: none). */
-  "link:icon": { args: [url: string]; result: string | null };
-  /** `caption`: take the keyboard back after, to caption it. */
-  "capture:region": { args: [caption: boolean]; result: CaptureResult };
-  /** A picture pasted or dropped into an editor, kept in the asset store: its name there
-   *  (`<sha>.<ext>`), or null if it's not a picture or too big. */
-  "asset:store": { args: [bytes: Uint8Array, ext: string]; result: string | null };
-  "wm:set": { args: [change: LayoutChange]; result: SidebarStatus };
-  "wm:status": { args: []; result: SidebarStatus };
-  /** For poking at from CDP: window manager state, key window, fullscreen. */
-  "wm:debug": { args: []; result: unknown };
-  /** Offline-first issues & copy approvals (main/issues.ts). */
-  "review:load": { args: []; result: ReviewLoadResult };
-  "review:create": { args: [input: ReviewPinCreate]; result: ReviewPin | null };
-  "review:dismiss": { args: [id: string]; result: boolean };
-  "review:copy": { args: [update: ReviewCopyUpdate]; result: ReviewCopyEntry | null };
-  "review:capture": { args: [rect?: ReviewCaptureRect]; result: { bytes: Uint8Array; ext: string } | null };
-  "review:build-info": { args: [sha: string, app?: string]; result: ReviewBuildSummary | null };
-  /** Staged build waiting in `out.next/update.json` (main/update.ts). */
-  "update:pending": { args: []; result: PendingUpdate | null };
-  /** Running and staged build commit SHAs for provenance and verify checks (main/update.ts). */
-  "update:build-info": { args: []; result: BuildInfo };
-  /** Capture a bounded Retina PNG/JPEG snapshot of a live offscreen Canvas app frame. */
-  "canvas-frame:snapshot": { args: [frameId: string]; result: string | null };
-  /** Run live DOM design linting on an Electron offscreen Canvas app frame. */
-  "canvas-frame:inspect": { args: [frameId: string]; result: CanvasLiveFrameLintReport | null };
-  /** Sidebar micro dashboard: current local/SSH disk space + repo SLOC snapshot. */
-  "stats:get": { args: []; result: StatsSnapshot };
-  /** Trigger an immediate disk + SLOC poll for the sidebar micro dashboard. */
-  "stats:refresh": { args: []; result: StatsSnapshot };
-  /** Persist updated warning thresholds for the sidebar micro dashboard. */
-  "stats:set-config": { args: [config: StatsConfig]; result: StatsSnapshot };
-  /** Task Manager: current process/memory snapshot across Context (main/task-manager.ts). */
-  "task-manager:get": { args: []; result: TaskManagerSnapshot };
-  /** Task Manager: trigger immediate process/memory sample. */
-  "task-manager:refresh": { args: []; result: TaskManagerSnapshot };
-  /** Task Manager: run GC, heap snapshot, allocation sampling, reload, focus, or kill. */
-  "task-manager:action": { args: [action: TaskManagerAction]; result: TaskManagerActionResult };
-}
-
-/** Renderer tells main. */
-export interface Commands extends BrowserCommands {
-  /** Give the keyboard back to the app you came from. */
-  "win:yield": [];
-  /** A private thread on the page (or not any more): the window is out of screenshots meanwhile
-   *  (main/ipc.ts registerCaptureIpc). (Named for the window history it once also held back.) */
-  "attention:private": [on: boolean];
-  /** An entry in a tab of the writing window (main/writing.ts), made or brought up. */
-  "write:open": [entry: Id];
-  /** Another tab of the writing window in front. */
-  "write:tab": [to: WriteTabTo];
-  /** A tab of the writing window has saved and may go (main asked: write:close-tab). */
-  "write:tab-closed": [entry: Id];
-  /** Open or focus the primary Context window, optionally jumping to a view, thread, or draft. */
-  "context:open": [target: ContextOpenTarget];
-  /** Show a native OS notification for an agent thread; clicking focuses that thread in Context. */
-  "context:notify": [notification: ContextAgentNotification];
-  /** Dismiss any active OS notification for the given agent thread key (`${environmentId}/${threadId}`). */
-  "context:notify-dismiss": [key: string];
-  /** The primary Context window's page mounted and is listening for `context:navigate`. */
-  "context:ready": [];
-  /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
-  "win:take-keyboard": [];
-  /** How many panes are on screen: the window that many strips wide (main/wm.ts widened). */
-  "win:columns": [n: number];
-  /** The renderer's DOM focus is the ground truth for "the sidebar has the keyboard". */
-  "win:dom-focus": [focused: boolean];
-  /** A summon's entry box is drawn, with the cursor in it (for the timing log, latency.ts). */
-  "win:summon-drawn": [];
-  /** A window of its own (main/popout.ts), at this thread ("": glance). */
-  "win:pop-out": [thread: string];
-  /** Into the diagnostics log (~/Library/Logs/Context/errors.jsonl). */
-  "diag:report": [problem: ProblemReport];
-  /** A frame that took `ms`, in words (main logs it unless it was the Mac's: main/stalls.ts). */
-  "diag:stall": [ms: number, message: string];
-  "open:external": [url: string];
-  "open:asset": [name: string];
-  "clipboard:write": [text: string];
-  /** Usage counts since the last send (main checks them again). */
-  /** The reminders due here to show as notifications now (main shows each once). */
-  "remind:up": [ups: RemindUp[]];
-  "usage:record": [counts: Count[]];
-  /** Apply the staged update by restarting via launchd (main/update.ts). */
-  "update:restart": [];
-  /** Reconcile active offscreen live app frames on the Canvas (main/live-frames.ts). */
-  "canvas-frame:sync": [specs: CanvasLiveFrameSpec[]];
-  /** Forward interactive mouse/wheel/key input to a live offscreen Canvas app frame. */
-  "canvas-frame:input": [frameId: string, event: CanvasLiveFrameInput];
-  /** Reload a live offscreen Canvas app frame. */
-  "canvas-frame:reload": [frameId: string];
-  /** Dispose all live offscreen Canvas app frames owned by this renderer. */
-  "canvas-frame:dispose": [];
-  /** Open or focus the Context Task Manager window (main/task-manager.ts). */
-  "task-manager:open": [];
-  /** Publish aggregated T3 subscription usage limits from Context Shell into StatsService. */
-  "stats:usage-limits": [plans: UsageLimitPlan[]];
-}
-
 /** The writing window's tabs (main/writing.ts). */
 export interface WriteTabs {
   tabs: Id[];
@@ -319,37 +215,156 @@ export type ContextOpenTarget =
       issueId?: string;
     };
 
+type BrandedChannel<C extends string, T> = C & { readonly __ch?: () => C; readonly __ipc?: () => T };
+type ChannelName<S> = S extends { readonly __ch?: () => infer C extends string } ? C : never;
+type SpecOf<V> = V extends { readonly __ipc?: () => infer T } ? T : never;
+
+const reqCh =
+  <C extends string>(ch: C) =>
+  <A extends unknown[] = [], R = undefined>() =>
+    ch as BrandedChannel<C, { args: A; result: R }>;
+const cmdCh =
+  <C extends string>(ch: C) =>
+  <A extends unknown[] = []>() =>
+    ch as BrandedChannel<C, A>;
+const pushCh =
+  <C extends string>(ch: C) =>
+  <P>() =>
+    ch as BrandedChannel<C, P>;
+
+/** Single shared contract for `window.sidebar` (derives Requests/Commands/Pushes types + preload + behavior stub). */
+export const CORE_IPC_SPEC = {
+  invoke: {
+    storeOptions: reqCh("store:options")<[], StoreOptions>(),
+    linkTitle: reqCh("link:title")<[url: string], string | null>(),
+    linkIcon: reqCh("link:icon")<[url: string], string | null>(),
+    capture: reqCh("capture:region")<[caption: boolean], CaptureResult>(),
+    storeAsset: reqCh("asset:store")<[bytes: Uint8Array, ext: string], string | null>(),
+    setLayout: reqCh("wm:set")<[change: LayoutChange], SidebarStatus>(),
+    status: reqCh("wm:status")<[], SidebarStatus>(),
+    debug: reqCh("wm:debug")<[], unknown>(),
+    reviewLoad: reqCh("review:load")<[], ReviewLoadResult>(),
+    reviewCreate: reqCh("review:create")<[input: ReviewPinCreate], ReviewPin | null>(),
+    reviewDismiss: reqCh("review:dismiss")<[id: string], boolean>(),
+    reviewCopy: reqCh("review:copy")<[update: ReviewCopyUpdate], ReviewCopyEntry | null>(),
+    reviewCapture: reqCh("review:capture")<[rect?: ReviewCaptureRect], { bytes: Uint8Array; ext: string } | null>(),
+    reviewBuildInfo: reqCh("review:build-info")<[sha: string, app?: string], ReviewBuildSummary | null>(),
+    pendingUpdate: reqCh("update:pending")<[], PendingUpdate | null>(),
+    buildInfo: reqCh("update:build-info")<[], BuildInfo>(),
+    canvasFramesSnapshot: reqCh("canvas-frame:snapshot")<[frameId: string], string | null>(),
+    canvasFramesInspect: reqCh("canvas-frame:inspect")<[frameId: string], CanvasLiveFrameLintReport | null>(),
+    statsGet: reqCh("stats:get")<[], StatsSnapshot>(),
+    statsRefresh: reqCh("stats:refresh")<[], StatsSnapshot>(),
+    statsSetConfig: reqCh("stats:set-config")<[config: StatsConfig], StatsSnapshot>(),
+    taskManagerGet: reqCh("task-manager:get")<[], TaskManagerSnapshot>(),
+    taskManagerRefresh: reqCh("task-manager:refresh")<[], TaskManagerSnapshot>(),
+    taskManagerAction: reqCh("task-manager:action")<[action: TaskManagerAction], TaskManagerActionResult>(),
+  },
+  send: {
+    remindUp: cmdCh("remind:up")<[ups: RemindUp[]]>(),
+    yieldFocus: cmdCh("win:yield")(),
+    takeKeyboard: cmdCh("win:take-keyboard")(),
+    writingTab: cmdCh("write:tab")<[to: WriteTabTo]>(),
+    writingTabClosed: cmdCh("write:tab-closed")<[entry: Id]>(),
+    openWriting: cmdCh("write:open")<[entry: Id]>(),
+    openContext: cmdCh("context:open")<[target: ContextOpenTarget]>(),
+    contextNotify: cmdCh("context:notify")<[notification: ContextAgentNotification]>(),
+    contextNotifyDismiss: cmdCh("context:notify-dismiss")<[key: string]>(),
+    contextReady: cmdCh("context:ready")(),
+    popOut: cmdCh("win:pop-out")<[thread: string]>(),
+    inPrivate: cmdCh("attention:private")<[on: boolean]>(),
+    reportFocus: cmdCh("win:dom-focus")<[focused: boolean]>(),
+    setColumns: cmdCh("win:columns")<[n: number]>(),
+    summonDrawn: cmdCh("win:summon-drawn")(),
+    report: cmdCh("diag:report")<[problem: ProblemReport]>(),
+    reportStall: cmdCh("diag:stall")<[ms: number, message: string]>(),
+    openExternal: cmdCh("open:external")<[url: string]>(),
+    openAsset: cmdCh("open:asset")<[name: string]>(),
+    copy: cmdCh("clipboard:write")<[text: string]>(),
+    recordUsage: cmdCh("usage:record")<[counts: Count[]]>(),
+    restartToUpdate: cmdCh("update:restart")(),
+    canvasFramesSync: cmdCh("canvas-frame:sync")<[specs: CanvasLiveFrameSpec[]]>(),
+    canvasFramesInput: cmdCh("canvas-frame:input")<[frameId: string, event: CanvasLiveFrameInput]>(),
+    canvasFramesReload: cmdCh("canvas-frame:reload")<[frameId: string]>(),
+    canvasFramesDispose: cmdCh("canvas-frame:dispose")(),
+    openTaskManager: cmdCh("task-manager:open")(),
+    statsSetUsageLimits: cmdCh("stats:usage-limits")<[plans: UsageLimitPlan[]]>(),
+  },
+  on: {
+    onRemindSaid: pushCh("remind:said")<{ entry: Id; day: string; words: string }>(),
+    onCaptured: pushCh("capture:done")<Attachment>(),
+    onYielding: pushCh("win:yielding")<null>(),
+    onSummon: pushCh("win:summon")<SummonTarget>(),
+    onWritingOpen: pushCh("write:open")<Id[]>(),
+    onWritingTabs: pushCh("write:tabs")<WriteTabs>(),
+    onWritingCloseTab: pushCh("write:close-tab")<Id>(),
+    onWarm: pushCh("win:warm")<null>(),
+    onContextNavigate: pushCh("context:navigate")<ContextOpenTarget>(),
+    onInset: pushCh("win:inset")<number>(),
+    onCycle: pushCh("win:cycle")<CyclePhase>(),
+    onStatus: pushCh("wm:changed")<SidebarStatus>(),
+    onUpdateChanged: pushCh("update:changed")<PendingUpdate | null>(),
+    onStatsSnapshot: pushCh("stats:snapshot")<StatsSnapshot>(),
+    onStatsRefreshUsageLimits: pushCh("stats:refresh-usage-limits")<null>(),
+    onTaskManagerSnapshot: pushCh("task-manager:snapshot")<TaskManagerSnapshot>(),
+  },
+  listen: {
+    onCanvasFrameStatus: pushCh("canvas-frame:status")<CanvasLiveFrameStatus>(),
+  },
+} as const;
+
+type CoreInvokeMap = typeof CORE_IPC_SPEC.invoke;
+type CoreSendMap = typeof CORE_IPC_SPEC.send;
+type CoreOnMap = typeof CORE_IPC_SPEC.on;
+type CoreListenMap = typeof CORE_IPC_SPEC.listen;
+type CorePushMap = CoreOnMap & CoreListenMap;
+
+/** Renderer asks, main answers. */
+export type Requests = BrowserRequests & {
+  [K in keyof CoreInvokeMap as ChannelName<CoreInvokeMap[K]>]: SpecOf<CoreInvokeMap[K]>;
+};
+
+/** Renderer tells main. */
+export type Commands = BrowserCommands & {
+  [K in keyof CoreSendMap as ChannelName<CoreSendMap[K]>]: SpecOf<CoreSendMap[K]>;
+};
+
 /** Main tells the renderer. */
-export interface Pushes extends BrowserPushes {
-  /** What was said in reply to a reminder's notification (main/remind.ts). */
-  "remind:said": { entry: Id; day: string; words: string };
-  "wm:changed": SidebarStatus;
-  /** A capture taken from the global shortcut: its picture, kept (the renderer writes its entry). */
-  "capture:done": Attachment;
-  /** ⇧Esc: the keyboard is about to go back to the previous app. */
-  "win:yielding": null;
-  "win:summon": SummonTarget;
-  /** The entries open in the writing window's tabs now (main/writing.ts): their rows say so. */
-  "write:open": Id[];
-  /** The writing window's tabs, in order, and the one in front. */
-  "write:tabs": WriteTabs;
-  /** A tab of the writing window is closing (⌘W): save it, then say it may go (write:tab-closed). */
-  "write:close-tab": Id;
-  /** Navigate the primary Context window to a specific surface, thread, or draft (main/context-window.ts). */
-  "context:navigate": ContextOpenTarget;
-  /** How far down what's in the window starts: below a notification banner (or 0). */
-  "win:inset": number;
-  /** Every few seconds: go over what a key will need, so it stays in memory (warm.ts). */
-  "win:warm": null;
-  "win:cycle": CyclePhase;
-  /** Staged desktop update appeared or changed (main/update.ts). */
-  "update:changed": PendingUpdate | null;
-  /** Lifecycle status change for an Electron offscreen Canvas app frame. */
-  "canvas-frame:status": CanvasLiveFrameStatus;
-  /** Updated micro-dashboard stats snapshot (main/stats.ts). */
-  "stats:snapshot": StatsSnapshot;
-  /** Ask Context Shell to refresh live T3 provider usage limits when the user refreshes stats. */
-  "stats:refresh-usage-limits": null;
-  /** Live Task Manager process snapshot (main/task-manager.ts). */
-  "task-manager:snapshot": TaskManagerSnapshot;
-}
+export type Pushes = BrowserPushes & {
+  [K in keyof CorePushMap as ChannelName<CorePushMap[K]>]: SpecOf<CorePushMap[K]>;
+};
+
+export type CorePreloadApi = {
+  [K in keyof CoreInvokeMap]: SpecOf<CoreInvokeMap[K]> extends { args: infer A extends unknown[]; result: infer Res }
+    ? (...args: A) => Promise<Res>
+    : never;
+} & {
+  [K in keyof CoreSendMap]: SpecOf<CoreSendMap[K]> extends infer A extends unknown[] ? (...args: A) => void : never;
+} & {
+  [K in keyof CoreOnMap]: (cb: (payload: SpecOf<CoreOnMap[K]>) => void) => void;
+} & {
+  [K in keyof CoreListenMap]: (cb: (payload: SpecOf<CoreListenMap[K]>) => void) => () => void;
+};
+
+export const DESKTOP_BRIDGE_INVOKE = {
+  getLocalEnvironmentBearerToken: reqCh("agents-bridge:local-token")<[], unknown>(),
+  getConnectionCatalog: reqCh("agents-bridge:catalog-get")<[], string | null>(),
+  setConnectionCatalog: reqCh("agents-bridge:catalog-set")<[raw: unknown], boolean>(),
+  discoverSshHosts: reqCh("agents-bridge:ssh-discover")<[], unknown>(),
+  resolveSshHost: reqCh("agents-bridge:ssh-resolve")<[alias: unknown], unknown>(),
+  ensureSshEnvironment: reqCh("agents-bridge:ssh-ensure")<[target: unknown, opts: unknown], unknown>(),
+  disconnectSshEnvironment: reqCh("agents-bridge:ssh-disconnect")<[target: unknown], unknown>(),
+  fetchSshEnvironmentDescriptor: reqCh("agents-bridge:ssh-descriptor")<[httpBaseUrl: unknown], unknown>(),
+  bootstrapSshBearerSession: reqCh("agents-bridge:ssh-bootstrap")<
+    [httpBaseUrl: unknown, credential: unknown],
+    unknown
+  >(),
+  fetchSshSessionState: reqCh("agents-bridge:ssh-session")<[httpBaseUrl: unknown, bearerToken: unknown], unknown>(),
+  resolveSshPasswordPrompt: reqCh("agents-bridge:ssh-prompt-resolve")<[requestId: unknown, password: unknown]>(),
+} as const;
+
+export type DesktopBridgeRequests = {
+  [K in keyof typeof DESKTOP_BRIDGE_INVOKE as ChannelName<(typeof DESKTOP_BRIDGE_INVOKE)[K]>]: SpecOf<
+    (typeof DESKTOP_BRIDGE_INVOKE)[K]
+  >;
+};

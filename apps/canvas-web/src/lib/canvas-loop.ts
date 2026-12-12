@@ -1,3 +1,5 @@
+import { observeDarkTheme } from "./dom-observers.ts";
+
 interface LoopHooks {
   signal: AbortSignal;
   targetEl?: Element | undefined;
@@ -12,16 +14,14 @@ interface LoopHooks {
   onStep: (dtSecs: number, isDark: boolean, frameStartMs?: number) => boolean;
 }
 
-function attachWakeListeners(targetEl: Element | undefined, mediaDark: MediaQueryList, wake: () => void): () => void {
+function attachWakeListeners(targetEl: Element | undefined, wake: () => void): () => void {
   const visualViewport = window.visualViewport;
   const resizeObserver = targetEl && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => wake()) : null;
   if (resizeObserver && targetEl) resizeObserver.observe(targetEl);
-  mediaDark.addEventListener("change", wake);
   window.addEventListener("resize", wake);
   visualViewport?.addEventListener("resize", wake);
   return () => {
     resizeObserver?.disconnect();
-    mediaDark.removeEventListener("change", wake);
     window.removeEventListener("resize", wake);
     visualViewport?.removeEventListener("resize", wake);
   };
@@ -29,7 +29,6 @@ function attachWakeListeners(targetEl: Element | undefined, mediaDark: MediaQuer
 
 /** Drive demand-driven canvas frames, stopping RAF whenever canvas, presence, and input springs settle. */
 export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop: () => void; schedule: () => void } {
-  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
   const getNow = hooks.now ?? (() => performance.now());
   let rafId = 0;
   let started = false;
@@ -38,6 +37,11 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   let lastActivityMs = 0;
   const active = (): boolean => (hooks.isActive ? hooks.isActive() : true);
   const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0 && !inTick && active();
+  const wake = (): void => {
+    hooks.onDirty();
+    schedule();
+  };
+  const darkTheme = observeDarkTheme(wake);
   const tick = (nowMs: number): void => {
     rafId = 0;
     if (!started || hooks.signal.aborted || !active()) return;
@@ -48,7 +52,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
     let keepGoing: boolean;
     try {
       if (hooks.input.flushFrame(nowMs)) hooks.onDirty();
-      keepGoing = hooks.onStep(dtSecs, mediaDark.matches, tickStartMs);
+      keepGoing = hooks.onStep(dtSecs, darkTheme.matches, tickStartMs);
     } finally {
       inTick = false;
     }
@@ -63,10 +67,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
     lastTickMs = now;
     rafId = requestAnimationFrame(tick);
   };
-  const detach = attachWakeListeners(hooks.targetEl, mediaDark, () => {
-    hooks.onDirty();
-    schedule();
-  });
+  const detach = attachWakeListeners(hooks.targetEl, wake);
   return {
     start: () => {
       started = true;
@@ -76,6 +77,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
       started = false;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       rafId = 0;
+      darkTheme.dispose();
       detach();
     },
     schedule,

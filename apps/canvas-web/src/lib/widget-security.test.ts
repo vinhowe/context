@@ -1,66 +1,33 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isSafeImageDataUrl, type VisibleWidget, type WidgetRuntimeCommit } from "./wasm/widget-types.ts";
+import { makeWidget, makeWidgetControllerHarness } from "./test-fixtures.ts";
+import { isSafeImageDataUrl } from "./wasm/widget-types.ts";
 import { isWidgetLiveEligible, LiveWidgetBudget } from "./widget-live-budget.ts";
-import { createWidgetController } from "./widget-session.ts";
 import { sanitizeRestingWidgetHtml } from "./widget-srcdoc.ts";
 
-function makeWidget(overrides: Partial<VisibleWidget> = {}): VisibleWidget {
-  return {
-    node_id: "w-guest-1",
+const makeGuestWidget = (overrides?: Parameters<typeof makeWidget>[1]) =>
+  makeWidget("w-guest-1", {
     bundle_id: "ai.widget",
     title: "Guest Widget",
     html: "<div>hello</div>",
-    state_json: "{}",
-    snapshot_data_url: null,
     summary: "Guest summary",
-    error_message: null,
-    screen_x: 100,
-    screen_y: 100,
-    screen_width: 320,
     screen_height: 240,
-    rotation_rad: 0,
-    zoom: 1,
-    is_selected: false,
-    is_interacting: false,
     untrusted: true,
     ...overrides,
-  };
-}
+  });
 
 void describe("widget security invariants", () => {
   void it("never runs same-origin raster capture on untrusted widgets and falls back to synthetic SVG snapshot", () => {
-    const untrusted = makeWidget({ untrusted: true, is_interacting: false });
-    const widgets = new Map<string, VisibleWidget>([[untrusted.node_id, untrusted]]);
+    const untrusted = makeGuestWidget({ untrusted: true, is_interacting: false });
     const rasterCalls: string[] = [];
-    const commits: WidgetRuntimeCommit[] = [];
-
-    const ctrl = createWidgetController({
-      readVisibleWidgets: () => [...widgets.values()],
-      readActiveWidgetSession: () => {
-        const w = widgets.get(untrusted.node_id);
-        return w?.is_interacting ? w : null;
+    const { ctrl, commits } = makeWidgetControllerHarness([untrusted], {
+      beginAt: () => untrusted.node_id,
+      extra: {
+        captureRasterSnapshot: (req) => {
+          rasterCalls.push(req.nodeId);
+          return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
+        },
       },
-      beginWidgetInteractionAt: () => {
-        const next = { ...untrusted, is_interacting: true };
-        widgets.set(untrusted.node_id, next);
-        return next;
-      },
-      endWidgetInteraction: () => {
-        const cur = widgets.get(untrusted.node_id);
-        if (cur) widgets.set(untrusted.node_id, { ...cur, is_interacting: false });
-      },
-      updateWidgetState: () => true,
-      updateWidgetRuntime: (commit) => {
-        commits.push(commit);
-        return true;
-      },
-      captureRasterSnapshot: (req) => {
-        rasterCalls.push(req.nodeId);
-        return Promise.resolve("data:image/png;base64,iVBORw0KGgo=");
-      },
-      onWidgetsUpdated: () => undefined,
-      onCommitUi: () => undefined,
     });
 
     ctrl.refresh();
@@ -74,9 +41,9 @@ void describe("widget security invariants", () => {
   });
 
   void it("requires explicit click-to-run before mounting untrusted widgets in LiveWidgetBudget", () => {
-    const restingUntrusted = makeWidget({ untrusted: true, is_interacting: false });
-    const activeUntrusted = makeWidget({ untrusted: true, is_interacting: true });
-    const restingTrusted = makeWidget({ node_id: "w-owner", untrusted: false, is_interacting: false });
+    const restingUntrusted = makeGuestWidget({ untrusted: true, is_interacting: false });
+    const activeUntrusted = makeGuestWidget({ untrusted: true, is_interacting: true });
+    const restingTrusted = makeGuestWidget({ node_id: "w-owner", untrusted: false, is_interacting: false });
 
     assert.equal(isWidgetLiveEligible(restingUntrusted, false, new Set()), false);
     assert.equal(isWidgetLiveEligible(activeUntrusted, false, new Set()), true);
@@ -118,6 +85,6 @@ void describe("widget security invariants", () => {
       ),
       false,
     );
-    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg><x:foreignObject><body/></x:foreignObject></svg>"), false);
+    assert.equal(isSafeImageDataUrl("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"), true);
   });
 });

@@ -1,66 +1,11 @@
 use super::*;
 use crate::api::{SearchQuery, search_handler};
-use crate::test_support::TestStateBuilder;
+use crate::test_support::{TestApp, TestStateBuilder, sample_card_node, seed_ink_stroke};
 use axum::extract::Query;
-use canvas_math::{Oklch, Rect, Vec2};
-use canvas_schema::{InkPointDelta, InkStroke, Node, NodeId, NodeKind};
-use std::collections::BTreeMap;
+use canvas_math::Rect;
 
-pub(super) fn test_state() -> Arc<AppState> {
-    TestStateBuilder::new().origin_secret(None).build()
-}
-
-pub(super) async fn call_tool(state: &Arc<AppState>, name: &str, arguments: Value) -> Value {
-    let (_, Json(resp)) = mcp_handler(
-        HeaderMap::new(),
-        State(Arc::clone(state)),
-        Json(JsonRpcRequest {
-            id: Some(json!(1)),
-            method: "tools/call".to_owned(),
-            params: json!({ "name": name, "arguments": arguments }),
-        }),
-    )
-    .await;
-    resp.result.unwrap()
-}
-
-pub(super) async fn seed_ink_stroke(state: &Arc<AppState>, board_id: &str, node_id: &str) {
-    state
-        .hub
-        .dispatch_agent_command(
-            &BoardId(board_id.to_owned()),
-            &Command::CreateNode {
-                node: Node {
-                    id: NodeId(node_id.to_owned()),
-                    parent: None,
-                    bounds: Rect::new(360.0, 20.0, 120.0, 40.0),
-                    rotation_rad: 0.0,
-                    z_order: format!("z-{node_id}"),
-                    kind: NodeKind::Ink(InkStroke {
-                        origin: Vec2::new(360.0, 20.0),
-                        created_at_ms: 100,
-                        color: Oklch::new(0.2, 0.0, 0.0, 1.0),
-                        base_width: 3.0,
-                        points: vec![InkPointDelta {
-                            dx: 0.0,
-                            dy: 0.0,
-                            dt_ms: 0,
-                            pressure: 0.6,
-                            tilt_x: 0.0,
-                            tilt_y: 0.0,
-                        }],
-                        ocr_text: None,
-                        ocr_confidence: None,
-                        ocr_lang: None,
-                        ocr_updated_at_ms: None,
-                    }),
-                    extra: BTreeMap::new(),
-                },
-                agent_turn: None,
-            },
-        )
-        .await
-        .unwrap();
+pub(super) fn test_app() -> TestApp {
+    TestApp::new(TestStateBuilder::new().origin_secret(None).build())
 }
 
 pub(super) async fn search_api_board_ids(state: &Arc<AppState>, q: &str) -> Vec<String> {
@@ -81,26 +26,20 @@ pub(super) async fn search_api_board_ids(state: &Arc<AppState>, q: &str) -> Vec<
 
 #[tokio::test]
 async fn mcp_tools_list_includes_widget_and_ocr_tools() {
-    let state = test_state();
-    let (_, Json(list_resp)) = mcp_handler(
-        HeaderMap::new(),
-        State(Arc::clone(&state)),
-        Json(JsonRpcRequest {
-            id: Some(json!(1)),
-            method: "tools/list".to_owned(),
-            params: Value::Null,
-        }),
-    )
-    .await;
-    let result = list_resp.result.unwrap();
+    let app = test_app();
+    let result = app.call_mcp_owner_raw("tools/list", Value::Null).await;
     let tools = result["tools"].as_array().unwrap();
     let tool_names: Vec<&str> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
-    assert!(tool_names.contains(&"canvas_create_board"));
-    assert!(tool_names.contains(&"canvas_create_widget"));
-    assert!(tool_names.contains(&"canvas_update_widget"));
-    assert!(tool_names.contains(&"canvas_get_widget_snapshot"));
-    assert!(tool_names.contains(&"canvas_write_ink_ocr"));
-    assert!(tool_names.contains(&"canvas_render_viewport"));
+    for expected in [
+        "canvas_create_board",
+        "canvas_create_widget",
+        "canvas_update_widget",
+        "canvas_get_widget_snapshot",
+        "canvas_write_ink_ocr",
+        "canvas_render_viewport",
+    ] {
+        assert!(tool_names.contains(&expected));
+    }
     for tool in tools {
         let ann = tool.get("annotations").expect("tool annotations");
         assert!(ann["readOnlyHint"].is_boolean());
@@ -117,17 +56,13 @@ async fn mcp_tools_list_includes_widget_and_ocr_tools() {
 
 #[tokio::test]
 async fn mcp_create_board_supports_explicit_and_generated_ids() {
-    let state = test_state();
-    let created = call_tool(
-        &state,
-        "canvas_create_board",
-        json!({
-            "id": "demo-3d-board",
-            "title": "3D Demos",
-            "tags": ["3d", "webgl2"]
-        }),
-    )
-    .await;
+    let app = test_app();
+    let created = app
+        .call_mcp_owner(
+            "canvas_create_board",
+            json!({ "id": "demo-3d-board", "title": "3D Demos", "tags": ["3d", "webgl2"] }),
+        )
+        .await;
     assert!(created.get("isError").is_none());
     assert_eq!(
         created["structuredContent"]["board"]["id"],
@@ -138,23 +73,24 @@ async fn mcp_create_board_supports_explicit_and_generated_ids() {
         json!("3D Demos")
     );
 
-    let dup = call_tool(
-        &state,
-        "canvas_create_board",
+    for args in [
         json!({ "id": "demo-3d-board", "title": "Duplicate" }),
-    )
-    .await;
-    assert_eq!(dup["isError"], json!(true));
+        json!({ "id": "../bad/id" }),
+    ] {
+        assert_eq!(
+            app.call_mcp_owner("canvas_create_board", args).await["isError"],
+            json!(true)
+        );
+    }
 
-    let bad = call_tool(&state, "canvas_create_board", json!({ "id": "../bad/id" })).await;
-    assert_eq!(bad["isError"], json!(true));
-
-    let generated = call_tool(&state, "canvas_create_board", json!({})).await;
+    let generated = app.call_mcp_owner("canvas_create_board", json!({})).await;
     assert!(generated.get("isError").is_none());
-    let gen_id = generated["structuredContent"]["board"]["id"]
-        .as_str()
-        .unwrap();
-    assert!(gen_id.starts_with("brd_"));
+    assert!(
+        generated["structuredContent"]["board"]["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("brd_")
+    );
     assert_eq!(
         generated["structuredContent"]["board"]["title"],
         json!("Untitled Board")
@@ -163,10 +99,10 @@ async fn mcp_create_board_supports_explicit_and_generated_ids() {
 
 #[tokio::test]
 async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
-    let state = test_state();
+    let app = test_app();
     let missing_id = "missing-board-xyz";
     let missing_board = BoardId(missing_id.to_owned());
-    assert!(!state.store.board_exists(&missing_board));
+    assert!(!app.state.store.board_exists(&missing_board));
 
     let cases = [
         (
@@ -177,42 +113,24 @@ async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
             "canvas_dispatch_command",
             json!({
                 "board_id": missing_id,
-                "command": {
-                    "cmd": "delete_nodes",
-                    "ids": ["missing-node"],
-                    "agent_turn": null
-                }
+                "command": { "cmd": "delete_nodes", "ids": ["missing-node"], "agent_turn": null }
             }),
         ),
         (
             "canvas_create_widget",
-            json!({
-                "board_id": missing_id,
-                "bundle_id": "ai.phantom"
-            }),
+            json!({ "board_id": missing_id, "bundle_id": "ai.phantom" }),
         ),
         (
             "canvas_edit_card_text",
-            json!({
-                "board_id": missing_id,
-                "node_id": "card-missing",
-                "insert_text": "Phantom edit"
-            }),
+            json!({ "board_id": missing_id, "node_id": "card-missing", "insert_text": "Phantom edit" }),
         ),
         (
             "canvas_undo_agent_turn",
-            json!({
-                "board_id": missing_id,
-                "agent_turn": "turn-missing"
-            }),
+            json!({ "board_id": missing_id, "agent_turn": "turn-missing" }),
         ),
         (
             "canvas_update_widget",
-            json!({
-                "board_id": missing_id,
-                "node_id": "w-missing",
-                "title": "Phantom"
-            }),
+            json!({ "board_id": missing_id, "node_id": "w-missing", "title": "Phantom" }),
         ),
         (
             "canvas_get_widget_snapshot",
@@ -229,7 +147,7 @@ async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
     ];
 
     for (tool, args) in cases {
-        let res = call_tool(&state, tool, args).await;
+        let res = app.call_mcp_owner(tool, args).await;
         assert_eq!(res["isError"], json!(true), "expected error for {tool}");
         assert_eq!(
             res["content"][0]["text"],
@@ -238,15 +156,15 @@ async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
         );
     }
 
-    assert!(!state.store.board_exists(&missing_board));
+    assert!(!app.state.store.board_exists(&missing_board));
     assert!(
-        state
+        app.state
             .store
             .list_persisted_boards(&BoardListFilter::default())
             .is_empty()
     );
     assert!(
-        search_api_board_ids(&state, "missing-board-xyz")
+        search_api_board_ids(&app.state, "missing-board-xyz")
             .await
             .is_empty()
     );
@@ -255,64 +173,47 @@ async fn mcp_existing_node_tools_fail_closed_without_phantom_board_creation() {
 #[tokio::test]
 async fn mcp_render_viewport_returns_valid_png_with_cards_and_ink() {
     use base64::Engine as _;
-    let state = test_state();
-    let _ = state
+    let app = test_app();
+    let _ = app
+        .state
         .hub
         .bootstrap_default_board(&BoardId("home".to_owned()))
         .await;
-    seed_ink_stroke(&state, "home", "ink-render-1").await;
-    state
+    seed_ink_stroke(&app.state, "home", "ink-render-1").await;
+    let card = sample_card_node(
+        "card-render-1",
+        "card:render1",
+        Rect::new(40.0, 40.0, 280.0, 140.0),
+        "a0",
+    );
+    app.state
         .hub
-        .dispatch_agent_command(
-            &BoardId("home".to_owned()),
-            &Command::CreateNode {
-                node: Node {
-                    id: NodeId("card-render-1".to_owned()),
-                    parent: None,
-                    bounds: Rect::new(40.0, 40.0, 280.0, 140.0),
-                    rotation_rad: 0.0,
-                    z_order: "a0".to_owned(),
-                    kind: NodeKind::Card {
-                        text_key: "card:render1".to_owned(),
-                        fill: Oklch::new(0.99, 0.0, 0.0, 1.0),
-                        style: canvas_schema::CardStyle::card(),
-                    },
-                    extra: BTreeMap::new(),
-                },
-                agent_turn: None,
-            },
-        )
+        .dispatch_agent_command(&BoardId("home".to_owned()), &Command::create(card))
         .await
         .unwrap();
-    let _ = call_tool(
-        &state,
-        "canvas_edit_card_text",
-        json!({
-            "board_id": "home",
-            "node_id": "card-render-1",
-            "utf16_start": 0,
-            "utf16_delete_len": 0,
-            "insert_text": "# Slice 6B\nHeadless GPU-parity PNG"
-        }),
-    )
-    .await;
+    let _ = app
+        .call_mcp_owner(
+            "canvas_edit_card_text",
+            json!({
+                "board_id": "home",
+                "node_id": "card-render-1",
+                "utf16_start": 0,
+                "utf16_delete_len": 0,
+                "insert_text": "# Slice 6B\nHeadless GPU-parity PNG"
+            }),
+        )
+        .await;
 
-    let res = call_tool(
-        &state,
-        "canvas_render_viewport",
-        json!({
-            "board_id": "home",
-            "width": 640,
-            "height": 400,
-            "is_dark": false
-        }),
-    )
-    .await;
+    let res = app
+        .call_mcp_owner(
+            "canvas_render_viewport",
+            json!({ "board_id": "home", "width": 640, "height": 400, "is_dark": false }),
+        )
+        .await;
     assert_eq!(res["content"][0]["type"], json!("image"));
     assert_eq!(res["content"][0]["mimeType"], json!("image/png"));
-    let b64 = res["content"][0]["data"].as_str().unwrap();
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(b64)
+        .decode(res["content"][0]["data"].as_str().unwrap())
         .unwrap();
     assert!(bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
     assert_eq!(

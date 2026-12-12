@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { copy, copyText, draftAt, isCopy, plain, resolveCopyRef, variant, type CopyEntryLookup } from "./copy-ref.ts";
-import type { CopyEntry } from "./toml.js";
+import type { CopyEntry } from "@context/issues/core";
 
 const entries: Record<string, CopyEntry> = {
   "sample.approved": { status: "approved", template: "Archived {title}" },

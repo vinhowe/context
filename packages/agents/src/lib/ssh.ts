@@ -4,17 +4,22 @@
  * a local port to it. This is the full app's glue between that and client-runtime's connection
  * layer (`apps/web/src/connection/platform.ts`), which pairs, saves and reconnects.
  */
+import { fuzzyFilter, type FuzzyMatch } from "@context/ui/keys";
 import { ConnectionBlockedError, ConnectionTransientError, sshTargetKey } from "@t3tools/client-runtime/connection";
 import type { ClientCapabilities } from "@t3tools/client-runtime/platform";
 import {
   AuthStandardClientScopes,
   type DesktopBridge,
+  type DesktopDiscoveredSshHost,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import { nav } from "../keys/nav.svelte";
+import type { PickerItem } from "../keys/picker";
+import { copy } from "./copy";
 import { desktopBridge } from "./desktop";
 
 function preparationError(cause: unknown) {
@@ -190,4 +195,106 @@ export function formatSshTarget(target: DesktopSshEnvironmentTarget): string {
 export function sshTargetAlias(target: DesktopSshEnvironmentTarget): string | null {
   const alias = target.alias.trim();
   return alias !== "" && alias !== target.hostname.trim() ? alias : null;
+}
+
+// ── SSH picker host rows & password prompts ────────────────────────────────────
+
+export const HOST_ROW = "host:";
+export const TYPED_ROW = "typed:";
+export const MACHINE_ROW = "machine:";
+
+export interface KnownMachine {
+  readonly id: string;
+  readonly label: string;
+  readonly address: string | null;
+}
+
+export function sshRows(
+  query: string,
+  hosts: readonly DesktopDiscoveredSshHost[],
+  knownMachines: readonly KnownMachine[],
+): FuzzyMatch<PickerItem>[] {
+  // A host can be in both ~/.ssh/config and known_hosts; the config entry says more.
+  const unique = [...hosts]
+    .toSorted((a, b) => Number(a.source !== "ssh-config") - Number(b.source !== "ssh-config"))
+    .filter((host, index, all) => all.findIndex((other) => other.alias === host.alias) === index);
+  const rows: FuzzyMatch<PickerItem>[] = fuzzyFilter(unique, query, (host) => host.alias).map(
+    ({ item: host, score, positions }) => {
+      const address = formatSshTarget(host);
+      const saved = knownMachines.find((machine) => machine.address === address || machine.address === host.alias);
+      return {
+        item: saved
+          ? {
+              value: `${MACHINE_ROW}${saved.id}`,
+              label: host.alias,
+              detail: copy("agents.ssh.connected", { label: saved.label }),
+            }
+          : {
+              value: `${HOST_ROW}${host.alias}`,
+              label: host.alias,
+              detail: host.source === "ssh-config" ? address : copy("agents.ssh.known_host", { address }),
+            },
+        score,
+        positions,
+      };
+    },
+  );
+  const typed = query.trim();
+  const target = parseSshTarget(typed);
+  if (target && !hosts.some((host) => host.alias === typed)) {
+    rows.push({
+      item: {
+        value: `${TYPED_ROW}${typed}`,
+        label: copy("agents.ssh.connect_to", { host: typed }),
+        detail: formatSshTarget(target),
+      },
+      score: 0,
+      positions: [],
+    });
+  }
+  return rows;
+}
+
+export function startSshPrompts(): () => void {
+  const bridge = desktopBridge;
+  if (!bridge) return () => undefined;
+  let open: string | null = null;
+  const answer = (requestId: string, password: string | null) => {
+    if (open === requestId) open = null;
+    bridge.resolveSshPasswordPrompt(requestId, password).catch(() => undefined);
+  };
+  const stopPrompts = bridge.onSshPasswordPrompt((request) => {
+    open = request.requestId;
+    const who = request.username ? `${request.username}@${request.destination}` : request.destination;
+    nav.openPicker({
+      title: copy("agents.ssh.prompt_title", { who }),
+      items: [],
+      secret: true,
+      source: {
+        rows: () => [
+          {
+            item: {
+              value: "send",
+              label: request.prompt.trim() || copy("agents.ssh.password"),
+              detail: copy("agents.ssh.enter_sends"),
+            },
+            score: 0,
+            positions: [],
+          },
+        ],
+        empty: () => "",
+      },
+      onPick: (_value, password) => answer(request.requestId, password),
+      onCancel: () => answer(request.requestId, null),
+    });
+  });
+  const stopSettled = bridge.onSshPasswordPromptSettled((requestId) => {
+    if (open !== requestId) return;
+    open = null;
+    if (nav.picker?.secret) nav.picker = null;
+  });
+  return () => {
+    stopPrompts();
+    stopSettled();
+  };
 }

@@ -12,7 +12,6 @@
   import { rectFromDrag, viewportRectToNormBox } from "./shot-annotate.ts";
   import { createHttpReviewTransport, type ReviewTransport } from "./transport.ts";
   import { MIN_VIDEO_RECT_PX } from "./video-recorder.ts";
-  import VideoRecordingHud from "./VideoRecordingHud.svelte";
 
   interface Props {
     copy?: CopyReviewAdapter | undefined;
@@ -45,7 +44,6 @@
   const contextCopy = getCopyStore();
   const activeCopy = $derived(copy ?? contextCopy);
 
-  let copiedPrompt = $state(false);
   let dragStart = $state<{ x: number; y: number } | null>(null);
   let dragRect = $state<{ x: number; y: number; width: number; height: number } | null>(null);
 
@@ -103,14 +101,6 @@
     const picked = pickInspectTarget(e.clientX, e.clientY);
     devFeedback.selectTarget(picked);
     devFeedback.hovered = picked;
-  }
-
-  async function copyAgentPrompt(): Promise<void> {
-    await navigator.clipboard.writeText(devFeedback.formatPromptForAgent());
-    copiedPrompt = true;
-    setTimeout(() => {
-      copiedPrompt = false;
-    }, 1500);
   }
 
   function startRegionCapture(): void {
@@ -215,7 +205,6 @@
 {/if}
 
 <CaptureHud dragging={dragRect !== null} onCancel={stopInspect} />
-<VideoRecordingHud />
 
 {#if dragRect}
   <div
@@ -261,28 +250,10 @@
 
 <DevPill
   {app}
-  inspecting={devFeedback.inspecting}
-  draftCount={activeCopy?.draftCount ?? 0}
-  openPinCount={devFeedback.openPins.length}
-  {copiedPrompt}
-  feedbackFileLabel={devFeedback.feedbackLabel}
-  buildBranch={devFeedback.buildBranch}
-  buildCommit={devFeedback.buildCommit}
-  buildDirty={devFeedback.buildDirty}
-  buildOpen={devFeedback.buildPopoverOpen}
-  pendingUpdate={devFeedback.pendingUpdate}
-  restartingUpdate={devFeedback.restartingUpdate}
+  copy={activeCopy}
   {anchor}
   {offset}
   {wrapperClass}
   onToggleInspect={toggleInspect}
   onRegionCapture={startRegionCapture}
-  onQuickIssue={() => void devFeedback.openQuickIssue(true)}
-  onToggleDrawer={() => {
-    devFeedback.buildPopoverOpen = false;
-    devFeedback.drawerOpen = !devFeedback.drawerOpen;
-  }}
-  onToggleBuild={() => devFeedback.toggleBuildPopover()}
-  onRestartUpdate={() => devFeedback.restartToUpdate()}
-  onCopyPrompt={() => void copyAgentPrompt()}
 />

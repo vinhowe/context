@@ -9,31 +9,25 @@ use rusqlite::{Connection, params};
 use std::sync::Mutex;
 
 fn make_card(id: &str, text_key: &str) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: None,
-        bounds: Rect::new(0.0, 0.0, 200.0, 120.0),
-        rotation_rad: 0.0,
-        z_order: "a0".to_owned(),
-        kind: NodeKind::Card {
+    Node::new(
+        NodeId(id.to_owned()),
+        Rect::new(0.0, 0.0, 200.0, 120.0),
+        "a0",
+        NodeKind::Card {
             text_key: text_key.to_owned(),
             fill: Oklch::new(0.95, 0.01, 0.0, 1.0),
             style: CardStyle::default(),
         },
-        extra: std::collections::BTreeMap::new(),
-    }
+    )
 }
 
 fn make_section(id: &str, title: &str) -> Node {
-    Node {
-        id: NodeId(id.to_owned()),
-        parent: None,
-        bounds: Rect::new(0.0, 0.0, 400.0, 400.0),
-        rotation_rad: 0.0,
-        z_order: "a0".to_owned(),
-        kind: NodeKind::section(title, Oklch::new(0.9, 0.02, 200.0, 0.5)),
-        extra: std::collections::BTreeMap::new(),
-    }
+    Node::new(
+        NodeId(id.to_owned()),
+        Rect::new(0.0, 0.0, 400.0, 400.0),
+        "a0",
+        NodeKind::section(title, Oklch::new(0.9, 0.02, 200.0, 0.5)),
+    )
 }
 
 #[test]
@@ -227,11 +221,8 @@ fn fts5_commit_snapshot_reindex_ranking_and_sanitization() {
     seed_board(&store, "b_body", "Scratchpad", None, vec!["misc"]);
 
     let mut state = SyncServerState::new(BoardId("b_body".to_owned()));
-    let cmd = Command::CreateNode {
-        node: make_card("c1", "k1"),
-        agent_turn: None,
-    };
-    let patch = canvas_engine::resolve_command(&state.doc, &cmd).unwrap();
+    let patch = canvas_engine::resolve_command(&state.doc, &Command::create(make_card("c1", "k1")))
+        .unwrap();
     let outcome = state.handle_push(
         OpId {
             client: ClientId("c".to_owned()),
@@ -318,14 +309,7 @@ fn semantic_extraction_skips_placeholders_and_indexes_sections() {
     .into_iter()
     .enumerate()
     {
-        let patch = canvas_engine::resolve_command(
-            &state.doc,
-            &Command::CreateNode {
-                node,
-                agent_turn: None,
-            },
-        )
-        .unwrap();
+        let patch = canvas_engine::resolve_command(&state.doc, &Command::create(node)).unwrap();
         let _ = state.handle_push(
             OpId {
                 client: ClientId("c".to_owned()),
@@ -362,14 +346,8 @@ fn persist_commit_and_text_snapshot_never_resurrect_deleted_board() {
     seed_board(&store, &board_id.0, "Ephemeral", None, vec![]);
 
     let mut state = SyncServerState::new(board_id.clone());
-    let patch = canvas_engine::resolve_command(
-        &state.doc,
-        &Command::CreateNode {
-            node: make_card("c1", "k1"),
-            agent_turn: None,
-        },
-    )
-    .unwrap();
+    let patch = canvas_engine::resolve_command(&state.doc, &Command::create(make_card("c1", "k1")))
+        .unwrap();
     let _ = state.handle_push(
         OpId {
             client: ClientId("c".to_owned()),
@@ -418,21 +396,18 @@ fn schema_init_backfills_board_blobs_for_existing_media_nodes() {
     init_schema(&conn).unwrap();
 
     let sha = "b".repeat(64);
-    let media_node = Node {
-        id: NodeId("media-1".to_owned()),
-        parent: None,
-        bounds: Rect::new(0.0, 0.0, 320.0, 240.0),
-        rotation_rad: 0.0,
-        z_order: "a0".to_owned(),
-        kind: NodeKind::media(
+    let media_node = Node::new(
+        NodeId("media-1".to_owned()),
+        Rect::new(0.0, 0.0, 320.0, 240.0),
+        "a0",
+        NodeKind::media(
             MediaSource::PdfPage {
                 blob: canvas_schema::BlobHash(sha.clone()),
                 page_index: 0,
             },
             false,
         ),
-        extra: std::collections::BTreeMap::new(),
-    };
+    );
     let nodes_json = serde_json::to_string(&vec![media_node]).unwrap();
     conn.execute(
         "INSERT INTO boards (board_id, title, created_at_ms, updated_at_ms, server_seq, nodes_json)

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { modelAt } from "$tests/test-outliner-harness";
 import { withHeadings } from "./headings";
-import { type Model, type Entry } from "$shared/model";
+import type { Entry, Model } from "$shared/model";
 import {
   arrivalKey,
   buildLayout,
   buildRows,
+  closedUnder,
   filingRows,
   isRow,
   nearestShown,
@@ -14,25 +16,6 @@ import {
   type TopSection,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
-import { closedUnder } from "./openfolds";
-import { localModel } from "$shared/model";
-
-/** Entries written at the given times. */
-function modelAt(written: [string, string][]): Model {
-  const m = localModel();
-  written.forEach(([entry, at], i) =>
-    m.apply({
-      id: `E${String(i)}`,
-
-      at,
-      actor: "you",
-      device: "test",
-      type: "create",
-      data: { entry, text: entry },
-    }),
-  );
-  return m;
-}
 
 /** Entries a, b, c…, written a day apart. */
 const model = (...ids: string[]): Model => modelAt(ids.map((id, i) => [id, `2026-10-0${String(i + 1)}T15:00:00.000Z`]));

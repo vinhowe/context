@@ -35,7 +35,7 @@ export {
   type UpdateIssueOp,
   type UpstreamProblem,
 } from "./types.ts";
-export { parseIssueOp } from "./validate.ts";
+export { buildCreateIssueOp, compact, isRecord, nonEmptyStr, parseIssueOp } from "./validate.ts";
 export { projectCopy, projectIssues } from "./project.ts";
 export {
   affectedDependents,

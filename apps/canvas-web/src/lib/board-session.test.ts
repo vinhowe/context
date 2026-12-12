@@ -1,110 +1,15 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import {
-  type BoardSessionCallbacks,
-  type BoardSessionDeps,
-  type BoardSessionHooks,
-  createBoardSessionManager,
-  listenPopState,
-  pickFallbackBoard,
-  readBoardIdFromUrl,
-  type SessionBridge,
-  type SessionRenderer,
-  type SessionSync,
-  writeBoardIdToUrl,
-} from "./board-session.ts";
+import { listenPopState, pickFallbackBoard, readBoardIdFromUrl, writeBoardIdToUrl } from "./board-session.ts";
 import type { BoardSummary } from "./boards-api.ts";
-
-const noop = (): void => undefined;
-
-interface MockBridge extends SessionBridge {
-  boardId: string;
-  appliedPrefs: string[];
-  readOnlyFlags: boolean[];
-  toolModes: string[];
-  disposed: boolean;
-}
-
-interface MockSync extends SessionSync {
-  boardId: string;
-  started: boolean;
-  disposed: boolean;
-  callbacks: BoardSessionCallbacks;
-}
-
-function makeBoard(id: string, title: string, archived = false): BoardSummary {
-  return {
-    id,
-    title,
-    parent_folder_id: null,
-    tags: [],
-    archived,
-    server_seq: 1,
-    node_count: 0,
-    created_at_ms: 1,
-    updated_at_ms: 1,
-  };
-}
-
-function makeBridge(id: string, onDispose: (id: string) => void = noop): MockBridge {
-  const b: MockBridge = {
-    boardId: id,
-    appliedPrefs: [],
-    readOnlyFlags: [],
-    toolModes: [],
-    disposed: false,
-    canvas: {
-      callJson: (raw) => {
-        const req = JSON.parse(raw) as { op: string; prefs_json?: string; read_only?: boolean; mode?: string };
-        if (req.op === "apply_tool_prefs" && req.prefs_json !== undefined) b.appliedPrefs.push(req.prefs_json);
-        if (req.op === "set_read_only" && req.read_only !== undefined) b.readOnlyFlags.push(req.read_only);
-        if (req.op === "set_tool_mode" && req.mode !== undefined) b.toolModes.push(req.mode);
-        return "null";
-      },
-    },
-    dispose: () => {
-      b.disposed = true;
-      onDispose(id);
-    },
-  };
-  return b;
-}
-
-function makeSync(boardId: string, callbacks: BoardSessionCallbacks, onEvent: (kind: string) => void = noop): MockSync {
-  const s: MockSync = {
-    boardId,
-    started: false,
-    disposed: false,
-    callbacks,
-    start: () => {
-      s.started = true;
-      onEvent(`sync.start:${boardId}`);
-    },
-    dispose: () => {
-      s.disposed = true;
-      onEvent(`sync.dispose:${boardId}`);
-    },
-  };
-  return s;
-}
-
-function makeBaseHooks(
-  overrides: Partial<BoardSessionHooks<MockBridge, SessionRenderer, MockSync>> = {},
-): BoardSessionHooks<MockBridge, SessionRenderer, MockSync> {
-  return {
-    getToolMode: () => "select",
-    onSessionResolved: noop,
-    onResourcesChanged: noop,
-    onBoardReady: noop,
-    onMetadataChanged: noop,
-    onStatusChange: noop,
-    onRemoteUpdate: noop,
-    onBoardDeletedNotice: noop,
-    resetOverlays: noop,
-    resetInput: noop,
-    ...overrides,
-  };
-}
+import {
+  makeBoard,
+  makeBoardSessionHarness,
+  makeMockBoardBridge,
+  makeMockBoardSync,
+  type MockBoardBridge,
+  type MockBoardSync,
+} from "./test-fixtures.ts";
 
 const g = globalThis as Record<string, unknown>;
 const prevWindow = g.window;
@@ -167,64 +72,35 @@ void describe("board-session URL helpers", () => {
   });
 });
 
-function makeOwnerDeps(
-  overrides: Partial<BoardSessionDeps<MockBridge, SessionRenderer, MockSync>> = {},
-): BoardSessionDeps<MockBridge, SessionRenderer, MockSync> {
-  return {
-    resolveSession: () =>
-      Promise.resolve({ boardId: "home", isGuest: false, readOnly: false, nickname: null, guestError: null }),
-    setGuestMode: noop,
-    createRenderer: () => Promise.resolve({ dispose: noop }),
-    createBridge: (id) => Promise.resolve(makeBridge(id)),
-    loadPrefs: () => Promise.resolve(null),
-    createSync: (_b, boardId, callbacks) => makeSync(boardId, callbacks),
-    listBoards: () => Promise.resolve([]),
-    listFolders: () => Promise.resolve([]),
-    createBoard: (input) => Promise.resolve(makeBoard("brd_created", input?.title ?? "Home")),
-    writeUrlBoardId: noop,
-    listenPopState: () => noop,
-    ...overrides,
-  };
-}
-
 void describe("createBoardSessionManager lifecycle", () => {
   void it("tears down overlays, input, sync, and bridge in order while keeping renderer alive", async () => {
     const events: string[] = [];
-    const renderer: SessionRenderer = { dispose: () => events.push("renderer.dispose") };
-    const bridges: MockBridge[] = [];
-    const syncs: MockSync[] = [];
+    const bridges: MockBoardBridge[] = [];
+    const syncs: MockBoardSync[] = [];
     const urls: { id: string; replace: boolean }[] = [];
-
-    const deps: BoardSessionDeps<MockBridge, SessionRenderer, MockSync> = {
-      resolveSession: () =>
-        Promise.resolve({ boardId: "home", isGuest: false, readOnly: false, nickname: null, guestError: null }),
-      setGuestMode: noop,
-      createRenderer: () => Promise.resolve(renderer),
-      createBridge: (boardId) => {
-        const b = makeBridge(boardId, (id) => events.push(`bridge.dispose:${id}`));
-        bridges.push(b);
-        return Promise.resolve(b);
-      },
-      loadPrefs: () => Promise.resolve('{"vim_mode":true}'),
-      createSync: (_b, boardId, callbacks) => {
-        const s = makeSync(boardId, callbacks, (ev) => events.push(ev));
-        syncs.push(s);
-        return s;
-      },
-      listBoards: () => Promise.resolve([makeBoard("home", "Home"), makeBoard("brd_2", "Second")]),
-      listFolders: () => Promise.resolve([]),
-      createBoard: () => Promise.resolve(makeBoard("brd_created", "Home")),
-      writeUrlBoardId: (id, replace) => urls.push({ id, replace }),
-      listenPopState: () => noop,
-    };
 
     let resolveDeletedNotice!: () => void;
     const deletedNoticeFired = new Promise<void>((r) => {
       resolveDeletedNotice = r;
     });
-    const mgr = createBoardSessionManager(
-      deps,
-      makeBaseHooks({
+    const { mgr } = makeBoardSessionHarness({
+      deps: {
+        createRenderer: () => Promise.resolve({ dispose: () => events.push("renderer.dispose") }),
+        createBridge: (boardId) => {
+          const b = makeMockBoardBridge(boardId, (id) => events.push(`bridge.dispose:${id}`));
+          bridges.push(b);
+          return Promise.resolve(b);
+        },
+        loadPrefs: () => Promise.resolve('{"vim_mode":true}'),
+        createSync: (_b, boardId, callbacks) => {
+          const s = makeMockBoardSync(boardId, callbacks, (ev) => events.push(ev));
+          syncs.push(s);
+          return s;
+        },
+        listBoards: () => Promise.resolve([makeBoard("home", "Home"), makeBoard("brd_2", "Second")]),
+        writeUrlBoardId: (id, replace) => urls.push({ id, replace }),
+      },
+      hooks: {
         onBoardReady: () => events.push("board.ready"),
         onBoardDeletedNotice: (t) => {
           events.push(`deleted.notice:${t}`);
@@ -232,8 +108,8 @@ void describe("createBoardSessionManager lifecycle", () => {
         },
         resetOverlays: () => events.push("reset.overlays"),
         resetInput: () => events.push("reset.input"),
-      }),
-    );
+      },
+    });
 
     await mgr.start({} as HTMLCanvasElement);
     events.length = 0;
@@ -264,145 +140,105 @@ void describe("createBoardSessionManager lifecycle", () => {
 
   void it("aborts stale in-flight switch and blocks switching in guest mode", async () => {
     const disposedBridges: string[] = [];
-    let resolveFirst!: (b: MockBridge) => void;
+    let resolveFirst!: (b: MockBoardBridge) => void;
     let createCall = 0;
-    const syncs: MockSync[] = [];
     const guestErrors: (string | null)[] = [];
 
-    const mgr = createBoardSessionManager<MockBridge, SessionRenderer, MockSync>(
-      {
-        resolveSession: () =>
-          Promise.resolve({ boardId: "home", isGuest: false, readOnly: false, nickname: null, guestError: null }),
-        setGuestMode: noop,
-        createRenderer: () => Promise.resolve({ dispose: noop }),
+    const { mgr } = makeBoardSessionHarness({
+      deps: {
         createBridge: (id) => {
           createCall += 1;
           if (createCall === 2) {
-            return new Promise<MockBridge>((r) => {
+            return new Promise<MockBoardBridge>((r) => {
               resolveFirst = r;
             });
           }
-          return Promise.resolve(makeBridge(id, (bid) => disposedBridges.push(bid)));
+          return Promise.resolve(makeMockBoardBridge(id, (bid) => disposedBridges.push(bid)));
         },
-        loadPrefs: () => Promise.resolve(null),
-        createSync: (_b, boardId, callbacks) => makeSync(boardId, callbacks),
-        listBoards: () => Promise.resolve([]),
-        listFolders: () => Promise.resolve([]),
-        createBoard: () => Promise.resolve(makeBoard("brd_created", "Home")),
-        writeUrlBoardId: noop,
-        listenPopState: () => noop,
       },
-      makeBaseHooks(),
-    );
+    });
 
     await mgr.start({} as HTMLCanvasElement);
     const pSlow = mgr.switchBoard("brd_slow");
     const pFast = mgr.switchBoard("brd_fast");
     await pFast;
-    resolveFirst(makeBridge("brd_slow", (bid) => disposedBridges.push(bid)));
+    resolveFirst(makeMockBoardBridge("brd_slow", (bid) => disposedBridges.push(bid)));
     assert.equal(await pSlow, false);
     assert.ok(disposedBridges.includes("brd_slow"));
     assert.equal(mgr.getActiveBoardId(), "brd_fast");
     mgr.destroy();
 
-    const guestMgr = createBoardSessionManager<MockBridge, SessionRenderer, MockSync>(
-      {
+    const guest = makeBoardSessionHarness({
+      deps: {
         resolveSession: () =>
           Promise.resolve({ boardId: "g_1", isGuest: true, readOnly: true, nickname: "Ada", guestError: null }),
-        setGuestMode: noop,
-        createRenderer: () => Promise.resolve({ dispose: noop }),
-        createBridge: (id) => Promise.resolve(makeBridge(id)),
-        loadPrefs: () => Promise.resolve(null),
-        createSync: (_b, boardId, callbacks) => {
-          const s = makeSync(boardId, callbacks);
-          syncs.push(s);
-          return s;
-        },
         listBoards: () => Promise.reject(new Error("forbidden in guest")),
         listFolders: () => Promise.reject(new Error("forbidden in guest")),
         createBoard: () => Promise.reject(new Error("forbidden in guest")),
-        writeUrlBoardId: noop,
-        listenPopState: () => noop,
       },
-      makeBaseHooks({ getToolMode: () => "hand", onSessionResolved: (b) => guestErrors.push(b.guestError) }),
-    );
-    await guestMgr.start({} as HTMLCanvasElement);
-    assert.equal(await guestMgr.switchBoard("other"), false);
-    syncs[0]?.callbacks.onBoardDeleted();
+      hooks: { getToolMode: () => "hand", onSessionResolved: (b) => guestErrors.push(b.guestError) },
+    });
+    await guest.mgr.start({} as HTMLCanvasElement);
+    assert.equal(await guest.mgr.switchBoard("other"), false);
+    guest.syncs[0]?.callbacks.onBoardDeleted();
     assert.equal(guestErrors[guestErrors.length - 1], "revoked");
-    guestMgr.destroy();
+    guest.mgr.destroy();
   });
 
   void it("provisions a fresh board when deleting last board home and handles offline failure without looping", async () => {
     const notices: string[] = [];
-    const syncBoards: string[] = [];
     const urls: { id: string; replace: boolean }[] = [];
     let createCalls = 0;
-    const mgr = createBoardSessionManager(
-      makeOwnerDeps({
-        createSync: (_b, boardId, callbacks) => {
-          syncBoards.push(boardId);
-          return makeSync(boardId, callbacks);
-        },
+    const { mgr, syncs } = makeBoardSessionHarness({
+      deps: {
         listBoards: () => Promise.resolve([makeBoard("home", "Home")]),
         createBoard: (input) => {
           createCalls += 1;
           return Promise.resolve(makeBoard("brd_fresh", input?.title ?? "Home"));
         },
         writeUrlBoardId: (id, replace) => urls.push({ id, replace }),
-      }),
-      makeBaseHooks({ onBoardDeletedNotice: (t) => notices.push(t) }),
-    );
+      },
+      hooks: { onBoardDeletedNotice: (t) => notices.push(t) },
+    });
     await mgr.start({} as HTMLCanvasElement);
     await Promise.all([mgr.handleDeletedBoard("home"), mgr.handleDeletedBoard("home")]);
     assert.equal(createCalls, 1);
     assert.equal(mgr.getActiveBoardId(), "brd_fresh");
-    assert.deepEqual(syncBoards, ["home", "brd_fresh"]);
+    assert.deepEqual(
+      syncs.map((s) => s.boardId),
+      ["home", "brd_fresh"],
+    );
     assert.deepEqual(notices, ["Home"]);
     assert.deepEqual(urls[urls.length - 1], { id: "brd_fresh", replace: true });
     mgr.destroy();
 
-    const bridges: MockBridge[] = [];
-    const syncs: MockSync[] = [];
-    const offlineMgr = createBoardSessionManager(
-      makeOwnerDeps({
-        createBridge: (id) => {
-          const b = makeBridge(id);
-          bridges.push(b);
-          return Promise.resolve(b);
-        },
-        createSync: (_b, boardId, callbacks) => {
-          const s = makeSync(boardId, callbacks);
-          syncs.push(s);
-          return s;
-        },
+    const offline = makeBoardSessionHarness({
+      deps: {
         listBoards: () => Promise.reject(new Error("offline")),
         createBoard: () => Promise.reject(new Error("offline")),
-      }),
-      makeBaseHooks(),
-    );
-    await offlineMgr.start({} as HTMLCanvasElement);
-    await offlineMgr.handleDeletedBoard("home");
-    assert.equal(offlineMgr.getActiveBoardId(), "");
-    assert.equal(bridges.length, 1);
-    assert.equal(bridges[0]?.disposed, true);
-    assert.equal(syncs[0]?.disposed, true);
-    offlineMgr.destroy();
+      },
+    });
+    await offline.mgr.start({} as HTMLCanvasElement);
+    await offline.mgr.handleDeletedBoard("home");
+    assert.equal(offline.mgr.getActiveBoardId(), "");
+    assert.equal(offline.bridges.length, 1);
+    assert.equal(offline.bridges[0]?.disposed, true);
+    assert.equal(offline.syncs[0]?.disposed, true);
+    offline.mgr.destroy();
   });
 
   void it("aborts handleDeletedBoard if user switched manually during listBoards and disposes bridge on loadPrefs/init errors", async () => {
     let resolveList!: (b: BoardSummary[]) => void;
-    const mgr = createBoardSessionManager(
-      makeOwnerDeps({
+    const { mgr } = makeBoardSessionHarness({
+      deps: {
         listBoards: (opts) =>
           opts?.includeArchived
             ? Promise.resolve([])
             : new Promise<BoardSummary[]>((r) => {
                 resolveList = r;
               }),
-      }),
-      makeBaseHooks(),
-    );
+      },
+    });
     await mgr.start({} as HTMLCanvasElement);
     const delPromise = mgr.handleDeletedBoard("home");
     await mgr.switchBoard("brd_manual");
@@ -411,30 +247,23 @@ void describe("createBoardSessionManager lifecycle", () => {
     assert.equal(mgr.getActiveBoardId(), "brd_manual");
     mgr.destroy();
 
-    const leakedBridges: MockBridge[] = [];
     let shouldFailSync = false;
-    const prefMgr = createBoardSessionManager(
-      makeOwnerDeps({
-        createBridge: (id) => {
-          const b = makeBridge(id);
-          leakedBridges.push(b);
-          return Promise.resolve(b);
-        },
+    const pref = makeBoardSessionHarness({
+      deps: {
         loadPrefs: () => Promise.reject(new Error("prefs unavailable")),
         createSync: (_b, boardId, callbacks) => {
           if (shouldFailSync) throw new Error("sync boom");
-          return makeSync(boardId, callbacks);
+          return makeMockBoardSync(boardId, callbacks);
         },
-      }),
-      makeBaseHooks(),
-    );
-    assert.equal(await prefMgr.start({} as HTMLCanvasElement), true);
-    assert.equal(prefMgr.getActiveBoardId(), "home");
+      },
+    });
+    assert.equal(await pref.mgr.start({} as HTMLCanvasElement), true);
+    assert.equal(pref.mgr.getActiveBoardId(), "home");
     shouldFailSync = true;
-    assert.equal(await prefMgr.switchBoard("brd_err"), false);
-    assert.equal(leakedBridges[0]?.disposed, true);
-    assert.equal(leakedBridges[1]?.disposed, true);
-    prefMgr.destroy();
+    assert.equal(await pref.mgr.switchBoard("brd_err"), false);
+    assert.equal(pref.bridges[0]?.disposed, true);
+    assert.equal(pref.bridges[1]?.disposed, true);
+    pref.mgr.destroy();
   });
 
   void it("recovers bounded WebGPU device.lost events and trips breaker on repeated loss", async () => {
@@ -446,8 +275,8 @@ void describe("createBoardSessionManager lifecycle", () => {
 
     let onNextRecovered: (() => void) | null = null;
     let onNextError: (() => void) | null = null;
-    const mgr = createBoardSessionManager(
-      makeOwnerDeps({
+    const { mgr } = makeBoardSessionHarness({
+      deps: {
         gpuRecoveryDelayMs: () => 0,
         createRenderer: () => {
           const idx = rendererSeq++;
@@ -460,8 +289,8 @@ void describe("createBoardSessionManager lifecycle", () => {
             },
           });
         },
-      }),
-      makeBaseHooks({
+      },
+      hooks: {
         onRendererError: (msg) => {
           errors.push(msg);
           onNextError?.();
@@ -470,8 +299,8 @@ void describe("createBoardSessionManager lifecycle", () => {
           recoveredCount += 1;
           onNextRecovered?.();
         },
-      }),
-    );
+      },
+    });
 
     await mgr.start({} as HTMLCanvasElement);
     assert.equal(rendererSeq, 1);

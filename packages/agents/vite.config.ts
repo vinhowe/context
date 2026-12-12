@@ -55,7 +55,11 @@ export default defineConfig({
           hookTimeout: 30_000,
         },
       }
-    : {}),
+    : {
+        test: {
+          setupFiles: ["./src/test/fixtures.ts"],
+        },
+      }),
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
     __BUILD_BRANCH__: JSON.stringify(buildBranch),

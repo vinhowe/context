@@ -24,6 +24,21 @@ export {
   type Section,
 } from "./sectionnames";
 
+/** How far a row sits in per level: its bullet (12px) and the gap after it, so a child's bullet sits
+ *  under its parent's text, as in an outliner. */
+export const INDENT = 16;
+
+/** zM: the open folds left once everything open under `rows`' top-level rows is closed. (A
+ *  top-level row's key is its first two parts: `/entry` at Today, `thread/entry` in a thread or
+ *  the pins view.) */
+export function closedUnder(rows: Line[], expanded: string[]): string[] {
+  const tops = new Set(rows.filter((r) => r.depth === 0).map((r) => r.key));
+  return expanded.filter((k) => !tops.has(k.split("/").slice(0, 2).join("/")));
+}
+
+/** Open folds plus more keys, each once. */
+export const withKeys = (expanded: string[], keys: string[]): string[] => [...new Set([...expanded, ...keys])];
+
 /** Sections not in the order things were written, so arriving starts at the top: a day gone by
  *  (it has only the day's sections), the pins view, and the largest-threads list. */
 const fromTop = (s: Section | null): boolean => isDaySection(s) || PIN_GROUPS.has(s) || s === "largest";

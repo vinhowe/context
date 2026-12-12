@@ -173,17 +173,13 @@ fn extract_connector_end(
 }
 
 fn extract_wet_ink(wet: &WetInkStroke, gesture_id: u64) -> EphemeralScene {
-    let stroke = InkStroke {
-        origin: wet.origin,
-        created_at_ms: wet.created_at_ms,
-        color: wet.color,
-        base_width: wet.base_width,
-        points: wet.points.clone(),
-        ocr_text: None,
-        ocr_confidence: None,
-        ocr_lang: None,
-        ocr_updated_at_ms: None,
-    };
+    let stroke = InkStroke::new(
+        wet.origin,
+        wet.created_at_ms,
+        wet.color,
+        wet.base_width,
+        wet.points.clone(),
+    );
     EphemeralScene {
         gesture_id,
         poses: Vec::new(),
@@ -244,19 +240,15 @@ fn extract_erase(erase: &ActiveErase, gesture_id: u64) -> EphemeralScene {
 }
 
 fn build_pose(cur: &Node, ink_transform: Option<InkLiveTransform>) -> LiveNodePose {
-    let (connector_endpoints, text_sizing, media_crop) = match &cur.kind {
-        NodeKind::Connector { start, end, .. } => (Some((start.clone(), end.clone())), None, None),
-        NodeKind::Card { style, .. } => (None, Some(style.sizing), None),
-        NodeKind::Media { crop, .. } => (None, None, *crop),
-        _ => (None, None, None),
-    };
-    LiveNodePose {
-        node_id: cur.id.clone(),
-        bounds: cur.bounds,
-        rotation_rad: cur.rotation_rad,
-        ink_transform,
-        connector_endpoints,
-        text_sizing,
-        media_crop,
+    let mut pose = LiveNodePose::new(cur.id.clone(), cur.bounds, cur.rotation_rad);
+    pose.ink_transform = ink_transform;
+    match &cur.kind {
+        NodeKind::Connector { start, end, .. } => {
+            pose.connector_endpoints = Some((start.clone(), end.clone()));
+        }
+        NodeKind::Card { style, .. } => pose.text_sizing = Some(style.sizing),
+        NodeKind::Media { crop, .. } => pose.media_crop = *crop,
+        _ => {}
     }
+    pose
 }

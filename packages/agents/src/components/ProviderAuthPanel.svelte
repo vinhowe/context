@@ -4,7 +4,12 @@
 
   import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
-  import { deriveAuthViewState, isSafeExternalUrl, setupErrorText } from "../lib/providerSetup";
+  import {
+    deriveAuthViewState,
+    isSafeExternalUrl,
+    runProviderAction,
+    type ProviderActionState,
+  } from "../lib/providerSetup";
   import {
     cancelProviderAuth,
     completeProviderAuth,
@@ -12,6 +17,7 @@
     respondProviderAuth,
     startProviderAuth,
   } from "../lib/t3Providers";
+  import FormInput from "./FormInput.svelte";
   import Text from "./Text.svelte";
 
   const {
@@ -32,8 +38,7 @@
   let fieldValues = $state<Record<string, string>>({});
   let callbackUrl = $state("");
   let terminalInput = $state("");
-  let busy = $state(false);
-  let error = $state<string | null>(null);
+  const action = $state<ProviderActionState>({ busy: false, error: null });
   let copiedLink = $state(false);
 
   const view = $derived(deriveAuthViewState(provider, auth));
@@ -41,7 +46,7 @@
   const currentDraftKey = $derived(`${activeFlowId ?? ""}:${view.interaction?.id ?? ""}`);
   const methods = $derived(auth?.methods ?? []);
   const activeMethodId = $derived(methods.some((method) => method.id === selectedMethodId) ? selectedMethodId : "");
-  const signInDisabled = $derived(busy || !provider.enabled || !provider.installed || auth === null);
+  const signInDisabled = $derived(action.busy || !provider.enabled || !provider.installed || auth === null);
   const providerName = $derived(provider.displayName ?? provider.instanceId);
 
   watch(
@@ -53,26 +58,11 @@
     },
   );
 
-  async function runAction(task: () => Promise<unknown>): Promise<boolean> {
-    if (busy) return false;
-    busy = true;
-    error = null;
-    try {
-      await task();
-      return true;
-    } catch (cause: unknown) {
-      error = setupErrorText(cause);
-      return false;
-    } finally {
-      busy = false;
-    }
-  }
-
   function sendResponse(response: ProviderAuthResponse): Promise<boolean> {
     const flowId = auth?.flowId;
     const interactionId = view.interaction?.id;
     if (!flowId || !interactionId) return Promise.resolve(false);
-    return runAction(() =>
+    return runProviderAction(action, () =>
       respondProviderAuth(environmentId, {
         instanceId: provider.instanceId,
         flowId,
@@ -84,12 +74,11 @@
 
   async function openSignInLink(): Promise<void> {
     if (!isSafeExternalUrl(view.url)) {
-      error = plain(copy("agents.providers.auth_invalid_url"));
+      action.error = plain(copy("agents.providers.auth_invalid_url"));
       return;
     }
     if (view.interaction?.type === "browser" && view.interaction.requiresConsent) {
-      const accepted = await sendResponse({ type: "browser", action: "accept" });
-      if (!accepted) return;
+      if (!(await sendResponse({ type: "browser", action: "accept" }))) return;
     }
     window.open(view.url, "_blank", "noopener,noreferrer");
   }
@@ -104,24 +93,14 @@
         await sendResponse({ type: "browser", action: "accept" });
       }
     } catch {
-      error = plain(copy("agents.providers.auth_copy_failed"));
+      action.error = plain(copy("agents.providers.auth_copy_failed"));
     }
-  }
-
-  function startSignIn(): void {
-    void runAction(() => startProviderAuth(environmentId, provider.instanceId, activeMethodId || undefined));
-  }
-
-  function cancelSignIn(): void {
-    const flowId = auth?.flowId;
-    if (!flowId) return;
-    void runAction(() => cancelProviderAuth(environmentId, provider.instanceId, flowId));
   }
 
   function askSignOut(): void {
     nav.ask(
       copy("agents.providers.confirm_sign_out", { provider: providerName, machine: environmentLabel }),
-      () => void runAction(() => logoutProviderAuth(environmentId, provider.instanceId)),
+      () => void runProviderAction(action, () => logoutProviderAuth(environmentId, provider.instanceId)),
     );
   }
 
@@ -137,7 +116,7 @@
     const flowId = auth?.flowId;
     const trimmed = callbackUrl.trim();
     if (!flowId || !trimmed) return;
-    void runAction(() =>
+    void runProviderAction(action, () =>
       completeProviderAuth(environmentId, { instanceId: provider.instanceId, flowId, callbackUrl: trimmed }),
     ).then((ok) => {
       if (ok) callbackUrl = "";
@@ -149,13 +128,6 @@
     const text = terminalInput;
     terminalInput = "";
     void sendResponse({ type: "terminal", data: `${text}\n` });
-  }
-
-  function onInputKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    (event.currentTarget as HTMLInputElement).blur();
-    nav.leaveEditor();
   }
 
   function pickMethod(): void {
@@ -200,17 +172,17 @@
 
     <div class="flex flex-wrap items-center gap-1.5">
       {#if !view.active && methods.length > 1}
-        <Button size="sm" variant="ghost" tabindex={-1} disabled={busy} onclick={pickMethod}>
+        <Button size="sm" variant="ghost" tabindex={-1} disabled={action.busy} onclick={pickMethod}>
           {methods.find((m) => m.id === activeMethodId)?.name ?? plain(copy("agents.providers.auth_method_default"))}
         </Button>
       {/if}
 
       {#if view.url && isSafeExternalUrl(view.url)}
-        <Button size="sm" variant="default" tabindex={-1} disabled={busy} onclick={() => void openSignInLink()}>
+        <Button size="sm" variant="default" tabindex={-1} disabled={action.busy} onclick={() => void openSignInLink()}>
           <Icon name="external-link" class="size-3.5" />
           <Text text={copy("agents.providers.auth_open_browser")} />
         </Button>
-        <Button size="sm" variant="outline" tabindex={-1} disabled={busy} onclick={() => void copySignInLink()}>
+        <Button size="sm" variant="outline" tabindex={-1} disabled={action.busy} onclick={() => void copySignInLink()}>
           <Icon name={copiedLink ? "check" : "copy"} class="size-3.5" />
           <Text text={copy(copiedLink ? "agents.providers.copied" : "agents.providers.auth_copy_link")} />
         </Button>
@@ -227,18 +199,34 @@
           <Icon name="external-link" class="size-3" />
         </a>
       {:else if view.active && activeFlowId}
-        <Button size="sm" variant="ghost" tabindex={-1} disabled={busy} onclick={cancelSignIn}>
+        <Button
+          size="sm"
+          variant="ghost"
+          tabindex={-1}
+          disabled={action.busy}
+          onclick={() =>
+            void runProviderAction(action, () => cancelProviderAuth(environmentId, provider.instanceId, activeFlowId))}
+        >
           <Text text={copy("agents.providers.cancel")} />
         </Button>
       {:else if view.canSignIn}
-        <Button size="sm" variant="outline" tabindex={-1} disabled={signInDisabled} onclick={startSignIn}>
+        <Button
+          size="sm"
+          variant="outline"
+          tabindex={-1}
+          disabled={signInDisabled}
+          onclick={() =>
+            void runProviderAction(action, () =>
+              startProviderAuth(environmentId, provider.instanceId, activeMethodId || undefined),
+            )}
+        >
           <Icon name="key" class="size-3.5" />
           <Text text={copy(signInLabelKey())} />
         </Button>
       {/if}
 
       {#if view.canSignOut}
-        <Button size="sm" variant="ghost" tabindex={-1} disabled={busy || auth === null} onclick={askSignOut}>
+        <Button size="sm" variant="ghost" tabindex={-1} disabled={action.busy || auth === null} onclick={askSignOut}>
           <Text text={copy("agents.providers.auth_sign_out")} />
         </Button>
       {/if}
@@ -261,27 +249,19 @@
   {#if view.interaction?.type === "credentials"}
     <form class="flex flex-col gap-2 rounded-control border bg-muted/30 p-2.5" onsubmit={submitCredentials}>
       {#each view.interaction.fields as field (field.name)}
-        <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-          <span>{field.label}</span>
-          <input
-            type={field.secret ? "password" : "text"}
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck={false}
-            disabled={busy}
-            value={fieldValues[field.name] ?? ""}
-            oninput={(event) => {
-              fieldValues = { ...fieldValues, [field.name]: event.currentTarget.value };
-              error = null;
-            }}
-            onkeydown={onInputKeydown}
-            class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-          />
-        </label>
+        <FormInput
+          label={field.label}
+          type={field.secret ? "password" : "text"}
+          disabled={action.busy}
+          value={fieldValues[field.name] ?? ""}
+          onInput={(next: string) => {
+            fieldValues = { ...fieldValues, [field.name]: next };
+            action.error = null;
+          }}
+        />
       {/each}
       <div class="flex justify-end">
-        <Button type="submit" size="sm" variant="default" tabindex={-1} disabled={busy}>
+        <Button type="submit" size="sm" variant="default" tabindex={-1} disabled={action.busy}>
           <Text text={copy("agents.providers.auth_submit")} />
         </Button>
       </div>
@@ -290,25 +270,19 @@
 
   {#if view.acceptsCallback}
     <form class="flex flex-col gap-2 rounded-control border bg-muted/30 p-2.5" onsubmit={submitCallback}>
-      <label class="flex flex-col gap-1 text-2xs text-muted-foreground">
-        <span><Text text={copy("agents.providers.auth_callback_label")} /></span>
-        <input
-          type="url"
-          autocomplete="off"
-          spellcheck={false}
-          disabled={busy}
-          placeholder="http://127.0.0.1:..."
-          value={callbackUrl}
-          oninput={(event) => {
-            callbackUrl = event.currentTarget.value;
-            error = null;
-          }}
-          onkeydown={onInputKeydown}
-          class="h-7 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
-        />
-      </label>
+      <FormInput
+        label={copy("agents.providers.auth_callback_label")}
+        type="url"
+        placeholder="http://127.0.0.1:..."
+        disabled={action.busy}
+        value={callbackUrl}
+        onInput={(next: string) => {
+          callbackUrl = next;
+          action.error = null;
+        }}
+      />
       <div class="flex justify-end">
-        <Button type="submit" size="sm" variant="default" tabindex={-1} disabled={busy || !callbackUrl.trim()}>
+        <Button type="submit" size="sm" variant="default" tabindex={-1} disabled={action.busy || !callbackUrl.trim()}>
           <Text text={copy("agents.providers.auth_continue")} />
         </Button>
       </div>
@@ -321,25 +295,23 @@
         class="max-h-40 overflow-auto rounded-control border bg-background p-2 font-mono text-3xs whitespace-pre-wrap text-foreground">{view
           .interaction.output}</pre>
       <div class="flex items-center gap-1.5">
-        <input
-          type="text"
-          autocomplete="off"
-          spellcheck={false}
-          disabled={busy}
+        <FormInput
           placeholder={plain(copy("agents.providers.auth_terminal_placeholder"))}
+          disabled={action.busy}
           value={terminalInput}
-          oninput={(event) => (terminalInput = event.currentTarget.value)}
-          onkeydown={onInputKeydown}
-          class="h-7 min-w-0 flex-1 rounded-control border bg-background px-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-2 focus:outline-ring"
+          onInput={(next: string) => {
+            terminalInput = next;
+          }}
+          class="min-w-0 flex-1"
         />
-        <Button type="submit" size="sm" variant="outline" tabindex={-1} disabled={busy}>
+        <Button type="submit" size="sm" variant="outline" tabindex={-1} disabled={action.busy}>
           <Text text={copy("agents.providers.auth_send")} />
         </Button>
       </div>
     </form>
   {/if}
 
-  {#if error ?? authError}
-    <p role="alert" class="text-2xs text-destructive">{error ?? authError}</p>
+  {#if action.error ?? authError}
+    <p role="alert" class="text-2xs text-destructive">{action.error ?? authError}</p>
   {/if}
 </div>

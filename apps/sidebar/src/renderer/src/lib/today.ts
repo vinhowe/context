@@ -125,3 +125,7 @@ export function threadsTop(
     waiting: { recent: areas.threads.filter(later).length, unfiled: unfiled.filter(later).length },
   };
 }
+
+/** Read-only Set/Map constructors for rune derivations without triggering Svelte reactivity lint. */
+export const setOf = <T>(xs: Iterable<T> = []): ReadonlySet<T> => new Set(xs);
+export const mapOf = <K, V>(xs: Iterable<readonly [K, V]> = []): ReadonlyMap<K, V> => new Map(xs);

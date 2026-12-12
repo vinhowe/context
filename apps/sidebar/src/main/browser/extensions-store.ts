@@ -1,10 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join, resolve } from "node:path";
 import type {
+  BrowserActionResult,
   BrowserExtensionInfo,
   BrowserExtensionLogEntry,
   ExtensionLogLevel,
   ExtensionLogSource,
+  ExtensionServiceWorkerInfo,
 } from "../../shared/browser-ipc.js";
 import { readJson, writeJson } from "../files.js";
 
@@ -37,10 +39,25 @@ export interface PersistedExtensionConfig {
 // Pure CommonJS preload scripts required by Electron's sandboxed service-worker preload loader.
 // Pre-shim runs BEFORE electron-chrome-extensions freezes `chrome`; post-sync mirrors
 // electron-chrome-extensions' patched `chrome.*` APIs onto Chromium 144+'s separate `globalThis.browser`.
-export const EXTENSION_SW_SHIM_CJS = `"use strict";
+function wrapExtPreloadCjs(fnName: string, fnBody: string): string {
+  return `"use strict";
 (() => {
-  function installShims() {
-    const targets = [globalThis.chrome, globalThis.browser].filter(
+  function ${fnName}() {
+${fnBody}
+  }
+  const isExt =
+    process.type === "service-worker" ||
+    (typeof location !== "undefined" && typeof location.href === "string" && location.href.startsWith("chrome-extension://"));
+  if (!isExt) return;
+  if (!process.contextIsolated) { ${fnName}(); return; }
+  try { require("electron").contextBridge.executeInMainWorld({ func: ${fnName} }); } catch {}
+})();
+`;
+}
+
+export const EXTENSION_SW_SHIM_CJS = wrapExtPreloadCjs(
+  "installShims",
+  `    const targets = [globalThis.chrome, globalThis.browser].filter(
       (obj, i, arr) => obj && typeof obj === "object" && arr.indexOf(obj) === i && !Object.isFrozen(obj),
     );
     if (!targets.some((obj) => obj.runtime && typeof obj.runtime.id === "string")) return;
@@ -65,21 +82,12 @@ export const EXTENSION_SW_SHIM_CJS = `"use strict";
       if (!("commands" in target) || !target.commands) {
         Object.defineProperty(target, "commands", { value: commandsApi, enumerable: true, configurable: true });
       }
-    }
-  }
-  const isExt =
-    process.type === "service-worker" ||
-    (typeof location !== "undefined" && typeof location.href === "string" && location.href.startsWith("chrome-extension://"));
-  if (!isExt) return;
-  if (!process.contextIsolated) { installShims(); return; }
-  try { require("electron").contextBridge.executeInMainWorld({ func: installShims }); } catch {}
-})();
-`;
+    }`,
+);
 
-export const EXTENSION_BROWSER_SYNC_CJS = `"use strict";
-(() => {
-  function syncBrowserFromChrome() {
-    const c = globalThis.chrome;
+export const EXTENSION_BROWSER_SYNC_CJS = wrapExtPreloadCjs(
+  "syncBrowserFromChrome",
+  `    const c = globalThis.chrome;
     const b = globalThis.browser;
     if (!c || !b || c === b || typeof c !== "object" || typeof b !== "object" || Object.isFrozen(b)) return;
     if (!c.runtime || typeof c.runtime.id !== "string") return;
@@ -87,16 +95,8 @@ export const EXTENSION_BROWSER_SYNC_CJS = `"use strict";
       if (c[api]) {
         try { Object.defineProperty(b, api, { value: c[api], enumerable: true, configurable: true }); } catch {}
       }
-    }
-  }
-  const isExt =
-    process.type === "service-worker" ||
-    (typeof location !== "undefined" && typeof location.href === "string" && location.href.startsWith("chrome-extension://"));
-  if (!isExt) return;
-  if (!process.contextIsolated) { syncBrowserFromChrome(); return; }
-  try { require("electron").contextBridge.executeInMainWorld({ func: syncBrowserFromChrome }); } catch {}
-})();
-`;
+    }`,
+);
 
 /**
  * Pure CommonJS frame preload scoped to Google auth origins.
@@ -131,28 +131,111 @@ export function parseExtensionIdInput(raw: string): string | null {
   return match?.[1]?.toLowerCase() ?? null;
 }
 
-function readManifestJson(dir: string): { ok: true; data: Record<string, unknown> } | { ok: false; error: string } {
-  const manifestPath = join(dir, "manifest.json");
+export function inspectUnpackedManifest(rawDir: string): ManifestCheck {
+  const manifestPath = join(resolve(rawDir), "manifest.json");
   if (!existsSync(manifestPath)) return { ok: false, error: "Selected folder has no manifest.json" };
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as unknown;
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return { ok: false, error: "manifest.json must be a JSON object" };
-    }
-    return { ok: true, data: parsed as Record<string, unknown> };
+    parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as unknown;
   } catch (err) {
     return { ok: false, error: `Invalid manifest.json: ${err instanceof Error ? err.message : String(err)}` };
   }
-}
-
-export function inspectUnpackedManifest(rawDir: string): ManifestCheck {
-  const loaded = readManifestJson(resolve(rawDir));
-  if (!loaded.ok) return loaded;
-  const mv = typeof loaded.data.manifest_version === "number" ? loaded.data.manifest_version : 0;
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, error: "manifest.json must be a JSON object" };
+  }
+  const mv = (parsed as Record<string, unknown>).manifest_version;
   if (mv !== 2 && mv !== 3) {
-    return { ok: false, error: `Unsupported manifest_version (${mv ? String(mv) : "missing"})` };
+    return {
+      ok: false,
+      error: `Unsupported manifest_version (${typeof mv === "number" && mv ? String(mv) : "missing"})`,
+    };
   }
   return { ok: true };
+}
+
+function strField(obj: Record<string, unknown> | undefined, key: string): string | null {
+  const val = obj?.[key];
+  return typeof val === "string" && val.length > 0 ? val : null;
+}
+
+export function readManifestPath(manifest: Record<string, unknown>, kind: "popup" | "options"): string | null {
+  if (kind === "popup") {
+    return strField(
+      (manifest.action ?? manifest.browser_action) as Record<string, unknown> | undefined,
+      "default_popup",
+    );
+  }
+  return (
+    strField(manifest, "options_page") ?? strField(manifest.options_ui as Record<string, unknown> | undefined, "page")
+  );
+}
+
+function readManifestStrings(manifest: Record<string, unknown>, key: string): string[] {
+  const val = manifest[key];
+  return Array.isArray(val) ? val.filter((x): x is string => typeof x === "string") : [];
+}
+
+function serviceWorkerInfo(
+  extId: string,
+  manifest: Record<string, unknown>,
+  running: Record<number, Electron.ServiceWorkerInfo>,
+): ExtensionServiceWorkerInfo {
+  const bg = manifest.background as Record<string, unknown> | undefined;
+  const swScript = typeof bg?.service_worker === "string" ? bg.service_worker : null;
+  const scope = `chrome-extension://${extId}/`;
+  for (const [idStr, info] of Object.entries(running)) {
+    if (info.scope === scope || info.scriptUrl.startsWith(scope)) {
+      return { status: "running", versionId: Number(idStr), scope: info.scope, scriptUrl: info.scriptUrl };
+    }
+  }
+  if (!swScript) return { status: "none", versionId: null, scope: null, scriptUrl: null };
+  return { status: "stopped", versionId: null, scope, scriptUrl: `${scope}${swScript}` };
+}
+
+export function describeExtension(
+  ext: Electron.Extension,
+  running: Record<number, Electron.ServiceWorkerInfo>,
+  unpackedPaths: ReadonlySet<string>,
+  watchingIds: ReadonlySet<string>,
+  logs: ExtensionLogStore,
+): BrowserExtensionInfo {
+  const manifest = ext.manifest as Record<string, unknown>;
+  const extPath = resolve(ext.path);
+  const counts = logs.counts(ext.id);
+  return {
+    id: ext.id,
+    name: ext.name,
+    version: ext.version,
+    description: typeof manifest.description === "string" ? manifest.description : "",
+    path: extPath,
+    source: unpackedPaths.has(extPath) ? "unpacked" : "webstore",
+    enabled: true,
+    watching: watchingIds.has(ext.id),
+    manifestVersion: typeof manifest.manifest_version === "number" ? manifest.manifest_version : 3,
+    permissions: readManifestStrings(manifest, "permissions"),
+    hostPermissions: readManifestStrings(manifest, "host_permissions"),
+    serviceWorker: serviceWorkerInfo(ext.id, manifest, running),
+    hasPopup: readManifestPath(manifest, "popup") !== null,
+    hasOptions: readManifestPath(manifest, "options") !== null,
+    errorCount: counts.errors,
+    warningCount: counts.warnings,
+  };
+}
+
+export function buildDisabledRecord(
+  ext: Electron.Extension,
+  unpackedPaths: ReadonlySet<string>,
+  logs: ExtensionLogStore,
+): DisabledExtensionRecord {
+  const {
+    enabled: _e,
+    watching: _w,
+    serviceWorker: _s,
+    errorCount: _ec,
+    warningCount: _wc,
+    ...record
+  } = describeExtension(ext, {}, unpackedPaths, new Set(), logs);
+  return record;
 }
 
 function isDisabledRecord(value: unknown): value is DisabledExtensionRecord {
@@ -251,15 +334,12 @@ export class ExtensionLogStore {
       lineNumber: input.lineNumber ?? 0,
     };
     this.entries.push(entry);
-    if (this.entries.length > MAX_LOGS) {
-      this.entries.splice(0, this.entries.length - MAX_LOGS);
-    }
+    if (this.entries.length > MAX_LOGS) this.entries.splice(0, this.entries.length - MAX_LOGS);
     return entry;
   }
 
   list(extensionId?: string): BrowserExtensionLogEntry[] {
-    if (!extensionId) return [...this.entries];
-    return this.entries.filter((e) => e.extensionId === extensionId);
+    return extensionId ? this.entries.filter((e) => e.extensionId === extensionId) : [...this.entries];
   }
 
   counts(extensionId: string): { errors: number; warnings: number } {
@@ -274,10 +354,51 @@ export class ExtensionLogStore {
   }
 
   clear(extensionId?: string): void {
-    if (!extensionId) {
-      this.entries = [];
-      return;
+    this.entries = extensionId ? this.entries.filter((e) => e.extensionId !== extensionId) : [];
+  }
+}
+
+/** Manages debounced fs.watch auto-reloads for unpacked Chrome extensions. */
+export class ExtensionWatchManager {
+  private readonly watchers = new Map<string, FSWatcher>();
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  watchingIds(): Set<string> {
+    return new Set(this.watchers.keys());
+  }
+
+  start(extensionId: string, dir: string, onReload: (id: string) => void): BrowserActionResult {
+    this.stop(extensionId);
+    try {
+      const watcher = watch(dir, { recursive: true }, () => this.schedule(extensionId, onReload));
+      watcher.on("error", () => this.stop(extensionId));
+      this.watchers.set(extensionId, watcher);
+      return { ok: true, id: extensionId };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
-    this.entries = this.entries.filter((e) => e.extensionId !== extensionId);
+  }
+
+  stop(extensionId: string): void {
+    const timer = this.timers.get(extensionId);
+    if (timer) clearTimeout(timer);
+    this.timers.delete(extensionId);
+    this.watchers.get(extensionId)?.close();
+    this.watchers.delete(extensionId);
+  }
+
+  dispose(): void {
+    for (const id of [...this.watchers.keys()]) this.stop(id);
+  }
+
+  private schedule(extensionId: string, onReload: (id: string) => void): void {
+    const prev = this.timers.get(extensionId);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(() => {
+      this.timers.delete(extensionId);
+      onReload(extensionId);
+    }, 300);
+    timer.unref();
+    this.timers.set(extensionId, timer);
   }
 }

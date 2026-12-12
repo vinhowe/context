@@ -1,68 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { createFakeGpuDevice, type FakeGpuHarness } from "./test-harness.ts";
 import { buildContextLogoMeshPack, buildToolbarMeshPack } from "./toolbar-3d-mesh.ts";
 import { createToolbarGpuState, disposeToolbarGpuState, watchToolbarGpuRecovery } from "./toolbar-3d-setup.ts";
 import { SHADOW_ATLAS_GRID, type ToolbarGpuState } from "./toolbar-3d-types.ts";
 
 function installMockWebGpu() {
-  const counts = {
-    requestAdapter: 0,
-    requestDevice: 0,
-    createShaderModule: 0,
-    destroyDevice: 0,
-    destroyResource: 0,
-  };
-  const lostResolvers: ((info: { reason?: string; message?: string }) => void)[] = [];
-  const noopBuf = {
-    destroy: () => {
-      counts.destroyResource++;
-    },
-  };
-  const noopTex = {
-    createView: () => ({}),
-    destroy: () => {
-      counts.destroyResource++;
-    },
-  };
-  const noopPipe = { getBindGroupLayout: () => ({}) };
-  const noopEnc = {
-    beginRenderPass: () => ({ setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }),
-    beginComputePass: () => ({ setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }),
-    finish: () => ({}),
-  };
-  const makeDevice = () => {
-    let resolveLost!: (info: { reason?: string; message?: string }) => void;
-    const lost = new Promise<{ reason?: string; message?: string }>((r) => {
-      resolveLost = r;
-    });
-    lostResolvers.push(resolveLost);
-    return {
-      lost,
-      queue: { writeBuffer() {}, submit() {} },
-      createShaderModule: () => {
-        counts.createShaderModule++;
-        return {};
-      },
-      createRenderPipeline: () => noopPipe,
-      createComputePipeline: () => noopPipe,
-      createBuffer: () => noopBuf,
-      createTexture: () => noopTex,
-      createSampler: () => ({}),
-      createBindGroup: () => ({}),
-      createCommandEncoder: () => noopEnc,
-      destroy: () => {
-        counts.destroyDevice++;
-      },
-    };
-  };
+  const harnesses: FakeGpuHarness[] = [];
+  let requestAdapter = 0;
+  let requestDevice = 0;
   const gpu = {
     requestAdapter: () => {
-      counts.requestAdapter++;
+      requestAdapter += 1;
       return Promise.resolve({
         requestDevice: () => {
-          counts.requestDevice++;
-          return Promise.resolve(makeDevice());
+          requestDevice += 1;
+          const h = createFakeGpuDevice({ withCompute: true, withLost: true });
+          harnesses.push(h);
+          return Promise.resolve(h.device);
         },
       });
     },
@@ -71,9 +27,22 @@ function installMockWebGpu() {
   const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis.navigator, "gpu");
   Object.defineProperty(globalThis.navigator, "gpu", { value: gpu, configurable: true, writable: true });
   return {
-    counts,
+    counts: {
+      get requestAdapter() {
+        return requestAdapter;
+      },
+      get requestDevice() {
+        return requestDevice;
+      },
+      get createShaderModule() {
+        return harnesses.reduce((sum, h) => sum + h.shaderModulesCreated, 0);
+      },
+      get destroyDevice() {
+        return harnesses.reduce((sum, h) => sum + h.deviceDestroyed, 0);
+      },
+    },
     triggerDeviceLost: (idx: number, info: { reason?: string; message?: string }) => {
-      lostResolvers[idx]?.(info);
+      harnesses[idx]?.triggerLost(info);
     },
     restore: () => {
       if (prevDescriptor) Object.defineProperty(globalThis.navigator, "gpu", prevDescriptor);

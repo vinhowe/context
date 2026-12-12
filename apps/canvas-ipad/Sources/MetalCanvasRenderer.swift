@@ -49,7 +49,6 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
   private var edrSettleUntil: CFTimeInterval = 0
   private var fpsWindowStart: CFTimeInterval = 0
   private var fpsFrameCount: Int = 0
-  private var prepAccumMs: Double = 0
   private var seenPerfResetToken: Int = 0
 
   init?(
@@ -72,13 +71,10 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.commandQueue = queue
 
     let pixelFormat = mtkView.colorPixelFormat
-    let redrawRelay = ImageRedrawRelay()
     guard let sPass = MetalSlugPass(device: device, library: library, pixelFormat: pixelFormat),
       let pass = MetalImagePass(
         device: device, library: library, pixelFormat: pixelFormat,
-        blobCache: blobCache, pdfRasterizer: pdfRasterizer,
-        onNeedsRedraw: { redrawRelay.fire?() },
-        onAssetStatusChange: { sha256, pageIndex, status in redrawRelay.fireStatus?(sha256, pageIndex, status) }
+        blobCache: blobCache, pdfRasterizer: pdfRasterizer
       ),
       let initialPipelines = MetalCanvasPipelines(device: device, library: library, pixelFormat: pixelFormat)
     else { return nil }
@@ -91,8 +87,8 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     self.tileAtlas = MetalTileAtlas(device: device, pixelFormat: pixelFormat)
     super.init()
     bridge.setTilePoolCapacity(UInt32(tileAtlas.capacity))
-    redrawRelay.fire = { [weak self] in self?.markActive() }
-    redrawRelay.fireStatus = { [weak bridge] sha256, pageIndex, status in
+    pass.onNeedsRedraw = { [weak self] in self?.markActive() }
+    pass.onAssetStatusChange = { [weak bridge] sha256, pageIndex, status in
       bridge?.setMediaAssetStatus(sha256: sha256, pageIndex: pageIndex, status: status)
     }
     bridge.perfIssueContextProvider = { [weak self] in self?.perfTracker.formatIssueContext() }
@@ -128,7 +124,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     if let driver = displayLinkDriver, driver.isPaused {
       driver.wake()
       bridge.resetPresenceStepClock()
-      fpsWindowStart = 0; fpsFrameCount = 0; prepAccumMs = 0
+      fpsWindowStart = 0; fpsFrameCount = 0
       perfTracker.noteWakeFromIdle()
       if bridge.isIdle {
         DispatchQueue.main.async { [weak self] in
@@ -269,7 +265,7 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     let edrSettling = t0 < edrSettleUntil
     if !isActivelyInteracting && !edrSettling && (t0 - lastActivityTime) >= idlePauseDelaySec {
       displayLinkDriver?.pause()
-      if bridge.isPerfHudActive { publishFrameGapSnapshot() }
+      if bridge.isPerfHudActive { bridge.perfHud = perfTracker.hudSnapshot() }
       perfTracker.flushBeaconIfReady(boardId: bridge.boardId, now: t0)
       if !bridge.isIdle { bridge.isIdle = true }
       if bridge.fps != 0 { bridge.fps = 0 }
@@ -452,26 +448,20 @@ final class MetalCanvasRenderer: NSObject, MTKViewDelegate {
     if bridge.perfResetToken != seenPerfResetToken {
       seenPerfResetToken = bridge.perfResetToken
       perfTracker.reset()
-      fpsWindowStart = 0; fpsFrameCount = 0; prepAccumMs = 0
+      fpsWindowStart = 0; fpsFrameCount = 0
     }
     perfTracker.recordFrame(now: now, prepMs: prepMs, cpuEncodeMs: cpuEncodeMs, zoom: zoom, preferredFps: preferredFps, phases: phases)
     if fpsWindowStart == 0 { fpsWindowStart = now }
     fpsFrameCount += 1
-    prepAccumMs += prepMs
     let elapsed = now - fpsWindowStart
     let publishInterval = isActivelyInteracting ? Self.perfPublishInteractingSec : Self.perfPublishIntervalSec
     if elapsed >= publishInterval {
       if bridge.isPerfHudActive {
         let nextFps = min(240, Int((Double(fpsFrameCount) / elapsed).rounded()))
         if bridge.fps != nextFps { bridge.fps = nextFps }
-        bridge.rustPrepMs = prepAccumMs / Double(max(fpsFrameCount, 1))
-        publishFrameGapSnapshot()
+        bridge.perfHud = perfTracker.hudSnapshot()
       }
-      fpsWindowStart = now; fpsFrameCount = 0; prepAccumMs = 0
+      fpsWindowStart = now; fpsFrameCount = 0
     }
-  }
-
-  private func publishFrameGapSnapshot() {
-    bridge.applyPerfHudSnapshot(perfTracker.hudSnapshot())
   }
 }

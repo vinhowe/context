@@ -1,44 +1,185 @@
-import type {
-  BoardMetaState,
-  BoardSessionCallbacks,
-  BoardSessionDeps,
-  BoardSessionHooks,
-  BoardSessionManager,
-  SessionBridge,
-  SessionRenderer,
-  SessionSync,
-  SwitchBoardOptions,
-} from "./board-session-types.ts";
-import { EMPTY_BOARD_META } from "./board-session-types.ts";
-import {
-  listenPopState,
-  pickFallbackBoard,
-  readBoardIdFromUrl,
-  resolveBoardTitle,
-  writeBoardIdToUrl,
-} from "./board-session-url.ts";
-import type { ResolvedBootSession } from "./guest.ts";
-import { canvasCallVoid } from "./wasm/client-delegates.ts";
+import type { BoardArchiveNotice } from "./board-archive.ts";
+import type { BoardSummary, FolderSummary } from "./boards-api.ts";
+import { getVirtualStressBoardTitle, isVirtualStressBoardId } from "./dev-stress-board.ts";
+import { type BoundedRecoveryScheduler, createBoundedRecoveryScheduler } from "./gpu/webgpu-helpers.ts";
+import type { GuestAuthError, ResolvedBootSession } from "./guest.ts";
+import { getCanvasHostConfig } from "./host-config.ts";
+import type { ToolMode } from "./input.ts";
+import type { SyncStatus } from "./sync.ts";
+import { canvasCallVoid, staticCall } from "./wasm/client-delegates.ts";
 
-export {
-  type BoardMetaState,
-  type BoardSessionCallbacks,
-  type BoardSessionDeps,
-  type BoardSessionHooks,
-  type BoardSessionManager,
-  EMPTY_BOARD_META,
-  listenPopState,
-  pickFallbackBoard,
-  readBoardIdFromUrl,
-  type SessionBridge,
-  type SessionRenderer,
-  type SessionSync,
-  writeBoardIdToUrl,
+export interface SessionRenderer {
+  setOnDeviceLost?(cb: ((reason: string) => void) | null): void;
+  dispose(): void;
+}
+
+export interface SessionBridge {
+  readonly canvas: {
+    callJson(reqJson: string): string;
+  };
+  dispose(): void;
+}
+
+export interface SessionSync {
+  start(): void;
+  dispose(): void;
+}
+
+export interface BoardSessionCallbacks {
+  onStatusChange: (status: SyncStatus, pending: number) => void;
+  onRemoteUpdate: () => void;
+  onAuthError: (reason: GuestAuthError) => void;
+  onBoardDeleted: () => void;
+  onBoardTitle?: (title: string) => void;
+}
+
+export interface BoardSessionDeps<
+  TBridge extends SessionBridge = SessionBridge,
+  TRenderer extends SessionRenderer = SessionRenderer,
+  TSync extends SessionSync = SessionSync,
+> {
+  resolveSession: () => Promise<ResolvedBootSession>;
+  setGuestMode: (isGuest: boolean) => void;
+  createRenderer: (el: HTMLCanvasElement) => Promise<TRenderer>;
+  createBridge: (boardId: string) => Promise<TBridge>;
+  loadPrefs: () => Promise<string | null>;
+  createSync: (
+    bridge: TBridge,
+    boardId: string,
+    callbacks: BoardSessionCallbacks,
+    opts: { isGuest: boolean; displayName: string | null },
+  ) => TSync;
+  listBoards: (opts?: { includeArchived?: boolean }) => Promise<BoardSummary[]>;
+  listFolders: () => Promise<FolderSummary[]>;
+  createBoard: (input?: { title?: string }) => Promise<BoardSummary>;
+  writeUrlBoardId?: (boardId: string, replace: boolean) => void;
+  listenPopState?: (onChange: (boardId: string) => void) => () => void;
+  gpuRecoveryDelayMs?: (attempt: number) => number;
+}
+
+export interface BoardSessionHooks<
+  TBridge extends SessionBridge = SessionBridge,
+  TRenderer extends SessionRenderer = SessionRenderer,
+  TSync extends SessionSync = SessionSync,
+> {
+  getToolMode: () => ToolMode;
+  onSessionResolved: (boot: ResolvedBootSession) => void;
+  onResourcesChanged: (res: { bridge: TBridge | null; renderer: TRenderer | null; sync: TSync | null }) => void;
+  onBoardReady: () => void;
+  onMetadataChanged: (meta: { boards: BoardSummary[]; folders: FolderSummary[]; currentTitle: string }) => void;
+  onStatusChange: (status: SyncStatus, pending: number) => void;
+  onRemoteUpdate: () => void;
+  onBoardDeletedNotice: (fallbackTitle: string) => void;
+  onRendererError?: (message: string) => void;
+  onRendererRecovered?: () => void;
+  resetOverlays: () => void;
+  resetInput: () => void;
+}
+
+interface SwitchBoardOptions {
+  updateHistory?: boolean;
+  replaceHistory?: boolean;
+}
+
+export interface BoardMetaState {
+  boards: BoardSummary[];
+  folders: FolderSummary[];
+  title: string;
+  deletedNotice: string | null;
+  archiveNotice: BoardArchiveNotice | null;
+  gpuError: string | null;
+}
+
+export const EMPTY_BOARD_META: BoardMetaState = {
+  boards: [],
+  folders: [],
+  title: "Home",
+  deletedNotice: null,
+  archiveNotice: null,
+  gpuError: null,
 };
 
-const MAX_GPU_RECOVERIES_IN_WINDOW = 3;
-const GPU_RECOVERY_WINDOW_MS = 30_000;
-const GPU_RECOVERY_BACKOFF_MS = [150, 500, 1500] as const;
+export interface BoardSessionManager {
+  start: (el: HTMLCanvasElement) => Promise<boolean>;
+  switchBoard: (boardId: string, opts?: SwitchBoardOptions) => Promise<boolean>;
+  handleDeletedBoard: (deletedId: string) => Promise<void>;
+  refreshMetadata: () => Promise<void>;
+  getActiveBoardId: () => string;
+  destroy: () => void;
+}
+
+const LAST_BOARD_STORAGE_KEY = "canvas:last-board-id";
+
+function readStoredBoardId(): string | null {
+  try {
+    const val = window.localStorage.getItem(LAST_BOARD_STORAGE_KEY)?.trim() ?? "";
+    return val !== "" ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredBoardId(boardId: string): void {
+  try {
+    window.localStorage.setItem(LAST_BOARD_STORAGE_KEY, boardId);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+/** Read `?board=<id>` from query string (or stored board ID when embedded), defaulting to `"home"`. */
+export function readBoardIdFromUrl(search?: string): string {
+  const host = getCanvasHostConfig();
+  if (!host.syncUrl && search === undefined) {
+    return readStoredBoardId() ?? host.initialBoardId;
+  }
+  const raw = search ?? (typeof window !== "undefined" ? window.location.search : "");
+  const val = new URLSearchParams(raw).get("board")?.trim();
+  if (!val) return host.initialBoardId;
+  return val;
+}
+
+/** Update `?board=<id>` in browser history (or localStorage when `syncUrl` is false). */
+export function writeBoardIdToUrl(boardId: string, replace = false): void {
+  if (typeof window === "undefined") return;
+  if (!getCanvasHostConfig().syncUrl) {
+    if (!isVirtualStressBoardId(boardId)) writeStoredBoardId(boardId);
+    return;
+  }
+  const url = new URL(window.location.href);
+  if (!replace && url.searchParams.get("board") === boardId) return;
+  url.searchParams.set("board", boardId);
+  if (replace) window.history.replaceState(null, "", url);
+  else window.history.pushState(null, "", url);
+}
+
+/** Listen for browser `popstate` events and emit the target `?board=` id (no-op when `syncUrl` is false). */
+export function listenPopState(onBoardChange: (boardId: string) => void): () => void {
+  if (typeof window === "undefined" || !getCanvasHostConfig().syncUrl) return () => undefined;
+  const handler = (): void => onBoardChange(readBoardIdFromUrl(window.location.search));
+  window.addEventListener("popstate", handler);
+  return () => window.removeEventListener("popstate", handler);
+}
+
+/** Pick the first non-archived remaining board (excluding `deletedId`) via canonical Rust `canvas-client`. */
+export function pickFallbackBoard(
+  boards: readonly BoardSummary[],
+  deletedId: string,
+): { id: string; title: string } | null {
+  const found = staticCall<BoardSummary | null>("pick_fallback_board", {
+    boards_json: JSON.stringify(boards),
+    deleted_id: deletedId,
+  });
+  return found ? { id: found.id, title: found.title } : null;
+}
+
+/** Resolve a board title for HUD display with a clean fallback when metadata has not loaded. */
+function resolveBoardTitle(boards: readonly BoardSummary[], boardId: string): string {
+  const virtualTitle = getVirtualStressBoardTitle(boardId);
+  if (virtualTitle) return virtualTitle;
+  const fallback = boardId === "home" ? "Home" : boardId;
+  return boards.find((b) => b.id === boardId)?.title ?? fallback;
+}
 
 class BoardSessionController<
   TBridge extends SessionBridge,
@@ -47,6 +188,7 @@ class BoardSessionController<
 > implements BoardSessionManager {
   private readonly deps: BoardSessionDeps<TBridge, TRenderer, TSync>;
   private readonly hooks: BoardSessionHooks<TBridge, TRenderer, TSync>;
+  private readonly recovery: BoundedRecoveryScheduler;
   private canvasEl: HTMLCanvasElement | null = null;
   private boot: ResolvedBootSession | null = null;
   private bridge: TBridge | null = null;
@@ -58,15 +200,26 @@ class BoardSessionController<
   private switchAbort: AbortController | null = null;
   private unsubPopState: (() => void) | null = null;
   private readonly handlingDeletes = new Set<string>();
-  private recoveringRenderer = false;
-  private recoveryTimestamps: number[] = [];
-  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-  private cancelRecoveryWait: (() => void) | null = null;
   private disposed = false;
 
   constructor(deps: BoardSessionDeps<TBridge, TRenderer, TSync>, hooks: BoardSessionHooks<TBridge, TRenderer, TSync>) {
     this.deps = deps;
     this.hooks = hooks;
+    this.recovery = createBoundedRecoveryScheduler<TRenderer>({
+      delayMs: deps.gpuRecoveryDelayMs,
+      canRecover: () => !this.disposed && this.canvasEl !== null,
+      onLost: () => this.dropRenderer(),
+      onExhausted: (reason) => {
+        this.hooks.onRendererError?.(`WebGPU device lost repeatedly: ${reason}`);
+      },
+      recover: () => (this.canvasEl ? this.initRenderer(this.canvasEl) : Promise.resolve(null)),
+      disposeRecovered: (next) => next.dispose(),
+      onRecovered: (next) => {
+        this.renderer = next;
+        this.publishResources();
+        this.hooks.onRendererRecovered?.();
+      },
+    });
   }
 
   getActiveBoardId(): string {
@@ -76,31 +229,18 @@ class BoardSessionController<
   private async initRenderer(el: HTMLCanvasElement): Promise<TRenderer | null> {
     try {
       const renderer = await this.deps.createRenderer(el);
-      if (this.isDisposed()) {
+      if (this.disposed) {
         renderer.dispose();
         return null;
       }
       renderer.setOnDeviceLost?.((reason) => {
-        void this.handleRendererDeviceLost(reason);
+        void this.recovery.trigger(reason);
       });
       return renderer;
     } catch (err) {
-      if (!this.isDisposed()) this.hooks.onRendererError?.(err instanceof Error ? err.message : String(err));
+      if (!this.disposed) this.hooks.onRendererError?.(err instanceof Error ? err.message : String(err));
       return null;
     }
-  }
-
-  private claimRecoveryAttempt(reason: string): number | null {
-    const now = Date.now();
-    this.recoveryTimestamps = this.recoveryTimestamps.filter((ts) => now - ts < GPU_RECOVERY_WINDOW_MS);
-    const attempt = this.recoveryTimestamps.length;
-    if (attempt >= MAX_GPU_RECOVERIES_IN_WINDOW) {
-      this.dropRenderer();
-      this.hooks.onRendererError?.(`WebGPU device lost repeatedly: ${reason}`);
-      return null;
-    }
-    this.recoveryTimestamps.push(now);
-    return attempt;
   }
 
   private dropRenderer(): void {
@@ -109,51 +249,10 @@ class BoardSessionController<
     this.publishResources();
   }
 
-  private currentCanvasEl(): HTMLCanvasElement | null {
-    return this.canvasEl;
-  }
-
-  private waitRecoveryBackoff(attempt: number): Promise<void> {
-    const delayMs = this.deps.gpuRecoveryDelayMs?.(attempt) ?? GPU_RECOVERY_BACKOFF_MS[attempt] ?? 1500;
-    if (delayMs <= 0) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const finish = (): void => {
-        if (this.recoveryTimer !== null) {
-          clearTimeout(this.recoveryTimer);
-          this.recoveryTimer = null;
-        }
-        if (this.cancelRecoveryWait === finish) this.cancelRecoveryWait = null;
-        resolve();
-      };
-      this.cancelRecoveryWait = finish;
-      this.recoveryTimer = setTimeout(finish, delayMs);
-    });
-  }
-
-  private async handleRendererDeviceLost(reason: string): Promise<void> {
-    if (this.isDisposed() || this.recoveringRenderer || !this.currentCanvasEl()) return;
-    const attempt = this.claimRecoveryAttempt(reason);
-    if (attempt === null) return;
-    this.recoveringRenderer = true;
-    try {
-      this.dropRenderer();
-      await this.waitRecoveryBackoff(attempt);
-      const el = this.currentCanvasEl();
-      if (this.isDisposed() || !el) return;
-      const next = await this.initRenderer(el);
-      if (!next || this.isDisposed()) return;
-      this.renderer = next;
-      this.publishResources();
-      this.hooks.onRendererRecovered?.();
-    } finally {
-      this.recoveringRenderer = false;
-    }
-  }
-
   async start(el: HTMLCanvasElement): Promise<boolean> {
     this.canvasEl = el;
     const resolved = await this.deps.resolveSession();
-    if (this.isDisposed()) return false;
+    if (this.disposed) return false;
     this.boot = resolved;
     this.activeBoardId = resolved.boardId;
     this.hooks.onSessionResolved(resolved);
@@ -194,11 +293,7 @@ class BoardSessionController<
       if (this.isDisposed() || this.boot?.isGuest) return;
       const currentTitle = resolveBoardTitle(boards, this.activeBoardId);
       this.lastKnownTitle = currentTitle;
-      this.hooks.onMetadataChanged({
-        boards,
-        folders,
-        currentTitle,
-      });
+      this.hooks.onMetadataChanged({ boards, folders, currentTitle });
     } catch {
       // Standalone WASM / offline mode without workspace API.
     }
@@ -207,13 +302,7 @@ class BoardSessionController<
   destroy(): void {
     this.disposed = true;
     this.canvasEl = null;
-    if (this.cancelRecoveryWait) {
-      this.cancelRecoveryWait();
-      this.cancelRecoveryWait = null;
-    } else if (this.recoveryTimer !== null) {
-      clearTimeout(this.recoveryTimer);
-      this.recoveryTimer = null;
-    }
+    this.recovery.dispose();
     this.switchAbort?.abort();
     this.switchAbort = null;
     this.unsubPopState?.();
@@ -277,7 +366,7 @@ class BoardSessionController<
   }
 
   async handleDeletedBoard(deletedId: string): Promise<void> {
-    if (this.isDisposed() || deletedId !== this.activeBoardId || !this.boot) return;
+    if (this.disposed || deletedId !== this.activeBoardId || !this.boot) return;
     if (this.handlingDeletes.has(deletedId)) return;
     if (this.boot.isGuest) {
       this.teardownBoard();
@@ -298,7 +387,7 @@ class BoardSessionController<
   }
 
   private buildSyncCallbacks(boardId: string): BoardSessionCallbacks {
-    const isCurrent = (): boolean => !this.isDisposed() && boardId === this.activeBoardId;
+    const isCurrent = (): boolean => !this.disposed && boardId === this.activeBoardId;
     return {
       onStatusChange: (status, pending) => {
         if (isCurrent()) this.hooks.onStatusChange(status, pending);

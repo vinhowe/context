@@ -12,6 +12,21 @@ pub struct StylusSample {
     pub is_predicted: bool,
 }
 
+impl StylusSample {
+    /// Construct a non-predicted `StylusSample` with zero tilt.
+    #[must_use]
+    pub const fn new(screen: Vec2, timestamp_ms: i64, pressure: f32) -> Self {
+        Self {
+            screen,
+            timestamp_ms,
+            pressure,
+            tilt_x: 0.0,
+            tilt_y: 0.0,
+            is_predicted: false,
+        }
+    }
+}
+
 /// Serializable platform-agnostic input stream (powers the Flight Recorder).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", content = "data", rename_all = "snake_case")]

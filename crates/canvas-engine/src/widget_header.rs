@@ -435,11 +435,7 @@ impl CanvasEngine {
             return false;
         }
         *cur = next;
-        self.dispatch(&Command::UpdateNodes {
-            nodes: vec![updated],
-            agent_turn: None,
-        })
-        .is_ok()
+        self.dispatch(&Command::update(vec![updated])).is_ok()
     }
 }
 

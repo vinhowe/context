@@ -65,10 +65,10 @@
 
   function handleNavClick(e: MouseEvent, offset: -1 | 0 | 1, fallback: "back" | "forward" | "reload" | "stop"): void {
     if ((e.metaKey || e.ctrlKey) && fallback !== "stop") {
-      void store.openNavOffset(offset);
+      void store.api.openNavOffset(offset);
       return;
     }
-    store.nav(fallback);
+    void store.api.nav(fallback);
   }
 </script>
 
@@ -85,7 +85,7 @@
       oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoBack) return;
         e.preventDefault();
-        store.openHistoryMenu("back");
+        void store.api.openHistoryMenu("back");
       }}
     >
       <Icon name="arrow-left" />
@@ -101,7 +101,7 @@
       oncontextmenu={(e: MouseEvent) => {
         if (!active?.canGoForward) return;
         e.preventDefault();
-        store.openHistoryMenu("forward");
+        void store.api.openHistoryMenu("forward");
       }}
     >
       <Icon name="arrow-right" />
@@ -151,7 +151,7 @@
       data-no-drag
       aria-label={copyPlain("browser.header.reset_zoom")}
       class="shrink-0 text-2xs text-muted-foreground tabular-nums"
-      onclick={() => store.zoom("reset")}
+      onclick={() => void store.api.zoom("reset")}
     >
       <span>{active.zoom}%</span>
     </Button>
@@ -217,7 +217,7 @@
       aria-pressed={Boolean(active?.devtoolsOpen)}
       aria-label={copyPlain("browser.header.devtools")}
       class={cn(!active?.devtoolsOpen && "text-muted-foreground")}
-      onclick={() => store.devtools()}
+      onclick={() => void store.api.devtools()}
     >
       <Icon name="code" />
     </Button>

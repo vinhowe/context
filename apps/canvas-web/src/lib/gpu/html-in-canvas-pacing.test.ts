@@ -1,42 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ImageAssetDescriptor } from "../wasm/types.ts";
-import { type DrawableCanvasLike, HtmlInCanvasPool } from "./html-in-canvas.ts";
-import { createFakeGpuDevice } from "./test-harness.ts";
+import { HtmlInCanvasPool } from "./html-in-canvas.ts";
+import { createFakeGpuDevice, makeDrawableCanvasHarness, makeWidgetHtmlDesc } from "./test-harness.ts";
 
-function makeCanvas() {
-  const listeners = new Map<string, ((ev: Event) => void)[]>();
-  let paintRequests = 0;
-  const base = {
-    content: "fallback",
-    setAttribute: () => undefined,
-    addEventListener(type: string, fn: (ev: Event) => void) {
-      const list = listeners.get(type) ?? [];
-      list.push(fn);
-      listeners.set(type, list);
-    },
-    removeEventListener(type: string, fn: (ev: Event) => void) {
-      const list = listeners.get(type);
-      if (list)
-        listeners.set(
-          type,
-          list.filter((f) => f !== fn),
-        );
-    },
-    requestPaint: () => {
-      paintRequests += 1;
-    },
-    getElementImageDefaultSize: () => ({ width: 400, height: 300 }),
-  };
-  return {
-    canvas: base as unknown as DrawableCanvasLike,
-    getPaintRequests: () => paintRequests,
-    dispatchPaint: (changedElements?: Element[]) => {
-      const ev = { type: "paint", ...(changedElements ? { changedElements } : {}) } as Event;
-      for (const fn of listeners.get("paint") ?? []) fn(ev);
-    },
-  };
-}
+const makeCanvas = () => makeDrawableCanvasHarness({ mode: "getElementImageDefaultSize", width: 400, height: 300 });
 
 function makeFakeDevice() {
   const gpu = createFakeGpuDevice({ withDrawElement: true });
@@ -48,18 +15,15 @@ function makeFakeDevice() {
   };
 }
 
-function makeDesc(nodeId: string): ImageAssetDescriptor {
-  return {
+const makeDesc = (nodeId: string) =>
+  makeWidgetHtmlDesc(nodeId, {
     texture_id: 1,
-    kind: "widget_html",
-    node_id: nodeId,
     data_url_hash: 12345,
     world_width: 200,
     world_height: 150,
     target_px_w: 400,
     target_px_h: 300,
-  };
-}
+  });
 
 void describe("HtmlInCanvasPool upload pacing", () => {
   void it("paces booted background uploads to 1 per paint while letting active widgets upload immediately", () => {

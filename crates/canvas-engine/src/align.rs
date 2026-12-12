@@ -93,10 +93,7 @@ fn commit_root_deltas(engine: &mut CanvasEngine, deltas: Vec<(NodeId, Vec2)>) {
     }
 
     if !updated_nodes.is_empty() {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: updated_nodes,
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::update(updated_nodes));
     }
 }
 
@@ -198,11 +195,7 @@ impl CanvasEngine {
         }
         next.bounds.width = width;
         next.bounds.height = height;
-        self.dispatch(&Command::UpdateNodes {
-            nodes: vec![next],
-            agent_turn: None,
-        })
-        .is_ok()
+        self.dispatch(&Command::update(vec![next])).is_ok()
     }
 }
 

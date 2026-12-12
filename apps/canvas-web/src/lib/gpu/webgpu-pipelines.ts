@@ -14,12 +14,7 @@ import {
   IMAGE_WGSL,
 } from "./image-shader.ts";
 import { remapQuadUvsForSlice } from "./live-drawable-slice.ts";
-import {
-  createPipeline,
-  type FrameUniformBuffers,
-  USAGE_COPY_DST as HELPER_COPY_DST,
-  USAGE_UNIFORM,
-} from "./webgpu-helpers.ts";
+import { createBindGroup, createPipeline, createUniformBuffer, type FrameUniformBuffers } from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike } from "./webgpu-types.ts";
 
 export interface CorePipelines {
@@ -64,64 +59,51 @@ export function syncCanvasPixelSize(canvas: HTMLCanvasElement, pixelW: number, p
   }
 }
 
-/** Allocate camera/reticle uniforms and core WebGPU pipelines for `WebGpuSurfaceRenderer`. */
-export function createCorePipelines(
-  device: GpuDeviceLike,
-  format: string,
-  shaders: { grid: string; rect: string; ink: string; reticle: string },
-): CorePipelines {
-  const uniformBuf = device.createBuffer({ size: 48, usage: USAGE_UNIFORM | HELPER_COPY_DST });
-  const reticleBuf = device.createBuffer({ size: 32, usage: USAGE_UNIFORM | HELPER_COPY_DST });
-  const core: CorePipelines = {
-    uniforms: { uniformBuf, reticleBuf, uniformScratch: new Float32Array(12), reticleScratch: new Float32Array(8) },
-    gridPipeline: createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none"),
-    rectPipeline: createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight"),
-    inkPipeline: createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight"),
-    reticlePipeline: createPipeline(
-      device,
-      { code: shaders.reticle, vs: "reticle_vs", fs: "reticle_fs" },
-      format,
-      "straight",
-    ),
-    gridBindGroup: null,
-    reticleBindGroup: null,
-  };
-  rebindCoreBindGroups(device, core);
-  return core;
+interface CoreShaderSet {
+  readonly grid: string;
+  readonly rect: string;
+  readonly ink: string;
+  readonly reticle: string;
 }
 
-/** Rebuild core WebGPU pipelines for a new swapchain target format while reusing uniform buffers. */
-function rebindCorePipelines(
+function populateCorePipelines(
   device: GpuDeviceLike,
-  core: CorePipelines,
+  uniforms: FrameUniformBuffers,
   format: string,
-  shaders: { grid: string; rect: string; ink: string; reticle: string },
-): void {
-  core.gridPipeline = createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none");
-  core.rectPipeline = createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight");
-  core.inkPipeline = createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight");
-  core.reticlePipeline = createPipeline(
+  shaders: CoreShaderSet,
+): CorePipelines {
+  const gridPipeline = createPipeline(device, { code: shaders.grid, vs: "grid_vs", fs: "grid_fs" }, format, "none");
+  const rectPipeline = createPipeline(device, { code: shaders.rect, vs: "rect_vs", fs: "rect_fs" }, format, "straight");
+  const inkPipeline = createPipeline(device, { code: shaders.ink, vs: "ink_vs", fs: "ink_fs" }, format, "straight");
+  const reticlePipeline = createPipeline(
     device,
     { code: shaders.reticle, vs: "reticle_vs", fs: "reticle_fs" },
     format,
     "straight",
   );
-  rebindCoreBindGroups(device, core);
+  return {
+    uniforms,
+    gridPipeline,
+    rectPipeline,
+    inkPipeline,
+    reticlePipeline,
+    gridBindGroup: createBindGroup(device, gridPipeline, [{ buffer: uniforms.uniformBuf }]),
+    reticleBindGroup: createBindGroup(device, reticlePipeline, [
+      { buffer: uniforms.uniformBuf },
+      { buffer: uniforms.reticleBuf },
+    ]),
+  };
 }
 
-function rebindCoreBindGroups(device: GpuDeviceLike, core: CorePipelines): void {
-  const { uniformBuf, reticleBuf } = core.uniforms;
-  core.gridBindGroup = device.createBindGroup({
-    layout: core.gridPipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniformBuf } }],
-  });
-  core.reticleBindGroup = device.createBindGroup({
-    layout: core.reticlePipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: uniformBuf } },
-      { binding: 1, resource: { buffer: reticleBuf } },
-    ],
-  });
+/** Allocate camera/reticle uniforms and core WebGPU pipelines for `WebGpuSurfaceRenderer`. */
+export function createCorePipelines(device: GpuDeviceLike, format: string, shaders: CoreShaderSet): CorePipelines {
+  const uniforms: FrameUniformBuffers = {
+    uniformBuf: createUniformBuffer(device, 48),
+    reticleBuf: createUniformBuffer(device, 32),
+    uniformScratch: new Float32Array(12),
+    reticleScratch: new Float32Array(8),
+  };
+  return populateCorePipelines(device, uniforms, format, shaders);
 }
 
 /** Rebuild `ImagePass` pipeline & rebind all cached texture bind groups for a new swapchain format. */
@@ -204,7 +186,7 @@ export function disposeImagePassGpu(gpu: ImagePassGpuResources): void {
 export function rebindRendererTargetFormat(
   device: GpuDeviceLike,
   format: string,
-  shaders: { grid: string; rect: string; ink: string; reticle: string },
+  shaders: CoreShaderSet,
   passes: {
     core: CorePipelines;
     rectStore: { rebindPipeline: (p: GpuPipelineLike) => void };
@@ -216,7 +198,7 @@ export function rebindRendererTargetFormat(
     tileAtlas?: { setTargetFormat: (f: string) => void } | undefined;
   },
 ): void {
-  rebindCorePipelines(device, passes.core, format, shaders);
+  Object.assign(passes.core, populateCorePipelines(device, passes.core.uniforms, format, shaders));
   passes.rectStore.rebindPipeline(passes.core.rectPipeline);
   passes.inkStore.rebindPipeline(passes.core.inkPipeline);
   passes.strokeAtlas.setTargetFormat(format);

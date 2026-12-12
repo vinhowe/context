@@ -2,12 +2,11 @@
 // the phone is held to (ThreadsViewCases in day-proto): the facts, the day and the time, and what
 // each shows. Recorded here (UPDATE_CASES=1 writes threads.cases.json), since the sidebar's rules
 // are the ones the phone follows; this test holds the sidebar to them too.
-import { readFileSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { type Entry, type Ev, type Model } from "$shared/model";
+import { describe } from "vitest";
+import { verifyCases } from "$tests/test-helpers";
+import { modelOf, type Entry, type Ev, type Model } from "$shared/model";
 import { areasIn, type Areas } from "./areas";
 import { threadsTop } from "./today";
-import { modelOf } from "$shared/model";
 
 interface Out {
   activity: Record<string, string>;
@@ -180,13 +179,5 @@ function scenarios(): Omit<Case, "out">[] {
 
 describe("the threads view, as the phone shows it too", () => {
   const made = scenarios().map((c) => ({ ...c, out: read(c.facts) }));
-  if (process.env.UPDATE_CASES === "1") writeFileSync(FILE, `${JSON.stringify(made, null, 2)}\n`);
-  const kept = JSON.parse(readFileSync(FILE, "utf8")) as Case[];
-
-  it("has every case", () => {
-    expect(kept.map((c) => c.name)).toEqual(made.map((c) => c.name));
-  });
-  it.each(kept.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    expect(read(c.facts)).toEqual(c.out);
-  });
+  verifyCases(FILE, made, (name, facts) => ({ name, today: TODAY, now: NOW, facts, out: read(facts) }));
 });

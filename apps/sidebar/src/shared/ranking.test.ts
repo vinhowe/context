@@ -1,11 +1,10 @@
 // Comparing within a list (ranking.ts, docs/compare.md), as cases the phone and Context are held to
 // (UPDATE_CASES=1 writes compare.cases.json): the facts, then each entry's score (rounded), the
 // list by score, and the pair to ask next. And how fast the top comes right.
-import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Ev } from "./model";
+import { makeFactBuilder, outOf as replayOutOf, verifyCases } from "$tests/test-helpers";
+import { localModel, type Ev } from "./model";
 import { nextPair, ranked } from "./ranking";
-import { localModel } from "$shared/model";
 
 interface Case {
   name: string;
@@ -16,17 +15,7 @@ interface Case {
 }
 
 const FILE = new URL("./compare.cases.json", import.meta.url);
-let n = 0;
-const fact = (type: string, data: Record<string, unknown>): Ev =>
-  ({
-    id: `c${String(++n).padStart(4, "0")}`,
-    type,
-
-    at: `2026-10-14T12:00:${String(n % 60).padStart(2, "0")}.000Z`,
-    actor: "you",
-    device: "cases",
-    data,
-  }) as Ev;
+const fact = makeFactBuilder("c", "2026-10-14T12:00:00.000Z");
 const list = (...items: string[]): Ev[] => [
   fact("create", { entry: "L", text: "reading" }),
   ...items.flatMap((e) => [fact("create", { entry: e, text: e }), fact("file", { entry: e, thread: "L" })]),
@@ -60,30 +49,23 @@ const SAID: [string, Ev[]][] = [
 ];
 
 function outOf(name: string, facts: Ev[]): Case {
-  const m = localModel();
-  for (const f of facts) m.apply(f);
-  const all = ranked(m, "L");
-  const next = nextPair(m, "L");
-  return {
-    name,
-    facts,
-    scores: Object.fromEntries(all.map((r) => [r.entry.id, [round(r.score.mu), round(r.score.sigma)]])),
-    ranked: all.map((r) => r.entry.id),
-    next: next ? next.map((e) => e.id) : null,
-  };
+  return replayOutOf(facts, (m) => {
+    const all = ranked(m, "L");
+    const next = nextPair(m, "L");
+    return {
+      name,
+      facts,
+      scores: Object.fromEntries(all.map((r) => [r.entry.id, [round(r.score.mu), round(r.score.sigma)]])),
+      ranked: all.map((r) => r.entry.id),
+      next: next ? next.map((e) => e.id) : null,
+    };
+  });
 }
 
 const cases = SAID.map(([name, facts]) => outOf(name, facts));
 
 describe("comparing within a list: scores, order, what's asked", () => {
-  if (process.env.UPDATE_CASES) writeFileSync(FILE, `${JSON.stringify(cases, null, 2)}\n`);
-  const recorded = JSON.parse(readFileSync(FILE, "utf8")) as Case[];
-  it.each(recorded.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    expect(outOf(c.name, c.facts)).toEqual(c);
-  });
-  it("the cases recorded are these", () => {
-    expect(recorded.map((c) => c.name)).toEqual(cases.map((c) => c.name));
-  });
+  verifyCases(FILE, cases, outOf);
 });
 
 describe("how fast the top comes right", () => {

@@ -1,9 +1,11 @@
-import type { Issue, IssueOp } from "@context/issues/core";
+import type { IssueOp } from "@context/issues/core";
 import { describe, expect, it } from "vitest";
+import { makeIssue as makeBaseIssue } from "../test/fixtures";
 import {
   groupVerifyIssues,
   hasNonLiveVerify,
   hasRestartableStaged,
+  pruneStaleVerifyStatuses,
   VERIFY_NOT_DEPLOYED_HEADER_ID,
   VERIFY_STAGED_HEADER_ID,
   verifyBucketFor,
@@ -12,24 +14,10 @@ import {
   verifyTabTooltip,
   visibleVerifyIssues,
   visibleVerifyNavIds,
+  type VerifyBuildStatus,
 } from "./verify-groups";
-import { pruneStaleVerifyStatuses, type VerifyBuildStatus } from "./verify-status";
 
-function makeIssue(id: string): Issue {
-  return {
-    id,
-    title: `Issue ${id}`,
-    status: "verify",
-    tags: [],
-    createdAt: "2026-11-28T00:00:00Z",
-    updatedAt: "2026-11-28T00:00:00Z",
-    createdBy: "vin",
-    device: "photon",
-    blockedBy: [],
-    attachments: [],
-    notes: [],
-  };
-}
+const makeIssue = (id: string) => makeBaseIssue(id, { status: "verify", device: "photon" });
 
 describe("verify-groups", () => {
   it("keeps unknown legacy items in unchecked rather than live", () => {

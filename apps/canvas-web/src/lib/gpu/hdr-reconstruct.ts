@@ -2,11 +2,13 @@ import type { CicpColorInfo, GainMapMetadata } from "../media/gain-map.ts";
 import { CICP_HDR_WGSL, GAINMAP_HDR_WGSL } from "./hdr-reconstruct-shaders.ts";
 import { computeMipLevelCount, type GpuMipmapGenerator } from "./mipmap.ts";
 import {
+  createBindGroup,
+  createLinearSampler,
   createPipeline,
+  createUniformBuffer,
+  encodeFullscreenPass,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
-  USAGE_COPY_DST,
-  USAGE_UNIFORM,
 } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -37,12 +39,7 @@ export class HdrReconstructor {
   constructor(device: GpuDeviceLike, mipmapGen: GpuMipmapGenerator | null = null) {
     this.device = device;
     this.mipmapGen = mipmapGen;
-    this.sampler = device.createSampler({
-      magFilter: "linear",
-      minFilter: "linear",
-      addressModeU: "clamp-to-edge",
-      addressModeV: "clamp-to-edge",
-    });
+    this.sampler = createLinearSampler(device);
   }
 
   reconstructGainMap(opts: {
@@ -54,10 +51,7 @@ export class HdrReconstructor {
     targetHeadroom: number;
   }): GpuTextureLike {
     const pipeline = (this.gainMapPipeline ??= createPipeline(this.device, GAINMAP_HDR_WGSL, "rgba16float", "none"));
-    const uniformBuf = (this.gainMapBuf ??= this.device.createBuffer({
-      size: GAINMAP_UNIFORM_BYTES,
-      usage: USAGE_UNIFORM | USAGE_COPY_DST,
-    }));
+    const uniformBuf = (this.gainMapBuf ??= createUniformBuffer(this.device, GAINMAP_UNIFORM_BYTES));
     const { meta, targetHeadroom } = opts;
     const baseOff = meta.baseRenditionIsHdr ? meta.offsetHdr : meta.offsetSdr;
     const altOff = meta.baseRenditionIsHdr ? meta.offsetSdr : meta.offsetHdr;
@@ -82,15 +76,12 @@ export class HdrReconstructor {
     ]);
     this.device.queue.writeBuffer(uniformBuf, 0, data);
 
-    const bindGroup = this.device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuf } },
-        { binding: 1, resource: opts.baseTex.createView() },
-        { binding: 2, resource: opts.gainTex.createView() },
-        { binding: 3, resource: this.sampler },
-      ],
-    });
+    const bindGroup = createBindGroup(this.device, pipeline, [
+      { buffer: uniformBuf },
+      opts.baseTex.createView(),
+      opts.gainTex.createView(),
+      this.sampler,
+    ]);
     return this.runFullscreenPass(pipeline, bindGroup, opts.width, opts.height);
   }
 
@@ -102,10 +93,7 @@ export class HdrReconstructor {
     targetHeadroom: number;
   }): GpuTextureLike {
     const pipeline = (this.cicpPipeline ??= createPipeline(this.device, CICP_HDR_WGSL, "rgba16float", "none"));
-    const uniformBuf = (this.cicpBuf ??= this.device.createBuffer({
-      size: CICP_UNIFORM_BYTES,
-      usage: USAGE_UNIFORM | USAGE_COPY_DST,
-    }));
+    const uniformBuf = (this.cicpBuf ??= createUniformBuffer(this.device, CICP_UNIFORM_BYTES));
     const data = new Float32Array([
       Math.max(1, opts.targetHeadroom),
       opts.cicp.transfer,
@@ -114,14 +102,11 @@ export class HdrReconstructor {
     ]);
     this.device.queue.writeBuffer(uniformBuf, 0, data);
 
-    const bindGroup = this.device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniformBuf } },
-        { binding: 1, resource: opts.rawTex.createView() },
-        { binding: 2, resource: this.sampler },
-      ],
-    });
+    const bindGroup = createBindGroup(this.device, pipeline, [
+      { buffer: uniformBuf },
+      opts.rawTex.createView(),
+      this.sampler,
+    ]);
     return this.runFullscreenPass(pipeline, bindGroup, opts.width, opts.height);
   }
 
@@ -147,13 +132,7 @@ export class HdrReconstructor {
     });
     const dstView = mipLevelCount > 1 ? outTex.createView({ baseMipLevel: 0, mipLevelCount: 1 }) : outTex.createView();
     const encoder = this.device.createCommandEncoder();
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: dstView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
-    });
-    pass.setPipeline(pipeline);
-    pass.setBindGroup(0, bindGroup);
-    pass.draw(3);
-    pass.end();
+    encodeFullscreenPass(encoder, dstView, pipeline, bindGroup);
     this.device.queue.submit([encoder.finish()]);
     this.mipmapGen?.generate(outTex, "rgba16float", mipLevelCount);
     return outTex;

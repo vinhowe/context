@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import {
@@ -12,8 +12,6 @@ import {
 const ROOT = resolve(import.meta.dirname, "..");
 const THEME_CSS = join(ROOT, "packages/ui-theme/theme.css");
 const IPAD_SOURCES = join(ROOT, "apps/canvas-ipad/Sources");
-const OUT_FILE = join(IPAD_SOURCES, "GeneratedDesignTokens.swift");
-const CATALOG_OUT_FILE = join(ROOT, "apps/canvas-ipad/Resources/Catalog.json");
 
 function walkSwiftFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -88,16 +86,15 @@ void describe("export-ipad-tokens", () => {
     );
   });
 
-  void it("keeps apps/canvas-ipad/Sources/GeneratedDesignTokens.swift in sync with packages/ui-theme/theme.css", () => {
-    assert.equal(existsSync(OUT_FILE), true, "Missing GeneratedDesignTokens.swift");
-    assert.equal(
-      readFileSync(OUT_FILE, "utf8"),
-      buildIpadTokensSwift(),
-      "Out-of-sync Swift tokens (run node scripts/export-ipad-tokens.ts)",
-    );
+  void it("emits valid Swift design tokens from packages/ui-theme/theme.css", () => {
+    const swift = buildIpadTokensSwift();
+    assert.match(swift, /enum DesignTokens \{/);
+    assert.match(swift, /static let radiusPod: CGFloat = 14/);
+    assert.match(swift, /static let background = DesignTokenColor\(/);
+    assert.match(swift, /static let podInvertedRim = DesignTokenColor\(/);
   });
 
-  void it("keeps apps/canvas-ipad/Resources/Catalog.json in sync with copy/catalog.toml", () => {
+  void it("filters and serializes copy/catalog.toml into iPad Catalog.json", () => {
     const sample = buildIpadCatalogJson(
       [
         '[entries."sidebar.hidden"]',
@@ -116,11 +113,13 @@ void describe("export-ipad-tokens", () => {
       "status.sync": { status: "approved", variants: { online: "Synced" } },
     });
 
-    assert.equal(existsSync(CATALOG_OUT_FILE), true, "Missing Resources/Catalog.json");
+    const full = JSON.parse(buildIpadCatalogJson()) as Record<string, unknown>;
+    const keys = Object.keys(full);
+    assert.ok(keys.length > 0, "Catalog.json must contain Canvas entries");
     assert.equal(
-      readFileSync(CATALOG_OUT_FILE, "utf8"),
-      buildIpadCatalogJson(),
-      "Out-of-sync iPad Catalog.json (run node scripts/export-ipad-tokens.ts)",
+      keys.some((k) => k.startsWith("sidebar.") || k.startsWith("agents.")),
+      false,
+      "Catalog.json must exclude sidebar.* and agents.* entries",
     );
   });
 });

@@ -31,11 +31,11 @@ impl UndoStack {
     #[must_use]
     pub fn pop_undo(&mut self) -> Option<AtomicPatch> {
         let entry = self.undo.pop()?;
-        let patch = AtomicPatch {
-            ops: entry.inverse.clone(),
-            inverse: entry.forward.clone(),
-            agent_turn: entry.agent_turn.clone(),
-        };
+        let patch = AtomicPatch::new(
+            entry.inverse.clone(),
+            entry.forward.clone(),
+            entry.agent_turn.clone(),
+        );
         self.redo.push(entry);
         Some(patch)
     }
@@ -43,11 +43,11 @@ impl UndoStack {
     #[must_use]
     pub fn pop_redo(&mut self) -> Option<AtomicPatch> {
         let entry = self.redo.pop()?;
-        let patch = AtomicPatch {
-            ops: entry.forward.clone(),
-            inverse: entry.inverse.clone(),
-            agent_turn: entry.agent_turn.clone(),
-        };
+        let patch = AtomicPatch::new(
+            entry.forward.clone(),
+            entry.inverse.clone(),
+            entry.agent_turn.clone(),
+        );
         self.undo.push(entry);
         Some(patch)
     }
@@ -81,11 +81,7 @@ impl UndoStack {
             inverse: ops.clone(),
             agent_turn: Some(turn.clone()),
         });
-        Some(AtomicPatch {
-            ops,
-            inverse,
-            agent_turn: Some(turn.clone()),
-        })
+        Some(AtomicPatch::new(ops, inverse, Some(turn.clone())))
     }
 
     #[must_use]

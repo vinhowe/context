@@ -13,7 +13,7 @@ use common::{
     make_section, select_mask, stylus,
 };
 use proptest::prelude::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 fn cfg() -> ProptestConfig {
     ProptestConfig {
@@ -416,24 +416,30 @@ fn apply_engine_op(engine: &mut CanvasEngine, seq: &mut u64, op: &EngineOp) {
         }
         EngineOp::CreateSection { x, y, w, h } => {
             let (id, z) = next_id("sec");
-            let _ = engine.dispatch(&Command::CreateNode {
-                node: make_section(&id, Rect::new(*x, *y, *w, *h), &z),
-                agent_turn: None,
-            });
+            let _ = engine.dispatch(&Command::create(make_section(
+                &id,
+                Rect::new(*x, *y, *w, *h),
+                &z,
+            )));
         }
         EngineOp::CreateMedia { x, y, w, h, locked } => {
             let (id, z) = next_id("media");
-            let _ = engine.dispatch(&Command::CreateNode {
-                node: make_media(&id, Rect::new(*x, *y, *w, *h), &z, *locked),
-                agent_turn: None,
-            });
+            let _ = engine.dispatch(&Command::create(make_media(
+                &id,
+                Rect::new(*x, *y, *w, *h),
+                &z,
+                *locked,
+            )));
         }
         EngineOp::CreateInk { x, y, dx, dy } => {
             let (id, z) = next_id("ink");
-            let _ = engine.dispatch(&Command::CreateNode {
-                node: make_ink_line(&id, Vec2::new(*x, *y), *dx, *dy, &z),
-                agent_turn: None,
-            });
+            let _ = engine.dispatch(&Command::create(make_ink_line(
+                &id,
+                Vec2::new(*x, *y),
+                *dx,
+                *dy,
+                &z,
+            )));
         }
         EngineOp::CreateWidget { x, y } => {
             let _ = engine.create_widget(
@@ -475,10 +481,7 @@ fn apply_engine_op(engine: &mut CanvasEngine, seq: &mut u64, op: &EngineOp) {
             let start = pick_ep(*start_idx, Vec2::new(f64::from(*start_idx) * 20.0, 0.0));
             let end = pick_ep(*end_idx, Vec2::new(f64::from(*end_idx) * 25.0 + 40.0, 80.0));
             let (id, z) = next_id("conn");
-            let _ = engine.dispatch(&Command::CreateNode {
-                node: make_connector(&id, start, end, &z, None),
-                agent_turn: None,
-            });
+            let _ = engine.dispatch(&Command::create(make_connector(&id, start, end, &z, None)));
         }
         EngineOp::SelectMask(mask) => select_mask(engine, *mask),
         EngineOp::SelectAll => {
@@ -567,22 +570,28 @@ proptest! {
         let mut engine = CanvasEngine::new(BoardId("prop-hier".to_owned()));
         let locked_id = NodeId("locked-bg".to_owned());
         let locked_node = make_media("locked-bg", Rect::new(20.0, 20.0, 240.0, 180.0), "a00001", true);
-        engine.dispatch(&Command::CreateNode { node: locked_node.clone(), agent_turn: None }).expect("locked");
-        let _ = engine.dispatch(&Command::CreateNode {
-            node: make_media("free-img", Rect::new(300.0, 40.0, 180.0, 120.0), "a00002", false),
-            agent_turn: None,
-        });
-        let _ = engine.dispatch(&Command::CreateNode {
-            node: make_section("sec-1", Rect::new(10.0, 260.0, 420.0, 280.0), "000001"),
-            agent_turn: None,
-        });
+        engine.dispatch(&Command::create(locked_node.clone())).expect("locked");
+        let _ = engine.dispatch(&Command::create(make_media(
+            "free-img",
+            Rect::new(300.0, 40.0, 180.0, 120.0),
+            "a00002",
+            false,
+        )));
+        let _ = engine.dispatch(&Command::create(make_section(
+            "sec-1",
+            Rect::new(10.0, 260.0, 420.0, 280.0),
+            "000001",
+        )));
         for i in 0..4 {
             let _ = engine.create_card(Rect::new(60.0 + f64::from(i) * 140.0, 300.0, 120.0, 80.0), "Card");
         }
-        let _ = engine.dispatch(&Command::CreateNode {
-            node: make_ink_line("ink-1", Vec2::new(50.0, 50.0), 200.0, 200.0, "a00003"),
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::create(make_ink_line(
+            "ink-1",
+            Vec2::new(50.0, 50.0),
+            200.0,
+            200.0,
+            "a00003",
+        )));
 
         let mut saw_split_erase = false;
         for (idx, op) in ops.iter().enumerate() {
@@ -657,17 +666,14 @@ proptest! {
             "z00010",
             Some("edge"),
         );
-        let self_res = engine.dispatch(&Command::CreateNode { node: self_conn, agent_turn: None });
+        let self_res = engine.dispatch(&Command::create(self_conn));
         prop_assert!(self_res.is_err());
 
         let ep_a = if auto_a { ConnectorEndpoint::bound_auto(a.clone()) } else { ConnectorEndpoint::bound_fixed(a.clone(), Vec2::new(1.0, 0.5)) };
         let ep_b = if auto_b { ConnectorEndpoint::bound_auto(b.clone()) } else { ConnectorEndpoint::bound_fixed(b.clone(), Vec2::new(0.0, 0.5)) };
         let cid = NodeId("conn-1".to_owned());
         engine
-            .dispatch(&Command::CreateNode {
-                node: make_connector("conn-1", ep_a.clone(), ep_b.clone(), "z00020", Some("edge")),
-                agent_turn: None,
-            })
+            .dispatch(&Command::create(make_connector("conn-1", ep_a.clone(), ep_b.clone(), "z00020", Some("edge"))))
             .expect("bound connector");
 
         let _ = engine.apply_text_splice(
@@ -723,38 +729,32 @@ proptest! {
             };
             let id = NodeId(format!("ctr-{i}"));
             let kind = if is_section[i] {
-                NodeKind::Section { title: format!("S{i}"), fill: Oklch::new(0.6, 0.08, 200.0, 0.16), is_hidden: false }
+                NodeKind::section(format!("S{i}"), Oklch::new(0.6, 0.08, 200.0, 0.16))
             } else {
                 NodeKind::Group
             };
-            let node = Node {
-                id: id.clone(),
-                parent,
-                bounds: Rect::new(f64::from(u16::try_from(i).unwrap_or(0)) * 20.0, 0.0, 200.0, 140.0),
-                rotation_rad: 0.0,
-                z_order: format!("a{i:06}"),
+            let node = Node::new(
+                id.clone(),
+                Rect::new(f64::from(u16::try_from(i).unwrap_or(0)) * 20.0, 0.0, 200.0, 140.0),
+                format!("a{i:06}"),
                 kind,
-                extra: BTreeMap::new(),
-            };
-            let res = engine.dispatch(&Command::CreateNode { node, agent_turn: None });
-            prop_assert!(res.is_ok());
+            )
+            .with_parent(parent);
+            prop_assert!(engine.dispatch(&Command::create(node)).is_ok());
             container_ids.push(id);
         }
-        let leaf = Node {
-            id: NodeId("leaf-card".to_owned()),
-            parent: container_ids.last().cloned(),
-            bounds: Rect::new(10.0, 10.0, 120.0, 80.0),
-            rotation_rad: 0.0,
-            z_order: "z00001".to_owned(),
-            kind: NodeKind::Card {
+        let leaf = Node::new(
+            NodeId("leaf-card".to_owned()),
+            Rect::new(10.0, 10.0, 120.0, 80.0),
+            "z00001",
+            NodeKind::Card {
                 text_key: "leaf-card".to_owned(),
                 fill: Oklch::new(0.205, 0.0, 0.0, 1.0),
                 style: CardStyle::card(),
             },
-            extra: BTreeMap::new(),
-        };
-        let leaf_res = engine.dispatch(&Command::CreateNode { node: leaf, agent_turn: None });
-        prop_assert!(leaf_res.is_ok());
+        )
+        .with_parent(container_ids.last().cloned());
+        prop_assert!(engine.dispatch(&Command::create(leaf)).is_ok());
 
         engine.selection = container_ids
             .iter()
@@ -797,10 +797,11 @@ proptest! {
     ) {
         let mut engine = CanvasEngine::new(BoardId("prop-chaos".to_owned()));
         let _ = engine.create_card(Rect::new(100.0, 100.0, 180.0, 100.0), "Target");
-        let _ = engine.dispatch(&Command::CreateNode {
-            node: make_section("s0", Rect::new(50.0, 50.0, 360.0, 260.0), "000001"),
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::create(make_section(
+            "s0",
+            Rect::new(50.0, 50.0, 360.0, 260.0),
+            "000001",
+        )));
 
         for (i, step) in steps.iter().enumerate() {
             let ts = i64::try_from(i).unwrap_or(0) * 16 + 10;
@@ -900,21 +901,17 @@ proptest! {
         for (i, (turn_idx, x, y)) in turns.into_iter().enumerate() {
             let tid = AgentTurnId(format!("turn-{turn_idx}"));
             expected_turns.insert(tid.clone());
-            let node = Node {
-                id: NodeId(format!("agent-card-{i}")),
-                parent: None,
-                bounds: Rect::new(x, y, 160.0, 90.0),
-                rotation_rad: 0.0,
-                z_order: format!("a{i:06}"),
-                kind: NodeKind::Card {
+            let node = Node::new(
+                NodeId(format!("agent-card-{i}")),
+                Rect::new(x, y, 160.0, 90.0),
+                format!("a{i:06}"),
+                NodeKind::Card {
                     text_key: format!("agent-card-{i}"),
                     fill: Oklch::new(0.205, 0.0, 0.0, 1.0),
                     style: CardStyle::card(),
                 },
-                extra: BTreeMap::new(),
-            };
-            let res = engine.dispatch(&Command::CreateNode { node, agent_turn: Some(tid) });
-            prop_assert!(res.is_ok());
+            );
+            prop_assert!(engine.dispatch(&Command::create(node).with_agent_turn(Some(tid))).is_ok());
         }
 
         let mut already_undone = BTreeSet::new();

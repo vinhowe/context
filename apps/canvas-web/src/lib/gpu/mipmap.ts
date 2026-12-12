@@ -1,4 +1,10 @@
-import { createPipeline } from "./webgpu-helpers.ts";
+import {
+  createBindGroup,
+  createLinearSampler,
+  createPipeline,
+  encodeFullscreenPass,
+  FULLSCREEN_VS_WGSL,
+} from "./webgpu-helpers.ts";
 import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 /**
@@ -8,24 +14,7 @@ import type { GpuDeviceLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-ty
 export const MAX_MEDIA_IMAGE_DIM = 4096;
 
 const MIPMAP_BLIT_WGSL = /* wgsl */ `
-struct VsOut {
-  @builtin(position) pos: vec4<f32>,
-  @location(0) uv: vec2<f32>,
-};
-
-@vertex
-fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
-  var corners = array<vec2<f32>, 3>(
-    vec2<f32>(-1.0, -1.0),
-    vec2<f32>(3.0, -1.0),
-    vec2<f32>(-1.0, 3.0),
-  );
-  let ndc = corners[vid];
-  var out: VsOut;
-  out.pos = vec4<f32>(ndc, 0.0, 1.0);
-  out.uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-  return out;
-}
+${FULLSCREEN_VS_WGSL}
 
 @group(0) @binding(0) var src_tex: texture_2d<f32>;
 @group(0) @binding(1) var src_samp: sampler;
@@ -50,12 +39,7 @@ export class GpuMipmapGenerator {
 
   constructor(device: GpuDeviceLike) {
     this.device = device;
-    this.sampler = device.createSampler({
-      magFilter: "linear",
-      minFilter: "linear",
-      addressModeU: "clamp-to-edge",
-      addressModeV: "clamp-to-edge",
-    });
+    this.sampler = createLinearSampler(device);
   }
 
   generate(texture: GpuTextureLike, format: string, mipLevelCount: number): void {
@@ -65,27 +49,12 @@ export class GpuMipmapGenerator {
       pipeline = createPipeline(this.device, MIPMAP_BLIT_WGSL, format, "none");
       this.pipelines.set(format, pipeline);
     }
-    const layout = pipeline.getBindGroupLayout(0);
     const encoder = this.device.createCommandEncoder();
     for (let level = 1; level < mipLevelCount; level++) {
       const srcView = texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 });
       const dstView = texture.createView({ baseMipLevel: level, mipLevelCount: 1 });
-      const bindGroup = this.device.createBindGroup({
-        layout,
-        entries: [
-          { binding: 0, resource: srcView },
-          { binding: 1, resource: this.sampler },
-        ],
-      });
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [
-          { view: dstView, loadOp: "clear", storeOp: "store", clearValue: { r: 0, g: 0, b: 0, a: 0 } },
-        ],
-      });
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(3);
-      pass.end();
+      const bindGroup = createBindGroup(this.device, pipeline, [srcView, this.sampler]);
+      encodeFullscreenPass(encoder, dstView, pipeline, bindGroup);
     }
     this.device.queue.submit([encoder.finish()]);
   }

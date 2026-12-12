@@ -1,11 +1,12 @@
 use crate::hub::BoardHub;
 use crate::store::BoardStore;
-use crate::test_support::{TestStateBuilder, spawn_guest};
+use crate::test_support::{
+    GuestHeadersBuilder, TestApp, TestStateBuilder, raw_http, sample_card_node,
+};
 use crate::{AppEnv, mcp, resolve_prefs_user, share, ws};
 use axum::http::{HeaderMap, StatusCode};
-use canvas_math::{Oklch, Rect};
-use canvas_schema::{AgentTurnId, BoardId, Command, Node, NodeId, NodeKind, ToolPreferences};
-use std::collections::BTreeMap;
+use canvas_math::Rect;
+use canvas_schema::{AgentTurnId, BoardId, Command, ToolPreferences};
 use std::sync::Arc;
 
 #[tokio::test]
@@ -15,42 +16,28 @@ async fn hub_persists_to_sqlite_and_supports_agent_turn_undo() {
     let board_id = BoardId("test-board".to_owned());
     let turn = AgentTurnId("agent-turn-1".to_owned());
 
-    let node = Node {
-        id: NodeId("card-ai-1".to_owned()),
-        parent: None,
-        bounds: Rect::new(20.0, 40.0, 240.0, 120.0),
-        rotation_rad: 0.0,
-        z_order: "a00001".to_owned(),
-        kind: NodeKind::Card {
-            text_key: "AI Summary".to_owned(),
-            fill: Oklch::new(0.7, 0.1, 240.0, 1.0),
-            style: canvas_schema::CardStyle::card(),
-        },
-        extra: BTreeMap::new(),
-    };
+    let node = sample_card_node(
+        "card-ai-1",
+        "AI Summary",
+        Rect::new(20.0, 40.0, 240.0, 120.0),
+        "a00001",
+    );
     let (seq, ops) = hub
         .dispatch_agent_command(
             &board_id,
-            &Command::CreateNode {
-                node,
-                agent_turn: Some(turn.clone()),
-            },
+            &Command::create(node).with_agent_turn(Some(turn.clone())),
         )
         .await
         .unwrap();
-    assert_eq!(seq, 1);
-    assert_eq!(ops, 1);
+    assert_eq!((seq, ops), (1, 1));
 
     let reloaded = store.load_board(&board_id);
-    assert_eq!(reloaded.server_seq, 1);
-    assert_eq!(reloaded.doc.nodes.len(), 1);
+    assert_eq!((reloaded.server_seq, reloaded.doc.nodes.len()), (1, 1));
 
     let (tree_seq, tree) = hub.semantic_tree(&board_id).await;
-    assert_eq!(tree_seq, 1);
-    assert_eq!(tree.reading_order.len(), 1);
+    assert_eq!((tree_seq, tree.reading_order.len()), (1, 1));
 
-    let undo_seq = hub.undo_agent_turn(&board_id, &turn).await.unwrap();
-    assert_eq!(undo_seq, 2);
+    assert_eq!(hub.undo_agent_turn(&board_id, &turn).await.unwrap(), 2);
     let (_, after_tree) = hub.semantic_tree(&board_id).await;
     assert!(after_tree.reading_order.is_empty());
 }
@@ -84,16 +71,12 @@ fn user_prefs_persist_per_user_and_isolate_share_guests() {
 fn guest_ws_header_validation_fails_closed() {
     let secret = "super-secret-origin-key-at-least-32-bytes";
     let now = 1_700_000_000;
-    let base_headers = || {
-        let mut h = HeaderMap::new();
-        h.insert("x-canvas-origin-secret", secret.parse().unwrap());
-        h.insert("x-canvas-guest", "1".parse().unwrap());
-        h.insert("x-canvas-board-id", "home".parse().unwrap());
-        h.insert("x-canvas-role", "view".parse().unwrap());
-        h.insert("x-canvas-share-exp", "1700604800".parse().unwrap());
-        h.insert("x-canvas-share-jti", "jti_123".parse().unwrap());
-        h.insert("x-canvas-nickname", "  Ada Lovelace  ".parse().unwrap());
-        h
+    let base = || {
+        GuestHeadersBuilder::new("home")
+            .secret(secret)
+            .exp(1_700_604_800)
+            .jti("jti_123")
+            .nickname("  Ada Lovelace  ")
     };
 
     assert_eq!(
@@ -102,43 +85,54 @@ fn guest_ws_header_validation_fails_closed() {
     );
 
     let policy =
-        ws::validate_guest_headers(&base_headers(), "home", Some(secret), now, |_| false).unwrap();
-    assert!(policy.is_guest);
-    assert!(!policy.can_write);
+        ws::validate_guest_headers(&base().build(), "home", Some(secret), now, |_| false).unwrap();
+    assert!(policy.is_guest && !policy.can_write);
     assert_eq!(policy.nickname.as_deref(), Some("Ada Lovelace"));
 
-    assert_eq!(
-        ws::validate_guest_headers(&base_headers(), "other-board", Some(secret), now, |_| {
-            false
-        })
-        .unwrap_err(),
-        StatusCode::FORBIDDEN
-    );
-    let mut bad_sec = base_headers();
-    bad_sec.insert("x-canvas-origin-secret", "wrong-secret".parse().unwrap());
-    assert_eq!(
-        ws::validate_guest_headers(&bad_sec, "home", Some(secret), now, |_| false).unwrap_err(),
-        StatusCode::UNAUTHORIZED
-    );
-    assert_eq!(
-        ws::validate_guest_headers(&base_headers(), "home", Some(secret), 1_700_604_800, |_| {
-            false
-        })
-        .unwrap_err(),
-        StatusCode::UNAUTHORIZED
-    );
-    assert_eq!(
-        ws::validate_guest_headers(&base_headers(), "home", Some(secret), now, |j| j
-            == "jti_123")
-        .unwrap_err(),
-        StatusCode::FORBIDDEN
-    );
-    let mut bad_role = base_headers();
-    bad_role.insert("x-canvas-role", "admin".parse().unwrap());
-    assert_eq!(
-        ws::validate_guest_headers(&bad_role, "home", Some(secret), now, |_| false).unwrap_err(),
-        StatusCode::FORBIDDEN
-    );
+    let cases: &[(HeaderMap, &str, u64, &str, StatusCode)] = &[
+        (
+            base().build(),
+            "other-board",
+            now,
+            "",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            base().secret("wrong-secret").build(),
+            "home",
+            now,
+            "",
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            base().build(),
+            "home",
+            1_700_604_800,
+            "",
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            base().build(),
+            "home",
+            now,
+            "jti_123",
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            base().role("admin").build(),
+            "home",
+            now,
+            "",
+            StatusCode::FORBIDDEN,
+        ),
+    ];
+    for (headers, board, ts, revoked_jti, expected) in cases {
+        assert_eq!(
+            ws::validate_guest_headers(headers, board, Some(secret), *ts, |j| j == *revoked_jti)
+                .unwrap_err(),
+            *expected
+        );
+    }
 }
 
 #[test]
@@ -154,8 +148,8 @@ fn mcp_fails_closed_in_prod_without_token() {
 
 #[tokio::test]
 async fn guest_router_only_exposes_ws_board_route() {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let (addr, server_task) = spawn_guest(TestStateBuilder::new().build()).await;
+    let app = TestApp::guest(TestStateBuilder::new().build()).await;
+    let addr = app.guest_addr.unwrap();
 
     for path in [
         "/health",
@@ -176,58 +170,42 @@ async fn guest_router_only_exposes_ws_board_route() {
         "/api/blobs/",
     ] {
         for method in ["GET", "POST", "PATCH", "DELETE"] {
-            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
             let req =
                 format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
-            stream.write_all(req.as_bytes()).await.unwrap();
-            let mut buf = Vec::new();
-            stream.read_to_end(&mut buf).await.unwrap();
-            let resp = String::from_utf8_lossy(&buf);
+            let resp = raw_http(addr, &req).await;
             assert!(
                 resp.starts_with("HTTP/1.1 404"),
                 "expected 404 on guest router for {method} {path}, got: {resp}"
             );
         }
     }
+    let blob_path = format!("/api/blobs/{}", "a".repeat(64));
     for method in ["POST", "PATCH", "DELETE"] {
-        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
         let req = format!(
-            "{method} /api/blobs/{} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-            "a".repeat(64)
+            "{method} {blob_path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
         );
-        stream.write_all(req.as_bytes()).await.unwrap();
-        let mut buf = Vec::new();
-        stream.read_to_end(&mut buf).await.unwrap();
-        let resp = String::from_utf8_lossy(&buf);
+        let resp = raw_http(addr, &req).await;
         assert!(
             resp.starts_with("HTTP/1.1 405"),
             "expected 405 on guest router for {method} /api/blobs/{{hash}}, got: {resp}"
         );
     }
-
-    server_task.abort();
 }
 
 #[tokio::test]
 async fn guest_ws_accepts_existing_board_and_rejects_missing_board() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let state = TestStateBuilder::new().build_bootstrapped().await;
-    let (addr, server_task) = spawn_guest(state).await;
+    let app = TestApp::guest(TestStateBuilder::new().build_bootstrapped().await).await;
+    let addr = app.guest_addr.unwrap();
 
     let send_guest_ws = |board: &str| {
         let req = format!(
             "GET /ws/board/{board} HTTP/1.1\r\n\
-             Host: localhost\r\n\
-             Upgrade: websocket\r\n\
-             Connection: Upgrade\r\n\
-             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
-             Sec-WebSocket-Version: 13\r\n\
+             Host: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\
              x-canvas-origin-secret: origin-secret-at-least-32-bytes-long!\r\n\
-             x-canvas-guest: 1\r\n\
-             x-canvas-board-id: {board}\r\n\
-             x-canvas-role: view\r\n\
-             x-canvas-share-exp: 4102444800\r\n\
-             x-canvas-share-jti: jti_guest_ok\r\n\r\n"
+             x-canvas-guest: 1\r\nx-canvas-board-id: {board}\r\nx-canvas-role: view\r\n\
+             x-canvas-share-exp: 4102444800\r\nx-canvas-share-jti: jti_guest_ok\r\n\r\n"
         );
         async move {
             let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
@@ -240,12 +218,9 @@ async fn guest_ws_accepts_existing_board_and_rejects_missing_board() {
 
     let ok_resp = send_guest_ws("home").await;
     assert!(ok_resp.starts_with("HTTP/1.1 101"), "got: {ok_resp}");
-
     let missing_resp = send_guest_ws("nonexistent").await;
     assert!(
         missing_resp.starts_with("HTTP/1.1 404"),
         "got: {missing_resp}"
     );
-
-    server_task.abort();
 }

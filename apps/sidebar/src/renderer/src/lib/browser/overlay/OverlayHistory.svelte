@@ -19,7 +19,7 @@
 
   async function refresh(q = query): Promise<void> {
     const seq = ++loadSeq;
-    const rows = await store.listHistory(q, 250);
+    const rows = await store.api.listHistory(q, 250);
     if (seq === loadSeq) entries = rows;
   }
 
@@ -51,13 +51,13 @@
   }
 
   async function removeEntry(url: string): Promise<void> {
-    await store.deleteHistory(url);
+    await store.api.deleteHistory(url);
     entries = entries.filter((e) => e.url !== url);
   }
 
   async function clearRange(windowMs: number): Promise<void> {
     const since = windowMs > 0 ? Date.now() - windowMs : 0;
-    await store.clearHistory(since);
+    await store.api.clearHistory(since);
     await refresh();
   }
 

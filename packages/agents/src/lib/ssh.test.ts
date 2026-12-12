@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PickerItem } from "../keys/picker";
 import { plain } from "./copy";
-import { formatSshTarget, parseSshTarget, sshTargetAlias } from "./ssh";
-import { HOST_ROW, MACHINE_ROW, sshRows, TYPED_ROW } from "./sshHosts";
+import { formatSshTarget, HOST_ROW, MACHINE_ROW, parseSshTarget, sshRows, sshTargetAlias, TYPED_ROW } from "./ssh";
 
 describe("parseSshTarget", () => {
   it("reads alias, user, port and bracketed IPv6 like the full app", () => {

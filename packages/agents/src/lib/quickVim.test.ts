@@ -10,18 +10,8 @@ import {
   type QuickKeyEvent,
   type QuickVimState,
 } from "./quickVim";
+import { press as key } from "../test/fixtures";
 import { isQuickSwitchTrigger } from "./switcherKeys";
-
-const key = (k: string, mods: Partial<QuickKeyEvent> = {}): QuickKeyEvent => ({
-  key: k,
-  ctrlKey: false,
-  altKey: false,
-  metaKey: false,
-  shiftKey: false,
-  isComposing: false,
-  repeat: false,
-  ...mods,
-});
 
 function runKeys(start: QuickVimState, events: readonly QuickKeyEvent[], rowCount = 20) {
   let state = start;

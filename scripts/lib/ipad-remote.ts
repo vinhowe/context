@@ -28,7 +28,7 @@ const SYNC_SPECS: readonly [string, string, string][] = [
   ["Cargo.toml Cargo.lock", ".", "--delete --exclude=target/ --exclude=Build/ --exclude=*.xcodeproj/ --exclude=pkg/"],
   ["crates/", "", "--delete --exclude=pkg/"],
   ["apps/canvas-server/", "", "--delete"],
-  ["apps/canvas-ipad/", "", "--delete --exclude=Build/ --exclude=*.xcodeproj/"],
+  ["apps/canvas-ipad/", "", "--delete --exclude=Build/ --exclude=*.xcodeproj/ --exclude=.generated/Shaders/"],
 ];
 
 let activeChild: ChildProcess | null = null;
@@ -177,18 +177,29 @@ function hashFiles(root: string, rels: readonly string[], content: boolean): str
 export const fingerprintRust = (root: string): string =>
   hashFiles(root, ["Cargo.toml", "Cargo.lock", ...walkRel(root, "crates")], true);
 
+export const fingerprintShaders = (root: string): string =>
+  hashFiles(root, ["Cargo.toml", "Cargo.lock", ...walkRel(root, "crates/canvas-shaders")], true);
+
 export function fingerprintXcodegen(root: string): string {
   const h = createHash("sha256");
-  const cfg = "apps/canvas-ipad/project.yml";
-  if (existsSync(join(root, cfg)))
-    h.update(`${cfg}\0`, "utf8")
-      .update(readFileSync(join(root, cfg)))
-      .update("\0");
-  const subs =
-    "apps/canvas-ipad/Sources apps/canvas-ipad/Tests apps/canvas-ipad/Resources apps/sidebar/resources/AppIcon.icon assets/fonts".split(
-      " ",
-    );
-  const layout = [...subs.flatMap((d) => walkRel(root, d)), "assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf"];
+  for (const cfg of ["apps/canvas-ipad/project.yml", "crates/canvas-shaders/src/specs.rs"]) {
+    if (existsSync(join(root, cfg)))
+      h.update(`${cfg}\0`, "utf8")
+        .update(readFileSync(join(root, cfg)))
+        .update("\0");
+  }
+  const subs = [
+    "apps/canvas-ipad/Sources",
+    "apps/canvas-ipad/.generated/Swift",
+    "apps/canvas-ipad/Tests",
+    "apps/sidebar/resources/AppIcon.icon",
+    "assets/fonts",
+  ];
+  const layout = [
+    ...subs.flatMap((d) => walkRel(root, d)),
+    "apps/canvas-ipad/.generated/Catalog.json",
+    "assets/fallback-fonts/NotoEmoji-VariableFont_wght.ttf",
+  ];
   return h.update(hashFiles(root, layout, false), "ascii").digest("hex");
 }
 
@@ -237,6 +248,7 @@ export function remoteBuildPrepSnippet(o: {
   rustProfile: string;
   forceBuild: boolean;
   rustFp: string;
+  shaderFp: string;
   xcgFp: string;
 }): string {
   const target = o.mode === "sim" ? "aarch64-apple-ios-sim" : "aarch64-apple-ios";
@@ -247,6 +259,14 @@ export function remoteBuildPrepSnippet(o: {
   return `RUST_TARGET=${shQuote(target)}
 rustup target list --installed | grep -qx "$RUST_TARGET" || rustup target add "$RUST_TARGET"
 mkdir -p apps/canvas-ipad/Build/lib; RUST_FP_FILE="apps/canvas-ipad/Build/.rust-sim.sha256"
+SHADER_FP_FILE="apps/canvas-ipad/Build/.shaders.sha256"
+if [[ "${f}" -eq 0 && ${shQuote(o.shaderFp)} == "$(cat "$SHADER_FP_FILE" 2>/dev/null || true)" ]] && compgen -G "apps/canvas-ipad/.generated/Shaders/*.metal" >/dev/null; then
+  echo "[${o.tag}] Skipping canvas-shaders (shader inputs unchanged)."
+else
+  echo "[${o.tag}] Generating Metal shaders -> apps/canvas-ipad/.generated/Shaders..."
+  CARGO_BUILD_JOBS=4 cargo run -p canvas-shaders
+  printf '%s\\n' ${shQuote(o.shaderFp)} > "$SHADER_FP_FILE"
+fi
 if [[ "${f}" -eq 0 && ${shQuote(o.rustFp)} == "$(cat "$RUST_FP_FILE" 2>/dev/null || true)" && -f "apps/canvas-ipad/Build/lib/libcanvas_ffi.a" && -f "${lib}" ]]; then
   echo "[${o.tag}] Skipping cargo build (Rust inputs unchanged)."
 else
@@ -255,10 +275,12 @@ else
   cp "${lib}" apps/canvas-ipad/Build/lib/libcanvas_ffi.a; ${fpWrite}
 fi
 cd apps/canvas-ipad; XCG_FP_FILE="Build/.xcodegen.sha256"
-if [[ "${f}" -eq 0 && ${shQuote(o.xcgFp)} == "$(cat "$XCG_FP_FILE" 2>/dev/null || true)" && -f "CanvasIPad.xcodeproj/project.pbxproj" ]]; then
+GEN_SHADERS_LIST="$(LC_ALL=C ls -1 .generated/Shaders 2>/dev/null | tr '\\n' ',' || true)"
+XCG_FULL_FP=${shQuote(o.xcgFp)}":$GEN_SHADERS_LIST"
+if [[ "${f}" -eq 0 && "$XCG_FULL_FP" == "$(cat "$XCG_FP_FILE" 2>/dev/null || true)" && -f "CanvasIPad.xcodeproj/project.pbxproj" ]]; then
   echo "[${o.tag}] Skipping xcodegen (project.yml + file list unchanged)."
 else
-  echo "[${o.tag}] Running xcodegen..."; xcodegen generate; printf '%s\\n' ${shQuote(o.xcgFp)} > "$XCG_FP_FILE"
+  echo "[${o.tag}] Running xcodegen..."; xcodegen generate; printf '%s\\n' "$XCG_FULL_FP" > "$XCG_FP_FILE"
 fi`;
 }
 

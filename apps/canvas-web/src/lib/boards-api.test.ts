@@ -16,6 +16,7 @@ import {
   updateBoard,
   updateFolder,
 } from "./boards-api.ts";
+import { makeBoard, makeFolder } from "./test-fixtures.ts";
 
 const originalFetch = globalThis.fetch;
 
@@ -23,33 +24,25 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-function sampleBoard(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    id: "brd_123",
-    title: "Physics Notes",
-    parent_folder_id: null,
+const sampleBoard = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  ...makeBoard("brd_123", "Physics Notes", {
     tags: ["physics", "notes"],
-    archived: false,
     server_seq: 4,
     node_count: 2,
     created_at_ms: 1_700_000_000_000,
     updated_at_ms: 1_700_000_001_000,
-    ...overrides,
-  };
-}
+  }),
+  ...overrides,
+});
 
-function sampleFolder(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    id: "fld_123",
-    name: "Work",
-    parent_folder_id: null,
-    sort_order: 0,
+const sampleFolder = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  ...makeFolder("fld_123", "Work", {
     board_count: 1,
     created_at_ms: 1_700_000_000_000,
     updated_at_ms: 1_700_000_000_000,
-    ...overrides,
-  };
-}
+  }),
+  ...overrides,
+});
 
 function mockFetchOnce(handler: (url: string, init?: RequestInit) => Response | Promise<Response>): void {
   globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

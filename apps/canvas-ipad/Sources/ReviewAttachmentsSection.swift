@@ -19,32 +19,11 @@ struct ReviewAttachmentsSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       if !review.pendingAttachments.isEmpty {
-        ReviewShotStripView(
-          attachments: review.pendingAttachments,
-          activeId: review.activeAttachment?.id,
-          hasClipboardImage: hasClipboardImage,
-          onSelect: { review.selectAttachment($0) },
-          onRemove: { review.removeAttachment($0) },
-          onAdd: { review.beginCaptureFromSheet(videoMode: false) }
-        )
+        ReviewShotStripView(hasClipboardImage: hasClipboardImage)
       }
 
       if let active = review.activeAttachment {
-        ActiveAttachmentPreviewCard(
-          attachment: active,
-          onUpdateAnnotations: { boxes, mode in
-            review.updateAttachmentAnnotations(id: active.id, boxes: boxes, mode: mode)
-          },
-          onExpand: {
-            review.beginAnnotateFromSheet(attachmentId: active.id)
-          },
-          onRetake: {
-            review.beginCaptureFromSheet(videoMode: active.isVideo, replaceAttachmentId: active.id)
-          },
-          onRemove: {
-            review.removeAttachment(active.id)
-          }
-        )
+        ActiveAttachmentPreviewCard(attachment: active)
       }
 
       actionBar
@@ -157,14 +136,12 @@ struct ReviewAttachmentsSection: View {
 
 /// Compact horizontal strip of attached screenshots/videos with a trailing `+ Add` tile.
 private struct ReviewShotStripView: View {
-  let attachments: [PendingReviewAttachment]
-  let activeId: UUID?
+  @Environment(ReviewStore.self) private var review
   let hasClipboardImage: Bool
-  let onSelect: (UUID) -> Void
-  let onRemove: (UUID) -> Void
-  let onAdd: () -> Void
 
   private let gold = Color(red: 251.0 / 255.0, green: 191.0 / 255.0, blue: 36.0 / 255.0)
+  private var attachments: [PendingReviewAttachment] { review.pendingAttachments }
+  private var activeId: UUID? { review.activeAttachment?.id }
 
   private var hintText: String {
     if GCKeyboard.coalesced != nil && hasClipboardImage {
@@ -195,7 +172,7 @@ private struct ReviewShotStripView: View {
             }
 
             Button {
-              onAdd()
+              review.beginCaptureFromSheet(videoMode: false)
             } label: {
               VStack(spacing: 3) {
                 ContextIcon(.plus, size: 15, strokeWidth: 2.25)
@@ -234,7 +211,7 @@ private struct ReviewShotStripView: View {
   private func thumbnailTile(attachment: PendingReviewAttachment, index: Int, isActive: Bool) -> some View {
     ZStack(alignment: .topTrailing) {
       Button {
-        onSelect(attachment.id)
+        review.selectAttachment(attachment.id)
       } label: {
         ZStack(alignment: .bottomLeading) {
           thumbnailVisual(for: attachment)
@@ -268,7 +245,7 @@ private struct ReviewShotStripView: View {
       .accessibilityLabel("Select attachment \(index + 1)")
 
       Button {
-        onRemove(attachment.id)
+        review.removeAttachment(attachment.id)
       } label: {
         ContextIcon(.x, size: 10, strokeWidth: 2.5)
           .foregroundStyle(.white)

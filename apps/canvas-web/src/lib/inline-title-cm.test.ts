@@ -1,18 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { EditorState } from "@codemirror/state";
-import { compile } from "svelte/compiler";
 import {
   classifyInlineVimKey,
   createInlineTitleExtensions,
   singleLineFilter,
   stripInlineNewlines,
 } from "./inline-title-cm.ts";
-
-const COMPONENTS_DIR = join(dirname(fileURLToPath(import.meta.url)), "components");
+import { compileSvelteComponent } from "./test-fixtures.ts";
 
 void describe("single-line CodeMirror 6 inline title editor", () => {
   void it("strips CR/LF from single-line pastes and edits via singleLineFilter while keeping caret aligned", () => {
@@ -75,10 +70,8 @@ void describe("single-line CodeMirror 6 inline title editor", () => {
   });
 
   void it("compiles InlineTitleInput with CM6 Vim mode, plain input fallback, and focus-scope blur guard", () => {
-    const filename = join(COMPONENTS_DIR, "InlineTitleInput.svelte");
-    const source = readFileSync(filename, "utf8");
-    const client = compile(source, { filename, generate: "client", dev: false });
-    assert.ok(client.js.code.length > 0);
+    const { source, js } = compileSvelteComponent("InlineTitleInput.svelte", "client");
+    assert.ok(js.length > 0);
     assert.match(source, /isCoarsePrimaryPointer/);
     assert.match(source, /mountInlineVimEditor/);
     assert.match(source, /isFocusWithinEditorScope/);

@@ -148,6 +148,31 @@ impl BoardStore {
             .map_err(|e| E::sqlite_err(format!("sqlite tx commit: {e}")))?;
         Ok(out)
     }
+
+    pub(super) fn query_vec<T, P: rusqlite::Params>(
+        &self,
+        sql: &str,
+        params: P,
+        map: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
+    ) -> Vec<T> {
+        let Ok(conn) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn.prepare(sql) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map(params, map) else {
+            return Vec::new();
+        };
+        rows.flatten().collect()
+    }
+
+    pub(super) fn has_row<P: rusqlite::Params>(&self, sql: &str, params: P) -> bool {
+        self.conn
+            .lock()
+            .ok()
+            .is_some_and(|conn| row_exists(&conn, sql, params).unwrap_or(false))
+    }
 }
 
 pub(super) trait SqliteErr {

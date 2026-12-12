@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Copy, copyText, getCopyStore } from "@context/dev-review";
+  import { Copy } from "@context/dev-review";
+  import type { PrefsActions } from "#lib/canvas-actions";
   import { adaptOklchForTheme, hexToOklch } from "#lib/color";
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import ColorSwatch from "#lib/components/ColorSwatch.svelte";
-  import { Button, FloatingBar, Icon } from "@context/ui";
+  import ToolbarIconButton from "#lib/components/ToolbarIconButton.svelte";
+  import { Button, FloatingBar, Icon, type IconName } from "@context/ui";
   import type { ToolMode } from "#lib/input";
   import type { EraserMode, ToolPrefsSnapshot } from "#lib/wasm/bridge";
 
@@ -11,51 +13,53 @@
     toolMode: ToolMode;
     prefs: ToolPrefsSnapshot;
     isDark?: boolean;
-    onSelectPenPreset: (index: number) => void;
-    onSetPenPresetWidth: (index: number, width: number) => void;
-    onSelectHighlighterPreset: (index: number) => void;
-    onSetHighlighterPresetWidth: (index: number, width: number) => void;
+    prefsActions: PrefsActions;
     onRunAction: (actionId: string) => void;
-    onSelectEraserPreset: (index: number) => void;
-    onSetEraserPresetRadius: (index: number, radius: number) => void;
-    onSetEraserMode: (mode: EraserMode) => void;
-    onSelectColor: (index: number) => void;
-    onAddColorOklch: (l: number, c: number, h: number) => void;
   }
 
-  const {
-    toolMode,
-    prefs,
-    isDark = false,
-    onSelectPenPreset,
-    onSetPenPresetWidth,
-    onSelectHighlighterPreset,
-    onSetHighlighterPresetWidth,
-    onRunAction,
-    onSelectEraserPreset,
-    onSetEraserPresetRadius,
-    onSetEraserMode,
-    onSelectColor,
-    onAddColorOklch,
-  }: Props = $props();
+  const DRAW_MODES: readonly {
+    id: "pen" | "highlighter";
+    actionId: string;
+    copyId: string;
+    shortcut: string;
+    icon: IconName;
+  }[] = [
+    { id: "pen", actionId: "tool.ink", copyId: "tool.pen_mode", shortcut: "P", icon: "pen" },
+    {
+      id: "highlighter",
+      actionId: "tool.highlighter",
+      copyId: "tool.highlighter_mode",
+      shortcut: "⇧P",
+      icon: "highlighter",
+    },
+  ];
 
-  const copyStore = getCopyStore();
+  const ERASER_MODES: readonly {
+    id: EraserMode;
+    tooltip: string;
+    copyId: string;
+    align?: "center" | "end";
+  }[] = [
+    { id: "vector_split", tooltip: "Erase parts of strokes", copyId: "eraser.mode_pixel" },
+    { id: "whole_stroke", tooltip: "Erase whole strokes", copyId: "eraser.mode_stroke", align: "end" },
+  ];
+
+  const { toolMode, prefs, isDark = false, prefsActions, onRunAction }: Props = $props();
+
   let editingPenSlot = $state<number | null>(null);
   let editingEraserSlot = $state<number | null>(null);
 
   const isHighlighter = $derived(toolMode === "highlighter");
   const drawPresets = $derived(isHighlighter ? (prefs.highlighter_presets ?? [16, 24, 40]) : prefs.pen_presets);
   const activeDrawSlot = $derived(isHighlighter ? (prefs.active_highlighter_preset ?? 1) : prefs.active_pen_preset);
-  const penModeLabel = $derived(copyText(copyStore, "tool.pen_mode").text);
-  const highlighterModeLabel = $derived(copyText(copyStore, "tool.highlighter_mode").text);
 
   function handlePenPresetClick(idx: number): void {
     if (activeDrawSlot === idx) {
       editingPenSlot = editingPenSlot === idx ? null : idx;
     } else {
       editingPenSlot = null;
-      if (isHighlighter) onSelectHighlighterPreset(idx);
-      else onSelectPenPreset(idx);
+      if (isHighlighter) prefsActions.selectHighlighterPreset(idx);
+      else prefsActions.selectPenPreset(idx);
     }
   }
 
@@ -64,79 +68,80 @@
       editingEraserSlot = editingEraserSlot === idx ? null : idx;
     } else {
       editingEraserSlot = null;
-      onSelectEraserPreset(idx);
+      prefsActions.selectEraserPreset(idx);
     }
   }
 
   function handleColorInput(e: Event): void {
     const input = e.currentTarget as HTMLInputElement;
     const oklch = hexToOklch(input.value);
-    onAddColorOklch(oklch.l, oklch.c, oklch.h);
+    prefsActions.addColorOklch(oklch.l, oklch.c, oklch.h);
   }
 </script>
+
+{#snippet sizeSlider(
+  labelCopyId: string,
+  val: number,
+  display: string | number,
+  min: number,
+  max: number,
+  step: number,
+  onInput: (next: number) => void,
+)}
+  <div
+    class="surface-pod flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-pod border p-3 [@media(max-height:520px)]:p-2"
+  >
+    <div class="flex items-baseline justify-between text-xs">
+      <span class="font-medium"><Copy id={labelCopyId} /></span>
+      <span class="tabular-nums text-muted-foreground">
+        <Copy id="tool.size_px" params={{ value: display }} />
+      </span>
+    </div>
+    <input
+      type="range"
+      {min}
+      {max}
+      {step}
+      value={val}
+      class="w-full accent-foreground"
+      oninput={(e) => onInput(Number(e.currentTarget.value))}
+    />
+  </div>
+{/snippet}
 
 {#if toolMode === "ink" || toolMode === "highlighter"}
   <div data-tool-config-bar class="pointer-events-auto flex max-w-full flex-col items-center gap-2">
     {#if editingPenSlot !== null}
       {@const slot = editingPenSlot}
       {@const val = drawPresets[slot] ?? (isHighlighter ? 24 : 4)}
-      <div
-        class="surface-pod flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-pod border p-3 [@media(max-height:520px)]:p-2"
-      >
-        <div class="flex items-baseline justify-between text-xs">
-          <span class="font-medium"><Copy id={isHighlighter ? "tool.highlighter_size" : "tool.pen_size"} /></span>
-          <span class="tabular-nums text-muted-foreground">
-            <Copy id="tool.size_px" params={{ value: val.toFixed(1) }} />
-          </span>
-        </div>
-        <input
-          type="range"
-          min={isHighlighter ? "8" : "1"}
-          max={isHighlighter ? "64" : "24"}
-          step={isHighlighter ? "2" : "0.5"}
-          value={val}
-          class="w-full accent-foreground"
-          oninput={(e) => {
-            const w = Number(e.currentTarget.value);
-            if (isHighlighter) onSetHighlighterPresetWidth(slot, w);
-            else onSetPenPresetWidth(slot, w);
-          }}
-        />
-      </div>
+      {@render sizeSlider(
+        isHighlighter ? "tool.highlighter_size" : "tool.pen_size",
+        val,
+        val.toFixed(1),
+        isHighlighter ? 8 : 1,
+        isHighlighter ? 64 : 24,
+        isHighlighter ? 2 : 0.5,
+        (w) =>
+          isHighlighter ? prefsActions.setHighlighterPresetWidth(slot, w) : prefsActions.setPenPresetWidth(slot, w),
+      )}
     {/if}
 
     <div data-pod-plane class="flex max-w-full items-center gap-1.5 sm:gap-2">
       <FloatingBar class="shrink-0 gap-0.5">
-        <CanvasTooltip label={penModeLabel} shortcut="P" side="top">
-          <Button
-            data-draw-mode="pen"
-            variant={!isHighlighter ? "default" : "ghost"}
-            aria-pressed={!isHighlighter}
-            aria-label={penModeLabel}
+        {#each DRAW_MODES as mode (mode.id)}
+          <ToolbarIconButton
+            icon={mode.icon}
+            copyId={mode.copyId}
+            shortcut={mode.shortcut}
+            active={mode.id === "highlighter" ? isHighlighter : !isHighlighter}
+            data-draw-mode={mode.id}
             class="w-7 px-0"
             onclick={() => {
               editingPenSlot = null;
-              onRunAction("tool.ink");
+              onRunAction(mode.actionId);
             }}
-          >
-            <Icon name="pen" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
-        <CanvasTooltip label={highlighterModeLabel} shortcut="⇧P" side="top">
-          <Button
-            data-draw-mode="highlighter"
-            variant={isHighlighter ? "default" : "ghost"}
-            aria-pressed={isHighlighter}
-            aria-label={highlighterModeLabel}
-            class="w-7 px-0"
-            onclick={() => {
-              editingPenSlot = null;
-              onRunAction("tool.highlighter");
-            }}
-          >
-            <Icon name="highlighter" class="size-3.5" />
-          </Button>
-        </CanvasTooltip>
+          />
+        {/each}
       </FloatingBar>
 
       <FloatingBar class="shrink-0 gap-0.5">
@@ -170,7 +175,7 @@
             color={adaptOklchForTheme(color, isDark)}
             active={prefs.active_color_index === idx}
             label="Ink color {idx + 1}"
-            onclick={() => onSelectColor(idx)}
+            onclick={() => prefsActions.selectColor(idx)}
           />
         {/each}
 
@@ -191,25 +196,9 @@
     {#if editingEraserSlot !== null}
       {@const slot = editingEraserSlot}
       {@const val = prefs.eraser_presets[slot] ?? 16}
-      <div
-        class="surface-pod flex w-52 max-w-[calc(100vw-24px)] flex-col gap-2 rounded-pod border p-3 [@media(max-height:520px)]:p-2"
-      >
-        <div class="flex items-baseline justify-between text-xs">
-          <span class="font-medium"><Copy id="tool.eraser_radius" /></span>
-          <span class="tabular-nums text-muted-foreground">
-            <Copy id="tool.size_px" params={{ value: Math.round(val) }} />
-          </span>
-        </div>
-        <input
-          type="range"
-          min="4"
-          max="64"
-          step="1"
-          value={val}
-          class="w-full accent-foreground"
-          oninput={(e) => onSetEraserPresetRadius(slot, Number(e.currentTarget.value))}
-        />
-      </div>
+      {@render sizeSlider("tool.eraser_radius", val, Math.round(val), 4, 64, 1, (r) =>
+        prefsActions.setEraserPresetRadius(slot, r),
+      )}
     {/if}
 
     <div data-pod-plane class="flex max-w-full items-center gap-1.5 sm:gap-2">
@@ -236,25 +225,17 @@
       </FloatingBar>
 
       <FloatingBar class="shrink-0 gap-0.5">
-        <CanvasTooltip label="Erase parts of strokes" side="top">
-          <Button
-            variant={prefs.eraser_mode === "vector_split" ? "default" : "ghost"}
-            aria-pressed={prefs.eraser_mode === "vector_split"}
-            onclick={() => onSetEraserMode("vector_split")}
-          >
-            <Copy id="eraser.mode_pixel" />
-          </Button>
-        </CanvasTooltip>
-
-        <CanvasTooltip label="Erase whole strokes" side="top" align="end">
-          <Button
-            variant={prefs.eraser_mode === "whole_stroke" ? "default" : "ghost"}
-            aria-pressed={prefs.eraser_mode === "whole_stroke"}
-            onclick={() => onSetEraserMode("whole_stroke")}
-          >
-            <Copy id="eraser.mode_stroke" />
-          </Button>
-        </CanvasTooltip>
+        {#each ERASER_MODES as mode (mode.id)}
+          <CanvasTooltip label={mode.tooltip} side="top" align={mode.align ?? "center"}>
+            <Button
+              variant={prefs.eraser_mode === mode.id ? "default" : "ghost"}
+              aria-pressed={prefs.eraser_mode === mode.id}
+              onclick={() => prefsActions.setEraserMode(mode.id)}
+            >
+              <Copy id={mode.copyId} />
+            </Button>
+          </CanvasTooltip>
+        {/each}
       </FloatingBar>
     </div>
   </div>

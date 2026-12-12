@@ -201,67 +201,73 @@ interface BrowserNewTabOptions {
   readonly partition?: string;
 }
 
-export interface BrowserRequests {
-  "browser:state": { args: []; result: BrowserStateSnapshot };
-  "browser:new-tab": { args: [url?: string, opts?: BrowserNewTabOptions]; result: string | null };
-  "browser:set-tab-partition": { args: [uids: readonly string[], partition: string]; result: undefined };
-  "browser:set-private-tabs": { args: [uids: readonly string[]]; result: undefined };
-  "browser:clear-partition-data": { args: [partition: string]; result: BrowserActionResult };
-  "browser:select-tab": { args: [uid: string]; result: undefined };
-  "browser:close-tab": { args: [uid: string]; result: undefined };
-  "browser:reopen-tab": { args: []; result: string | null };
-  "browser:discard-tab": { args: [uid: string]; result: undefined };
-  "browser:toggle-mute": { args: [uid: string]; result: undefined };
-  "browser:toggle-pin-tab": { args: [uid: string]; result: undefined };
-  "browser:reset-pinned-tab": { args: [uid: string]; result: undefined };
-  "browser:duplicate-tab": { args: [uid: string]; result: string | null };
-  "browser:tab-menu": { args: [uid: string]; result: undefined };
-  "browser:history-menu": { args: [direction: "back" | "forward"]; result: undefined };
-  "browser:selection-text": { args: []; result: string };
-  "browser:step-tab": { args: [delta: -1 | 1]; result: undefined };
-  "browser:jump-tab": { args: [index: number]; result: undefined };
-  "browser:navigate": { args: [input: string]; result: undefined };
-  "browser:nav": { args: [action: "back" | "forward" | "reload" | "reload-hard" | "stop"]; result: undefined };
-  "browser:zoom": { args: [delta: "in" | "out" | "reset"]; result: undefined };
-  "browser:find": { args: [text: string, forward: boolean, findNext: boolean]; result: undefined };
-  "browser:stop-find": { args: []; result: undefined };
-  "browser:print": { args: []; result: undefined };
-  "browser:save-page": { args: []; result: BrowserActionResult };
-  "browser:save-pdf": { args: []; result: BrowserActionResult };
-  "browser:copy-url": { args: []; result: boolean };
-  "browser:devtools": { args: []; result: undefined };
-  "browser:download-action": { args: [id: string, action: BrowserDownloadAction]; result: undefined };
-  "browser:clear-downloads": { args: []; result: undefined };
-  "browser:open-overlay": { args: [kind: "downloads" | "site-info", anchor: OverlayRect]; result: undefined };
-  "browser:close-overlay": { args: []; result: undefined };
-  "browser:overlay-state": { args: []; result: BrowserOverlaySpec };
-  "browser:overlay-action": { args: [action: BrowserOverlayAction]; result: undefined };
-  "browser:ext-load-unpacked": { args: []; result: BrowserActionResult };
-  "browser:ext-reload": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-remove": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-toggle": { args: [id: string, enabled: boolean]; result: BrowserActionResult };
-  "browser:ext-watch": { args: [id: string, watching: boolean]; result: BrowserActionResult };
-  "browser:ext-install-id": { args: [input: string]; result: BrowserActionResult };
-  "browser:ext-start-sw": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-inspect-sw": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-open-options": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-open-popup": { args: [id: string, devtools?: boolean]; result: BrowserActionResult };
-  "browser:ext-reveal-path": { args: [id: string]; result: BrowserActionResult };
-  "browser:ext-clear-logs": { args: [id?: string]; result: undefined };
-  "browser:set-default-browser": { args: []; result: BrowserActionResult & { readonly isDefault: boolean } };
-  "browser:history-search": { args: [query: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
-  "browser:history-list": { args: [query?: string, limit?: number]; result: readonly BrowserHistoryEntry[] };
-  "browser:history-delete": { args: [url: string]; result: undefined };
-  "browser:history-clear": { args: [sinceMs: number]; result: undefined };
-  "browser:open-history": { args: []; result: undefined };
-  "browser:open-nav-offset": { args: [offset: -1 | 0 | 1]; result: string | null };
-  "browser:view-source": { args: []; result: undefined };
-  "browser:suggest": { args: [query: string]; result: readonly string[] };
-  "browser:chrome-profiles": { args: []; result: readonly ChromeProfileSummary[] };
-  "browser:chrome-preview": { args: [profileId: string]; result: ChromeProfilePreview | null };
-  "browser:chrome-import": { args: [request: ChromeImportRequest]; result: ChromeImportReport };
-  "browser:open-chrome-import": { args: []; result: undefined };
-}
+const req = <A extends unknown[] = [], R = undefined>() => null as unknown as { args: A; result: R };
+const push = <P>() => null as unknown as P;
+
+/** Single source of truth for browser request channels (compile-time types + runtime preload allowlist). */
+export const BROWSER_REQUESTS = {
+  "browser:state": req<[], BrowserStateSnapshot>(),
+  "browser:new-tab": req<[url?: string, opts?: BrowserNewTabOptions], string | null>(),
+  "browser:set-tab-partition": req<[uids: readonly string[], partition: string]>(),
+  "browser:set-private-tabs": req<[uids: readonly string[]]>(),
+  "browser:clear-partition-data": req<[partition: string], BrowserActionResult>(),
+  "browser:select-tab": req<[uid: string]>(),
+  "browser:close-tab": req<[uid: string]>(),
+  "browser:reopen-tab": req<[], string | null>(),
+  "browser:discard-tab": req<[uid: string]>(),
+  "browser:toggle-mute": req<[uid: string]>(),
+  "browser:toggle-pin-tab": req<[uid: string]>(),
+  "browser:reset-pinned-tab": req<[uid: string]>(),
+  "browser:duplicate-tab": req<[uid: string], string | null>(),
+  "browser:tab-menu": req<[uid: string]>(),
+  "browser:history-menu": req<[direction: "back" | "forward"]>(),
+  "browser:selection-text": req<[], string>(),
+  "browser:step-tab": req<[delta: -1 | 1]>(),
+  "browser:jump-tab": req<[index: number]>(),
+  "browser:navigate": req<[input: string]>(),
+  "browser:nav": req<[action: "back" | "forward" | "reload" | "reload-hard" | "stop"]>(),
+  "browser:zoom": req<[delta: "in" | "out" | "reset"]>(),
+  "browser:find": req<[text: string, forward: boolean, findNext: boolean]>(),
+  "browser:stop-find": req(),
+  "browser:print": req(),
+  "browser:save-page": req<[], BrowserActionResult>(),
+  "browser:save-pdf": req<[], BrowserActionResult>(),
+  "browser:copy-url": req<[], boolean>(),
+  "browser:devtools": req(),
+  "browser:download-action": req<[id: string, action: BrowserDownloadAction]>(),
+  "browser:clear-downloads": req(),
+  "browser:open-overlay": req<[kind: "downloads" | "site-info", anchor: OverlayRect]>(),
+  "browser:close-overlay": req(),
+  "browser:overlay-state": req<[], BrowserOverlaySpec>(),
+  "browser:overlay-action": req<[action: BrowserOverlayAction]>(),
+  "browser:ext-load-unpacked": req<[], BrowserActionResult>(),
+  "browser:ext-reload": req<[id: string], BrowserActionResult>(),
+  "browser:ext-remove": req<[id: string], BrowserActionResult>(),
+  "browser:ext-toggle": req<[id: string, enabled: boolean], BrowserActionResult>(),
+  "browser:ext-watch": req<[id: string, watching: boolean], BrowserActionResult>(),
+  "browser:ext-install-id": req<[input: string], BrowserActionResult>(),
+  "browser:ext-start-sw": req<[id: string], BrowserActionResult>(),
+  "browser:ext-inspect-sw": req<[id: string], BrowserActionResult>(),
+  "browser:ext-open-options": req<[id: string], BrowserActionResult>(),
+  "browser:ext-open-popup": req<[id: string, devtools?: boolean], BrowserActionResult>(),
+  "browser:ext-reveal-path": req<[id: string], BrowserActionResult>(),
+  "browser:ext-clear-logs": req<[id?: string]>(),
+  "browser:set-default-browser": req<[], BrowserActionResult & { readonly isDefault: boolean }>(),
+  "browser:history-search": req<[query: string, limit?: number], readonly BrowserHistoryEntry[]>(),
+  "browser:history-list": req<[query?: string, limit?: number], readonly BrowserHistoryEntry[]>(),
+  "browser:history-delete": req<[url: string]>(),
+  "browser:history-clear": req<[sinceMs: number]>(),
+  "browser:open-history": req(),
+  "browser:open-nav-offset": req<[offset: -1 | 0 | 1], string | null>(),
+  "browser:view-source": req(),
+  "browser:suggest": req<[query: string], readonly string[]>(),
+  "browser:chrome-profiles": req<[], readonly ChromeProfileSummary[]>(),
+  "browser:chrome-preview": req<[profileId: string], ChromeProfilePreview | null>(),
+  "browser:chrome-import": req<[request: ChromeImportRequest], ChromeImportReport>(),
+  "browser:open-chrome-import": req(),
+};
+
+export type BrowserRequests = typeof BROWSER_REQUESTS;
 
 export interface BrowserCommands {
   "browser:layout": [layout: BrowserViewportLayout];
@@ -272,14 +278,62 @@ export type BrowserTabEvent =
   | { readonly kind: "activated"; readonly uid: string }
   | { readonly kind: "closed"; readonly uid: string; readonly nextUid: string | null };
 
-export interface BrowserPushes {
-  "browser:tabs": BrowserTabsPayload;
-  "browser:tab-event": BrowserTabEvent;
-  "browser:downloads": readonly BrowserDownloadSummary[];
-  "browser:extensions": readonly BrowserExtensionInfo[];
-  "browser:ext-logs": readonly BrowserExtensionLogEntry[];
-  "browser:ext-log-append": BrowserExtensionLogEntry;
-  "browser:find-result": BrowserFindResult;
-  "browser:overlay-state": BrowserOverlaySpec;
-  "browser:host-command": BrowserHostCommand;
+/** Single source of truth for browser push channels (compile-time types + runtime preload allowlist). */
+export const BROWSER_PUSHES = {
+  "browser:tabs": push<BrowserTabsPayload>(),
+  "browser:tab-event": push<BrowserTabEvent>(),
+  "browser:downloads": push<readonly BrowserDownloadSummary[]>(),
+  "browser:extensions": push<readonly BrowserExtensionInfo[]>(),
+  "browser:ext-logs": push<readonly BrowserExtensionLogEntry[]>(),
+  "browser:ext-log-append": push<BrowserExtensionLogEntry>(),
+  "browser:find-result": push<BrowserFindResult>(),
+  "browser:overlay-state": push<BrowserOverlaySpec>(),
+  "browser:host-command": push<BrowserHostCommand>(),
+};
+
+export type BrowserPushes = typeof BROWSER_PUSHES;
+
+type KebabToCamel<S extends string> = S extends `${infer Head}-${infer Tail}`
+  ? `${Head}${Capitalize<KebabToCamel<Tail>>}`
+  : S;
+type StripBrowserPrefix<S extends string> = S extends `browser:${infer Rest}` ? Rest : S;
+
+const BROWSER_METHOD_OVERRIDES = {
+  "browser:state": "getState",
+  "browser:tab-menu": "openTabMenu",
+  "browser:history-menu": "openHistoryMenu",
+  "browser:overlay-state": "getOverlayState",
+  "browser:history-search": "searchHistory",
+  "browser:history-list": "listHistory",
+  "browser:history-delete": "deleteHistory",
+  "browser:history-clear": "clearHistory",
+  "browser:suggest": "suggestSearch",
+} as const satisfies Partial<Record<keyof BrowserRequests, string>>;
+
+type BrowserInvokeMethod<K extends keyof BrowserRequests> = K extends keyof typeof BROWSER_METHOD_OVERRIDES
+  ? (typeof BROWSER_METHOD_OVERRIDES)[K]
+  : KebabToCamel<StripBrowserPrefix<K>>;
+
+type BrowserListenMethod<K extends keyof BrowserPushes> = `on${Capitalize<KebabToCamel<StripBrowserPrefix<K>>>}`;
+
+export type BrowserPreloadApi = {
+  [K in keyof BrowserRequests as BrowserInvokeMethod<K>]: (
+    ...args: BrowserRequests[K]["args"]
+  ) => Promise<BrowserRequests[K]["result"]>;
+} & {
+  setLayout: (...args: BrowserCommands["browser:layout"]) => void;
+} & {
+  [K in keyof BrowserPushes as BrowserListenMethod<K>]: (cb: (payload: BrowserPushes[K]) => void) => () => void;
+};
+
+const toCamel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+
+export function browserInvokeMethod(channel: keyof BrowserRequests): string {
+  const override = (BROWSER_METHOD_OVERRIDES as Record<string, string | undefined>)[channel];
+  return override ?? toCamel(channel.slice("browser:".length));
+}
+
+export function browserListenMethod(channel: keyof BrowserPushes): string {
+  const camel = toCamel(channel.slice("browser:".length));
+  return `on${camel.charAt(0).toUpperCase()}${camel.slice(1)}`;
 }

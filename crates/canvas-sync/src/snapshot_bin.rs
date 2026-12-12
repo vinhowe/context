@@ -148,14 +148,7 @@ fn wire_to_node(wire: WireNode) -> Result<Node, String> {
                 .zip(ink.tilt_x)
                 .zip(ink.tilt_y)
             {
-                points.push(InkPointDelta {
-                    dx,
-                    dy,
-                    dt_ms,
-                    pressure,
-                    tilt_x,
-                    tilt_y,
-                });
+                points.push(InkPointDelta::new(dx, dy, dt_ms, pressure, tilt_x, tilt_y));
             }
             let extra: BTreeMap<String, serde_json::Value> = if ink.extra_json.is_empty() {
                 BTreeMap::new()
@@ -163,13 +156,11 @@ fn wire_to_node(wire: WireNode) -> Result<Node, String> {
                 serde_json::from_str(&ink.extra_json)
                     .map_err(|e| format!("decode ink extra json failed: {e}"))?
             };
-            let node = Node {
-                id: NodeId(ink.id),
-                parent: ink.parent.map(NodeId),
-                bounds: Rect::new(ink.bounds[0], ink.bounds[1], ink.bounds[2], ink.bounds[3]),
-                rotation_rad: ink.rotation_rad,
-                z_order: ink.z_order,
-                kind: NodeKind::Ink(InkStroke {
+            let node = Node::new(
+                NodeId(ink.id),
+                Rect::new(ink.bounds[0], ink.bounds[1], ink.bounds[2], ink.bounds[3]),
+                ink.z_order,
+                NodeKind::Ink(InkStroke {
                     origin: Vec2::new(ink.origin[0], ink.origin[1]),
                     created_at_ms: ink.created_at_ms,
                     color: Oklch::new(ink.color[0], ink.color[1], ink.color[2], ink.color[3]),
@@ -180,8 +171,10 @@ fn wire_to_node(wire: WireNode) -> Result<Node, String> {
                     ocr_lang: ink.ocr_lang,
                     ocr_updated_at_ms: ink.ocr_updated_at_ms,
                 }),
-                extra,
-            };
+            )
+            .with_parent(ink.parent.map(NodeId))
+            .with_rotation(ink.rotation_rad)
+            .with_extra(extra);
             if !node.has_valid_geometry() {
                 return Err("corrupt binary ink node geometry".to_owned());
             }

@@ -1,7 +1,7 @@
 /**
- * Everything the UI uses from client-runtime and the protocol, here and in machines.ts (the
- * machine list). When an upstream merge renames or reshapes something, the breakage lands in
- * these two files rather than across components.
+ * Everything the UI uses from client-runtime and the protocol, here and in `t3Providers.ts` /
+ * `machines.ts`. When an upstream merge renames or reshapes something, the breakage lands here
+ * rather than across components.
  */
 import {
   assetUrlStateFromResult,
@@ -13,10 +13,20 @@ import {
   createAttachmentEnvironmentAtoms,
   deletePendingAttachmentUpload,
 } from "@t3tools/client-runtime/state/attachments";
+import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
-import { itemNeedsDetailFetch } from "./itemDetail";
-import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  createPeerLinkEnvironmentAtoms,
+  createThreadHandoffEnvironmentAtoms,
+} from "@t3tools/client-runtime/state/peerLinks";
+import {
+  createEnvironmentCommand,
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+  runAtomCommand,
+  squashAtomCommandFailure,
+  type AtomCommand,
+} from "@t3tools/client-runtime/state/runtime";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
 import { createEnvironmentShellAtoms } from "@t3tools/client-runtime/state/shell";
@@ -25,44 +35,61 @@ import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/th
 import {
   createEnvironmentThreadStateAtoms,
   EMPTY_ENVIRONMENT_THREAD_STATE,
+  ThreadHistoryController,
   type EnvironmentThreadState,
+  type ThreadHistoryLoadEarlierResult,
 } from "@t3tools/client-runtime/state/threads";
+import { createVcsEnvironmentAtoms } from "@t3tools/client-runtime/state/vcs";
+import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import {
   ChatAttachmentId,
   CommandId,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
+  ProjectId,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
+  WS_METHODS,
+  type AgentFeedbackAnswerInput,
   type AssetResource,
   type AttachmentCreateUploadUrlInput,
   type ChatAttachment,
+  type CheckpointId,
+  type CheckpointScopeId,
   type EnvironmentId,
+  type FilesystemBrowseEntry,
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2ThreadShell,
-  type ProjectId,
+  type PeerLinkRequestAnswerInput,
+  type PeerLinkSummary,
+  type ProjectEntry,
   type ProviderApprovalDecision,
+  type ProviderInstanceId,
   type ProviderInteractionMode,
-  type RuntimeRequestId,
   type RunId,
   type RuntimeMode,
+  type RuntimeRequestId,
+  type SecretRequestAnswerInput,
   type ServerConfig,
   type ServerProvider,
+  type ThreadHandoffOption,
   type ThreadId,
+  type TurnItemId,
+  type UserInputAttachments,
+  type VcsRef,
 } from "@t3tools/contracts";
+import { modelSelectionCommandType } from "@t3tools/shared/model";
 import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
-import { settle } from "./commands";
+import { itemNeedsDetailFetch } from "./itemDetail";
 import { runtime } from "./runtime";
 import { formatQuestionPreview, type AgentQuestionPreview } from "./threadStatus";
-
-export { addProject, folderListing, scratchProject, unarchiveProject, type FolderListing } from "./t3Projects";
-export { repoRefs, type VcsRef } from "./vcs";
 
 export {
   buildPendingUserInputAnswers,
@@ -79,7 +106,47 @@ export type {
   OrchestrationV2ThreadShell as ThreadShell,
   ServerProvider,
   ThreadId,
+  VcsRef,
 };
+
+// ── Shared RPC / query primitives ──────────────────────────────────────────────
+
+/** Runs a client-runtime command promise and turns failures into plain Error messages. */
+export async function settle<A, E>(result: Promise<AsyncResult.AsyncResult<A, E>>): Promise<A> {
+  const settled = await result;
+  if (AsyncResult.isSuccess(settled)) return settled.value;
+  if (!AsyncResult.isFailure(settled)) throw new Error("The request did not finish.");
+  const err = squashAtomCommandFailure(settled);
+  const text =
+    typeof err === "object" && err !== null
+      ? ("detail" in err && typeof err.detail === "string" && err.detail) ||
+        ("message" in err && typeof err.message === "string" && err.message) ||
+        undefined
+      : undefined;
+  throw new Error(text ?? String(settled.cause));
+}
+
+export function runRpc<I, A, E>(
+  cmd: AtomCommand<{ readonly environmentId: EnvironmentId; readonly input: I }, A, E>,
+  environmentId: EnvironmentId,
+  input: I,
+): Promise<A> {
+  return settle(runAtomCommand(registry, cmd, { environmentId, input }));
+}
+
+export function readQuery<A, E, R>(
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  map: (value: A) => R,
+  fallback: { readonly loading: R; readonly failed: (cause: Cause.Cause<E>) => R },
+): R {
+  const result = read(atom);
+  if (AsyncResult.isSuccess(result)) return map(result.value);
+  return AsyncResult.isFailure(result) ? fallback.failed(result.cause) : fallback.loading;
+}
+
+export const newCommandId = () => CommandId.make(crypto.randomUUID());
+
+// ── Atoms & RPC commands ───────────────────────────────────────────────────────
 
 const shell = createEnvironmentShellAtoms(runtime);
 const threads = createEnvironmentThreadStateAtoms(runtime);
@@ -87,6 +154,11 @@ const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState:
 const session = createEnvironmentSessionAtoms(runtime);
 const assets = createAssetEnvironmentAtoms(runtime);
 const attachmentAtoms = createAttachmentEnvironmentAtoms(runtime);
+const filesystem = createFilesystemEnvironmentAtoms(runtime);
+const peerLinks = createPeerLinkEnvironmentAtoms(runtime);
+const threadHandoff = createThreadHandoffEnvironmentAtoms(runtime);
+const vcs = createVcsEnvironmentAtoms(runtime);
+
 const NO_CONFIG = Atom.make<ServerConfig | null>(null);
 export const server = createServerEnvironmentAtoms(runtime, {
   initialConfigValueAtom: () => NO_CONFIG,
@@ -96,6 +168,53 @@ const launchThread = createEnvironmentRpcCommand(runtime, {
   label: "lite:launch-thread",
   tag: ORCHESTRATION_V2_WS_METHODS.launchThread,
 });
+const mutateProject = createEnvironmentRpcCommand(runtime, {
+  label: "lite:mutate-project",
+  tag: WS_METHODS.projectsMutate,
+});
+const ensureScratch = createEnvironmentRpcCommand(runtime, {
+  label: "lite:ensure-scratch",
+  tag: WS_METHODS.projectsEnsureScratch,
+});
+const searchEntries = createEnvironmentRpcQueryAtomFamily(runtime, {
+  label: "lite:projects:search-entries",
+  tag: WS_METHODS.projectsSearchEntries,
+  staleTimeMs: 15_000,
+});
+const secretAnswerCommand = createEnvironmentRpcCommand(runtime, {
+  label: "lite:secrets:answer-request",
+  tag: WS_METHODS.secretsAnswerRequest,
+  concurrency: {
+    mode: "singleFlight",
+    key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId, input.turnItemId]),
+  },
+});
+const feedbackAnswerCommand = createEnvironmentRpcCommand(runtime, {
+  label: "lite:agent-feedback:answer-request",
+  tag: WS_METHODS.agentFeedbackAnswerRequest,
+  concurrency: {
+    mode: "singleFlight",
+    key: ({ environmentId, input }) => JSON.stringify([environmentId, input.threadId, input.turnItemId]),
+  },
+});
+const loadEarlierCommand = createEnvironmentCommand(runtime, {
+  label: "lite:load-earlier-history",
+  execute: (input: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId }) =>
+    Effect.gen(function* () {
+      const controller = yield* Effect.serviceOption(ThreadHistoryController.ThreadHistoryController);
+      if (Option.isNone(controller)) return { _tag: "noop" } satisfies ThreadHistoryLoadEarlierResult;
+      return yield* controller.value.loadEarlier(input.environmentId, input.threadId);
+    }),
+  concurrency: {
+    mode: "serial",
+    key: ({ environmentId, input }) => `history:${JSON.stringify([environmentId, input.threadId])}`,
+  },
+});
+
+type Dispatchable = Parameters<typeof orchestration.v2.dispatchCommand.run>[1]["input"];
+export const dispatch = (id: EnvironmentId, input: Dispatchable) => runRpc(orchestration.v2.dispatchCommand, id, input);
+
+// ── Assets, shell, thread state, and provider queries ──────────────────────────
 
 /** Mints and resolves a signed asset URL on `id`'s T3 server (works locally and over SSH). Reactive. */
 export function assetUrlState(id: EnvironmentId, resource: AssetResource): AssetUrlState {
@@ -114,14 +233,14 @@ export function turnItemDetail(
   item: OrchestrationV2ProjectedTurnItem["item"],
 ): OrchestrationV2ProjectedTurnItem["item"] | undefined {
   if (!itemNeedsDetailFetch(item)) return item;
-  const result = read(
+  return readQuery(
     orchestration.turnItem({
       environmentId: id,
       input: { threadId, itemId: item.id, revision: turnItemDetailRevision(item) },
     }),
+    (value) => value.item ?? item,
+    { loading: undefined, failed: () => item },
   );
-  if (AsyncResult.isSuccess(result)) return result.value.item ?? item;
-  return AsyncResult.isFailure(result) ? item : undefined;
 }
 
 export interface ShellView {
@@ -138,10 +257,7 @@ function mergeArchivedThreads(
 ): readonly OrchestrationV2ThreadShell[] {
   const activeIds = new Set(active.map((t) => t.id));
   const byId = new Map<ThreadId, OrchestrationV2ThreadShell>();
-  for (const thread of shellArchived) {
-    if (!activeIds.has(thread.id)) byId.set(thread.id, thread);
-  }
-  for (const thread of snapshotArchived) {
+  for (const thread of [...shellArchived, ...snapshotArchived]) {
     if (!activeIds.has(thread.id)) byId.set(thread.id, thread);
   }
   return [...byId.values()];
@@ -151,14 +267,16 @@ export function shellView(id: EnvironmentId): ShellView {
   if (!id) return { status: "disconnected", projects: [], threads: [], archivedThreads: [] };
   const state = read(shell.stateValueAtom(id));
   const snapshot = Option.getOrUndefined(state.snapshot);
-  const threads = snapshot?.threads ?? [];
-  const archivedResult = read(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
-  const archivedSnapshot = AsyncResult.getOrElse(archivedResult, () => null);
+  const active = snapshot?.threads ?? [];
+  const archivedSnapshot = AsyncResult.getOrElse(
+    read(orchestration.archivedShellSnapshot({ environmentId: id, input: {} })),
+    () => null,
+  );
   return {
     status: state.status,
     projects: snapshot?.projects ?? [],
-    threads,
-    archivedThreads: mergeArchivedThreads(threads, snapshot?.archivedThreads ?? [], archivedSnapshot?.threads ?? []),
+    threads: active,
+    archivedThreads: mergeArchivedThreads(active, snapshot?.archivedThreads ?? [], archivedSnapshot?.threads ?? []),
   };
 }
 
@@ -191,13 +309,14 @@ export function threadState(id: EnvironmentId, threadId: ThreadId): EnvironmentT
   if (!id || !threadId) return EMPTY_ENVIRONMENT_THREAD_STATE;
   const atom = threads.stateAtom(id, threadId);
   pinThreadAtom(id, threadId, atom);
-  const result = read(atom);
-  if (AsyncResult.isFailure(result)) {
-    const err = Cause.squash(result.cause);
-    const message = err instanceof Error && err.message ? err.message : String(err);
-    return { ...EMPTY_ENVIRONMENT_THREAD_STATE, error: Option.some(message) };
-  }
-  return AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
+  return readQuery(atom, (value) => value, {
+    loading: EMPTY_ENVIRONMENT_THREAD_STATE,
+    failed: (cause) => {
+      const err = Cause.squash(cause);
+      const message = err instanceof Error && err.message ? err.message : String(err);
+      return { ...EMPTY_ENVIRONMENT_THREAD_STATE, error: Option.some(message) };
+    },
+  });
 }
 
 export function pendingRequests(state: EnvironmentThreadState) {
@@ -257,15 +376,88 @@ export function serverConfig(id: EnvironmentId): ServerConfig | null {
   return read(server.configValueAtom(id));
 }
 
-export const newCommandId = () => CommandId.make(crypto.randomUUID());
+// ── Projects, filesystem, and VCS ──────────────────────────────────────────────
 
-type Dispatchable = Parameters<typeof orchestration.v2.dispatchCommand.run>[1]["input"];
-
-export function dispatch(id: EnvironmentId, input: Dispatchable) {
-  return settle(runAtomCommand(registry, orchestration.v2.dispatchCommand, { environmentId: id, input }));
+export interface FolderListing {
+  readonly directory: string | null;
+  readonly entries: readonly FilesystemBrowseEntry[];
+  readonly status: "loading" | "ready" | "failed";
 }
 
-export type MessageSendMode = "start" | "steer" | "queue";
+const EMPTY_LISTING: FolderListing = { directory: null, entries: [], status: "loading" };
+
+export function folderListing(id: EnvironmentId, directoryPath: string): FolderListing {
+  return readQuery(
+    filesystem.browse({ environmentId: id, input: { partialPath: directoryPath } }),
+    (value) => ({ directory: value.parentPath, entries: value.entries, status: "ready" }),
+    { loading: EMPTY_LISTING, failed: () => ({ ...EMPTY_LISTING, status: "failed" }) },
+  );
+}
+
+export async function addProject(
+  id: EnvironmentId,
+  input: { workspaceRoot: string; title: string },
+): Promise<ProjectId> {
+  const projectId = ProjectId.make(crypto.randomUUID());
+  await runRpc(mutateProject, id, {
+    type: "project.create",
+    commandId: newCommandId(),
+    projectId,
+    title: input.title,
+    workspaceRoot: input.workspaceRoot,
+    createWorkspaceRootIfMissing: true,
+    defaultModelSelection: null,
+  });
+  return projectId;
+}
+
+export function unarchiveProject(id: EnvironmentId, projectId: ProjectId) {
+  return runRpc(mutateProject, id, { type: "project.update", commandId: newCommandId(), projectId, archived: false });
+}
+
+export async function scratchProject(id: EnvironmentId): Promise<ProjectId> {
+  return (await runRpc(ensureScratch, id, {})).projectId;
+}
+
+export interface WorkspaceEntrySearchResult {
+  readonly status: "loading" | "ready" | "failed";
+  readonly entries: readonly ProjectEntry[];
+  readonly truncated: boolean;
+}
+
+const EMPTY_SEARCH: WorkspaceEntrySearchResult = { status: "loading", entries: [], truncated: false };
+
+export function searchWorkspaceEntries(
+  id: EnvironmentId,
+  cwd: string,
+  query: string,
+  limit = 20,
+): WorkspaceEntrySearchResult {
+  return readQuery(
+    searchEntries({ environmentId: id, input: { cwd, query: query.trim(), limit } }),
+    (value) => ({ status: "ready", entries: value.entries, truncated: value.truncated }),
+    { loading: EMPTY_SEARCH, failed: () => ({ ...EMPTY_SEARCH, status: "failed" }) },
+  );
+}
+
+export interface RepoRefs {
+  readonly status: "loading" | "ready" | "failed";
+  readonly isRepo: boolean;
+  readonly hasPrimaryRemote: boolean;
+  readonly refs: readonly VcsRef[];
+}
+
+const EMPTY_REFS: RepoRefs = { status: "loading", isRepo: false, hasPrimaryRemote: false, refs: [] };
+
+export function repoRefs(id: EnvironmentId, cwd: string): RepoRefs {
+  return readQuery(
+    vcs.listRefs({ environmentId: id, input: { cwd, limit: 100 } }),
+    (value) => ({ status: "ready", isRepo: value.isRepo, hasPrimaryRemote: value.hasPrimaryRemote, refs: value.refs }),
+    { loading: EMPTY_REFS, failed: () => ({ ...EMPTY_REFS, status: "failed" }) },
+  );
+}
+
+// ── Attachments ────────────────────────────────────────────────────────────────
 
 export interface AttachmentUploadRequest {
   readonly file: File;
@@ -301,15 +493,9 @@ function buildUploadInput(req: AttachmentUploadRequest): {
 
 /** Deletes an unsent uploaded attachment on `id`'s T3 server (best-effort). */
 export function deleteAttachmentUpload(id: EnvironmentId, attachmentId: string): void {
-  deletePendingAttachmentUpload({
-    registry,
-    remove: attachmentAtoms.remove,
-    environmentId: id,
-    attachmentId,
-  });
+  deletePendingAttachmentUpload({ registry, remove: attachmentAtoms.remove, environmentId: id, attachmentId });
 }
 
-/** Subscribes briefly to `preparedConnectionValueAtom` so stream-backed connections emit even with no asset readers. */
 function waitForPreparedConnection(
   id: EnvironmentId,
   signal?: AbortSignal,
@@ -346,12 +532,9 @@ function waitForPreparedConnection(
   });
 }
 
-/** Mints a signed upload slot on `id`'s T3 server and POSTs the raw file bytes. */
 export async function uploadAttachment(id: EnvironmentId, req: AttachmentUploadRequest): Promise<ChatAttachment> {
   const { resolvedKind, mimeType, payload } = buildUploadInput(req);
-  const minted = await settle(
-    runAtomCommand(registry, attachmentAtoms.createUploadUrl, { environmentId: id, input: payload }),
-  );
+  const minted = await runRpc(attachmentAtoms.createUploadUrl, id, payload);
   const conn = await waitForPreparedConnection(id, req.signal);
   const url = conn ? resolveAssetUrl(conn.httpBaseUrl, minted.relativeUrl) : null;
   if (!url) {
@@ -379,7 +562,10 @@ export async function uploadAttachment(id: EnvironmentId, req: AttachmentUploadR
   };
 }
 
-/** Starts a run when idle, steers the active run, or queues after it. */
+// ── Thread messaging, lifecycle, controls, checkpoints, and history ────────────
+
+export type MessageSendMode = "start" | "steer" | "queue";
+
 export function sendMessage(
   id: EnvironmentId,
   threadId: ThreadId,
@@ -417,28 +603,46 @@ export function cancelQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: Ru
   return dispatch(id, { type: "queued-run.cancel", commandId: newCommandId(), threadId, runId });
 }
 
+export function editQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: RunId, text: string) {
+  return dispatch(id, { type: "queued-run.edit", commandId: newCommandId(), threadId, runId, text });
+}
+
+export function reorderQueuedRun(id: EnvironmentId, threadId: ThreadId, runId: RunId, beforeRunId: RunId | null) {
+  return dispatch(id, { type: "queued-run.reorder", commandId: newCommandId(), threadId, runId, beforeRunId });
+}
+
 export function interrupt(id: EnvironmentId, threadId: ThreadId, runId: RunId) {
   return dispatch(id, { type: "run.interrupt", commandId: newCommandId(), threadId, runId });
 }
 
-export function answerApproval(
+export function setThreadModelSelection(
   id: EnvironmentId,
   threadId: ThreadId,
-  requestId: RuntimeRequestId,
-  decision: ProviderApprovalDecision,
+  currentInstanceId: ProviderInstanceId,
+  modelSelection: ModelSelection,
 ) {
-  return dispatch(id, {
-    type: "runtime-request.respond",
-    commandId: newCommandId(),
-    threadId,
-    requestId,
-    decision,
-  });
+  const type = modelSelectionCommandType(currentInstanceId, modelSelection);
+  return dispatch(id, { type, commandId: newCommandId(), threadId, modelSelection });
 }
+
+export function setThreadRuntimeMode(id: EnvironmentId, threadId: ThreadId, runtimeMode: RuntimeMode) {
+  return dispatch(id, { type: "thread.runtime-mode.set", commandId: newCommandId(), threadId, runtimeMode });
+}
+
+export function setThreadInteractionMode(
+  id: EnvironmentId,
+  threadId: ThreadId,
+  interactionMode: ProviderInteractionMode,
+) {
+  return dispatch(id, { type: "thread.interaction-mode.set", commandId: newCommandId(), threadId, interactionMode });
+}
+
+const refreshArchived = (id: EnvironmentId) =>
+  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 
 export async function archiveThread(id: EnvironmentId, threadId: ThreadId) {
   await dispatch(id, { type: "thread.archive", commandId: newCommandId(), threadId });
-  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+  refreshArchived(id);
 }
 
 export async function archiveAgentThread(environmentId: string, threadId: string): Promise<void> {
@@ -447,7 +651,7 @@ export async function archiveAgentThread(environmentId: string, threadId: string
 
 export async function unarchiveThread(id: EnvironmentId, threadId: ThreadId) {
   await dispatch(id, { type: "thread.unarchive", commandId: newCommandId(), threadId });
-  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+  refreshArchived(id);
 }
 
 export async function unarchiveAgentThread(environmentId: string, threadId: string): Promise<void> {
@@ -458,7 +662,7 @@ export async function renameThread(id: EnvironmentId, threadId: ThreadId, title:
   const trimmed = title.trim();
   if (!trimmed) return;
   await dispatch(id, { type: "thread.metadata.update", commandId: newCommandId(), threadId, title: trimmed });
-  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+  refreshArchived(id);
 }
 
 export async function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void> {
@@ -468,7 +672,34 @@ export async function renameAgentThread(environmentId: string, threadId: string,
 export async function deleteThread(id: EnvironmentId, threadId: ThreadId) {
   unpinThreadAtom(id, threadId);
   await dispatch(id, { type: "thread.delete", commandId: newCommandId(), threadId });
-  registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
+  refreshArchived(id);
+}
+
+export function revertCheckpoint(
+  id: EnvironmentId,
+  input: {
+    readonly threadId: ThreadId;
+    readonly scopeId: CheckpointScopeId;
+    readonly checkpointId: CheckpointId;
+    readonly restoreFiles: boolean;
+  },
+) {
+  return dispatch(id, { type: "checkpoint.rollback", commandId: newCommandId(), ...input });
+}
+
+export function loadEarlierHistory(id: EnvironmentId, threadId: ThreadId): Promise<ThreadHistoryLoadEarlierResult> {
+  return runRpc(loadEarlierCommand, id, { environmentId: id, threadId });
+}
+
+/** Switches out of plan mode if needed and dispatches a proposed-plan prompt turn. */
+export async function executeProposedPlan(
+  id: EnvironmentId,
+  input: { readonly threadId: ThreadId; readonly text: string; readonly interactionMode: ProviderInteractionMode },
+) {
+  if (input.interactionMode === "plan") {
+    await setThreadInteractionMode(id, input.threadId, "default");
+  }
+  return sendMessage(id, input.threadId, { text: input.text, mode: "start" });
 }
 
 export async function startThread(
@@ -485,23 +716,103 @@ export async function startThread(
 ): Promise<ThreadId> {
   const list = [...(input.attachments ?? [])];
   const firstName = list[0]?.name.slice(0, 60).trim() ?? "";
-  const fallbackTitle = firstName.length > 0 ? firstName : "New thread";
-  const result = await settle(
-    runAtomCommand(registry, launchThread, {
-      environmentId: id,
-      input: {
-        commandId: newCommandId(),
-        creationSource: "web",
-        projectId: input.projectId,
-        title: input.text.slice(0, 60).trim() || fallbackTitle,
-        generateTitle: true,
-        modelSelection: input.modelSelection,
-        runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode ?? "default",
-        workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
-        initialMessage: { text: input.text, attachments: list },
-      },
-    }),
-  );
+  const result = await runRpc(launchThread, id, {
+    commandId: newCommandId(),
+    creationSource: "web",
+    projectId: input.projectId,
+    title: input.text.slice(0, 60).trim() || (firstName.length > 0 ? firstName : "New thread"),
+    generateTitle: true,
+    modelSelection: input.modelSelection,
+    runtimeMode: input.runtimeMode,
+    interactionMode: input.interactionMode ?? "default",
+    workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
+    initialMessage: { text: input.text, attachments: list },
+  });
   return result.threadId;
+}
+
+// ── Interactive request cards ──────────────────────────────────────────────────
+
+export function answerApproval(
+  id: EnvironmentId,
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+  decision: ProviderApprovalDecision,
+) {
+  return dispatch(id, { type: "runtime-request.respond", commandId: newCommandId(), threadId, requestId, decision });
+}
+
+export function answerUserInput(
+  id: EnvironmentId,
+  payload: {
+    readonly threadId: ThreadId;
+    readonly requestId: RuntimeRequestId;
+    readonly answers: Record<string, unknown>;
+    readonly attachmentsByQuestionId?: UserInputAttachments | undefined;
+  },
+) {
+  return dispatch(id, {
+    type: "runtime-request.respond",
+    commandId: newCommandId(),
+    threadId: payload.threadId,
+    requestId: payload.requestId,
+    answers: payload.answers,
+    ...(payload.attachmentsByQuestionId ? { attachmentsByQuestionId: payload.attachmentsByQuestionId } : {}),
+  });
+}
+
+export function answerSecretRequest(id: EnvironmentId, input: SecretRequestAnswerInput) {
+  return runRpc(secretAnswerCommand, id, input);
+}
+
+export function answerFeedbackRequest(id: EnvironmentId, input: AgentFeedbackAnswerInput) {
+  return runRpc(feedbackAnswerCommand, id, input);
+}
+
+export function answerLinkRequest(id: EnvironmentId, input: PeerLinkRequestAnswerInput) {
+  return runRpc(peerLinks.answerRequest, id, input);
+}
+
+export function environmentPeerLinks(id: EnvironmentId): readonly PeerLinkSummary[] {
+  return readQuery(peerLinks.list({ environmentId: id, input: {} }), (value) => value.links, {
+    loading: [],
+    failed: () => [],
+  });
+}
+
+export interface HandoffOptionsState {
+  readonly status: "loading" | "ready" | "failed";
+  readonly options: readonly ThreadHandoffOption[];
+  readonly error: string | null;
+}
+
+const LOADING_HANDOFF: HandoffOptionsState = { status: "loading", options: [], error: null };
+
+export function threadHandoffOptions(id: EnvironmentId, threadId: ThreadId): HandoffOptionsState {
+  return readQuery(
+    threadHandoff.options({ environmentId: id, input: { threadId } }),
+    (value) => ({ status: "ready", options: value.options, error: null }),
+    { loading: LOADING_HANDOFF, failed: (cause) => ({ status: "failed", options: [], error: String(cause) }) },
+  );
+}
+
+export function startThreadHandoff(
+  id: EnvironmentId,
+  input: {
+    readonly threadId: ThreadId;
+    readonly targetEnvironmentId: EnvironmentId;
+    readonly turnItemId: TurnItemId;
+    readonly projectId?: ProjectId | undefined;
+  },
+) {
+  return runRpc(threadHandoff.start, id, {
+    threadId: input.threadId,
+    environmentId: input.targetEnvironmentId,
+    turnItemId: input.turnItemId,
+    ...(input.projectId ? { projectId: input.projectId } : {}),
+  });
+}
+
+export function cancelThreadHandoff(id: EnvironmentId, threadId: ThreadId, turnItemId: TurnItemId) {
+  return runRpc(threadHandoff.cancel, id, { threadId, turnItemId });
 }

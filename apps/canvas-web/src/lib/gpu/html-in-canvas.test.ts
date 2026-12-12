@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ImageAssetDescriptor } from "../wasm/types.ts";
 import { buildRestingWidgetSrcdoc, sanitizeRestingWidgetHtml, WIDGET_RESTING_CSP } from "../widget-srcdoc.ts";
 import { type DrawableCanvasLike, HtmlInCanvasPool, supportsHtmlInCanvas } from "./html-in-canvas.ts";
 import { type LiveDrawableHost, syncLiveDrawableGeometry } from "./html-in-canvas-live.ts";
 import { IMAGE_STATE_TEXTURE } from "./image-shader.ts";
 import { FULL_UV_RECT, type LiveDrawableSlice } from "./live-drawable-slice.ts";
-import { createFakeGpuDevice } from "./test-harness.ts";
+import { createFakeGpuDevice, makeWidgetHtmlDesc } from "./test-harness.ts";
 
 interface FakeEl {
   tagName: string;
@@ -66,18 +65,6 @@ function makeFakeElement(tag: string): FakeEl {
 function makeFakeGpu(withDrawElement: boolean) {
   const gpu = createFakeGpuDevice({ withDrawElement });
   return { device: gpu.device, pipeline: gpu.pipeline, textures: gpu.textures, drawCalls: gpu.elementDraws };
-}
-
-function makeWidgetHtmlDesc(nodeId: string, w = 280, h = 180): ImageAssetDescriptor {
-  return {
-    texture_id: 7,
-    kind: "widget_html",
-    node_id: nodeId,
-    world_width: w,
-    world_height: h,
-    target_px_w: w * 2,
-    target_px_h: h * 2,
-  };
 }
 
 void describe("HTML-in-Canvas sanitization & resting srcdoc", () => {

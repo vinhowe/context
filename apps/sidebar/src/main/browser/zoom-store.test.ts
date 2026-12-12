@@ -1,19 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useTempDirs } from "$tests/test-electron-fakes";
 import { BrowserZoomStore, zoomHostOf } from "./zoom-store.js";
 
-const temps: string[] = [];
-afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
-
-function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "browser-zoom-"));
-  temps.push(dir);
-  return dir;
-}
+const makeDir = useTempDirs("browser-zoom-");
 
 describe("BrowserZoomStore", () => {
   it("extracts http/https hosts and ignores internal URLs", () => {

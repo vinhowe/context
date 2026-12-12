@@ -17,126 +17,64 @@ enum WorkspaceAPIError: LocalizedError, Equatable, Sendable {
   }
 }
 
-/// Three-state nullable string field for JSON `PATCH` requests (`omitted`, explicit `null`, or `"id"`).
-enum PatchParentFolder: Equatable, Sendable {
+/// Three-state nullable field for JSON `PATCH` requests (`unchanged` omits key, `clear` encodes `null`, `value` encodes `T`).
+enum PatchField<T: Encodable>: Encodable {
   case unchanged
   case clear
-  case folder(String)
+  case value(T)
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch self {
+    case .unchanged, .clear:
+      try container.encodeNil()
+    case .value(let wrapped):
+      try container.encode(wrapped)
+    }
+  }
+}
+
+extension PatchField: Equatable where T: Equatable {}
+extension PatchField: Sendable where T: Sendable {}
+
+extension KeyedEncodingContainer {
+  mutating func encode<T: Encodable>(_ value: PatchField<T>, forKey key: Key) throws {
+    switch value {
+    case .unchanged:
+      break
+    case .clear:
+      try encodeNil(forKey: key)
+    case .value(let wrapped):
+      try encode(wrapped, forKey: key)
+    }
+  }
 }
 
 struct CreateBoardRequest: Encodable, Equatable, Sendable {
-  var id: String?
-  var title: String?
-  var parent_folder_id: String?
-  var tags: [String]
-
-  init(
-    id: String? = nil,
-    title: String? = nil,
-    parent_folder_id: String? = nil,
-    tags: [String] = []
-  ) {
-    self.id = id
-    self.title = title
-    self.parent_folder_id = parent_folder_id
-    self.tags = tags
-  }
+  var id: String? = nil
+  var title: String? = nil
+  var parent_folder_id: String? = nil
+  var tags: [String] = []
 }
 
 struct UpdateBoardRequest: Encodable, Equatable, Sendable {
-  var title: String?
-  var parent_folder_id: PatchParentFolder
-  var tags: [String]?
-  var archived: Bool?
-
-  init(
-    title: String? = nil,
-    parent_folder_id: PatchParentFolder = .unchanged,
-    tags: [String]? = nil,
-    archived: Bool? = nil
-  ) {
-    self.title = title
-    self.parent_folder_id = parent_folder_id
-    self.tags = tags
-    self.archived = archived
-  }
-
-  private enum CodingKeys: String, CodingKey {
-    case title
-    case parent_folder_id
-    case tags
-    case archived
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(title, forKey: .title)
-    switch parent_folder_id {
-    case .unchanged:
-      break
-    case .clear:
-      try container.encodeNil(forKey: .parent_folder_id)
-    case .folder(let id):
-      try container.encode(id, forKey: .parent_folder_id)
-    }
-    try container.encodeIfPresent(tags, forKey: .tags)
-    try container.encodeIfPresent(archived, forKey: .archived)
-  }
+  var title: String? = nil
+  var parent_folder_id: PatchField<String> = .unchanged
+  var tags: [String]? = nil
+  var archived: Bool? = nil
 }
 
 struct CreateFolderRequest: Encodable, Equatable, Sendable {
-  var id: String?
+  var id: String? = nil
   var name: String
-  var parent_folder_id: String?
-  var sort_order: Int
-
-  init(
-    id: String? = nil,
-    name: String,
-    parent_folder_id: String? = nil,
-    sort_order: Int = 0
-  ) {
-    self.id = id
-    self.name = name
-    self.parent_folder_id = parent_folder_id
-    self.sort_order = sort_order
-  }
+  var parent_folder_id: String? = nil
+  var sort_order: Int = 0
 }
 
 struct UpdateFolderRequest: Encodable, Equatable, Sendable {
-  var name: String?
-  var parent_folder_id: PatchParentFolder
-  var sort_order: Int?
-
-  init(
-    name: String? = nil,
-    parent_folder_id: PatchParentFolder = .unchanged,
-    sort_order: Int? = nil
-  ) {
-    self.name = name
-    self.parent_folder_id = parent_folder_id
-    self.sort_order = sort_order
-  }
-
-  private enum CodingKeys: String, CodingKey {
-    case name
-    case parent_folder_id
-    case sort_order
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(name, forKey: .name)
-    switch parent_folder_id {
-    case .unchanged:
-      break
-    case .clear:
-      try container.encodeNil(forKey: .parent_folder_id)
-    case .folder(let id):
-      try container.encode(id, forKey: .parent_folder_id)
-    }
-    try container.encodeIfPresent(sort_order, forKey: .sort_order)
-  }
+  var name: String? = nil
+  var parent_folder_id: PatchField<String> = .unchanged
+  var sort_order: Int? = nil
 }
 
 private struct BoardsResponse: Decodable, Sendable {

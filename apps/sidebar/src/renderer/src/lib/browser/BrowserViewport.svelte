@@ -144,7 +144,7 @@
     const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.devtoolsWidth ?? 0}`;
     if (key === lastSentLayoutKey) return;
     lastSentLayoutKey = key;
-    store.setLayout(next);
+    store.api.setLayout(next);
   }
 
   function syncBounds(): void {
@@ -215,7 +215,7 @@
     if (!layoutKey) return;
     untrack(() => {
       if (active && overlayBlocking && store.overlay.kind !== "chrome-import" && store.overlay.kind !== "history") {
-        store.closeOverlay();
+        void store.api.closeOverlay();
       }
       syncBounds();
     });
@@ -280,7 +280,7 @@
         size="sm"
         onclick={() => {
           if (effectiveTabUid !== null) store.selectTab(effectiveTabUid);
-          store.nav("reload");
+          void store.api.nav("reload");
         }}
       >
         <Icon name="rotate-cw" />
@@ -381,7 +381,7 @@
               <Icon name="plus" />
               <Copy id="browser.viewport.open_tab" />
             </Button>
-            <Button variant="ghost" size="default" onclick={() => store.openChromeImport()}>
+            <Button variant="ghost" size="default" onclick={() => void store.api.openChromeImport()}>
               <Icon name="download" />
               <Copy id="browser.chrome_import.open" />
             </Button>

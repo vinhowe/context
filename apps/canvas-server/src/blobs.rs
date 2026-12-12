@@ -7,9 +7,6 @@ mod storage;
 #[path = "blobs_gc_tests.rs"]
 mod gc_tests;
 #[cfg(test)]
-#[path = "blobs_test_support.rs"]
-mod test_support;
-#[cfg(test)]
 #[path = "blobs_tests.rs"]
 mod tests;
 

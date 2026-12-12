@@ -1,8 +1,7 @@
 // The fold keys (l h za zR zM, and a click on a fold's arrow): which folds are open. Most open
 // when you open them (outline.expanded); in the thread on screen, its threads are open until you
 // fold them (outline.shut), as an outliner's are (docs/outliner.md).
-import { isDaySection, isGroup, isRow, type Line, type Section } from "./outline";
-import { closedUnder, withKeys } from "./openfolds";
+import { closedUnder, isDaySection, isGroup, isRow, withKeys, type Line, type Section } from "./outline";
 import { folds } from "./sections.svelte";
 import { move, outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";

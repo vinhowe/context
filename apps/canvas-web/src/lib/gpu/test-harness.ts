@@ -1,5 +1,8 @@
-import type { FrameView } from "./types.ts";
+import type { ImageAssetDescriptor } from "../wasm/types.ts";
+import type { DrawableCanvasLike } from "./html-in-canvas.ts";
 import { IMAGE_FLOATS_PER_QUAD } from "./image-shader.ts";
+import type { LiveDrawableSchedulerClock } from "./live-drawable-scheduler.ts";
+import type { FrameView } from "./types.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
 export interface FakeGpuBuffer extends GpuBufferLike {
@@ -63,6 +66,9 @@ export interface FakeGpuDeviceOptions {
   readonly maxTextureDimension2D?: number;
   readonly uniformSize?: number;
   readonly withDrawElement?: boolean;
+  readonly withCompute?: boolean;
+  readonly withLost?: boolean;
+  readonly mapReadBuffer?: ArrayBuffer;
 }
 
 export interface FakeGpuHarness {
@@ -87,9 +93,16 @@ export interface FakeGpuHarness {
   readonly draws: FakeDrawCall[];
   readonly pipelinesCreated: number;
   readonly shaderModulesCreated: number;
+  readonly computeDispatches: number;
   readonly submits: number;
   readonly destroyedBuffers: number;
+  readonly destroyedResources: number;
+  readonly deviceDestroyed: number;
+  readonly unmappedCount: number;
   readonly lastStorageQuads: Uint32Array | null;
+  readonly lastFloatWrite: Float32Array | null;
+  readonly finishMap: () => void;
+  readonly triggerLost: (info: { reason?: string; message?: string }) => void;
   readonly recordPass: () => { pass: GpuPassLike; draws: FakeDrawCall[] };
 }
 
@@ -149,6 +162,148 @@ export function makeTestFrame(overrides: Partial<FrameView> = {}): FrameView {
   };
 }
 
+export function makeWidgetHtmlDesc(
+  nodeId: string,
+  overrides: Partial<ImageAssetDescriptor> = {},
+): ImageAssetDescriptor {
+  const w = overrides.world_width ?? 280;
+  const h = overrides.world_height ?? 180;
+  return {
+    texture_id: 7,
+    kind: "widget_html",
+    node_id: nodeId,
+    world_width: w,
+    world_height: h,
+    target_px_w: w * 2,
+    target_px_h: h * 2,
+    ...overrides,
+  };
+}
+
+export function makeFakeTexture(w = 64, h = 64, onDestroy?: () => void): GpuTextureLike {
+  return {
+    width: w,
+    height: h,
+    createView: () => ({}),
+    destroy: () => {
+      onDestroy?.();
+    },
+  };
+}
+
+export function makeFakeBitmap(w: number, h: number, counter?: { closed: number }): ImageBitmap {
+  return {
+    width: w,
+    height: h,
+    close: () => {
+      if (counter) counter.closed += 1;
+    },
+  };
+}
+
+export function makeDrawableCanvasHarness(
+  opts: {
+    mode?: "captureElementImage" | "getElementImageDefaultSize";
+    width?: number;
+    height?: number;
+  } = {},
+) {
+  const listeners = new Map<string, ((ev: Event) => void)[]>();
+  const width = opts.width ?? 320;
+  const height = opts.height ?? 240;
+  let paintRequests = 0;
+  const base = {
+    content: "fallback",
+    setAttribute: () => undefined,
+    addEventListener(type: string, fn: (ev: Event) => void) {
+      listeners.set(type, [...(listeners.get(type) ?? []), fn]);
+    },
+    removeEventListener(type: string, fn: (ev: Event) => void) {
+      listeners.set(
+        type,
+        (listeners.get(type) ?? []).filter((f) => f !== fn),
+      );
+    },
+    requestPaint() {
+      paintRequests += 1;
+    },
+    ...(opts.mode === "getElementImageDefaultSize"
+      ? { getElementImageDefaultSize: () => ({ width, height }) }
+      : {
+          captureElementImage: () => ({ width, height, close: () => undefined }),
+          clearElementGeometry: () => undefined,
+        }),
+  };
+  return {
+    canvas: base as unknown as DrawableCanvasLike,
+    getPaintRequests: () => paintRequests,
+    dispatchPaint: (changedElements?: Element[]) => {
+      const ev = { type: "paint", ...(changedElements !== undefined ? { changedElements } : {}) } as unknown as Event;
+      for (const fn of listeners.get("paint") ?? []) fn(ev);
+    },
+  };
+}
+
+export function makeVirtualClock() {
+  let now = 0;
+  let nextTimerId = 1;
+  let nextRafId = 1;
+  const timers = new Map<number, { at: number; cb: () => void }>();
+  const rafs = new Map<number, () => void>();
+
+  const clock: LiveDrawableSchedulerClock = {
+    requestFrame(cb) {
+      const id = nextRafId++;
+      rafs.set(id, cb);
+      return id;
+    },
+    cancelFrame(id) {
+      rafs.delete(id);
+    },
+    setTimer(cb, ms) {
+      const id = nextTimerId++;
+      timers.set(id, { at: now + ms, cb });
+      return id as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimer(id) {
+      timers.delete(id as unknown as number);
+    },
+    now() {
+      return now;
+    },
+  };
+
+  function advanceMs(deltaMs: number): void {
+    const target = now + deltaMs;
+    for (let step = 0; step < 1000; step += 1) {
+      let soonestId: number | null = null;
+      let soonestAt = target + 1;
+      for (const [id, t] of timers) {
+        if (t.at <= target && t.at < soonestAt) {
+          soonestAt = t.at;
+          soonestId = id;
+        }
+      }
+      if (soonestId === null) break;
+      const entry = timers.get(soonestId);
+      timers.delete(soonestId);
+      if (!entry) continue;
+      now = entry.at;
+      entry.cb();
+    }
+    now = target;
+  }
+
+  function flushFrames(): number {
+    const pending = [...rafs.entries()];
+    rafs.clear();
+    for (const [, cb] of pending) cb();
+    return pending.length;
+  }
+
+  return { clock, advanceMs, flushFrames, pendingTimers: () => timers.size, pendingFrames: () => rafs.size };
+}
+
 export function createFakePass(draws: FakeDrawCall[] = []): { pass: GpuPassLike; draws: FakeDrawCall[] } {
   let currentBg0: unknown = null;
   let currentBg1: unknown = null;
@@ -183,19 +338,44 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
   let nextTexId = 1;
   let pipelinesCreated = 0;
   let shaderModulesCreated = 0;
+  let computeDispatches = 0;
   let submits = 0;
   let destroyedBuffers = 0;
+  let destroyedResources = 0;
+  let deviceDestroyed = 0;
+  let unmappedCount = 0;
   let storageBufferRef: GpuBufferLike | null = null;
   let lastStorageQuads: Uint32Array | null = null;
+  let lastFloatWrite: Float32Array | null = null;
+  let resolveMap: (() => void) | null = null;
+  let resolveLost: ((info: { reason?: string; message?: string }) => void) | null = null;
+  const lostPromise = opts.withLost
+    ? new Promise<{ reason?: string; message?: string }>((r) => {
+        resolveLost = r;
+      })
+    : undefined;
 
   const makeBuffer = (size: number, trackInList: boolean): FakeGpuBuffer => {
     const buf: FakeGpuBuffer = {
       id: nextBufId++,
       size,
       destroyed: false,
+      ...(opts.mapReadBuffer
+        ? {
+            mapAsync: () =>
+              new Promise<void>((resolve) => {
+                resolveMap = resolve;
+              }),
+            getMappedRange: () => opts.mapReadBuffer as ArrayBuffer,
+            unmap: () => {
+              unmappedCount += 1;
+            },
+          }
+        : {}),
       destroy() {
         this.destroyed = true;
         destroyedBuffers += 1;
+        destroyedResources += 1;
       },
     };
     if (trackInList) buffers.push(buf);
@@ -207,6 +387,7 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
 
   const device: GpuDeviceLike = {
     limits: { maxTextureDimension2D: opts.maxTextureDimension2D ?? 4096 },
+    ...(lostPromise ? { lost: lostPromise } : {}),
     queue: {
       writeBuffer: (buffer, offset, data) => {
         const f32 = ArrayBuffer.isView(data)
@@ -223,6 +404,9 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
           firstFloat: f32[0] ?? 0,
           firstU32: u32[0] ?? 0,
         });
+        if (data instanceof Float32Array) {
+          lastFloatWrite = new Float32Array(data);
+        }
         if (buffer === storageBufferRef && data instanceof Float32Array) {
           lastStorageQuads = new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
         }
@@ -253,6 +437,14 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
     },
     createShaderModule: () => ({ id: ++shaderModulesCreated }),
     createRenderPipeline: () => ({ id: ++pipelinesCreated, getBindGroupLayout: (idx) => ({ groupLayout: idx }) }),
+    ...(opts.withCompute
+      ? {
+          createComputePipeline: () => ({
+            id: ++pipelinesCreated,
+            getBindGroupLayout: (idx: number) => ({ groupLayout: idx }),
+          }),
+        }
+      : {}),
     createBuffer: ({ size }) => {
       const buf = makeBuffer(size, true);
       storageBufferRef = buf;
@@ -277,6 +469,7 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
         },
         destroy() {
           this.destroyed = true;
+          destroyedResources += 1;
         },
       };
       textures.push(tex);
@@ -293,12 +486,27 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
     },
     createCommandEncoder: () => ({
       beginRenderPass: () => createFakePass(draws).pass,
+      ...(opts.withCompute
+        ? {
+            beginComputePass: () => ({
+              setPipeline: () => undefined,
+              setBindGroup: () => undefined,
+              dispatchWorkgroups: () => {
+                computeDispatches += 1;
+              },
+              end: () => undefined,
+            }),
+          }
+        : {}),
+      copyBufferToBuffer: () => undefined,
       copyTextureToTexture: (_src, dst, size) => {
         textureCopies.push({ dstZ: dst.origin?.z, size });
       },
       finish: () => ({}),
     }),
-    destroy: () => undefined,
+    destroy: () => {
+      deviceDestroyed += 1;
+    },
   };
 
   return {
@@ -321,15 +529,32 @@ export function createFakeGpuDevice(opts: FakeGpuDeviceOptions = {}): FakeGpuHar
     get shaderModulesCreated() {
       return shaderModulesCreated;
     },
+    get computeDispatches() {
+      return computeDispatches;
+    },
     get submits() {
       return submits;
     },
     get destroyedBuffers() {
       return destroyedBuffers;
     },
+    get destroyedResources() {
+      return destroyedResources;
+    },
+    get deviceDestroyed() {
+      return deviceDestroyed;
+    },
+    get unmappedCount() {
+      return unmappedCount;
+    },
     get lastStorageQuads() {
       return lastStorageQuads;
     },
+    get lastFloatWrite() {
+      return lastFloatWrite;
+    },
+    finishMap: () => resolveMap?.(),
+    triggerLost: (info) => resolveLost?.(info),
     recordPass: () => createFakePass(),
   };
 }

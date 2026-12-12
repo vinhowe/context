@@ -16,14 +16,14 @@ import { LiveFrameTexturePool } from "./live-frame-pool.ts";
 import { computeMipLevelCount, createUploadPacer, GpuMipmapGenerator, MAX_MEDIA_IMAGE_DIM } from "./mipmap.ts";
 import { estimateTextureVramBytes, MAX_HDR_IMAGE_DIM } from "./photo-lod.ts";
 import {
+  createLinearSampler,
   createPipeline,
+  createUniformBuffer,
   DynamicStorageBuffer,
   isLinearSurfaceFormat,
   TEX_USAGE_COPY_DST,
   TEX_USAGE_RENDER_TARGET,
   TEX_USAGE_SAMPLED,
-  USAGE_COPY_DST,
-  USAGE_UNIFORM,
 } from "./webgpu-helpers.ts";
 import type { GpuBufferLike, GpuDeviceLike, GpuPassLike, GpuPipelineLike, GpuTextureLike } from "./webgpu-types.ts";
 
@@ -51,18 +51,11 @@ export function createImagePassGpuResources(opts: {
 }): ImagePassGpuResources {
   const { device, format, uniformBuf, maxDim, canvas } = opts;
   const pipeline = createPipeline(device, { code: IMAGE_WGSL, vs: "image_vs", fs: "image_fs" }, format, "premult");
-  const edrBuf = device.createBuffer({ size: 16, usage: USAGE_UNIFORM | USAGE_COPY_DST });
-  device.queue.writeBuffer(edrBuf, 0, new Float32Array([1.0, 1.0, 0.0, 0.0]));
+  const edrBuf = createUniformBuffer(device, 16, new Float32Array([1.0, 1.0, 0.0, 0.0]));
   const quadStore = new DynamicStorageBuffer(device, pipeline, uniformBuf, {
     extraBindings: [{ binding: 2, buffer: edrBuf, owned: true }],
   });
-  const sampler = device.createSampler({
-    magFilter: "linear",
-    minFilter: "linear",
-    mipmapFilter: "linear",
-    addressModeU: "clamp-to-edge",
-    addressModeV: "clamp-to-edge",
-  });
+  const sampler = createLinearSampler(device, { mipmap: true });
   const fallbackTexture = device.createTexture({
     size: [1, 1],
     format: "rgba8unorm",

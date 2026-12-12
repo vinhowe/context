@@ -13,7 +13,7 @@ use canvas_schema::{
     CardChrome, CardStyle, Command, ConnectorCap, ConnectorEndpoint, Node, NodeId, NodeKind,
     TextSizing,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 const DEFAULT_CARD_W: f64 = 300.0;
 const DEFAULT_CARD_H: f64 = 150.0;
@@ -171,13 +171,11 @@ pub(super) fn finish_create_connector(
     let bounds = polyline_bounds(&route.points, 8.0);
     let id = engine.alloc_node_id("conn");
     let z_order = engine.alloc_foreground_z_order();
-    let node = Node {
-        id: id.clone(),
-        parent: None,
+    let node = Node::new(
+        id.clone(),
         bounds,
-        rotation_rad: 0.0,
         z_order,
-        kind: NodeKind::Connector {
+        NodeKind::Connector {
             start: cc.start,
             end,
             color: engine.prefs.active_color(),
@@ -187,16 +185,9 @@ pub(super) fn finish_create_connector(
             routing: canvas_schema::ConnectorRouting::Elbow,
             label: None,
         },
-        extra: BTreeMap::new(),
-    };
+    );
     engine.set_tool_mode(ToolMode::Select);
-    if engine
-        .dispatch(&Command::CreateNode {
-            node,
-            agent_turn: None,
-        })
-        .is_ok()
-    {
+    if engine.dispatch(&Command::create(node)).is_ok() {
         engine.selection.clear();
         engine.selection.insert(id);
     }
@@ -219,10 +210,7 @@ pub(super) fn commit_connector_end(engine: &mut CanvasEngine, mut st: DraggingCo
         .nodes
         .insert(st.node_id.clone(), st.original);
     if changed {
-        let _ = engine.dispatch(&Command::UpdateNodes {
-            nodes: vec![cur],
-            agent_turn: None,
-        });
+        let _ = engine.dispatch(&Command::update(vec![cur]));
     }
 }
 

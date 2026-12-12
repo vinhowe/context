@@ -2,13 +2,12 @@ use super::blobs::{mark_blob_unreferenced_if_unused_tx, read_board_blob_hashes_t
 use super::folders::ensure_folder_exists_if_some;
 use super::search::{read_fts_content_tx, upsert_board_fts_tx};
 use super::{
-    BoardListFilter, BoardMetaPatch, BoardStore, BoardSummary, CreateBoardInput, FolderFilter,
-    FolderRefPatch, StoreError, board_exists_tx, default_title_for_id, is_board_deleted_tx,
-    is_valid_resource_id, normalize_tags, normalize_title, now_unix_ms, parse_tags_json,
-    row_exists, to_i64_ms, to_u64_ms,
+    BoardListFilter, BoardMetaPatch, BoardStore, BoardSummary, CreateBoardInput, FolderRefPatch,
+    StoreError, board_exists_tx, default_title_for_id, is_board_deleted_tx, is_valid_resource_id,
+    normalize_tags, normalize_title, now_unix_ms, parse_tags_json, to_i64_ms, to_u64_ms,
 };
 use canvas_schema::{BoardId, FolderId};
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 impl BoardStore {
     /// Seed the default board (`"home"`) only when the `boards` table is completely empty.
@@ -28,15 +27,7 @@ impl BoardStore {
             let deleted = is_board_deleted_tx(tx, &board_id.0)
                 .map_err(|e| format!("sqlite check tombstone: {e}"))?;
             if count == 0 && !deleted {
-                tx.execute(
-                    "INSERT INTO boards (
-                        board_id, title, parent_folder_id, tags_json, archived,
-                        created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
-                     ) VALUES (?1, ?2, NULL, '[]', 0, ?3, ?3, 0, '[]', NULL)",
-                    params![&board_id.0, title, to_i64_ms(now_ms)],
-                )
-                .map_err(|e| format!("sqlite seed default board: {e}"))?;
-                upsert_board_fts_tx(tx, &board_id.0, title, "", "")?;
+                insert_empty_board_tx(tx, &board_id.0, title, None, "[]", "", now_ms, false)?;
             }
             Ok(())
         })
@@ -54,46 +45,26 @@ impl BoardStore {
             {
                 return Ok(());
             }
-            let inserted = tx
-                .execute(
-                    "INSERT OR IGNORE INTO boards (
-                        board_id, title, parent_folder_id, tags_json, archived,
-                        created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
-                     ) VALUES (?1, ?2, NULL, '[]', 0, ?3, ?3, 0, '[]', NULL)",
-                    params![&board_id.0, title, to_i64_ms(now_ms)],
-                )
-                .map_err(|e| format!("sqlite ensure board row: {e}"))?;
-            if inserted > 0 {
-                upsert_board_fts_tx(tx, &board_id.0, title, "", "")?;
-            }
-            Ok(())
+            insert_empty_board_tx(tx, &board_id.0, title, None, "[]", "", now_ms, true)
         })
     }
 
     /// Return `true` if `board_id` has a persisted deletion tombstone in `deleted_boards`.
     #[must_use]
     pub fn is_board_deleted(&self, board_id: &BoardId) -> bool {
-        self.conn.lock().ok().is_some_and(|conn| {
-            row_exists(
-                &conn,
-                "SELECT 1 FROM deleted_boards WHERE board_id = ?1",
-                params![&board_id.0],
-            )
-            .unwrap_or(false)
-        })
+        self.has_row(
+            "SELECT 1 FROM deleted_boards WHERE board_id = ?1",
+            params![&board_id.0],
+        )
     }
 
     /// Return `true` if `board_id` exists in `boards`.
     #[must_use]
     pub fn board_exists(&self, board_id: &BoardId) -> bool {
-        self.conn.lock().ok().is_some_and(|conn| {
-            row_exists(
-                &conn,
-                "SELECT 1 FROM boards WHERE board_id = ?1",
-                params![&board_id.0],
-            )
-            .unwrap_or(false)
-        })
+        self.has_row(
+            "SELECT 1 FROM boards WHERE board_id = ?1",
+            params![&board_id.0],
+        )
     }
 
     /// Create a new board with metadata and initial `FTS5` entry.
@@ -129,22 +100,17 @@ impl BoardStore {
                 params![&input.board_id.0],
             )
             .map_err(|e| StoreError::Internal(format!("sqlite clear deleted board: {e}")))?;
-            tx.execute(
-                "INSERT INTO boards (
-                    board_id, title, parent_folder_id, tags_json, archived,
-                    created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
-                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5, 0, '[]', NULL)",
-                params![
-                    &input.board_id.0,
-                    &title,
-                    parent_str,
-                    &tags_json,
-                    to_i64_ms(now_ms)
-                ],
+            insert_empty_board_tx(
+                tx,
+                &input.board_id.0,
+                &title,
+                parent_str,
+                &tags_json,
+                &tags_text,
+                now_ms,
+                false,
             )
-            .map_err(|e| StoreError::Internal(format!("sqlite insert board: {e}")))?;
-            upsert_board_fts_tx(tx, &input.board_id.0, &title, &tags_text, "")
-                .map_err(StoreError::Internal)
+            .map_err(StoreError::Internal)
         })?;
 
         Ok(BoardSummary {
@@ -198,17 +164,7 @@ impl BoardStore {
         &self,
         board_id: &BoardId,
     ) -> Result<Option<BoardSummary>, StoreError> {
-        self.with_conn(|conn| {
-            conn.query_row(
-                "SELECT board_id, title, parent_folder_id, tags_json, archived,
-                        server_seq, node_count, created_at_ms, updated_at_ms
-                 FROM boards WHERE board_id = ?1",
-                params![&board_id.0],
-                parse_board_summary_row,
-            )
-            .optional()
-            .map_err(|e| StoreError::Internal(format!("sqlite get board: {e}")))
-        })
+        self.with_conn(|conn| get_board_summary_conn(conn, &board_id.0))
     }
 
     /// Update a board's metadata (`title`, `parent_folder_id`, `tags`, `archived`) and sync `FTS5`.
@@ -223,7 +179,7 @@ impl BoardStore {
         now_ms: u64,
     ) -> Result<Option<BoardSummary>, StoreError> {
         self.with_tx(|tx| {
-            let Some(mut current) = get_board_summary_tx(tx, &board_id.0)? else {
+            let Some(mut current) = get_board_summary_conn(tx, &board_id.0)? else {
                 return Ok(None);
             };
             apply_board_patch_fields(tx, &mut current, patch)?;
@@ -308,16 +264,8 @@ impl BoardStore {
     /// List persisted boards matching `filter`, ordered by archive state and recency.
     #[must_use]
     pub fn list_persisted_boards(&self, filter: &BoardListFilter) -> Vec<BoardSummary> {
-        let Ok(conn) = self.conn.lock() else {
-            return Vec::new();
-        };
-        let (folder_mode, folder_val) = match &filter.folder_id {
-            FolderFilter::All => (0_i64, None),
-            FolderFilter::RootOnly => (1_i64, None),
-            FolderFilter::InFolder(fid) => (2_i64, Some(fid.0.as_str())),
-        };
-        let include_archived = i64::from(filter.include_archived);
-        let Ok(mut stmt) = conn.prepare(
+        let (folder_mode, folder_val) = filter.folder_id.sql_params();
+        let boards = self.query_vec(
             "SELECT board_id, title, parent_folder_id, tags_json, archived,
                     server_seq, node_count, created_at_ms, updated_at_ms
              FROM boards
@@ -326,31 +274,65 @@ impl BoardStore {
                     OR (?2 = 1 AND parent_folder_id IS NULL)
                     OR (?2 = 2 AND parent_folder_id = ?3))
              ORDER BY archived ASC, updated_at_ms DESC, board_id ASC",
-        ) else {
-            return Vec::new();
-        };
-        let Ok(rows) = stmt.query_map(
-            params![include_archived, folder_mode, folder_val],
+            params![i64::from(filter.include_archived), folder_mode, folder_val],
             parse_board_summary_row,
-        ) else {
-            return Vec::new();
-        };
+        );
         let tag_filter = filter
             .tag
             .as_deref()
             .map(str::trim)
             .filter(|t| !t.is_empty());
-        rows.flatten()
+        boards
+            .into_iter()
             .filter(|b| tag_filter.is_none_or(|t| b.tags.iter().any(|bt| bt == t)))
             .collect()
     }
 }
 
-fn get_board_summary_tx(
+fn insert_empty_board_tx(
     tx: &Transaction<'_>,
     board_id: &str,
+    title: &str,
+    parent_folder_id: Option<&str>,
+    tags_json: &str,
+    tags_text: &str,
+    now_ms: u64,
+    ignore_existing: bool,
+) -> Result<(), String> {
+    let sql = if ignore_existing {
+        "INSERT OR IGNORE INTO boards (
+            board_id, title, parent_folder_id, tags_json, archived,
+            created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
+         ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5, 0, '[]', NULL)"
+    } else {
+        "INSERT INTO boards (
+            board_id, title, parent_folder_id, tags_json, archived,
+            created_at_ms, updated_at_ms, server_seq, nodes_json, text_snapshot
+         ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5, 0, '[]', NULL)"
+    };
+    let inserted = tx
+        .execute(
+            sql,
+            params![
+                board_id,
+                title,
+                parent_folder_id,
+                tags_json,
+                to_i64_ms(now_ms)
+            ],
+        )
+        .map_err(|e| format!("sqlite insert board: {e}"))?;
+    if inserted > 0 {
+        upsert_board_fts_tx(tx, board_id, title, tags_text, "")?;
+    }
+    Ok(())
+}
+
+fn get_board_summary_conn(
+    conn: &Connection,
+    board_id: &str,
 ) -> Result<Option<BoardSummary>, StoreError> {
-    tx.query_row(
+    conn.query_row(
         "SELECT board_id, title, parent_folder_id, tags_json, archived,
                 server_seq, node_count, created_at_ms, updated_at_ms
          FROM boards WHERE board_id = ?1",

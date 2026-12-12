@@ -4,7 +4,7 @@
 // (stopwatch.ts), and the page locks again whenever it's left. j and k (or the arrows) move
 // between the sites; space or return switches one.
 import { setGated, ungated } from "./gating";
-import { APPS } from "./sites";
+import { APPS } from "./pages";
 import { Stopwatch } from "./stopwatch";
 
 const WAIT_MS = 30_000;

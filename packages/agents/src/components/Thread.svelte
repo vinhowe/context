@@ -5,11 +5,9 @@
 
   import { nav } from "../keys/nav.svelte";
   import { entryAtMiddle, isVisible, reveal } from "../keys/reveal";
-  import { providerSupportsRollback } from "../lib/checkpointRewind";
-  import { CheckpointRewindController } from "../lib/checkpointRewind.svelte";
+  import { CheckpointRewindController, providerSupportsRollback } from "../lib/checkpointRewind.svelte";
   import { ProposedPlanController } from "../lib/proposedPlan.svelte";
   import { derivePendingCardRequests } from "../lib/requestCards";
-  import { loadEarlierHistory } from "../lib/t3ThreadActions";
   import {
     captureScrollAnchor,
     restoreScrollAnchor,
@@ -21,11 +19,14 @@
   import {
     activeRunId,
     cancelQueuedRun,
+    editQueuedRun,
     interrupt,
+    loadEarlierHistory,
     pendingRequests,
     promoteQueuedToSteer,
     providers,
     queuedMessages,
+    reorderQueuedRun,
     sendMessage,
     shellView,
     threadState,
@@ -50,16 +51,14 @@
     openThreadTraitsPicker,
     type ThreadControlTarget,
   } from "../lib/threadControls";
-  import { editQueuedRun, reorderQueuedRun } from "../lib/t3ThreadCommands";
 
-  import { cn, watch } from "@context/ui";
+  import { Button, Icon, cn, watch } from "@context/ui";
   import Composer from "./Composer.svelte";
   import Item from "./Item.svelte";
   import QueuedMessages from "./QueuedMessages.svelte";
   import Requests from "./Requests.svelte";
   import Text from "./Text.svelte";
   import ThreadControlBar from "./ThreadControlBar.svelte";
-  import ThreadHistoryBar from "./ThreadHistoryBar.svelte";
   import ThreadTopbar from "./ThreadTopbar.svelte";
 
   const {
@@ -455,12 +454,36 @@
     {/if}
     {#if error}<p class="text-destructive">{error}</p>{/if}
     {#if showHistoryBar}
-      <ThreadHistoryBar
-        hasMoreHistory={history.hasMoreHistory}
-        loading={historyLoading}
-        error={history.error}
-        onLoadEarlier={triggerLoadEarlier}
-      />
+      <div class="flex flex-col items-center gap-1.5 pb-1" data-history-pagination>
+        {#if history.hasMoreHistory || historyLoading}
+          <Button
+            size="sm"
+            variant="outline"
+            tabindex={-1}
+            disabled={historyLoading}
+            data-action="load-earlier"
+            onclick={triggerLoadEarlier}
+          >
+            {#if historyLoading}
+              <Icon name="loader" class="size-3 animate-spin motion-reduce:animate-none" />
+              <Text text={copy("agents.thread.loading_earlier")} />
+            {:else}
+              <Icon name="chevron-up" class="size-3" />
+              <Text text={copy("agents.thread.load_earlier")} />
+            {/if}
+          </Button>
+        {/if}
+        {#if history.error}
+          <div class="flex items-center gap-2 text-2xs text-destructive" role="alert">
+            <span>{history.error}</span>
+            {#if !historyLoading}
+              <Button size="sm" variant="ghost" tabindex={-1} onclick={triggerLoadEarlier}>
+                <Text text={copy("agents.thread.retry_earlier")} />
+              </Button>
+            {/if}
+          </div>
+        {/if}
+      </div>
     {/if}
     {#each items as entry (entry.sourceItemId)}
       <div

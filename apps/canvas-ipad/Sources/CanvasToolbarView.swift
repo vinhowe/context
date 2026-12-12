@@ -116,27 +116,11 @@ struct CanvasTopBarView: View {
             placement: .bottomLeading
           )
 
-          Button {
-            tooltipCoordinator?.dismiss()
-            bridge.isPaletteOpen = true
-          } label: {
-            ContextIcon(.search, size: 16)
-          }
-          .buttonStyle(
-            ConcentricBarButtonStyle(
-              active: bridge.isPaletteOpen,
-              horizontalPadding: 0,
-              minWidth: 36
-            )
-          )
-          .accessibilityLabel("Command Palette")
-          .accessibilityIdentifier("topbar-palette")
-          .canvasHoverTooltip(
-            id: "topbar.palette",
-            label: "Command Palette",
-            shortcut: "⌘K",
-            placement: .bottomLeading
-          )
+          ChromeIconButton(
+            icon: .search, iconSize: 16, active: bridge.isPaletteOpen, horizontalPadding: 0, minWidth: 36,
+            label: "Command Palette", identifier: "topbar-palette",
+            tooltipId: "topbar.palette", tooltipPlacement: .bottomLeading, shortcut: "⌘K"
+          ) { bridge.isPaletteOpen = true }
         }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -153,45 +137,19 @@ struct CanvasTopBarView: View {
         }
 
         FloatingBar {
-          Button {
-            tooltipCoordinator?.dismiss()
-            bridge.undo()
-          } label: {
-            ContextIcon(.undo, size: 16)
-          }
-          .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
-          .disabled(!bridge.canUndo)
-          .opacity(bridge.canUndo ? 1.0 : 0.38)
+          ChromeIconButton(
+            icon: .undo, iconSize: 16, enabled: bridge.canUndo, horizontalPadding: 0, minWidth: 36,
+            label: "Undo", identifier: "topbar-undo",
+            tooltipId: "topbar.undo", tooltipPlacement: .bottom, shortcut: "⌘Z"
+          ) { bridge.undo() }
           .keyboardShortcut("z", modifiers: .command)
-          .accessibilityLabel("Undo")
-          .accessibilityIdentifier("topbar-undo")
-          .canvasHoverTooltip(
-            id: "topbar.undo",
-            label: "Undo",
-            shortcut: "⌘Z",
-            placement: .bottom,
-            enabled: bridge.canUndo
-          )
 
-          Button {
-            tooltipCoordinator?.dismiss()
-            bridge.redo()
-          } label: {
-            ContextIcon(.redo, size: 16)
-          }
-          .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
-          .disabled(!bridge.canRedo)
-          .opacity(bridge.canRedo ? 1.0 : 0.38)
+          ChromeIconButton(
+            icon: .redo, iconSize: 16, enabled: bridge.canRedo, horizontalPadding: 0, minWidth: 36,
+            label: "Redo", identifier: "topbar-redo",
+            tooltipId: "topbar.redo", tooltipPlacement: .bottomTrailing, shortcut: "⇧⌘Z"
+          ) { bridge.redo() }
           .keyboardShortcut("z", modifiers: [.command, .shift])
-          .accessibilityLabel("Redo")
-          .accessibilityIdentifier("topbar-redo")
-          .canvasHoverTooltip(
-            id: "topbar.redo",
-            label: "Redo",
-            shortcut: "⇧⌘Z",
-            placement: .bottomTrailing,
-            enabled: bridge.canRedo
-          )
         }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
@@ -221,23 +179,12 @@ struct CanvasZoomPillView: View {
 
   var body: some View {
     FloatingBar {
-      Button {
-        tooltipCoordinator?.dismiss()
-        bridge.fitToContent()
-      } label: {
-        ContextIcon(.scan, size: 15)
-          .foregroundStyle(.secondary)
-      }
-      .buttonStyle(ConcentricBarButtonStyle(active: false, horizontalPadding: 0, minWidth: 36))
+      ChromeIconButton(
+        icon: .scan, tint: .secondary, horizontalPadding: 0, minWidth: 36,
+        label: CanvasCopy.text("action.zoom_fit"), identifier: "topbar-zoom-fit",
+        tooltipId: "topbar.zoom_fit", shortcut: "⇧1"
+      ) { bridge.fitToContent() }
       .keyboardShortcut("1", modifiers: .shift)
-      .accessibilityLabel(CanvasCopy.text("action.zoom_fit"))
-      .accessibilityIdentifier("topbar-zoom-fit")
-      .canvasHoverTooltip(
-        id: "topbar.zoom_fit",
-        label: CanvasCopy.text("action.zoom_fit"),
-        shortcut: "⇧1",
-        placement: .top
-      )
 
       Button {
         tooltipCoordinator?.dismiss()

@@ -2,7 +2,7 @@
 import { basename, resolve } from "node:path";
 import { detectActor } from "./actor.ts";
 import { applyCopyDecisionsToCatalog } from "./apply-copy.ts";
-import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli-args.ts";
+import { flagAll, flagOne, hasFlag, type ParsedArgs } from "./cli.ts";
 import {
   VERIFY_NOTE_ERROR,
   VERIFY_PROOF_ERROR,
@@ -35,7 +35,8 @@ import {
   resolveGitCommonDir,
   type IssueStore,
 } from "./store.ts";
-import { ISSUE_STATUSES, type CreateIssueOp, type Issue, type IssueContext, type IssueStatus } from "./types.ts";
+import { ISSUE_STATUSES, type Issue, type IssueContext, type IssueStatus } from "./types.ts";
+import { buildCreateIssueOp, compact } from "./validate.ts";
 
 export interface CliEnv extends TextSourceEnv {
   store: IssueStore;
@@ -143,37 +144,11 @@ function resolveOptionalOne(
 }
 
 function buildCreateContext(args: ParsedArgs, cwd: string): IssueContext | undefined {
-  const branch = currentGitBranch(cwd);
-  const commit = commitFlag(args, cwd) ?? currentGitCommit(cwd);
-  if (!branch && !commit) return undefined;
-  return { ...(branch ? { branch } : {}), ...(commit ? { commit } : {}) };
-}
-
-function buildCreateOp(
-  env: CliEnv,
-  args: ParsedArgs,
-  id: string,
-  meta: { blockedBy: string[]; parent?: string; from?: string; body?: string },
-): CreateIssueOp {
-  const op: CreateIssueOp = {
-    ...baseOp(id, args),
-    type: "create",
-    title: args.positional.join(" ").trim(),
-    status: hasFlag(args, "later") ? "later" : "open",
-  };
-  const app = flagOne(args, "app");
-  const tags = flagAll(args, "tag");
-  const context = buildCreateContext(args, env.cwd);
-  const attachments = flagAll(args, "attach").map((p) => env.store.assets.storeFile(p));
-  if (meta.body) op.body = meta.body;
-  if (app) op.app = app;
-  if (tags.length) op.tags = tags;
-  if (meta.blockedBy.length) op.blockedBy = meta.blockedBy;
-  if (meta.parent) op.parent = meta.parent;
-  if (meta.from) op.from = meta.from;
-  if (context) op.context = context;
-  if (attachments.length) op.attachments = attachments;
-  return op;
+  const ctx = compact({
+    branch: currentGitBranch(cwd),
+    commit: commitFlag(args, cwd) ?? currentGitCommit(cwd),
+  });
+  return Object.keys(ctx).length ? ctx : undefined;
 }
 
 export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
@@ -191,13 +166,20 @@ export function cmdAdd(env: CliEnv, args: ParsedArgs): number {
   if (!blockedBy || parent === null || from === null) return 1;
 
   const id = newIssueId();
-  const meta = {
+  const op = buildCreateIssueOp({
+    ...baseOp(id, args),
+    title,
+    status: hasFlag(args, "later") ? "later" : "open",
+    body: bodyRes.value,
+    app: flagOne(args, "app"),
+    tags: flagAll(args, "tag"),
     blockedBy,
-    ...(parent ? { parent } : {}),
-    ...(from ? { from } : {}),
-    ...(bodyRes.value ? { body: bodyRes.value } : {}),
-  };
-  env.store.append([buildCreateOp(env, args, id, meta)]);
+    parent,
+    from,
+    context: buildCreateContext(args, env.cwd),
+    attachments: flagAll(args, "attach").map((p) => env.store.assets.storeFile(p)),
+  });
+  env.store.append([op]);
   env.out(hasFlag(args, "json") ? JSON.stringify(env.store.project().get(id), null, 2) : `${id}  ${title}`);
   return 0;
 }

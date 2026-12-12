@@ -1,6 +1,6 @@
 // Per-host persisted browser zoom levels stored in `browser-zoom.json`.
 import { join } from "node:path";
-import { readJson, writeJson } from "../files.js";
+import { DebouncedJsonStore } from "../files.js";
 
 const ZOOM_FILE = "browser-zoom.json";
 const MIN_ZOOM = 0.25;
@@ -20,13 +20,30 @@ function clampZoom(factor: number): number {
   return Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, factor)) * 100) / 100;
 }
 
+function parseZoomLevels(raw: unknown): Map<string, number> {
+  const levels = new Map<string, number>();
+  if (typeof raw !== "object" || raw === null) return levels;
+  const hosts = (raw as { hosts?: unknown }).hosts;
+  if (typeof hosts !== "object" || hosts === null) return levels;
+  for (const [host, val] of Object.entries(hosts as Record<string, unknown>)) {
+    if (typeof val === "number" && Number.isFinite(val) && Math.abs(val - 1) >= 0.005) {
+      levels.set(host.toLowerCase(), clampZoom(val));
+    }
+  }
+  return levels;
+}
+
 export class BrowserZoomStore {
-  private readonly levels = new Map<string, number>();
-  private readonly file: string;
+  private readonly levels: Map<string, number>;
+  private readonly store: DebouncedJsonStore<Map<string, number>>;
 
   constructor(userDataDir: string) {
-    this.file = join(userDataDir, ZOOM_FILE);
-    this.load();
+    this.store = new DebouncedJsonStore<Map<string, number>>(join(userDataDir, ZOOM_FILE), {
+      fallback: new Map(),
+      parse: parseZoomLevels,
+      serialize: () => ({ hosts: Object.fromEntries(this.levels.entries()) }),
+    });
+    this.levels = this.store.load();
   }
 
   getForUrl(url: string): number {
@@ -40,7 +57,7 @@ export class BrowserZoomStore {
     const clamped = clampZoom(factor);
     if (Math.abs(clamped - 1) < 0.005) this.levels.delete(host);
     else this.levels.set(host, clamped);
-    this.save();
+    this.store.schedule();
     return host;
   }
 
@@ -56,21 +73,5 @@ export class BrowserZoomStore {
     for (const tab of tabs) {
       if (tab.wc && !tab.wc.isDestroyed() && zoomHostOf(tab.wc.getURL()) === host) tab.wc.setZoomFactor(factor);
     }
-  }
-
-  private load(): void {
-    const parsed = readJson<unknown>(this.file, null);
-    if (typeof parsed !== "object" || parsed === null) return;
-    const raw = (parsed as { hosts?: unknown }).hosts;
-    if (typeof raw !== "object" || raw === null) return;
-    for (const [host, val] of Object.entries(raw as Record<string, unknown>)) {
-      if (typeof val === "number" && Number.isFinite(val) && Math.abs(val - 1) >= 0.005) {
-        this.levels.set(host.toLowerCase(), clampZoom(val));
-      }
-    }
-  }
-
-  private save(): void {
-    writeJson(this.file, { hosts: Object.fromEntries(this.levels.entries()) });
   }
 }

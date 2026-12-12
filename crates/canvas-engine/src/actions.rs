@@ -13,8 +13,8 @@ use crate::hierarchy::{
 };
 use crate::select::{delete_selection, duplicate_selection, nudge_selection, reorder_selection};
 use crate::selection_style::{
-    PropertyState, cycle_selection_connector_caps, mutate_selected_nodes, selected_aspect_lock,
-    selected_media_lock, selected_style_target_ids,
+    PropertyState, mutate_selected_nodes, selected_aspect_lock, selected_media_lock,
+    selected_style_target_ids,
 };
 use crate::widget::WidgetCreateSpec;
 use crate::{CanvasEngine, ToolMode, ToolState};
@@ -422,32 +422,41 @@ fn lock_and_selection_availability(engine: &CanvasEngine, id: ActionId) -> Actio
     }
 }
 
-/// Execute an action through the unified engine choke point with an explicit `InvocationSource`,
-/// recording MRU recency and evaluating the Feedback Delta toast policy in one place.
-pub fn execute_action_with_source(
-    engine: &mut CanvasEngine,
-    id: ActionId,
-    viewport: Vec2,
-    source: InvocationSource,
-) -> ActionOutcome {
-    let availability = action_availability(engine, id);
-    if !matches!(availability, ActionAvailability::Enabled) {
-        let toast = evaluate_disabled_toast(availability, source);
-        return ActionOutcome::new(ActionEffect::Ignored, toast, false);
+impl CanvasEngine {
+    /// Execute an action through the unified engine choke point with an explicit `InvocationSource`,
+    /// recording MRU recency and evaluating the Feedback Delta toast policy in one place.
+    pub fn execute_action_with_source(
+        &mut self,
+        id: ActionId,
+        viewport: Vec2,
+        source: InvocationSource,
+    ) -> ActionOutcome {
+        let availability = action_availability(self, id);
+        if !matches!(availability, ActionAvailability::Enabled) {
+            let toast = evaluate_disabled_toast(availability, source);
+            return ActionOutcome::new(ActionEffect::Ignored, toast, false);
+        }
+        let prev_prefs = self.prefs.clone();
+        let effect = apply_action(self, id, viewport);
+        let prefs_changed = self.prefs != prev_prefs;
+        if effect != ActionEffect::Ignored && id != ActionId::OpenCommandPalette {
+            self.record_action_mru(id);
+        }
+        let toast = evaluate_success_toast(self, id, effect, source);
+        ActionOutcome::new(effect, toast, prefs_changed)
     }
-    let prev_prefs = engine.prefs.clone();
-    let effect = apply_action(engine, id, viewport);
-    let prefs_changed = engine.prefs != prev_prefs;
-    if effect != ActionEffect::Ignored && id != ActionId::OpenCommandPalette {
-        engine.record_action_mru(id);
-    }
-    let toast = evaluate_success_toast(engine, id, effect, source);
-    ActionOutcome::new(effect, toast, prefs_changed)
-}
 
-/// Execute an action through the unified engine choke point and record MRU recency.
-pub fn run_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
-    execute_action_with_source(engine, id, viewport, InvocationSource::Toolbar).effect_kind
+    /// Execute an action through the unified engine choke point and record MRU recency.
+    pub fn run_action(&mut self, id: ActionId, viewport: Vec2) -> ActionEffect {
+        self.execute_action_with_source(id, viewport, InvocationSource::Toolbar)
+            .effect_kind
+    }
+
+    /// Fuzzy-search & rank all non-hidden actions by query match, availability, and MRU recency.
+    #[must_use]
+    pub fn search_actions(&self, query: &str, is_apple: bool) -> Vec<ActionDescriptor> {
+        search_actions_impl(self, query, is_apple)
+    }
 }
 
 fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> ActionEffect {
@@ -539,7 +548,7 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
         ActionId::AlignBottom => align_selection(engine, AlignAxis::Bottom),
         ActionId::DistributeHorizontal => distribute_selection(engine, DistributeAxis::Horizontal),
         ActionId::DistributeVertical => distribute_selection(engine, DistributeAxis::Vertical),
-        ActionId::CycleConnectorCaps => cycle_selection_connector_caps(engine),
+        ActionId::CycleConnectorCaps => engine.cycle_selection_connector_caps(),
         ActionId::EditConnectorLabel => return ActionEffect::EditConnectorLabel,
         ActionId::NudgeLeft => nudge_selection(engine, -1.0, 0.0),
         ActionId::NudgeRight => nudge_selection(engine, 1.0, 0.0),
@@ -614,13 +623,7 @@ fn unlock_all_media(engine: &mut CanvasEngine) {
     if updated.is_empty() {
         return;
     }
-    if engine
-        .dispatch(&Command::UpdateNodes {
-            nodes: updated,
-            agent_turn: None,
-        })
-        .is_ok()
-    {
+    if engine.dispatch(&Command::update(updated)).is_ok() {
         engine.selection.clear();
         for id in unlocked_ids {
             engine.selection.insert(id);
@@ -725,9 +728,11 @@ fn adjust_active_tool_size(engine: &mut CanvasEngine, dir: f32) {
     engine.prefs.nudge_brush_size(engine.tool_mode.to_u8(), dir);
 }
 
-/// Fuzzy-search & rank all non-hidden actions by query match, availability, and MRU recency.
-#[must_use]
-pub fn search_actions(engine: &CanvasEngine, query: &str, is_apple: bool) -> Vec<ActionDescriptor> {
+fn search_actions_impl(
+    engine: &CanvasEngine,
+    query: &str,
+    is_apple: bool,
+) -> Vec<ActionDescriptor> {
     let q = query.trim().trim_start_matches('>').trim().to_lowercase();
     let mut scored: Vec<(i32, usize, ActionDescriptor)> = Vec::with_capacity(ALL_ACTIONS.len());
 
