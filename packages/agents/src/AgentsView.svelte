@@ -14,6 +14,7 @@
   import ProvidersView from "./components/ProvidersView.svelte";
   import QuickSwitcher from "./components/QuickSwitcher.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import SidebarShell from "./components/SidebarShell.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Text from "./components/Text.svelte";
   import Thread from "./components/Thread.svelte";
@@ -401,19 +402,34 @@
   data-sidebar-collapsed={layout.sidebarDocked ? undefined : ""}
   bind:this={root}
 >
-  <Sidebar
-    localId={id}
-    {hasOutliner}
-    {hasCanvas}
-    stageActive={customStageActive}
-    activeSurface={stageActiveSurface}
-    navExtra={sidebarNavExtra}
-    body={sidebarBody}
-    onFocusBody={onFocusSidebarBody}
-    {onOpenSurface}
-    onOpenSettings={goProviders}
-    {onExit}
-  />
+  {#if sidebarBody}
+    <SidebarShell
+      {hasOutliner}
+      {hasCanvas}
+      stageActive={customStageActive}
+      activeSurface={stageActiveSurface}
+      navExtra={sidebarNavExtra}
+      onFocusBody={onFocusSidebarBody}
+      onOpenSettings={goProviders}
+      {onExit}
+    >
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {@render sidebarBody()}
+      </div>
+    </SidebarShell>
+  {:else}
+    <Sidebar
+      localId={id}
+      {hasOutliner}
+      {hasCanvas}
+      stageActive={customStageActive}
+      activeSurface={stageActiveSurface}
+      navExtra={sidebarNavExtra}
+      {onOpenSurface}
+      onOpenSettings={goProviders}
+      {onExit}
+    />
+  {/if}
   <main class="@container flex min-h-0 min-w-0 flex-col" bind:this={mainEl}>
     {#if customStageActive && stage}
       {@render stage({ overlayBlocking })}
