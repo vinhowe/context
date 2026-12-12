@@ -39,7 +39,11 @@
           )}
           data-composer-attachment={item.status}
         >
-          <Tooltip label={item.error ?? `${item.name} (${formatBytes(item.sizeBytes)})`} side="top">
+          <Tooltip
+            label={item.error ?? `${item.name} (${formatBytes(item.sizeBytes)})`}
+            side="top"
+            class="block size-full"
+          >
             <button
               type="button"
               tabindex={-1}
@@ -62,27 +66,35 @@
               <Icon name="loader" class="size-3.5 animate-spin motion-reduce:animate-none" />
             </span>
           {:else if item.status === "failed"}
-            <Tooltip label={item.error ?? plain(copy("agents.composer.retry_upload"))} side="top">
+            <Tooltip
+              label={item.error ?? plain(copy("agents.composer.retry_upload"))}
+              side="top"
+              class="absolute inset-0"
+            >
               <button
                 type="button"
                 tabindex={-1}
                 aria-label={plain(copy("agents.composer.retry_upload"))}
                 data-action="retry-attachment"
                 onclick={() => onRetry(item.id)}
-                class="absolute inset-0 flex items-center justify-center bg-background/70 text-destructive hover:bg-background/85"
+                class="flex size-full items-center justify-center bg-background/70 text-destructive hover:bg-background/85"
               >
                 <Icon name="rotate-ccw" class="size-3.5" />
               </button>
             </Tooltip>
           {/if}
-          <Tooltip label={plain(copy("agents.composer.remove_attachment"))} side="top">
+          <Tooltip
+            label={plain(copy("agents.composer.remove_attachment"))}
+            side="top"
+            class="absolute top-0.5 right-0.5 z-10"
+          >
             <button
               type="button"
               tabindex={-1}
               aria-label={plain(copy("agents.composer.remove_attachment"))}
               data-action="remove-attachment"
               onclick={() => onRemove(item.id)}
-              class="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-xs bg-background/85 text-muted-foreground opacity-90 hover:text-destructive"
+              class="flex size-4 cursor-pointer items-center justify-center rounded-xs border border-border/60 bg-background/90 text-foreground/80 shadow-xs hover:text-destructive"
             >
               <Icon name="x" class="size-2.5" />
             </button>
