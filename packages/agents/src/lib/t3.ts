@@ -428,6 +428,10 @@ export async function unarchiveThread(id: EnvironmentId, threadId: ThreadId) {
   registry.refresh(orchestration.archivedShellSnapshot({ environmentId: id, input: {} }));
 }
 
+export async function unarchiveAgentThread(environmentId: string, threadId: string): Promise<void> {
+  await unarchiveThread(environmentId as EnvironmentId, threadId as ThreadId);
+}
+
 export async function renameThread(id: EnvironmentId, threadId: ThreadId, title: string) {
   const trimmed = title.trim();
   if (!trimmed) return;

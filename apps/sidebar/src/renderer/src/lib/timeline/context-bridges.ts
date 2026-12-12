@@ -31,6 +31,11 @@ export function attachContextWindowListeners(opts: {
   };
 }
 
+function parseEntryMs(raw: string): number {
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore): readonly OutlinerThreadOption[] {
   if (!outlinerStore.ready) return [];
   const { model } = outlinerStore;
@@ -38,7 +43,16 @@ export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore):
   return model
     .threads()
     .filter((t) => !hidden.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
+    .map((t) => {
+      let updatedAtMs = parseEntryMs(t.createdAt);
+      for (const memberId of t.members) {
+        const member = model.entries.get(memberId);
+        if (!member) continue;
+        const ms = parseEntryMs(member.createdAt);
+        if (ms > updatedAtMs) updatedAtMs = ms;
+      }
+      return { id: t.id, title: plainTitleOf(model, t), updatedAtMs };
+    });
 }
 
 export function mergePendingUpdate(

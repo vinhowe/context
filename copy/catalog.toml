@@ -4657,6 +4657,54 @@ page = "Page"
 status = "draft"
 template = "Tab"
 
+[entries."browser.timeline.all_archive_thread"]
+status = "draft"
+template = "Archive thread"
+
+[entries."browser.timeline.all_archived"]
+status = "draft"
+template = "archived"
+
+[entries."browser.timeline.all_close_terminal"]
+status = "draft"
+template = "Close terminal"
+
+[entries."browser.timeline.all_machine_settings"]
+status = "draft"
+template = "Machine settings"
+
+[entries."browser.timeline.all_section_agents"]
+status = "draft"
+template = "agents"
+
+[entries."browser.timeline.all_section_canvas"]
+status = "draft"
+template = "canvas"
+
+[entries."browser.timeline.all_section_notes"]
+status = "draft"
+template = "notes"
+
+[entries."browser.timeline.all_section_tabs"]
+status = "draft"
+template = "tabs"
+
+[entries."browser.timeline.all_section_terminals"]
+status = "draft"
+template = "terminals"
+
+[entries."browser.timeline.all_show_less"]
+status = "draft"
+template = "show less"
+
+[entries."browser.timeline.all_show_more"]
+status = "draft"
+template = "{count} more"
+
+[entries."browser.timeline.all_unarchive_thread"]
+status = "draft"
+template = "Restore thread"
+
 [entries."browser.timeline.assign_tasks"]
 status = "draft"
 template = "Assign tasks"

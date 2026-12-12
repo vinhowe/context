@@ -22,6 +22,38 @@ export interface AgentThreadSummary {
   readonly branch?: string | null | undefined;
 }
 
+export interface AgentSidebarThreadSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly status: string;
+  readonly pinned: boolean;
+  readonly archived: boolean;
+  readonly activityMs: number;
+}
+
+export interface AgentSidebarProjectSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly projectId: string;
+  readonly title: string;
+  readonly workspaceRoot: string;
+  readonly activityMs: number;
+  readonly threads: readonly AgentSidebarThreadSummary[];
+  readonly archivedThreads: readonly AgentSidebarThreadSummary[];
+}
+
+export interface AgentSidebarMachineSummary {
+  readonly environmentId: string;
+  readonly label: string;
+  readonly kind: "local" | "ssh" | "remote";
+  readonly phase: string;
+  readonly note: string | null;
+  readonly activityMs: number;
+  readonly projects: readonly AgentSidebarProjectSummary[];
+}
+
 export interface AgentTerminalSummary {
   readonly key: string;
   readonly environmentId: string;
@@ -220,6 +252,7 @@ export const agentsRoute: {
     readonly threadId?: string | undefined;
   };
   openThread(environmentId: string, threadId: string): void;
+  openProviders(environmentId?: string): void;
   openBrowser(): void;
   openExtensions(): void;
 };
@@ -252,8 +285,10 @@ export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
+export function agentSidebarSections(): readonly AgentSidebarMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
 export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;
+export function unarchiveAgentThread(environmentId: string, threadId: string): Promise<void>;
 export function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void>;
 export function agentTerminalSummaries(): readonly AgentTerminalSummary[];
 export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string;

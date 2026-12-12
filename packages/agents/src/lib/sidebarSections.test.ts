@@ -8,6 +8,7 @@ import {
   buildSidebarNav,
   compareActiveThreads,
   isArchiveSectionKey,
+  sortMachineSections,
   threadActivityMs,
   threadNavKey,
   type SidebarMachineSection,
@@ -140,5 +141,41 @@ describe("sidebarSections", () => {
       "imported-mid",
       "old-wake",
     ]);
+  });
+
+  it("sorts projects and machines by most recent active thread activity", () => {
+    const pOld = makeProject("alpha");
+    const pHot = makeProject("zeta");
+    const pEmpty = makeProject("beta");
+    const groupsA = buildProjectGroups(
+      ENV,
+      [pOld, pHot, pEmpty],
+      [makeThread("t-old", "alpha", { userAuthoredMs: 100 }), makeThread("t-hot", "zeta", { userAuthoredMs: 500 })],
+      [],
+    );
+    expect(groupsA.map((g) => g.project.id)).toEqual(["zeta", "alpha", "beta"]);
+
+    const env2 = "env-2" as EnvironmentId;
+    const groupsB = buildProjectGroups(
+      env2,
+      [makeProject("gamma")],
+      [makeThread("t-newest", "gamma", { userAuthoredMs: 900 })],
+      [],
+    );
+    const sections: SidebarMachineSection[] = [
+      {
+        machine: { id: ENV, label: "photon", kind: "local", address: null },
+        phase: "connected",
+        status: "live",
+        groups: groupsA,
+      },
+      {
+        machine: { id: env2, label: "neutron", kind: "ssh", address: "neutron" },
+        phase: "connected",
+        status: "live",
+        groups: groupsB,
+      },
+    ];
+    expect(sortMachineSections(sections).map((s) => s.machine.label)).toEqual(["neutron", "photon"]);
   });
 });

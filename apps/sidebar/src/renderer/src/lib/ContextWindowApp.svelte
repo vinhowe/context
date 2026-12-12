@@ -9,11 +9,16 @@
     agentsEnvironmentId,
     agentsLayout,
     agentsRoute,
+    agentSidebarSections,
     agentTerminalSummaries,
     agentThreadSummaries,
     AgentsView,
+    archiveAgentThread,
+    closeTerminalSession,
     mruStore,
+    unarchiveAgentThread,
     type AgentDraftSeed,
+    type AgentTerminalSummary,
   } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
   import type { BuildInfo, CyclePhase } from "$shared/ipc";
@@ -72,6 +77,7 @@
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
   import { buildLiveTitleMap } from "./timeline/titles";
+  import AllWorkspaceSidebar from "./timeline/AllWorkspaceSidebar.svelte";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
   import TimelineOverlays from "./timeline/TimelineOverlays.svelte";
@@ -106,15 +112,20 @@
 
   const activeLayout = $derived(timeline.activeLayout);
   const multiplexActive = $derived(Boolean(activeLayout) && !isUtilityView(agentsRoute.current.view));
-  const browserRouteActive = $derived(agentsRoute.current.view === "browser");
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
+  const agentSections = $derived(agentSidebarSections());
   const agentThreads = $derived(agentThreadSummaries());
   const terminals = $derived(agentTerminalSummaries());
 
   const outlinerThreads = $derived((track(outlinerStore.rev), listVisibleOutlinerThreads(outlinerStore)));
   const canvasBoards = $derived.by(() => {
     const live = canvasPalette.getBoards();
-    return live.length > 0 ? live : canvasBoardsStore.boards;
+    if (live.length === 0) return canvasBoardsStore.boards;
+    const updatedById = new Map(canvasBoardsStore.boards.map((b) => [b.id, b.updatedAtMs]));
+    return live.map((b) => {
+      const updatedAtMs = updatedById.get(b.id);
+      return updatedAtMs !== undefined ? { ...b, updatedAtMs } : b;
+    });
   });
 
   const visibleSurfaceKeys = $derived(visibleSurfaceKeysForLayout(activeLayout));
@@ -132,9 +143,6 @@
     visibleBrowserPaneIdsForLayout(multiplexActive ? activeLayout : undefined, browserStore.snapshot.tabs),
   );
   const browserHole = $derived(multiplexActive && hasLiveBrowserHoleInLayout(activeLayout, browserStore.snapshot.tabs));
-  const browserPaneFocused = $derived(
-    multiplexActive ? timeline.focusedPane?.surface.kind === "browser" : browserRouteActive,
-  );
 
   const primaryCanvasPaneId = $derived(primaryPaneIdForKind(activeLayout, "canvas"));
   const primaryOutlinerPaneId = $derived(primaryPaneIdForKind(activeLayout, "outliner"));
@@ -182,7 +190,6 @@
 
   function focusTimelineSidebar(): void {
     if (!agentsLayout.sidebarVisible) agentsLayout.toggleSidebar();
-    timeline.setSidebarMode("timeline");
     sidebarFocusSeq += 1;
   }
 
@@ -450,6 +457,46 @@
   />
 {/snippet}
 
+{#snippet allSidebar()}
+  <AllWorkspaceSidebar
+    {timeline}
+    {browserStore}
+    extensionsActive={extensionsRouteActive}
+    {focusedSurfaceKey}
+    {visibleSurfaceKeys}
+    {agentSections}
+    {terminals}
+    {canvasBoards}
+    {outlinerThreads}
+    focusSeq={sidebarFocusSeq}
+    onSelectTab={(uid: string, split?: boolean) => ws.openBrowserTab(uid, split)}
+    onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
+    onCloseTab={(uid: string) => browserStore.closeTab(uid)}
+    onOpenExtensions={() => agentsRoute.openExtensions()}
+    onOpenAgentThread={(envId: string, threadId: string, split?: boolean) => ws.openAgentThread(envId, threadId, split)}
+    onArchiveAgentThread={(envId: string, threadId: string) => {
+      void archiveAgentThread(envId, threadId).catch(() => undefined);
+    }}
+    onUnarchiveAgentThread={(envId: string, threadId: string) => {
+      void unarchiveAgentThread(envId, threadId).catch(() => undefined);
+    }}
+    onOpenMachineSettings={(envId: string) => agentsRoute.openProviders(envId)}
+    onOpenTerminal={(terminal: Parameters<typeof ws.openTerminal>[0], split?: boolean) =>
+      ws.openTerminal(terminal, split)}
+    onCloseTerminal={(terminal: AgentTerminalSummary) => {
+      void closeTerminalSession(terminal.environmentId, {
+        threadId: terminal.threadId,
+        terminalId: terminal.terminalId,
+      }).catch(() => undefined);
+    }}
+    onOpenCanvasBoard={(boardId: string, split?: boolean) => ws.openCanvasBoard(boardId, split)}
+    onOpenOutlinerThread={(threadId: string, split?: boolean) => ws.openOutlinerThread(threadId, split)}
+    onSplitSurface={ws.splitWithSurface}
+    onRenameSurface={timelineHost.renameSurface}
+    onExitToStage={returnFocusToStage}
+  />
+{/snippet}
+
 <div
   class="relative flex h-screen w-screen overflow-clip {browserHole
     ? 'bg-transparent'
@@ -465,7 +512,7 @@
       {initialDraft}
       initialIssues={navTargets.issues}
       initialExtensions={navTargets.extensionsSeq}
-      sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : undefined}
+      sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : allSidebar}
       onFocusSidebarBody={focusTimelineSidebar}
       stageActive={multiplexActive}
       stageTransparent={browserHole}
@@ -490,13 +537,6 @@
       {#snippet sidebarNavExtra()}
         <TimelineNavControls
           {timeline}
-          {browserStore}
-          browserActive={browserPaneFocused}
-          extensionsActive={extensionsRouteActive}
-          onSelectTab={(uid: string) => ws.openBrowserTab(uid)}
-          onNewTab={() => ws.openNewBrowserTab()}
-          onCloseTab={(uid: string) => browserStore.closeTab(uid)}
-          onOpenExtensions={() => agentsRoute.openExtensions()}
           onSplitRight={() => ws.runPaneCommand("pane-split-right")}
           onToggleOutlinerSplit={() => ws.toggleOutlinerSplit(outlinerThreads[0]?.id ?? null)}
         />

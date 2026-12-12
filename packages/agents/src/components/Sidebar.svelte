@@ -13,6 +13,7 @@
     buildProjectGroups,
     buildSidebarNav,
     isArchiveSectionKey,
+    sortMachineSections,
     threadNavKey,
     type SidebarMachineSection,
     type SidebarThreadEntry,
@@ -78,15 +79,17 @@
 
   /** Each machine with its projects and active/archived threads, most recently active first. */
   const sections = $derived<readonly SidebarMachineSection[]>(
-    machines().map((machine) => {
-      const shell = shellView(machine.id);
-      return {
-        machine,
-        phase: connectionPhase(machine.id),
-        status: shell.status,
-        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
-      };
-    }),
+    sortMachineSections(
+      machines().map((machine) => {
+        const shell = shellView(machine.id);
+        return {
+          machine,
+          phase: connectionPhase(machine.id),
+          status: shell.status,
+          groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
+        };
+      }),
+    ),
   );
   const several = $derived(sections.length > 1);
   const navIndex = $derived(buildSidebarNav(sections, expandedArchives));
