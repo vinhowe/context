@@ -1,34 +1,15 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Button, Icon, Tooltip, cn } from "@context/ui";
-  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
-  import BrowserSidebarTabs from "../browser/BrowserSidebarTabs.svelte";
-  import type { BrowserStore } from "../browser/browser.svelte";
   import type { TimelineStore } from "./store.svelte";
 
   const {
     timeline,
-    browserStore,
-    visibleTabs,
-    browserActive,
-    extensionsActive,
-    onSelectTab,
-    onNewTab,
-    onCloseTab,
-    onOpenExtensions,
     onSplitRight,
     onToggleOutlinerSplit,
   }: {
     timeline: TimelineStore;
-    browserStore: BrowserStore;
-    visibleTabs?: readonly BrowserTabSummary[] | undefined;
-    browserActive: boolean;
-    extensionsActive: boolean;
-    onSelectTab: (uid: string) => void;
-    onNewTab: () => void;
-    onCloseTab: (uid: string) => void;
-    onOpenExtensions: () => void;
     onSplitRight: () => void;
     onToggleOutlinerSplit: () => void;
   } = $props();
@@ -86,16 +67,3 @@
     </Button>
   </Tooltip>
 </div>
-
-{#if timeline.sidebarMode === "all"}
-  <BrowserSidebarTabs
-    store={browserStore}
-    {visibleTabs}
-    {browserActive}
-    {extensionsActive}
-    {onSelectTab}
-    {onNewTab}
-    {onCloseTab}
-    {onOpenExtensions}
-  />
-{/if}

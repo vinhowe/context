@@ -1,23 +1,30 @@
 <script lang="ts">
   import type { SVGAttributes } from "svelte/elements";
-  import { computeIconGain, mapRibbonOpacity, TIER_STOPS } from "./icons/lighting.ts";
+  import {
+    computeIconGain,
+    mapRibbonOpacity,
+    opticalStrokeWidth,
+    resolveIconPx,
+    TIER_STOPS,
+  } from "./icons/lighting.ts";
   import { ICONS, type IconName } from "./icons/data.ts";
   import type { IconDef, IconTier } from "./icons/types.ts";
 
   interface Props extends SVGAttributes<SVGSVGElement> {
     name: IconName;
-    /** Canonical optical stroke weight on a 24px grid (default 2 -> 21.3px in 256 viewBox). */
+    /** Explicit stroke weight on a 24px grid; defaults to optical compensation by rendered size (2 at 16px+). */
     strokeWidth?: number;
     size?: number | string;
     class?: string;
   }
 
-  const { name, strokeWidth = 2, size, class: className, ...restProps }: Props = $props();
+  const { name, strokeWidth, size, class: className, ...restProps }: Props = $props();
 
   const uid = $props.id();
   const def: IconDef = $derived(ICONS[name]);
   const iconGain = $derived(computeIconGain(def));
-  const scaledStroke = $derived(Math.round(strokeWidth * (256 / 24) * 10) / 10);
+  const effectiveStroke = $derived(strokeWidth ?? opticalStrokeWidth(resolveIconPx(size, className)));
+  const scaledStroke = $derived(Math.round(effectiveStroke * (256 / 24) * 10) / 10);
   const ariaHidden = $derived(restProps["aria-label"] ? undefined : (restProps["aria-hidden"] ?? true));
 
   // Paint back-to-front: Tier 3 -> Tier 2 -> Tier 1

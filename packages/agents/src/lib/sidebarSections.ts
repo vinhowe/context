@@ -1,5 +1,12 @@
 import type { Machine } from "./machines";
 import type { EnvironmentId, Project, ThreadId, ThreadShell } from "./t3";
+import {
+  deriveSubagentPendingRequests,
+  presentAgentThread,
+  resolveAgentThreadStatus,
+  type AgentQuestionPreview,
+  type AgentThreadStatus,
+} from "./threadStatus";
 
 /** A thread's cursor id: thread ids are only unique on their machine. */
 export const threadNavKey = (environmentId: EnvironmentId, threadId: ThreadId): string =>
@@ -16,6 +23,18 @@ export interface SidebarThreadEntry {
   readonly environmentId: EnvironmentId;
   readonly thread: ThreadShell;
   readonly archived: boolean;
+  readonly status?: AgentThreadStatus;
+  readonly questionPreview?: AgentQuestionPreview | null;
+}
+
+export interface ProjectGroupsStatusOptions {
+  readonly connectionPhase?: string | undefined;
+  readonly localVisitedAt?: (environmentId: EnvironmentId, threadId: ThreadId) => string | undefined;
+  readonly questionPreview?: (
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    hasPendingUserInput: boolean,
+  ) => AgentQuestionPreview | null;
 }
 
 export interface SidebarProjectGroup {
@@ -43,6 +62,19 @@ export interface SidebarNavIndex {
   readonly archiveKeyByThread: ReadonlyMap<string, string>;
 }
 
+function timestampMs(value: unknown): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (typeof value === "object" && value !== null && "epochMilliseconds" in value) {
+    const ms = (value as { readonly epochMilliseconds?: unknown }).epochMilliseconds;
+    return typeof ms === "number" && Number.isFinite(ms) ? ms : 0;
+  }
+  return 0;
+}
+
 /**
  * Activity timestamp for sorting a thread: prefers the latest message authored by the user
  * (ignoring background/agent wakes), falling back through run start, visible message, and creation.
@@ -58,6 +90,45 @@ export function threadActivityMs(thread: ThreadShell): number {
   ];
   const at = candidates.find((value) => value != null);
   return at ? at.epochMilliseconds : 0;
+}
+
+/** Activity timestamp for sorting a project: latest active thread activity, falling back to project timestamps. */
+export function projectActivityMs(project: Project, entries: readonly SidebarThreadEntry[]): number {
+  let latest = 0;
+  for (const entry of entries) {
+    const ms = threadActivityMs(entry.thread);
+    if (ms > latest) latest = ms;
+  }
+  if (latest > 0) return latest;
+  const raw = project as unknown as { readonly updatedAt?: unknown; readonly createdAt?: unknown };
+  return Math.max(timestampMs(raw.updatedAt), timestampMs(raw.createdAt));
+}
+
+/** Activity timestamp for sorting a machine: latest project activity across its visible projects. */
+export function machineActivityMs(section: SidebarMachineSection): number {
+  let latest = 0;
+  for (const group of section.groups) {
+    const ms = projectActivityMs(group.project, group.entries);
+    if (ms > latest) latest = ms;
+  }
+  return latest;
+}
+
+/** Sorts machines by latest active thread recency, breaking ties by connection state then label/id. */
+export function sortMachineSections(sections: readonly SidebarMachineSection[]): readonly SidebarMachineSection[] {
+  return sections
+    .map((section) => ({ section, activity: machineActivityMs(section) }))
+    .toSorted((a, b) => {
+      if (b.activity !== a.activity) return b.activity - a.activity;
+      const aConn = a.section.phase === "connected" ? 1 : 0;
+      const bConn = b.section.phase === "connected" ? 1 : 0;
+      if (bConn !== aConn) return bConn - aConn;
+      return (
+        a.section.machine.label.localeCompare(b.section.machine.label) ||
+        a.section.machine.id.localeCompare(b.section.machine.id)
+      );
+    })
+    .map(({ section }) => section);
 }
 
 function comparePinOrder(a: ThreadShell, b: ThreadShell): number {
@@ -90,32 +161,59 @@ function toEntry(environmentId: EnvironmentId, thread: ThreadShell, archived: bo
   return { key: threadNavKey(environmentId, thread.id), environmentId, thread, archived };
 }
 
-/** Groups active and archived threads under each non-archived project, pinned then most recent first. */
+/** Groups active and archived threads under each non-archived project, projects & threads sorted by recency. */
 export function buildProjectGroups(
   environmentId: EnvironmentId,
   projects: readonly Project[],
   activeThreads: readonly ThreadShell[],
   archivedThreads: readonly ThreadShell[],
+  statusOptions?: ProjectGroupsStatusOptions,
 ): readonly SidebarProjectGroup[] {
   const activeIds = new Set(activeThreads.map((thread) => thread.id));
+  const subagentRequests = statusOptions ? deriveSubagentPendingRequests(activeThreads) : null;
   return projects
     .filter((project) => !project.archivedAt)
     .map((project) => {
       const entries = activeThreads
         .filter((thread) => thread.projectId === project.id && !thread.archivedAt)
         .toSorted(compareActiveThreads)
-        .map((thread) => toEntry(environmentId, thread, false));
+        .map((thread): SidebarThreadEntry => {
+          const base = toEntry(environmentId, thread, false);
+          if (!statusOptions) return base;
+          const presented = presentAgentThread(
+            environmentId,
+            thread,
+            subagentRequests?.get(thread.id) ?? null,
+            statusOptions.connectionPhase,
+          );
+          const status = resolveAgentThreadStatus(presented, statusOptions.localVisitedAt?.(environmentId, thread.id));
+          const questionPreview =
+            status === "input"
+              ? (statusOptions.questionPreview?.(environmentId, thread.id, presented.hasPendingUserInput) ?? null)
+              : null;
+          return { ...base, status, questionPreview };
+        });
       const archivedEntries = archivedThreads
         .filter((thread) => thread.projectId === project.id && !activeIds.has(thread.id))
         .toSorted((a, b) => archivedActivity(b) - archivedActivity(a) || a.id.localeCompare(b.id))
         .map((thread) => toEntry(environmentId, thread, true));
       return {
-        project,
-        archiveKey: archiveSectionKey(environmentId, project.id),
-        entries,
-        archivedEntries,
+        group: {
+          project,
+          archiveKey: archiveSectionKey(environmentId, project.id),
+          entries,
+          archivedEntries,
+        },
+        activity: projectActivityMs(project, entries),
       };
-    });
+    })
+    .toSorted(
+      (a, b) =>
+        b.activity - a.activity ||
+        a.group.project.title.localeCompare(b.group.project.title) ||
+        a.group.project.id.localeCompare(b.group.project.id),
+    )
+    .map(({ group }) => group);
 }
 
 function appendGroupNav(

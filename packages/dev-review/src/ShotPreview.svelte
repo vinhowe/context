@@ -90,7 +90,7 @@
         <Copy id="dev.shot.expand" />
       </button>
       <button type="button" class={DEV_BTN.miniDanger} aria-label={removeLabel} onclick={onRemove}>
-        <Icon name="x" size={11} strokeWidth={2.2} />
+        <Icon name="x" size={11} />
       </button>
     </div>
   </div>

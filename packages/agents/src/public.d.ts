@@ -9,6 +9,38 @@ export interface AgentThreadRef {
   readonly threadId: string;
 }
 
+export type AgentThreadStatus =
+  | "approval"
+  | "input"
+  | "request"
+  | "connecting"
+  | "reconnecting"
+  | "offline"
+  | "preparing"
+  | "working"
+  | "waiting"
+  | "limited"
+  | "failed"
+  | "plan_ready"
+  | "done"
+  | "idle";
+
+export interface AgentQuestionPreview {
+  readonly text: string;
+  readonly extraCount: number;
+}
+
+export type AgentStatusRollupKind = "attention" | "failed" | "done" | "working";
+
+export interface AgentStatusRollup {
+  readonly kind: AgentStatusRollupKind;
+  readonly count: number;
+}
+
+export interface AgentStatusVisual {
+  readonly emphasis: "strong" | "receded";
+}
+
 export interface AgentThreadSummary {
   readonly key: string;
   readonly environmentId: string;
@@ -17,9 +49,52 @@ export interface AgentThreadSummary {
   readonly projectName: string;
   readonly machineLabel: string;
   readonly archived: boolean;
+  readonly status?: AgentThreadStatus | undefined;
+  readonly needsAttention?: boolean | undefined;
+  readonly questionPreview?: AgentQuestionPreview | null | undefined;
+  readonly workingStartedAt?: string | null | undefined;
+  readonly completedAt?: string | null | undefined;
+  readonly updatedAt?: string | undefined;
+  readonly lastVisitedAt?: string | null | undefined;
+  readonly pendingRequestId?: string | null | undefined;
+  readonly isBackgroundWake?: boolean | undefined;
+  readonly stopRequested?: boolean | undefined;
   readonly cwd?: string | undefined;
   readonly worktreePath?: string | null | undefined;
   readonly branch?: string | null | undefined;
+}
+
+export interface AgentSidebarThreadSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly status: AgentThreadStatus;
+  readonly questionPreview?: AgentQuestionPreview | null | undefined;
+  readonly pinned: boolean;
+  readonly archived: boolean;
+  readonly activityMs: number;
+}
+
+export interface AgentSidebarProjectSummary {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly projectId: string;
+  readonly title: string;
+  readonly workspaceRoot: string;
+  readonly activityMs: number;
+  readonly threads: readonly AgentSidebarThreadSummary[];
+  readonly archivedThreads: readonly AgentSidebarThreadSummary[];
+}
+
+export interface AgentSidebarMachineSummary {
+  readonly environmentId: string;
+  readonly label: string;
+  readonly kind: "local" | "ssh" | "remote";
+  readonly phase: string;
+  readonly note: string | null;
+  readonly activityMs: number;
+  readonly projects: readonly AgentSidebarProjectSummary[];
 }
 
 export interface AgentTerminalSummary {
@@ -221,6 +296,7 @@ export const agentsRoute: {
     readonly threadId?: string | undefined;
   };
   openThread(environmentId: string, threadId: string): void;
+  openProviders(environmentId?: string): void;
   openBrowser(): void;
   openExtensions(): void;
 };
@@ -247,14 +323,56 @@ export type PaletteDialogProps = HTMLAttributes<HTMLDivElement> & {
   footer: Snippet;
 };
 
+export type AgentNotificationScope = "current_task" | "all" | "off";
+export type AgentNotificationKind = "input" | "approval" | "done" | "failed";
+
+export interface AgentDesktopNotification {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly kind: AgentNotificationKind;
+}
+
+export interface NotificationCheckContext {
+  readonly scope: AgentNotificationScope;
+  readonly currentTaskThreadKeys: ReadonlySet<string> | null;
+  readonly focusedThreadKey: string | null;
+  readonly windowFocused: boolean;
+  readonly bodies: {
+    readonly done: string;
+    readonly approval: string;
+    readonly input: string;
+    readonly failed: string;
+  };
+}
+
+export const notificationPrefs: {
+  readonly scope: AgentNotificationScope;
+  setScope(next: AgentNotificationScope): void;
+};
+
+export function createAgentNotificationTracker(): {
+  observe(threads: readonly AgentThreadSummary[], ctx: NotificationCheckContext): readonly AgentDesktopNotification[];
+  reset(): void;
+};
+
+export function seedLocalVisitBaselines(threads: readonly AgentThreadSummary[]): void;
+
 export const AgentsView: Component<AgentsViewProps>;
 export const PaletteDialog: Component<PaletteDialogProps>;
+export const AgentStatusDot: Component<{ status: string; class?: string }>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
+export function agentStatusVisual(status: AgentThreadStatus): AgentStatusVisual;
+export function rollupAgentStatuses(statuses: readonly AgentThreadStatus[]): AgentStatusRollup | null;
 export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
+export function agentSidebarSections(): readonly AgentSidebarMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
 export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;
+export function unarchiveAgentThread(environmentId: string, threadId: string): Promise<void>;
 export function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void>;
 export function agentTerminalSummaries(): readonly AgentTerminalSummary[];
 export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string;

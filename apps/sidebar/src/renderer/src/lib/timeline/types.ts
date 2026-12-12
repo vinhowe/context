@@ -168,11 +168,13 @@ export interface LiveTabRef {
 export interface OutlinerThreadOption {
   readonly id: string;
   readonly title: string;
+  readonly updatedAtMs?: number;
 }
 
 export interface CanvasBoardOption {
   readonly id: string;
   readonly title: string;
+  readonly updatedAtMs?: number;
 }
 
 export interface TaskCardEntry {

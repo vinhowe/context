@@ -626,6 +626,36 @@ export class BrowserTabPool {
     return false;
   }
 
+  /** Read-only process inventory for Context's Task Manager. */
+  inspectLiveTabs(): readonly {
+    readonly uid: string;
+    readonly title: string;
+    readonly url: string;
+    readonly webContentsId: number;
+    readonly devtoolsWebContentsId: number | null;
+  }[] {
+    const out: {
+      uid: string;
+      title: string;
+      url: string;
+      webContentsId: number;
+      devtoolsWebContentsId: number | null;
+    }[] = [];
+    for (const tab of this.tabs.values()) {
+      if (!tab.wc || tab.wc.isDestroyed()) continue;
+      const dtWc =
+        tab.devtoolsView && !tab.devtoolsView.webContents.isDestroyed() ? tab.devtoolsView.webContents : null;
+      out.push({
+        uid: tab.uid,
+        title: tab.wc.getTitle() || tab.title || tab.url,
+        url: tab.wc.getURL() || tab.url,
+        webContentsId: tab.wc.id,
+        devtoolsWebContentsId: dtWc ? dtWc.id : null,
+      });
+    }
+    return out;
+  }
+
   /** Non-destructively probe live tabs for `beforeunload` handlers that veto leaving (300ms timeout per frame). */
   async findTabsBlockingUnload(): Promise<readonly { readonly uid: string; readonly title: string }[]> {
     const live = [...this.tabs.values()].filter((t): t is ManagedTab & { wc: WebContents } =>

@@ -13,13 +13,15 @@
     buildProjectGroups,
     buildSidebarNav,
     isArchiveSectionKey,
+    sortMachineSections,
     threadNavKey,
     type SidebarMachineSection,
     type SidebarThreadEntry,
   } from "../lib/sidebarSections";
-  import { shellView, type EnvironmentId } from "../lib/t3";
+  import { shellView, threadQuestionPreview, type EnvironmentId } from "../lib/t3";
   import { performArchive, performRename, performUnarchive, runThreadMenuAction } from "../lib/threadActions";
   import type { ThreadMenuActionId } from "../lib/threadContextMenu";
+  import { localVisitedAt } from "../lib/threadVisits.svelte";
   import type { AgentSurfaceIntent } from "../lib/types";
   import { Button, Icon, Kbd, Tooltip, cn, watch } from "@context/ui";
   import SidebarHeader from "./SidebarHeader.svelte";
@@ -78,15 +80,22 @@
 
   /** Each machine with its projects and active/archived threads, most recently active first. */
   const sections = $derived<readonly SidebarMachineSection[]>(
-    machines().map((machine) => {
-      const shell = shellView(machine.id);
-      return {
-        machine,
-        phase: connectionPhase(machine.id),
-        status: shell.status,
-        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads),
-      };
-    }),
+    sortMachineSections(
+      machines().map((machine) => {
+        const shell = shellView(machine.id);
+        const phase = connectionPhase(machine.id);
+        return {
+          machine,
+          phase,
+          status: shell.status,
+          groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
+            connectionPhase: phase,
+            localVisitedAt,
+            questionPreview: threadQuestionPreview,
+          }),
+        };
+      }),
+    ),
   );
   const several = $derived(sections.length > 1);
   const navIndex = $derived(buildSidebarNav(sections, expandedArchives));

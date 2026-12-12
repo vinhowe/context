@@ -64,7 +64,7 @@
     {/if}
     <button type="button" class={DEV_BTN.mini} onclick={() => (expanded = true)}><Copy id="dev.shot.expand" /></button>
     <button type="button" class={DEV_BTN.miniDanger} aria-label={removeVideoLabel} onclick={onRemove}>
-      <Icon name="x" size={11} strokeWidth={2.2} />
+      <Icon name="x" size={11} />
     </button>
   </div>
 </div>

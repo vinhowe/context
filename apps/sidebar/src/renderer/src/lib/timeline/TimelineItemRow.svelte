@@ -24,8 +24,10 @@
     onEditMode,
     otherTasks = [],
     removeLabel,
+    titleClass,
     extraAction,
     leading,
+    subline,
     onOpen,
     onSplit,
     onUnsplit,
@@ -45,13 +47,15 @@
     onCancelEdit?: () => void;
     onEditMode?: (mode: VimMode) => void;
     otherTasks?: readonly TimelineTask[];
-    removeLabel: string;
+    removeLabel?: string;
+    titleClass?: string | undefined;
     extraAction?: Snippet;
     leading: Snippet;
+    subline?: Snippet;
     onOpen: (event: MouseEvent) => void;
     onSplit: () => void;
     onUnsplit?: () => void;
-    onRemove: () => void;
+    onRemove?: () => void;
     onPointerDown?: (event: PointerEvent) => void;
   } = $props();
 
@@ -63,7 +67,7 @@
   data-sidebar-row={rowId}
   onpointerdown={editing ? undefined : onPointerDown}
   class={cn(
-    "group/row relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
+    "group/row relative flex items-start gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
     onPointerDown && !editing && "cursor-grab active:cursor-grabbing",
     dragging && "opacity-45",
     tint,
@@ -93,22 +97,25 @@
       <button
         type="button"
         tabindex={-1}
-        class="block w-full truncate text-left font-sans tracking-tight outline-none"
+        class="block w-full text-left font-sans tracking-tight outline-none"
         onclick={onOpen}
       >
-        {title}
+        <span class={cn("block truncate", titleClass)}>{title}</span>
+        {#if subline}
+          {@render subline()}
+        {/if}
       </button>
     {/if}
   </GutterRow>
   {#if visible && !selected}
     <span
-      class="size-1.5 shrink-0 self-center rounded-full bg-primary/60 group-hover/row:hidden"
+      class="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary/60 group-hover/row:hidden"
       aria-label={copyPlain("browser.multiplex.visible_in_pane")}
     ></span>
   {/if}
   {#if otherTasks.length > 0}
     <span
-      class="flex shrink-0 items-center gap-0.5 self-center group-hover/row:hidden"
+      class="flex h-5 shrink-0 items-center gap-0.5 group-hover/row:hidden"
       aria-label={otherTasks.map((o) => o.name).join(", ")}
     >
       {#each otherTasks.slice(0, 3) as other (other.id)}
@@ -116,7 +123,7 @@
       {/each}
     </span>
   {/if}
-  <span data-row-action class="hidden shrink-0 items-center self-center group-hover/row:flex">
+  <span data-row-action class="hidden h-5 shrink-0 items-center group-hover/row:flex">
     {#if onUnsplit}
       <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
         <Button
@@ -151,18 +158,20 @@
       </Tooltip>
     {/if}
     {@render extraAction?.()}
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={removeLabel}
-      class="size-4 text-muted-foreground hover:text-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onRemove();
-      }}
-    >
-      <Icon name="x" class="size-2.5" />
-    </Button>
+    {#if onRemove}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={removeLabel ?? copyPlain("browser.timeline.close")}
+        class="size-4 text-muted-foreground hover:text-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+      >
+        <Icon name="x" class="size-2.5" />
+      </Button>
+    {/if}
   </span>
 </div>

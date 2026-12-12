@@ -55,7 +55,7 @@
         class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-full bg-destructive px-2.5 text-2xs font-semibold text-destructive-foreground hover:bg-destructive/90"
         onclick={() => void devFeedback.stopAreaVideo()}
       >
-        <Icon name="square" size={10} strokeWidth={2.4} />
+        <Icon name="square" size={10} />
         <Copy id="dev.capture.stop" />
       </button>
     </Tooltip>

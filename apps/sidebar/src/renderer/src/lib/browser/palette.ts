@@ -57,6 +57,14 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
     browserCommand("browser:history", "Browser History", "history visited urls recent pages", () =>
       opts.store.openHistory(),
     ),
+    {
+      kind: "command" as const,
+      key: "context:task-manager",
+      title: "Task Manager",
+      surface: "Context",
+      keywords: "memory ram leak cpu processes heap snapshot gc task manager footprint",
+      run: () => window.sidebar.openTaskManager(),
+    },
     ...(!opts.store.snapshot.isDefaultBrowser
       ? [
           browserCommand(

@@ -8,6 +8,7 @@ import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { StatsConfig, StatsSnapshot } from "./stats";
+import type { TaskManagerAction, TaskManagerActionResult, TaskManagerSnapshot } from "./task-manager";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -69,6 +70,15 @@ export interface RemindUp {
   day: string;
   title: string;
   body: string;
+}
+
+/** A desktop notification for an agent thread finishing or needing user attention. */
+export interface ContextAgentNotification {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly body: string;
 }
 
 interface ProblemReport {
@@ -218,6 +228,12 @@ export interface Requests extends BrowserRequests {
   "stats:refresh": { args: []; result: StatsSnapshot };
   /** Persist updated warning thresholds for the sidebar micro dashboard. */
   "stats:set-config": { args: [config: StatsConfig]; result: StatsSnapshot };
+  /** Task Manager: current process/memory snapshot across Context (main/task-manager.ts). */
+  "task-manager:get": { args: []; result: TaskManagerSnapshot };
+  /** Task Manager: trigger immediate process/memory sample. */
+  "task-manager:refresh": { args: []; result: TaskManagerSnapshot };
+  /** Task Manager: run GC, heap snapshot, allocation sampling, reload, focus, or kill. */
+  "task-manager:action": { args: [action: TaskManagerAction]; result: TaskManagerActionResult };
 }
 
 /** Renderer tells main. */
@@ -235,6 +251,8 @@ export interface Commands extends BrowserCommands {
   "write:tab-closed": [entry: Id];
   /** Open or focus the primary Context window, optionally jumping to a view, thread, or draft. */
   "context:open": [target: ContextOpenTarget];
+  /** Show a native OS notification for an agent thread; clicking focuses that thread in Context. */
+  "context:notify": [notification: ContextAgentNotification];
   /** The primary Context window's page mounted and is listening for `context:navigate`. */
   "context:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
@@ -268,6 +286,8 @@ export interface Commands extends BrowserCommands {
   "canvas-frame:reload": [frameId: string];
   /** Dispose all live offscreen Canvas app frames owned by this renderer. */
   "canvas-frame:dispose": [];
+  /** Open or focus the Context Task Manager window (main/task-manager.ts). */
+  "task-manager:open": [];
 }
 
 /** The writing window's tabs (main/writing.ts). */
@@ -323,4 +343,6 @@ export interface Pushes extends BrowserPushes {
   "canvas-frame:status": CanvasLiveFrameStatus;
   /** Updated micro-dashboard stats snapshot (main/stats.ts). */
   "stats:snapshot": StatsSnapshot;
+  /** Live Task Manager process snapshot (main/task-manager.ts). */
+  "task-manager:snapshot": TaskManagerSnapshot;
 }

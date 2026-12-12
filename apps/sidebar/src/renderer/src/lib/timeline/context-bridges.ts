@@ -31,6 +31,25 @@ export function attachContextWindowListeners(opts: {
   };
 }
 
+function parseEntryMs(raw: string): number {
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function updatedAtMsOf(
+  model: typeof OutlinerStore.model,
+  entry: { readonly createdAt: string; readonly members: Iterable<Id> },
+): number {
+  let updatedAtMs = parseEntryMs(entry.createdAt);
+  for (const memberId of entry.members) {
+    const member = model.entries.get(memberId);
+    if (!member) continue;
+    const ms = parseEntryMs(member.createdAt);
+    if (ms > updatedAtMs) updatedAtMs = ms;
+  }
+  return updatedAtMs;
+}
+
 export function listVisibleOutlinerThreads(
   outlinerStore: typeof OutlinerStore,
   unlockedRoots?: readonly Id[],
@@ -42,7 +61,7 @@ export function listVisibleOutlinerThreads(
   return model
     .threads()
     .filter((t) => (!hidden.has(t.id) || unlocked?.has(t.id)) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
 }
 
 /** Hidden private outliner threads, surfaced only on exact full-name match (`exactOnly`). */
@@ -58,7 +77,7 @@ export function listHiddenOutlinerThreads(
   return model
     .threads()
     .filter((t) => hidden.has(t.id) && !unlocked?.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
 }
 
 export function mergePendingUpdate(

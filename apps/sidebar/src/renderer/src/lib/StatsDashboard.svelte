@@ -6,13 +6,17 @@
   import { Icon, Tooltip } from "@context/ui";
   import { Copy } from "@context/dev-review";
   import {
+    appMemorySparkRange,
+    DEFAULT_APP_WARN_GB,
     diskSparkRange,
+    evaluateAppMemorySeverity,
     evaluateDiskSeverity,
     formatGb,
     formatSloc,
     formatWarnRule,
     ruleForMachine,
     warnRuleAsUsedPct,
+    type AppMemoryStats,
     type DiskMachine,
     type DiskSeverity,
     type MemoryMachine,
@@ -33,11 +37,12 @@
 
   const slocs = $derived(statsStore.slocs);
   const memories = $derived(statsStore.memories);
-  const reservedCompact = $derived(slocs.length + memories.length);
+  const appMemory = $derived(statsStore.appMemory);
+  const reservedCompact = $derived(slocs.length + memories.length + (appMemory ? 1 : 0));
   const maxCompactDisks = $derived(Math.max(1, COMPACT_MAX_TILES - reservedCompact));
   const visibleDisks = $derived(statsStore.expanded ? statsStore.disks : statsStore.disks.slice(0, maxCompactDisks));
   const hiddenCount = $derived(statsStore.expanded ? 0 : Math.max(0, statsStore.disks.length - maxCompactDisks));
-  const tileCount = $derived(visibleDisks.length + memories.length + slocs.length);
+  const tileCount = $derived(visibleDisks.length + memories.length + slocs.length + (appMemory ? 1 : 0));
   const gridCols = $derived(Math.max(1, Math.min(tileCount, statsStore.expanded ? 3 : 5)));
 
   function tileTone(sev: DiskSeverity): "neutral" | "warn" | "critical" {
@@ -66,6 +71,10 @@
     return `${sloc.repo}, ${formatSloc(sloc.total)} lines across ${sloc.files} files`;
   }
 
+  function appMemoryAriaLabel(app: AppMemoryStats): string {
+    return `Context memory ${formatGb(app.totalGb)} across ${app.processCount} processes`;
+  }
+
   function sparkValues(machine: { samples: readonly { usedPct: number }[]; usedPct: number }): number[] {
     return machine.samples.length > 0 ? machine.samples.map((s) => s.usedPct) : [machine.usedPct];
   }
@@ -81,7 +90,7 @@
 
 <aside aria-label={copyPlain("sidebar.stats.title")} data-stats-dashboard class="shrink-0 px-2 pb-2 select-none">
   <div data-surface="pod" class="surface-pod rounded-pod border p-1.5">
-    {#if statsStore.disks.length === 0 && memories.length === 0 && slocs.length === 0}
+    {#if statsStore.disks.length === 0 && memories.length === 0 && slocs.length === 0 && !appMemory}
       <div class="flex h-6 items-center justify-between px-1.5 text-2xs text-muted-foreground/80">
         <span><Copy id="sidebar.stats.scanning" /></span>
         <Tooltip label={copyPlain("sidebar.stats.refresh_title")} side="top" align="end">
@@ -170,6 +179,31 @@
             {/snippet}
           </StatTile>
         {/each}
+
+        {#if appMemory}
+          {@const appWarnGb = statsStore.config.appWarnGb ?? DEFAULT_APP_WARN_GB}
+          {@const appVals =
+            appMemory.samples.length > 0 ? appMemory.samples.map((s) => s.totalGb) : [appMemory.totalGb]}
+          {@const appRange = appMemorySparkRange(appVals, appWarnGb)}
+          {@const appSev = evaluateAppMemorySeverity(appMemory, statsStore.config)}
+          <StatTile
+            icon="context"
+            label={copyPlain("sidebar.stats.app_label")}
+            value={formatGb(appMemory.totalGb)}
+            ariaLabel={appMemoryAriaLabel(appMemory)}
+            values={appVals}
+            min={appRange.min}
+            max={appRange.max}
+            threshold={appWarnGb}
+            tone={tileTone(appSev)}
+            compact={!statsStore.expanded}
+            onclick={() => window.sidebar.openTaskManager()}
+          >
+            {#snippet tooltipBody()}
+              <StatTooltipBody {appMemory} config={statsStore.config} />
+            {/snippet}
+          </StatTile>
+        {/if}
       </div>
 
       {#if statsStore.editingTarget !== null}

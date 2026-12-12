@@ -115,7 +115,7 @@
               onRemove(shot.id);
             }}
           >
-            <Icon name="x" size={10} strokeWidth={2.4} />
+            <Icon name="x" size={10} />
           </button>
         </Tooltip>
       </div>

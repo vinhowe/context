@@ -10,6 +10,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  Notification,
   shell as electronShell,
   WebContentsView,
   type ContextMenuParams,
@@ -18,7 +19,7 @@ import {
   type WebContents,
 } from "electron";
 import { join } from "node:path";
-import type { ContextOpenTarget } from "$shared/ipc";
+import type { ContextAgentNotification, ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
 import { guardWidgetSubframeNavigations } from "./pages.js";
 import { SessionStore } from "./session.js";
@@ -52,6 +53,18 @@ function isTogglePinInput(input: Electron.Input): boolean {
 function isContextOpenTarget(value: unknown): value is ContextOpenTarget {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   return typeof value.kind === "string" && CONTEXT_OPEN_KINDS.has(value.kind);
+}
+
+function isAgentNotification(value: unknown): value is ContextAgentNotification {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.key === "string" &&
+    typeof r.environmentId === "string" &&
+    typeof r.threadId === "string" &&
+    typeof r.title === "string" &&
+    typeof r.body === "string"
+  );
 }
 
 function parseSafeWebUrl(rawUrl: string): string | null {
@@ -173,6 +186,14 @@ export class ContextWindow {
     });
     ipcMain.on("context:open", (_e, target: unknown) => {
       this.show(isContextOpenTarget(target) ? target : { kind: "focus" });
+    });
+    ipcMain.on("context:notify", (_e, payload: unknown) => {
+      if (!Notification.isSupported() || !isAgentNotification(payload)) return;
+      const n = new Notification({ title: payload.title, body: payload.body });
+      n.on("click", () => {
+        this.show({ kind: "thread", environmentId: payload.environmentId, threadId: payload.threadId });
+      });
+      n.show();
     });
     ipcMain.on("context:ready", (e) => {
       const wc = this.shellWebContents();

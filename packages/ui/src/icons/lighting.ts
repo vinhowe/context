@@ -24,6 +24,52 @@ const DOT_WEIGHT = 0.25;
 const TARGET_MEAN_SCALE = 0.97;
 const MAX_ICON_GAIN = 1.5;
 
+const CANONICAL_STROKE = 2;
+const OPTICAL_BASE_PX = 16;
+const OPTICAL_MIN_PX = 8;
+const OPTICAL_EXPONENT = 0.42;
+
+const TAILWIND_SIZE_RE = /(?:^|\s)(?:size|w|h)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?)px\])(?=\s|$)/;
+
+/**
+ * Resolves an `<Icon>`'s rendered CSS pixel size from its `size` prop or Tailwind utility class
+ * (`size-3` -> 12, `size-2.5` -> 10, `size-[13px]` -> 13) for automatic optical stroke scaling.
+ */
+export function resolveIconPx(size: number | string | undefined, className: string | undefined): number | null {
+  if (typeof size === "number" && Number.isFinite(size) && size > 0) return size;
+  if (typeof size === "string") {
+    const trimmed = size.trim();
+    const numeric = /^(\d+(?:\.\d+)?)(?:px)?$/.exec(trimmed);
+    if (numeric?.[1]) {
+      const parsed = Number(numeric[1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  if (className) {
+    const match = TAILWIND_SIZE_RE.exec(className);
+    if (match?.[1]) {
+      const units = Number(match[1]);
+      if (Number.isFinite(units) && units > 0) return units * 4;
+    }
+    if (match?.[2]) {
+      const px = Number(match[2]);
+      if (Number.isFinite(px) && px > 0) return px;
+    }
+  }
+  return null;
+}
+
+/**
+ * Optical stroke weight on a 24px grid: canonical `2` at 16px and up, smoothly compensated
+ * below 16px (`2 * (16 / px)^0.42`) so small 10–14px icons keep crisp, consistent stroke weight
+ * without per-call-site magic numbers.
+ */
+export function opticalStrokeWidth(px: number | null): number {
+  if (px === null || px >= OPTICAL_BASE_PX) return CANONICAL_STROKE;
+  const clamped = Math.max(OPTICAL_MIN_PX, px);
+  return Math.round(CANONICAL_STROKE * Math.pow(OPTICAL_BASE_PX / clamped, OPTICAL_EXPONENT) * 100) / 100;
+}
+
 /** Remap authored ribbon opacity [0.22..1] onto [RIBBON_FLOOR..1] with Lambertian ease-out. */
 export function mapRibbonOpacity(orig: number): number {
   const u = Math.max(0, Math.min(1, (orig - 0.22) / 0.78));

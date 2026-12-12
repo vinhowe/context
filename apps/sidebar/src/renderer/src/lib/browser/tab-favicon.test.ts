@@ -25,11 +25,8 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
   });
 
   it("wires all browser and timeline favicon surfaces through BrowserTabFavicon with a globe icon fallback", () => {
-    const sidebarTabs = readBrowserFile("BrowserSidebarTabs.svelte");
-    expect(sidebarTabs).toContain("<BrowserTabFavicon src={tab.favicon} />");
-    expect(sidebarTabs).not.toContain("<img");
-
     const timelineFiles = [
+      "../timeline/AllWorkspaceSidebar.svelte",
       "../timeline/TimelineTaskCard.svelte",
       "../timeline/TaskTimelineSidebar.svelte",
       "../timeline/TimelineClosedTabs.svelte",

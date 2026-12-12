@@ -188,6 +188,13 @@ export class TileAtlasPool {
     this.quadCount = 0;
   }
 
+  estimatedGpuBytes(): number {
+    const bpp = this.format === "rgba16float" ? 8 : 4;
+    const arrayBytes = this.arrayTexture ? TILE_PX * TILE_PX * this.capacity * bpp : 0;
+    const scratchBytes = this.downsampleScratch ? TILE_PX * TILE_PX * 4 * bpp : 0;
+    return arrayBytes + scratchBytes + this.quadBuf.size;
+  }
+
   dispose(): void {
     this.releaseArrayTexture();
     this.quadBuf.destroy();
