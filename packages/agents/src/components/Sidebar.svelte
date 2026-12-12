@@ -268,29 +268,30 @@
 
   // Auto-expand a project's Archived section if an archived thread is opened directly.
   $effect(() => {
-    if (opened === null) return;
+    if (body || opened === null) return;
     const archiveKey = navIndex.archiveKeyByThread.get(opened);
     if (archiveKey && !expandedArchives.has(archiveKey)) expandedArchives.add(archiveKey);
   });
 
   // Close transient menu or inline rename if its target thread disappears or sidebar hides.
   watch(
-    () => ({ visible: layout.sidebarVisible, threads: navIndex.threadsByKey }),
-    ({ visible, threads }) => {
-      if (!visible) {
+    () => (body ? null : { visible: layout.sidebarVisible, threads: navIndex.threadsByKey }),
+    (next) => {
+      if (!next) return;
+      if (!next.visible) {
         contextMenu = null;
         renamingKey = null;
         return;
       }
-      if (contextMenu && !threads.has(contextMenu.entry.key)) contextMenu = null;
-      if (renamingKey && !threads.has(renamingKey)) renamingKey = null;
+      if (contextMenu && !next.threads.has(contextMenu.entry.key)) contextMenu = null;
+      if (renamingKey && !next.threads.has(renamingKey)) renamingKey = null;
     },
   );
 
   // The cursor starts on the open thread and moves to each thread that opens, once it is listed.
   let placedFor: string | null = null;
   $effect(() => {
-    if (!layout.sidebarVisible || opened === null || opened === placedFor || !ids.includes(opened)) return;
+    if (body || !layout.sidebarVisible || opened === null || opened === placedFor || !ids.includes(opened)) return;
     placedFor = opened;
     nav.place("sidebar", opened);
   });
@@ -316,6 +317,7 @@
     data-sidebar-overlay={layout.sidebarOverlay ? "" : undefined}
     data-active={active || undefined}
     onpointerdown={() => {
+      if (body) return;
       nav.focus("sidebar");
       nav.focusRoot();
     }}
