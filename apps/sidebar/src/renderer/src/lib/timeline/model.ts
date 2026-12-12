@@ -3,26 +3,11 @@ import { buildTaskCardEntries } from "./isolation";
 import { listLeaves, paneSurfaceKey, singlePaneLayout } from "./layout";
 import { EMPTY_TIMELINE, parseTimelineState } from "./parse";
 import {
-  linkAgentThread,
-  linkCanvasBoard,
-  linkOutlinerThread,
   linkSurfaceRef,
   linkTab,
-  linkTerminal,
   moveSurfaceBetweenTasks,
   pruneLayoutField,
-  tasksForAgent,
-  tasksForCanvas,
-  tasksForOutliner,
-  tasksForTab,
-  tasksForTerminal,
-  toggleAgentThread,
-  toggleCanvasBoard,
-  toggleOutlinerThread,
-  toggleTabTask,
-  toggleTerminal,
   unlinkSurfaceRef,
-  unlinkTab,
   updateTaskInState,
 } from "./surface-links";
 import {
@@ -58,27 +43,26 @@ import {
   type WorkSession,
 } from "./types";
 
+export { EMPTY_TIMELINE, parseTimelineState };
 export {
-  EMPTY_TIMELINE,
   linkAgentThread,
   linkCanvasBoard,
   linkOutlinerThread,
+  linkSurfaceRef,
   linkTab,
   linkTerminal,
   moveSurfaceBetweenTasks,
-  parseTimelineState,
   tasksForAgent,
   tasksForCanvas,
   tasksForOutliner,
+  tasksForSurface,
   tasksForTab,
-  tasksForTerminal,
   toggleAgentThread,
-  toggleCanvasBoard,
   toggleOutlinerThread,
+  toggleSurfaceRef,
   toggleTabTask,
-  toggleTerminal,
   unlinkTab,
-};
+} from "./surface-links";
 
 export const BOUNCE_COALESCE_MS = 60_000;
 const MAX_CLOSED_TABS_PER_TASK = 20;
@@ -173,7 +157,7 @@ export function deleteTask(state: TimelineState, taskId: string, now: number): T
   };
 }
 
-export function removeClosedTab(state: TimelineState, taskId: string, url: string): TimelineState {
+function removeClosedTab(state: TimelineState, taskId: string, url: string): TimelineState {
   return updateTaskInState(state, taskId, (t) => ({ ...t, closedTabs: t.closedTabs.filter((c) => c.url !== url) }));
 }
 
@@ -426,50 +410,43 @@ function updateTerminalTitleInState(
   };
 }
 
+function updateClosedTitles(
+  closedLinks: readonly TaskClosedLink[] | undefined,
+  targetKey: string,
+  trimmed: string,
+): { readonly items: readonly TaskClosedLink[]; readonly changed: boolean } | null {
+  if (!closedLinks) return null;
+  return mapWithChanged(closedLinks, (c) =>
+    closedItemKey(c) === targetKey && c.title !== trimmed ? { ...c, title: trimmed } : c,
+  );
+}
+
 export function updateSurfaceTitleInState(state: TimelineState, surface: PaneSurface, title: string): TimelineState {
   const trimmed = title.trim();
   if (surface.kind === "terminal") return updateTerminalTitleInState(state, surface, trimmed);
   if (!trimmed || surface.kind === "browser" || surface.kind === "picker") return state;
+  const targetKey = paneSurfaceKey(surface);
+  if (!targetKey) return state;
   const updated = mapWithChanged(state.tasks, (task) => {
+    const closed = updateClosedTitles(task.closedLinks, targetKey, trimmed);
+    const closedPatch = closed?.changed ? { closedLinks: closed.items } : {};
     if (surface.kind === "agent") {
       const target = agentLinkKey(surface.environmentId, surface.threadId);
       const links = mapWithChanged(task.agentThreads, (a) =>
         agentLinkKey(a.environmentId, a.threadId) === target && a.title !== trimmed ? { ...a, title: trimmed } : a,
       );
-      const closed = task.closedLinks
-        ? mapWithChanged(task.closedLinks, (c) =>
-            c.kind === "agent" && agentLinkKey(c.environmentId, c.threadId) === target && c.title !== trimmed
-              ? { ...c, title: trimmed }
-              : c,
-          )
-        : null;
-      if (!links.changed && !closed?.changed) return task;
-      return { ...task, agentThreads: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+      return links.changed || closed?.changed ? { ...task, agentThreads: links.items, ...closedPatch } : task;
     }
     if (surface.kind === "outliner") {
       const links = mapWithChanged(task.outlinerThreads, (o) =>
         o.threadId === surface.threadId && o.title !== trimmed ? { ...o, title: trimmed } : o,
       );
-      const closed = task.closedLinks
-        ? mapWithChanged(task.closedLinks, (c) =>
-            c.kind === "outliner" && c.threadId === surface.threadId && c.title !== trimmed
-              ? { ...c, title: trimmed }
-              : c,
-          )
-        : null;
-      if (!links.changed && !closed?.changed) return task;
-      return { ...task, outlinerThreads: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+      return links.changed || closed?.changed ? { ...task, outlinerThreads: links.items, ...closedPatch } : task;
     }
     const links = mapWithChanged(task.canvasBoards, (c) =>
       c.boardId === surface.boardId && c.title !== trimmed ? { ...c, title: trimmed } : c,
     );
-    const closed = task.closedLinks
-      ? mapWithChanged(task.closedLinks, (c) =>
-          c.kind === "canvas" && c.boardId === surface.boardId && c.title !== trimmed ? { ...c, title: trimmed } : c,
-        )
-      : null;
-    if (!links.changed && !closed?.changed) return task;
-    return { ...task, canvasBoards: links.items, ...(closed ? { closedLinks: closed.items } : {}) };
+    return links.changed || closed?.changed ? { ...task, canvasBoards: links.items, ...closedPatch } : task;
   });
   return updated.changed ? { ...state, tasks: updated.items } : state;
 }
@@ -625,7 +602,7 @@ export function recordTaskItemFocus(
   });
 }
 
-export function findTaskByOutlinerThread(state: TimelineState, threadId: string): TimelineTask | null {
+function findTaskByOutlinerThread(state: TimelineState, threadId: string): TimelineTask | null {
   return state.tasks.find((t) => t.outlinerThreads.some((o) => o.threadId === threadId)) ?? null;
 }
 

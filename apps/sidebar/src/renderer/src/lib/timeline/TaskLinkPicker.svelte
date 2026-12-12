@@ -246,7 +246,7 @@
           {@render linkRow(
             linkedOutlinerIds.has(thread.id),
             thread.title,
-            () => ctrl.timeline.toggleOutlinerThread(task.id, { threadId: thread.id, title: thread.title }),
+            () => ctrl.timeline.toggleSurface(task.id, { kind: "outliner", threadId: thread.id, title: thread.title }),
             "list-tree",
           )}
         {:else}
@@ -262,7 +262,8 @@
             linkedAgentKeys.has(agent.key),
             agent.title,
             () =>
-              ctrl.timeline.toggleAgentThread(task.id, {
+              ctrl.timeline.toggleSurface(task.id, {
+                kind: "agent",
                 environmentId: agent.environmentId,
                 threadId: agent.threadId,
                 title: agent.title,
@@ -291,7 +292,7 @@
           {@render linkRow(
             linkedCanvasIds.has(board.id),
             board.title,
-            () => ctrl.timeline.toggleCanvasBoard(task.id, { boardId: board.id, title: board.title }),
+            () => ctrl.timeline.toggleSurface(task.id, { kind: "canvas", boardId: board.id, title: board.title }),
             "pen",
           )}
         {:else}
@@ -366,7 +367,8 @@
             linkedTerminalKeys.has(term.key),
             term.title,
             () =>
-              ctrl.timeline.toggleTerminal(task.id, {
+              ctrl.timeline.toggleSurface(task.id, {
+                kind: "terminal",
                 environmentId: term.environmentId,
                 threadId: term.threadId,
                 terminalId: term.terminalId,
@@ -429,7 +431,7 @@
           {@render linkRow(
             linkedTabUids.has(tab.uid),
             tab.title || tab.url,
-            () => ctrl.timeline.toggleTabTask(task.id, tab.uid),
+            () => ctrl.timeline.toggleSurface(task.id, { kind: "browser", tabUid: tab.uid }),
             "globe",
             undefined,
             tab.favicon,

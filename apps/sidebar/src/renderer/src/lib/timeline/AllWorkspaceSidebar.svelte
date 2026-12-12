@@ -570,7 +570,7 @@
           selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
           focused={isCursor}
           visible={stageVisible}
-          otherTasks={ctrl.timeline.tasksForTab(tab.uid)}
+          otherTasks={ctrl.timeline.tasksForSurface({ kind: "browser", tabUid: tab.uid })}
           removeLabel={copyPlain("browser.sidebar.close_tab")}
           onOpen={(e: MouseEvent) => {
             ctrl.openBrowserTab(tab.uid, e.shiftKey);
@@ -727,7 +727,11 @@
         {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const rowSelected = isCursor || stageFocused || (sidebarFocused && stageVisible)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
-        {@const otherTasks = ctrl.timeline.tasksForAgent(thread.environmentId, thread.threadId)}
+        {@const otherTasks = ctrl.timeline.tasksForSurface({
+          kind: "agent",
+          environmentId: thread.environmentId,
+          threadId: thread.threadId,
+        })}
         {@const visual = agentStatusVisual(thread.status)}
         {@const question = !thread.archived && thread.status === "input" ? (thread.questionPreview ?? null) : null}
         {@const hasGlyph = showStatusGlyph(thread.status, thread.archived)}
@@ -937,11 +941,12 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForTerminal(
-            row.terminal.environmentId,
-            row.terminal.threadId,
-            row.terminal.terminalId,
-          )}
+          otherTasks={ctrl.timeline.tasksForSurface({
+            kind: "terminal",
+            environmentId: row.terminal.environmentId,
+            threadId: row.terminal.threadId,
+            terminalId: row.terminal.terminalId,
+          })}
           removeLabel={copyPlain("browser.timeline.all_close_terminal")}
           onOpen={(e: MouseEvent) => {
             ctrl.openTerminal(
@@ -984,7 +989,7 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForCanvas(row.board.id)}
+          otherTasks={ctrl.timeline.tasksForSurface({ kind: "canvas", boardId: row.board.id })}
           onOpen={(e: MouseEvent) => {
             ctrl.openCanvasBoard(row.board.id, e.shiftKey);
             exitSidebarToStage();
@@ -1010,7 +1015,7 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={ctrl.timeline.tasksForOutliner(row.thread.id)}
+          otherTasks={ctrl.timeline.tasksForSurface({ kind: "outliner", threadId: row.thread.id })}
           onOpen={(e: MouseEvent) => {
             ctrl.openOutlinerThread(row.thread.id, e.shiftKey);
             exitSidebarToStage();
@@ -1098,7 +1103,7 @@
   <TabTaskMenu
     tab={tabTarget}
     tasks={ctrl.timeline.state.tasks}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleTabTask(taskId, tabTarget.uid)}
+    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
     onCloseTabEverywhere={() => {
       ctrl.closeTab(tabTarget.uid);
       assignTabTarget = null;

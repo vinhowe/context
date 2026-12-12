@@ -183,7 +183,7 @@
 
   function closeItemSoft(taskId: string, item: TaskSidebarItem): void {
     if (item.kind === "tab") {
-      if (ctrl.timeline.tasksForTab(item.tab.uid).length > 1) {
+      if (ctrl.timeline.tasksForSurface({ kind: "browser", tabUid: item.tab.uid }).length > 1) {
         ctrl.timeline.closeSharedTabInTask(taskId, item.tab);
         ctrl.pruneSlots();
       } else {
@@ -192,7 +192,7 @@
       return;
     }
     if (item.kind === "terminal") {
-      ctrl.timeline.toggleTerminal(taskId, item.link);
+      ctrl.timeline.toggleSurface(taskId, { kind: "terminal", ...item.link });
       ctrl.pruneSlots();
       return;
     }
@@ -918,7 +918,7 @@
     tab={tabTarget}
     tasks={ctrl.timeline.state.tasks}
     activeTaskId={ctrl.timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleTabTask(taskId, tabTarget.uid)}
+    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
     onCloseTabEverywhere={() => {
       ctrl.closeTab(tabTarget.uid);
       assignTabTarget = null;

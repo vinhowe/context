@@ -178,11 +178,7 @@
   }
 
   function ownersForItem(item: TaskSidebarItem): readonly TimelineTask[] {
-    if (item.kind === "tab") return ctrl.timeline.tasksForTab(item.tab.uid);
-    if (item.kind === "outliner") return ctrl.timeline.tasksForOutliner(item.link.threadId);
-    if (item.kind === "agent") return ctrl.timeline.tasksForAgent(item.link.environmentId, item.link.threadId);
-    if (item.kind === "canvas") return ctrl.timeline.tasksForCanvas(item.link.boardId);
-    return ctrl.timeline.tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId);
+    return ctrl.timeline.tasksForSurface(sidebarItemSurface(item));
   }
 
   function openItem(item: TaskSidebarItem, split: boolean): void {
@@ -218,7 +214,7 @@
       return;
     }
     if (item.kind === "terminal") {
-      ctrl.timeline.toggleTerminal(taskId, item.link);
+      ctrl.timeline.toggleSurface(taskId, { kind: "terminal", ...item.link });
       ctrl.pruneSlots();
       return;
     }

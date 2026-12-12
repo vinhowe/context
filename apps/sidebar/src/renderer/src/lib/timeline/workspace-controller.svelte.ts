@@ -714,27 +714,9 @@ export class WorkspaceController {
 
   linkSurfaceToActiveTask(surface: PaneSurface, title: string): void {
     const taskId = this.timeline.state.activeTaskId;
-    if (!taskId) return;
-    if (surface.kind === "browser") this.timeline.linkTab(taskId, surface.tabUid);
-    else if (surface.kind === "agent") {
-      this.timeline.linkAgentThread(taskId, {
-        environmentId: surface.environmentId,
-        threadId: surface.threadId,
-        title,
-      });
-    } else if (surface.kind === "canvas") {
-      this.timeline.linkCanvasBoard(taskId, { boardId: surface.boardId, title });
-    } else if (surface.kind === "outliner") {
-      this.timeline.linkOutlinerThread(taskId, { threadId: surface.threadId, title });
-    } else if (surface.kind === "terminal") {
-      this.timeline.linkTerminal(taskId, {
-        environmentId: surface.environmentId,
-        threadId: surface.threadId,
-        terminalId: surface.terminalId,
-        ...(surface.cwd ? { cwd: surface.cwd } : {}),
-        title,
-      });
-    }
+    if (!taskId || surface.kind === "picker") return;
+    if (surface.kind === "browser") this.timeline.linkSurface(taskId, surface);
+    else this.timeline.linkSurface(taskId, { ...surface, title });
   }
 
   pruneSlots = (): void => {
@@ -788,7 +770,7 @@ export class WorkspaceController {
     void this.browserStore.openTab(url, partition).then((newUid) => {
       if (newUid === null) return;
       const surf: PaneSurface = { kind: "browser", tabUid: newUid };
-      if (targetTaskId) this.timeline.linkTab(targetTaskId, newUid);
+      if (targetTaskId) this.timeline.linkSurface(targetTaskId, surf);
       if (this.timeline.state.activeTaskId !== targetTaskId) return;
       if (split) this.timeline.openSurface(surf, "split-right");
       else if (targetPaneId) this.timeline.replacePaneSurface(targetPaneId, surf);
@@ -824,7 +806,7 @@ export class WorkspaceController {
       this.pruneSlots();
     }
     const targetId = split ? this.timeline.state.activeTaskId : taskId;
-    if (targetId) this.timeline.expectReopenForTask(targetId, snap);
+    if (targetId) this.timeline.expectOpenUrlForTask(targetId, snap.url);
     this.openNewBrowserTab(snap.url, undefined, split);
   };
 
@@ -945,7 +927,7 @@ export class WorkspaceController {
   createOutlinerForTask = async (taskId: string, name: string): Promise<void> => {
     await outlinerStore.init();
     const id = await createOutlinerThread(name);
-    this.timeline.linkOutlinerThread(taskId, { threadId: id, title: name });
+    this.timeline.linkSurface(taskId, { kind: "outliner", threadId: id, title: name });
     this.openOutlinerThread(id, true);
   };
 
@@ -953,7 +935,7 @@ export class WorkspaceController {
     const targetTaskId = this.timeline.state.activeTaskId;
     await outlinerStore.init();
     const id = await createOutlinerThread(name);
-    if (targetTaskId) this.timeline.linkOutlinerThread(targetTaskId, { threadId: id, title: name });
+    if (targetTaskId) this.timeline.linkSurface(targetTaskId, { kind: "outliner", threadId: id, title: name });
     if (this.timeline.state.activeTaskId === targetTaskId) {
       this.timeline.replacePaneSurface(paneId, { kind: "outliner", threadId: id });
     }
@@ -962,7 +944,7 @@ export class WorkspaceController {
   createCanvasForTask = async (taskId: string, title: string): Promise<void> => {
     const created = await this.canvasBoardsStore.createBoard(title);
     if (!created) return;
-    this.timeline.linkCanvasBoard(taskId, { boardId: created.id, title: created.title });
+    this.timeline.linkSurface(taskId, { kind: "canvas", boardId: created.id, title: created.title });
     this.openCanvasBoard(created.id, true);
   };
 
@@ -970,7 +952,8 @@ export class WorkspaceController {
     const targetTaskId = this.timeline.state.activeTaskId;
     const created = await this.canvasBoardsStore.createBoard(title);
     if (!created) return;
-    if (targetTaskId) this.timeline.linkCanvasBoard(targetTaskId, { boardId: created.id, title: created.title });
+    if (targetTaskId)
+      this.timeline.linkSurface(targetTaskId, { kind: "canvas", boardId: created.id, title: created.title });
     if (this.timeline.state.activeTaskId === targetTaskId) {
       this.timeline.replacePaneSurface(paneId, { kind: "canvas", boardId: created.id });
     }
@@ -1013,7 +996,7 @@ export class WorkspaceController {
       terminals: this.terminals,
     });
     if (!opened) return;
-    this.timeline.linkTerminal(taskId, opened);
+    this.timeline.linkSurface(taskId, { kind: "terminal", ...opened });
     this.openTerminal(
       {
         environmentId: opened.environmentId,
@@ -1037,7 +1020,7 @@ export class WorkspaceController {
       terminals: this.terminals,
     });
     if (!opened) return;
-    if (targetTaskId) this.timeline.linkTerminal(targetTaskId, opened);
+    if (targetTaskId) this.timeline.linkSurface(targetTaskId, { kind: "terminal", ...opened });
     if (this.timeline.state.activeTaskId === targetTaskId) {
       this.timeline.replacePaneSurface(paneId, {
         kind: "terminal",
