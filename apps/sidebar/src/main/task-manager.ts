@@ -1,27 +1,28 @@
-// Main-process Task Manager service for Context (Levels 1–4):
-// - Level 1: exact macOS phys_footprint via native proc_pid_rusage (fallback: workingSetSize)
-//            across every Electron process, WebContents, OOPIF subframe, extension SW, and local T3 sidecar.
-// - Level 2: V8 heap / Blink / DOM / JS Event Listener counters via own-renderer probes & CDP Performance.getMetrics
-//            (only while the Task Manager window is open; never collides with user DevTools).
-// - Level 3: Context shell surface breakdown (Canvas WASM + WebGPU est., Agents, Terminals, Outliner, Live Frames).
-// - Level 4: On-demand GC, Heap Snapshot (.heapsnapshot), 15s Allocation Sampling with live hotspot summary,
-//            Reload / Focus / End Process, and orphaned crashpad cleanup.
+// Main-process Task Manager service + dedicated #tasks window (Levels 1–4):
+// macOS phys_footprint, parallel own-renderer/CDP deep metrics, Level 3 shell telemetry,
+// and unified CDP/inspector Level 4 GC, 15s allocation sampling, heap snapshots, and process control.
 import { execFile } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import inspector from "node:inspector";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import v8 from "node:v8";
-import vm from "node:vm";
-import { app, shell, webContents, type ProcessMetric, type WebContents } from "electron";
+import {
+  app,
+  BrowserWindow,
+  nativeTheme,
+  shell,
+  webContents,
+  type ProcessMetric,
+  type Rectangle,
+  type WebContents,
+} from "electron";
+import type { AppMemoryStats } from "$shared/stats";
 import {
   analyzeProcessTrend,
-  type AllocationHotspot,
+  formatMemKb,
   type AllocationSampleReport,
-  type AppMemorySummary,
   type ProcessRow,
   type ProcessSample,
-  type RendererProbeResult,
   type TaskManagerAction,
   type TaskManagerActionResult,
   type TaskManagerSnapshot,
@@ -29,40 +30,24 @@ import {
 } from "$shared/task-manager";
 import type { BrowserManager } from "./browser/manager.js";
 import type { ContextWindow } from "./context-window.js";
+import { watchRenderer } from "./diag.js";
 import type { LiveFrameManager } from "./live-frames.js";
 import type { PopOuts } from "./popout.js";
+import { SessionStore } from "./session.js";
 import type { SidebarWindow } from "./window.js";
 import type { NativeWM } from "./wm.js";
 import type { WritingWindows } from "./writing.js";
 
-const LIVE_POLL_MS = 2_000;
-const MAX_LIVE_SAMPLES = 60;
-const ALLOC_SAMPLE_AUTO_STOP_MS = 15_000;
-const ALLOC_SAMPLING_INTERVAL_BYTES = 32_768;
-
-const OWN_RENDERER_PROBE_SCRIPT = `(() => {
-  try {
-    const out = {};
-    const pm = performance && performance.memory;
-    if (pm && typeof pm.usedJSHeapSize === "number") {
-      out.jsHeapUsedKb = Math.round(pm.usedJSHeapSize / 1024);
-      out.jsHeapTotalKb = Math.round(pm.totalJSHeapSize / 1024);
-    }
-    if (typeof document !== "undefined") {
-      out.domNodes = document.getElementsByTagName("*").length;
-    }
-    const bm = window.sidebar && typeof window.sidebar.blinkMemory === "function" ? window.sidebar.blinkMemory() : null;
-    if (bm && typeof bm.allocated === "number") out.blinkAllocatedKb = Math.round(bm.allocated);
-    const shellProbe = window.__contextMemoryProbe;
-    if (typeof shellProbe === "function") {
-      const items = shellProbe();
-      if (Array.isArray(items)) out.shellItems = items;
-    }
-    return out;
-  } catch {
-    return null;
-  }
-})()`;
+const OWN_PROBE_JS = `(() => { try {
+  const o = {}, pm = performance && performance.memory;
+  if (pm && typeof pm.usedJSHeapSize === "number") { o.jsHeapUsedKb = Math.round(pm.usedJSHeapSize / 1024); o.jsHeapTotalKb = Math.round(pm.totalJSHeapSize / 1024); }
+  if (typeof document !== "undefined") o.domNodes = document.getElementsByTagName("*").length;
+  const bm = window.sidebar?.blinkMemory?.();
+  if (bm && typeof bm.allocated === "number") o.blinkAllocatedKb = Math.round(bm.allocated);
+  const items = window.__contextMemoryProbe?.();
+  if (Array.isArray(items)) o.shellItems = items;
+  return o;
+} catch { return null; } })()`;
 
 export interface TaskManagerDeps {
   readonly getNative: () => NativeWM | null;
@@ -76,202 +61,126 @@ export interface TaskManagerDeps {
   readonly onSnapshot: (snapshot: TaskManagerSnapshot) => void;
 }
 
-interface AttributedTarget {
-  readonly kind: TaskProcessKind;
-  readonly title: string;
-  readonly subtitle?: string;
-  readonly webContentsId?: number;
-  readonly tabUid?: string;
-  readonly extensionId?: string;
-  readonly frameId?: string;
-  readonly isSelf?: boolean;
-  readonly isOwnRenderer?: boolean;
-}
+type Attributed = Pick<
+  ProcessRow,
+  "kind" | "title" | "subtitle" | "webContentsId" | "tabUid" | "isSelf" | "sharedTitles"
+> & { isOwn?: boolean };
+type CdpHandle = {
+  send: (m: string, p?: Record<string, unknown>) => Promise<unknown>;
+  onChunk: (cb: (c: string) => void) => () => void;
+  release: () => void;
+};
+type RawNode = {
+  id?: number;
+  selfSize?: number;
+  callFrame?: { functionName?: string; url?: string; lineNumber?: number };
+  children?: readonly RawNode[];
+};
+type RawProfile = { head?: RawNode; samples?: readonly { size?: number; nodeId?: number }[] };
 
-interface CdpMetrics {
-  readonly jsHeapUsedKb?: number;
-  readonly jsHeapTotalKb?: number;
-  readonly domNodes?: number;
-  readonly jsEventListeners?: number;
-  readonly documents?: number;
-}
-
-interface ActiveAllocSampler {
-  readonly pid: number;
-  readonly processTitle: string;
-  readonly startedAt: number;
-  readonly webContents?: WebContents;
-  readonly mainSession?: inspector.Session;
-  readonly tempAttached: boolean;
-  readonly timer: ReturnType<typeof setTimeout>;
-}
-
-interface RawSamplingNode {
-  readonly id?: number;
-  readonly selfSize?: number;
-  readonly callFrame?: {
-    readonly functionName?: string;
-    readonly url?: string;
-    readonly lineNumber?: number;
-  };
-  readonly children?: readonly RawSamplingNode[];
-}
-
-interface RawSamplingProfile {
-  readonly head?: RawSamplingNode;
-  readonly samples?: readonly { readonly size?: number; readonly nodeId?: number }[];
-}
-
-function hostFromUrl(raw: string): string {
+const pick = (a: string | undefined, b: string) => (a?.length ? a : b);
+const sleep = (ms: number) => new Promise<null>((r) => setTimeout(() => r(null), ms));
+const hostOf = (raw: string) => {
   try {
     const u = new URL(raw);
-    if (u.protocol === "http:" || u.protocol === "https:") return u.hostname;
-    if (u.protocol === "chrome-extension:") return u.hostname;
-    return u.origin === "null" ? raw.slice(0, 48) : u.origin;
+    return /^(https?|chrome-extension):$/.test(u.protocol)
+      ? u.hostname
+      : u.origin === "null"
+        ? raw.slice(0, 48)
+        : u.origin;
   } catch {
     return raw.slice(0, 48);
   }
-}
+};
 
-function safeFileSlug(label: string): string {
-  const cleaned = label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 36);
-  return cleaned || "process";
-}
-
-function parseElapsedSeconds(raw: string): number {
-  const trimmed = raw.trim();
-  let days = 0;
-  let rest = trimmed;
-  const dash = trimmed.indexOf("-");
-  if (dash !== -1) {
-    days = Number(trimmed.slice(0, dash)) || 0;
-    rest = trimmed.slice(dash + 1);
-  }
-  const parts = rest.split(":").map((p) => Number(p) || 0);
-  if (parts.length === 3) return days * 86_400 + (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60 + (parts[2] ?? 0);
-  if (parts.length === 2) return days * 86_400 + (parts[0] ?? 0) * 60 + (parts[1] ?? 0);
-  return days * 86_400 + (parts[0] ?? 0);
-}
-
-function findOrphanedCrashpadPids(): Promise<number[]> {
+function findOrphanedCrashpads(): Promise<number[]> {
   if (process.platform !== "darwin") return Promise.resolve([]);
   return new Promise((resolve) => {
-    execFile("ps", ["-axo", "pid=,ppid=,etime=,command="], { timeout: 2500 }, (err, stdout) => {
-      if (err || !stdout) {
-        resolve([]);
-        return;
+    execFile("ps", ["-axo", "pid=,ppid=,etime=,command="], { timeout: 2500 }, (err, out) => {
+      if (err || !out) return resolve([]);
+      let mainSec = -1;
+      const cands: [number, number][] = [];
+      for (const line of out.split("\n")) {
+        const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line);
+        if (!m) continue;
+        const [dStr, tStr] = (m[3] ?? "").includes("-") ? (m[3] ?? "").split("-") : ["0", m[3] ?? ""];
+        const sec =
+          (Number(dStr) || 0) * 86_400 + (tStr ?? "").split(":").reduce((a, v) => a * 60 + (Number(v) || 0), 0);
+        const pid = Number(m[1]);
+        if (pid === process.pid) mainSec = sec;
+        else if (
+          m[2] === "1" &&
+          (m[4] ?? "").includes("Context.app") &&
+          (m[4] ?? "").includes("chrome_crashpad_handler")
+        )
+          cands.push([pid, sec]);
       }
-      const lines = stdout.split("\n");
-      let mainElapsedSec = -1;
-      const candidates: { pid: number; elapsedSec: number }[] = [];
-      for (const line of lines) {
-        const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line);
-        if (!match) continue;
-        const pid = Number(match[1]);
-        const ppid = Number(match[2]);
-        const elapsedSec = parseElapsedSeconds(match[3] ?? "");
-        const cmd = match[4] ?? "";
-        if (pid === process.pid) {
-          mainElapsedSec = elapsedSec;
-        } else if (ppid === 1 && cmd.includes("Context.app") && cmd.includes("chrome_crashpad_handler")) {
-          candidates.push({ pid, elapsedSec });
-        }
-      }
-      if (mainElapsedSec < 0) {
-        resolve([]);
-        return;
-      }
-      // Only crashpad handlers that predate the current Context main process by >10s are orphans.
-      resolve(candidates.filter((c) => c.elapsedSec > mainElapsedSec + 10).map((c) => c.pid));
+      resolve(mainSec < 0 ? [] : cands.filter(([, s]) => s > mainSec + 10).map(([p]) => p));
     });
   });
 }
 
-function readLocalT3SidecarPid(): { pid: number; origin: string } | null {
-  const runtimePath = join(homedir(), ".t3", "userdata", "server-runtime.json");
-  if (!existsSync(runtimePath)) return null;
+function readLocalT3(): { pid: number; origin: string } | null {
+  const p = join(homedir(), ".t3", "userdata", "server-runtime.json");
+  if (!existsSync(p)) return null;
   try {
-    const parsed: unknown = JSON.parse(readFileSync(runtimePath, "utf8"));
-    if (typeof parsed !== "object" || parsed === null) return null;
-    const rec = parsed as Record<string, unknown>;
-    if (typeof rec.pid !== "number" || !Number.isInteger(rec.pid) || rec.pid <= 0) return null;
-    if (typeof rec.origin !== "string") return null;
-    process.kill(rec.pid, 0);
-    return { pid: rec.pid, origin: rec.origin };
+    const r = JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
+    if (typeof r.pid !== "number" || !Number.isInteger(r.pid) || r.pid <= 0 || typeof r.origin !== "string")
+      return null;
+    process.kill(r.pid, 0);
+    return { pid: r.pid, origin: r.origin };
   } catch {
     return null;
   }
 }
 
-function summarizeSamplingProfile(profile: RawSamplingProfile): { totalKb: number; hotspots: AllocationHotspot[] } {
-  const selfByNode = new Map<number, number>();
+function summarizeProfile(profile: RawProfile) {
+  const selfById = new Map<number, number>();
   for (const s of profile.samples ?? []) {
-    if (typeof s.nodeId === "number" && typeof s.size === "number" && s.size > 0) {
-      selfByNode.set(s.nodeId, (selfByNode.get(s.nodeId) ?? 0) + s.size);
-    }
+    if (typeof s.nodeId === "number" && typeof s.size === "number" && s.size > 0)
+      selfById.set(s.nodeId, (selfById.get(s.nodeId) ?? 0) + s.size);
   }
-
-  const agg = new Map<string, { functionName: string; url: string; lineNumber: number; self: number; total: number }>();
-  let totalBytes = 0;
-
-  const walk = (node: RawSamplingNode | undefined): number => {
-    if (!node) return 0;
-    const nodeSelf = (node.selfSize ?? 0) + (typeof node.id === "number" ? (selfByNode.get(node.id) ?? 0) : 0);
-    let childrenTotal = 0;
-    for (const child of node.children ?? []) childrenTotal += walk(child);
-    const nodeTotal = nodeSelf + childrenTotal;
-    const fn = node.callFrame?.functionName?.length ? node.callFrame.functionName : "(anonymous)";
-    const url = node.callFrame?.url ?? "";
-    const line = (node.callFrame?.lineNumber ?? 0) + 1;
-    if (nodeSelf > 0 && fn !== "(root)" && fn !== "(program)" && fn !== "(idle)") {
-      totalBytes += nodeSelf;
-      const key = `${fn}\0${url}\0${line}`;
-      const prev = agg.get(key);
-      if (prev) {
-        prev.self += nodeSelf;
-        prev.total += nodeTotal;
-      } else {
-        agg.set(key, { functionName: fn, url, lineNumber: line, self: nodeSelf, total: nodeTotal });
-      }
+  const agg = new Map<string, AllocationSampleReport["hotspots"][number]>();
+  let total = 0;
+  const walk = (n: RawNode | undefined) => {
+    if (!n) return;
+    const self = (n.selfSize ?? 0) + (typeof n.id === "number" ? (selfById.get(n.id) ?? 0) : 0);
+    const fn = pick(n.callFrame?.functionName, "(anonymous)");
+    if (self > 0 && fn !== "(root)" && fn !== "(program)" && fn !== "(idle)") {
+      total += self;
+      const url = n.callFrame?.url ?? "";
+      const lineNumber = (n.callFrame?.lineNumber ?? 0) + 1;
+      const key = `${fn}\0${url}\0${lineNumber}`;
+      const cur = agg.get(key);
+      if (cur) cur.selfKb += self / 1024;
+      else agg.set(key, { functionName: fn, url, lineNumber, selfKb: self / 1024 });
     }
-    return nodeTotal;
+    for (const c of n.children ?? []) walk(c);
   };
-
   walk(profile.head);
   const hotspots = [...agg.values()]
-    .sort((a, b) => b.self - a.self || b.total - a.total)
+    .sort((a, b) => b.selfKb - a.selfKb)
     .slice(0, 12)
-    .map((h) => ({
-      functionName: h.functionName,
-      url: h.url,
-      lineNumber: h.lineNumber,
-      selfKb: Math.round((h.self / 1024) * 10) / 10,
-      totalKb: Math.round((h.total / 1024) * 10) / 10,
-    }));
-  return { totalKb: Math.round((totalBytes / 1024) * 10) / 10, hotspots };
+    .map((h) => ({ ...h, selfKb: Math.round(h.selfKb * 10) / 10 }));
+  return { totalKb: Math.round((total / 1024) * 10) / 10, hotspots };
 }
 
-function triggerMainProcessGc(): boolean {
-  try {
-    const g = globalThis as { gc?: () => void };
-    if (typeof g.gc === "function") {
-      g.gc();
-      return true;
-    }
-    v8.setFlagsFromString("--expose_gc");
-    const runGc = vm.runInNewContext("gc") as unknown;
-    if (typeof runGc === "function") {
-      (runGc as () => void)();
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
+function summarizeRows(
+  rows: readonly { title: string; footprintKb: number; isSelf?: boolean }[],
+  footprintSource: "phys_footprint" | "working_set",
+  leakSuspectCount: number,
+): Omit<AppMemoryStats, "samples" | "updatedAt"> {
+  const counted = rows.filter((r) => !r.isSelf);
+  return {
+    totalGb: Math.round((counted.reduce((a, r) => a + r.footprintKb, 0) / 1_048_576) * 100) / 100,
+    processCount: rows.length,
+    leakSuspectCount,
+    footprintSource,
+    topConsumers: [...counted]
+      .sort((a, b) => b.footprintKb - a.footprintKb)
+      .slice(0, 3)
+      .map((r) => ({ label: r.title, footprintMb: Math.round(r.footprintKb / 1024) })),
+  };
 }
 
 export class TaskManagerService {
@@ -280,416 +189,253 @@ export class TaskManagerService {
   private active = false;
   private deepMetricsEnabled = true;
   private readonly history = new Map<string, ProcessSample[]>();
-  private readonly attachedDebuggers = new Set<WebContents>();
-  private readonly watchedDevTools = new WeakSet<WebContents>();
-  private orphanedCrashpads: number[] = [];
-  private activeSampler: ActiveAllocSampler | null = null;
-  private lastAllocReport: AllocationSampleReport | null = null;
-  private lastSnapshot: TaskManagerSnapshot | null = null;
+  private readonly attached = new Set<WebContents>();
+  private readonly watched = new WeakSet<WebContents>();
+  private orphans: number[] = [];
+  private sampler: {
+    pid: number;
+    title: string;
+    startedAt: number;
+    cdp: CdpHandle;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private lastAlloc: AllocationSampleReport | null = null;
+  private lastSnap: TaskManagerSnapshot | null = null;
 
   constructor(private readonly deps: TaskManagerDeps) {}
 
-  /** Lightweight summary for the Sidebar bottom stats pod (zero CDP, zero subprocesses). */
-  sampleAppSummary(): AppMemorySummary {
-    const metrics = app.getAppMetrics();
-    const pids = metrics.map((m) => m.pid);
-    const footprints = this.readFootprints(pids);
-    const footprintSource = footprints ? "phys_footprint" : "working_set";
-    const labels = this.buildPidAttributionMap();
-
-    let totalKb = 0;
-    const consumers: { label: string; footprintMb: number; kind: TaskProcessKind }[] = [];
-    for (const m of metrics) {
-      const fp = footprints?.[String(m.pid)];
-      const kb = fp ? fp.footprintKb : m.memory.workingSetSize;
-      totalKb += kb;
-      const attr = this.describeMetric(m, labels);
-      if (attr.isSelf) continue;
-      consumers.push({
-        label: attr.title,
-        footprintMb: Math.round(kb / 1024),
-        kind: attr.kind,
-      });
+  sampleAppSummary(): Omit<AppMemoryStats, "samples" | "updatedAt"> {
+    if (this.active && this.lastSnap && Date.now() - this.lastSnap.at < 5_000) {
+      return summarizeRows(
+        this.lastSnap.processes,
+        this.lastSnap.footprintSource,
+        this.lastSnap.processes.filter((r) => r.leakLevel !== "none").length,
+      );
     }
-    consumers.sort((a, b) => b.footprintMb - a.footprintMb);
-    const leakSuspectCount = this.lastSnapshot?.leakSuspectCount ?? 0;
-    return {
-      totalGb: Math.round((totalKb / (1024 * 1024)) * 100) / 100,
-      processCount: metrics.length,
-      leakSuspectCount,
-      footprintSource,
-      topConsumers: consumers.slice(0, 3),
-    };
+    const { items, footprints } = this.measureProcesses();
+    const rows = items.map(({ m, attr }) => ({
+      title: attr.title,
+      isSelf: attr.isSelf,
+      footprintKb: footprints?.[String(m.pid)]?.footprintKb ?? m.memory.workingSetSize,
+    }));
+    return summarizeRows(
+      rows,
+      footprints ? "phys_footprint" : "working_set",
+      this.lastSnap?.processes.filter((r) => r.leakLevel !== "none").length ?? 0,
+    );
   }
 
-  /** Called when the Task Manager window opens or closes. Starts/stops 2s polling and CDP sessions. */
   setActive(active: boolean): void {
     if (this.active === active) return;
     this.active = active;
     if (active) {
-      void this.refreshOrphanCrashpads();
+      void findOrphanedCrashpads().then((p) => (this.orphans = p));
       void this.refresh();
-      this.liveTimer = setInterval(() => {
-        void this.refresh();
-      }, LIVE_POLL_MS);
+      this.liveTimer = setInterval(() => void this.refresh(), 2_000);
       this.liveTimer.unref();
     } else {
-      if (this.liveTimer) {
-        clearInterval(this.liveTimer);
-        this.liveTimer = null;
-      }
-      void this.stopAllocationSampling();
-      this.detachAllDebuggers();
+      if (this.liveTimer) clearInterval(this.liveTimer);
+      this.liveTimer = null;
+      void this.stopSampling();
+      for (const wc of [...this.attached]) this.detach(wc);
     }
   }
 
   dispose(): void {
     this.setActive(false);
   }
-
   getLatestSnapshot(): TaskManagerSnapshot | null {
-    return this.lastSnapshot;
+    return this.lastSnap;
+  }
+  refresh(): Promise<TaskManagerSnapshot> {
+    this.inflight ??= this.collectSnapshot().finally(() => (this.inflight = null));
+    return this.inflight;
   }
 
-  async refresh(): Promise<TaskManagerSnapshot> {
-    if (this.inflight) return this.inflight;
-    const p = this.collectSnapshot().finally(() => {
-      this.inflight = null;
-    });
-    this.inflight = p;
-    return p;
-  }
-
-  async performAction(action: TaskManagerAction): Promise<TaskManagerActionResult> {
-    if (action.kind === "set-deep-metrics") {
-      this.deepMetricsEnabled = action.enabled;
-      if (!action.enabled) this.detachAllDebuggers();
-      await this.refresh();
-      return { ok: true };
-    }
-    if (action.kind === "reveal-file") {
-      shell.showItemInFolder(action.path);
-      return { ok: true };
-    }
-    if (action.kind === "cleanup-crashpads") {
-      return this.cleanupOrphanCrashpads();
-    }
-    if (action.kind === "focus") {
-      return this.focusTarget(action);
-    }
-    if (action.kind === "reload") {
-      const wc = webContents.fromId(action.webContentsId);
-      if (!wc || wc.isDestroyed()) return { ok: false, message: "Process is no longer active." };
-      wc.reload();
-      return { ok: true, message: "Reloaded." };
-    }
-    if (action.kind === "kill") {
-      return this.killTarget(action);
-    }
-    if (action.kind === "gc") {
-      return this.runGc(action.pid, action.webContentsId);
-    }
-    if (action.kind === "snapshot") {
-      return this.takeHeapSnapshot(action.pid, action.webContentsId, action.title);
-    }
-    if (action.kind === "sample-start") {
-      return this.startAllocationSampling(action.pid, action.webContentsId, action.title);
-    }
-    return this.stopAllocationSampling();
-  }
-
-  private readFootprints(pids: readonly number[]): Record<string, { footprintKb: number; residentKb: number }> | null {
-    const native = this.deps.getNative();
-    if (!native?.processFootprints) return null;
+  async performAction(a: TaskManagerAction): Promise<TaskManagerActionResult> {
     try {
-      const map = native.processFootprints(pids);
-      return Object.keys(map).length > 0 ? map : null;
+      switch (a.kind) {
+        case "set-deep-metrics":
+          this.deepMetricsEnabled = a.enabled;
+          if (!a.enabled) for (const wc of [...this.attached]) this.detach(wc);
+          await this.refresh();
+          return { ok: true };
+        case "reveal-file":
+          shell.showItemInFolder(a.path);
+          return { ok: true };
+        case "cleanup-crashpads": {
+          let n = 0;
+          for (const pid of await findOrphanedCrashpads()) {
+            try {
+              process.kill(pid, "SIGTERM");
+              n += 1;
+            } catch {
+              /* Already exited. */
+            }
+          }
+          this.orphans = await findOrphanedCrashpads();
+          await this.refresh();
+          return {
+            ok: true,
+            message: n ? `Cleaned up ${n} stale crashpad handler${n === 1 ? "" : "s"}.` : "None found.",
+          };
+        }
+        case "reload": {
+          const wc = webContents.fromId(a.webContentsId);
+          if (!wc || wc.isDestroyed()) throw new Error("Process is no longer active.");
+          wc.reload();
+          return { ok: true, message: "Reloaded." };
+        }
+        case "focus":
+          return this.focusTarget(a);
+        case "kill":
+          return await this.killTarget(a);
+        case "gc":
+          return await this.runGc(a.pid, a.webContentsId);
+        case "snapshot":
+          return await this.takeSnapshot(a.pid, a.webContentsId, a.title ?? "process");
+        case "sample-start":
+          return await this.startSampling(a.pid, a.webContentsId, a.title ?? "process");
+        case "sample-stop":
+          return await this.stopSampling();
+      }
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  private readFootprints(pids: readonly number[]) {
+    try {
+      const map = this.deps.getNative()?.processFootprints?.(pids);
+      return map && Object.keys(map).length ? map : null;
     } catch {
       return null;
     }
   }
 
-  private async refreshOrphanCrashpads(): Promise<void> {
-    this.orphanedCrashpads = await findOrphanedCrashpadPids();
+  private measureProcesses(extraPids: readonly number[] = []) {
+    const metrics = app.getAppMetrics();
+    const footprints = this.readFootprints([...metrics.map((m) => m.pid), ...extraPids]);
+    const byPid = this.buildPidMap();
+    return { footprints, items: metrics.map((m) => ({ m, attr: this.describe(m, byPid) })) };
   }
 
-  private async cleanupOrphanCrashpads(): Promise<TaskManagerActionResult> {
-    const orphans = await findOrphanedCrashpadPids();
-    let killed = 0;
-    for (const pid of orphans) {
-      try {
-        process.kill(pid, "SIGTERM");
-        killed += 1;
-      } catch {
-        // Already exited or not owned.
-      }
-    }
-    this.orphanedCrashpads = await findOrphanedCrashpadPids();
-    await this.refresh();
-    return {
-      ok: true,
-      message: killed > 0 ? `Cleaned up ${killed} orphaned crashpad handler${killed === 1 ? "" : "s"}.` : "None found.",
-    };
-  }
-
-  private buildPidAttributionMap(): Map<number, AttributedTarget[]> {
-    const byPid = new Map<number, AttributedTarget[]>();
-    const push = (pid: number, target: AttributedTarget): void => {
+  private buildPidMap(): Map<number, Attributed[]> {
+    const byPid = new Map<number, Attributed[]>();
+    const add = (pid: number, t: Attributed) => {
       if (!Number.isInteger(pid) || pid <= 0) return;
       const list = byPid.get(pid);
-      if (list) list.push(target);
-      else byPid.set(pid, [target]);
+      if (list) list.push(t);
+      else byPid.set(pid, [t]);
+    };
+    const byWc = new Map<number, Attributed>();
+    const mk = (kind: TaskProcessKind, title: string, subtitle?: string, extra?: Partial<Attributed>): Attributed => ({
+      kind,
+      title,
+      subtitle,
+      ...extra,
+    });
+    const reg = (id: number | undefined, t: Attributed) => {
+      if (id !== undefined) byWc.set(id, { ...t, webContentsId: id });
     };
 
-    const sidebarWc = this.deps.getSidebar()?.win.webContents ?? null;
-    const contextWc = this.deps.getContext()?.shellWebContents() ?? null;
-    const writingWc = this.deps.getWriting()?.webContents() ?? null;
-    const tmWc = this.deps.getTaskManagerWebContents();
+    const own = { isOwn: true };
+    reg(this.deps.getSidebar()?.win.webContents.id, mk("sidebar", "Sidebar", "Docked strip", own));
+    reg(
+      this.deps.getContext()?.shellWebContents()?.id,
+      mk("context", "Context Shell", "Agents, Canvas, Outliner, Terminals", own),
+    );
+    reg(this.deps.getWriting()?.webContents()?.id, mk("writing", "Writing", "Notes window", own));
+    reg(
+      this.deps.getTaskManagerWebContents()?.id,
+      mk("task-manager", "Task Manager", "This window", { isSelf: true, isOwn: true }),
+    );
+    for (const p of this.deps.getPopouts()?.inspectPopouts() ?? [])
+      reg(p.webContentsId, mk("popout", pick(p.thread, "Popout Window"), undefined, own));
+    for (const f of this.deps.getLiveFrames()?.inspectFrames() ?? [])
+      reg(f.webContentsId, mk("live-frame", `Live Frame: ${f.title}`, hostOf(f.url)));
+
     const browser = this.deps.getBrowser();
-    const liveFrames = this.deps.getLiveFrames();
-    const popouts = this.deps.getPopouts();
-
-    const tabByWcId = new Map<number, { uid: string; title: string; url: string }>();
-    const devtoolsByWcId = new Map<number, { uid: string; title: string }>();
     for (const t of browser?.pool.inspectLiveTabs() ?? []) {
-      tabByWcId.set(t.webContentsId, { uid: t.uid, title: t.title, url: t.url });
-      if (t.devtoolsWebContentsId !== null) {
-        devtoolsByWcId.set(t.devtoolsWebContentsId, { uid: t.uid, title: t.title });
-      }
+      reg(
+        t.webContentsId,
+        mk("tab", pick(t.title, pick(hostOf(t.url), "Browser Tab")), hostOf(t.url), { tabUid: t.uid }),
+      );
+      if (t.devtoolsWebContentsId !== null)
+        reg(t.devtoolsWebContentsId, mk("devtools", `DevTools: ${t.title}`, undefined, { tabUid: t.uid }));
     }
-
-    const frameByWcId = new Map<number, { frameId: string; url: string; title: string }>();
-    for (const f of liveFrames?.inspectFrames() ?? []) {
-      frameByWcId.set(f.webContentsId, f);
+    const exts = new Map((browser?.browserSession.extensions.getAllExtensions() ?? []).map((e) => [e.id, e.name]));
+    const allWcs = webContents.getAllWebContents().filter((wc) => !wc.isDestroyed());
+    for (const sw of Object.values(browser?.browserSession.serviceWorkers.getAllRunning() ?? {})) {
+      if (!sw.scope.startsWith("chrome-extension://") || typeof sw.renderProcessId !== "number") continue;
+      const host = allWcs.find((w) => w.getProcessId() === sw.renderProcessId);
+      const id = hostOf(sw.scope);
+      if (host) add(host.getOSProcessId(), mk("extension", `Extension: ${exts.get(id) ?? id}`, "Service worker"));
     }
-
-    const popoutByWcId = new Map<number, string>();
-    for (const p of popouts?.inspectPopouts() ?? []) {
-      popoutByWcId.set(p.webContentsId, p.thread);
-    }
-
-    const extById = new Map<string, string>();
-    for (const ext of browser?.browserSession.extensions.getAllExtensions() ?? []) {
-      extById.set(ext.id, ext.name);
-    }
-
-    // Running extension service workers (Chrome MV3 extensions)
-    if (browser) {
-      const runningSw = browser.browserSession.serviceWorkers.getAllRunning();
-      for (const sw of Object.values(runningSw)) {
-        if (!sw.scope.startsWith("chrome-extension://")) continue;
-        const extId = hostFromUrl(sw.scope);
-        const extName = extById.get(extId) ?? extId;
-        // ServiceWorkerInfo.renderProcessId is Chromium's internal ID; match via WebContents below or label if OS pid matches.
-        if (typeof sw.renderProcessId === "number") {
-          for (const wc of webContents.getAllWebContents()) {
-            if (!wc.isDestroyed() && wc.getProcessId() === sw.renderProcessId) {
-              push(wc.getOSProcessId(), {
-                kind: "extension",
-                title: `Extension: ${extName}`,
-                subtitle: "Service worker",
-                extensionId: extId,
-              });
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    for (const wc of webContents.getAllWebContents()) {
-      if (wc.isDestroyed()) continue;
+    for (const wc of allWcs) {
       const pid = wc.getOSProcessId();
       const url = wc.getURL();
-
-      if (sidebarWc && wc.id === sidebarWc.id) {
-        push(pid, {
-          kind: "sidebar",
-          title: "Sidebar",
-          subtitle: "Docked strip",
-          webContentsId: wc.id,
-          isOwnRenderer: true,
-        });
-      } else if (contextWc && wc.id === contextWc.id) {
-        push(pid, {
-          kind: "context",
-          title: "Context Shell",
-          subtitle: "Agents, Canvas, Outliner, Terminals",
-          webContentsId: wc.id,
-          isOwnRenderer: true,
-        });
-      } else if (writingWc && wc.id === writingWc.id) {
-        push(pid, {
-          kind: "writing",
-          title: "Writing",
-          subtitle: "Notes window",
-          webContentsId: wc.id,
-          isOwnRenderer: true,
-        });
-      } else if (tmWc && wc.id === tmWc.id) {
-        push(pid, {
-          kind: "task-manager",
-          title: "Task Manager",
-          subtitle: "This window",
-          webContentsId: wc.id,
-          isSelf: true,
-          isOwnRenderer: true,
-        });
-      } else if (popoutByWcId.has(wc.id)) {
-        const thread = popoutByWcId.get(wc.id) ?? "";
-        push(pid, {
-          kind: "popout",
-          title: thread ? `Popout: ${thread}` : "Popout Window",
-          webContentsId: wc.id,
-          isOwnRenderer: true,
-        });
-      } else if (tabByWcId.has(wc.id)) {
-        const tab = tabByWcId.get(wc.id);
-        if (tab) {
-          push(pid, {
-            kind: "tab",
-            title: tab.title || hostFromUrl(tab.url) || "Browser Tab",
-            subtitle: hostFromUrl(tab.url),
-            webContentsId: wc.id,
-            tabUid: tab.uid,
-          });
-        }
-      } else if (devtoolsByWcId.has(wc.id)) {
-        const dt = devtoolsByWcId.get(wc.id);
-        push(pid, {
-          kind: "devtools",
-          title: dt ? `DevTools: ${dt.title}` : "DevTools",
-          webContentsId: wc.id,
-          tabUid: dt?.uid,
-        });
-      } else if (frameByWcId.has(wc.id)) {
-        const f = frameByWcId.get(wc.id);
-        if (f) {
-          push(pid, {
-            kind: "live-frame",
-            title: `Live Frame: ${f.title}`,
-            subtitle: hostFromUrl(f.url),
-            webContentsId: wc.id,
-            frameId: f.frameId,
-          });
-        }
-      } else if (url.startsWith("chrome-extension://")) {
-        const extId = hostFromUrl(url);
-        const extName = extById.get(extId) ?? extId;
-        push(pid, {
-          kind: "extension",
-          title: `Extension: ${extName}`,
-          subtitle: wc.getType() === "backgroundPage" ? "Background page" : hostFromUrl(url),
-          webContentsId: wc.id,
-          extensionId: extId,
-        });
-      } else if (url.startsWith("devtools://")) {
-        push(pid, { kind: "devtools", title: wc.getTitle() || "DevTools", webContentsId: wc.id });
-      } else {
-        push(pid, {
-          kind: "other",
-          title: wc.getTitle() || hostFromUrl(url) || `Renderer (${wc.getType()})`,
-          subtitle: url ? hostFromUrl(url) : undefined,
-          webContentsId: wc.id,
-        });
+      const known = byWc.get(wc.id);
+      if (known) add(pid, known);
+      else if (url.startsWith("chrome-extension://")) {
+        const id = hostOf(url);
+        const sub = wc.getType() === "backgroundPage" ? "Background page" : id;
+        add(pid, mk("extension", `Extension: ${exts.get(id) ?? id}`, sub, { webContentsId: wc.id }));
+      } else if (url.startsWith("devtools://"))
+        add(pid, mk("devtools", pick(wc.getTitle(), "DevTools"), undefined, { webContentsId: wc.id }));
+      else {
+        const title = pick(wc.getTitle(), pick(hostOf(url), `Renderer (${wc.getType()})`));
+        add(pid, mk("other", title, url ? hostOf(url) : undefined, { webContentsId: wc.id }));
       }
 
-      // Cross-origin subframes (OOPIFs) running in separate OS processes
       try {
-        for (const frame of wc.mainFrame.framesInSubtree) {
-          if (frame === wc.mainFrame) continue;
-          const framePid = frame.osProcessId;
-          if (!framePid || framePid === pid) continue;
-          const host = hostFromUrl(frame.url);
-          if (frame.url.startsWith("chrome-extension://")) {
-            const extName = extById.get(host) ?? host;
-            push(framePid, {
-              kind: "extension",
-              title: `Extension Frame: ${extName}`,
-              subtitle: host,
-              extensionId: host,
-            });
-          } else {
-            push(framePid, {
-              kind: "subframe",
-              title: `Subframe: ${host || "iframe"}`,
-              subtitle: tabByWcId.get(wc.id)?.title,
-            });
-          }
+        for (const f of wc.mainFrame.framesInSubtree) {
+          if (f === wc.mainFrame || !f.osProcessId || f.osProcessId === pid) continue;
+          const h = hostOf(f.url);
+          const item = f.url.startsWith("chrome-extension://")
+            ? mk("extension", `Extension Frame: ${exts.get(h) ?? h}`, h)
+            : mk("subframe", `Subframe: ${pick(h, "iframe")}`, known?.title);
+          add(f.osProcessId, item);
         }
       } catch {
-        // Frame tree may be tearing down during navigation.
+        /* Frame tree tearing down. */
       }
     }
-
     return byPid;
   }
 
-  private describeMetric(
-    metric: ProcessMetric,
-    byPid: Map<number, AttributedTarget[]>,
-  ): AttributedTarget & {
-    readonly sharedTitles?: string[];
-  } {
-    if (metric.type === "Browser") {
-      return { kind: "main", title: "Context Main", subtitle: "Electron browser process" };
-    }
-    if (metric.type === "GPU") {
-      return { kind: "gpu", title: "GPU Process", subtitle: "Metal, WebGPU, compositor" };
-    }
-    if (metric.type === "Utility") {
-      const label = metric.name?.length
-        ? metric.name
-        : metric.serviceName?.length
-          ? metric.serviceName
-          : "Utility Service";
-      const subtitle = metric.serviceName && metric.serviceName !== label ? metric.serviceName : "Chromium service";
-      return { kind: "utility", title: label, subtitle };
-    }
-    const matches = byPid.get(metric.pid);
-    if (matches && matches.length > 0) {
-      const primary = matches[0];
-      if (!primary) return { kind: "other", title: metric.name?.length ? metric.name : metric.type };
-      const sharedTitles = matches.length > 1 ? matches.slice(1).map((m) => m.title) : undefined;
-      return { ...primary, ...(sharedTitles ? { sharedTitles } : {}) };
-    }
-    if (metric.type === "Tab") {
-      // Unattributed Tab renderer is usually a spare Chromium renderer or an extension service worker.
+  private describe(m: ProcessMetric, byPid: Map<number, Attributed[]>): Attributed {
+    if (m.type === "Browser") return { kind: "main", title: "Context Main", subtitle: "Electron browser process" };
+    if (m.type === "GPU") return { kind: "gpu", title: "GPU Process", subtitle: "Metal, WebGPU, compositor" };
+    if (m.type === "Utility") {
+      const title = pick(m.name, pick(m.serviceName, "Utility Service"));
       return {
-        kind: "other",
-        title: metric.name?.length ? metric.name : "Background Renderer",
-        subtitle: metric.serviceName?.length ? metric.serviceName : "Spare or worker",
+        kind: "utility",
+        title,
+        subtitle: m.serviceName && m.serviceName !== title ? m.serviceName : "Chromium service",
       };
     }
-    return { kind: "other", title: metric.name?.length ? metric.name : metric.type, subtitle: metric.serviceName };
+    const list = byPid.get(m.pid);
+    if (list?.[0]) return { ...list[0], sharedTitles: list.length > 1 ? list.slice(1).map((x) => x.title) : undefined };
+    return {
+      kind: "other",
+      title: pick(m.name, m.type === "Tab" ? "Background Renderer" : m.type),
+      subtitle: m.type === "Tab" ? pick(m.serviceName, "Spare or worker") : m.serviceName,
+    };
   }
 
-  private async probeOwnRenderer(wc: WebContents): Promise<RendererProbeResult | null> {
-    if (wc.isDestroyed()) return null;
-    try {
-      const res: unknown = await Promise.race([
-        wc.executeJavaScript(OWN_RENDERER_PROBE_SCRIPT, false),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)),
-      ]);
-      if (!res || typeof res !== "object") return null;
-      return res;
-    } catch {
-      return null;
-    }
-  }
-
-  private ensureDebuggerAttached(wc: WebContents): boolean {
+  private ensureDebugger(wc: WebContents): boolean {
     if (wc.isDestroyed() || wc.isDevToolsOpened()) return false;
-    if (this.attachedDebuggers.has(wc)) return wc.debugger.isAttached();
-    if (wc.debugger.isAttached()) return false; // Owned by someone else (e.g. external CDP).
+    if (this.attached.has(wc)) return wc.debugger.isAttached();
+    if (wc.debugger.isAttached()) return false;
     try {
       wc.debugger.attach("1.3");
-      this.attachedDebuggers.add(wc);
-      if (!this.watchedDevTools.has(wc)) {
-        this.watchedDevTools.add(wc);
-        wc.on("devtools-opened", () => this.detachDebugger(wc));
-        wc.once("destroyed", () => this.attachedDebuggers.delete(wc));
-        wc.debugger.on("detach", () => this.attachedDebuggers.delete(wc));
+      this.attached.add(wc);
+      if (!this.watched.has(wc)) {
+        this.watched.add(wc);
+        wc.on("devtools-opened", () => this.detach(wc));
+        wc.once("destroyed", () => this.attached.delete(wc));
+        wc.debugger.on("detach", () => this.attached.delete(wc));
       }
       return true;
     } catch {
@@ -697,538 +443,412 @@ export class TaskManagerService {
     }
   }
 
-  private detachDebugger(wc: WebContents): void {
-    if (!this.attachedDebuggers.has(wc)) return;
-    this.attachedDebuggers.delete(wc);
+  private detach(wc: WebContents): void {
+    if (!this.attached.delete(wc)) return;
     try {
       if (!wc.isDestroyed() && wc.debugger.isAttached()) wc.debugger.detach();
     } catch {
-      // Ignore already-detached errors.
+      /* Already detached. */
     }
   }
 
-  private detachAllDebuggers(): void {
-    for (const wc of [...this.attachedDebuggers]) this.detachDebugger(wc);
-  }
-
-  private async probeCdpMetrics(wc: WebContents): Promise<CdpMetrics | null> {
-    if (!this.deepMetricsEnabled || wc.isDestroyed() || wc.isDevToolsOpened()) return null;
-    if (!this.ensureDebuggerAttached(wc)) return null;
-    try {
-      const res: unknown = await Promise.race([
-        wc.debugger.sendCommand("Performance.getMetrics"),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 600)),
-      ]);
-      const list =
-        res && typeof res === "object" && "metrics" in res ? (res as { metrics?: unknown }).metrics : undefined;
-      if (!Array.isArray(list) || list.length === 0) {
-        await wc.debugger.sendCommand("Performance.enable");
-        const retry: unknown = await wc.debugger.sendCommand("Performance.getMetrics");
-        const retryList =
-          retry && typeof retry === "object" && "metrics" in retry
-            ? (retry as { metrics?: unknown }).metrics
-            : undefined;
-        return this.extractCdpMetrics(retryList);
-      }
-      return this.extractCdpMetrics(list);
-    } catch {
-      return null;
+  private openCdp(pid: number, wcId?: number): CdpHandle {
+    if (pid === process.pid) {
+      const s = new inspector.Session();
+      s.connect();
+      return {
+        send: (m, p) => new Promise((res, rej) => s.post(m, p, (e, r) => (e ? rej(e) : res(r)))),
+        onChunk: (cb) => {
+          const fn = (m: { params?: { chunk?: string } }) => {
+            if (typeof m.params?.chunk === "string") cb(m.params.chunk);
+          };
+          s.on("HeapProfiler.addHeapSnapshotChunk", fn);
+          return () => s.off("HeapProfiler.addHeapSnapshotChunk", fn);
+        },
+        release: () => s.disconnect(),
+      };
     }
-  }
-
-  private extractCdpMetrics(list: unknown): CdpMetrics | null {
-    if (!Array.isArray(list) || list.length === 0) return null;
-    const map = new Map<string, number>();
-    for (const raw of list as readonly unknown[]) {
-      if (!raw || typeof raw !== "object") continue;
-      const item = raw as { name?: unknown; value?: unknown };
-      if (typeof item.name === "string" && typeof item.value === "number" && Number.isFinite(item.value)) {
-        map.set(item.name, item.value);
-      }
-    }
-    const jsUsed = map.get("JSHeapUsedSize");
-    const jsTotal = map.get("JSHeapTotalSize");
-    const nodes = map.get("Nodes");
-    const listeners = map.get("JSEventListeners");
-    const docs = map.get("Documents");
+    if (wcId === undefined) throw new Error("Action requires a JS renderer process.");
+    const wc = webContents.fromId(wcId);
+    if (!wc || wc.isDestroyed()) throw new Error("Renderer is no longer active.");
+    if (wc.isDevToolsOpened()) throw new Error("Close DevTools on this tab first.");
+    const keep = this.attached.has(wc) || this.deepMetricsEnabled;
+    if (!this.ensureDebugger(wc)) throw new Error("Could not attach debugger.");
     return {
-      ...(jsUsed !== undefined ? { jsHeapUsedKb: Math.round(jsUsed / 1024) } : {}),
-      ...(jsTotal !== undefined ? { jsHeapTotalKb: Math.round(jsTotal / 1024) } : {}),
-      ...(nodes !== undefined ? { domNodes: Math.round(nodes) } : {}),
-      ...(listeners !== undefined ? { jsEventListeners: Math.round(listeners) } : {}),
-      ...(docs !== undefined ? { documents: Math.round(docs) } : {}),
+      send: (m, p) => wc.debugger.sendCommand(m, p),
+      onChunk: (cb) => {
+        const fn = (_e: Electron.Event, method: string, params: unknown) => {
+          const chunk =
+            method === "HeapProfiler.addHeapSnapshotChunk" && params && typeof params === "object"
+              ? (params as { chunk?: unknown }).chunk
+              : undefined;
+          if (typeof chunk === "string") cb(chunk);
+        };
+        wc.debugger.on("message", fn);
+        return () => wc.debugger.removeListener("message", fn);
+      },
+      release: () => {
+        if (!keep) this.detach(wc);
+      },
     };
+  }
+
+  private async withCdp(
+    pid: number,
+    wcId: number | undefined,
+    fn: (cdp: CdpHandle) => Promise<TaskManagerActionResult>,
+  ): Promise<TaskManagerActionResult> {
+    const cdp = this.openCdp(pid, wcId);
+    try {
+      return await fn(cdp);
+    } finally {
+      cdp.release();
+    }
+  }
+
+  private async probe(attr: Attributed): Promise<Partial<ProcessRow>> {
+    const wc = attr.webContentsId !== undefined ? webContents.fromId(attr.webContentsId) : undefined;
+    if (!wc || wc.isDestroyed()) return {};
+    const devtoolsAttached = wc.isDevToolsOpened();
+    const out: Partial<ProcessRow> = devtoolsAttached ? { devtoolsAttached: true } : {};
+    if (attr.isOwn) {
+      try {
+        const own: unknown = await Promise.race([wc.executeJavaScript(OWN_PROBE_JS, false), sleep(500)]);
+        if (own && typeof own === "object") Object.assign(out, own);
+      } catch {
+        /* Ignore transient probe errors. */
+      }
+    }
+    if (this.deepMetricsEnabled && !attr.isSelf && !devtoolsAttached && this.ensureDebugger(wc)) {
+      try {
+        const fetchMetrics = async () =>
+          (await Promise.race([wc.debugger.sendCommand("Performance.getMetrics"), sleep(600)])) as {
+            metrics?: { name?: unknown; value?: unknown }[];
+          } | null;
+        let res = await fetchMetrics();
+        if (!res?.metrics?.length) {
+          await wc.debugger.sendCommand("Performance.enable");
+          res = await fetchMetrics();
+        }
+        const m = new Map<string, number>();
+        for (const x of res?.metrics ?? []) {
+          if (typeof x.name === "string" && typeof x.value === "number" && Number.isFinite(x.value))
+            m.set(x.name, x.value);
+        }
+        const n = (k: string, div = 1) => (m.has(k) ? Math.round((m.get(k) ?? 0) / div) : undefined);
+        out.jsHeapUsedKb = n("JSHeapUsedSize", 1024) ?? out.jsHeapUsedKb;
+        out.jsHeapTotalKb = n("JSHeapTotalSize", 1024) ?? out.jsHeapTotalKb;
+        out.domNodes = n("Nodes") ?? out.domNodes;
+        out.jsEventListeners = n("JSEventListeners");
+        out.documents = n("Documents");
+      } catch {
+        /* Ignore transient CDP errors. */
+      }
+    }
+    return out;
   }
 
   private async collectSnapshot(): Promise<TaskManagerSnapshot> {
     const now = Date.now();
-    const metrics = app.getAppMetrics();
-    const sidecar = readLocalT3SidecarPid();
-    const allPids = metrics.map((m) => m.pid);
-    if (sidecar && !allPids.includes(sidecar.pid)) allPids.push(sidecar.pid);
-    const footprints = this.readFootprints(allPids);
-    const footprintSource = footprints ? "phys_footprint" : "working_set";
-    const attribution = this.buildPidAttributionMap();
+    const sidecar = readLocalT3();
+    const { items, footprints } = this.measureProcesses(sidecar ? [sidecar.pid] : []);
     const mainMem = process.memoryUsage();
-
+    const probed = await Promise.all(items.map(({ attr }) => this.probe(attr)));
     const activeKeys = new Set<string>();
-    const rows: ProcessRow[] = [];
+    const track = (key: string, sample: ProcessSample, skipTrend?: boolean) => {
+      activeKeys.add(key);
+      const samples = [...(this.history.get(key) ?? []), sample].slice(-60);
+      this.history.set(key, samples);
+      return {
+        samples,
+        ...(skipTrend ? { growthMbPerHr: null, leakLevel: "none" as const } : analyzeProcessTrend(samples)),
+      };
+    };
 
-    for (const m of metrics) {
-      const attr = this.describeMetric(m, attribution);
+    const rows: ProcessRow[] = items.map(({ m, attr }, i) => {
       const key =
         attr.kind === "main" ? "main" : attr.kind === "gpu" ? "gpu" : `pid:${m.pid}:${Math.round(m.creationTime)}`;
-      activeKeys.add(key);
-
       const fp = footprints?.[String(m.pid)];
-      const footprintKb = fp ? fp.footprintKb : m.memory.workingSetSize;
-      const workingSetKb = fp ? fp.residentKb : m.memory.workingSetSize;
-      const peakKb = Math.max(m.memory.peakWorkingSetSize, footprintKb);
-      const cpuPct = Math.round(m.cpu.percentCPUUsage * 10) / 10;
-
-      let jsHeapUsedKb: number | undefined;
-      let jsHeapTotalKb: number | undefined;
-      let externalKb: number | undefined;
-      let arrayBuffersKb: number | undefined;
-      let blinkAllocatedKb: number | undefined;
-      let domNodes: number | undefined;
-      let jsEventListeners: number | undefined;
-      let documents: number | undefined;
-      let shellItems: ProcessRow["shellItems"];
-      let devtoolsAttached = false;
-
-      if (attr.kind === "main") {
-        jsHeapUsedKb = Math.round(mainMem.heapUsed / 1024);
-        jsHeapTotalKb = Math.round(mainMem.heapTotal / 1024);
-        externalKb = Math.round(mainMem.external / 1024);
-        arrayBuffersKb = Math.round(mainMem.arrayBuffers / 1024);
-      } else if (attr.webContentsId !== undefined) {
-        const wc = webContents.fromId(attr.webContentsId);
-        if (wc && !wc.isDestroyed()) {
-          devtoolsAttached = wc.isDevToolsOpened();
-          if (attr.isOwnRenderer) {
-            const own = await this.probeOwnRenderer(wc);
-            if (own) {
-              jsHeapUsedKb = own.jsHeapUsedKb;
-              jsHeapTotalKb = own.jsHeapTotalKb;
-              blinkAllocatedKb = own.blinkAllocatedKb;
-              domNodes = own.domNodes;
-              shellItems = own.shellItems;
+      const footprintKb = fp?.footprintKb ?? m.memory.workingSetSize;
+      const extra: Partial<ProcessRow> =
+        attr.kind === "main"
+          ? {
+              jsHeapUsedKb: Math.round(mainMem.heapUsed / 1024),
+              jsHeapTotalKb: Math.round(mainMem.heapTotal / 1024),
+              externalKb: Math.round(mainMem.external / 1024),
+              arrayBuffersKb: Math.round(mainMem.arrayBuffers / 1024),
             }
-          }
-          if (this.deepMetricsEnabled && !attr.isSelf && !devtoolsAttached) {
-            const cdp = await this.probeCdpMetrics(wc);
-            if (cdp) {
-              jsHeapUsedKb = cdp.jsHeapUsedKb ?? jsHeapUsedKb;
-              jsHeapTotalKb = cdp.jsHeapTotalKb ?? jsHeapTotalKb;
-              domNodes = cdp.domNodes ?? domNodes;
-              jsEventListeners = cdp.jsEventListeners;
-              documents = cdp.documents;
-            }
-          }
-        }
-      }
-
-      const sample: ProcessSample = {
-        at: now,
-        footprintKb,
-        ...(jsHeapUsedKb !== undefined ? { jsHeapUsedKb } : {}),
-        ...(domNodes !== undefined ? { domNodes } : {}),
-        ...(jsEventListeners !== undefined ? { jsEventListeners } : {}),
-      };
-      const prevSamples = this.history.get(key) ?? [];
-      const samples = [...prevSamples, sample].slice(-MAX_LIVE_SAMPLES);
-      this.history.set(key, samples);
-      const trend = attr.isSelf ? { growthMbPerHr: null, leakLevel: "none" as const } : analyzeProcessTrend(samples);
-
-      const hasWc = attr.webContentsId !== undefined;
-      const canProfile = (attr.kind === "main" || (hasWc && !devtoolsAttached)) && !attr.isSelf;
-
-      rows.push({
+          : (probed[i] ?? {});
+      const { isOwn: _ignored, ...clean } = attr;
+      return {
         key,
         pid: m.pid,
-        creationTime: m.creationTime,
-        type: m.type,
-        kind: attr.kind,
-        title: attr.title,
-        ...(attr.subtitle ? { subtitle: attr.subtitle } : {}),
-        ...(attr.webContentsId !== undefined ? { webContentsId: attr.webContentsId } : {}),
-        ...(attr.tabUid ? { tabUid: attr.tabUid } : {}),
-        ...(attr.extensionId ? { extensionId: attr.extensionId } : {}),
-        ...(attr.frameId ? { frameId: attr.frameId } : {}),
-        ...(attr.isSelf ? { isSelf: true } : {}),
+        ...clean,
         footprintKb,
-        workingSetKb,
-        peakKb,
-        cpuPct,
-        ...(jsHeapUsedKb !== undefined ? { jsHeapUsedKb } : {}),
-        ...(jsHeapTotalKb !== undefined ? { jsHeapTotalKb } : {}),
-        ...(externalKb !== undefined ? { externalKb } : {}),
-        ...(arrayBuffersKb !== undefined ? { arrayBuffersKb } : {}),
-        ...(blinkAllocatedKb !== undefined ? { blinkAllocatedKb } : {}),
-        ...(domNodes !== undefined ? { domNodes } : {}),
-        ...(jsEventListeners !== undefined ? { jsEventListeners } : {}),
-        ...(documents !== undefined ? { documents } : {}),
-        ...(devtoolsAttached ? { devtoolsAttached: true } : {}),
-        ...(shellItems && shellItems.length > 0 ? { shellItems } : {}),
-        ...(attr.sharedTitles && attr.sharedTitles.length > 0 ? { sharedTitles: attr.sharedTitles } : {}),
-        canKill: attr.kind !== "main" && !attr.isSelf,
-        canReload: hasWc && attr.kind !== "task-manager",
-        canFocus:
-          attr.kind === "tab" ||
-          attr.kind === "sidebar" ||
-          attr.kind === "context" ||
-          attr.kind === "writing" ||
-          attr.kind === "popout",
-        canGc: canProfile,
-        canSnapshot: canProfile,
-        canSampleAlloc: canProfile,
-        samples,
-        growthMbPerHr: trend.growthMbPerHr,
-        leakLevel: trend.leakLevel,
-        ...(trend.leakReason ? { leakReason: trend.leakReason } : {}),
+        workingSetKb: fp?.residentKb ?? m.memory.workingSetSize,
+        peakKb: Math.max(m.memory.peakWorkingSetSize, footprintKb),
+        cpuPct: Math.round(m.cpu.percentCPUUsage * 10) / 10,
+        ...extra,
+        ...track(
+          key,
+          { at: now, footprintKb, domNodes: extra.domNodes, jsEventListeners: extra.jsEventListeners },
+          attr.isSelf,
+        ),
+      };
+    });
+
+    const scFp = sidecar ? footprints?.[String(sidecar.pid)] : undefined;
+    if (sidecar && scFp) {
+      const key = `sidecar:t3:${sidecar.pid}`;
+      rows.push({
+        key,
+        pid: sidecar.pid,
+        kind: "sidecar",
+        title: "Local T3 Server",
+        subtitle: sidecar.origin,
+        footprintKb: scFp.footprintKb,
+        workingSetKb: scFp.residentKb,
+        peakKb: scFp.footprintKb,
+        cpuPct: 0,
+        ...track(key, { at: now, footprintKb: scFp.footprintKb }),
       });
     }
+    for (const k of this.history.keys()) if (!activeKeys.has(k)) this.history.delete(k);
 
-    // Include local T3 server sidecar if running and measurable via native footprint
-    if (sidecar && footprints?.[String(sidecar.pid)]) {
-      const fp = footprints[String(sidecar.pid)];
-      if (fp) {
-        const key = `sidecar:t3:${sidecar.pid}`;
-        activeKeys.add(key);
-        const sample: ProcessSample = { at: now, footprintKb: fp.footprintKb };
-        const samples = [...(this.history.get(key) ?? []), sample].slice(-MAX_LIVE_SAMPLES);
-        this.history.set(key, samples);
-        const trend = analyzeProcessTrend(samples);
-        rows.push({
-          key,
-          pid: sidecar.pid,
-          creationTime: 0,
-          type: "Sidecar",
-          kind: "sidecar",
-          title: "Local T3 Server",
-          subtitle: sidecar.origin,
-          footprintKb: fp.footprintKb,
-          workingSetKb: fp.residentKb,
-          peakKb: fp.footprintKb,
-          cpuPct: 0,
-          canKill: false,
-          canReload: false,
-          canFocus: false,
-          canGc: false,
-          canSnapshot: false,
-          canSampleAlloc: false,
-          samples,
-          growthMbPerHr: trend.growthMbPerHr,
-          leakLevel: trend.leakLevel,
-          ...(trend.leakReason ? { leakReason: trend.leakReason } : {}),
-        });
-      }
-    }
-
-    // Prune history for dead processes
-    for (const k of this.history.keys()) {
-      if (!activeKeys.has(k)) this.history.delete(k);
-    }
-
-    let totalFootprintKb = 0;
-    let totalWorkingSetKb = 0;
-    let totalCpuPct = 0;
-    let leakSuspectCount = 0;
-    for (const r of rows) {
-      if (!r.isSelf) {
-        totalFootprintKb += r.footprintKb;
-        totalWorkingSetKb += r.workingSetKb;
-        totalCpuPct += r.cpuPct;
-      }
-      if (r.leakLevel !== "none") leakSuspectCount += 1;
-    }
-
-    const snap: TaskManagerSnapshot = {
+    this.lastSnap = {
       at: now,
-      totalFootprintKb,
-      totalWorkingSetKb,
-      totalCpuPct: Math.round(totalCpuPct * 10) / 10,
-      processCount: rows.length,
-      leakSuspectCount,
-      footprintSource,
+      footprintSource: footprints ? "phys_footprint" : "working_set",
       deepMetricsEnabled: this.deepMetricsEnabled,
-      orphanedCrashpadCount: this.orphanedCrashpads.length,
-      activeSamplingPid: this.activeSampler?.pid ?? null,
-      samplingStartedAt: this.activeSampler?.startedAt ?? null,
-      lastAllocReport: this.lastAllocReport,
+      orphanedCrashpadCount: this.orphans.length,
+      activeSamplingPid: this.sampler?.pid ?? null,
+      lastAllocReport: this.lastAlloc,
       processes: rows,
     };
-    this.lastSnapshot = snap;
-    this.deps.onSnapshot(snap);
-    return snap;
+    this.deps.onSnapshot(this.lastSnap);
+    return this.lastSnap;
   }
 
-  private focusTarget(action: Extract<TaskManagerAction, { kind: "focus" }>): TaskManagerActionResult {
-    if (action.tabUid) {
-      const ctx = this.deps.getContext();
-      const browser = this.deps.getBrowser();
-      ctx?.show({ kind: "browser" });
-      browser?.pool.select(action.tabUid, true);
+  private focusTarget(a: Extract<TaskManagerAction, { kind: "focus" }>): TaskManagerActionResult {
+    if (a.tabUid) {
+      this.deps.getContext()?.show({ kind: "browser" });
+      this.deps.getBrowser()?.pool.select(a.tabUid, true);
       return { ok: true };
     }
-    if (action.processKind === "context") {
+    if (a.processKind === "context") {
       this.deps.getContext()?.show({ kind: "focus" });
       return { ok: true };
     }
-    if (action.processKind === "sidebar") {
+    if (a.processKind === "sidebar") {
       this.deps.getSidebar()?.summon({ kind: "outline" });
       return { ok: true };
     }
-    if (action.processKind === "writing") {
+    if (a.processKind === "writing") {
       const wc = this.deps.getWriting()?.webContents();
       if (wc && !wc.isDestroyed()) wc.focus();
       return { ok: true };
     }
-    if (action.processKind === "popout" && action.webContentsId !== undefined) {
-      return { ok: this.deps.getPopouts()?.focusWebContents(action.webContentsId) ?? false };
-    }
+    if (a.processKind === "popout" && a.webContentsId !== undefined)
+      return { ok: this.deps.getPopouts()?.focusWebContents(a.webContentsId) ?? false };
     return { ok: false, message: "Cannot focus this process." };
   }
 
-  private async killTarget(action: Extract<TaskManagerAction, { kind: "kill" }>): Promise<TaskManagerActionResult> {
-    if (action.pid === process.pid) return { ok: false, message: "Cannot terminate the main process." };
-    if (action.tabUid) {
-      this.deps.getBrowser()?.pool.close(action.tabUid);
+  private async killTarget(a: Extract<TaskManagerAction, { kind: "kill" }>): Promise<TaskManagerActionResult> {
+    if (a.pid === process.pid) throw new Error("Cannot terminate the main process.");
+    if (a.tabUid) {
+      this.deps.getBrowser()?.pool.close(a.tabUid);
       await this.refresh();
       return { ok: true, message: "Closed browser tab." };
     }
-    if (action.webContentsId !== undefined) {
-      const wc = webContents.fromId(action.webContentsId);
-      if (wc && !wc.isDestroyed()) {
-        this.detachDebugger(wc);
-        wc.forcefullyCrashRenderer();
-        setTimeout(() => void this.refresh(), 250);
-        return { ok: true, message: "Ended renderer process." };
-      }
-    }
-    try {
-      process.kill(action.pid, "SIGTERM");
+    const wc = a.webContentsId !== undefined ? webContents.fromId(a.webContentsId) : undefined;
+    if (wc && !wc.isDestroyed()) {
+      this.detach(wc);
+      wc.forcefullyCrashRenderer();
       setTimeout(() => void this.refresh(), 250);
-      return { ok: true, message: `Sent SIGTERM to PID ${action.pid}.` };
-    } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      return { ok: true, message: "Ended renderer process." };
     }
+    process.kill(a.pid, "SIGTERM");
+    setTimeout(() => void this.refresh(), 250);
+    return { ok: true, message: `Sent SIGTERM to PID ${a.pid}.` };
   }
 
-  private async runGc(pid: number, webContentsId?: number): Promise<TaskManagerActionResult> {
-    const before = this.readFootprints([pid])?.[String(pid)]?.footprintKb;
-    if (pid === process.pid) {
-      const ok = triggerMainProcessGc();
-      await new Promise((r) => setTimeout(r, 80));
+  private runGc(pid: number, wcId?: number) {
+    return this.withCdp(pid, wcId, async (cdp) => {
+      const before = this.readFootprints([pid])?.[String(pid)]?.footprintKb;
+      await cdp.send("HeapProfiler.collectGarbage");
+      await sleep(120);
       const after = this.readFootprints([pid])?.[String(pid)]?.footprintKb;
       await this.refresh();
-      return {
-        ok,
-        ...(before !== undefined && after !== undefined ? { freedKb: Math.max(0, Math.round(before - after)) } : {}),
-        message: ok ? "Garbage collection complete." : "V8 GC unavailable.",
-      };
-    }
-    if (webContentsId === undefined) return { ok: false, message: "GC requires a JS renderer process." };
-    const wc = webContents.fromId(webContentsId);
-    if (!wc || wc.isDestroyed()) return { ok: false, message: "Renderer is no longer active." };
-    if (wc.isDevToolsOpened()) return { ok: false, message: "Close DevTools on this tab to run GC here." };
-    const wasAttached = this.attachedDebuggers.has(wc);
-    if (!this.ensureDebuggerAttached(wc)) return { ok: false, message: "Could not attach debugger for GC." };
-    try {
-      await wc.debugger.sendCommand("HeapProfiler.collectGarbage");
-      await new Promise((r) => setTimeout(r, 150));
-      const after = this.readFootprints([pid])?.[String(pid)]?.footprintKb;
-      if (!wasAttached && !this.deepMetricsEnabled) this.detachDebugger(wc);
-      await this.refresh();
+      const freed = before !== undefined && after !== undefined ? Math.max(0, Math.round(before - after)) : undefined;
       return {
         ok: true,
-        ...(before !== undefined && after !== undefined ? { freedKb: Math.max(0, Math.round(before - after)) } : {}),
-        message: "Garbage collection complete.",
+        message:
+          freed === undefined
+            ? "Garbage collection complete."
+            : freed > 0
+              ? `GC freed ${formatMemKb(freed)}`
+              : "GC finished, 0 KB freed",
       };
-    } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
-    }
+    });
   }
 
-  private profilesDir(): string {
+  private profilePath(title: string, ext: string): string {
     const dir = join(app.getPath("logs"), "profiles");
     mkdirSync(dir, { recursive: true });
-    return dir;
+    const slug =
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 36) || "process";
+    return join(dir, `${slug}-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.${ext}`);
   }
 
-  private async takeHeapSnapshot(
-    pid: number,
-    webContentsId: number | undefined,
-    title: string,
-  ): Promise<TaskManagerActionResult> {
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const outPath = join(this.profilesDir(), `${safeFileSlug(title)}-${stamp}.heapsnapshot`);
-
-    if (pid === process.pid) {
+  private takeSnapshot(pid: number, wcId: number | undefined, title: string): Promise<TaskManagerActionResult> {
+    const outPath = this.profilePath(title, "heapsnapshot");
+    return this.withCdp(pid, wcId, async (cdp) => {
+      const stream = createWriteStream(outPath, { encoding: "utf8" });
+      const unsub = cdp.onChunk((chunk) => stream.write(chunk));
       try {
-        const written = v8.writeHeapSnapshot(outPath);
-        const sizeKb = Math.round(statSync(written).size / 1024);
-        return { ok: true, savedPath: written, sizeKb, message: "Main process heap snapshot saved." };
-      } catch (e) {
-        return { ok: false, message: e instanceof Error ? e.message : String(e) };
-      }
-    }
-
-    if (webContentsId === undefined) return { ok: false, message: "Heap snapshots require a JS renderer." };
-    const wc = webContents.fromId(webContentsId);
-    if (!wc || wc.isDestroyed()) return { ok: false, message: "Renderer is no longer active." };
-    if (wc.isDevToolsOpened()) return { ok: false, message: "Close DevTools on this tab to capture a snapshot here." };
-    const wasAttached = this.attachedDebuggers.has(wc);
-    if (!this.ensureDebuggerAttached(wc)) return { ok: false, message: "Could not attach debugger for snapshot." };
-
-    const stream = createWriteStream(outPath, { encoding: "utf8" });
-    const onMessage = (_ev: Electron.Event, method: string, params: unknown) => {
-      if (method === "HeapProfiler.addHeapSnapshotChunk" && params && typeof params === "object" && "chunk" in params) {
-        const chunk = (params as { chunk?: unknown }).chunk;
-        if (typeof chunk === "string") stream.write(chunk);
-      }
-    };
-    wc.debugger.on("message", onMessage);
-    try {
-      await wc.debugger.sendCommand("HeapProfiler.takeHeapSnapshot", {
-        reportProgress: false,
-        treatGlobalObjectsAsRoots: true,
-      });
-      await new Promise<void>((resolve, reject) => {
-        stream.end(() => resolve());
-        stream.on("error", reject);
-      });
-      const sizeKb = Math.round(statSync(outPath).size / 1024);
-      return { ok: true, savedPath: outPath, sizeKb, message: "Heap snapshot saved." };
-    } catch (e) {
-      stream.destroy();
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
-    } finally {
-      wc.debugger.removeListener("message", onMessage);
-      if (!wasAttached && !this.deepMetricsEnabled) this.detachDebugger(wc);
-    }
-  }
-
-  private async startAllocationSampling(
-    pid: number,
-    webContentsId: number | undefined,
-    title: string,
-  ): Promise<TaskManagerActionResult> {
-    if (this.activeSampler) await this.stopAllocationSampling();
-
-    const startedAt = Date.now();
-    const autoStop = () => {
-      void this.stopAllocationSampling();
-    };
-
-    if (pid === process.pid) {
-      const session = new inspector.Session();
-      session.connect();
-      try {
-        await new Promise<void>((resolve, reject) => {
-          session.post("HeapProfiler.startSampling", { samplingInterval: ALLOC_SAMPLING_INTERVAL_BYTES }, (err) =>
-            err ? reject(err) : resolve(),
-          );
+        await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false, treatGlobalObjectsAsRoots: true });
+        await new Promise<void>((res, rej) => {
+          stream.on("error", rej);
+          stream.end(() => res());
         });
-        const timer = setTimeout(autoStop, ALLOC_SAMPLE_AUTO_STOP_MS);
-        timer.unref();
-        this.activeSampler = { pid, processTitle: title, startedAt, mainSession: session, tempAttached: false, timer };
-        await this.refresh();
-        return { ok: true, message: "Sampling main process allocations (15s)..." };
+        const sizeKb = Math.round(statSync(outPath).size / 1024);
+        return { ok: true, savedPath: outPath, message: `Saved heap snapshot (${formatMemKb(sizeKb)})` };
       } catch (e) {
-        session.disconnect();
-        return { ok: false, message: e instanceof Error ? e.message : String(e) };
+        stream.destroy();
+        throw e;
+      } finally {
+        unsub();
       }
-    }
+    });
+  }
 
-    if (webContentsId === undefined) return { ok: false, message: "Allocation sampling requires a JS renderer." };
-    const wc = webContents.fromId(webContentsId);
-    if (!wc || wc.isDestroyed()) return { ok: false, message: "Renderer is no longer active." };
-    if (wc.isDevToolsOpened()) return { ok: false, message: "Close DevTools on this tab to sample allocations." };
-    const wasAttached = this.attachedDebuggers.has(wc);
-    if (!this.ensureDebuggerAttached(wc)) return { ok: false, message: "Could not attach debugger for sampling." };
+  private async startSampling(pid: number, wcId: number | undefined, title: string): Promise<TaskManagerActionResult> {
+    if (this.sampler) await this.stopSampling();
+    const cdp = this.openCdp(pid, wcId);
     try {
-      await wc.debugger.sendCommand("HeapProfiler.startSampling", {
-        samplingInterval: ALLOC_SAMPLING_INTERVAL_BYTES,
-      });
-      const timer = setTimeout(autoStop, ALLOC_SAMPLE_AUTO_STOP_MS);
+      await cdp.send("HeapProfiler.startSampling", { samplingInterval: 32_768 });
+      const timer = setTimeout(() => void this.stopSampling(), 15_000);
       timer.unref();
-      this.activeSampler = {
-        pid,
-        processTitle: title,
-        startedAt,
-        webContents: wc,
-        tempAttached: !wasAttached,
-        timer,
-      };
+      this.sampler = { pid, title, startedAt: Date.now(), cdp, timer };
       await this.refresh();
       return { ok: true, message: `Sampling ${title} allocations (15s)...` };
     } catch (e) {
-      if (!wasAttached && !this.deepMetricsEnabled) this.detachDebugger(wc);
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      cdp.release();
+      throw e;
     }
   }
 
-  private async stopAllocationSampling(): Promise<TaskManagerActionResult> {
-    const sampler = this.activeSampler;
-    if (!sampler) return { ok: false, message: "No active allocation sampling." };
-    this.activeSampler = null;
-    clearTimeout(sampler.timer);
-    const durationMs = Math.max(1, Date.now() - sampler.startedAt);
-
-    let profile: RawSamplingProfile | null = null;
+  private async stopSampling(): Promise<TaskManagerActionResult> {
+    const s = this.sampler;
+    if (!s) return { ok: false, message: "No active allocation sampling." };
+    this.sampler = null;
+    clearTimeout(s.timer);
+    let profile: RawProfile | null = null;
     try {
-      if (sampler.mainSession) {
-        const res = await new Promise<{ profile?: RawSamplingProfile }>((resolve, reject) => {
-          sampler.mainSession?.post("HeapProfiler.stopSampling", (err, result) => {
-            if (err) {
-              reject(err);
-              return;
-            }
-            resolve(result);
-          });
-        });
-        sampler.mainSession.disconnect();
-        profile = res.profile ?? null;
-      } else if (sampler.webContents && !sampler.webContents.isDestroyed()) {
-        const res = (await sampler.webContents.debugger.sendCommand("HeapProfiler.stopSampling")) as {
-          profile?: RawSamplingProfile;
-        };
-        profile = res.profile ?? null;
-        if (sampler.tempAttached && !this.deepMetricsEnabled) this.detachDebugger(sampler.webContents);
-      }
-    } catch (e) {
-      if (this.active) await this.refresh();
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      profile =
+        ((await s.cdp.send("HeapProfiler.stopSampling")) as { profile?: RawProfile } | undefined)?.profile ?? null;
+    } finally {
+      s.cdp.release();
     }
-
     if (!profile) {
       if (this.active) await this.refresh();
       return { ok: false, message: "Allocation sampling returned no profile." };
     }
-
-    const { totalKb, hotspots } = summarizeSamplingProfile(profile);
+    const { totalKb, hotspots } = summarizeProfile(profile);
     let savedPath: string | undefined;
     try {
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      savedPath = join(this.profilesDir(), `${safeFileSlug(sampler.processTitle)}-${stamp}.heapprofile`);
+      savedPath = this.profilePath(s.title, "heapprofile");
       writeFileSync(savedPath, JSON.stringify(profile), "utf8");
     } catch {
       savedPath = undefined;
     }
-
-    const report: AllocationSampleReport = {
-      pid: sampler.pid,
-      processTitle: sampler.processTitle,
-      durationMs,
+    this.lastAlloc = {
+      pid: s.pid,
+      processTitle: s.title,
+      durationMs: Math.max(1, Date.now() - s.startedAt),
       totalAllocatedKb: totalKb,
       hotspots,
-      ...(savedPath ? { savedPath } : {}),
+      savedPath,
       finishedAt: Date.now(),
     };
-    this.lastAllocReport = report;
     if (this.active) await this.refresh();
-    return { ok: true, allocReport: report, ...(savedPath ? { savedPath } : {}) };
+    return { ok: true, allocReport: this.lastAlloc, savedPath };
+  }
+}
+
+export class TaskManagerWindow {
+  private win: BrowserWindow | null = null;
+  private bounds: Rectangle | undefined;
+  private readonly session: SessionStore<{ bounds?: Rectangle }>;
+
+  constructor(
+    private readonly o: {
+      readonly preload: string;
+      readonly page: string;
+      readonly dir: string;
+      readonly onOpenChange: (open: boolean) => void;
+      readonly onWindowCreated?: (win: BrowserWindow) => void;
+    },
+  ) {
+    this.session = new SessionStore(join(o.dir, "task-manager-window.json"), "task-manager", () => ({
+      bounds: this.bounds,
+    }));
+    const raw = this.session.readRaw();
+    if (raw && typeof raw === "object" && "bounds" in raw) this.bounds = (raw as { bounds?: Rectangle }).bounds;
+  }
+
+  webContents(): WebContents | null {
+    return this.win && !this.win.isDestroyed() ? this.win.webContents : null;
+  }
+  send(channel: string, payload: unknown): void {
+    this.webContents()?.send(channel, payload);
+  }
+  close(): void {
+    if (this.win && !this.win.isDestroyed()) this.win.close();
+  }
+
+  show(): void {
+    if (this.win && !this.win.isDestroyed()) {
+      if (this.win.isMinimized()) this.win.restore();
+      this.win.show();
+      this.win.focus();
+      return;
+    }
+    const win = new BrowserWindow({
+      ...(this.bounds ?? { width: 860, height: 560 }),
+      minWidth: 640,
+      minHeight: 380,
+      title: "Task Manager",
+      titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+      trafficLightPosition: { x: 14, y: 13 },
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#171717" : "#fafafa",
+      show: false,
+      webPreferences: { preload: this.o.preload, sandbox: false },
+    });
+    this.win = win;
+    this.o.onWindowCreated?.(win);
+    watchRenderer(win.webContents, "task-manager");
+    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    const sync = () => {
+      if (!win.isDestroyed()) this.bounds = win.getBounds();
+    };
+    win.on("resize", sync);
+    win.on("move", sync);
+    this.session.watchWindow(win);
+    win.once("ready-to-show", () => {
+      if (!win.isDestroyed()) {
+        win.show();
+        win.focus();
+      }
+    });
+    win.on("closed", () => {
+      this.win = null;
+      this.o.onOpenChange(false);
+    });
+    this.o.onOpenChange(true);
+    void win.loadURL(`${this.o.page}#tasks`);
   }
 }

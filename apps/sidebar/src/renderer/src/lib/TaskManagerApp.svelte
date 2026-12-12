@@ -1,7 +1,5 @@
 <script lang="ts">
-  // Context Task Manager (#tasks, main/task-manager-window.ts): compact Chrome-style process
-  // inspector with macOS phys_footprint, CDP JS heap/DOM/listener leak signals, Level 3 Context
-  // shell breakdown, and Level 4 GC / allocation sampling / heap snapshots.
+  // Context Task Manager (#tasks): compact Chrome-style process inspector (Levels 1–4).
   import { onMount } from "svelte";
   import { Copy, setCopyStore } from "@context/dev-review";
   import { Badge, Button, Icon, Tooltip, cn, type IconName } from "@context/ui";
@@ -11,8 +9,8 @@
     formatCpuPct,
     formatGrowthRate,
     formatMemKb,
+    rowCapabilities,
     sortProcessRows,
-    type AllocationSampleReport,
     type ProcessRow,
     type ShellSurfaceItem,
     type TaskFilterCategory,
@@ -27,6 +25,47 @@
   setCopyStore(copyStore);
   document.title = "Task Manager";
 
+  const GRID = "grid grid-cols-[minmax(0,1fr)_5.75rem_6.25rem_4.5rem_6.25rem_3.25rem_3.75rem] items-center gap-2";
+  const CATS: readonly TaskFilterCategory[] = ["all", "app", "tabs", "extensions", "leaks"];
+  const COLS: readonly [TaskSortField, string, boolean][] = [
+    ["title", "col_process", true],
+    ["footprint", "col_memory", false],
+    ["growth", "col_trend", false],
+    ["heap", "col_heap", false],
+    ["listeners", "col_dom", false],
+    ["cpu", "col_cpu", false],
+    ["pid", "col_pid", false],
+  ];
+  const KIND_ICON: Record<TaskProcessKind, IconName> = {
+    main: "context",
+    context: "context",
+    gpu: "cpu",
+    utility: "network",
+    sidebar: "panel-left",
+    writing: "app-window",
+    popout: "app-window",
+    "live-frame": "app-window",
+    tab: "globe",
+    subframe: "globe",
+    devtools: "terminal",
+    sidecar: "terminal",
+    extension: "puzzle",
+    "task-manager": "gauge",
+    other: "memory",
+  };
+  const SHELL_ICON: Record<ShellSurfaceItem["id"], IconName> = {
+    canvas: "layers",
+    agents: "bot",
+    terminals: "terminal",
+    outliner: "list-tree",
+    "live-frames": "app-window",
+  };
+  const TONE = {
+    likely: { text: "text-destructive", badge: "bg-destructive/15 text-destructive", bar: "bg-destructive" },
+    watch: { text: "text-warning", badge: "bg-warning/15 text-warning", bar: "bg-warning" },
+    none: { text: "text-muted-foreground", badge: "", bar: "bg-foreground/50" },
+  } as const;
+
   let snapshot = $state<TaskManagerSnapshot | null>(null);
   let paused = $state(false);
   let category = $state<TaskFilterCategory>("all");
@@ -35,259 +74,219 @@
   let sortDir = $state<"asc" | "desc">("desc");
   let selectedKey = $state<string | null>(null);
   let expandedKeys = $state<Record<string, boolean>>({ context: true });
-  let busyAction = $state<string | null>(null);
-  let statusBanner = $state<{ tone: "ok" | "error"; text: string; path?: string } | null>(null);
-  let dismissedReportAt = $state<number>(0);
+  let busy = $state<string | null>(null);
+  let banner = $state<{ tone: "ok" | "error"; text: string; path?: string } | null>(null);
+  let dismissedAt = $state(0);
   let searchEl = $state<HTMLInputElement | null>(null);
 
-  const visibleRows = $derived.by(() => {
-    if (!snapshot) return [];
-    const filtered = filterProcessRows(snapshot.processes, category, query);
-    return sortProcessRows(filtered, sortField, sortDir);
+  const visibleRows = $derived(
+    snapshot ? sortProcessRows(filterProcessRows(snapshot.processes, category, query), sortField, sortDir) : [],
+  );
+  const totals = $derived.by(() => {
+    const rows = snapshot?.processes ?? [];
+    const counted = rows.filter((r) => !r.isSelf);
+    return {
+      footprintKb: counted.reduce((a, r) => a + r.footprintKb, 0),
+      cpuPct: counted.reduce((a, r) => a + r.cpuPct, 0),
+      count: rows.length,
+      leaks: rows.filter((r) => r.leakLevel !== "none").length,
+    };
   });
-
-  const maxFootprintKb = $derived(visibleRows.reduce((max, r) => (r.footprintKb > max ? r.footprintKb : max), 1));
-
-  const selectedRow = $derived<ProcessRow | null>(
+  const maxKb = $derived(visibleRows.reduce((m, r) => (r.footprintKb > m ? r.footprintKb : m), 1));
+  const selected = $derived<ProcessRow | null>(
     visibleRows.find((r) => r.key === selectedKey) ?? visibleRows[0] ?? null,
   );
-
-  const activeAllocReport = $derived<AllocationSampleReport | null>(
-    snapshot?.lastAllocReport && snapshot.lastAllocReport.finishedAt > dismissedReportAt
-      ? snapshot.lastAllocReport
-      : null,
+  const allocReport = $derived(
+    snapshot?.lastAllocReport && snapshot.lastAllocReport.finishedAt > dismissedAt ? snapshot.lastAllocReport : null,
   );
 
-  const isSamplingSelected = $derived(Boolean(selectedRow && snapshot?.activeSamplingPid === selectedRow.pid));
+  const details = $derived.by(() => {
+    const r = selected;
+    if (!r) return [];
+    const out: [string, Record<string, string | number>][] = [
+      ["detail_rss_peak", { rss: formatMemKb(r.workingSetKb), peak: formatMemKb(r.peakKb) }],
+    ];
+    if (r.jsHeapTotalKb !== undefined)
+      out.push(["detail_heap", { used: formatMemKb(r.jsHeapUsedKb), total: formatMemKb(r.jsHeapTotalKb) }]);
+    if (r.externalKb !== undefined)
+      out.push(["detail_external", { external: formatMemKb(r.externalKb), buffers: formatMemKb(r.arrayBuffersKb) }]);
+    if (r.blinkAllocatedKb !== undefined) out.push(["detail_blink", { amount: formatMemKb(r.blinkAllocatedKb) }]);
+    if (r.documents !== undefined) out.push(["detail_docs", { count: r.documents }]);
+    return out;
+  });
 
-  const isSamplingAny = $derived(snapshot?.activeSamplingPid !== null && snapshot?.activeSamplingPid !== undefined);
-
-  const CATEGORIES: readonly { id: TaskFilterCategory; copyId: string }[] = [
-    { id: "all", copyId: "sidebar.task_manager.filter_all" },
-    { id: "app", copyId: "sidebar.task_manager.filter_app" },
-    { id: "tabs", copyId: "sidebar.task_manager.filter_tabs" },
-    { id: "extensions", copyId: "sidebar.task_manager.filter_extensions" },
-    { id: "leaks", copyId: "sidebar.task_manager.filter_leaks" },
-  ];
-
-  function kindIcon(kind: TaskProcessKind): IconName {
-    if (kind === "main" || kind === "context") return "context";
-    if (kind === "gpu") return "cpu";
-    if (kind === "utility") return "network";
-    if (kind === "sidebar") return "panel-left";
-    if (kind === "writing" || kind === "popout" || kind === "live-frame") return "app-window";
-    if (kind === "tab" || kind === "subframe") return "globe";
-    if (kind === "devtools" || kind === "sidecar") return "terminal";
-    if (kind === "extension") return "puzzle";
-    if (kind === "task-manager") return "gauge";
-    return "memory";
-  }
-
-  function shellItemIcon(id: ShellSurfaceItem["id"]): IconName {
-    if (id === "canvas") return "layers";
-    if (id === "agents") return "bot";
-    if (id === "terminals") return "terminal";
-    if (id === "outliner") return "list-tree";
-    return "app-window";
-  }
-
-  function hasChildren(row: ProcessRow): boolean {
-    return (row.shellItems?.length ?? 0) > 0 || (row.sharedTitles?.length ?? 0) > 0;
-  }
-
-  function isExpanded(row: ProcessRow): boolean {
-    const key = row.kind === "context" ? "context" : row.key;
-    return Boolean(expandedKeys[key]);
-  }
-
-  function toggleExpand(row: ProcessRow): void {
-    const key = row.kind === "context" ? "context" : row.key;
-    expandedKeys = { ...expandedKeys, [key]: !expandedKeys[key] };
-  }
-
-  function toggleSort(field: TaskSortField): void {
-    if (sortField === field) sortDir = sortDir === "desc" ? "asc" : "desc";
-    else {
-      sortField = field;
-      sortDir = field === "title" ? "asc" : "desc";
+  const actions = $derived.by(() => {
+    const r = selected;
+    if (!r) return [];
+    const c = rowCapabilities(r);
+    const samplingThis = snapshot?.activeSamplingPid === r.pid;
+    const samplingAny = snapshot?.activeSamplingPid !== null && snapshot?.activeSamplingPid !== undefined;
+    const out: [string, IconName, string, "outline" | "secondary" | "destructive", boolean, TaskManagerAction][] = [];
+    const add = (
+      k: string,
+      icon: IconName,
+      label: string,
+      act: TaskManagerAction,
+      variant: "outline" | "secondary" | "destructive" = "outline",
+      disabled = false,
+    ) => out.push([k, icon, label, variant, disabled, act]);
+    const target = { pid: r.pid, webContentsId: r.webContentsId, title: r.title };
+    if (c.canFocus)
+      add("focus", "external-link", "action_focus", {
+        kind: "focus",
+        webContentsId: r.webContentsId,
+        tabUid: r.tabUid,
+        processKind: r.kind,
+      });
+    if (c.canProfile) {
+      add("gc", "rotate-ccw", "action_gc", { kind: "gc", ...target });
+      if (samplingThis) add("sample-stop", "square", "action_stop_sample", { kind: "sample-stop" }, "secondary");
+      else
+        add("sample-start", "activity", "action_sample", { kind: "sample-start", ...target }, "outline", samplingAny);
+      add("snapshot", "camera", "action_snapshot", { kind: "snapshot", ...target });
     }
-  }
+    if (c.canReload && r.webContentsId !== undefined)
+      add("reload", "refresh", "action_reload", { kind: "reload", webContentsId: r.webContentsId });
+    if (c.canKill)
+      add(
+        "kill",
+        "power",
+        "action_end",
+        { kind: "kill", pid: r.pid, webContentsId: r.webContentsId, tabUid: r.tabUid },
+        "destructive",
+      );
+    return out;
+  });
 
-  function moveSelection(delta: number): void {
-    if (visibleRows.length === 0) return;
-    const idx = selectedRow ? visibleRows.findIndex((r) => r.key === selectedRow.key) : -1;
-    const next = idx < 0 ? 0 : Math.max(0, Math.min(visibleRows.length - 1, idx + delta));
-    const target = visibleRows[next];
-    if (target) selectedKey = target.key;
-  }
+  const hasKids = (r: ProcessRow) => (r.shellItems?.length ?? 0) > 0 || (r.sharedTitles?.length ?? 0) > 0;
+  const expKey = (r: ProcessRow) => (r.kind === "context" ? "context" : r.key);
+  const toggleExp = (r: ProcessRow) => (expandedKeys = { ...expandedKeys, [expKey(r)]: !expandedKeys[expKey(r)] });
+  const toggleSort = (f: TaskSortField) => {
+    if (sortField === f) sortDir = sortDir === "desc" ? "asc" : "desc";
+    else {
+      sortField = f;
+      sortDir = f === "title" ? "asc" : "desc";
+    }
+  };
+  const step = (d: number) => {
+    const i = selected ? visibleRows.findIndex((r) => r.key === selected.key) : -1;
+    selectedKey = visibleRows[i < 0 ? 0 : Math.max(0, Math.min(visibleRows.length - 1, i + d))]?.key ?? null;
+  };
+  const refreshNow = async () => (snapshot = await window.sidebar.taskManagerRefresh());
 
-  async function runAction(label: string, action: TaskManagerAction): Promise<void> {
-    if (busyAction) return;
-    busyAction = label;
+  async function run(key: string, act: TaskManagerAction): Promise<void> {
+    if (busy) return;
+    busy = key;
     try {
-      const res = await window.sidebar.taskManagerAction(action);
-      if (action.kind === "set-deep-metrics" || action.kind === "reveal-file" || action.kind === "focus") {
-        if (!res.ok && res.message) statusBanner = { tone: "error", text: res.message };
-        return;
-      }
-      if (res.ok) {
-        if (action.kind === "gc" && res.freedKb !== undefined) {
-          statusBanner = {
-            tone: "ok",
-            text: res.freedKb > 0 ? `GC freed ${formatMemKb(res.freedKb)}` : "GC finished, 0 KB freed",
-          };
-        } else if (action.kind === "snapshot" && res.savedPath) {
-          const size = res.sizeKb ? ` (${formatMemKb(res.sizeKb)})` : "";
-          statusBanner = { tone: "ok", text: `Saved heap snapshot${size}`, path: res.savedPath };
-        } else if (res.message) {
-          statusBanner = { tone: "ok", text: res.message, ...(res.savedPath ? { path: res.savedPath } : {}) };
-        }
-      } else {
-        statusBanner = { tone: "error", text: res.message ?? "Action failed." };
+      const res = await window.sidebar.taskManagerAction(act);
+      if (!res.ok) banner = { tone: "error", text: res.message ?? "Action failed." };
+      else if (res.message && act.kind !== "set-deep-metrics" && act.kind !== "reveal-file" && act.kind !== "focus") {
+        banner = { tone: "ok", text: res.message, path: res.savedPath };
       }
     } catch (e) {
-      statusBanner = { tone: "error", text: e instanceof Error ? e.message : String(e) };
+      banner = { tone: "error", text: e instanceof Error ? e.message : String(e) };
     } finally {
-      busyAction = null;
+      busy = null;
     }
   }
 
-  async function refreshNow(): Promise<void> {
-    snapshot = await window.sidebar.taskManagerRefresh();
-  }
-
-  function handleKeydown(e: KeyboardEvent): void {
-    const activeEl = document.activeElement;
-    const inInput = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement;
-    if (inInput) {
-      if (e.key === "Escape") {
+  function onKeydown(e: KeyboardEvent): void {
+    if (document.activeElement instanceof HTMLInputElement) {
+      if (e.key === "Escape" || e.key === "Enter") {
         e.preventDefault();
-        if (query) query = "";
-        searchEl?.blur();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
+        if (e.key === "Escape" && query) query = "";
         searchEl?.blur();
       }
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "j" || e.key === "ArrowDown") {
+    const r = selected;
+    const trig = (k: string) => {
+      const a = actions.find((x) => x[0] === k);
+      return a && !a[4] ? () => void run(a[0], a[5]) : undefined;
+    };
+    const fn: (() => void) | undefined = (
+      {
+        j: () => step(1),
+        ArrowDown: () => step(1),
+        k: () => step(-1),
+        ArrowUp: () => step(-1),
+        "/": () => searchEl?.focus(),
+        p: () => (paused = !paused),
+        r: () => void refreshNow(),
+        Escape: () => window.close(),
+        q: () => window.close(),
+        Enter: r && hasKids(r) ? () => toggleExp(r) : undefined,
+        g: trig("gc"),
+        s: trig("snapshot"),
+        x: trig("kill"),
+      } as Record<string, (() => void) | undefined>
+    )[e.key];
+    if (fn) {
       e.preventDefault();
-      moveSelection(1);
-    } else if (e.key === "k" || e.key === "ArrowUp") {
-      e.preventDefault();
-      moveSelection(-1);
-    } else if (e.key === "/") {
-      e.preventDefault();
-      searchEl?.focus();
-    } else if (e.key === "Enter" && selectedRow && hasChildren(selectedRow)) {
-      e.preventDefault();
-      toggleExpand(selectedRow);
-    } else if (e.key === "p") {
-      e.preventDefault();
-      paused = !paused;
-    } else if (e.key === "r") {
-      e.preventDefault();
-      void refreshNow();
-    } else if (e.key === "g" && selectedRow?.canGc) {
-      e.preventDefault();
-      void runAction("gc", { kind: "gc", pid: selectedRow.pid, webContentsId: selectedRow.webContentsId });
-    } else if (e.key === "s" && selectedRow?.canSnapshot) {
-      e.preventDefault();
-      void runAction("snapshot", {
-        kind: "snapshot",
-        pid: selectedRow.pid,
-        webContentsId: selectedRow.webContentsId,
-        title: selectedRow.title,
-      });
-    } else if (e.key === "x" && selectedRow?.canKill) {
-      e.preventDefault();
-      void runAction("kill", {
-        kind: "kill",
-        pid: selectedRow.pid,
-        webContentsId: selectedRow.webContentsId,
-        tabUid: selectedRow.tabUid,
-      });
-    } else if (e.key === "Escape" || e.key === "q") {
-      e.preventDefault();
-      window.close();
+      fn();
     }
   }
 
   onMount(() => {
-    window.sidebar.onTaskManagerSnapshot((next) => {
-      if (!paused) snapshot = next;
+    window.sidebar.onTaskManagerSnapshot((s) => {
+      if (!paused) snapshot = s;
     });
-    void window.sidebar.taskManagerGet().then((initial) => {
-      snapshot = initial;
-    });
+    void window.sidebar.taskManagerGet().then((s) => (snapshot = s));
   });
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={onKeydown} />
 
-{#snippet sortHeader(field: TaskSortField, copyId: string, align: "left" | "right" = "right")}
-  <button
-    type="button"
-    class={cn(
-      "inline-flex w-full cursor-pointer items-center gap-0.5 text-2xs font-medium tracking-tight transition-colors select-none",
-      align === "right" ? "justify-end" : "justify-start",
-      sortField === field ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-    )}
-    onclick={() => toggleSort(field)}
+{#snippet revealBtn(path: string)}
+  <Button
+    variant="outline"
+    size="xs"
+    class="h-5 px-1.5 text-3xs"
+    onclick={() => void run("reveal", { kind: "reveal-file", path })}
   >
-    <span><Copy id={copyId} /></span>
-    {#if sortField === field}
-      <Icon name={sortDir === "desc" ? "chevron-down" : "chevron-up"} class="size-2.5 shrink-0" />
-    {/if}
-  </button>
+    <Icon name="folder-open" class="size-2.5" /><Copy id="sidebar.task_manager.action_reveal" />
+  </Button>
 {/snippet}
 
 <div class="flex h-screen w-screen flex-col overflow-clip bg-background text-xs text-foreground select-none">
-  <!-- Titlebar -->
   <header
-    class="drag-region flex h-10 shrink-0 items-center gap-2 border-b border-border bg-background pr-3"
+    class="drag-region flex h-10 shrink-0 items-center gap-2 border-b border-border pr-3"
     style:padding-left="var(--desktop-window-controls-inset, 12px)"
   >
-    <div class="flex min-w-0 items-center gap-1.5">
-      <Icon name="context" class="size-3.5 shrink-0 text-muted-foreground" />
-      <span class="shrink-0 text-xs font-semibold tracking-tight">
-        <Copy id="sidebar.task_manager.title" />
-      </span>
-      {#if snapshot}
-        <div class="flex items-center gap-1 text-2xs tabular-nums" data-no-drag>
-          <Badge variant="secondary" class="font-medium text-foreground">
-            {formatMemKb(snapshot.totalFootprintKb)}
-          </Badge>
-          <Badge variant="secondary" class="text-muted-foreground">
-            {copyPlain("sidebar.stats.app_processes", { count: snapshot.processCount })}
-          </Badge>
-          <Badge variant="secondary" class="text-muted-foreground">
-            {formatCpuPct(snapshot.totalCpuPct)}
-          </Badge>
-          {#if snapshot.leakSuspectCount > 0}
-            <button type="button" class="cursor-pointer" onclick={() => (category = "leaks")}>
-              <Badge variant="destructive" class="gap-1">
-                <Icon name="alert-triangle" class="size-2.5" />
-                <Copy id="sidebar.stats.leaks_badge" params={{ count: snapshot.leakSuspectCount }} />
-              </Badge>
-            </button>
-          {/if}
-          {#if snapshot.orphanedCrashpadCount > 0}
-            <Button
-              variant="outline"
-              size="xs"
-              class="h-5 gap-1 px-1.5 text-3xs text-warning"
-              disabled={busyAction !== null}
-              onclick={() => void runAction("cleanup", { kind: "cleanup-crashpads" })}
-            >
-              <Copy id="sidebar.task_manager.orphan_crashpads" params={{ count: snapshot.orphanedCrashpadCount }} />
-              <span class="underline"><Copy id="sidebar.task_manager.cleanup_crashpads" /></span>
-            </Button>
-          {/if}
-        </div>
-      {/if}
-    </div>
+    <Icon name="context" class="size-3.5 shrink-0 text-muted-foreground" />
+    <span class="shrink-0 font-semibold tracking-tight"><Copy id="sidebar.task_manager.title" /></span>
+    {#if snapshot}
+      <div class="flex items-center gap-1 text-2xs tabular-nums" data-no-drag>
+        <Badge variant="secondary" class="font-medium text-foreground">{formatMemKb(totals.footprintKb)}</Badge>
+        <Badge variant="secondary" class="text-muted-foreground">
+          {copyPlain("sidebar.stats.app_processes", { count: totals.count })}
+        </Badge>
+        <Badge variant="secondary" class="text-muted-foreground">{formatCpuPct(totals.cpuPct)}</Badge>
+        {#if totals.leaks > 0}
+          <button type="button" class="cursor-pointer" onclick={() => (category = "leaks")}>
+            <Badge variant="destructive" class="gap-1">
+              <Icon name="alert-triangle" class="size-2.5" /><Copy
+                id="sidebar.stats.leaks_badge"
+                params={{ count: totals.leaks }}
+              />
+            </Badge>
+          </button>
+        {/if}
+        {#if snapshot.orphanedCrashpadCount > 0}
+          <Button
+            variant="outline"
+            size="xs"
+            class="h-5 gap-1 px-1.5 text-3xs text-warning"
+            disabled={busy !== null}
+            onclick={() => void run("cleanup", { kind: "cleanup-crashpads" })}
+          >
+            <Copy id="sidebar.task_manager.orphan_crashpads" params={{ count: snapshot.orphanedCrashpadCount }} />
+            <span class="underline"><Copy id="sidebar.task_manager.cleanup_crashpads" /></span>
+          </Button>
+        {/if}
+      </div>
+    {/if}
 
     <div class="ml-auto flex shrink-0 items-center gap-1" data-no-drag>
       <div class="relative flex items-center">
@@ -300,7 +299,7 @@
           aria-label={copyPlain("sidebar.task_manager.search_placeholder")}
           placeholder={copyPlain("sidebar.task_manager.search_placeholder")}
           class={cn(
-            "h-6 w-44 rounded-control border border-border bg-muted/40 pr-6 pl-6.5 text-2xs text-foreground transition-colors outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-2 focus:ring-ring/25",
+            "h-6 w-44 rounded-control border border-border bg-muted/40 pr-6 pl-6.5 text-2xs outline-none focus:border-ring focus:bg-background",
             draftPlaceholder("sidebar.task_manager.search_placeholder"),
           )}
         />
@@ -308,37 +307,34 @@
           <button
             type="button"
             aria-label={copyPlain("sidebar.task_manager.clear_filter")}
-            class="absolute right-1.5 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+            class="absolute right-1.5 inline-flex size-4 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
             onclick={() => (query = "")}
           >
             <Icon name="x" class="size-2.5" />
           </button>
         {/if}
       </div>
-
       <Tooltip label={copyPlain("sidebar.task_manager.deep_metrics_title")} side="bottom" align="end">
         <Button
           variant={snapshot?.deepMetricsEnabled ? "secondary" : "ghost"}
           size="xs"
           class={cn("h-6 px-2 text-2xs", !snapshot?.deepMetricsEnabled && "text-muted-foreground")}
           onclick={() =>
-            void runAction("deep", { kind: "set-deep-metrics", enabled: !(snapshot?.deepMetricsEnabled ?? true) })}
+            void run("deep", { kind: "set-deep-metrics", enabled: !(snapshot?.deepMetricsEnabled ?? true) })}
         >
-          <Icon name="activity" class="size-3" />
-          <Copy id="sidebar.task_manager.deep_metrics" />
+          <Icon name="activity" class="size-3" /><Copy id="sidebar.task_manager.deep_metrics" />
         </Button>
       </Tooltip>
-
       <Button
         variant={paused ? "secondary" : "ghost"}
         size="xs"
         class={cn("h-6 px-2 text-2xs", !paused && "text-muted-foreground")}
         onclick={() => (paused = !paused)}
       >
-        <Icon name={paused ? "play" : "pause"} class="size-3" />
-        <Copy id={paused ? "sidebar.task_manager.resume" : "sidebar.task_manager.pause"} />
+        <Icon name={paused ? "play" : "pause"} class="size-3" /><Copy
+          id={paused ? "sidebar.task_manager.resume" : "sidebar.task_manager.pause"}
+        />
       </Button>
-
       <Tooltip label={copyPlain("sidebar.task_manager.refresh")} side="bottom" align="end">
         <Button variant="ghost" size="icon-xs" class="size-6 text-muted-foreground" onclick={() => void refreshNow()}>
           <Icon name="refresh" class="size-3" />
@@ -347,32 +343,28 @@
     </div>
   </header>
 
-  <!-- Filter bar -->
   <div class="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/20 px-3 py-1">
     <div class="flex items-center gap-0.5">
-      {#each CATEGORIES as cat (cat.id)}
-        {@const active = category === cat.id}
-        {@const leakCount = cat.id === "leaks" ? (snapshot?.leakSuspectCount ?? 0) : 0}
+      {#each CATS as id (id)}
         <button
           type="button"
           class={cn(
-            "inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-control px-2 text-2xs transition-colors",
-            active
+            "inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-control px-2 text-2xs",
+            category === id
               ? "bg-secondary font-medium text-foreground"
               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
           )}
-          onclick={() => (category = cat.id)}
+          onclick={() => (category = id)}
         >
-          <Copy id={cat.copyId} />
-          {#if leakCount > 0}
+          <Copy id="sidebar.task_manager.filter_{id}" />
+          {#if id === "leaks" && totals.leaks > 0}
             <span class="rounded-full bg-destructive/15 px-1 text-3xs font-medium text-destructive tabular-nums">
-              {leakCount}
+              {totals.leaks}
             </span>
           {/if}
         </button>
       {/each}
     </div>
-
     {#if snapshot}
       <span class="text-3xs text-muted-foreground">
         <Copy
@@ -384,177 +376,126 @@
     {/if}
   </div>
 
-  <!-- Table header -->
-  <div
-    class="grid shrink-0 grid-cols-[minmax(0,1fr)_5.75rem_6.25rem_4.5rem_6.25rem_3.25rem_3.75rem] items-center gap-2 border-b border-border bg-background px-3 py-1.5"
-  >
-    {@render sortHeader("title", "sidebar.task_manager.col_process", "left")}
-    {@render sortHeader("footprint", "sidebar.task_manager.col_memory")}
-    {@render sortHeader("growth", "sidebar.task_manager.col_trend")}
-    {@render sortHeader("heap", "sidebar.task_manager.col_heap")}
-    {@render sortHeader("listeners", "sidebar.task_manager.col_dom")}
-    {@render sortHeader("cpu", "sidebar.task_manager.col_cpu")}
-    {@render sortHeader("pid", "sidebar.task_manager.col_pid")}
+  <div class="{GRID} shrink-0 border-b border-border px-3 py-1.5">
+    {#each COLS as [field, copyKey, left] (field)}
+      <button
+        type="button"
+        class={cn(
+          "inline-flex w-full cursor-pointer items-center gap-0.5 text-2xs font-medium",
+          left ? "justify-start" : "justify-end",
+          sortField === field ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+        )}
+        onclick={() => toggleSort(field)}
+      >
+        <Copy id="sidebar.task_manager.{copyKey}" />
+        {#if sortField === field}<Icon
+            name={sortDir === "desc" ? "chevron-down" : "chevron-up"}
+            class="size-2.5 shrink-0"
+          />{/if}
+      </button>
+    {/each}
   </div>
 
-  <!-- Process rows -->
   <div class="scroll-quiet min-h-0 flex-1 overflow-y-auto">
-    {#if !snapshot}
-      <div class="grid h-full place-items-center text-xs text-muted-foreground">
-        <Copy id="sidebar.task_manager.loading" />
-      </div>
-    {:else if visibleRows.length === 0}
-      <div class="grid h-full place-items-center text-xs text-muted-foreground">
-        <Copy id="sidebar.task_manager.empty" />
+    {#if !snapshot || !visibleRows.length}
+      <div class="grid h-full place-items-center text-muted-foreground">
+        <Copy id={snapshot ? "sidebar.task_manager.empty" : "sidebar.task_manager.loading"} />
       </div>
     {:else}
       <div role="listbox" aria-label={copyPlain("sidebar.task_manager.title")} class="divide-y divide-border/50">
         {#each visibleRows as row (row.key)}
-          {@const selected = selectedRow?.key === row.key}
-          {@const expandable = hasChildren(row)}
-          {@const expanded = expandable && isExpanded(row)}
-          {@const barPct = Math.min(100, Math.max(2, (row.footprintKb / maxFootprintKb) * 100))}
-          {@const sparkVals = row.samples.map((s) => s.footprintKb)}
-          {@const sparkTone =
-            row.leakLevel === "likely"
-              ? "text-destructive"
-              : row.leakLevel === "watch"
-                ? "text-warning"
-                : "text-muted-foreground"}
+          {@const isSel = selected?.key === row.key}
+          {@const canExp = hasKids(row)}
+          {@const isExp = canExp && Boolean(expandedKeys[expKey(row)])}
+          {@const t = TONE[row.leakLevel]}
           <div
             class={cn(
               "relative flex items-center text-2xs transition-colors",
-              selected ? "bg-secondary/80" : "hover:bg-muted/40",
+              isSel ? "bg-secondary/80" : "hover:bg-muted/40",
               row.isSelf && "opacity-70",
             )}
           >
-            {#if expandable}
+            {#if canExp}
               <button
                 type="button"
                 aria-label={copyPlain("sidebar.task_manager.toggle_breakdown")}
-                class="absolute left-3 z-10 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                onclick={() => toggleExpand(row)}
+                class="absolute left-3 z-10 inline-flex size-4 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                onclick={() => toggleExp(row)}
               >
-                <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+                <Icon name={isExp ? "chevron-down" : "chevron-right"} class="size-2.5" />
               </button>
             {/if}
             <button
               type="button"
               role="option"
-              aria-selected={selected}
-              class="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_5.75rem_6.25rem_4.5rem_6.25rem_3.25rem_3.75rem] items-center gap-2 px-3 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-inset"
+              aria-selected={isSel}
+              class="{GRID} w-full cursor-pointer px-3 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-inset"
               onclick={() => (selectedKey = row.key)}
-              ondblclick={() => {
-                if (row.canFocus) {
-                  void runAction("focus", {
-                    kind: "focus",
-                    webContentsId: row.webContentsId,
-                    tabUid: row.tabUid,
-                    processKind: row.kind,
-                  });
-                } else if (expandable) {
-                  toggleExpand(row);
-                }
-              }}
+              ondblclick={() =>
+                rowCapabilities(row).canFocus
+                  ? void run("focus", {
+                      kind: "focus",
+                      webContentsId: row.webContentsId,
+                      tabUid: row.tabUid,
+                      processKind: row.kind,
+                    })
+                  : canExp && toggleExp(row)}
             >
-              <!-- Process label -->
               <div class="flex min-w-0 items-center gap-1.5">
                 <span class="size-4 shrink-0"></span>
-                <Icon name={kindIcon(row.kind)} class="size-3.5 shrink-0 text-muted-foreground" />
+                <Icon name={KIND_ICON[row.kind]} class="size-3.5 shrink-0 text-muted-foreground" />
                 <div class="min-w-0 flex-1">
                   <div class="flex min-w-0 items-center gap-1.5">
-                    <span class="truncate font-medium text-foreground">{row.title}</span>
-                    {#if row.isSelf}
-                      <Badge variant="outline" class="h-4 px-1 text-3xs text-muted-foreground">
+                    <span class="truncate font-medium">{row.title}</span>
+                    {#if row.isSelf}<Badge variant="outline" class="h-4 px-1 text-3xs text-muted-foreground">
                         <Copy id="sidebar.task_manager.self_tag" />
-                      </Badge>
-                    {/if}
-                    {#if row.leakLevel !== "none" && row.leakReason}
-                      <span
-                        class={cn(
-                          "shrink-0 rounded-sm px-1 py-0.25 text-3xs font-medium tabular-nums",
-                          row.leakLevel === "likely"
-                            ? "bg-destructive/15 text-destructive"
-                            : "bg-warning/15 text-warning",
-                        )}
+                      </Badge>{/if}
+                    {#if row.leakLevel !== "none" && row.leakReason}<span
+                        class="shrink-0 rounded-sm px-1 text-3xs font-medium tabular-nums {t.badge}"
                       >
                         {row.leakReason}
-                      </span>
-                    {/if}
-                    {#if snapshot.activeSamplingPid === row.pid}
-                      <span class="shrink-0 rounded-sm bg-primary/15 px-1 py-0.25 text-3xs font-medium text-primary">
+                      </span>{/if}
+                    {#if snapshot.activeSamplingPid === row.pid}<span
+                        class="shrink-0 rounded-sm bg-primary/15 px-1 text-3xs font-medium text-primary"
+                      >
                         <Copy id="sidebar.task_manager.sampling_badge" />
-                      </span>
-                    {/if}
+                      </span>{/if}
                   </div>
-                  {#if row.subtitle}
-                    <div class="truncate text-3xs text-muted-foreground">{row.subtitle}</div>
-                  {/if}
+                  {#if row.subtitle}<div class="truncate text-3xs text-muted-foreground">{row.subtitle}</div>{/if}
                 </div>
               </div>
-
-              <!-- Memory footprint + micro bar -->
               <div class="flex flex-col items-end gap-0.5 tabular-nums">
-                <span class="font-medium text-foreground">{formatMemKb(row.footprintKb)}</span>
+                <span class="font-medium">{formatMemKb(row.footprintKb)}</span>
                 <div class="h-0.5 w-full overflow-hidden rounded-full bg-border/70">
                   <div
-                    style:width="{barPct}%"
-                    class={cn(
-                      "h-full rounded-full",
-                      row.leakLevel === "likely"
-                        ? "bg-destructive"
-                        : row.leakLevel === "watch"
-                          ? "bg-warning"
-                          : "bg-foreground/50",
-                    )}
+                    style:width="{Math.min(100, Math.max(2, (row.footprintKb / maxKb) * 100))}%"
+                    class="h-full rounded-full {t.bar}"
                   ></div>
                 </div>
               </div>
-
-              <!-- Trend sparkline + slope -->
               <div class="flex items-center justify-end gap-1.5 tabular-nums">
                 <div class="w-9 shrink-0">
-                  <Sparkline values={sparkVals} width={36} height={14} toneClass={sparkTone} />
+                  <Sparkline values={row.samples.map((s) => s.footprintKb)} width={36} height={14} toneClass={t.text} />
                 </div>
                 <span
-                  class={cn(
-                    "w-12 truncate text-right text-3xs",
-                    row.leakLevel === "likely"
-                      ? "font-medium text-destructive"
-                      : row.leakLevel === "watch"
-                        ? "font-medium text-warning"
-                        : "text-muted-foreground",
-                  )}
+                  class={cn("w-12 truncate text-right text-3xs", row.leakLevel !== "none" && "font-medium", t.text)}
                 >
                   {formatGrowthRate(row.growthMbPerHr)}
                 </span>
               </div>
-
-              <!-- JS Heap -->
+              <div class="text-right text-muted-foreground tabular-nums">{formatMemKb(row.jsHeapUsedKb)}</div>
               <div class="text-right text-muted-foreground tabular-nums">
-                {row.jsHeapUsedKb !== undefined ? formatMemKb(row.jsHeapUsedKb) : ""}
-              </div>
-
-              <!-- DOM / Listeners -->
-              <div class="text-right text-muted-foreground tabular-nums">
-                {#if row.devtoolsAttached}
-                  <span class="rounded-sm bg-muted px-1 py-0.5 text-3xs text-muted-foreground">
+                {#if row.devtoolsAttached}<span class="rounded-sm bg-muted px-1 py-0.5 text-3xs">
                     <Copy id="sidebar.task_manager.devtools_attached" />
                   </span>
                 {:else if row.domNodes !== undefined || row.jsEventListeners !== undefined}
-                  <span>
-                    {row.domNodes !== undefined ? formatCompactCount(row.domNodes) : ""}
-                    {#if row.jsEventListeners !== undefined}
-                      <span class="text-muted-foreground/50"> / </span>
-                      <span class={row.leakLevel !== "none" ? "text-foreground" : ""}>
-                        {formatCompactCount(row.jsEventListeners)}
-                      </span>
-                    {/if}
-                  </span>
+                  {formatCompactCount(row.domNodes)}{#if row.jsEventListeners !== undefined}<span class="opacity-50">
+                      /
+                    </span><span class={row.leakLevel !== "none" ? "text-foreground" : ""}>
+                      {formatCompactCount(row.jsEventListeners)}
+                    </span>{/if}
                 {/if}
               </div>
-
-              <!-- CPU -->
               <div
                 class={cn(
                   "text-right tabular-nums",
@@ -563,45 +504,28 @@
               >
                 {formatCpuPct(row.cpuPct)}
               </div>
-
-              <!-- PID -->
-              <div class="text-right text-3xs text-muted-foreground/75 tabular-nums">
-                {row.pid}
-              </div>
+              <div class="text-right text-3xs text-muted-foreground/75 tabular-nums">{row.pid}</div>
             </button>
           </div>
-
-          <!-- Level 3 breakdown sub-rows (Context Shell surfaces & shared frames) -->
-          {#if expanded && row.shellItems}
+          {#if isExp && row.shellItems}
             {#each row.shellItems as item (item.id)}
-              <div
-                class="grid grid-cols-[minmax(0,1fr)_5.75rem_6.25rem_4.5rem_6.25rem_3.25rem_3.75rem] items-center gap-2 bg-muted/25 px-3 py-1 text-3xs text-muted-foreground"
-              >
+              <div class="{GRID} bg-muted/25 px-3 py-1 text-3xs text-muted-foreground">
                 <div class="flex min-w-0 items-center gap-1.5 pl-6">
-                  <Icon name={shellItemIcon(item.id)} class="size-3 shrink-0 opacity-75" />
+                  <Icon name={SHELL_ICON[item.id]} class="size-3 shrink-0 opacity-75" />
                   <span class="font-medium text-foreground/85">{item.label}</span>
                   <span class="truncate">{item.detail}</span>
-                  {#if item.subdetail}
-                    <span class="truncate text-muted-foreground/80">({item.subdetail})</span>
-                  {/if}
+                  {#if item.subdetail}<span class="truncate opacity-80">({item.subdetail})</span>{/if}
                 </div>
                 <div class="text-right font-medium text-foreground/80 tabular-nums">
-                  {item.estimatedKb !== undefined ? formatMemKb(item.estimatedKb) : ""}
+                  {formatMemKb(item.estimatedKb)}
                 </div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
               </div>
             {/each}
           {/if}
-
-          {#if expanded && row.sharedTitles}
-            {#each row.sharedTitles as sharedTitle, i (`${row.key}:shared:${i}`)}
+          {#if isExp && row.sharedTitles}
+            {#each row.sharedTitles as st, i (`${row.key}:s:${i}`)}
               <div class="flex items-center gap-1.5 bg-muted/20 py-1 pr-3 pl-9 text-3xs text-muted-foreground">
-                <Icon name="globe" class="size-3 shrink-0 opacity-65" />
-                <span class="truncate">{sharedTitle}</span>
+                <Icon name="globe" class="size-3 shrink-0 opacity-65" /><span class="truncate">{st}</span>
               </div>
             {/each}
           {/if}
@@ -610,62 +534,48 @@
     {/if}
   </div>
 
-  <!-- Level 4: Allocation Sampling Hotspots (collapsible when a report is ready) -->
-  {#if activeAllocReport}
+  {#if allocReport}
     <div class="shrink-0 border-t border-border bg-muted/25 px-3 py-2">
-      <div class="mb-1.5 flex items-center justify-between gap-2">
-        <div class="flex min-w-0 items-center gap-2 text-2xs">
+      <div class="mb-1.5 flex items-center justify-between gap-2 text-2xs">
+        <div class="flex min-w-0 items-center gap-2">
           <Icon name="activity" class="size-3.5 shrink-0 text-primary" />
-          <span class="font-semibold text-foreground"><Copy id="sidebar.task_manager.alloc_title" /></span>
+          <span class="font-semibold"><Copy id="sidebar.task_manager.alloc_title" /></span>
           <span class="truncate text-muted-foreground">
             <Copy
               id="sidebar.task_manager.alloc_summary"
               params={{
-                title: activeAllocReport.processTitle,
-                amount: formatMemKb(activeAllocReport.totalAllocatedKb),
-                seconds: (activeAllocReport.durationMs / 1000).toFixed(1),
+                title: allocReport.processTitle,
+                amount: formatMemKb(allocReport.totalAllocatedKb),
+                seconds: (allocReport.durationMs / 1000).toFixed(1),
               }}
             />
           </span>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          {#if activeAllocReport.savedPath}
-            <Button
-              variant="outline"
-              size="xs"
-              class="h-5.5 px-2 text-3xs"
-              onclick={() => void runAction("reveal", { kind: "reveal-file", path: activeAllocReport.savedPath ?? "" })}
-            >
-              <Icon name="folder-open" class="size-3" />
-              <Copy id="sidebar.task_manager.action_reveal" />
-            </Button>
-          {/if}
+          {#if allocReport.savedPath}{@render revealBtn(allocReport.savedPath)}{/if}
           <Button
             variant="ghost"
             size="icon-xs"
             class="size-5.5 text-muted-foreground"
-            onclick={() => (dismissedReportAt = activeAllocReport.finishedAt)}
+            onclick={() => (dismissedAt = allocReport.finishedAt)}
           >
             <Icon name="x" class="size-3" />
           </Button>
         </div>
       </div>
-
-      {#if activeAllocReport.hotspots.length === 0}
+      {#if !allocReport.hotspots.length}
         <div class="text-2xs text-muted-foreground"><Copy id="sidebar.task_manager.alloc_empty" /></div>
       {:else}
         <div class="scroll-quiet flex max-h-28 flex-col gap-0.5 overflow-y-auto text-3xs tabular-nums">
-          {#each activeAllocReport.hotspots as spot, idx (`${spot.functionName}:${spot.url}:${spot.lineNumber}:${idx}`)}
+          {#each allocReport.hotspots as sp, i (`${sp.functionName}:${sp.lineNumber}:${i}`)}
             <div class="flex items-center justify-between gap-2 rounded-sm px-1.5 py-0.5 hover:bg-muted/60">
               <div class="flex min-w-0 items-center gap-1.5">
-                <span class="truncate font-medium text-foreground">{spot.functionName}</span>
-                {#if spot.url}
-                  <span class="truncate text-muted-foreground">
-                    {spot.url.split("/").pop()}:{spot.lineNumber}
-                  </span>
-                {/if}
+                <span class="truncate font-medium">{sp.functionName}</span>
+                {#if sp.url}<span class="truncate text-muted-foreground">
+                    {sp.url.split("/").pop()}:{sp.lineNumber}
+                  </span>{/if}
               </div>
-              <span class="shrink-0 font-medium text-foreground">{formatMemKb(spot.selfKb)}</span>
+              <span class="shrink-0 font-medium">{formatMemKb(sp.selfKb)}</span>
             </div>
           {/each}
         </div>
@@ -673,223 +583,53 @@
     </div>
   {/if}
 
-  <!-- Bottom Inspector + Level 4 Action Bar -->
   <div class="flex shrink-0 flex-col gap-1.5 border-t border-border bg-card/60 px-3 py-2">
-    {#if statusBanner}
+    {#if banner}
       <div
         class={cn(
           "flex items-center justify-between gap-2 rounded-control px-2 py-1 text-2xs",
-          statusBanner.tone === "error" ? "bg-destructive/10 text-destructive" : "bg-secondary/80 text-foreground",
+          banner.tone === "error" ? "bg-destructive/10 text-destructive" : "bg-secondary/80",
         )}
       >
-        <span class="min-w-0 truncate">{statusBanner.text}</span>
+        <span class="min-w-0 truncate">{banner.text}</span>
         <div class="flex shrink-0 items-center gap-1">
-          {#if statusBanner.path}
-            <Button
-              variant="outline"
-              size="xs"
-              class="h-5 px-1.5 text-3xs"
-              onclick={() => void runAction("reveal", { kind: "reveal-file", path: statusBanner?.path ?? "" })}
-            >
-              <Icon name="folder-open" class="size-2.5" />
-              <Copy id="sidebar.task_manager.action_reveal" />
-            </Button>
-          {/if}
+          {#if banner.path}{@render revealBtn(banner.path)}{/if}
           <button
             type="button"
-            class="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm opacity-70 hover:opacity-100"
-            onclick={() => (statusBanner = null)}
+            class="inline-flex size-4 cursor-pointer items-center justify-center opacity-70 hover:opacity-100"
+            onclick={() => (banner = null)}
           >
             <Icon name="x" class="size-2.5" />
           </button>
         </div>
       </div>
     {/if}
-
-    {#if selectedRow}
+    {#if selected}
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-2xs tabular-nums">
-          <span class="max-w-44 truncate font-semibold text-foreground">{selectedRow.title}</span>
-          <span class="text-muted-foreground">
-            <Copy
-              id="sidebar.task_manager.detail_rss_peak"
-              params={{ rss: formatMemKb(selectedRow.workingSetKb), peak: formatMemKb(selectedRow.peakKb) }}
-            />
-          </span>
-          {#if selectedRow.jsHeapTotalKb !== undefined}
-            <span class="text-muted-foreground">
-              <Copy
-                id="sidebar.task_manager.detail_heap"
-                params={{ used: formatMemKb(selectedRow.jsHeapUsedKb), total: formatMemKb(selectedRow.jsHeapTotalKb) }}
-              />
-            </span>
-          {/if}
-          {#if selectedRow.externalKb !== undefined}
-            <span class="text-muted-foreground">
-              <Copy
-                id="sidebar.task_manager.detail_external"
-                params={{
-                  external: formatMemKb(selectedRow.externalKb),
-                  buffers: formatMemKb(selectedRow.arrayBuffersKb),
-                }}
-              />
-            </span>
-          {/if}
-          {#if selectedRow.blinkAllocatedKb !== undefined}
-            <span class="text-muted-foreground">
-              <Copy
-                id="sidebar.task_manager.detail_blink"
-                params={{ amount: formatMemKb(selectedRow.blinkAllocatedKb) }}
-              />
-            </span>
-          {/if}
-          {#if selectedRow.documents !== undefined}
-            <span class="text-muted-foreground">
-              <Copy id="sidebar.task_manager.detail_docs" params={{ count: selectedRow.documents }} />
-            </span>
-          {/if}
+          <span class="max-w-44 truncate font-semibold">{selected.title}</span>
+          {#each details as [id, params] (id)}
+            <span class="text-muted-foreground"><Copy id="sidebar.task_manager.{id}" {params} /></span>
+          {/each}
         </div>
-
         <div class="flex shrink-0 items-center gap-1">
-          {#if selectedRow.canFocus}
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={busyAction !== null}
-              onclick={() =>
-                void runAction("focus", {
-                  kind: "focus",
-                  webContentsId: selectedRow.webContentsId,
-                  tabUid: selectedRow.tabUid,
-                  processKind: selectedRow.kind,
-                })}
-            >
-              <Icon name="external-link" class="size-3" />
-              <Copy id="sidebar.task_manager.action_focus" />
+          {#each actions as [k, icon, label, variant, disabled, act] (k)}
+            <Button {variant} size="xs" disabled={busy !== null || disabled} onclick={() => void run(k, act)}>
+              <Icon name={icon} class="size-3" /><Copy id="sidebar.task_manager.{label}" />
             </Button>
-          {/if}
-
-          {#if selectedRow.canGc}
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={busyAction !== null}
-              onclick={() =>
-                void runAction("gc", {
-                  kind: "gc",
-                  pid: selectedRow.pid,
-                  webContentsId: selectedRow.webContentsId,
-                })}
-            >
-              <Icon name="rotate-ccw" class="size-3" />
-              <Copy id="sidebar.task_manager.action_gc" />
-            </Button>
-          {/if}
-
-          {#if selectedRow.canSampleAlloc}
-            {#if isSamplingSelected}
-              <Button
-                variant="secondary"
-                size="xs"
-                disabled={busyAction !== null}
-                onclick={() => void runAction("sample-stop", { kind: "sample-stop" })}
-              >
-                <Icon name="square" class="size-3" />
-                <Copy id="sidebar.task_manager.action_stop_sample" />
-              </Button>
-            {:else}
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={busyAction !== null || isSamplingAny}
-                onclick={() =>
-                  void runAction("sample-start", {
-                    kind: "sample-start",
-                    pid: selectedRow.pid,
-                    webContentsId: selectedRow.webContentsId,
-                    title: selectedRow.title,
-                  })}
-              >
-                <Icon name="activity" class="size-3" />
-                <Copy id="sidebar.task_manager.action_sample" />
-              </Button>
-            {/if}
-          {/if}
-
-          {#if selectedRow.canSnapshot}
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={busyAction !== null}
-              onclick={() =>
-                void runAction("snapshot", {
-                  kind: "snapshot",
-                  pid: selectedRow.pid,
-                  webContentsId: selectedRow.webContentsId,
-                  title: selectedRow.title,
-                })}
-            >
-              <Icon name="camera" class="size-3" />
-              <Copy id="sidebar.task_manager.action_snapshot" />
-            </Button>
-          {/if}
-
-          {#if selectedRow.canReload && selectedRow.webContentsId !== undefined}
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={busyAction !== null}
-              onclick={() =>
-                void runAction("reload", { kind: "reload", webContentsId: selectedRow.webContentsId ?? 0 })}
-            >
-              <Icon name="refresh" class="size-3" />
-              <Copy id="sidebar.task_manager.action_reload" />
-            </Button>
-          {/if}
-
-          {#if selectedRow.canKill}
-            <Button
-              variant="destructive"
-              size="xs"
-              disabled={busyAction !== null}
-              onclick={() =>
-                void runAction("kill", {
-                  kind: "kill",
-                  pid: selectedRow.pid,
-                  webContentsId: selectedRow.webContentsId,
-                  tabUid: selectedRow.tabUid,
-                })}
-            >
-              <Icon name="power" class="size-3" />
-              <Copy id="sidebar.task_manager.action_end" />
-            </Button>
-          {/if}
+          {/each}
         </div>
       </div>
     {/if}
   </div>
 
-  <!-- Quiet vim footer -->
   <footer
-    class="flex h-6 shrink-0 items-center justify-between border-t border-border bg-background px-3 text-3xs text-muted-foreground"
+    class="flex h-6 shrink-0 items-center justify-between border-t border-border px-3 text-3xs text-muted-foreground"
   >
-    <div class="flex items-center gap-3">
-      <span><Copy id="sidebar.task_manager.hint_move" /></span>
-      <span><Copy id="sidebar.task_manager.hint_filter" /></span>
-      <span><Copy id="sidebar.task_manager.hint_expand" /></span>
-      <span><Copy id="sidebar.task_manager.hint_gc" /></span>
-      <span><Copy id="sidebar.task_manager.hint_snapshot" /></span>
-      <span><Copy id="sidebar.task_manager.hint_pause" /></span>
-      <span><Copy id="sidebar.task_manager.hint_refresh" /></span>
-      <span><Copy id="sidebar.task_manager.hint_end" /></span>
-      <span><Copy id="sidebar.task_manager.hint_close" /></span>
-    </div>
-    {#if paused}
-      <span class="font-medium text-warning"><Copy id="sidebar.task_manager.status_paused" /></span>
-    {:else if snapshot}
-      <span class="tabular-nums">
+    <span class="truncate"><Copy id="sidebar.task_manager.footer_hints" /></span>
+    {#if paused}<span class="font-medium text-warning"><Copy id="sidebar.task_manager.status_paused" /></span>
+    {:else if snapshot}<span class="shrink-0 tabular-nums">
         <Copy id="sidebar.task_manager.status_updated" params={{ time: new Date(snapshot.at).toLocaleTimeString() }} />
-      </span>
-    {/if}
+      </span>{/if}
   </footer>
 </div>

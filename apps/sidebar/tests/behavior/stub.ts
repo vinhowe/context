@@ -174,16 +174,10 @@ function installStatsApi(): void {
   };
   const emptyTm = {
     at: 0,
-    totalFootprintKb: 0,
-    totalWorkingSetKb: 0,
-    totalCpuPct: 0,
-    processCount: 0,
-    leakSuspectCount: 0,
     footprintSource: "working_set" as const,
     deepMetricsEnabled: true,
     orphanedCrashpadCount: 0,
     activeSamplingPid: null,
-    samplingStartedAt: null,
     lastAllocReport: null,
     processes: [],
   };

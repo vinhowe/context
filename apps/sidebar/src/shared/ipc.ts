@@ -275,7 +275,7 @@ export interface Commands extends BrowserCommands {
   "canvas-frame:reload": [frameId: string];
   /** Dispose all live offscreen Canvas app frames owned by this renderer. */
   "canvas-frame:dispose": [];
-  /** Open or focus the Context Task Manager window (main/task-manager-window.ts). */
+  /** Open or focus the Context Task Manager window (main/task-manager.ts). */
   "task-manager:open": [];
 }
 

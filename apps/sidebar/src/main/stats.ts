@@ -27,7 +27,6 @@ import {
   type StatsConfig,
   type StatsSnapshot,
 } from "$shared/stats";
-import type { AppMemorySummary } from "$shared/task-manager";
 import type { ParsedDf, ParsedMemory } from "$shared/stats-parse";
 import { writeAtomic } from "./files.js";
 import {
@@ -58,7 +57,7 @@ export interface StatsServiceOptions {
   readonly userData: string;
   readonly appPath: string;
   readonly enabled: boolean;
-  readonly sampleAppMemory?: () => AppMemorySummary;
+  readonly sampleAppMemory?: () => Omit<AppMemoryStats, "samples" | "updatedAt">;
   readonly onSnapshot: (snapshot: StatsSnapshot) => void;
 }
 

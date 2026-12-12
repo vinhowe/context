@@ -6600,41 +6600,9 @@ template = "Blink {amount}"
 status = "draft"
 template = "Docs {count}"
 
-[entries."sidebar.task_manager.hint_move"]
+[entries."sidebar.task_manager.footer_hints"]
 status = "draft"
-template = "j/k move"
-
-[entries."sidebar.task_manager.hint_filter"]
-status = "draft"
-template = "/ filter"
-
-[entries."sidebar.task_manager.hint_expand"]
-status = "draft"
-template = "Enter expand"
-
-[entries."sidebar.task_manager.hint_gc"]
-status = "draft"
-template = "g GC"
-
-[entries."sidebar.task_manager.hint_snapshot"]
-status = "draft"
-template = "s snapshot"
-
-[entries."sidebar.task_manager.hint_pause"]
-status = "draft"
-template = "p pause"
-
-[entries."sidebar.task_manager.hint_refresh"]
-status = "draft"
-template = "r refresh"
-
-[entries."sidebar.task_manager.hint_end"]
-status = "draft"
-template = "x end"
-
-[entries."sidebar.task_manager.hint_close"]
-status = "draft"
-template = "q close"
+template = "j/k move, / filter, Enter expand, g GC, s snapshot, p pause, r refresh, x end, q close"
 
 [entries."sidebar.task_manager.status_paused"]
 status = "draft"

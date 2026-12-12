@@ -13,8 +13,7 @@ import { summonReached } from "./latency.js";
 import { pageStall } from "./stalls.js";
 import { startReached } from "./startup.js";
 import type { StatsService } from "./stats.js";
-import type { TaskManagerService } from "./task-manager.js";
-import type { TaskManagerWindow } from "./task-manager-window.js";
+import type { TaskManagerService, TaskManagerWindow } from "./task-manager.js";
 import type { UsageLog } from "./usage.js";
 import type { SidebarWindow } from "./window.js";
 
@@ -61,7 +60,7 @@ export function registerStatsIpc(stats: StatsService): void {
   answer("stats:set-config", (config) => stats.setConfig(config));
 }
 
-/** Context Task Manager IPC (main/task-manager.ts, main/task-manager-window.ts). */
+/** Context Task Manager IPC (main/task-manager.ts). */
 export function registerTaskManagerIpc(service: TaskManagerService, win: TaskManagerWindow): void {
   answer("task-manager:get", () => service.getLatestSnapshot() ?? service.refresh());
   answer("task-manager:refresh", () => service.refresh());
