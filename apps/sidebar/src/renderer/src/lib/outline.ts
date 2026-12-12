@@ -179,8 +179,10 @@ class Rows {
     return open && !(thread && path.split("/").includes(key.slice(key.lastIndexOf("/") + 1)));
   }
 
-  /** Less what's out of sight (private, seen from outside). */
+  /** Less what's out of sight (private, seen from outside). Backlinks (`links`) stay through so
+   *  crossposts.ts can fold them under a discreet `Thread N` GroupLine. */
   private inSight(entries: readonly Entry[]): readonly Entry[] {
+    if (this.section === "links") return entries;
     return entries.filter((e) => this.model.hidden?.has(e.id) !== true);
   }
 

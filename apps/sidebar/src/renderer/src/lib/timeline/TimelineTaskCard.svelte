@@ -16,6 +16,8 @@
   import TimelineClosedTabs from "./TimelineClosedTabs.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import {
+    isTaskPrivate,
+    taskDisplayLabel,
     taskDotClass,
     taskMutedDotClass,
     type MoveSurfaceRequest,
@@ -149,22 +151,32 @@
       ),
   );
   const tRowId = $derived(taskRowId(entry.task.id));
+  const isPrivate = $derived(isTaskPrivate(entry.task));
+  const hiddenPrivate = $derived(isPrivate && !entry.active);
+  const effectiveExpanded = $derived(hiddenPrivate ? false : expanded);
+  const displayName = $derived(taskDisplayLabel(entry.task, entry.active));
+  const visibleOtherTasks = (tasks: readonly TimelineTask[]): readonly TimelineTask[] =>
+    tasks.filter((t) => t.id !== entry.task.id && !isTaskPrivate(t));
   const taskIsCursor = $derived(sidebarFocused && cursorRowId === tRowId);
-  const taskIsActiveStage = $derived(entry.active && (!expanded || !hasFocusedChild));
+  const taskIsActiveStage = $derived(entry.active && (!effectiveExpanded || !hasFocusedChild));
   const taskRowSelected = $derived(taskIsCursor || taskIsActiveStage);
   const taskRowTint = $derived(rowTint(null, taskRowSelected, taskIsCursor));
   const dotTone = $derived(
-    entry.active
-      ? cn(
-          "size-[7px] surface-ceramic-swatch",
-          taskDotClass(entry.task.color),
-          !expanded && hasItems && "ring-[3px] ring-foreground/15",
-        )
-      : cn(
-          "size-[5px]",
-          taskMutedDotClass(entry.task.color),
-          !expanded && hasItems && "ring-[3px] ring-muted-foreground/25",
-        ),
+    isPrivate
+      ? entry.active
+        ? "size-[7px] border-[1.5px] border-foreground bg-transparent"
+        : "size-[6px] border-[1.5px] border-muted-foreground/70 bg-transparent"
+      : entry.active
+        ? cn(
+            "size-[7px] surface-ceramic-swatch",
+            taskDotClass(entry.task.color),
+            !effectiveExpanded && hasItems && "ring-[3px] ring-foreground/15",
+          )
+        : cn(
+            "size-[5px]",
+            taskMutedDotClass(entry.task.color),
+            !effectiveExpanded && hasItems && "ring-[3px] ring-muted-foreground/25",
+          ),
   );
 
   function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
@@ -215,7 +227,7 @@
       {onCommitEdit}
       {onCancelEdit}
       {onEditMode}
-      otherTasks={tasksForOutliner(item.link.threadId).filter((t) => t.id !== entry.task.id)}
+      otherTasks={visibleOtherTasks(tasksForOutliner(item.link.threadId))}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenOutliner(item.link, e.shiftKey)}
       onSplit={() => onSplitSurface({ kind: "outliner", threadId: item.link.threadId })}
@@ -239,7 +251,7 @@
       {onCommitEdit}
       {onCancelEdit}
       {onEditMode}
-      otherTasks={tasksForAgent(item.link.environmentId, item.link.threadId).filter((t) => t.id !== entry.task.id)}
+      otherTasks={visibleOtherTasks(tasksForAgent(item.link.environmentId, item.link.threadId))}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenAgent(item.link, e.shiftKey)}
       onSplit={() =>
@@ -264,7 +276,7 @@
       {onCommitEdit}
       {onCancelEdit}
       {onEditMode}
-      otherTasks={tasksForCanvas(item.link.boardId).filter((t) => t.id !== entry.task.id)}
+      otherTasks={visibleOtherTasks(tasksForCanvas(item.link.boardId))}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenCanvas(item.link, e.shiftKey)}
       onSplit={() => onSplitSurface({ kind: "canvas", boardId: item.link.boardId })}
@@ -284,8 +296,8 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
-      otherTasks={tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId).filter(
-        (t) => t.id !== entry.task.id,
+      otherTasks={visibleOtherTasks(
+        tasksForTerminal(item.link.environmentId, item.link.threadId, item.link.terminalId),
       )}
       removeLabel={copyPlain("browser.timeline.unlink_item")}
       onOpen={(e: MouseEvent) => onOpenTerminal(item.link, e.shiftKey)}
@@ -316,7 +328,7 @@
       visible={entry.active && visibleSurfaceKeys.has(item.key)}
       dragging={isRowDragging(item.key)}
       {dropLine}
-      otherTasks={owners.filter((t) => t.id !== entry.task.id)}
+      otherTasks={visibleOtherTasks(owners)}
       removeLabel={copyPlain(shared ? "browser.timeline.unlink_tab" : "browser.sidebar.close_tab")}
       onOpen={(e: MouseEvent) => onSelectTab(tab, e.shiftKey)}
       onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
@@ -355,11 +367,11 @@
 
 <div
   role="region"
-  aria-label={entry.task.name}
+  aria-label={displayName}
   class={cn("flex flex-col transition-colors", dropOver && "rounded-control bg-sidebar-accent/60 ring-2 ring-ring/40")}
   data-timeline-task={entry.task.id}
   data-drop-workspace={entry.task.id}
-  data-drop-label={entry.task.name}
+  data-drop-label={displayName}
 >
   <div
     data-sidebar-row={tRowId}
@@ -395,9 +407,9 @@
               entry.active ? "font-medium text-foreground" : "text-sidebar-foreground hover:text-foreground",
             )}
           >
-            {entry.task.name}
+            {displayName}
           </span>
-          {#if !expanded && itemCount > 0}
+          {#if !effectiveExpanded && !hiddenPrivate && itemCount > 0}
             <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
               {itemCount}
             </span>
@@ -406,97 +418,99 @@
       {/if}
     </GutterRow>
 
-    <div class="hidden shrink-0 items-center self-center group-hover:flex">
-      <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.timeline.add_tab")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onNewTabInTask();
-          }}
-        >
-          <Icon name="plus" class="size-2.5" />
-        </Button>
-      </Tooltip>
-      <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.timeline.link_items")}
-          class="size-4 text-muted-foreground hover:text-foreground"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onOpenLinkPicker("outliner");
-          }}
-        >
-          <Icon name="link" class="size-2.5" />
-        </Button>
-      </Tooltip>
-      {#if entry.active}
-        <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+    {#if !hiddenPrivate}
+      <div class="hidden shrink-0 items-center self-center group-hover:flex">
+        <Tooltip label={copyPlain("browser.timeline.add_tab")} side="top">
           <Button
             variant="ghost"
             size="icon-xs"
             tabindex={-1}
-            aria-label={copyPlain("browser.timeline.pause_task")}
+            aria-label={copyPlain("browser.timeline.add_tab")}
             class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              onPauseTask();
+              onNewTabInTask();
             }}
           >
-            <Icon name="pause" class="size-2.5" />
+            <Icon name="plus" class="size-2.5" />
           </Button>
         </Tooltip>
-      {:else}
-        <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+        <Tooltip label={copyPlain("browser.timeline.link_items")} side="top">
           <Button
             variant="ghost"
             size="icon-xs"
             tabindex={-1}
-            aria-label={copyPlain("browser.timeline.delete_task")}
-            class="size-4 text-muted-foreground hover:text-destructive"
+            aria-label={copyPlain("browser.timeline.link_items")}
+            class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              onDeleteTask();
+              onOpenLinkPicker("outliner");
             }}
           >
-            <Icon name="trash" class="size-2.5" />
+            <Icon name="link" class="size-2.5" />
           </Button>
         </Tooltip>
-      {/if}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain(expanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
-        class="size-4 text-muted-foreground hover:text-foreground"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onToggleExpand();
-        }}
-      >
-        <Icon name={expanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
-      </Button>
-    </div>
+        {#if entry.active}
+          <Tooltip label={copyPlain("browser.timeline.pause_task")} side="top">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.timeline.pause_task")}
+              class="size-4 text-muted-foreground hover:text-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onPauseTask();
+              }}
+            >
+              <Icon name="pause" class="size-2.5" />
+            </Button>
+          </Tooltip>
+        {:else}
+          <Tooltip label={copyPlain("browser.timeline.delete_task")} side="top">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.timeline.delete_task")}
+              class="size-4 text-muted-foreground hover:text-destructive"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                onDeleteTask();
+              }}
+            >
+              <Icon name="trash" class="size-2.5" />
+            </Button>
+          </Tooltip>
+        {/if}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          tabindex={-1}
+          aria-label={copyPlain(effectiveExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+          class="size-4 text-muted-foreground hover:text-foreground"
+          onclick={(e: MouseEvent) => {
+            e.stopPropagation();
+            onToggleExpand();
+          }}
+        >
+          <Icon name={effectiveExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+        </Button>
+      </div>
+    {/if}
 
     {#if entry.active}
       <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         <Copy id="browser.timeline.now_badge" />
       </span>
-    {:else if entry.durationMs > 0}
+    {:else if !hiddenPrivate && entry.durationMs > 0}
       <span class="shrink-0 self-center font-sans text-3xs text-muted-foreground/70 tabular-nums group-hover:hidden">
         {formatDuration(entry.durationMs)}
       </span>
     {/if}
   </div>
 
-  {#if expanded && (hasItems || entry.active)}
+  {#if effectiveExpanded && (hasItems || entry.active)}
     {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
       {#if itemEntry.kind === "single"}
         <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>

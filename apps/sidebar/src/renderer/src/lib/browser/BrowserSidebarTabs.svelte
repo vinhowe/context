@@ -8,6 +8,7 @@
 
   const {
     store,
+    visibleTabs,
     browserActive,
     extensionsActive,
     onSelectTab,
@@ -16,6 +17,7 @@
     onOpenExtensions,
   }: {
     store: BrowserStore;
+    visibleTabs?: readonly BrowserTabSummary[] | undefined;
     browserActive: boolean;
     extensionsActive: boolean;
     onSelectTab: (uid: string) => void;
@@ -25,8 +27,9 @@
   } = $props();
 
   const extCount = $derived(store.snapshot.extensions.length);
-  const pinnedTabs = $derived(store.snapshot.tabs.filter((t) => t.pinned));
-  const unpinnedTabs = $derived(store.snapshot.tabs.filter((t) => !t.pinned));
+  const allTabs = $derived(visibleTabs ?? store.snapshot.tabs);
+  const pinnedTabs = $derived(allTabs.filter((t) => t.pinned));
+  const unpinnedTabs = $derived(allTabs.filter((t) => !t.pinned));
 </script>
 
 {#snippet tabRow(tab: BrowserTabSummary)}

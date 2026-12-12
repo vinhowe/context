@@ -203,6 +203,7 @@
         {focused}
         folded={!line.expanded}
         count={line.count}
+        privateGroup={Boolean(line.private)}
         onselect={() => selectLine(line.key)}
         ontoggle={() => setOpen(line.key, !line.expanded)}
         onjump={(thread: string) => void into(thread, line.firstEntry)}

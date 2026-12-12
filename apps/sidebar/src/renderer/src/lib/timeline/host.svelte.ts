@@ -38,8 +38,11 @@ export interface ContextTimelineHostDeps {
   readonly getLiveTabs: () => readonly BrowserTabSummary[];
   readonly getAgentThreads: () => readonly AgentThreadSummary[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
+  readonly getHiddenOutlinerThreads?: () => readonly OutlinerThreadOption[];
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
   readonly getTerminals: () => readonly AgentTerminalSummary[];
+  readonly onToggleTaskBrowserSession?: (taskId: string) => void;
+  readonly onClearTaskBrowserData?: (taskId: string) => Promise<boolean>;
   readonly openBrowserTab: (uid: string, split?: boolean) => void;
   readonly openRawBrowserTab: (url?: string) => void;
   readonly openUnassignedBrowserTab: (url?: string) => void;
@@ -275,12 +278,15 @@ export function createContextTimelineHost(deps: ContextTimelineHostDeps): Contex
   const palette = createTimelinePaletteBridge({
     timeline,
     getOutlinerThreads: deps.getOutlinerThreads,
+    ...(deps.getHiddenOutlinerThreads ? { getHiddenOutlinerThreads: deps.getHiddenOutlinerThreads } : {}),
     onCreateTask: createTaskAndOpen,
     onSwitchTask: switchTaskAndRestore,
     onPromoteOutlinerTask: promoteOutlinerTask,
     onOpenOutlinerNote: (threadId, split) => deps.openOutlinerThread(threadId, split),
     onOpenRawTab: deps.openRawBrowserTab,
     onOpenUnassignedTab: deps.openUnassignedBrowserTab,
+    ...(deps.onToggleTaskBrowserSession ? { onToggleTaskBrowserSession: deps.onToggleTaskBrowserSession } : {}),
+    ...(deps.onClearTaskBrowserData ? { onClearTaskBrowserData: deps.onClearTaskBrowserData } : {}),
   });
 
   return {

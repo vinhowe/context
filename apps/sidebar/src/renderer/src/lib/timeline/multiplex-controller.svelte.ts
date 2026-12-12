@@ -8,6 +8,7 @@ import type { BrowserStore } from "../browser/browser.svelte";
 import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { store as outlinerStore } from "../store.svelte";
+import { partitionForTask } from "./privacy";
 import { pruneSlotsForLayout } from "./browser-bridge";
 import { preferredBrowserTabForActiveWorkspace, resolveTargetWorkspaceForSurface } from "./isolation";
 import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
@@ -259,8 +260,10 @@ function openTabIntoPane(
   split = false,
 ): void {
   deps.ensureStage();
-  const targetTaskId = deps.timeline.state.activeTaskId;
-  void deps.browserStore.openTab(url).then((newUid) => {
+  const targetTask = deps.timeline.activeTask;
+  const targetTaskId = targetTask?.id ?? null;
+  const partition = partitionForTask(targetTask);
+  void deps.browserStore.openTab(url, partition).then((newUid) => {
     if (newUid === null) return;
     const surf: PaneSurface = { kind: "browser", tabUid: newUid };
     if (targetTaskId) deps.timeline.linkTab(targetTaskId, newUid);

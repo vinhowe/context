@@ -69,6 +69,9 @@ export function buildPreloadBridge<R, C, P>() {
 const BROWSER_INVOKE = {
   getState: "browser:state",
   newTab: "browser:new-tab",
+  setTabPartition: "browser:set-tab-partition",
+  setPrivateTabs: "browser:set-private-tabs",
+  clearPartitionData: "browser:clear-partition-data",
   selectTab: "browser:select-tab",
   closeTab: "browser:close-tab",
   reopenTab: "browser:reopen-tab",

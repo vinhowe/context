@@ -128,7 +128,18 @@ function parseClosedLink(raw: unknown): TaskClosedLink | null {
 
 function parseTaskExtras(
   raw: Record<string, unknown>,
-): Pick<TimelineTask, "closedLinks" | "itemMru" | "itemOrder" | "lastOutlinerThreadId" | "layout" | "splitGroups"> {
+): Pick<
+  TimelineTask,
+  | "closedLinks"
+  | "itemMru"
+  | "itemOrder"
+  | "lastOutlinerThreadId"
+  | "layout"
+  | "splitGroups"
+  | "private"
+  | "privateLabel"
+  | "browserSession"
+> {
   const closedLinks = parseArray(raw.closedLinks, parseClosedLink);
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
   const itemOrder = parseArray(raw.itemOrder, (k) => (typeof k === "string" ? k : null));
@@ -136,6 +147,10 @@ function parseTaskExtras(
     typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
   const layout = parseWorkspaceLayout(raw.layout);
   const splitGroups = parseArray(raw.splitGroups, (g) => parseWorkspaceLayout(g) ?? null);
+  const isPrivate = raw.private === true ? true : undefined;
+  const privateLabel = typeof raw.privateLabel === "string" && raw.privateLabel ? raw.privateLabel : undefined;
+  const browserSession =
+    raw.browserSession === "scoped" || raw.browserSession === "shared" ? raw.browserSession : undefined;
   return {
     ...(closedLinks.length > 0 ? { closedLinks } : {}),
     ...(itemMru.length > 0 ? { itemMru } : {}),
@@ -143,6 +158,9 @@ function parseTaskExtras(
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
     ...(layout ? { layout } : {}),
     ...(splitGroups.length > 0 ? { splitGroups } : {}),
+    ...(isPrivate ? { private: true } : {}),
+    ...(privateLabel ? { privateLabel } : {}),
+    ...(browserSession ? { browserSession } : {}),
   };
 }
 
@@ -204,7 +222,20 @@ export type ContextSidebarMode = "timeline" | "all";
 export function loadTimelineState(): TimelineState {
   try {
     const raw = localStorage.getItem(STATE_STORAGE_KEY);
-    return raw ? parseTimelineState(JSON.parse(raw) as unknown) : EMPTY_TIMELINE;
+    const loaded = raw ? parseTimelineState(JSON.parse(raw) as unknown) : EMPTY_TIMELINE;
+    // Never auto-start into a private task on cold boot: pause cleanly into Unassigned while preserving its layout/tabs.
+    if (loaded.activeTaskId) {
+      const active = loaded.tasks.find((t) => t.id === loaded.activeTaskId);
+      if (active?.private === true) {
+        const now = Date.now();
+        return {
+          ...loaded,
+          activeTaskId: null,
+          sessions: loaded.sessions.map((s) => (s.endAt === null ? { ...s, endAt: Math.max(s.startAt, now) } : s)),
+        };
+      }
+    }
+    return loaded;
   } catch {
     return EMPTY_TIMELINE;
   }

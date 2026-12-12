@@ -43,6 +43,7 @@ function statusOf(item: DownloadItem): BrowserDownloadStatus {
 export class BrowserDownloadManager {
   private readonly items = new Map<string, TrackedDownload>();
   private readonly pendingSaveAs = new Map<string, number>();
+  private readonly attachedSessions = new WeakSet<Session>();
   private seq = 0;
   private throttleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -51,7 +52,14 @@ export class BrowserDownloadManager {
     private readonly onChange: () => void,
     private readonly onStarted: () => void,
   ) {
-    browserSession.on("will-download", (_event, item) => this.track(item));
+    this.attachSession(browserSession);
+  }
+
+  /** Attach download tracking to a session partition (idempotent per Session). */
+  attachSession(sess: Session): void {
+    if (this.attachedSessions.has(sess)) return;
+    this.attachedSessions.add(sess);
+    sess.on("will-download", (_event, item) => this.track(item));
   }
 
   /** Mark the next download for `url` to prompt with a native Save As dialog instead of auto-saving. */

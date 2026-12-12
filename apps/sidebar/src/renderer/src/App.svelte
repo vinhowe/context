@@ -21,9 +21,9 @@
   const reviewTransport = createSidebarReviewTransport();
   setCopyStore(copyStore);
   onMount(connect);
-  // A private thread in any pane: the window is out of screenshots (main/ipc.ts), and the page says
-  // so, so the tools that look at it (scripts/cdp.ts) refuse to.
-  const secret = $derived(panes.list.some((p) => p.view.secret));
+  // A private thread or active inline peek in any pane: the window is out of screenshots (main/ipc.ts),
+  // and the page says so, so the tools that look at it (scripts/cdp.ts) refuse to.
+  const secret = $derived(panes.list.some((p) => p.view.secret || p.outline.hasActivePeek));
   $effect(() => {
     window.sidebar.inPrivate(secret);
     if (secret) document.documentElement.dataset.private = "";

@@ -7,6 +7,7 @@ export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com";
 export interface BrowserPaletteOptions {
   readonly store: BrowserStore;
   readonly isBrowserActive: () => boolean;
+  readonly getHiddenTabUids?: () => ReadonlySet<string>;
   readonly onOpenTab: (uid: string, split?: boolean) => void;
   readonly onNewTab: (url?: string) => void;
   readonly onReopenTab: () => void;
@@ -75,7 +76,10 @@ function buildUrlQueryItems(opts: BrowserPaletteOptions, url: string, reason: st
   const destLabel = opts.getDestinationLabel?.();
   const subtitle = destLabel ? `in ${destLabel} (${reason})` : `Unassigned (${reason})`;
   const targetKey = normalizedUrlMatchKey(url);
-  const existing = opts.store.snapshot.tabs.find((t) => normalizedUrlMatchKey(t.url) === targetKey);
+  const hiddenUids = opts.getHiddenTabUids?.();
+  const existing = opts.store.snapshot.tabs.find(
+    (t) => !hiddenUids?.has(t.uid) && normalizedUrlMatchKey(t.url) === targetKey,
+  );
   const items: SurfacePaletteItem[] = [
     {
       kind: "surface_item",
@@ -150,18 +154,22 @@ export function createBrowserPaletteProvider(opts: BrowserPaletteOptions): Surfa
     id: "browser",
     label: "Browser",
     isActive: opts.isBrowserActive,
-    getItems: () =>
-      opts.store.snapshot.tabs.map((tab) => ({
-        kind: "surface_item",
-        key: `browser-tab:${tab.uid}`,
-        title: tab.title,
-        subtitle: tab.url,
-        icon: "globe",
-        isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabUid === tab.uid,
-        keywords: `browser tab web ${tab.title} ${tab.url}`,
-        onSplit: () => opts.onOpenTab(tab.uid, true),
-        run: () => opts.onOpenTab(tab.uid),
-      })),
+    getItems: () => {
+      const hiddenUids = opts.getHiddenTabUids?.();
+      return opts.store.snapshot.tabs
+        .filter((tab) => !hiddenUids?.has(tab.uid))
+        .map((tab) => ({
+          kind: "surface_item",
+          key: `browser-tab:${tab.uid}`,
+          title: tab.title,
+          subtitle: tab.url,
+          icon: "globe",
+          isCurrent: opts.isBrowserActive() && opts.store.snapshot.activeTabUid === tab.uid,
+          keywords: `browser tab web ${tab.title} ${tab.url}`,
+          onSplit: () => opts.onOpenTab(tab.uid, true),
+          run: () => opts.onOpenTab(tab.uid),
+        }));
+    },
     getCommands: () => browserPaletteCommands(opts),
     getQueryItems: (query) => browserQueryItems(opts, query),
     search: (query) => searchBrowserPalette(query, opts),

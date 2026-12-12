@@ -60,7 +60,23 @@ type TabChannel = Exclude<keyof BrowserRequests, ExtReadyChannel | PageChannel>;
 function buildTabHandlers(b: BrowserManager): { [K in TabChannel]: BrowserHandler<K> } {
   return {
     "browser:state": () => (b.ensureHost(), b.snapshot()),
-    "browser:new-tab": (url) => (b.ensureHost(), b.createTab(typeof url === "string" ? url : undefined, true, false)),
+    "browser:new-tab": (url, opts) => (
+      b.ensureHost(),
+      b.createTab(typeof url === "string" ? url : undefined, true, false, opts?.partition)
+    ),
+    "browser:set-tab-partition": (uids, partition) => {
+      if (Array.isArray(uids) && typeof partition === "string") {
+        b.setTabPartition(
+          uids.filter((u): u is string => typeof u === "string"),
+          partition,
+        );
+      }
+    },
+    "browser:set-private-tabs": (uids) => {
+      if (Array.isArray(uids)) b.setPrivateTabUids(uids.filter((u): u is string => typeof u === "string"));
+    },
+    "browser:clear-partition-data": (partition) =>
+      typeof partition === "string" ? b.clearPartitionData(partition) : { ok: false, error: "Invalid partition" },
     "browser:select-tab": (uid) => {
       if (typeof uid === "string") b.pool.select(uid);
     },

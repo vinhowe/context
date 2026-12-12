@@ -9,6 +9,7 @@ import { otherParentsOf } from "./crossposts";
 import { isGlance } from "./glance";
 import { enterSection } from "./glancekeys";
 import { isDaySection, isGroup, isRow, type GroupLine, type Row } from "./outline";
+import { setOpen } from "./folding";
 import { folds } from "./sections.svelte";
 import { outline, selectEntry } from "./selection.svelte";
 import { store } from "./store.svelte";
@@ -25,6 +26,10 @@ function firstThread(e: Entry): Id | undefined {
 /** Jump into a cross-post GroupLine's parent thread (1 parent: straight there on its first entry;
  *  2+: open the parent picker). */
 export async function enterGroup(group: GroupLine): Promise<void> {
+  if (group.private && !group.expanded) {
+    setOpen(group.key, true);
+    return;
+  }
   const parents = group.parents.map((p) => store.model.get(p.id)).filter((e): e is Entry => !!e && e.deleted !== true);
   if (parents.length === 1 && parents[0]) {
     await into(parents[0].id, group.firstEntry);

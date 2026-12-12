@@ -92,6 +92,10 @@ export interface GroupOutlineOpts {
   shut: readonly string[];
   atGlance?: boolean;
   today?: string;
+  /** Entries currently masked by privacy (used to fold private backlinks under `Thread N`). */
+  hidden?: ReadonlySet<Id>;
+  /** Ephemeral inline-peeked private GroupLine keys (session-only, never persisted). */
+  peeked?: ReadonlySet<string>;
   /** Optional break predicate on raw input line index (e.g. day/time break in a filtered log). */
   hasBreak?: (rawIndex: number) => boolean;
 }
@@ -107,6 +111,7 @@ interface PendingRun {
   parents: readonly CrossPost[];
   baseVisualDepth: number;
   nodes: RawNode[];
+  privateRoot?: Id;
 }
 
 interface ParentScope {
@@ -149,6 +154,8 @@ class OutlineGrouper {
   private readonly shut: ReadonlySet<string>;
   private readonly atGlance: boolean;
   private readonly today: string | undefined;
+  private readonly hidden: ReadonlySet<Id>;
+  private readonly peeked: ReadonlySet<string>;
   private readonly hasBreak: (rawIndex: number) => boolean;
   private readonly keyCounts = new Map<string, number>();
 
@@ -157,6 +164,8 @@ class OutlineGrouper {
     this.shut = new Set(opts.shut);
     this.atGlance = opts.atGlance ?? false;
     this.today = opts.today;
+    this.hidden = opts.hidden ?? new Set();
+    this.peeked = opts.peeked ?? new Set();
     this.hasBreak = opts.hasBreak ?? (() => false);
   }
 
@@ -190,17 +199,29 @@ class OutlineGrouper {
     if (!run || !isRow(first)) return;
     const prefix = scope.parentPath ?? (first.section ? `section:${first.section}` : (first.context ?? ""));
     const key = this.uniqueKey(`${prefix}/@group:${sortedIds(run.parents)}`);
+    const isPrivate = run.privateRoot !== undefined;
+    const expanded = isPrivate ? this.peeked.has(key) : !this.shut.has(key);
+    let parents = run.parents;
+    if (isPrivate && run.privateRoot) {
+      const rootEntry = this.model.get(run.privateRoot);
+      const title =
+        expanded && rootEntry
+          ? qualifiedTitle(this.model, rootEntry, first.context)
+          : this.model.privacy.genericLabel(this.model, run.privateRoot);
+      parents = [{ id: run.privateRoot, title, private: true }];
+    }
     const group: GroupLine = {
       key,
       depth: first.depth,
       visualDepth: run.baseVisualDepth,
-      expanded: !this.shut.has(key),
+      expanded,
       section: first.section,
       context: first.context,
       parentKey: scope.parentKey,
-      parents: run.parents,
+      parents,
       count: run.nodes.length,
       firstEntry: first.entry.id,
+      ...(isPrivate ? { private: true } : {}),
     };
     this.out.push(group);
     if (group.expanded) this.emitGroupedRows(run.nodes, group);
@@ -223,14 +244,20 @@ class OutlineGrouper {
   private addToRun(
     pending: PendingRun | null,
     node: RawNode,
-    meta: { sig: string; parents: readonly CrossPost[]; baseVisualDepth: number; scope: ParentScope },
+    meta: { sig: string; parents: readonly CrossPost[]; baseVisualDepth: number; scope: ParentScope; privateRoot?: Id },
   ): PendingRun {
     if (pending?.sig === meta.sig && !this.hasBreak(node.rawIndex)) {
       pending.nodes.push(node);
       return pending;
     }
     this.flushRun(pending, meta.scope);
-    return { sig: meta.sig, parents: meta.parents, baseVisualDepth: meta.baseVisualDepth, nodes: [node] };
+    return {
+      sig: meta.sig,
+      parents: meta.parents,
+      baseVisualDepth: meta.baseVisualDepth,
+      nodes: [node],
+      ...(meta.privateRoot ? { privateRoot: meta.privateRoot } : {}),
+    };
   }
 
   emitSiblings(nodes: readonly RawNode[], scope: ParentScope, baseVisualDepth: number): void {
@@ -244,7 +271,30 @@ class OutlineGrouper {
         continue;
       }
       const nodeBase = this.rootBase(node.line, baseVisualDepth, isRoot);
-      const parents = crossPostsOf(this.model, node.line, this.today);
+      if (this.hidden.has(node.line.entry.id)) {
+        const rootId = this.model.privacy.rootOf(this.model, node.line.entry.id) ?? node.line.entry.id;
+        const privParents: CrossPost[] = [
+          { id: rootId, title: this.model.privacy.genericLabel(this.model, rootId), private: true },
+        ];
+        const sig = `${runSignature(node.line, privParents)}|priv`;
+        pending = this.addToRun(pending, node, {
+          sig,
+          parents: privParents,
+          baseVisualDepth: nodeBase,
+          scope,
+          privateRoot: rootId,
+        });
+        continue;
+      }
+      const parents = crossPostsOf(this.model, node.line, this.today).map((p) => {
+        if (!this.model.privacy.scope(this.model).has(p.id)) return p;
+        const masked = this.hidden.has(p.id);
+        return {
+          ...p,
+          title: masked ? this.model.privacy.genericLabel(this.model, p.id) : p.title,
+          private: true,
+        };
+      });
       if (!parents.length) {
         this.flushRun(pending, scope);
         pending = null;

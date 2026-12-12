@@ -144,7 +144,13 @@ export class BrowserStore {
     return next;
   }
 
-  openTab = (url?: string): Promise<string | null> => browserApi().newTab(url);
+  openTab = (url?: string, partition?: string): Promise<string | null> =>
+    browserApi().newTab(url, partition ? { partition } : undefined);
+  setTabPartition = (uids: readonly string[], partition: string): Promise<undefined> =>
+    browserApi().setTabPartition(uids, partition);
+  setPrivateTabs = (uids: readonly string[]): void => void browserApi().setPrivateTabs(uids);
+  clearPartitionData = (partition: string): Promise<BrowserActionResult> =>
+    this.runExtAction(browserApi().clearPartitionData(partition));
   reopenTab = (): Promise<string | null> => browserApi().reopenTab();
   selectTab = (uid: string): void => void browserApi().selectTab(uid);
   closeTab = (uid: string): void => void browserApi().closeTab(uid);

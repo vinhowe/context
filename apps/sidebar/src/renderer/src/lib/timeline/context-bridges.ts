@@ -31,13 +31,33 @@ export function attachContextWindowListeners(opts: {
   };
 }
 
-export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore): readonly OutlinerThreadOption[] {
+export function listVisibleOutlinerThreads(
+  outlinerStore: typeof OutlinerStore,
+  unlockedRoots?: readonly Id[],
+): readonly OutlinerThreadOption[] {
   if (!outlinerStore.ready) return [];
   const { model } = outlinerStore;
   const hidden = model.privacy.scope(model);
+  const unlocked = unlockedRoots?.length ? model.privacy.scopeOf(model, unlockedRoots) : null;
   return model
     .threads()
-    .filter((t) => !hidden.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
+    .filter((t) => (!hidden.has(t.id) || unlocked?.has(t.id)) && t.state !== "resolved" && isAddressable(model, t))
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
+}
+
+/** Hidden private outliner threads, surfaced only on exact full-name match (`exactOnly`). */
+export function listHiddenOutlinerThreads(
+  outlinerStore: typeof OutlinerStore,
+  unlockedRoots?: readonly Id[],
+): readonly OutlinerThreadOption[] {
+  if (!outlinerStore.ready) return [];
+  const { model } = outlinerStore;
+  const hidden = model.privacy.scope(model);
+  if (hidden.size === 0) return [];
+  const unlocked = unlockedRoots?.length ? model.privacy.scopeOf(model, unlockedRoots) : null;
+  return model
+    .threads()
+    .filter((t) => hidden.has(t.id) && !unlocked?.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
     .map((t) => ({ id: t.id, title: plainTitleOf(model, t) }));
 }
 

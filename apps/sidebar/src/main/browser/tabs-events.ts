@@ -9,7 +9,7 @@ import {
   type WebContents,
 } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import type { BrowserFindResult, BrowserTabSummary } from "../../shared/browser-ipc.js";
+import { BROWSER_PARTITION, type BrowserFindResult, type BrowserTabSummary } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
 import { buildPageContextMenu, type TabContextTarget } from "./context-menu.js";
@@ -30,6 +30,7 @@ export interface ManagedTab {
   title: string;
   favicon: string;
   pinnedUrl?: string;
+  partition?: string;
   crashed?: boolean;
 }
 
@@ -63,6 +64,7 @@ export function summarizeTab(
   securityFor: (url: string) => BrowserSiteInfo["security"],
 ): BrowserTabSummary {
   const pinFields = pinSummaryFields(tab);
+  const partitionFields = tab.partition && tab.partition !== BROWSER_PARTITION ? { partition: tab.partition } : {};
   const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
   if (!wc) {
     return {
@@ -82,6 +84,7 @@ export function summarizeTab(
       favicon: tab.favicon,
       security: securityFor(tab.url),
       ...pinFields,
+      ...partitionFields,
     };
   }
   const url = wc.getURL() || tab.url;
@@ -102,6 +105,7 @@ export function summarizeTab(
     favicon: tab.favicon,
     security: securityFor(url),
     ...pinFields,
+    ...partitionFields,
   };
 }
 
@@ -296,6 +300,7 @@ export function exportTabsSession(tabs: Iterable<ManagedTab>, activeUid: string 
     title: t.wc && !t.wc.isDestroyed() ? t.wc.getTitle() || t.title : t.title,
     favicon: t.favicon,
     ...(t.pinnedUrl ? { pinnedUrl: t.pinnedUrl } : {}),
+    ...(t.partition && t.partition !== BROWSER_PARTITION ? { partition: t.partition } : {}),
   }));
   return { tabs: records, activeIndex };
 }
@@ -336,6 +341,7 @@ export function restoreLazyTabs(tabs: Map<string, ManagedTab>, saved: SavedBrows
       title: rec.title,
       favicon: rec.favicon,
       ...(rec.pinnedUrl ? { pinnedUrl: rec.pinnedUrl } : {}),
+      ...(rec.partition && rec.partition !== BROWSER_PARTITION ? { partition: rec.partition } : {}),
     });
     if (i === saved.activeIndex) chosenUid = uid;
   }
