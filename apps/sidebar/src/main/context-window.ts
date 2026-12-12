@@ -41,6 +41,7 @@ const CONTEXT_OPEN_KINDS = new Set([
   "canvas",
   "browser",
   "extensions",
+  "providers",
   "thread",
   "draft",
   "issues",
@@ -167,6 +168,7 @@ export class ContextWindow {
   private rendererReady = false;
   private showWhenReady: "focus" | "inactive" | false = false;
   private quitting = false;
+  private readonly activeNotifications = new Map<string, Notification>();
   private readonly session: SessionStore<Kept>;
 
   constructor(
@@ -182,18 +184,31 @@ export class ContextWindow {
     this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
     this.loadState();
     app.on("before-quit", (e) => {
-      if (!e.defaultPrevented) this.quitting = true;
+      if (!e.defaultPrevented) {
+        this.quitting = true;
+        for (const n of this.activeNotifications.values()) n.close();
+        this.activeNotifications.clear();
+      }
     });
     ipcMain.on("context:open", (_e, target: unknown) => {
       this.show(isContextOpenTarget(target) ? target : { kind: "focus" });
     });
     ipcMain.on("context:notify", (_e, payload: unknown) => {
       if (!Notification.isSupported() || !isAgentNotification(payload)) return;
+      this.dismissNotification(payload.key);
       const n = new Notification({ title: payload.title, body: payload.body });
+      this.activeNotifications.set(payload.key, n);
+      n.on("close", () => {
+        if (this.activeNotifications.get(payload.key) === n) this.activeNotifications.delete(payload.key);
+      });
       n.on("click", () => {
+        this.dismissNotification(payload.key);
         this.show({ kind: "thread", environmentId: payload.environmentId, threadId: payload.threadId });
       });
       n.show();
+    });
+    ipcMain.on("context:notify-dismiss", (_e, key: unknown) => {
+      if (typeof key === "string" && key.length > 0) this.dismissNotification(key);
     });
     ipcMain.on("context:ready", (e) => {
       const wc = this.shellWebContents();
@@ -430,6 +445,13 @@ export class ContextWindow {
       this.o.onVisibilityChange();
     });
     this.session.watchWindow(win);
+  }
+
+  private dismissNotification(key: string): void {
+    const existing = this.activeNotifications.get(key);
+    if (!existing) return;
+    this.activeNotifications.delete(key);
+    existing.close();
   }
 
   private loadState(): void {

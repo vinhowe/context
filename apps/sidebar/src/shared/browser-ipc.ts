@@ -11,6 +11,16 @@ import type {
 export const BROWSER_PARTITION = "persist:browser";
 export const DEVTOOLS_DIVIDER_PX = 5;
 
+/** Persistent Electron partition for a task with an isolated browser session. */
+export function taskBrowserPartition(taskId: string): string {
+  return `persist:context-task-${taskId}`;
+}
+
+/** True when `partition` is a task-scoped partition rather than the shared default browser session. */
+export function isScopedBrowserPartition(partition: string | undefined): boolean {
+  return Boolean(partition && partition !== BROWSER_PARTITION);
+}
+
 const MIN_PAGE_WIDTH = 240;
 const MIN_DEVTOOLS_WIDTH = 260;
 const DEFAULT_DEVTOOLS_RATIO = 0.42;
@@ -47,6 +57,7 @@ export interface BrowserTabSummary {
   readonly security: BrowserSiteInfo["security"];
   readonly pinned: boolean;
   readonly pinnedUrl?: string;
+  readonly partition?: string;
 }
 
 export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
@@ -183,11 +194,19 @@ export type BrowserHostCommand =
   | "pane-focus-up"
   | "pane-focus-down"
   | "pane-focus-prev"
-  | "pane-focus-next";
+  | "pane-focus-next"
+  | "pause-task";
+
+interface BrowserNewTabOptions {
+  readonly partition?: string;
+}
 
 export interface BrowserRequests {
   "browser:state": { args: []; result: BrowserStateSnapshot };
-  "browser:new-tab": { args: [url?: string]; result: string | null };
+  "browser:new-tab": { args: [url?: string, opts?: BrowserNewTabOptions]; result: string | null };
+  "browser:set-tab-partition": { args: [uids: readonly string[], partition: string]; result: undefined };
+  "browser:set-private-tabs": { args: [uids: readonly string[]]; result: undefined };
+  "browser:clear-partition-data": { args: [partition: string]; result: BrowserActionResult };
   "browser:select-tab": { args: [uid: string]; result: undefined };
   "browser:close-tab": { args: [uid: string]; result: undefined };
   "browser:reopen-tab": { args: []; result: string | null };

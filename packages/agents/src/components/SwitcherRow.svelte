@@ -139,9 +139,18 @@
     {issueStatusLabel(target.status)}
   </span>
 {:else}
-  <span class="relative flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-    <Icon name="message-square" class="size-3.5" />
-    <StatusDot status={target.status} class="absolute -right-0.5 -bottom-0.5 ring-1 ring-popover" />
+  {@const showStatus =
+    target.status !== "idle" &&
+    target.status !== "completed" &&
+    target.status !== "interrupted" &&
+    target.status !== "cancelled" &&
+    target.status !== "rolled_back"}
+  <span class="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+    {#if showStatus}
+      <StatusDot status={target.status} />
+    {:else}
+      <Icon name="message-square" class="size-3.5" />
+    {/if}
   </span>
   <span class="min-w-0 flex-1 truncate font-medium text-foreground">{@render titleRuns()}</span>
   {#if isCurrent}{@render currentTag()}{/if}

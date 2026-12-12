@@ -147,7 +147,7 @@ function threadsFor(q: string, quoted = false): MentionItem[] {
   if (q.includes("/")) return pathItems(q);
   const words = !quoted && q.includes(" ");
   const out = ranked(q, words);
-  const addressable = view.threads.filter((t) => isAddressable(store.model, t));
+  const addressable = [...view.threads, ...view.hiddenThreads].filter((t) => isAddressable(store.model, t));
   if (q && !words && !exactMatch(q, addressable, titleOf)) out.push({ kind: "create", names: [q] });
   return out;
 }
@@ -157,8 +157,13 @@ function ranked(q: string, words = false): MentionItem[] {
   // Never offer the thread you're in: the entry goes there anyway.
   const pool = addressablePool();
   const added = addedNow();
-  // (Every one called exactly that first, the latest first: two may share a name, names.ts.)
-  const exact = q ? named(store.model, q, pool) : [];
+  const self = mention.target?.entry ?? rowThread();
+  const hiddenPool = view.hiddenThreads.filter(
+    (t) => t.id !== view.current?.id && t.id !== self && t.state !== "resolved" && isAddressable(store.model, t),
+  );
+  // (Every one called exactly that first, the latest first: two may share a name, names.ts.
+  //  Private threads surface ONLY on exact full-name match.)
+  const exact = q ? [...named(store.model, q, pool), ...named(store.model, q, hiddenPool)] : [];
   // Threads inside the one you're in first (kin.ts).
   const kids = view.children;
   const matches = !q

@@ -58,6 +58,7 @@ export function registerStatsIpc(stats: StatsService): void {
   answer("stats:get", () => stats.snapshot());
   answer("stats:refresh", () => stats.refreshAll());
   answer("stats:set-config", (config) => stats.setConfig(config));
+  obey("stats:usage-limits", (plans) => stats.setUsageLimits(plans));
 }
 
 /** Context Task Manager IPC (main/task-manager.ts). */

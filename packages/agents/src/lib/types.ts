@@ -54,6 +54,7 @@ export interface AgentsViewProps {
   onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
+  hiddenThreadKeys?: ReadonlySet<string> | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onSplitThread?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;

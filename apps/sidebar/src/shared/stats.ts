@@ -137,11 +137,41 @@ export interface AppMemoryStats {
   updatedAt: number;
 }
 
+type UsageLimitPace = "ahead" | "on" | "under";
+type UsageLimitTone = "neutral" | "warn" | "critical";
+
+export interface UsageLimitWindow {
+  id: string;
+  kind: "session" | "weekly" | "monthly" | "other";
+  label: string;
+  remainingPercent: number;
+  paceRemainingPercent: number | null;
+  pace: UsageLimitPace | null;
+  resetsAt?: string;
+}
+
+export interface UsageLimitPlan {
+  id: string;
+  driver: string;
+  label: string;
+  primaryWindow: UsageLimitWindow;
+  windows: UsageLimitWindow[];
+  tone: UsageLimitTone;
+  resetCreditsCount: number;
+  resetCreditsLabel?: string;
+  resetCreditsNextExpiresAt?: string;
+  sourceLabel?: string;
+  environmentId?: string;
+  accountCount: number;
+  checkedAt?: string;
+}
+
 export interface StatsSnapshot {
   disks: DiskMachine[];
   memories: MemoryMachine[];
   slocs: SlocReport[];
   appMemory?: AppMemoryStats;
+  usageLimits?: UsageLimitPlan[];
   config: StatsConfig;
   /** SSH host aliases read locally from `~/.ssh/config` (plus any configured custom hosts). */
   availableHosts: string[];
@@ -475,4 +505,21 @@ export function sortDiskMachines<T extends StatMachineBase>(machines: readonly T
     if (sa !== sb) return sa - sb;
     return b.usedPct - a.usedPct || a.label.localeCompare(b.label);
   });
+}
+
+/** Compact countdown string until an ISO timestamp (e.g. "3d 9h", "4h 12m", "28m", "now"). */
+export function formatCountdownShort(iso: string | undefined, now = Date.now()): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso) - now;
+  if (!Number.isFinite(ms)) return "";
+  if (ms <= 0) return "now";
+  if (ms < 60_000) return "<1m";
+  const totalMins = Math.floor(ms / 60_000);
+  if (totalMins < 60) return `${totalMins}m`;
+  const totalHours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (totalHours < 24) return mins > 0 ? `${totalHours}h ${String(mins).padStart(2, "0")}m` : `${totalHours}h`;
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
 }

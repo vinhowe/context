@@ -17,10 +17,12 @@
   const {
     store,
     tab,
+    visibleTabs,
     onSelectTab,
   }: {
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
+    visibleTabs?: readonly BrowserTabSummary[] | undefined;
     onSelectTab?: ((uid: string) => void) | undefined;
   } = $props();
 
@@ -41,11 +43,12 @@
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
+  const omniboxTabs = $derived(visibleTabs ?? store.snapshot.tabs);
   const displayUrl = $derived(editing ? draftUrl : (active?.url ?? ""));
   const items = $derived(
     buildOmniboxItems({
       query: typedPrefix,
-      tabs: store.snapshot.tabs,
+      tabs: omniboxTabs,
       activeTabUid: active?.uid ?? store.snapshot.activeTabUid,
       history: historyResults,
       searchSuggestions,
@@ -111,7 +114,7 @@
       if (allowInline) {
         const nextItems = buildOmniboxItems({
           query: typed,
-          tabs: store.snapshot.tabs,
+          tabs: omniboxTabs,
           activeTabUid: store.snapshot.activeTabUid,
           history: rows,
           searchSuggestions,

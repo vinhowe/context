@@ -7,7 +7,7 @@ import type { BuildInfoSummary } from "@context/issues/client";
 import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
-import type { StatsConfig, StatsSnapshot } from "./stats";
+import type { StatsConfig, StatsSnapshot, UsageLimitPlan } from "./stats";
 import type { TaskManagerAction, TaskManagerActionResult, TaskManagerSnapshot } from "./task-manager";
 import type { Count } from "./usage";
 
@@ -253,6 +253,8 @@ export interface Commands extends BrowserCommands {
   "context:open": [target: ContextOpenTarget];
   /** Show a native OS notification for an agent thread; clicking focuses that thread in Context. */
   "context:notify": [notification: ContextAgentNotification];
+  /** Dismiss any active OS notification for the given agent thread key (`${environmentId}/${threadId}`). */
+  "context:notify-dismiss": [key: string];
   /** The primary Context window's page mounted and is listening for `context:navigate`. */
   "context:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */
@@ -288,6 +290,8 @@ export interface Commands extends BrowserCommands {
   "canvas-frame:dispose": [];
   /** Open or focus the Context Task Manager window (main/task-manager.ts). */
   "task-manager:open": [];
+  /** Publish aggregated T3 subscription usage limits from Context Shell into StatsService. */
+  "stats:usage-limits": [plans: UsageLimitPlan[]];
 }
 
 /** The writing window's tabs (main/writing.ts). */
@@ -306,6 +310,7 @@ export type ContextOpenTarget =
   | { kind: "canvas"; boardId?: string }
   | { kind: "browser"; url?: string }
   | { kind: "extensions" }
+  | { kind: "providers"; environmentId?: string }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
@@ -343,6 +348,8 @@ export interface Pushes extends BrowserPushes {
   "canvas-frame:status": CanvasLiveFrameStatus;
   /** Updated micro-dashboard stats snapshot (main/stats.ts). */
   "stats:snapshot": StatsSnapshot;
+  /** Ask Context Shell to refresh live T3 provider usage limits when the user refreshes stats. */
+  "stats:refresh-usage-limits": null;
   /** Live Task Manager process snapshot (main/task-manager.ts). */
   "task-manager:snapshot": TaskManagerSnapshot;
 }

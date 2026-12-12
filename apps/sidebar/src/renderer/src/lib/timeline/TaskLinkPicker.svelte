@@ -5,9 +5,12 @@
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
+  import { isExactNameMatch } from "./privacy";
   import { getWorkspaceTerminalLaunchPlan, type TerminalLaunchTarget } from "./terminal-actions";
   import {
     agentLinkKey,
+    isTaskBrowserScoped,
+    isTaskPrivate,
     terminalLinkKey,
     type CanvasBoardOption,
     type OutlinerThreadOption,
@@ -20,11 +23,13 @@
     task,
     liveTabs,
     outlinerThreads,
+    hiddenOutlinerThreads = [],
     agentThreads,
     canvasBoards,
     terminals = [],
     initialTab = "outliner",
     onToggleTab,
+    onToggleBrowserSession,
     onToggleOutliner,
     onToggleAgent,
     onToggleCanvas,
@@ -38,11 +43,13 @@
     task: TimelineTask;
     liveTabs: readonly BrowserTabSummary[];
     outlinerThreads: readonly OutlinerThreadOption[];
+    hiddenOutlinerThreads?: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
     terminals?: readonly AgentTerminalSummary[];
     initialTab?: PickerTab;
     onToggleTab: (uid: string) => void;
+    onToggleBrowserSession?: () => void;
     onToggleOutliner: (thread: OutlinerThreadOption) => void;
     onToggleAgent: (agent: AgentThreadSummary) => void;
     onToggleCanvas: (board: CanvasBoardOption) => void;
@@ -89,9 +96,15 @@
       (t) => !normalized || t.title.toLowerCase().includes(normalized) || t.url.toLowerCase().includes(normalized),
     ),
   );
-  const filteredOutliner = $derived(
-    outlinerThreads.filter((t) => !normalized || t.title.toLowerCase().includes(normalized)),
+  const exactHiddenOutliner = $derived(
+    normalized ? hiddenOutlinerThreads.filter((t) => isExactNameMatch(query, t.title)) : [],
   );
+  const filteredOutliner = $derived([
+    ...exactHiddenOutliner,
+    ...outlinerThreads.filter((t) => !normalized || t.title.toLowerCase().includes(normalized)),
+  ]);
+  const taskPrivate = $derived(isTaskPrivate(task));
+  const taskScoped = $derived(isTaskBrowserScoped(task));
   const filteredAgents = $derived(
     agentThreads.filter(
       (a) =>
@@ -113,7 +126,8 @@
   const canCreateOutliner = $derived(
     activeTab === "outliner" &&
       query.trim().length > 0 &&
-      !outlinerThreads.some((t) => t.title.trim().toLowerCase() === normalized),
+      !outlinerThreads.some((t) => t.title.trim().toLowerCase() === normalized) &&
+      !hiddenOutlinerThreads.some((t) => t.title.trim().toLowerCase() === normalized),
   );
   const canCreateCanvas = $derived(
     activeTab === "canvas" &&
@@ -403,6 +417,43 @@
           </p>
         {/each}
       {:else}
+        {#if onToggleBrowserSession}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={taskScoped}
+            class="mb-1 flex items-start gap-2 rounded-control border border-border bg-muted/30 px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+            onclick={onToggleBrowserSession}
+          >
+            <span
+              aria-hidden="true"
+              class={cn(
+                "mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors",
+                taskScoped ? "border-foreground bg-foreground text-background" : "border-foreground/30 bg-transparent",
+              )}
+            >
+              {#if taskScoped}
+                <Icon name="check" class="size-2.5" strokeWidth={2.75} />
+              {/if}
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="text-xs font-medium text-foreground">
+                <Copy id="browser.session.toggle_label" />
+              </span>
+              <span class="text-2xs text-muted-foreground">
+                <Copy
+                  id={taskScoped
+                    ? taskPrivate
+                      ? "browser.session.picker_sub_scoped_private"
+                      : "browser.session.picker_sub_scoped"
+                    : taskPrivate
+                      ? "browser.session.picker_sub_shared_private"
+                      : "browser.session.picker_sub_shared"}
+                />
+              </span>
+            </span>
+          </button>
+        {/if}
         <button
           type="button"
           class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

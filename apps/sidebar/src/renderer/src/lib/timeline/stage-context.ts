@@ -140,6 +140,10 @@ export interface WorkspaceStageContext {
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
   readonly getTerminals: () => readonly AgentTerminalSummary[];
+  readonly getPickerLiveTabs?: () => readonly BrowserTabSummary[];
+  readonly getPickerAgentThreads?: () => readonly AgentThreadSummary[];
+  readonly getPickerCanvasBoards?: () => readonly CanvasBoardOption[];
+  readonly getPickerTerminals?: () => readonly AgentTerminalSummary[];
   readonly getCanvasHostConfig: (boardId: string) => CanvasHostConfig;
   readonly isStoreReady: () => boolean;
   readonly getPrimaryCanvasPaneId: () => string | null;
@@ -153,6 +157,9 @@ export interface WorkspaceStageContext {
   readonly onCreateTerminalForPane: (paneId: string, target?: TerminalLaunchTarget) => Promise<void>;
   readonly onOpenTerminalUrl: (url: string) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
+  readonly onOutlinerSecretChange?: (secret: boolean) => void;
+  readonly onToggleTaskBrowserSession?: (taskId: string) => void;
+  readonly onClearTaskBrowserData?: (taskId: string) => Promise<boolean>;
 }
 
 export function linkSurfaceToActiveTask(timeline: TimelineStore, surface: PaneSurface, title: string): void {
@@ -186,6 +193,10 @@ export interface StageContextDeps {
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
   readonly getTerminals: () => readonly AgentTerminalSummary[];
+  readonly getPickerLiveTabs?: () => readonly BrowserTabSummary[];
+  readonly getPickerAgentThreads?: () => readonly AgentThreadSummary[];
+  readonly getPickerCanvasBoards?: () => readonly CanvasBoardOption[];
+  readonly getPickerTerminals?: () => readonly AgentTerminalSummary[];
   readonly getCanvasHostConfig: (boardId: string) => CanvasHostConfig;
   readonly isStoreReady: () => boolean;
   readonly getPrimaryCanvasPaneId: () => string | null;
@@ -195,6 +206,9 @@ export interface StageContextDeps {
   readonly onNewBrowserTabForPane: (paneId: string, url?: string, split?: boolean) => void;
   readonly onOpenTerminalUrl: (url: string) => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
+  readonly onOutlinerSecretChange?: (secret: boolean) => void;
+  readonly onToggleTaskBrowserSession?: (taskId: string) => void;
+  readonly onClearTaskBrowserData?: (taskId: string) => Promise<boolean>;
 }
 
 async function createOutlinerInPane(timeline: TimelineStore, paneId: string, name: string): Promise<void> {
@@ -261,6 +275,10 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     getCanvasBoards: deps.getCanvasBoards,
     getOutlinerThreads: deps.getOutlinerThreads,
     getTerminals: deps.getTerminals,
+    ...(deps.getPickerLiveTabs ? { getPickerLiveTabs: deps.getPickerLiveTabs } : {}),
+    ...(deps.getPickerAgentThreads ? { getPickerAgentThreads: deps.getPickerAgentThreads } : {}),
+    ...(deps.getPickerCanvasBoards ? { getPickerCanvasBoards: deps.getPickerCanvasBoards } : {}),
+    ...(deps.getPickerTerminals ? { getPickerTerminals: deps.getPickerTerminals } : {}),
     getCanvasHostConfig: deps.getCanvasHostConfig,
     isStoreReady: deps.isStoreReady,
     getPrimaryCanvasPaneId: deps.getPrimaryCanvasPaneId,
@@ -281,5 +299,8 @@ export function buildWorkspaceStageContext(deps: StageContextDeps): WorkspaceSta
     onCreateCanvasForPane: (paneId, title) => createCanvasInPane(timeline, canvasBoardsStore, paneId, title),
     onCreateTerminalForPane: (paneId, target) => createTerminalInPane(deps, paneId, target),
     onSplitDraggingChange: deps.onSplitDraggingChange,
+    ...(deps.onOutlinerSecretChange ? { onOutlinerSecretChange: deps.onOutlinerSecretChange } : {}),
+    ...(deps.onToggleTaskBrowserSession ? { onToggleTaskBrowserSession: deps.onToggleTaskBrowserSession } : {}),
+    ...(deps.onClearTaskBrowserData ? { onClearTaskBrowserData: deps.onClearTaskBrowserData } : {}),
   };
 }

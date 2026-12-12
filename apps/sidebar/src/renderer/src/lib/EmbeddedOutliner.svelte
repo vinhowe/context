@@ -22,17 +22,19 @@
     targetThread = null,
     compact = false,
     autoFocus = true,
+    onSecretChange,
   }: {
     active: boolean;
     targetThread?: { id: Id; seq: number } | null;
     compact?: boolean;
     autoFocus?: boolean;
+    onSecretChange?: (secret: boolean) => void;
   } = $props();
 
   ui.inContextWindow = true;
   let hostEl: HTMLDivElement | undefined = $state();
   const multiPane = $derived(!compact && panes.list.length > 1);
-  const secret = $derived(active && panes.list.some((p) => p.view.secret));
+  const secret = $derived(panes.list.some((p) => p.view.secret || p.outline.hasActivePeek));
 
   onMount(() => {
     const stopConnect = connect({ apart: true, noAutoFocus: !autoFocus });
@@ -55,9 +57,14 @@
   });
 
   $effect(() => {
+    if (onSecretChange) {
+      onSecretChange(secret);
+      return () => onSecretChange(false);
+    }
     window.sidebar.inPrivate(secret);
     if (secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
+    return undefined;
   });
 
   $effect(() => {

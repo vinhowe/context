@@ -91,6 +91,7 @@ const api = {
       openWriting: "write:open",
       openContext: "context:open",
       contextNotify: "context:notify",
+      contextNotifyDismiss: "context:notify-dismiss",
       contextReady: "context:ready",
       popOut: "win:pop-out",
       inPrivate: "attention:private",
@@ -109,6 +110,7 @@ const api = {
       canvasFramesReload: "canvas-frame:reload",
       canvasFramesDispose: "canvas-frame:dispose",
       openTaskManager: "task-manager:open",
+      statsSetUsageLimits: "stats:usage-limits",
     },
     on: {
       onRemindSaid: "remind:said",
@@ -125,6 +127,7 @@ const api = {
       onStatus: "wm:changed",
       onUpdateChanged: "update:changed",
       onStatsSnapshot: "stats:snapshot",
+      onStatsRefreshUsageLimits: "stats:refresh-usage-limits",
       onTaskManagerSnapshot: "task-manager:snapshot",
     },
     listen: { onCanvasFrameStatus: "canvas-frame:status" },

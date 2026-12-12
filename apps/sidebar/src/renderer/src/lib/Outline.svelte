@@ -203,6 +203,7 @@
         {focused}
         folded={!line.expanded}
         count={line.count}
+        privateGroup={Boolean(line.private)}
         onselect={() => selectLine(line.key)}
         ontoggle={() => setOpen(line.key, !line.expanded)}
         onjump={(thread: string) => void into(thread, line.firstEntry)}
@@ -254,6 +255,7 @@
       context={row.context}
       depth={row.visualDepth}
       threadRow={row.thread}
+      privateRow={row.private}
       directory={row.depth === 0 && isDirectorySection(row.section)}
       expanded={row.expanded}
       term={termOfRow(row)}

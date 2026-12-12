@@ -20,6 +20,7 @@
     focused = false,
     folded = false,
     count = 0,
+    privateGroup = false,
     onselect,
     ontoggle,
     onjump,
@@ -30,18 +31,32 @@
     focused?: boolean;
     folded?: boolean;
     count?: number;
+    privateGroup?: boolean;
     onselect?: () => void;
     ontoggle?: () => void;
     onjump?: (thread: Id) => void;
   } = $props();
 
-  const firstFont = $derived(threads[0] ? nameFontOf(threads[0].id) : "font-sans");
+  const isPrivate = $derived(privateGroup || threads.some((t) => t.private));
+  const firstFont = $derived(isPrivate ? "font-sans" : threads[0] ? nameFontOf(threads[0].id) : "font-sans");
   const selectable = $derived(!!onselect);
   const toggle = (): void => {
     onselect?.();
     ontoggle?.();
   };
 </script>
+
+{#snippet markIcon()}
+  {#if isPrivate}
+    <span
+      class="block shrink-0 rounded-full border-[1.5px] bg-transparent transition-colors {selected || !folded
+        ? 'size-[6.5px] border-foreground'
+        : 'size-[6px] border-muted-foreground/70'}"
+    ></span>
+  {:else}
+    <Icon name="repeat" class="size-3 shrink-0" strokeWidth={2} />
+  {/if}
+{/snippet}
 
 {#snippet inner()}
   <GutterRow {depth}>
@@ -54,19 +69,31 @@
           onclick={toggle}
         >
           <GutterMark font={firstFont} ariaHidden>
-            <Icon name="repeat" class="size-3 shrink-0" strokeWidth={2} />
+            {@render markIcon()}
           </GutterMark>
         </button>
       {:else}
         <GutterMark font={firstFont} ariaHidden>
-          <Icon name="repeat" class="size-3 shrink-0" strokeWidth={2} />
+          {@render markIcon()}
         </GutterMark>
       {/if}
     {/snippet}
     <div class="flex min-w-0 flex-wrap items-baseline gap-x-1 gap-y-0.5">
       {#each threads as t, i (t.id)}
+        {@const peekToggleOnly = isPrivate && folded && selectable}
         <span class="inline-flex min-w-0 max-w-44 items-baseline">
-          {#if onjump}
+          {#if peekToggleOnly}
+            <button
+              type="button"
+              class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-sans font-medium transition-colors hover:text-foreground"
+              onclick={(e) => {
+                e.stopPropagation();
+                toggle();
+              }}
+            >
+              {t.title}
+            </button>
+          {:else if onjump}
             <Tooltip
               label={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, "filed")}
               side="top"
@@ -74,9 +101,11 @@
             >
               <button
                 type="button"
-                class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium transition-colors {nameFontOf(
-                  t.id,
-                )} decoration-muted-foreground/50 underline-offset-2 hover:text-foreground hover:underline"
+                class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium transition-colors {t.private
+                  ? 'font-sans'
+                  : nameFontOf(
+                      t.id,
+                    )} decoration-muted-foreground/50 underline-offset-2 hover:text-foreground hover:underline"
                 aria-label={copyPlain("sidebar.entry.in_thread_title", { title: t.title }, "filed")}
                 onclick={(e) => {
                   e.stopPropagation();
@@ -88,7 +117,11 @@
               </button>
             </Tooltip>
           {:else}
-            <span class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium {nameFontOf(t.id)}">
+            <span
+              class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium {t.private
+                ? 'font-sans'
+                : nameFontOf(t.id)}"
+            >
               {t.title}
             </span>
           {/if}{#if i < threads.length - 1}<span class="text-muted-foreground/50">,</span>{/if}

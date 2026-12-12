@@ -242,12 +242,18 @@ function watchActivate(targets: ActivateTargets & { context: ContextWindow }): v
   });
 }
 
-function startStats(sidebar: SidebarWindow, test: boolean, tm: TaskManagerService | null): void {
+function startStats(
+  sidebar: SidebarWindow,
+  test: boolean,
+  tm: TaskManagerService | null,
+  context: ContextWindow,
+): void {
   statsService = new StatsService({
     userData: app.getPath("userData"),
     appPath: sidebarRoot,
     enabled: !test,
     ...(tm ? { sampleAppMemory: () => tm.sampleAppSummary() } : {}),
+    onRefreshUsageLimits: () => context.send("stats:refresh-usage-limits", null),
     onSnapshot: (snap) => sidebar.push("stats:snapshot", snap),
   });
   registerStatsIpc(statsService);
@@ -346,7 +352,7 @@ function start(): void {
     onWindowCreated: (win) => native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS),
   });
   registerTaskManagerIpc(taskManagerService, taskManagerWin);
-  startStats(sidebar, place.test, taskManagerService);
+  startStats(sidebar, place.test, taskManagerService, context);
   registerShortcuts(assets, sidebar, cycle);
   sidebar.watchFullscreen();
   watchDisplays(sidebar);

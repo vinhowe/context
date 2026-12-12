@@ -9,6 +9,7 @@ import { isGroup, isRow, type CrossPost, type Line } from "./lines";
 
 export { isGroup, isRow, type GroupLine, type Line } from "./lines";
 import { isThread, type Entry, type Id, type Model } from "$shared/model";
+import { refsIn } from "$shared/refs";
 import type { Areas } from "./areas";
 import { dayKey } from "./time";
 
@@ -62,6 +63,8 @@ export interface Row {
   inAreas?: readonly Id[];
   /** In By area, the other threads it's in (it shows under each of them too). */
   mirror?: readonly Id[];
+  /** True when this parent row references a hidden private entry (auto-collapsed; expands via inline peek). */
+  private?: boolean;
 }
 
 /** An area's open fold is a peek: its newest threads, the rest a line saying so (going in shows
@@ -117,7 +120,12 @@ const entriesOf = (model: Seen, thread: Id): readonly Entry[] =>
 
 /** The folds open (and in the thread on screen, those its threads open by default are shut in:
  *  folding.ts). */
-type Open = string[] | { expanded: string[]; shut: string[] };
+type Open = string[] | { expanded: string[]; shut: string[]; peeked?: ReadonlySet<string> };
+
+function referencesHiddenPrivate(entry: Entry, hidden?: ReadonlySet<Id>): boolean {
+  if (!hidden?.size || !entry.text.includes("[[")) return false;
+  return refsIn(entry.text).some((r) => hidden.has(r.entry));
+}
 
 /** Rows, as entries are added: at a depth, shown under a thread (`context`), keyed under `path`,
  *  in `section`, with the `open` folds opened beneath them. */
@@ -133,12 +141,14 @@ class Rows {
   private readonly model: Seen;
   private readonly open: Set<string>;
   private readonly shut: Set<string>;
+  private readonly peeked: ReadonlySet<string>;
 
   constructor(model: Seen, open: Open) {
-    const { expanded, shut } = Array.isArray(open) ? { expanded: open, shut: [] } : open;
+    const { expanded, shut, peeked } = Array.isArray(open) ? { expanded: open, shut: [], peeked: undefined } : open;
     this.model = model;
     this.open = new Set(expanded);
     this.shut = new Set(shut);
+    this.peeked = peeked ?? new Set();
   }
 
   private get byArea(): Areas | undefined {
@@ -154,7 +164,8 @@ class Rows {
     for (const e of this.inSight(entries)) {
       const thread = this.folds(e);
       const key = `${path}/${e.id}`;
-      const expanded = this.opens(key, thread, path);
+      const privateFold = thread && referencesHiddenPrivate(e, this.model.hidden);
+      const expanded = privateFold ? this.peeked.has(key) : this.opens(key, thread, path);
       const row: Row = {
         key,
         entry: e,
@@ -165,6 +176,7 @@ class Rows {
         expanded,
         section: this.section,
         ...this.marks(e, context),
+        ...(privateFold ? { private: true } : {}),
       };
       this.out.push(row);
       const nested = this.section === "recent" ? (this.under?.get(e.id) ?? []) : [];
@@ -179,8 +191,10 @@ class Rows {
     return open && !(thread && path.split("/").includes(key.slice(key.lastIndexOf("/") + 1)));
   }
 
-  /** Less what's out of sight (private, seen from outside). */
+  /** Less what's out of sight (private, seen from outside). Backlinks (`links`) stay through so
+   *  crossposts.ts can fold them under a discreet `Thread N` GroupLine. */
   private inSight(entries: readonly Entry[]): readonly Entry[] {
+    if (this.section === "links") return entries;
     return entries.filter((e) => this.model.hidden?.has(e.id) !== true);
   }
 

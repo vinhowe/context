@@ -1,5 +1,8 @@
 import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
+import type { Model } from "$shared/model";
+import { syncTaskPrivacyFromModel, type TaskPartitionUpdate } from "./privacy";
+import { updateTaskInState } from "./surface-links";
 import {
   buildTaskCardEntries,
   isTabAllowedInActiveWorkspace,
@@ -97,6 +100,7 @@ import type {
   PaneSurface,
   ReorderTaskItemRequest,
   TaskAgentLink,
+  TaskBrowserSessionMode,
   TaskCanvasLink,
   TaskCardEntry,
   TaskClosedItem,
@@ -211,6 +215,23 @@ export class TimelineStore {
     if (this.sidebarMode === mode) return;
     this.sidebarMode = mode;
     saveSidebarMode(this.sidebarMode);
+  }
+
+  /** Toggle whether `taskId`'s browser tabs run in an isolated persistent partition or the shared session. */
+  setTaskBrowserSession(taskId: string, mode: TaskBrowserSessionMode): void {
+    this.commit(
+      updateTaskInState(this.state, taskId, (task) =>
+        task.browserSession === mode ? task : { ...task, browserSession: mode },
+      ),
+      true,
+    );
+  }
+
+  /** Sync cached `private` / `privateLabel` / fail-closed `browserSession` fields from Outliner's Model. */
+  syncPrivacyFromModel(model: Model): readonly TaskPartitionUpdate[] {
+    const res = syncTaskPrivacyFromModel(this.state, model);
+    if (res.state !== this.state) this.commit(res.state);
+    return res.partitionUpdates;
   }
 
   openSurface(
