@@ -7,10 +7,10 @@ import { folds } from "./sections.svelte";
 import { move, outline } from "./selection.svelte";
 import { flash } from "./ui.svelte";
 
-/** Opens by default: cross-post GroupLines everywhere, and child threads in any outline (the
- *  thread on screen, or Glance's day/week/month sections); not under "N closed" or directory views. */
+/** Opens by default: non-private cross-post GroupLines everywhere, and child threads in any outline (the
+ *  thread on screen, or Glance's day/week/month sections); not under "N closed", private groups, or directory views. */
 function byDefault(r: Line | undefined): boolean {
-  if (isGroup(r)) return true;
+  if (isGroup(r)) return !r.private;
   if (!isRow(r) || !r.thread) return false;
   if (isDaySection(r.section)) return true;
   const c = outline.view.current;
@@ -18,7 +18,12 @@ function byDefault(r: Line | undefined): boolean {
 }
 
 export function setOpen(key: string, open: boolean): void {
-  if (byDefault(outline.rows.find((r) => r.key === key))) {
+  const line = outline.rows.find((r) => r.key === key);
+  if (isGroup(line) && line.private) {
+    outline.setPeek(key, open);
+    return;
+  }
+  if (byDefault(line)) {
     outline.shut = open ? outline.shut.filter((k) => k !== key) : withKeys(outline.shut, [key]);
     return;
   }
@@ -44,6 +49,7 @@ export function openAsThread(key: string): void {
 export function openContainer(key: string): void {
   const line = outline.rows.find((r) => r.key === key);
   if (line && "heading" in line) folds.set(line.heading, false);
+  else if (isGroup(line) && line.private) outline.setPeek(key, true);
   else if (isGroup(line)) outline.shut = outline.shut.filter((k) => k !== key);
   else openAsThread(key);
 }
@@ -135,6 +141,7 @@ function topAncestorKey(rows: readonly Line[], selIndex: number): string | null 
 export function closeAll(): void {
   const { found, allRows, rows, selIndex } = outline;
   const top = topAncestorKey(rows, selIndex);
+  outline.clearPeeks();
   outline.expanded = closedUnder(found ? [...allRows, ...rows] : allRows, outline.expanded);
   outline.shut = withKeys(
     outline.shut,

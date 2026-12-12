@@ -53,6 +53,7 @@
   const {
     timeline,
     browserStore,
+    visibleTabs,
     extensionsActive,
     focusedSurfaceKey,
     visibleSurfaceKeys,
@@ -79,6 +80,7 @@
   }: {
     timeline: TimelineStore;
     browserStore: BrowserStore;
+    visibleTabs?: readonly BrowserTabSummary[] | undefined;
     extensionsActive: boolean;
     focusedSurfaceKey: string | null;
     visibleSurfaceKeys: ReadonlySet<string>;
@@ -130,7 +132,7 @@
   } | null>(null);
   let assignTabTarget = $state<BrowserTabSummary | null>(null);
 
-  const liveTabs = $derived(browserStore.snapshot.tabs);
+  const liveTabs = $derived(visibleTabs ?? browserStore.snapshot.tabs);
   const extCount = $derived(browserStore.snapshot.extensions.length);
 
   const treeRows = $derived<readonly AllSidebarRow[]>(

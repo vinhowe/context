@@ -22,6 +22,7 @@ import { viewedStack } from "./viewed.svelte";
 import { flash, ui } from "./ui.svelte";
 import { forwarding } from "./forward";
 import { glanceSaid, glanceTop } from "./glance";
+import { privacyContext } from "./privacy-context.svelte";
 import { folds } from "./sections.svelte";
 import { mapOf, setOf } from "./readonly";
 
@@ -78,8 +79,8 @@ class View {
     return store.model.privacy.scope(store.model);
   });
   secret = $derived(!!this.current && this.privateScope.has(this.current.id));
-  /** What's out of sight from here: everything private, unless you're in it. */
-  hidden: ReadonlySet<Id> = $derived(this.secret ? setOf<Id>() : this.privateScope);
+  /** What's out of sight from here: everything private, unless you're in it or its task is active. */
+  hidden: ReadonlySet<Id> = $derived(this.secret ? setOf<Id>() : privacyContext.hiddenScope(store.model));
   /** Private threads, for the finder to show to their whole name typed. */
   hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
   /** The model as the outline sees it: what's out of sight left out (outline.ts). */

@@ -11,15 +11,25 @@ export interface RefLook {
   done: boolean;
   /** Its title is a name said, so drawn in sans (namefont.ts); else its first line, prose. */
   named: boolean;
+  /** True when the target is masked behind its generic `Thread N` label. */
+  private?: boolean;
 }
 
 /** A chip's classes, for how it looks. */
 export const chipClass = (look: RefLook | undefined): string =>
-  `ref-chip${look?.done ? " ref-done" : ""}${look?.named ? " ref-name" : ""}`;
+  `ref-chip${look?.done ? " ref-done" : ""}${look?.named ? " ref-name" : ""}${look?.private ? " ref-private" : ""}`;
 
-export function refLook(m: Model, entry: string, context?: Id | null): RefLook | undefined {
+export function refLook(m: Model, entry: string, context?: Id | null, hidden?: ReadonlySet<Id>): RefLook | undefined {
   const e = m.get(entry);
   if (!e || e.deleted) return undefined;
+  if (hidden?.has(e.id)) {
+    return {
+      title: m.privacy.genericLabel(m, e.id),
+      done: false,
+      named: true,
+      private: true,
+    };
+  }
   const title = qualifiedTitle(m, e, context);
   const hasParent = ancestorTrail(m, e, context).length > 0;
   return { title, done: e.crossed === true || e.state === "resolved", named: !!e.title || hasParent };
@@ -32,11 +42,11 @@ const escape = (s: string): string =>
 export const hasRefs = (text: string): boolean => text.includes("[[") && refsIn(text).length > 0;
 
 /** The text with each reference to an entry as its chip (HTML, before markdown renders it). */
-export function withRefs(m: Model, text: string, context?: Id | null): string {
+export function withRefs(m: Model, text: string, context?: Id | null, hidden?: ReadonlySet<Id>): string {
   let out = "";
   let at = 0;
   for (const r of refsIn(text)) {
-    const look = refLook(m, r.entry, context);
+    const look = refLook(m, r.entry, context, hidden);
     const chip = `<span data-ref="${escape(r.entry)}" class="${chipClass(look)}">`;
     out += text.slice(at, r.from) + (look ? `${chip}${escape(look.title)}</span>` : text.slice(r.from, r.to));
     at = r.to;
@@ -45,7 +55,8 @@ export function withRefs(m: Model, text: string, context?: Id | null): string {
 }
 
 /** Plain-text title with any `[[ID]]` entry references resolved to their current titles (cycle-safe). */
-export function plainTitleOf(m: Model, entry: Entry | undefined, seen?: Set<Id>): string {
+export function plainTitleOf(m: Model, entry: Entry | undefined, seen?: Set<Id>, hidden?: ReadonlySet<Id>): string {
+  if (entry && hidden?.has(entry.id)) return m.privacy.genericLabel(m, entry.id);
   const raw = titleOf(entry);
   if (!entry || !hasRefs(raw)) return raw;
   const visited = seen ?? new Set<Id>([entry.id]);
@@ -56,7 +67,9 @@ export function plainTitleOf(m: Model, entry: Entry | undefined, seen?: Set<Id>)
     let replacement: string | null = null;
     if (target && !target.deleted) {
       visited.add(target.id);
-      replacement = plainTitleOf(m, target, visited);
+      replacement = hidden?.has(target.id)
+        ? m.privacy.genericLabel(m, target.id)
+        : plainTitleOf(m, target, visited, hidden);
     }
     out += raw.slice(at, r.from) + (replacement ?? raw.slice(r.from, r.to));
     at = r.to;

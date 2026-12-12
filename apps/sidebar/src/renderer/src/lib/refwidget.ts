@@ -19,7 +19,13 @@ class Chip extends WidgetType {
   }
   override eq(other: Chip): boolean {
     const [a, b] = [other.look, this.look];
-    return other.entry === this.entry && a.title === b.title && a.done === b.done && a.named === b.named;
+    return (
+      other.entry === this.entry &&
+      a.title === b.title &&
+      a.done === b.done &&
+      a.named === b.named &&
+      a.private === b.private
+    );
   }
   override toDOM(): HTMLElement {
     const el = document.createElement("span");
@@ -32,7 +38,7 @@ class Chip extends WidgetType {
 
 function build(state: EditorState): DecorationSet {
   const chips = refsIn(state.doc.toString()).flatMap((r) => {
-    const look = refLook(store.model, r.entry, view.current?.id);
+    const look = refLook(store.model, r.entry, view.current?.id, view.hidden);
     return look ? [Decoration.replace({ widget: new Chip(r.entry, look) }).range(r.from, r.to)] : [];
   });
   return Decoration.set(chips);

@@ -36,23 +36,48 @@ function parseEntryMs(raw: string): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-export function listVisibleOutlinerThreads(outlinerStore: typeof OutlinerStore): readonly OutlinerThreadOption[] {
+function updatedAtMsOf(
+  model: typeof OutlinerStore.model,
+  entry: { readonly createdAt: string; readonly members: Iterable<Id> },
+): number {
+  let updatedAtMs = parseEntryMs(entry.createdAt);
+  for (const memberId of entry.members) {
+    const member = model.entries.get(memberId);
+    if (!member) continue;
+    const ms = parseEntryMs(member.createdAt);
+    if (ms > updatedAtMs) updatedAtMs = ms;
+  }
+  return updatedAtMs;
+}
+
+export function listVisibleOutlinerThreads(
+  outlinerStore: typeof OutlinerStore,
+  unlockedRoots?: readonly Id[],
+): readonly OutlinerThreadOption[] {
   if (!outlinerStore.ready) return [];
   const { model } = outlinerStore;
   const hidden = model.privacy.scope(model);
+  const unlocked = unlockedRoots?.length ? model.privacy.scopeOf(model, unlockedRoots) : null;
   return model
     .threads()
-    .filter((t) => !hidden.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => {
-      let updatedAtMs = parseEntryMs(t.createdAt);
-      for (const memberId of t.members) {
-        const member = model.entries.get(memberId);
-        if (!member) continue;
-        const ms = parseEntryMs(member.createdAt);
-        if (ms > updatedAtMs) updatedAtMs = ms;
-      }
-      return { id: t.id, title: plainTitleOf(model, t), updatedAtMs };
-    });
+    .filter((t) => (!hidden.has(t.id) || unlocked?.has(t.id)) && t.state !== "resolved" && isAddressable(model, t))
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
+}
+
+/** Hidden private outliner threads, surfaced only on exact full-name match (`exactOnly`). */
+export function listHiddenOutlinerThreads(
+  outlinerStore: typeof OutlinerStore,
+  unlockedRoots?: readonly Id[],
+): readonly OutlinerThreadOption[] {
+  if (!outlinerStore.ready) return [];
+  const { model } = outlinerStore;
+  const hidden = model.privacy.scope(model);
+  if (hidden.size === 0) return [];
+  const unlocked = unlockedRoots?.length ? model.privacy.scopeOf(model, unlockedRoots) : null;
+  return model
+    .threads()
+    .filter((t) => hidden.has(t.id) && !unlocked?.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
 }
 
 export function mergePendingUpdate(

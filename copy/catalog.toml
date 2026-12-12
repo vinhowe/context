@@ -6445,6 +6445,58 @@ template = "New terminal"
 status = "draft"
 template = "No active terminals."
 
+[entries."browser.session.shared_pill"]
+status = "draft"
+template = "Shared"
+
+[entries."browser.session.scoped_pill"]
+status = "draft"
+template = "Scoped"
+
+[entries."browser.session.toggle_label"]
+status = "draft"
+template = "Isolated browser session"
+
+[entries."browser.session.toggle_desc_shared"]
+status = "draft"
+template = "Separate cookies and logins for {name}. Reloads open tabs."
+
+[entries."browser.session.toggle_desc_scoped"]
+status = "draft"
+template = "Cookies and logins stay inside {name}. Unchecking returns to shared session."
+
+[entries."browser.session.picker_sub_shared"]
+status = "draft"
+template = "Uses shared logins"
+
+[entries."browser.session.picker_sub_shared_private"]
+status = "draft"
+template = "Uses shared logins, history paused"
+
+[entries."browser.session.picker_sub_scoped"]
+status = "draft"
+template = "Dedicated cookies and storage"
+
+[entries."browser.session.picker_sub_scoped_private"]
+status = "draft"
+template = "Dedicated cookies and storage, history paused"
+
+[entries."browser.session.clear_data"]
+status = "draft"
+template = "Clear {name} session data"
+
+[entries."browser.session.cleared"]
+status = "draft"
+template = "Cleared cookies and site storage."
+
+[entries."sidebar.thread.private_on"]
+status = "draft"
+template = "Private as {label}, isolated session"
+
+[entries."sidebar.thread.private_off"]
+status = "draft"
+template = "Not private any more"
+
 [entries."sidebar.stats.app_label"]
 status = "draft"
 template = "Context"
@@ -6732,5 +6784,3 @@ template = "Click to open Providers"
 [entries."sidebar.stats.usage_accounts"]
 status = "draft"
 template = "{count} accounts"
-
-

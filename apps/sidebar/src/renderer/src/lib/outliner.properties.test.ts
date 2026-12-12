@@ -23,6 +23,17 @@ const state = vi.hoisted(() => ({
     moving: null as { from: string; to: string; near: string } | null,
     logged: true,
     found: undefined,
+    peeked: [] as string[],
+    setPeek(key: string, open: boolean) {
+      state.outline.peeked = open
+        ? state.outline.peeked.includes(key)
+          ? state.outline.peeked
+          : [...state.outline.peeked, key]
+        : state.outline.peeked.filter((k) => k !== key);
+    },
+    clearPeeks() {
+      state.outline.peeked = [];
+    },
   },
   ui: { editing: null as NewRow | null, vimMode: "insert" },
 }));

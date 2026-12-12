@@ -80,6 +80,17 @@ html[data-browser-hole] body {
   color: var(--color-muted-foreground);
   text-decoration: line-through;
 }
+/* A masked reference to a private thread: subtle hollow bullet before `Thread N`. */
+.ref-private::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 0.35em;
+  vertical-align: 0.14em;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in oklch, var(--color-muted-foreground) 75%, transparent);
+}
 /* A picture in the text (imagerefs.ts), as the row's pictures are shown. */
 .prose-entry img {
   display: block;

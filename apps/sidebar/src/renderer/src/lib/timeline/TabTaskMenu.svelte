@@ -3,17 +3,19 @@
   import { Button, FloatingSurface, Icon, Separator, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
-  import { taskDotClass, type TimelineTask } from "./types";
+  import { isTaskPrivate, taskDisplayLabel, taskDotClass, type TimelineTask } from "./types";
 
   const {
     tab,
     tasks,
+    activeTaskId = null,
     onToggleTask,
     onCloseTabEverywhere,
     onClose,
   }: {
     tab: BrowserTabSummary;
     tasks: readonly TimelineTask[];
+    activeTaskId?: string | null;
     onToggleTask: (taskId: string) => void;
     onCloseTabEverywhere: () => void;
     onClose: () => void;
@@ -48,6 +50,8 @@
     <div class="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
       {#each tasks as task (task.id)}
         {@const linked = task.tabUids.includes(tab.uid)}
+        {@const isPrivate = isTaskPrivate(task)}
+        {@const isCurrent = task.id === activeTaskId}
         <button
           type="button"
           class={cn(
@@ -56,8 +60,13 @@
           )}
           onclick={() => onToggleTask(task.id)}
         >
-          <span class={cn("size-2 shrink-0 rounded-full", taskDotClass(task.color))}></span>
-          <span class="min-w-0 flex-1 truncate">{task.name}</span>
+          <span
+            class={cn(
+              "size-2 shrink-0 rounded-full",
+              isPrivate ? "border-[1.5px] border-muted-foreground/70 bg-transparent" : taskDotClass(task.color),
+            )}
+          ></span>
+          <span class="min-w-0 flex-1 truncate">{taskDisplayLabel(task, isCurrent)}</span>
           {#if linked}
             <Icon name="check" class="size-3 shrink-0 text-foreground" />
           {/if}

@@ -53,11 +53,14 @@ export function searchEntries(
 ): Found[] {
   const q = query.trim().toLowerCase();
   const w = readWords(q.split(/\s+/).filter(Boolean));
-  // (Never the thread you're in itself: it's where the link goes.)
-  const seen = (e: Entry): boolean =>
-    !e.deleted && e.id !== o.here && !o.hidden.has(e.id) && !o.besides?.has(e.id) && !!e.text.trim();
+  // (Never the thread you're in itself: it's where the link goes. Private entries surface ONLY on exact full-name match.)
+  const visible = (e: Entry): boolean => !e.deleted && e.id !== o.here && !o.besides?.has(e.id) && !!e.text.trim();
   const scored = [...m.entries.values()].flatMap((e) => {
-    if (!seen(e)) return [];
+    if (!visible(e)) return [];
+    if (o.hidden.has(e.id)) {
+      if (!q || titleOf(e).trim().toLowerCase() !== q) return [];
+      return [{ e, s: (e.title ? 8 : 6) * 10 + nearScore(m, e, o.here) }];
+    }
     const words = q ? wordScore(e, w, q) : nearScore(m, e, o.here) === 3 ? 1 : 0;
     return words ? [{ e, s: words * 10 + nearScore(m, e, o.here) }] : [];
   });

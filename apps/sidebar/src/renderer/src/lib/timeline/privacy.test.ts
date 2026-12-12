@@ -1,0 +1,237 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { BROWSER_PARTITION, taskBrowserPartition, type BrowserTabSummary } from "$shared/browser-ipc";
+import { newId } from "$shared/ids";
+import { localModel, type Draft, type Model } from "$shared/model";
+import { loadTimelineState, saveTimelineState } from "./parse";
+import {
+  activeUnlockedPrivateRoots,
+  hiddenSurfacesForInactivePrivateTasks,
+  isExactNameMatch,
+  partitionForTask,
+  privateTabUidsInState,
+  syncTaskPrivacyFromModel,
+} from "./privacy";
+import { buildSidebarTreeRows } from "./sidebar-tree";
+import { isTaskBrowserScoped, isTaskPrivate, taskDisplayLabel, type TimelineState, type TimelineTask } from "./types";
+
+let clock = Date.parse("2026-12-01T12:00:00.000Z");
+
+function buildModel(...drafts: Draft[]): Model {
+  const m = localModel();
+  for (const d of drafts) {
+    clock += 60_000;
+    m.apply({ id: newId(clock), at: new Date(clock).toISOString(), actor: "you", device: "t", ...d });
+  }
+  return m;
+}
+
+function makeTask(id: string, name: string, patch: Partial<TimelineTask> = {}): TimelineTask {
+  return {
+    id,
+    name,
+    color: "blue",
+    createdAt: 1000,
+    tabUids: [],
+    closedTabs: [],
+    outlinerThreads: [],
+    agentThreads: [],
+    canvasBoards: [],
+    ...patch,
+  };
+}
+
+describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause", () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", {
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+        clear: () => store.clear(),
+      },
+      configurable: true,
+    });
+  });
+
+  it("syncs private flag, generic Thread N label, and fail-closed scoped session from Outliner Model", () => {
+    const m = buildModel(
+      { type: "create", data: { entry: "pub", text: "public" } },
+      { type: "title", data: { entry: "pub", title: "Work" } },
+      { type: "create", data: { entry: "priv", text: "secret" } },
+      { type: "title", data: { entry: "priv", title: "Health" } },
+      { type: "private", data: { thread: "priv", on: true } },
+    );
+
+    const state: TimelineState = {
+      version: 1,
+      activeTaskId: "t-priv",
+      tasks: [
+        makeTask("t-pub", "Work", { outlinerThreads: [{ threadId: "pub", title: "Work" }] }),
+        makeTask("t-priv", "Health", {
+          tabUids: ["tab-1"],
+          outlinerThreads: [{ threadId: "priv", title: "Health" }],
+        }),
+      ],
+      sessions: [],
+    };
+
+    const first = syncTaskPrivacyFromModel(state, m);
+    const privTask = first.state.tasks.find((t) => t.id === "t-priv")!;
+    expect(isTaskPrivate(privTask)).toBe(true);
+    expect(privTask.privateLabel).toBe("Thread 2");
+    expect(isTaskBrowserScoped(privTask)).toBe(true);
+    expect(partitionForTask(privTask)).toBe(taskBrowserPartition("t-priv"));
+    expect(first.partitionUpdates).toEqual([
+      { taskId: "t-priv", tabUids: ["tab-1"], partition: taskBrowserPartition("t-priv") },
+    ]);
+
+    // Display label masks when inactive and shows real name when active.
+    expect(taskDisplayLabel(privTask, false)).toBe("Thread 2");
+    expect(taskDisplayLabel(privTask, true)).toBe("Health");
+
+    // Idempotent on second sync.
+    const second = syncTaskPrivacyFromModel(first.state, m);
+    expect(second.state).toBe(first.state);
+    expect(second.partitionUpdates).toEqual([]);
+
+    // Respects explicit user override back to "shared" (manual unisolation).
+    const unisolated: TimelineState = {
+      ...first.state,
+      tasks: first.state.tasks.map((t) => (t.id === "t-priv" ? { ...t, browserSession: "shared" } : t)),
+    };
+    const third = syncTaskPrivacyFromModel(unisolated, m);
+    const afterUnisolate = third.state.tasks.find((t) => t.id === "t-priv")!;
+    expect(isTaskBrowserScoped(afterUnisolate)).toBe(false);
+    expect(partitionForTask(afterUnisolate)).toBe(BROWSER_PARTITION);
+  });
+
+  it("synchronously pauses a private activeTaskId into Unassigned on cold launch", () => {
+    const persisted: TimelineState = {
+      version: 1,
+      activeTaskId: "t-priv",
+      tasks: [makeTask("t-priv", "Health", { private: true, privateLabel: "Thread 2", browserSession: "scoped" })],
+      sessions: [{ id: "s1", taskId: "t-priv", startAt: 1000, endAt: null }],
+    };
+    saveTimelineState(persisted);
+
+    const loaded = loadTimelineState();
+    expect(loaded.activeTaskId).toBeNull();
+    expect(loaded.sessions[0]?.endAt).not.toBeNull();
+    expect(loaded.tasks[0]?.private).toBe(true);
+    expect(loaded.tasks[0]?.privateLabel).toBe("Thread 2");
+    expect(loaded.tasks[0]?.browserSession).toBe("scoped");
+
+    // Public tasks stay active on launch.
+    const pubState: TimelineState = {
+      version: 1,
+      activeTaskId: "t-pub",
+      tasks: [makeTask("t-pub", "Work")],
+      sessions: [{ id: "s2", taskId: "t-pub", startAt: 2000, endAt: null }],
+    };
+    saveTimelineState(pubState);
+    expect(loadTimelineState().activeTaskId).toBe("t-pub");
+  });
+
+  it("hides surfaces owned exclusively by inactive private tasks and unlocks them when active", () => {
+    const m = buildModel(
+      { type: "create", data: { entry: "priv", text: "secret" } },
+      { type: "title", data: { entry: "priv", title: "Health" } },
+      { type: "private", data: { thread: "priv", on: true } },
+    );
+
+    const baseTasks: readonly TimelineTask[] = [
+      makeTask("t-pub", "Work", {
+        tabUids: ["tab-shared"],
+        agentThreads: [{ environmentId: "e1", threadId: "a-pub", title: "Public Agent" }],
+      }),
+      makeTask("t-priv", "Health", {
+        private: true,
+        privateLabel: "Thread 1",
+        tabUids: ["tab-priv", "tab-shared"],
+        outlinerThreads: [{ threadId: "priv", title: "Health" }],
+        agentThreads: [{ environmentId: "e1", threadId: "a-priv", title: "Private Agent" }],
+        canvasBoards: [{ boardId: "b-priv", title: "Private Board" }],
+        terminals: [{ environmentId: "e1", threadId: "a-priv", terminalId: "term-1", title: "sh" }],
+      }),
+    ];
+
+    const inactiveState: TimelineState = { version: 1, activeTaskId: "t-pub", tasks: baseTasks, sessions: [] };
+    const hidden = hiddenSurfacesForInactivePrivateTasks(inactiveState);
+    expect(hidden.tabs.has("tab-priv")).toBe(true);
+    expect(hidden.tabs.has("tab-shared")).toBe(false);
+    expect(hidden.outliner.has("priv")).toBe(true);
+    expect(hidden.agents.has("e1/a-priv")).toBe(true);
+    expect(hidden.agents.has("e1/a-pub")).toBe(false);
+    expect(hidden.boards.has("b-priv")).toBe(true);
+    expect(hidden.terminals.has("e1/a-priv/term-1")).toBe(true);
+    expect(activeUnlockedPrivateRoots(inactiveState, m)).toEqual([]);
+    expect(privateTabUidsInState(inactiveState)).toEqual(["tab-priv", "tab-shared"]);
+
+    const activeState: TimelineState = { version: 1, activeTaskId: "t-priv", tasks: baseTasks, sessions: [] };
+    const unhidden = hiddenSurfacesForInactivePrivateTasks(activeState);
+    expect(unhidden.tabs.size).toBe(0);
+    expect(unhidden.agents.size).toBe(0);
+    expect(unhidden.boards.size).toBe(0);
+    expect(unhidden.terminals.size).toBe(0);
+    expect(activeUnlockedPrivateRoots(activeState, m)).toEqual(["priv"]);
+  });
+
+  it("forces inactive private tasks collapsed in sidebar tree rows", () => {
+    const priv = makeTask("t-priv", "Health", {
+      private: true,
+      privateLabel: "Thread 1",
+      tabUids: ["tab-1"],
+    });
+    const tabSummary: BrowserTabSummary = {
+      uid: "tab-1",
+      webContentsId: 1,
+      url: "https://a.test",
+      title: "A",
+      favicon: "",
+      loading: false,
+      crashed: false,
+      audible: false,
+      muted: false,
+      canGoBack: false,
+      canGoForward: false,
+      zoom: 100,
+      devtoolsOpen: false,
+      security: "secure",
+      pinned: false,
+      unloaded: false,
+    };
+    const rowsInactive = buildSidebarTreeRows({
+      taskCards: [{ task: priv, active: false, durationMs: 0 }],
+      collapsedTasks: new Set(),
+      collapsedSplits: new Set(),
+      liveTabsByUid: new Map([["tab-1", tabSummary]]),
+      liveTitlesByKey: new Map(),
+      unassigned: [],
+      unassignedActive: false,
+      unassignedOpen: false,
+      expandedClosed: new Set(),
+    });
+    expect(rowsInactive.map((r) => r.kind)).toEqual(["task"]);
+
+    const rowsActive = buildSidebarTreeRows({
+      taskCards: [{ task: priv, active: true, durationMs: 0 }],
+      collapsedTasks: new Set(),
+      collapsedSplits: new Set(),
+      liveTabsByUid: new Map([["tab-1", tabSummary]]),
+      liveTitlesByKey: new Map(),
+      unassigned: [],
+      unassignedActive: false,
+      unassignedOpen: false,
+      expandedClosed: new Set(),
+    });
+    expect(rowsActive.map((r) => r.kind)).toEqual(["task", "item"]);
+  });
+
+  it("matches private names only on trimmed case-insensitive exact equality", () => {
+    expect(isExactNameMatch("health journal", "Health Journal")).toBe(true);
+    expect(isExactNameMatch("  Health Journal  ", "Health Journal")).toBe(true);
+    expect(isExactNameMatch("health", "Health Journal")).toBe(false);
+    expect(isExactNameMatch("", "Health Journal")).toBe(false);
+  });
+});

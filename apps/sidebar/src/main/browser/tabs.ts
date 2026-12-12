@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { BaseWindow, Session, WebContents, WebContentsView } from "electron";
 import type { ElectronChromeExtensions } from "electron-chrome-extensions";
-import type {
-  BrowserFindResult,
-  BrowserTabEvent,
-  BrowserTabSummary,
-  BrowserViewportLayout,
+import {
+  BROWSER_PARTITION,
+  isScopedBrowserPartition,
+  type BrowserFindResult,
+  type BrowserTabEvent,
+  type BrowserTabSummary,
+  type BrowserViewportLayout,
 } from "../../shared/browser-ipc.js";
 import type { BrowserSiteInfo } from "../../shared/browser-overlay.js";
 import type { ChromeImportBookmark } from "../../shared/chrome-import.js";
@@ -33,6 +35,7 @@ import type { BrowserZoomStore } from "./zoom-store.js";
 
 export interface TabPoolDeps {
   readonly browserSession: Session;
+  readonly resolveSession?: (partition: string) => Session;
   readonly getHost: () => BaseWindow | null;
   readonly getShellView: () => WebContentsView | null;
   readonly getExtensions: () => ElectronChromeExtensions | null;
@@ -40,6 +43,8 @@ export interface TabPoolDeps {
   readonly onTabsChanged: () => void;
   readonly onTabEvent?: (event: BrowserTabEvent) => void;
   readonly onTabClosed: (closed: SavedTabRecord) => void;
+  readonly shouldRecordVisit?: (tab: ManagedTab) => boolean;
+  readonly shouldRecordClosed?: (tab: ManagedTab) => boolean;
   readonly onFindResult: (res: BrowserFindResult) => void;
   readonly onSaveUrlAs: (wc: WebContents, url: string) => void;
   readonly onSavePage: () => void;
@@ -100,18 +105,53 @@ export class BrowserTabPool {
     if (this.tabs.size > 0 || saved.tabs.length === 0) return;
     const chosenUid = restoreLazyTabs(this.tabs, saved);
     reorderPinnedTabsFirst(this.tabs);
-    this.activeUid = chosenUid ?? [...this.tabs.keys()][0] ?? null;
+    // Never restore a task-scoped partition tab as the initial active tab on cold boot.
+    const chosen = chosenUid ? this.tabs.get(chosenUid) : undefined;
+    if (chosen && !isScopedBrowserPartition(chosen.partition)) {
+      this.activeUid = chosen.uid;
+    } else {
+      const firstShared = [...this.tabs.values()].find((t) => !isScopedBrowserPartition(t.partition));
+      this.activeUid = firstShared?.uid ?? null;
+    }
     this.deps.onTabsChanged();
   }
 
-  create(win: BaseWindow, url: string, active: boolean, emitEvent = true): { uid: string; wc: WebContents } {
+  private sessionFor(partition?: string): Session {
+    const target = partition && partition.length > 0 ? partition : BROWSER_PARTITION;
+    return this.deps.resolveSession?.(target) ?? this.deps.browserSession;
+  }
+
+  private usesDefaultExtensions(tab: ManagedTab): boolean {
+    return (tab.partition ?? BROWSER_PARTITION) === BROWSER_PARTITION;
+  }
+
+  partitionOf(uid: string): string {
+    return this.tabs.get(uid)?.partition ?? BROWSER_PARTITION;
+  }
+
+  create(
+    win: BaseWindow,
+    url: string,
+    active: boolean,
+    emitEvent = true,
+    partition = BROWSER_PARTITION,
+  ): { uid: string; wc: WebContents } {
     this.attachHost(win);
     const normalized = normalizeBrowserUrl(url);
-    const { view, wc } = createTabView(this.deps.browserSession);
-    const tab: ManagedTab = { uid: randomUUID(), view, wc, url: normalized, title: normalized, favicon: "" };
+    const scopedPartition = partition !== BROWSER_PARTITION ? partition : undefined;
+    const { view, wc } = createTabView(this.sessionFor(scopedPartition));
+    const tab: ManagedTab = {
+      uid: randomUUID(),
+      view,
+      wc,
+      url: normalized,
+      title: normalized,
+      favicon: "",
+      ...(scopedPartition ? { partition: scopedPartition } : {}),
+    };
     this.tabs.set(tab.uid, tab);
     this.wireTab(tab, wc);
-    this.withExtensionNotify((ext) => ext.addTab(wc, win));
+    if (this.usesDefaultExtensions(tab)) this.withExtensionNotify((ext) => ext.addTab(wc, win));
     if (active || this.activeUid === null) {
       this.activeUid = tab.uid;
       this.notifyExtensionSelected(tab);
@@ -126,6 +166,40 @@ export class BrowserTabPool {
     return { uid: tab.uid, wc };
   }
 
+  /** Switch each listed tab to `partition`, immediately reloading materialized tabs into the target session. */
+  setTabPartition(uids: readonly string[], partition: string): void {
+    const nextPartition = partition !== BROWSER_PARTITION ? partition : undefined;
+    const host = this.deps.getHost();
+    let changed = false;
+    for (const uid of uids) {
+      const tab = this.tabs.get(uid);
+      if (!tab) continue;
+      if ((tab.partition ?? BROWSER_PARTITION) === (nextPartition ?? BROWSER_PARTITION)) continue;
+      const wasDefaultExt = this.usesDefaultExtensions(tab);
+      const oldWc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
+      if (oldWc) {
+        this.closeTabDevTools(tab, false);
+        tab.url = oldWc.getURL() || tab.url;
+        tab.title = oldWc.getTitle() || tab.title;
+        if (this.viewHost.isAttachedPage(tab.view)) this.viewHost.detachAll();
+        tab.wc = null;
+        tab.view = null;
+        if (wasDefaultExt) this.withExtensionNotify((ext) => ext.removeTab(oldWc));
+        oldWc.close();
+      }
+      if (nextPartition) tab.partition = nextPartition;
+      else delete tab.partition;
+      changed = true;
+      if (oldWc && host) {
+        this.materializeIfNeeded(tab);
+        if (this.activeUid === tab.uid) this.notifyExtensionSelected(tab);
+      }
+    }
+    if (!changed) return;
+    this.syncMountedView();
+    this.deps.onTabsChanged();
+  }
+
   private withExtensionNotify(fn: (ext: ElectronChromeExtensions) => void): void {
     const ext = this.deps.getExtensions();
     if (!ext || this.notifyingExtensions) return;
@@ -138,6 +212,7 @@ export class BrowserTabPool {
   }
 
   private notifyExtensionSelected(tab: ManagedTab): void {
+    if (!this.usesDefaultExtensions(tab)) return;
     const wc = tab.wc && !tab.wc.isDestroyed() ? tab.wc : null;
     if (wc) this.withExtensionNotify((ext) => ext.selectTab(wc));
   }
@@ -253,7 +328,7 @@ export class BrowserTabPool {
     const oldWc = tab.wc;
     tab.wc = null;
     tab.view = null;
-    this.withExtensionNotify((ext) => ext.removeTab(oldWc));
+    if (this.usesDefaultExtensions(tab)) this.withExtensionNotify((ext) => ext.removeTab(oldWc));
     oldWc.close();
     this.deps.onTabsChanged();
   }
@@ -433,24 +508,29 @@ export class BrowserTabPool {
   }
 
   private wireTab(tab: ManagedTab, wc: WebContents): void {
+    const tabSession = this.sessionFor(tab.partition);
+    const useExt = this.usesDefaultExtensions(tab);
     wireTabWebContents(tab, wc, {
-      browserSession: this.deps.browserSession,
+      browserSession: tabSession,
       getHost: this.deps.getHost,
-      getExtensions: this.deps.getExtensions,
+      getExtensions: () => (useExt ? this.deps.getExtensions() : null),
       onTabsChanged: this.deps.onTabsChanged,
       onFindResult: this.deps.onFindResult,
       onHtmlFullscreen: (on) => {
         this.htmlFullscreen = on;
         this.syncMountedView();
       },
-      onOpenUrl: (host, url, active) => this.create(host, url, active),
+      onOpenUrl: (host, url, active) => this.create(host, url, active, true, tab.partition ?? BROWSER_PARTITION),
       onSaveUrlAs: this.deps.onSaveUrlAs,
       onSavePage: this.deps.onSavePage,
       onPrintPage: this.deps.onPrintPage,
       onInspectElement: (target, x, y) => this.inspectElement(target, x, y),
       onDevToolsClosed: (target) => this.closeTabDevTools(target),
       onInputAction: this.deps.onInputAction,
-      onVisit: this.deps.onVisit,
+      onVisit: (url, title, titleOnly) => {
+        if (this.deps.shouldRecordVisit?.(tab) === false) return;
+        this.deps.onVisit?.(url, title, titleOnly);
+      },
       onApplyZoom: (targetWc, url) => {
         if (this.deps.zoom?.applyToWebContents(targetWc, url)) this.deps.onTabsChanged();
       },
@@ -466,7 +546,7 @@ export class BrowserTabPool {
       },
       onDestroyed: (closedTab, closedWc) => {
         if (closedTab.wc !== closedWc) return;
-        if (!closedWc.isDestroyed()) this.withExtensionNotify((ext) => ext.removeTab(closedWc));
+        if (useExt && !closedWc.isDestroyed()) this.withExtensionNotify((ext) => ext.removeTab(closedWc));
         this.finalizeRemoval(closedTab);
       },
     });
@@ -476,11 +556,11 @@ export class BrowserTabPool {
     if (tab.wc && !tab.wc.isDestroyed()) return;
     const host = this.deps.getHost();
     if (!host) return;
-    const { view, wc } = createTabView(this.deps.browserSession);
+    const { view, wc } = createTabView(this.sessionFor(tab.partition));
     tab.view = view;
     tab.wc = wc;
     this.wireTab(tab, wc);
-    this.withExtensionNotify((ext) => ext.addTab(wc, host));
+    if (this.usesDefaultExtensions(tab)) this.withExtensionNotify((ext) => ext.addTab(wc, host));
     void wc.loadURL(normalizeBrowserUrl(tab.url)).catch(() => undefined);
   }
 
@@ -491,7 +571,15 @@ export class BrowserTabPool {
     const idx = uids.indexOf(tab.uid);
     this.tabs.delete(tab.uid);
     if (this.viewHost.isAttachedPage(tab.view)) this.viewHost.detachAll();
-    this.deps.onTabClosed({ uid: tab.uid, url: tab.url, title: tab.title, favicon: tab.favicon });
+    if (this.deps.shouldRecordClosed?.(tab) !== false) {
+      this.deps.onTabClosed({
+        uid: tab.uid,
+        url: tab.url,
+        title: tab.title,
+        favicon: tab.favicon,
+        ...(tab.partition ? { partition: tab.partition } : {}),
+      });
+    }
     if (this.activeUid === tab.uid) {
       this.activeUid = null;
       const fallback = uids[idx + 1] ?? uids[idx - 1];

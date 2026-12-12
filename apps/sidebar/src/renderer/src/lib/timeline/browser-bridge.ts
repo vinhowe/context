@@ -5,7 +5,7 @@ import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import { visibleBrowserPaneIdsForLayout } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { TimelineStore } from "./store.svelte";
-import type { LiveTabRef } from "./types";
+import { isTaskPrivate, type LiveTabRef } from "./types";
 
 export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
@@ -14,6 +14,7 @@ export interface HostCommandDeps {
   readonly onFocusSidebar?: () => void;
   readonly onCloseActive: () => void;
   readonly onReopenTab: () => void;
+  readonly onPauseTask?: () => void;
   readonly onPaneCommand: (cmd: PaneCommand) => void;
 }
 
@@ -83,6 +84,7 @@ export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<
     "pane-focus-down": () => onPaneCommand("pane-focus-down"),
     "pane-focus-prev": () => onPaneCommand("pane-focus-prev"),
     "pane-focus-next": () => onPaneCommand("pane-focus-next"),
+    "pause-task": () => deps.onPauseTask?.(),
   };
 }
 
@@ -99,8 +101,16 @@ export function reconcileHydratedBrowserState(
 ): void {
   timeline.syncLiveTabs(snapshot.tabs);
   const hydratedUid = snapshot.activeTabUid;
-  const surface = timeline.focusedPane?.surface;
+  const focused = timeline.focusedPane;
+  const surface = focused?.surface;
   if (surface?.kind === "browser") {
+    const ownedByInactivePrivate = timeline.state.tasks.some(
+      (t) => isTaskPrivate(t) && t.id !== timeline.state.activeTaskId && t.tabUids.includes(surface.tabUid),
+    );
+    if (ownedByInactivePrivate && focused) {
+      timeline.replacePaneSurface(focused.id, { kind: "picker" });
+      return;
+    }
     const persisted = snapshot.tabs.find((t) => t.uid === surface.tabUid);
     if (persisted && persisted.uid !== hydratedUid) browserStore.selectTab(persisted.uid);
     return;

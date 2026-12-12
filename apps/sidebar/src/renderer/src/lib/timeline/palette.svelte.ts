@@ -2,13 +2,23 @@ import type {
   ExternalQuickItem,
   PaletteDestination,
   PaletteDestinationHost,
+  SurfacePaletteCommand,
   SurfacePaletteItem,
   SurfacePaletteProvider,
 } from "@context/agents";
 import { classifyBrowserInput } from "$shared/browser-url";
+import { isExactNameMatch } from "./privacy";
 import type { TimelineStore } from "./store.svelte";
 import { resolveDisplayTitle } from "./titles";
-import { nextTaskColor, taskDotClass, type OutlinerThreadOption, type TimelineTask } from "./types";
+import {
+  isTaskBrowserScoped,
+  isTaskPrivate,
+  nextTaskColor,
+  taskDisplayLabel,
+  taskDotClass,
+  type OutlinerThreadOption,
+  type TimelineTask,
+} from "./types";
 
 type LockedTarget =
   | { readonly kind: "active" }
@@ -20,12 +30,15 @@ type LockedTarget =
 export interface TimelinePaletteDeps {
   readonly timeline: TimelineStore;
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
+  readonly getHiddenOutlinerThreads?: () => readonly OutlinerThreadOption[];
   readonly onCreateTask: (name: string) => TimelineTask | null;
   readonly onSwitchTask: (taskId: string) => void;
   readonly onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
   readonly onOpenOutlinerNote: (threadId: string, split?: boolean) => void;
   readonly onOpenRawTab: (url?: string) => void;
   readonly onOpenUnassignedTab: (url?: string) => void;
+  readonly onToggleTaskBrowserSession?: (taskId: string) => void;
+  readonly onClearTaskBrowserData?: (taskId: string) => Promise<boolean>;
 }
 
 export interface TimelinePaletteBridge {
@@ -96,6 +109,25 @@ function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) 
   const outlinerTitles = new Map(deps.getOutlinerThreads().map((o) => [o.id, o.title]));
   return timeline.tasksMru.map((task) => {
     const isCurrent = task.id === timeline.state.activeTaskId;
+    const isPrivate = isTaskPrivate(task);
+    const hiddenPrivate = isPrivate && !isCurrent;
+    const displayName = taskDisplayLabel(task, isCurrent);
+    if (hiddenPrivate) {
+      return {
+        kind: "surface_item",
+        key: `timeline:task:${task.id}`,
+        title: displayName,
+        subtitle: "Task workspace",
+        badge: "Task",
+        shortcut: "→ pill",
+        icon: "task",
+        dotClass: "border-[1.5px] border-muted-foreground/70 bg-transparent",
+        isCurrent: false,
+        keywords: `task workspace ${displayName}`,
+        onLockDestination: () => lock({ kind: "task", taskId: task.id }),
+        run: () => deps.onSwitchTask(task.id),
+      };
+    }
     const noteNames = task.outlinerThreads.map((o) =>
       resolveDisplayTitle(outlinerTitles.get(o.threadId), o.title, "Note"),
     );
@@ -105,18 +137,95 @@ function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) 
     return {
       kind: "surface_item",
       key: `timeline:task:${task.id}`,
-      title: task.name,
+      title: displayName,
       subtitle: parts.length > 0 ? parts.join(", ") : "Task workspace",
       badge: "Task",
       shortcut: "→ pill",
       icon: "task",
-      dotClass: taskDotClass(task.color),
+      dotClass: isPrivate ? "border-[1.5px] border-foreground bg-transparent" : taskDotClass(task.color),
       isCurrent,
-      keywords: `task workspace ${task.name} ${noteNames.join(" ")}`,
+      keywords: `task workspace ${displayName} ${noteNames.join(" ")}`,
       onLockDestination: () => lock({ kind: "task", taskId: task.id }),
       run: () => deps.onSwitchTask(task.id),
     };
   });
+}
+
+function buildTaskSessionCommands(deps: TimelinePaletteDeps): SurfacePaletteCommand[] {
+  const active = deps.timeline.activeTask;
+  if (!active || !deps.onToggleTaskBrowserSession) return [];
+  const scoped = isTaskBrowserScoped(active);
+  const commands: SurfacePaletteCommand[] = [
+    {
+      kind: "command",
+      key: `timeline:session-scope:${active.id}`,
+      title: "Isolated browser session",
+      subtitle: `${active.name}, separate cookies and logins`,
+      surface: "Browser",
+      category: "Browser",
+      keywords: "isolated scoped browser session cookies logins partition private",
+      check: { kind: "checkbox", checked: scoped },
+      run: () => deps.onToggleTaskBrowserSession?.(active.id),
+    },
+  ];
+  if (scoped && deps.onClearTaskBrowserData) {
+    commands.push({
+      kind: "command",
+      key: `timeline:session-clear:${active.id}`,
+      title: `Clear ${active.name} session data`,
+      subtitle: "Wipes cookies and site storage for this task",
+      surface: "Browser",
+      category: "Browser",
+      keywords: "clear cookies storage reset browser session data",
+      run: () => void deps.onClearTaskBrowserData?.(active.id),
+    });
+  }
+  return commands;
+}
+
+function buildExactPrivateQueryItems(
+  deps: TimelinePaletteDeps,
+  rawQuery: string,
+  lock: (target: LockedTarget) => void,
+): SurfacePaletteItem[] {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return [];
+  const out: SurfacePaletteItem[] = [];
+  for (const task of deps.timeline.state.tasks) {
+    if (!isTaskPrivate(task) || task.id === deps.timeline.state.activeTaskId) continue;
+    if (!isExactNameMatch(trimmed, task.name)) continue;
+    out.push({
+      kind: "surface_item",
+      key: `timeline:exact-task:${task.id}`,
+      title: task.name,
+      subtitle: "Task workspace",
+      badge: "Task",
+      shortcut: "→ pill",
+      icon: "task",
+      dotClass: "border-[1.5px] border-foreground bg-transparent",
+      priority: "pin-top",
+      onLockDestination: () => lock({ kind: "task", taskId: task.id }),
+      run: () => deps.onSwitchTask(task.id),
+    });
+  }
+  const linkedOutlinerIds = new Set(deps.timeline.state.tasks.flatMap((t) => t.outlinerThreads.map((o) => o.threadId)));
+  for (const thread of deps.getHiddenOutlinerThreads?.() ?? []) {
+    if (linkedOutlinerIds.has(thread.id) || !isExactNameMatch(trimmed, thread.title)) continue;
+    out.push({
+      kind: "surface_item",
+      key: `timeline:node:${thread.id}`,
+      title: thread.title,
+      subtitle: "Outliner thread (⌘↵ start task)",
+      badge: "Thread",
+      shortcut: "→ pill",
+      icon: "thread",
+      priority: "pin-top",
+      onLockDestination: () => lock({ kind: "outliner", thread }),
+      onSplit: () => deps.onOpenOutlinerNote(thread.id, true),
+      run: () => deps.onOpenOutlinerNote(thread.id),
+    });
+  }
+  return out;
 }
 
 function buildNamedNodeItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) => void): SurfacePaletteItem[] {
@@ -177,7 +286,8 @@ function handleAltEnterAction(
 ): boolean {
   if (kind === "new-task" && selectedItem?.kind === "surface_item" && selectedItem.key.startsWith("timeline:node:")) {
     const id = selectedItem.key.slice("timeline:node:".length);
-    const node = deps.getOutlinerThreads().find((t) => t.id === id);
+    const node =
+      deps.getOutlinerThreads().find((t) => t.id === id) ?? deps.getHiddenOutlinerThreads?.().find((t) => t.id === id);
     if (!node) return false;
     deps.onPromoteOutlinerTask(node);
     return true;
@@ -221,8 +331,12 @@ export function createTimelinePaletteBridge(deps: TimelinePaletteDeps): Timeline
     id: "timeline",
     label: "Tasks",
     isActive: () => false,
+    getCommands: () => buildTaskSessionCommands(deps),
     getItems: () => [...buildTaskItems(deps, lock), ...buildNamedNodeItems(deps, lock)],
-    getQueryItems: (query) => buildNewTaskQueryItem(deps, query, lock),
+    getQueryItems: (query) => [
+      ...buildExactPrivateQueryItems(deps, query, lock),
+      ...buildNewTaskQueryItem(deps, query, lock),
+    ],
   };
 
   return {

@@ -3,7 +3,7 @@
 import { KeySequenceRunner, keyToken, parseKeys, type KeySequenceBinding } from "@context/ui/keys";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { buildTaskSidebarEntries, closedItemKey, listTaskClosedItems, type TaskSidebarItem } from "./task-items";
-import type { TaskCardEntry, TaskClosedItem } from "./types";
+import { isTaskPrivate, type TaskCardEntry, type TaskClosedItem } from "./types";
 import { tabWorkspaceKey } from "./workspace";
 
 export type SidebarTreeRow =
@@ -97,7 +97,9 @@ export function buildSidebarTreeRows(input: SidebarTreeProjectionInput): readonl
   for (const entry of input.taskCards) {
     const task = entry.task;
     const tId = taskRowId(task.id);
-    const expanded = !input.collapsedTasks.has(task.id);
+    const expanded = isTaskPrivate(task)
+      ? entry.active && !input.collapsedTasks.has(task.id)
+      : !input.collapsedTasks.has(task.id);
     const sidebarEntries = buildTaskSidebarEntries(task, input.liveTabsByUid, input.liveTitlesByKey);
     const closedItems = listTaskClosedItems(task);
     const itemCount = sidebarEntries.reduce((n, e) => n + (e.kind === "single" ? 1 : e.items.length), 0);

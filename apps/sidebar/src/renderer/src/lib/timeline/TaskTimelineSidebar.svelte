@@ -15,6 +15,7 @@
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import type { BrowserStore } from "../browser/browser.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
+  import { isExactNameMatch } from "./privacy";
   import {
     buildSidebarTreeRows,
     defaultCursorRowId,
@@ -35,20 +36,21 @@
   import { tabWorkspaceKey } from "./workspace";
   import type { TimelineStore } from "./store.svelte";
   import type { TerminalLaunchTarget } from "./terminal-actions";
-  import type {
-    CanvasBoardOption,
-    MoveSurfaceRequest,
-    OutlinerThreadOption,
-    PaneSurface,
-    ReorderTaskItemRequest,
-    TaskAgentLink,
-    TaskCanvasLink,
-    TaskClosedItem,
-    TaskClosedLink,
-    TaskOutlinerLink,
-    TaskTabSnapshot,
-    TaskTerminalLink,
-    TimelineTask,
+  import {
+    isTaskPrivate,
+    type CanvasBoardOption,
+    type MoveSurfaceRequest,
+    type OutlinerThreadOption,
+    type PaneSurface,
+    type ReorderTaskItemRequest,
+    type TaskAgentLink,
+    type TaskCanvasLink,
+    type TaskClosedItem,
+    type TaskClosedLink,
+    type TaskOutlinerLink,
+    type TaskTabSnapshot,
+    type TaskTerminalLink,
+    type TimelineTask,
   } from "./types";
 
   const {
@@ -58,10 +60,16 @@
     focusedSurfaceKey,
     visibleSurfaceKeys,
     outlinerThreads,
+    hiddenOutlinerThreads = [],
     agentThreads,
     canvasBoards,
     terminals = [],
+    pickerLiveTabs,
+    pickerAgentThreads,
+    pickerCanvasBoards,
+    pickerTerminals,
     focusSeq = 0,
+    onToggleTaskBrowserSession,
     onSelectTab,
     onNewTab,
     onReopenClosedTab,
@@ -94,10 +102,16 @@
     focusedSurfaceKey: string | null;
     visibleSurfaceKeys: ReadonlySet<string>;
     outlinerThreads: readonly OutlinerThreadOption[];
+    hiddenOutlinerThreads?: readonly OutlinerThreadOption[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
     terminals?: readonly AgentTerminalSummary[];
+    pickerLiveTabs?: readonly BrowserTabSummary[];
+    pickerAgentThreads?: readonly AgentThreadSummary[];
+    pickerCanvasBoards?: readonly CanvasBoardOption[];
+    pickerTerminals?: readonly AgentTerminalSummary[];
     focusSeq?: number;
+    onToggleTaskBrowserSession?: (taskId: string) => void;
     onSelectTab: (uid: string, split?: boolean, workspaceId?: string | null) => void;
     onNewTab: (url?: string) => void;
     onReopenClosedTab: (taskId: string, snap: TaskTabSnapshot, split?: boolean) => void;
@@ -208,9 +222,12 @@
     linkPickerTarget ? (timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
   );
   const taskQuery = $derived(newTaskName.trim().toLowerCase());
-  const matchingOutlinerNodes = $derived(
-    taskQuery ? outlinerThreads.filter((t) => t.title.toLowerCase().includes(taskQuery)).slice(0, 4) : [],
-  );
+  const matchingOutlinerNodes = $derived.by(() => {
+    if (!taskQuery) return [];
+    const exactHidden = hiddenOutlinerThreads.filter((t) => isExactNameMatch(newTaskName, t.title));
+    const visibleMatches = outlinerThreads.filter((t) => t.title.toLowerCase().includes(taskQuery));
+    return [...exactHidden, ...visibleMatches].slice(0, 4);
+  });
 
   const treeRows = $derived(
     buildSidebarTreeRows({
@@ -265,6 +282,12 @@
   });
 
   function toggleTaskExpand(taskId: string): void {
+    const task = timeline.state.tasks.find((t) => t.id === taskId);
+    if (task && isTaskPrivate(task) && timeline.state.activeTaskId !== taskId) {
+      collapsedTasks.delete(taskId);
+      onSwitchTask(taskId);
+      return;
+    }
     if (collapsedTasks.has(taskId)) collapsedTasks.delete(taskId);
     else collapsedTasks.add(taskId);
   }
@@ -281,7 +304,9 @@
 
   function handleCreateTask(event: SubmitEvent): void {
     event.preventDefault();
-    const exactNode = outlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery);
+    const exactNode =
+      outlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery) ??
+      hiddenOutlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery);
     if (exactNode) {
       onPromoteOutlinerTask(exactNode);
       newTaskName = "";
@@ -473,8 +498,10 @@
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "task") {
-          if (!row.expanded) collapsedTasks.delete(row.taskId);
-          else if (treeRows[cursorIndex + 1]?.kind !== "task") setCursor(treeRows[cursorIndex + 1]?.id ?? row.id);
+          if (!row.expanded) {
+            collapsedTasks.delete(row.taskId);
+            if (isTaskPrivate(row.entry.task) && !row.entry.active) onSwitchTask(row.taskId);
+          } else if (treeRows[cursorIndex + 1]?.kind !== "task") setCursor(treeRows[cursorIndex + 1]?.id ?? row.id);
           return;
         }
         if (row.kind === "split") {
@@ -1145,13 +1172,17 @@
 {#if linkPickerTask && linkPickerTarget}
   <TaskLinkPicker
     task={linkPickerTask}
-    {liveTabs}
+    liveTabs={pickerLiveTabs ?? liveTabs}
     {outlinerThreads}
-    {agentThreads}
-    {canvasBoards}
-    {terminals}
+    {hiddenOutlinerThreads}
+    agentThreads={pickerAgentThreads ?? agentThreads}
+    canvasBoards={pickerCanvasBoards ?? canvasBoards}
+    terminals={pickerTerminals ?? terminals}
     initialTab={linkPickerTarget.tab}
     onToggleTab={(uid: string) => timeline.toggleTabTask(linkPickerTask.id, uid)}
+    onToggleBrowserSession={onToggleTaskBrowserSession
+      ? () => onToggleTaskBrowserSession(linkPickerTask.id)
+      : undefined}
     onToggleOutliner={(thread: OutlinerThreadOption) =>
       timeline.toggleOutlinerThread(linkPickerTask.id, { threadId: thread.id, title: thread.title })}
     onToggleAgent={(agent: AgentThreadSummary) =>
@@ -1186,6 +1217,7 @@
   <TabTaskMenu
     tab={tabTarget}
     tasks={timeline.state.tasks}
+    activeTaskId={timeline.state.activeTaskId}
     onToggleTask={(taskId: string) => timeline.toggleTabTask(taskId, tabTarget.uid)}
     onCloseTabEverywhere={() => {
       onCloseTab(tabTarget.uid);

@@ -6,6 +6,7 @@ export interface CanvasPaletteBridgeDeps {
   readonly copyStore: CopyStore;
   readonly openQuickPalette: () => void;
   readonly onOpenBoard: (boardId: string, split?: boolean) => void;
+  readonly getHiddenBoardIds?: () => ReadonlySet<string>;
 }
 
 export interface CanvasPaletteBridge {
@@ -49,13 +50,14 @@ function mapCanvasBoards(
   copyStore: CopyStore,
   active: boolean,
   openBoard: (boardId: string, split?: boolean) => void,
+  hiddenBoardIds?: ReadonlySet<string>,
 ): SurfacePaletteItem[] {
   if (!source || source.isGuest()) return [];
   const activeBoardId = source.getActiveBoardId();
   const badge = copyText(copyStore, "search.board_badge").text;
   return source
     .getBoards()
-    .filter((b) => !b.archived)
+    .filter((b) => !b.archived && !hiddenBoardIds?.has(b.id))
     .map((board) => ({
       kind: "surface_item" as const,
       key: `canvas:board:${board.id}`,
@@ -73,22 +75,28 @@ async function searchCanvasBoards(
   source: CanvasPaletteSource | null,
   copyStore: CopyStore,
   query: string,
-  opts: { signal: AbortSignal; openBoard: (boardId: string, split?: boolean) => void },
+  opts: {
+    signal: AbortSignal;
+    openBoard: (boardId: string, split?: boolean) => void;
+    hiddenBoardIds?: ReadonlySet<string>;
+  },
 ): Promise<SurfacePaletteItem[]> {
   if (!source || source.isGuest()) return [];
   const hits = await source.searchWorkspace(query, opts.signal);
   const badge = copyText(copyStore, "search.hit_badge").text;
-  return hits.map((hit) => ({
-    kind: "surface_item" as const,
-    key: `canvas:hit:${hit.board_id}`,
-    title: hit.board_title,
-    subtitle: hit.snippet ?? undefined,
-    badge,
-    icon: "match" as const,
-    keywords: `canvas board ${hit.board_id}`,
-    onSplit: () => opts.openBoard(hit.board_id, true),
-    run: () => opts.openBoard(hit.board_id),
-  }));
+  return hits
+    .filter((hit) => !opts.hiddenBoardIds?.has(hit.board_id))
+    .map((hit) => ({
+      kind: "surface_item" as const,
+      key: `canvas:hit:${hit.board_id}`,
+      title: hit.board_title,
+      subtitle: hit.snippet ?? undefined,
+      badge,
+      icon: "match" as const,
+      keywords: `canvas board ${hit.board_id}`,
+      onSplit: () => opts.openBoard(hit.board_id, true),
+      run: () => opts.openBoard(hit.board_id),
+    }));
 }
 
 /** Bridge `@context/canvas-web`'s live Rust actions, boards, and FTS5 search into Context's unified Cmd+K switcher. */
@@ -113,8 +121,13 @@ export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): Canvas
       label: "Canvas",
       isActive: () => active && source !== null,
       getCommands: () => mapCanvasCommands(source, deps.copyStore),
-      getItems: () => mapCanvasBoards(source, deps.copyStore, active, openBoard),
-      search: (query, signal) => searchCanvasBoards(source, deps.copyStore, query, { signal, openBoard }),
+      getItems: () => mapCanvasBoards(source, deps.copyStore, active, openBoard, deps.getHiddenBoardIds?.()),
+      search: (query, signal) =>
+        searchCanvasBoards(source, deps.copyStore, query, {
+          signal,
+          openBoard,
+          hiddenBoardIds: deps.getHiddenBoardIds?.(),
+        }),
     },
     setActive: (next) => {
       active = next;
