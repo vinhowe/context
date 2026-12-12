@@ -370,18 +370,20 @@
     };
   });
 
+  function stopRun(run: RunId): void {
+    nav.message = copy("agents.thread.stopping");
+    interrupt(environmentId, threadId, run).catch((cause: unknown) => {
+      const error = cause instanceof Error ? cause.message : String(cause);
+      nav.message = copy("agents.thread.stop_failed", { error });
+    });
+  }
+
   // Ctrl+C stops the turn only while one is running.
   watch(
     () => (paneActive ? runId : null),
     (run) => {
       if (run === null) return;
-      const unregister = nav.registerGlobal("stop", () => {
-        nav.message = copy("agents.thread.stopping");
-        interrupt(environmentId, threadId, run).catch((cause: unknown) => {
-          const error = cause instanceof Error ? cause.message : String(cause);
-          nav.message = copy("agents.thread.stop_failed", { error });
-        });
-      });
+      const unregister = nav.registerGlobal("stop", () => stopRun(run));
       return () => {
         unregister();
         if (isCopy(nav.message, "agents.thread.stopping")) nav.message = copy("agents.thread.stopped");
@@ -434,7 +436,6 @@
     branch={shellThread?.branch}
     worktreePath={shellThread?.worktreePath}
     {remote}
-    {runId}
     {archived}
     {onArchived}
   />
@@ -538,6 +539,7 @@
   sendKind={runId === null ? "send" : "queue"}
   onSend={(text: string, attachments: readonly ChatAttachment[]) =>
     sendMessage(environmentId, threadId, { text, mode: runId === null ? "start" : "queue", attachments })}
+  onStop={runId === null ? undefined : () => stopRun(runId)}
   alternate={runId === null
     ? undefined
     : {

@@ -40,6 +40,7 @@
     sendLabel,
     sendKind = "send",
     alternate,
+    onStop,
     disabled = false,
     paneActive = true,
     initialText,
@@ -59,6 +60,7 @@
           readonly onSend: SendRunner;
         }
       | undefined;
+    onStop?: (() => void) | undefined;
     disabled?: boolean | undefined;
     paneActive?: boolean | undefined;
     initialText?: string | undefined;
@@ -268,6 +270,11 @@
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
+        {#if onStop}
+          <Button variant="destructive" size="sm" tabindex={-1} data-action="stop" onclick={onStop}>
+            <Icon name="square" /><Text text={copy("agents.thread.stop")} /><Kbd>Ctrl+C</Kbd>
+          </Button>
+        {/if}
         {#if alternate}
           <Button
             variant="outline"

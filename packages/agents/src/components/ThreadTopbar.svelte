@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { RunId } from "@t3tools/contracts";
   import { Badge, Icon, Tooltip } from "@context/ui";
 
   import { copy } from "../lib/copy";
@@ -19,7 +18,6 @@
     branch,
     worktreePath,
     remote,
-    runId,
     archived,
     onArchived,
   }: {
@@ -30,7 +28,6 @@
     branch: string | null | undefined;
     worktreePath: string | null | undefined;
     remote: Machine | undefined;
-    runId: RunId | null;
     archived: boolean;
     onArchived?: (() => void) | undefined;
   } = $props();
@@ -68,5 +65,5 @@
       </Tooltip>
     {/if}
   </div>
-  <ThreadActions {environmentId} {threadId} {title} {runId} {archived} {onArchived} />
+  <ThreadActions {environmentId} {threadId} {title} {archived} {onArchived} />
 </MainTopbar>
