@@ -39,12 +39,7 @@
   });
 </script>
 
-<div
-  bind:this={stageEl}
-  tabindex="-1"
-  class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none"
-  data-workspace-stage
->
+<div bind:this={stageEl} class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-workspace-stage>
   {#if zoomedLeaf}
     {#key zoomedLeaf.id}
       <WorkspacePane pane={zoomedLeaf} focused={true} zoomed={true} paneCount={leaves.length} {overlayBlocking} {ctx} />

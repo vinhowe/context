@@ -38,6 +38,8 @@ export interface StatsConfig {
   repos: RepoTargetConfig[];
   /** Explicit allowlist of hosts ("local" or SSH alias) to track RAM + swap headroom. */
   memoryHosts: string[];
+  /** Warn threshold in GB for Context's own total physical footprint (default 2.5 GB). */
+  appWarnGb?: number;
 }
 
 export interface DiskSample {
@@ -119,15 +121,34 @@ export interface SlocReport {
   updatedAt: number;
 }
 
+export interface AppMemorySample {
+  at: number;
+  totalGb: number;
+  processCount: number;
+}
+
+export interface AppMemoryStats {
+  totalGb: number;
+  processCount: number;
+  leakSuspectCount: number;
+  footprintSource: "phys_footprint" | "working_set";
+  topConsumers: { label: string; footprintMb: number }[];
+  samples: AppMemorySample[];
+  updatedAt: number;
+}
+
 export interface StatsSnapshot {
   disks: DiskMachine[];
   memories: MemoryMachine[];
   slocs: SlocReport[];
+  appMemory?: AppMemoryStats;
   config: StatsConfig;
   /** SSH host aliases read locally from `~/.ssh/config` (plus any configured custom hosts). */
   availableHosts: string[];
   polling: boolean;
 }
+
+export const DEFAULT_APP_WARN_GB = 2.5;
 
 export type DiskSeverity = "ok" | "warn" | "critical" | "offline";
 
@@ -259,6 +280,19 @@ export function evaluateDiskSeverity(machine: SeverityTarget, config: StatsConfi
   return critical ? "critical" : "warn";
 }
 
+export function evaluateAppMemorySeverity(app: AppMemoryStats, config: StatsConfig): DiskSeverity {
+  const warnGb = config.appWarnGb ?? DEFAULT_APP_WARN_GB;
+  if (app.leakSuspectCount > 0 || app.totalGb >= warnGb * 1.4) return "critical";
+  if (app.totalGb >= warnGb) return "warn";
+  return "ok";
+}
+
+export function appMemorySparkRange(values: readonly number[], warnGb: number): { min: number; max: number } {
+  const nums = [...values, warnGb];
+  const hi = Math.max(0.5, Math.ceil(Math.max(...nums) * 1.15 * 10) / 10);
+  return { min: 0, max: hi };
+}
+
 function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
@@ -331,6 +365,7 @@ export function sanitizeStatsConfig(raw: unknown): StatsConfig {
     targets?: unknown;
     repos?: unknown;
     memoryHosts?: unknown;
+    appWarnGb?: unknown;
   };
   const defaultWarn = sanitizeWarnRule(obj.defaultWarn, DEFAULT_STATS_CONFIG.defaultWarn);
   const overrides: Record<string, WarnRule> = {};
@@ -353,7 +388,11 @@ export function sanitizeStatsConfig(raw: unknown): StatsConfig {
       )
     : [];
   const memoryHosts = sanitizeMemoryHosts(obj.memoryHosts);
-  return { defaultWarn, overrides, targets, repos, memoryHosts };
+  const appWarnGb =
+    typeof obj.appWarnGb === "number" && Number.isFinite(obj.appWarnGb)
+      ? Math.round(clamp(obj.appWarnGb, 0.5, 64) * 10) / 10
+      : undefined;
+  return { defaultWarn, overrides, targets, repos, memoryHosts, ...(appWarnGb !== undefined ? { appWarnGb } : {}) };
 }
 
 export function formatGb(gb: number): string {

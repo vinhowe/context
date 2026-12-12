@@ -7,7 +7,9 @@ function parseBoardItem(item: unknown): CanvasBoardOption | null {
   const rec = item as Record<string, unknown>;
   if (rec.archived === true || typeof rec.id !== "string" || !rec.id) return null;
   const title = typeof rec.title === "string" && rec.title.trim() ? rec.title.trim() : rec.id;
-  return { id: rec.id, title };
+  const rawUpdated = rec.updated_at_ms ?? rec.created_at_ms;
+  const updatedAtMs = typeof rawUpdated === "number" && Number.isFinite(rawUpdated) ? rawUpdated : undefined;
+  return updatedAtMs !== undefined ? { id: rec.id, title, updatedAtMs } : { id: rec.id, title };
 }
 
 function parseBoardsPayload(raw: unknown): CanvasBoardOption[] {
@@ -60,6 +62,7 @@ export class CanvasBoardsStore {
       const created: CanvasBoardOption = {
         id,
         title: typeof raw.board?.title === "string" && raw.board.title.trim() ? raw.board.title.trim() : trimmed,
+        updatedAtMs: Date.now(),
       };
       this.boards = [created, ...this.boards.filter((b) => b.id !== id)];
       return created;
@@ -78,7 +81,7 @@ export class CanvasBoardsStore {
         body: JSON.stringify({ title: trimmed }),
       });
       if (!res.ok) return false;
-      this.boards = this.boards.map((b) => (b.id === boardId ? { ...b, title: trimmed } : b));
+      this.boards = this.boards.map((b) => (b.id === boardId ? { ...b, title: trimmed, updatedAtMs: Date.now() } : b));
       return true;
     } catch {
       return false;

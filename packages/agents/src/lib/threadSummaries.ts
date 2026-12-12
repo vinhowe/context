@@ -1,5 +1,14 @@
+import { machineNote } from "./formItems";
 import { connectionPhase, machines } from "./machines";
-import { buildProjectGroups, threadNavKey } from "./sidebarSections";
+import {
+  buildProjectGroups,
+  machineActivityMs,
+  projectActivityMs,
+  sortMachineSections,
+  threadActivityMs,
+  threadNavKey,
+  type SidebarMachineSection,
+} from "./sidebarSections";
 import { shellView, threadQuestionPreview, type EnvironmentId, type ThreadId } from "./t3";
 import {
   agentStatusNeedsAttention,
@@ -36,29 +45,118 @@ export interface AgentThreadSummary {
   readonly branch?: string | null | undefined;
 }
 
-/** Reactive flat list of active (non-archived) agent threads across connected machines. */
+export interface AgentSidebarThreadSummary {
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly title: string;
+  readonly status: AgentThreadStatus;
+  readonly questionPreview?: AgentQuestionPreview | null | undefined;
+  readonly pinned: boolean;
+  readonly archived: boolean;
+  readonly activityMs: number;
+}
+
+export interface AgentSidebarProjectSummary {
+  readonly key: string;
+  readonly environmentId: EnvironmentId;
+  readonly projectId: string;
+  readonly title: string;
+  readonly workspaceRoot: string;
+  readonly activityMs: number;
+  readonly threads: readonly AgentSidebarThreadSummary[];
+  readonly archivedThreads: readonly AgentSidebarThreadSummary[];
+}
+
+export interface AgentSidebarMachineSummary {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly kind: "local" | "ssh" | "remote";
+  readonly phase: string;
+  readonly note: string | null;
+  readonly activityMs: number;
+  readonly projects: readonly AgentSidebarProjectSummary[];
+}
+
+function buildSortedMachineSections(): readonly SidebarMachineSection[] {
+  return sortMachineSections(
+    machines().map((machine) => {
+      const shell = shellView(machine.id);
+      const phase = connectionPhase(machine.id);
+      return {
+        machine,
+        phase,
+        status: shell.status,
+        groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
+          connectionPhase: phase,
+          localVisitedAt,
+          questionPreview: threadQuestionPreview,
+        }),
+      };
+    }),
+  );
+}
+
+/** Reactive hierarchical view of machines → projects → threads, all sorted by recency. */
+export function agentSidebarSections(): readonly AgentSidebarMachineSummary[] {
+  return buildSortedMachineSections().map((section) => ({
+    environmentId: section.machine.id,
+    label: section.machine.label,
+    kind: section.machine.kind,
+    phase: section.phase,
+    note: machineNote(section.machine) ?? null,
+    activityMs: machineActivityMs(section),
+    projects: section.groups.map((group) => ({
+      key: `${section.machine.id}/${group.project.id}`,
+      environmentId: section.machine.id,
+      projectId: group.project.id,
+      title: group.project.title,
+      workspaceRoot: group.project.workspaceRoot,
+      activityMs: projectActivityMs(group.project, group.entries),
+      threads: group.entries.map((entry) => ({
+        key: entry.key,
+        environmentId: entry.environmentId,
+        threadId: entry.thread.id,
+        title: entry.thread.title,
+        status: entry.status ?? "idle",
+        questionPreview: entry.questionPreview ?? null,
+        pinned: entry.thread.pinnedAt != null,
+        archived: false,
+        activityMs: threadActivityMs(entry.thread),
+      })),
+      archivedThreads: group.archivedEntries.map((entry) => ({
+        key: entry.key,
+        environmentId: entry.environmentId,
+        threadId: entry.thread.id,
+        title: entry.thread.title,
+        status: "idle" as const,
+        pinned: false,
+        archived: true,
+        activityMs: threadActivityMs(entry.thread),
+      })),
+    })),
+  }));
+}
+
+/** Reactive flat list of active (non-archived) agent threads across connected machines, most recent first. */
 export function agentThreadSummaries(): readonly AgentThreadSummary[] {
   const out: AgentThreadSummary[] = [];
-  for (const machine of machines()) {
-    const shell = shellView(machine.id);
-    const phase = connectionPhase(machine.id);
+  for (const section of buildSortedMachineSections()) {
+    const shell = shellView(section.machine.id);
     const subagentRequests = deriveSubagentPendingRequests(shell.threads);
-    const groups = buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads);
-    for (const group of groups) {
+    for (const group of section.groups) {
       for (const entry of group.entries) {
         const presented = presentAgentThread(
           entry.environmentId,
           entry.thread,
           subagentRequests.get(entry.thread.id) ?? null,
-          phase,
+          section.phase,
         );
         const localVisit = localVisitedAt(entry.environmentId, entry.thread.id);
-        const status = resolveAgentThreadStatus(presented, localVisit);
-        const questionPreview = threadQuestionPreview(
-          entry.environmentId,
-          entry.thread.id,
-          presented.hasPendingUserInput,
-        );
+        const status = entry.status ?? resolveAgentThreadStatus(presented, localVisit);
+        const questionPreview =
+          entry.questionPreview ??
+          threadQuestionPreview(entry.environmentId, entry.thread.id, presented.hasPendingUserInput);
         const workingStartedAt = resolveThreadWorkingStartedAt({
           latestRun: presented.latestRun,
           runtime: presented.runtime,
@@ -70,7 +168,7 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           threadId: entry.thread.id,
           title: entry.thread.title,
           projectName: group.project.title,
-          machineLabel: machine.label,
+          machineLabel: section.machine.label,
           archived: entry.archived,
           status,
           needsAttention: agentStatusNeedsAttention(status),

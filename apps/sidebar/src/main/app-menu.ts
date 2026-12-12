@@ -8,6 +8,7 @@ export interface AppMenuHandlers {
   readonly onCloseActive: () => void;
   readonly onReopenTab: () => void;
   readonly onCloseWindow: () => void;
+  readonly onOpenTaskManager?: () => void;
   readonly platform?: NodeJS.Platform;
 }
 
@@ -64,8 +65,21 @@ export function buildAppMenuTemplate(handlers: AppMenuHandlers): MenuItemConstru
     {
       role: "windowMenu",
       submenu: isMac
-        ? [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "front" }]
-        : [{ role: "minimize" }],
+        ? [
+            { role: "minimize" },
+            { role: "zoom" },
+            ...(handlers.onOpenTaskManager
+              ? [{ type: "separator" as const }, { label: "Task Manager", click: () => handlers.onOpenTaskManager?.() }]
+              : []),
+            { type: "separator" },
+            { role: "front" },
+          ]
+        : [
+            { role: "minimize" },
+            ...(handlers.onOpenTaskManager
+              ? [{ type: "separator" as const }, { label: "Task Manager", click: () => handlers.onOpenTaskManager?.() }]
+              : []),
+          ],
     },
   );
 
@@ -83,6 +97,7 @@ export function installAppMenu(opts: {
   readonly getContextWindow: () => BaseWindow | null;
   readonly onCloseActiveInContext: () => void;
   readonly onReopenTabInContext: () => void;
+  readonly onOpenTaskManager?: () => void;
 }): void {
   const menu = Menu.buildFromTemplate(
     buildAppMenuTemplate({
@@ -96,6 +111,7 @@ export function installAppMenu(opts: {
         const focused = BaseWindow.getFocusedWindow();
         if (focused && !focused.isDestroyed()) focused.close();
       },
+      ...(opts.onOpenTaskManager ? { onOpenTaskManager: opts.onOpenTaskManager } : {}),
     }),
   );
   Menu.setApplicationMenu(menu);

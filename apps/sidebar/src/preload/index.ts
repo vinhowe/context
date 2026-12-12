@@ -42,16 +42,16 @@ if (typeof sharedTexture.setSharedTextureReceiver === "function") {
 
 if (location.hash === "#context") {
   injectBrowserAction();
-  if (process.platform === "darwin") {
-    const syncInset = () => {
-      document.documentElement.style.setProperty(
-        "--desktop-window-controls-inset",
-        `${String(78 / webFrame.getZoomFactor())}px`,
-      );
-    };
-    window.addEventListener("DOMContentLoaded", syncInset, { once: true });
-    window.addEventListener("resize", syncInset);
-  }
+}
+if ((location.hash === "#context" || location.hash === "#tasks") && process.platform === "darwin") {
+  const syncInset = () => {
+    document.documentElement.style.setProperty(
+      "--desktop-window-controls-inset",
+      `${String(78 / webFrame.getZoomFactor())}px`,
+    );
+  };
+  window.addEventListener("DOMContentLoaded", syncInset, { once: true });
+  window.addEventListener("resize", syncInset);
 }
 
 const api = {
@@ -78,6 +78,9 @@ const api = {
       statsGet: "stats:get",
       statsRefresh: "stats:refresh",
       statsSetConfig: "stats:set-config",
+      taskManagerGet: "task-manager:get",
+      taskManagerRefresh: "task-manager:refresh",
+      taskManagerAction: "task-manager:action",
     },
     send: {
       remindUp: "remind:up",
@@ -105,6 +108,7 @@ const api = {
       canvasFramesInput: "canvas-frame:input",
       canvasFramesReload: "canvas-frame:reload",
       canvasFramesDispose: "canvas-frame:dispose",
+      openTaskManager: "task-manager:open",
     },
     on: {
       onRemindSaid: "remind:said",
@@ -121,9 +125,18 @@ const api = {
       onStatus: "wm:changed",
       onUpdateChanged: "update:changed",
       onStatsSnapshot: "stats:snapshot",
+      onTaskManagerSnapshot: "task-manager:snapshot",
     },
     listen: { onCanvasFrameStatus: "canvas-frame:status" },
   }),
+  blinkMemory: (): { allocated: number; total: number } | null => {
+    try {
+      const info = process.getBlinkMemoryInfo();
+      return { allocated: info.allocated, total: info.total };
+    } catch {
+      return null;
+    }
+  },
   onCanvasFrameVideo: (
     cb: (frame: { frameId: string; videoFrame: VideoFrame; seq: number; uvRect?: CanvasLiveFrameUvRect }) => void,
   ): (() => void) => {

@@ -172,12 +172,27 @@ function installStatsApi(): void {
     },
     polling: false,
   };
+  const emptyTm = {
+    at: 0,
+    footprintSource: "working_set" as const,
+    deepMetricsEnabled: true,
+    orphanedCrashpadCount: 0,
+    activeSamplingPid: null,
+    lastAllocReport: null,
+    processes: [],
+  };
   test.coreApi = {
     ...test.coreApi,
     statsGet: () => Promise.resolve(empty),
     statsRefresh: () => Promise.resolve(empty),
     statsSetConfig: (config) => Promise.resolve({ ...empty, config: structuredClone(config) }),
     onStatsSnapshot: test.on("stats:snapshot"),
+    taskManagerGet: () => Promise.resolve(emptyTm),
+    taskManagerRefresh: () => Promise.resolve(emptyTm),
+    taskManagerAction: () => Promise.resolve({ ok: true }),
+    openTaskManager: () => undefined,
+    onTaskManagerSnapshot: test.on("task-manager:snapshot"),
+    blinkMemory: () => null,
   };
 }
 

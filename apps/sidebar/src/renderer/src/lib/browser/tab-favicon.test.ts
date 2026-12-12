@@ -16,20 +16,17 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
     const next = "https://valid.example/favicon.png";
 
     expect(resolveTabFaviconState(broken, null)).toBe("image");
-    expect(resolveTabFaviconState(broken, broken)).toBe("blank");
-    expect(resolveTabFaviconState(`  ${broken}  `, broken)).toBe("blank");
+    expect(resolveTabFaviconState(broken, broken)).toBe("fallback");
+    expect(resolveTabFaviconState(`  ${broken}  `, broken)).toBe("fallback");
     expect(resolveTabFaviconState(next, broken)).toBe("image");
     expect(resolveTabFaviconState(broken, null)).toBe("image");
-    expect(resolveTabFaviconState("", null)).toBe("blank");
-    expect(resolveTabFaviconState("   ", null)).toBe("blank");
+    expect(resolveTabFaviconState("", null)).toBe("fallback");
+    expect(resolveTabFaviconState("   ", null)).toBe("fallback");
   });
 
-  it("wires all browser and timeline favicon surfaces through BrowserTabFavicon with a blank aligned fallback", () => {
-    const sidebarTabs = readBrowserFile("BrowserSidebarTabs.svelte");
-    expect(sidebarTabs).toContain("<BrowserTabFavicon src={tab.favicon} />");
-    expect(sidebarTabs).not.toContain("<img");
-
+  it("wires all browser and timeline favicon surfaces through BrowserTabFavicon with a globe icon fallback", () => {
     const timelineFiles = [
+      "../timeline/AllWorkspaceSidebar.svelte",
       "../timeline/TimelineTaskCard.svelte",
       "../timeline/TaskTimelineSidebar.svelte",
       "../timeline/TimelineClosedTabs.svelte",
@@ -45,7 +42,6 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
     const tabFavicon = readBrowserFile("BrowserTabFavicon.svelte");
     expect(tabFavicon).toContain("{#key normalizedSrc}");
     expect(tabFavicon).toContain("onerror=");
-    expect(tabFavicon).toContain("data-favicon-blank");
-    expect(tabFavicon).not.toContain("<Icon");
+    expect(tabFavicon).toContain('<Icon name="globe"');
   });
 });

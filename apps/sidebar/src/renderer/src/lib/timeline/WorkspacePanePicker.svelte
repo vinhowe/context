@@ -18,6 +18,7 @@
     activeTask,
     activeLayout,
     paneId,
+    focused = true,
     liveTabs,
     agentThreads,
     canvasBoards,
@@ -35,6 +36,7 @@
     activeTask: TimelineTask | null;
     activeLayout?: WorkspaceLayout | undefined;
     paneId?: string | undefined;
+    focused?: boolean | undefined;
     liveTabs: readonly BrowserTabSummary[];
     agentThreads: readonly AgentThreadSummary[];
     canvasBoards: readonly CanvasBoardOption[];
@@ -122,14 +124,17 @@
     }, 120);
   }
 
-  // invariant-ignore: no-unreasoned-effect -- focuses the omnibox input and seeds top history on mount; clears pending suggest timer on unmount
+  // invariant-ignore: no-unreasoned-effect -- seeds top history on mount; clears pending suggest timer on unmount
   $effect(() => {
     untrack(() => refreshOmnibox("", false));
+    return () => cancelSuggestTimer();
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- focuses the omnibox input only when this picker pane is focused
+  $effect(() => {
+    if (!focused) return;
     const raf = requestAnimationFrame(() => inputEl?.focus());
-    return () => {
-      cancelAnimationFrame(raf);
-      cancelSuggestTimer();
-    };
+    return () => cancelAnimationFrame(raf);
   });
 
   const model = $derived(

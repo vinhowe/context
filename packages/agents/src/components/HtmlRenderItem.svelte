@@ -35,20 +35,22 @@
     environmentId: EnvironmentId;
   } = $props();
 
+  function readAppearance(): ThemeAppearance {
+    if (typeof document === "undefined") return "dark";
+    if (document.documentElement.classList.contains("dark")) return "dark";
+    if (document.documentElement.classList.contains("light")) return "light";
+    return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+
   let boxEl = $state<HTMLDivElement | null>(null);
   let frameEl = $state<HTMLIFrameElement | null>(null);
   let width = $state(HTML_RENDER_COLUMN_WIDTH);
   let contentHeight = $state<number | undefined>(undefined);
   let loaded = $state(false);
-  let appearance = $state<ThemeAppearance>("dark");
+  let appearance = $state<ThemeAppearance>(readAppearance());
   let lightbox = $state<FrameLightbox | null>(null);
-
-  function readAppearance(): ThemeAppearance {
-    if (typeof document === "undefined") return "dark";
-    if (document.documentElement.classList.contains("dark")) return "dark";
-    if (document.documentElement.classList.contains("light")) return "light";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
 
   function currentTheme(mode: ThemeAppearance) {
     if (typeof document === "undefined") return buildContextHtmlRenderTheme(mode);
@@ -164,6 +166,7 @@
       sandbox="allow-scripts allow-forms"
       allow="fullscreen"
       loading="lazy"
+      data-key-scope="exclusive"
       class="block size-full border-0 scheme-light"
       style:color-scheme={loaded ? theme.appearance : undefined}
       onload={() => {

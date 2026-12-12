@@ -153,6 +153,24 @@ export class LiveFrameManager {
     this.frames.clear();
   }
 
+  /** Read-only live frame inventory for Context's Task Manager. */
+  inspectFrames(): readonly {
+    readonly frameId: string;
+    readonly url: string;
+    readonly title: string;
+    readonly webContentsId: number;
+  }[] {
+    const out: { frameId: string; url: string; title: string; webContentsId: number }[] = [];
+    for (const entry of this.frames.values()) {
+      if (entry.slot.kind === "disposed" || entry.win.isDestroyed()) continue;
+      const wc = entry.win.webContents;
+      if (wc.isDestroyed()) continue;
+      const title = entry.slot.kind === "ready" && entry.slot.title ? entry.slot.title : wc.getTitle() || entry.url;
+      out.push({ frameId: entry.frameId, url: entry.url, title, webContentsId: wc.id });
+    }
+    return out;
+  }
+
   private getLiveEntry(frameId: string): ManagedFrame | null {
     const entry = this.frames.get(frameId);
     if (!entry || entry.slot.kind === "disposed" || entry.win.isDestroyed()) return null;

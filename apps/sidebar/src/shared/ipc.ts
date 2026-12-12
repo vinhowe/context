@@ -8,6 +8,7 @@ import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
 import type { StatsConfig, StatsSnapshot } from "./stats";
+import type { TaskManagerAction, TaskManagerActionResult, TaskManagerSnapshot } from "./task-manager";
 import type { Count } from "./usage";
 
 export type Side = "left" | "right";
@@ -227,6 +228,12 @@ export interface Requests extends BrowserRequests {
   "stats:refresh": { args: []; result: StatsSnapshot };
   /** Persist updated warning thresholds for the sidebar micro dashboard. */
   "stats:set-config": { args: [config: StatsConfig]; result: StatsSnapshot };
+  /** Task Manager: current process/memory snapshot across Context (main/task-manager.ts). */
+  "task-manager:get": { args: []; result: TaskManagerSnapshot };
+  /** Task Manager: trigger immediate process/memory sample. */
+  "task-manager:refresh": { args: []; result: TaskManagerSnapshot };
+  /** Task Manager: run GC, heap snapshot, allocation sampling, reload, focus, or kill. */
+  "task-manager:action": { args: [action: TaskManagerAction]; result: TaskManagerActionResult };
 }
 
 /** Renderer tells main. */
@@ -279,6 +286,8 @@ export interface Commands extends BrowserCommands {
   "canvas-frame:reload": [frameId: string];
   /** Dispose all live offscreen Canvas app frames owned by this renderer. */
   "canvas-frame:dispose": [];
+  /** Open or focus the Context Task Manager window (main/task-manager.ts). */
+  "task-manager:open": [];
 }
 
 /** The writing window's tabs (main/writing.ts). */
@@ -334,4 +343,6 @@ export interface Pushes extends BrowserPushes {
   "canvas-frame:status": CanvasLiveFrameStatus;
   /** Updated micro-dashboard stats snapshot (main/stats.ts). */
   "stats:snapshot": StatsSnapshot;
+  /** Live Task Manager process snapshot (main/task-manager.ts). */
+  "task-manager:snapshot": TaskManagerSnapshot;
 }

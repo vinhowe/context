@@ -1,3 +1,4 @@
+import { registerCanvasGpuMemoryReader } from "#lib/host-config";
 import { type BackdropLiveProbe, notifyBackdropSubscribers } from "./backdrop-luminance";
 import { GpuPassProfiler } from "./gpu-pass-profiler";
 import { ImagePass, type ImagePassOptions } from "./image-pass";
@@ -45,6 +46,13 @@ import type { GpuCanvasContextLike, GpuCommandEncoderLike, GpuDeviceLike, GpuPas
 
 const CORE_SHADERS = { grid: GRID_WGSL, rect: RECT_WGSL, ink: INK_WGSL, reticle: RETICLE_WGSL };
 const HDR_DEMOTE_HYSTERESIS_MS = 1500;
+const activeRenderers = new Set<WebGpuSurfaceRenderer>();
+
+function readActiveGpuMemory(): { gpuEstimateBytes: number; activeRenderers: number } {
+  let gpuEstimateBytes = 0;
+  for (const r of activeRenderers) gpuEstimateBytes += r.estimatedGpuBytes();
+  return { gpuEstimateBytes, activeRenderers: activeRenderers.size };
+}
 
 class WebGpuSurfaceRenderer implements SurfaceRenderer {
   readonly backend = "webgpu" as const;
@@ -440,7 +448,15 @@ class WebGpuSurfaceRenderer implements SurfaceRenderer {
     pass.end();
   }
 
+  estimatedGpuBytes(): number {
+    const bpp = this.surfaceConfig.format === "rgba16float" ? 8 : 4;
+    const surfaceBytes = this.canvas.width * this.canvas.height * bpp * 2;
+    const overlayBytes = this.overlayCanvas ? this.overlayCanvas.width * this.overlayCanvas.height * bpp * 2 : 0;
+    return this.tileAtlas.estimatedGpuBytes() + this.strokeAtlas.estimatedGpuBytes() + surfaceBytes + overlayBytes;
+  }
+
   dispose(): void {
+    activeRenderers.delete(this);
     this.deviceLost = true;
     this.onDeviceLost = null;
     this.stopWatchingDynamicRange();
@@ -469,5 +485,8 @@ export async function createWebGpuRenderer(
   if (!init) {
     throw new Error("WebGPU is required to render this canvas. Please use a WebGPU-enabled browser.");
   }
-  return new WebGpuSurfaceRenderer(canvas, init.ctx, init.device, { surface: init.surface, options });
+  const renderer = new WebGpuSurfaceRenderer(canvas, init.ctx, init.device, { surface: init.surface, options });
+  activeRenderers.add(renderer);
+  registerCanvasGpuMemoryReader(readActiveGpuMemory);
+  return renderer;
 }

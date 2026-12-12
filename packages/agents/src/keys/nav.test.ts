@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { plain } from "../lib/copy";
 import { Nav } from "./nav.svelte";
@@ -265,5 +265,66 @@ describe("Nav picker", () => {
     nav.run("goCanvas", 1);
     expect(opened).toBe(1);
     expect(nav.message).toBeNull();
+  });
+});
+
+describe("Nav.focusRootIfOutside", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is a no-op when document.activeElement is already root, while still clearing held", () => {
+    const nav = new Nav();
+    const focus = vi.fn();
+    const root = { focus } as unknown as HTMLElement;
+    nav.attach(root);
+    nav.held = true;
+    vi.stubGlobal("document", { activeElement: root, querySelector: () => null });
+
+    nav.focusRootIfOutside();
+
+    expect(nav.held).toBe(false);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("is a no-op when activeElement is inside the given container", () => {
+    const nav = new Nav();
+    const focus = vi.fn();
+    const root = { focus } as unknown as HTMLElement;
+    const editor = {} as Node;
+    const container = { contains: (node: Node | null) => node === editor } as unknown as Node;
+    nav.attach(root);
+    vi.stubGlobal("document", { activeElement: editor, querySelector: () => null });
+
+    nav.focusRootIfOutside(container);
+
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("focuses root when activeElement is outside both root and container and no modal blocks", () => {
+    const nav = new Nav();
+    const focus = vi.fn();
+    const root = { focus } as unknown as HTMLElement;
+    const other = {} as Node;
+    const container = { contains: () => false } as unknown as Node;
+    nav.attach(root);
+    vi.stubGlobal("document", { activeElement: other, querySelector: () => null });
+
+    nav.focusRootIfOutside(container);
+
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it("does not steal focus when a blocking modal is mounted", () => {
+    const nav = new Nav();
+    const focus = vi.fn();
+    const root = { focus } as unknown as HTMLElement;
+    const other = {} as Node;
+    nav.attach(root);
+    vi.stubGlobal("document", { activeElement: other, querySelector: () => ({}) });
+
+    nav.focusRootIfOutside();
+
+    expect(focus).not.toHaveBeenCalled();
   });
 });

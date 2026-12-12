@@ -47,7 +47,7 @@
     onCancelEdit?: () => void;
     onEditMode?: (mode: VimMode) => void;
     otherTasks?: readonly TimelineTask[];
-    removeLabel: string;
+    removeLabel?: string;
     titleClass?: string | undefined;
     extraAction?: Snippet;
     leading: Snippet;
@@ -55,7 +55,7 @@
     onOpen: (event: MouseEvent) => void;
     onSplit: () => void;
     onUnsplit?: () => void;
-    onRemove: () => void;
+    onRemove?: () => void;
     onPointerDown?: (event: PointerEvent) => void;
   } = $props();
 
@@ -158,18 +158,20 @@
       </Tooltip>
     {/if}
     {@render extraAction?.()}
-    <Button
-      variant="ghost"
-      size="icon-xs"
-      tabindex={-1}
-      aria-label={removeLabel}
-      class="size-4 text-muted-foreground hover:text-foreground"
-      onclick={(e: MouseEvent) => {
-        e.stopPropagation();
-        onRemove();
-      }}
-    >
-      <Icon name="x" class="size-2.5" />
-    </Button>
+    {#if onRemove}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        tabindex={-1}
+        aria-label={removeLabel ?? copyPlain("browser.timeline.close")}
+        class="size-4 text-muted-foreground hover:text-foreground"
+        onclick={(e: MouseEvent) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+      >
+        <Icon name="x" class="size-2.5" />
+      </Button>
+    {/if}
   </span>
 </div>

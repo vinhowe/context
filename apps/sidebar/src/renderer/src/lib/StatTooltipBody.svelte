@@ -2,11 +2,13 @@
   // Rich, zero-overflow breakdown rendered inside a stat tile's inverted tooltip card.
   import { Icon } from "@context/ui";
   import {
+    DEFAULT_APP_WARN_GB,
     formatGb,
     formatSloc,
     formatWarnRule,
     ruleForMachine,
     warnRuleAsUsedPct,
+    type AppMemoryStats,
     type DiskMachine,
     type MemoryMachine,
     type SlocReport,
@@ -18,10 +20,11 @@
     disk?: DiskMachine;
     memory?: MemoryMachine;
     sloc?: SlocReport;
+    appMemory?: AppMemoryStats;
     config?: StatsConfig;
   }
 
-  const { disk, memory, sloc, config }: Props = $props();
+  const { disk, memory, sloc, appMemory, config }: Props = $props();
 
   const BAR_OPACITIES = ["opacity-90", "opacity-65", "opacity-45", "opacity-30", "opacity-20"];
 
@@ -187,5 +190,43 @@
         {/if}
       </div>
     {/if}
+  </div>
+{:else if appMemory}
+  {@const warnGb = config?.appWarnGb ?? DEFAULT_APP_WARN_GB}
+  <div class="flex w-full min-w-0 flex-col gap-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex min-w-0 items-center gap-1">
+        <Icon name="context" class="size-3 shrink-0 opacity-75" />
+        <span class="truncate font-semibold">{copyPlain("sidebar.stats.app_label")}</span>
+      </div>
+      <span class="shrink-0 text-2xs font-semibold tabular-nums">{formatGb(appMemory.totalGb)}</span>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 text-2xs font-normal opacity-70 tabular-nums">
+      <span>{copyPlain("sidebar.stats.app_processes", { count: appMemory.processCount })}</span>
+      <span>
+        {copyPlain(
+          appMemory.footprintSource === "phys_footprint"
+            ? "sidebar.task_manager.basis_footprint"
+            : "sidebar.task_manager.basis_working_set",
+        )}
+      </span>
+    </div>
+
+    {#if appMemory.topConsumers.length > 0}
+      <div class="flex flex-col gap-0.5 text-2xs font-normal tabular-nums">
+        {#each appMemory.topConsumers as item (item.label)}
+          <div class="flex items-center justify-between gap-2">
+            <span class="min-w-0 truncate opacity-85">{item.label}</span>
+            <span class="shrink-0 opacity-95">{formatGb(item.footprintMb / 1024)}</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="flex items-center justify-between gap-2 text-2xs font-normal opacity-65 tabular-nums">
+      <span>{copyPlain("sidebar.stats.app_open_hint")}</span>
+      <span>>= {formatGb(warnGb)}</span>
+    </div>
   </div>
 {/if}

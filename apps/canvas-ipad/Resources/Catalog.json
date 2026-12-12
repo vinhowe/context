@@ -1266,6 +1266,54 @@
     "status": "draft",
     "template": "Tab"
   },
+  "browser.timeline.all_archive_thread": {
+    "status": "draft",
+    "template": "Archive thread"
+  },
+  "browser.timeline.all_archived": {
+    "status": "draft",
+    "template": "archived"
+  },
+  "browser.timeline.all_close_terminal": {
+    "status": "draft",
+    "template": "Close terminal"
+  },
+  "browser.timeline.all_machine_settings": {
+    "status": "draft",
+    "template": "Machine settings"
+  },
+  "browser.timeline.all_section_agents": {
+    "status": "draft",
+    "template": "agents"
+  },
+  "browser.timeline.all_section_canvas": {
+    "status": "draft",
+    "template": "canvas"
+  },
+  "browser.timeline.all_section_notes": {
+    "status": "draft",
+    "template": "notes"
+  },
+  "browser.timeline.all_section_tabs": {
+    "status": "draft",
+    "template": "tabs"
+  },
+  "browser.timeline.all_section_terminals": {
+    "status": "draft",
+    "template": "terminals"
+  },
+  "browser.timeline.all_show_less": {
+    "status": "draft",
+    "template": "show less"
+  },
+  "browser.timeline.all_show_more": {
+    "status": "draft",
+    "template": "{count} more"
+  },
+  "browser.timeline.all_unarchive_thread": {
+    "status": "draft",
+    "template": "Restore thread"
+  },
   "browser.timeline.assign_tasks": {
     "status": "draft",
     "template": "Assign tasks"

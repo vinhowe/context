@@ -169,27 +169,66 @@ function sequence(name: string, bindings: readonly Binding[], repeat: boolean) {
 
 export function startKeyboard(root: HTMLElement): () => void {
   nav.attach(root);
+  let pointerDown = false;
+  let deferredFocus = false;
   const clearPending = () => {
     if (hasPending()) nav.pending = EMPTY;
   };
+  const onPointerDown = () => {
+    pointerDown = true;
+    deferredFocus = false;
+    clearPending();
+  };
+  const onPointerEnd = () => {
+    if (!pointerDown) return;
+    pointerDown = false;
+    if (!deferredFocus) return;
+    deferredFocus = false;
+    const active = document.activeElement;
+    if (
+      active instanceof Element &&
+      active !== root &&
+      !hasBlockingModal() &&
+      classifyTarget(active) === "app" &&
+      !textSelected()
+    ) {
+      root.focus({ preventScroll: true });
+    }
+  };
+  const onBlur = () => {
+    pointerDown = false;
+    deferredFocus = false;
+    clearPending();
+  };
   // Outside editors and embedded surfaces only the root holds focus: a clicked button or link keeps
-  // none, so no key (with or without modifiers) can press it later. Clicks still land; selection stays.
+  // none, so no key (with or without modifiers) can press it later. Defer focus return while a
+  // pointer press/drag is active so Chromium text-selection drags starting on links or focusable
+  // descendants are never aborted mid-mousedown, and keep any resulting selection intact on release.
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target;
     if (target === root || !(target instanceof Element)) return;
     if (isEditorTarget(target)) nav.held = false;
     const owner = classifyTarget(target);
-    if (owner === "foreign") clearPending();
-    else if (owner === "app") root.focus({ preventScroll: true });
+    if (owner === "foreign") {
+      deferredFocus = false;
+      clearPending();
+    } else if (owner === "app") {
+      if (pointerDown) deferredFocus = true;
+      else root.focus({ preventScroll: true });
+    }
   };
   window.addEventListener("keydown", handleKey, true);
   window.addEventListener("focusin", onFocusIn, true);
-  window.addEventListener("pointerdown", clearPending, true);
-  window.addEventListener("blur", clearPending);
+  window.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("pointerup", onPointerEnd, true);
+  window.addEventListener("pointercancel", onPointerEnd, true);
+  window.addEventListener("blur", onBlur);
   return () => {
     window.removeEventListener("keydown", handleKey, true);
     window.removeEventListener("focusin", onFocusIn, true);
-    window.removeEventListener("pointerdown", clearPending, true);
-    window.removeEventListener("blur", clearPending);
+    window.removeEventListener("pointerdown", onPointerDown, true);
+    window.removeEventListener("pointerup", onPointerEnd, true);
+    window.removeEventListener("pointercancel", onPointerEnd, true);
+    window.removeEventListener("blur", onBlur);
   };
 }
