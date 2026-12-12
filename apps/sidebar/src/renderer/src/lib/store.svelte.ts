@@ -8,6 +8,7 @@ import type { StoreOptions, SyncStatus } from "$shared/ipc";
 import { Model, type Draft, type Ev } from "$shared/model";
 import { memoryStorage, SyncLog } from "$shared/synclog";
 import { idbStorage } from "./idblog";
+import { track } from "./track";
 
 interface PeerMessage {
   t: "append";
@@ -38,8 +39,10 @@ class Store {
     return this.options?.device ?? "";
   }
 
-  /** Always read it through the store (never keep it). */
+  /** Always read it through the store (never keep it). Reads `this.rev` so any Svelte
+   *  `$derived`/`$effect` touching `store.model` automatically reacts to new facts. */
   get model(): Model {
+    track(this.rev);
     return this.log?.model ?? this.empty;
   }
 

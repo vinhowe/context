@@ -171,7 +171,7 @@ class View {
   /** At glance, what each section's heading says: its thread's name and how much is in it. */
   said = $derived.by(() => {
     track(store.rev);
-    return this.atGlance ? glanceSaid(store.model, this.date, this.today) : {};
+    return this.atGlance ? glanceSaid(store.model, this.date, this.today, this.hidden) : {};
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -182,7 +182,7 @@ class View {
    *  pins view, which is all pins). Due ones first. */
   strip = $derived.by(() => {
     track(store.rev);
-    return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today);
+    return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today, this.hidden);
   });
   /** The thread on screen as today sees it: on today's thread, or put off. */
   chip = $derived.by((): Chip | null => {

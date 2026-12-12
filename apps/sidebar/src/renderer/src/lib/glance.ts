@@ -6,7 +6,7 @@
 // writing goes into the thread of the section you're in. gl opens the same five wide, as panes.
 import { bufferName, bufferOf, queueOf, type Span } from "$shared/buffers";
 import { linesOn } from "$shared/daythreads";
-import type { Entry, Model } from "$shared/model";
+import type { Entry, Id, Model } from "$shared/model";
 import { addDays } from "$shared/plan";
 import type { DaySection, Section, TopSection } from "./outline";
 import { dayTitle } from "./plantext";
@@ -70,12 +70,18 @@ function nameOf(span: Span, day: string, today: string): string {
   return span === "week" ? name.replace(year, "") : name.replace(` ${today.slice(0, 4)}`, "");
 }
 
-/** Each section's heading, for the day on screen. */
-export function glanceSaid(m: Model, date: string, today: string): Partial<Record<DaySection, Said>> {
+/** Each section's heading, for the day on screen (excluding hidden private entries). */
+export function glanceSaid(
+  m: Model,
+  date: string,
+  today: string,
+  hidden: ReadonlySet<Id>,
+): Partial<Record<DaySection, Said>> {
   const said: Partial<Record<DaySection, Said>> = {};
   for (const p of PARTS) {
     const day = addDays(date, p.after);
-    said[p.section] = { name: nameOf(p.span, day, today), count: entriesOf(m, p.span, day).length };
+    const count = entriesOf(m, p.span, day).filter((e) => !hidden.has(e.id)).length;
+    said[p.section] = { name: nameOf(p.span, day, today), count };
   }
   return said;
 }

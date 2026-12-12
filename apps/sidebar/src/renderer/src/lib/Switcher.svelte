@@ -13,7 +13,7 @@
   import { exactMatch } from "$shared/fuzzy";
   import { nameKey, sharedNames, whereIn } from "$shared/names";
   import { ancestorTrail, isAddressable, resolvePath, segmentLabel } from "./outlinepath";
-  import { plainTitleOf } from "./refchips";
+  import { plainTitleOf, UNMASKED } from "./refchips";
   import { store } from "./store.svelte";
   import type { OutlinerAction } from "./outliner-actions";
   import type { Picker } from "./pickers";
@@ -259,7 +259,7 @@
   >
     {#if trail?.length}<span class="text-muted-foreground/75">
         {`${trail.map(segmentLabel).join(" / ")} / `}
-      </span>{/if}{plainTitleOf(store.model, e)}
+      </span>{/if}{plainTitleOf(store.model, e, view.hidden.has(e.id) ? UNMASKED : view.hidden)}
   </span>
   {@const home = trail?.length ? undefined : homeIfTwin(e)}
   {#if home}<span class="max-w-[35%] shrink-0 truncate text-3xs text-muted-foreground/70">{home}</span>{/if}

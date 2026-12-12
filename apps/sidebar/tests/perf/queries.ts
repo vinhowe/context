@@ -9,6 +9,7 @@ import { modelOf } from "../../src/shared/model.ts";
 import { areasIn } from "../../src/renderer/src/lib/areas.ts";
 import { buildLayout, buildRows } from "../../src/renderer/src/lib/outline.ts";
 import { pinGroups, stripPins } from "../../src/renderer/src/lib/pinview.ts";
+import { UNMASKED } from "../../src/renderer/src/lib/refchips.ts";
 import { logOf, threadsTop, type DayAt } from "../../src/renderer/src/lib/today.ts";
 import { stat, time, type Stat } from "./stats.ts";
 
@@ -68,7 +69,7 @@ function todayQueries(m: Model, at: DayAt): Stat[] {
     time("pins: pinsDue", () => pinsDue(m, day)),
     time("today: areasIn", () => areasIn(m, day)),
     time("threads: threadsTop", () => threadsTop(m, at, areas)),
-    time("pins: stripPins", () => stripPins(m, null, day)),
+    time("pins: stripPins", () => stripPins(m, null, day, UNMASKED)),
     time("pins: pinGroups", () => pinGroups(m, day)),
     time("outline: rows in the threads view", () => buildRows(m, undefined, top, [])),
     time("outline: rows in the threads view, every area open", () =>
@@ -95,7 +96,7 @@ function perRevision(evs: Ev[], m: Model, at: DayAt): Stat {
   let n = 0;
   return time("Today: every query, per new fact", () => {
     m.apply({ ...fact, id: `ZZREV${String(n++)}` });
-    return [m.unfiled().length, linesOn(m, at.day), logOf(m, at.day), stripPins(m, null, at.day)];
+    return [m.unfiled().length, linesOn(m, at.day), logOf(m, at.day), stripPins(m, null, at.day, UNMASKED)];
   });
 }
 

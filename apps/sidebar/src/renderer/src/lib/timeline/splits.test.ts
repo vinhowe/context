@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localModel } from "$shared/model";
-import { plainTitleOf } from "../refchips";
+import { plainTitleOf, UNMASKED } from "../refchips";
 import { listLeaves, singlePaneLayout } from "./layout";
 import {
   closeTaskLink,
@@ -158,8 +158,8 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
       data: { entry: "01SELF", text: "[[01SELF]]" },
     });
 
-    expect(plainTitleOf(m, m.get("01REF"))).toBe("episim notes");
-    expect(plainTitleOf(m, m.get("01SELF"))).toBe("[[01SELF]]");
+    expect(plainTitleOf(m, m.get("01REF"), UNMASKED)).toBe("episim notes");
+    expect(plainTitleOf(m, m.get("01SELF"), UNMASKED)).toBe("[[01SELF]]");
   });
 
   it("groups split members contiguously, supports arbitrary reorder, and separates splits cleanly", () => {

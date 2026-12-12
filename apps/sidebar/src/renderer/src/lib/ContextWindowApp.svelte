@@ -138,21 +138,17 @@
   const activeLayout = $derived(timeline.activeLayout);
   const multiplexActive = $derived(Boolean(activeLayout) && !isUtilityView(agentsRoute.current.view));
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
-  const agentSections = $derived(agentSidebarSections());
-  const agentThreads = $derived(agentThreadSummaries());
-  const terminals = $derived(agentTerminalSummaries());
+  const rawAgentSections = $derived(agentSidebarSections());
+  const rawAgentThreads = $derived(agentThreadSummaries());
+  const rawTerminals = $derived(agentTerminalSummaries());
+  const rawLiveTabs = $derived(browserStore.snapshot.tabs);
 
   const unlockedPrivateRoots = $derived(
-    (track(outlinerStore.rev),
-    outlinerStore.ready ? activeUnlockedPrivateRoots(timeline.state, outlinerStore.model) : []),
+    outlinerStore.ready ? activeUnlockedPrivateRoots(timeline.state, outlinerStore.model) : [],
   );
-  const outlinerThreads = $derived(
-    (track(outlinerStore.rev), listVisibleOutlinerThreads(outlinerStore, unlockedPrivateRoots)),
-  );
-  const hiddenOutlinerThreads = $derived(
-    (track(outlinerStore.rev), listHiddenOutlinerThreads(outlinerStore, unlockedPrivateRoots)),
-  );
-  const canvasBoards = $derived.by(() => {
+  const outlinerThreads = $derived(listVisibleOutlinerThreads(outlinerStore, unlockedPrivateRoots));
+  const hiddenOutlinerThreads = $derived(listHiddenOutlinerThreads(outlinerStore, unlockedPrivateRoots));
+  const rawCanvasBoards = $derived.by(() => {
     const live = canvasPalette.getBoards();
     if (live.length === 0) return canvasBoardsStore.boards;
     const updatedById = new Map(canvasBoardsStore.boards.map((b) => [b.id, b.updatedAtMs]));
@@ -162,11 +158,13 @@
     });
   });
 
-  const pickerLiveTabs = $derived(browserStore.snapshot.tabs.filter((t) => !hiddenSurfaces.tabs.has(t.uid)));
-  const pickerAgentSections = $derived(
+  // Fail-closed surface lists: inactive private-task surfaces are stripped by default.
+  // Only internal reconcilers and baseline seeding should touch `raw*`.
+  const liveTabs = $derived(rawLiveTabs.filter((t) => !hiddenSurfaces.tabs.has(t.uid)));
+  const agentSections = $derived(
     hiddenSurfaces.agents.size === 0
-      ? agentSections
-      : agentSections.map((machine) => ({
+      ? rawAgentSections
+      : rawAgentSections.map((machine) => ({
           ...machine,
           projects: machine.projects.map((project) => ({
             ...project,
@@ -179,12 +177,14 @@
           })),
         })),
   );
-  const pickerAgentThreads = $derived(
-    agentThreads.filter((a) => !hiddenSurfaces.agents.has(agentLinkKey(a.environmentId, a.threadId))),
+  const agentThreads = $derived(
+    rawAgentThreads.filter((a) => !hiddenSurfaces.agents.has(agentLinkKey(a.environmentId, a.threadId))),
   );
-  const pickerCanvasBoards = $derived(canvasBoards.filter((b) => !hiddenSurfaces.boards.has(b.id)));
-  const pickerTerminals = $derived(
-    terminals.filter((t) => !hiddenSurfaces.terminals.has(terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
+  const canvasBoards = $derived(rawCanvasBoards.filter((b) => !hiddenSurfaces.boards.has(b.id)));
+  const terminals = $derived(
+    rawTerminals.filter(
+      (t) => !hiddenSurfaces.terminals.has(terminalLinkKey(t.environmentId, t.threadId, t.terminalId)),
+    ),
   );
   const isActiveTaskPrivate = $derived(Boolean(timeline.activeTask && isTaskPrivate(timeline.activeTask)));
   const contextSecret = $derived(isActiveTaskPrivate || outlinerSecret);
@@ -248,16 +248,17 @@
     return null;
   });
 
-  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks and forwards agent status transitions to native OS notifications
+  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks and forwards visible agent status transitions to native OS notifications
   $effect(() => {
-    const list = agentThreads;
+    const allThreads = rawAgentThreads;
+    const visibleThreads = agentThreads;
     const scope = notificationPrefs.scope;
     const taskKeys = currentTaskThreadKeys;
     const focusedKey = focusedAgentKey;
     const focused = windowFocused;
     untrack(() => {
-      seedLocalVisitBaselines(list);
-      const alerts = agentNotificationTracker.observe(list, {
+      seedLocalVisitBaselines(allThreads);
+      const alerts = agentNotificationTracker.observe(visibleThreads, {
         scope,
         currentTaskThreadKeys: taskKeys,
         focusedThreadKey: focusedKey,
@@ -283,7 +284,7 @@
         activeNotifiedKeys.delete(focusedKey);
         window.sidebar.contextNotifyDismiss(focusedKey);
       }
-      for (const thread of list) {
+      for (const thread of allThreads) {
         if (!activeNotifiedKeys.has(thread.key)) continue;
         if (thread.status === "working" || thread.status === "preparing" || thread.status === "idle") {
           activeNotifiedKeys.delete(thread.key);
@@ -322,7 +323,7 @@
   // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store once initial state has hydrated
   $effect(() => {
     if (!browserStore.hydrated) return;
-    const tabs = browserStore.snapshot.tabs;
+    const tabs = rawLiveTabs;
     untrack(() => timeline.syncLiveTabs(tabs));
   });
 
@@ -412,7 +413,7 @@
     ensureStage,
     resolveSurfaceTitle: (surface) =>
       resolveSurfaceTitleFromLists(surface, {
-        liveTabs: browserStore.snapshot.tabs,
+        liveTabs,
         agentThreads,
         canvasBoards,
         outlinerThreads,
@@ -429,7 +430,7 @@
 
   const timelineHost = createContextTimelineHost({
     timeline,
-    getLiveTabs: () => browserStore.snapshot.tabs,
+    getLiveTabs: () => liveTabs,
     getAgentThreads: () => agentThreads,
     getOutlinerThreads: () => outlinerThreads,
     getHiddenOutlinerThreads: () => hiddenOutlinerThreads,
@@ -488,7 +489,7 @@
   const terminalPalette = createTerminalPaletteProvider({
     isActive: () => true,
     isTerminalFocused: () => timeline.focusedPane?.surface.kind === "terminal",
-    getTerminals: () => pickerTerminals,
+    getTerminals: () => terminals,
     getLaunchPlan: () =>
       getWorkspaceTerminalLaunchPlan({
         task: timeline.activeTask,
@@ -522,10 +523,10 @@
     getCanvasBoards: () => canvasBoards,
     getOutlinerThreads: () => outlinerThreads,
     getTerminals: () => terminals,
-    getPickerLiveTabs: () => pickerLiveTabs,
-    getPickerAgentThreads: () => pickerAgentThreads,
-    getPickerCanvasBoards: () => pickerCanvasBoards,
-    getPickerTerminals: () => pickerTerminals,
+    getPickerLiveTabs: () => liveTabs,
+    getPickerAgentThreads: () => agentThreads,
+    getPickerCanvasBoards: () => canvasBoards,
+    getPickerTerminals: () => terminals,
     getCanvasHostConfig: (boardId) =>
       createCanvasHostConfig({ canvasServer, boardId, liveFrames: liveFramesBridge, paletteHost: canvasPalette.host }),
     isStoreReady: () => storeReady,
@@ -546,7 +547,7 @@
 
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = navTargets.draft;
-    const matched = agentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
+    const matched = rawAgentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
     timeline.captureNewAgentThread({
       environmentId,
       threadId,
@@ -583,7 +584,7 @@
           timeline,
           slotRegistry,
           browserStore,
-          getLiveTabs: () => browserStore.snapshot.tabs,
+          getLiveTabs: () => rawLiveTabs,
           isStageActive: () => multiplexActive,
           ensureStage,
         }),
@@ -690,10 +691,10 @@
     {agentThreads}
     {canvasBoards}
     {terminals}
-    {pickerLiveTabs}
-    {pickerAgentThreads}
-    {pickerCanvasBoards}
-    {pickerTerminals}
+    pickerLiveTabs={liveTabs}
+    pickerAgentThreads={agentThreads}
+    pickerCanvasBoards={canvasBoards}
+    pickerTerminals={terminals}
     focusSeq={sidebarFocusSeq}
     onSelectTab={ws.openBrowserTab}
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
@@ -728,13 +729,13 @@
   <AllWorkspaceSidebar
     {timeline}
     {browserStore}
-    visibleTabs={pickerLiveTabs}
+    visibleTabs={liveTabs}
     extensionsActive={extensionsRouteActive}
     {focusedSurfaceKey}
     {visibleSurfaceKeys}
-    agentSections={pickerAgentSections}
-    terminals={pickerTerminals}
-    canvasBoards={pickerCanvasBoards}
+    {agentSections}
+    {terminals}
+    {canvasBoards}
     {outlinerThreads}
     focusSeq={sidebarFocusSeq}
     onSelectTab={(uid: string, split?: boolean) => ws.openBrowserTab(uid, split)}
@@ -834,7 +835,7 @@
       {#snippet browserHeader()}
         <BrowserHeader
           store={browserStore}
-          visibleTabs={pickerLiveTabs}
+          visibleTabs={liveTabs}
           sessionScope={fallbackSessionScope}
           onOpenExtensions={() => agentsRoute.openExtensions()}
         />

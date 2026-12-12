@@ -4,7 +4,7 @@ import type { BuildInfo } from "$shared/ipc";
 import type { Id } from "$shared/model";
 import type { CanvasPaletteBridge } from "../canvas-palette-provider";
 import { isAddressable } from "../outlinepath";
-import { plainTitleOf } from "../refchips";
+import { plainTitleOf, UNMASKED } from "../refchips";
 import type { store as OutlinerStore } from "../store.svelte";
 import { matchMultiplexKey, type PaneCommand } from "./multiplex-keys";
 import type { OutlinerThreadOption } from "./types";
@@ -58,10 +58,11 @@ export function listVisibleOutlinerThreads(
   const { model } = outlinerStore;
   const hidden = model.privacy.scope(model);
   const unlocked = unlockedRoots?.length ? model.privacy.scopeOf(model, unlockedRoots) : null;
+  const activeMask = unlocked?.size ? new Set([...hidden].filter((id) => !unlocked.has(id))) : hidden;
   return model
     .threads()
-    .filter((t) => (!hidden.has(t.id) || unlocked?.has(t.id)) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
+    .filter((t) => !activeMask.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t, activeMask), updatedAtMs: updatedAtMsOf(model, t) }));
 }
 
 /** Hidden private outliner threads, surfaced only on exact full-name match (`exactOnly`). */
@@ -77,7 +78,7 @@ export function listHiddenOutlinerThreads(
   return model
     .threads()
     .filter((t) => hidden.has(t.id) && !unlocked?.has(t.id) && t.state !== "resolved" && isAddressable(model, t))
-    .map((t) => ({ id: t.id, title: plainTitleOf(model, t), updatedAtMs: updatedAtMsOf(model, t) }));
+    .map((t) => ({ id: t.id, title: plainTitleOf(model, t, UNMASKED), updatedAtMs: updatedAtMsOf(model, t) }));
 }
 
 export function mergePendingUpdate(

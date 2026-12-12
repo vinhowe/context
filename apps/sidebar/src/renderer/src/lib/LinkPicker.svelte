@@ -7,9 +7,10 @@
   import { place } from "./pickerplace";
   import type { EditorView } from "@codemirror/view";
   import { linkPick, takeLink } from "./linkpick.svelte";
-  import { plainTitleOf } from "./refchips";
+  import { plainTitleOf, UNMASKED } from "./refchips";
   import { store } from "./store.svelte";
   import { stamp } from "./time";
+  import { view } from "./view.svelte";
   import Keys from "./Keys.svelte";
 
   // (Above the entry box, at the window's foot; under any other editor.)
@@ -36,11 +37,11 @@
               ? 'line-through text-muted-foreground'
               : ''}"
           >
-            {plainTitleOf(store.model, found.entry)}
+            {plainTitleOf(store.model, found.entry, view.hidden.has(found.entry.id) ? UNMASKED : view.hidden)}
           </span>
           <span class="flex shrink-0 items-center gap-1 text-3xs text-muted-foreground/80">
             {#if found.thread}<span class="max-w-28 truncate rounded-sm bg-muted px-1 {nameFont(found.thread)}">
-                {plainTitleOf(store.model, found.thread)}
+                {plainTitleOf(store.model, found.thread, view.hidden.has(found.entry.id) ? UNMASKED : view.hidden)}
               </span>{/if}{stamp(found.entry.createdAt)}
           </span>
         </div>

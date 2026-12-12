@@ -200,7 +200,7 @@ export function createOutlinerHarness(opts: OutlinerHarnessOptions = {}) {
             folded: counts,
             kept: GLANCE,
             waiting: {},
-            said: glanceSaid(state.model, state.today, state.today),
+            said: glanceSaid(state.model, state.today, state.today, state.model.privacy.scope(state.model)),
           });
     cachedModel = state.model;
     cachedSig = sig;
