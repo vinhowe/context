@@ -5,6 +5,7 @@ import {
   diskTargetId,
   diskTargetLabel,
   evaluateDiskSeverity,
+  formatCountdownShort,
   formatGb,
   formatSloc,
   memoryTargetId,
@@ -251,6 +252,12 @@ describe("warning rules, bucketed history, and sparkline math", () => {
     expect(formatGb(2048)).toBe("2.0TB");
     expect(formatSloc(850)).toBe("850");
     expect(formatSloc(142_350)).toBe("142.3k");
+    const now = Date.parse("2026-12-12T00:00:00.000Z");
+    expect(formatCountdownShort("2026-12-11T23:59:00.000Z", now)).toBe("now");
+    expect(formatCountdownShort("2026-12-12T00:00:30.000Z", now)).toBe("<1m");
+    expect(formatCountdownShort("2026-12-12T00:42:00.000Z", now)).toBe("42m");
+    expect(formatCountdownShort("2026-12-12T04:12:00.000Z", now)).toBe("4h 12m");
+    expect(formatCountdownShort("2026-12-15T09:00:00.000Z", now)).toBe("3d 9h");
   });
 });
 

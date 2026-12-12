@@ -65,9 +65,10 @@ export async function letGoThread(thread: Entry): Promise<void> {
 export async function togglePrivateThread(thread: Entry): Promise<void> {
   const on = !store.model.privacy.has(thread.id);
   await act.setPrivate(thread.id, on);
-  flash(
-    on
-      ? "Private: out of sight from everywhere else, and out of screenshots while you're in it ([[u]] to undo)"
-      : "Not private any more",
-  );
+  if (on) {
+    const label = store.model.privacy.genericLabel(store.model, thread.id);
+    flash(copyPlain("sidebar.thread.private_on", { label }), { toast: true, undo: true });
+  } else {
+    flash(copyPlain("sidebar.thread.private_off"), { toast: true, undo: true });
+  }
 }

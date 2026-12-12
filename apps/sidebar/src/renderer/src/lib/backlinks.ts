@@ -5,12 +5,14 @@
 import type { Entry, Model } from "$shared/model";
 import type { Line, TopSection } from "./outline";
 
-/** The thread's "Linked from" section (none when nothing refers to it from outside), newest first. */
-export function linksOf(m: Model, thread: Entry, hidden: ReadonlySet<string>): TopSection[] {
+/** The thread's "Linked from" section (none when nothing refers to it from outside), newest first.
+ *  Private backlinks stay included so crossposts.ts can fold them under a discreet `Thread N` group
+ *  rather than silently dropping them. */
+export function linksOf(m: Model, thread: Entry, _hidden?: ReadonlySet<string>): TopSection[] {
   const entries = m.backlinks
     .of(thread.id)
     .map((id) => m.get(id))
-    .filter((e): e is Entry => !!e && !e.deleted && !e.filings.has(thread.id) && !hidden.has(e.id))
+    .filter((e): e is Entry => !!e && !e.deleted && !e.filings.has(thread.id))
     .sort((a, b) => (a.createdAt > b.createdAt ? -1 : a.createdAt < b.createdAt ? 1 : 0));
   return entries.length ? [{ section: "links", entries }] : [];
 }

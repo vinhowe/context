@@ -8,7 +8,12 @@ import {
   FakeWebContentsView,
   resetWcIds,
 } from "$tests/test-electron-fakes";
-import type { BrowserTabEvent, BrowserViewportLayout } from "../../shared/browser-ipc.js";
+import {
+  BROWSER_PARTITION,
+  taskBrowserPartition,
+  type BrowserTabEvent,
+  type BrowserViewportLayout,
+} from "../../shared/browser-ipc.js";
 
 const themeBus = createThemeBus(true);
 const confirmExternalOpenMock = vi.fn(() => Promise.resolve());
@@ -406,5 +411,94 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     );
     expect(slackRedirect.preventDefault).toHaveBeenCalledTimes(1);
     expect(confirmExternalOpenMock).toHaveBeenCalledWith(h.win, "slack://T123/magic-login");
+  });
+
+  it("supports per-task scoped partitions, skips extensions on scoped tabs, reloads immediately on partition switch, and suppresses private history/closed stack", () => {
+    const { win } = makeFakeHost();
+    const shellView = new FakeWebContentsView() as unknown as WebContentsView;
+    const resolvedPartitions: string[] = [];
+    const extCalls: string[] = [];
+    const recordedVisits: string[] = [];
+    const closedTabs: string[] = [];
+    const privateUids = new Set<string>();
+
+    const extRef = {
+      addTab: (wc: WebContents) => extCalls.push(`add:${String(wc.id)}`),
+      selectTab: (wc: WebContents) => extCalls.push(`select:${String(wc.id)}`),
+      removeTab: (wc: WebContents) => extCalls.push(`remove:${String(wc.id)}`),
+    } as unknown as ElectronChromeExtensions;
+
+    const pool = new BrowserTabPool({
+      browserSession: { name: BROWSER_PARTITION } as unknown as Session,
+      resolveSession: (partition) => {
+        resolvedPartitions.push(partition);
+        return { name: partition } as unknown as Session;
+      },
+      shouldRecordVisit: (tab) => !privateUids.has(tab.uid),
+      shouldRecordClosed: (tab) => !privateUids.has(tab.uid),
+      getHost: () => win,
+      getShellView: () => shellView,
+      getExtensions: () => extRef,
+      securityFor: () => "secure",
+      onTabsChanged: () => undefined,
+      onTabClosed: (rec) => closedTabs.push(rec.url),
+      onVisit: (url) => recordedVisits.push(url),
+      onFindResult: () => undefined,
+      onSaveUrlAs: () => undefined,
+      onSavePage: () => undefined,
+      onPrintPage: () => undefined,
+      onInputAction: () => undefined,
+    });
+    pool.attachHost(win);
+
+    const scopedPartition = taskBrowserPartition("task-secret");
+    const scoped = pool.create(win, "https://private.example/", true, false, scopedPartition);
+    expect(resolvedPartitions).toContain(scopedPartition);
+    expect(extCalls).toEqual([]);
+    expect(pool.partitionOf(scoped.uid)).toBe(scopedPartition);
+    expect(pool.summaries()[0]?.partition).toBe(scopedPartition);
+
+    // Layer A: visits & close events on private tabs are suppressed from global history & Cmd+Shift+T.
+    privateUids.add(scoped.uid);
+    (scoped.wc as unknown as FakeWebContents).emit("did-navigate", {}, "https://private.example/secret");
+    expect(recordedVisits).toEqual([]);
+
+    // Switching partition to shared immediately reloads the tab in BROWSER_PARTITION and registers with extensions.
+    pool.setTabPartition([scoped.uid], BROWSER_PARTITION);
+    expect(pool.partitionOf(scoped.uid)).toBe(BROWSER_PARTITION);
+    expect(pool.summaries()[0]?.partition).toBeUndefined();
+    expect(extCalls.some((c) => c.startsWith("add:"))).toBe(true);
+
+    // Switching back to scoped removes from default extensions and reloads in scoped partition.
+    extCalls.length = 0;
+    pool.setTabPartition([scoped.uid], scopedPartition);
+    expect(extCalls.some((c) => c.startsWith("remove:"))).toBe(true);
+    expect(pool.partitionOf(scoped.uid)).toBe(scopedPartition);
+
+    // Closing a private tab omits it from the global closed-tab stack.
+    pool.close(scoped.uid);
+    expect(closedTabs).toEqual([]);
+  });
+
+  it("never restores a scoped-partition tab as activeTabUid on cold boot", () => {
+    const h = makeHarness();
+    const scopedPartition = taskBrowserPartition("task-secret");
+    h.pool.restoreLazy({
+      activeIndex: 0,
+      tabs: [
+        { uid: "priv-1", url: "https://private.example/", title: "Secret", favicon: "", partition: scopedPartition },
+        { uid: "pub-1", url: "https://public.example/", title: "Public", favicon: "" },
+      ],
+    });
+    expect(h.pool.activeTabUid).toBe("pub-1");
+
+    const hOnlyScoped = makeHarness();
+    hOnlyScoped.pool.restoreLazy({
+      activeIndex: 0,
+      tabs: [
+        { uid: "priv-1", url: "https://private.example/", title: "Secret", favicon: "", partition: scopedPartition },
+      ],
+    });
+    expect(hOnlyScoped.pool.activeTabUid).toBeNull();
   });
 });

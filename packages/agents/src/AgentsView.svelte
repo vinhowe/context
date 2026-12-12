@@ -70,6 +70,7 @@
     onOpenSurface,
     paletteProviders = [],
     paletteDestination,
+    hiddenThreadKeys,
     onMruStep,
     onSplitThread,
     onCaptureScreenshot,
@@ -113,7 +114,10 @@
   const currentSwitchKey = $derived(routeSwitchKey(route.current, id));
   const switchTargets = $derived.by<SwitchTarget[]>(() => {
     const shells = new Map(knownMachines.map((machine) => [machine.id, shellView(machine.id)]));
-    return [...buildThreadTargets(knownMachines, shells), ...buildIssueTargets(issuesStore.byId)];
+    const threads = buildThreadTargets(knownMachines, shells).filter(
+      (t) => !hiddenThreadKeys?.has(`${t.environmentId}/${t.threadId}`),
+    );
+    return [...threads, ...buildIssueTargets(issuesStore.byId)];
   });
 
   /** An issue currently being spawned into a NewThread; cleared once the thread is created. */

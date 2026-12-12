@@ -109,6 +109,17 @@ export function createOutlinerHarness(opts: OutlinerHarnessOptions = {}) {
     moving: null as { from: string; to: string; near: string } | null,
     logged: true,
     found: undefined,
+    peeked: [] as string[],
+    setPeek(key: string, open: boolean) {
+      outlineState.peeked = open
+        ? outlineState.peeked.includes(key)
+          ? outlineState.peeked
+          : [...outlineState.peeked, key]
+        : outlineState.peeked.filter((k) => k !== key);
+    },
+    clearPeeks() {
+      outlineState.peeked = [];
+    },
   };
   const uiState = { editing: null as NewRow | null, vimMode: opts.vimMode ?? "insert" };
 

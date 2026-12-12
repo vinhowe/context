@@ -26,6 +26,7 @@ import {
   type SlocReport,
   type StatsConfig,
   type StatsSnapshot,
+  type UsageLimitPlan,
 } from "$shared/stats";
 import type { ParsedDf, ParsedMemory } from "$shared/stats-parse";
 import { writeAtomic } from "./files.js";
@@ -58,6 +59,7 @@ export interface StatsServiceOptions {
   readonly appPath: string;
   readonly enabled: boolean;
   readonly sampleAppMemory?: () => Omit<AppMemoryStats, "samples" | "updatedAt">;
+  readonly onRefreshUsageLimits?: () => void;
   readonly onSnapshot: (snapshot: StatsSnapshot) => void;
 }
 
@@ -78,6 +80,7 @@ export class StatsService {
   private memories: MemoryMachine[] = [];
   private slocs: SlocReport[] = [];
   private appMemory: AppMemoryStats | undefined;
+  private usageLimits: UsageLimitPlan[] = [];
   private availableHosts: string[] = [];
   private polling = false;
   private diskTimer: NodeJS.Timeout | null = null;
@@ -133,6 +136,7 @@ export class StatsService {
       memories: sortDiskMachines(this.memories, this.config),
       slocs: this.slocs,
       ...(this.appMemory ? { appMemory: this.appMemory } : {}),
+      ...(this.usageLimits.length > 0 ? { usageLimits: this.usageLimits } : {}),
       config: this.config,
       availableHosts: this.availableHosts,
       polling: this.polling,
@@ -162,8 +166,15 @@ export class StatsService {
     return snap;
   }
 
+  setUsageLimits(plans: UsageLimitPlan[]): void {
+    if (!Array.isArray(plans)) return;
+    this.usageLimits = plans;
+    this.emit();
+  }
+
   async refreshAll(): Promise<StatsSnapshot> {
     if (!this.opts.enabled) return this.snapshot();
+    this.opts.onRefreshUsageLimits?.();
     await Promise.all([this.refreshDisks(), this.refreshSloc()]);
     return this.snapshot();
   }

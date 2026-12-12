@@ -156,6 +156,7 @@ function installCoreApi(): void {
     statsGet: () => Promise.resolve(emptyStats),
     statsRefresh: () => Promise.resolve(emptyStats),
     statsSetConfig: (config) => Promise.resolve({ ...emptyStats, config: structuredClone(config) }),
+    statsSetUsageLimits: () => undefined,
     taskManagerGet: () =>
       Promise.resolve({
         at: 0,

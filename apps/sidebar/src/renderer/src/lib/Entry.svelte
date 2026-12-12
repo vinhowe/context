@@ -70,6 +70,7 @@
     context,
     depth = 0,
     threadRow = false,
+    privateRow = false,
     directory = false,
     expanded = false,
     term,
@@ -95,6 +96,7 @@
     context: Id | null;
     depth?: number;
     threadRow?: boolean;
+    privateRow?: boolean;
     /** True in thread-index directory sections (`Recent` / `By area`) rather than outline bullets. */
     directory?: boolean;
     expanded?: boolean;
@@ -131,10 +133,12 @@
   let rendered = "";
   const html = $derived.by(() => {
     track(rev);
-    // (A reference is drawn as its entry is now: drawn again at any change to the log.)
-    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? `${rev}:${context ?? ""}` : ""}`;
+    // (A reference is drawn as its entry is now: drawn again at any change to the log or privacy mask.)
+    const peeking = privateRow && expanded;
+    const hidden = peeking ? undefined : view.hidden;
+    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? `${rev}:${context ?? ""}:${hidden?.size ?? -1}` : ""}`;
     if (key !== renderedKey) {
-      rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text, context));
+      rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text, context, hidden));
       renderedKey = key;
     }
     return rendered;

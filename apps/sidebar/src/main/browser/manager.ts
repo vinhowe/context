@@ -1,6 +1,7 @@
 import {
   app,
   clipboard,
+  powerMonitor,
   session,
   type BaseWindow,
   type Session,
@@ -9,13 +10,14 @@ import {
 } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import type {
+  BrowserActionResult,
   BrowserExtensionLogEntry,
   BrowserHostCommand,
   BrowserPushes,
   BrowserStateSnapshot,
   BrowserViewportLayout,
 } from "../../shared/browser-ipc.js";
-import { BROWSER_PARTITION } from "../../shared/browser-ipc.js";
+import { BROWSER_PARTITION, isScopedBrowserPartition } from "../../shared/browser-ipc.js";
 import type {
   ChromeImportReport,
   ChromeImportRequest,
@@ -69,11 +71,15 @@ export class BrowserManager {
   readonly pool: BrowserTabPool;
 
   private readonly userDataDir: string;
+  private readonly userAgent: string;
+  private readonly sessions = new Map<string, Session>();
+  private privateTabUids = new Set<string>();
   private readonly sessionStore: BrowserSessionStore;
   private readonly zoom: BrowserZoomStore;
   private readonly statusBubble = new BrowserStatusBubble();
   private hostWindow: BaseWindow | null = null;
   private stopHostListeners: (() => void) | null = null;
+  private stopPowerListeners: (() => void) | null = null;
   private chromeExtensions: ElectronChromeExtensions | null = null;
   private readyPromise: Promise<void> | null = null;
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
@@ -83,7 +89,9 @@ export class BrowserManager {
     const userDataDir = app.getPath("userData");
     this.userDataDir = userDataDir;
     const userAgent = chromeUserAgent();
+    this.userAgent = userAgent;
     this.browserSession = session.fromPartition(BROWSER_PARTITION);
+    this.sessions.set(BROWSER_PARTITION, this.browserSession);
     this.browserSession.setUserAgent(userAgent);
     this.browserSession.webRequest.onBeforeSendHeaders((details, callback) => {
       const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent, details.url);
@@ -107,12 +115,44 @@ export class BrowserManager {
     installDisplayMediaPicker(this.browserSession, this.overlays, () => this.pool.captureableTabs());
     this.stopDialogs = installBrowserDialogs({
       getParent: () => this.ensureHost(),
-      ownsWebContents: (wc) => wc.session === this.browserSession,
+      ownsWebContents: (wc) => {
+        for (const sess of this.sessions.values()) {
+          if (wc.session === sess) return true;
+        }
+        return false;
+      },
       overlays: this.overlays,
       permissions: this.permissions,
       onCertOverrideChanged: () => this.pushTabs(),
     });
+    const onPowerPause = () => this.sendHostCommand("pause-task", false);
+    powerMonitor.on("suspend", onPowerPause);
+    powerMonitor.on("lock-screen", onPowerPause);
+    this.stopPowerListeners = () => {
+      powerMonitor.removeListener("suspend", onPowerPause);
+      powerMonitor.removeListener("lock-screen", onPowerPause);
+    };
     this.pool.restoreLazy(this.sessionStore.load());
+  }
+
+  /** Lazily configure an isolated task partition with UA, headers, permissions, downloads, and dialogs (no extensions). */
+  private ensureSession(partition: string): Session {
+    const key = partition && partition.length > 0 ? partition : BROWSER_PARTITION;
+    const existing = this.sessions.get(key);
+    if (existing) return existing;
+    const sess = session.fromPartition(key);
+    this.sessions.set(key, sess);
+    const { userAgent, userDataDir } = this;
+    sess.setUserAgent(userAgent);
+    sess.webRequest.onBeforeSendHeaders((details, callback) => {
+      const updated = sanitizeBrowserRequestHeaders(details.requestHeaders, userAgent, details.url);
+      callback(updated ? { requestHeaders: updated } : {});
+    });
+    registerGoogleAuthUaPreload(sess, userDataDir);
+    this.permissions.installOn(sess, (prompt) => this.overlays.requestPermission(prompt));
+    this.downloads.attachSession(sess);
+    installDisplayMediaPicker(sess, this.overlays, () => this.pool.captureableTabs());
+    return sess;
   }
 
   private createOverlayHost(): BrowserOverlayHost {
@@ -138,6 +178,7 @@ export class BrowserManager {
   private createTabPool(): BrowserTabPool {
     return new BrowserTabPool({
       browserSession: this.browserSession,
+      resolveSession: (partition) => this.ensureSession(partition),
       getHost: () => this.ensureHost(),
       getShellView: () => this.opts.getShellView(),
       getExtensions: () => this.chromeExtensions,
@@ -145,6 +186,8 @@ export class BrowserManager {
       onTabsChanged: () => this.handleTabsChanged(),
       onTabEvent: (event) => this.push("browser:tab-event", event),
       onTabClosed: (closed) => this.sessionStore.recordClosed(closed),
+      shouldRecordVisit: (tab) => !this.privateTabUids.has(tab.uid),
+      shouldRecordClosed: (tab) => !this.privateTabUids.has(tab.uid),
       onFindResult: (res) => this.push("browser:find-result", res),
       onSaveUrlAs: (wc, url) => {
         this.downloads.requestSaveAs(url);
@@ -250,17 +293,40 @@ export class BrowserManager {
     };
   }
 
-  async createTab(url = DEFAULT_BROWSER_URL, active = true, emitEvent = true): Promise<string | null> {
-    await this.ensureReady();
+  async createTab(
+    url = DEFAULT_BROWSER_URL,
+    active = true,
+    emitEvent = true,
+    partition = BROWSER_PARTITION,
+  ): Promise<string | null> {
+    if (partition === BROWSER_PARTITION) await this.ensureReady();
     const win = this.ensureHost();
     if (!win) return null;
-    return this.pool.create(win, url, active, emitEvent).uid;
+    return this.pool.create(win, url, active, emitEvent, partition).uid;
+  }
+
+  setTabPartition(uids: readonly string[], partition: string): void {
+    this.pool.setTabPartition(uids, partition);
+  }
+
+  setPrivateTabUids(uids: readonly string[]): void {
+    this.privateTabUids = new Set(uids);
+  }
+
+  async clearPartitionData(partition: string): Promise<BrowserActionResult> {
+    if (!isScopedBrowserPartition(partition)) {
+      return { ok: false, error: "Cannot clear the shared browser session from here" };
+    }
+    const sess = this.ensureSession(partition);
+    await sess.clearStorageData();
+    await sess.clearCache();
+    return { ok: true };
   }
 
   async reopenClosedTab(): Promise<string | null> {
     const last = this.sessionStore.popClosed();
     if (!last) return null;
-    const uid = await this.createTab(last.url, true);
+    const uid = await this.createTab(last.url, true, true, last.partition ?? BROWSER_PARTITION);
     this.pushTabs();
     return uid;
   }
@@ -295,7 +361,7 @@ export class BrowserManager {
 
   async duplicateTab(uid: string): Promise<string | null> {
     const target = this.pool.tabContextTarget(uid);
-    return target ? this.createTab(target.url, true) : null;
+    return target ? this.createTab(target.url, true, true, this.pool.partitionOf(uid)) : null;
   }
 
   showTabMenu(uid: string): void {
@@ -338,6 +404,8 @@ export class BrowserManager {
       this.bootTimer = null;
     }
     this.detachHostListeners();
+    this.stopPowerListeners?.();
+    this.stopPowerListeners = null;
     this.hostWindow = null;
     this.sessionStore.flush();
     this.history.flush();

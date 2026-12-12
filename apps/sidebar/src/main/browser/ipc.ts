@@ -14,10 +14,23 @@ export function registerBrowserIpc(browser: BrowserManager): void {
   const ext = browser.extensions;
   const core = {
     "browser:state": () => (browser.ensureHost(), browser.snapshot()),
-    "browser:new-tab": (url) => (
+    "browser:new-tab": (url, opts) => (
       browser.ensureHost(),
-      browser.createTab(typeof url === "string" ? url : undefined, true, false)
+      browser.createTab(typeof url === "string" ? url : undefined, true, false, opts?.partition)
     ),
+    "browser:set-tab-partition": (uids, partition) => {
+      if (Array.isArray(uids) && typeof partition === "string") {
+        browser.setTabPartition(
+          uids.filter((u): u is string => typeof u === "string"),
+          partition,
+        );
+      }
+    },
+    "browser:set-private-tabs": (uids) => {
+      if (Array.isArray(uids)) browser.setPrivateTabUids(uids.filter((u): u is string => typeof u === "string"));
+    },
+    "browser:clear-partition-data": (partition) =>
+      typeof partition === "string" ? browser.clearPartitionData(partition) : { ok: false, error: "Invalid partition" },
     "browser:select-tab": (uid) => ifStr(uid, (s) => browser.pool.select(s)),
     "browser:close-tab": (uid) => ifStr(uid, (s) => browser.pool.close(s)),
     "browser:reopen-tab": () => browser.reopenClosedTab(),

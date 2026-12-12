@@ -8,7 +8,7 @@
   import EmbeddedOutliner from "../EmbeddedOutliner.svelte";
   import { describePaneSurface, isSurfaceLinkedToTask, type WorkspaceStageContext } from "./stage-context";
   import type { TerminalLaunchTarget } from "./terminal-actions";
-  import type { LeafPaneNode, PaneSurface } from "./types";
+  import { isTaskBrowserScoped, type LeafPaneNode, type PaneSurface } from "./types";
   import WorkspacePaneHeader from "./WorkspacePaneHeader.svelte";
   import WorkspacePanePicker from "./WorkspacePanePicker.svelte";
 
@@ -116,6 +116,18 @@
   const terminalMachineKnown = $derived(
     terminalRef ? agentsMachines().some((m) => m.id === terminalRef.environmentId) : false,
   );
+  const browserSessionScope = $derived.by(() => {
+    const task = ctx.timeline.activeTask;
+    if (!task || !ctx.onToggleTaskBrowserSession || !ctx.onClearTaskBrowserData) return null;
+    const toggle = ctx.onToggleTaskBrowserSession;
+    const clear = ctx.onClearTaskBrowserData;
+    return {
+      taskName: task.name,
+      scoped: isTaskBrowserScoped(task),
+      onToggle: () => toggle(task.id),
+      onClearData: () => clear(task.id),
+    };
+  });
   const isTransparent = $derived(surface?.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
 
@@ -159,7 +171,9 @@
         <BrowserHeader
           store={ctx.browserStore}
           tab={browserTab}
+          visibleTabs={ctx.getPickerLiveTabs?.()}
           showExtensions={focused || !multiPane}
+          sessionScope={browserSessionScope}
           onSelectTab={(uid: string) => {
             const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.uid === uid);
             ctx.onPickSurfaceForPane(
@@ -222,7 +236,13 @@
       {/if}
     {:else if surface.kind === "outliner"}
       {#if isPrimaryOutliner}
-        <EmbeddedOutliner active={focused} compact={multiPane} autoFocus={focused} targetThread={outlinerTarget} />
+        <EmbeddedOutliner
+          active={focused}
+          compact={multiPane}
+          autoFocus={focused}
+          targetThread={outlinerTarget}
+          onSecretChange={ctx.onOutlinerSecretChange}
+        />
       {:else}
         <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
           <div class="flex flex-col items-center gap-2">
@@ -270,11 +290,11 @@
         activeLayout={ctx.timeline.activeLayout}
         {paneId}
         {focused}
-        liveTabs={ctx.browserStore.snapshot.tabs}
-        agentThreads={ctx.getAgentThreads()}
-        canvasBoards={ctx.getCanvasBoards()}
+        liveTabs={ctx.getPickerLiveTabs?.() ?? ctx.browserStore.snapshot.tabs}
+        agentThreads={ctx.getPickerAgentThreads?.() ?? ctx.getAgentThreads()}
+        canvasBoards={ctx.getPickerCanvasBoards?.() ?? ctx.getCanvasBoards()}
         outlinerThreads={ctx.getOutlinerThreads()}
-        terminals={ctx.getTerminals()}
+        terminals={ctx.getPickerTerminals?.() ?? ctx.getTerminals()}
         canClose={multiPane}
         onPickSurface={(nextSurface: PaneSurface, title: string, split?: boolean) =>
           ctx.onPickSurfaceForPane(paneId, nextSurface, title, split)}

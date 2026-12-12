@@ -6,6 +6,7 @@
   import GutterRow from "../GutterRow.svelte";
   import { copyPlain } from "../copy";
   import { rowTint } from "../stance";
+  import RowHoverActions from "./RowHoverActions.svelte";
   import { closedItemRowId, closedToggleRowId } from "./sidebar-tree";
   import { closedItemKey } from "./task-items";
   import type { TaskClosedItem } from "./types";
@@ -97,19 +98,21 @@
             {item.title}
           </button>
         </GutterRow>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          tabindex={-1}
-          aria-label={copyPlain("browser.timeline.dismiss_closed")}
-          class="hidden size-4 shrink-0 self-center text-muted-foreground hover:text-foreground group-hover/row:inline-flex"
-          onclick={(e: MouseEvent) => {
-            e.stopPropagation();
-            onDismissItem(item);
-          }}
-        >
-          <Icon name="x" class="size-2.5" />
-        </Button>
+        <RowHoverActions group="row" selected={rowSelected}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            tabindex={-1}
+            aria-label={copyPlain("browser.timeline.dismiss_closed")}
+            class="size-4 text-muted-foreground hover:text-foreground"
+            onclick={(e: MouseEvent) => {
+              e.stopPropagation();
+              onDismissItem(item);
+            }}
+          >
+            <Icon name="x" class="size-2.5" />
+          </Button>
+        </RowHoverActions>
       </div>
     {/each}
   {/if}

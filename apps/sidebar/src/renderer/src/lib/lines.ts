@@ -8,6 +8,8 @@ import type { Row, Section } from "./outline";
 export interface CrossPost {
   id: Id;
   title: string;
+  /** True when this parent represents a private thread scope (rendered with hollow bullet). */
+  private?: boolean;
 }
 
 /** Not an entry: a selectable, foldable parent header grouping consecutive sibling rows that share
@@ -23,6 +25,8 @@ export interface GroupLine {
   parents: readonly CrossPost[];
   count: number;
   firstEntry: Id;
+  /** True when this group encapsulates private entries viewed from outside (auto-collapsed, inline peek). */
+  private?: boolean;
 }
 
 /** Not an entry: one line standing for By area's quiet areas, or a thread's crossed-off entries

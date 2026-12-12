@@ -160,8 +160,10 @@ const threadHandoff = createThreadHandoffEnvironmentAtoms(runtime);
 const vcs = createVcsEnvironmentAtoms(runtime);
 
 const NO_CONFIG = Atom.make<ServerConfig | null>(null);
-export const server = createServerEnvironmentAtoms(runtime, { initialConfigValueAtom: () => NO_CONFIG });
-
+export const server = createServerEnvironmentAtoms(runtime, {
+  initialConfigValueAtom: () => NO_CONFIG,
+  usageLimitSources: true,
+});
 const launchThread = createEnvironmentRpcCommand(runtime, {
   label: "lite:launch-thread",
   tag: ORCHESTRATION_V2_WS_METHODS.launchThread,

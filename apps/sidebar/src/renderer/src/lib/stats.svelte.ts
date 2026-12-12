@@ -13,6 +13,7 @@ import {
   type SlocReport,
   type StatsConfig,
   type StatsSnapshot,
+  type UsageLimitPlan,
   type WarnRule,
 } from "$shared/stats";
 
@@ -32,6 +33,7 @@ class StatsStore {
   availableHosts = $state<string[]>([]);
   slocs = $state<SlocReport[]>([]);
   appMemory = $state<AppMemoryStats | undefined>(undefined);
+  usageLimits = $state<UsageLimitPlan[]>([]);
   config = $state<StatsConfig>({
     defaultWarn: { ...DEFAULT_STATS_CONFIG.defaultWarn },
     overrides: {},
@@ -61,6 +63,7 @@ class StatsStore {
     this.availableHosts = snap.availableHosts;
     this.slocs = snap.slocs;
     this.appMemory = snap.appMemory;
+    this.usageLimits = snap.usageLimits ?? [];
     this.config = snap.config;
     this.polling = snap.polling;
   }

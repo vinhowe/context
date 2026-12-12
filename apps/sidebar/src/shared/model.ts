@@ -64,6 +64,7 @@ type Applier<K extends EventType> = (m: Model, ev: Envelope<K>) => void;
 function applyCreate(m: Model, ev: Envelope<"create">): void {
   const { entry, text, attachments } = ev.data;
   if (m.entries.has(entry)) return;
+  m.assignEntryOrdinal(entry);
   m.entries.set(entry, {
     id: entry,
     text,
@@ -135,8 +136,10 @@ const APPLIERS: { [K in EventType]?: Applier<K> } = {
     const e = m.entries.get(ev.data.entry);
     if (!e) return;
     const t = ev.data.title?.trim();
-    if (t?.length) e.title = t;
-    else delete e.title;
+    if (t?.length) {
+      e.title = t;
+      m.assignNamedOrdinal(ev.data.entry);
+    } else delete e.title;
     m.invalidateLists();
   },
   file: applyFile,
@@ -249,6 +252,31 @@ export class Model {
   /** Lists worked out from the model, kept until the next fact (every view asks again on every
    *  revision, several times over). */
   private readonly kept = new Map<string, readonly Entry[]>();
+  /** Stable 1-based ordinal assigned the first time a non-buffer entry receives a `title`. */
+  private readonly namedOrdinals = new Map<Id, number>();
+  private nextNamedOrdinal = 0;
+  /** Fallback 1-based creation ordinal for unnamed entries (e.g. an untitled private thread). */
+  private readonly entryOrdinals = new Map<Id, number>();
+  private nextEntryOrdinal = 0;
+
+  assignEntryOrdinal(id: Id): void {
+    if (!this.entryOrdinals.has(id)) this.entryOrdinals.set(id, ++this.nextEntryOrdinal);
+  }
+
+  assignNamedOrdinal(id: Id): void {
+    if (this.buffers.has(id) || this.namedOrdinals.has(id)) return;
+    this.namedOrdinals.set(id, ++this.nextNamedOrdinal);
+  }
+
+  /** Stable ordinal for a named non-buffer entry (never shifts on rename or delete). */
+  namedOrdinal(id: Id): number | undefined {
+    return this.buffers.has(id) ? undefined : this.namedOrdinals.get(id);
+  }
+
+  /** Stable display ordinal for a thread (`namedOrdinal`, falling back to entry creation ordinal). */
+  threadOrdinal(id: Id): number {
+    return this.namedOrdinal(id) ?? this.entryOrdinals.get(id) ?? 1;
+  }
 
   invalidateLists(): void {
     this.kept.clear();

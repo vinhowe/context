@@ -7,7 +7,7 @@ import type { BuildInfoSummary } from "@context/issues/client";
 import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
 import type { Attachment, Id } from "./model";
-import type { StatsConfig, StatsSnapshot } from "./stats";
+import type { StatsConfig, StatsSnapshot, UsageLimitPlan } from "./stats";
 import type { TaskManagerAction, TaskManagerActionResult, TaskManagerSnapshot } from "./task-manager";
 import type { Count } from "./usage";
 
@@ -206,6 +206,7 @@ export type ContextOpenTarget =
   | { kind: "canvas"; boardId?: string }
   | { kind: "browser"; url?: string }
   | { kind: "extensions" }
+  | { kind: "providers"; environmentId?: string }
   | { kind: "thread"; environmentId: string; threadId: string }
   | { kind: "draft"; entryId: Id; title: string; text: string }
   | {
@@ -268,6 +269,7 @@ export const CORE_IPC_SPEC = {
     openWriting: cmdCh("write:open")<[entry: Id]>(),
     openContext: cmdCh("context:open")<[target: ContextOpenTarget]>(),
     contextNotify: cmdCh("context:notify")<[notification: ContextAgentNotification]>(),
+    contextNotifyDismiss: cmdCh("context:notify-dismiss")<[key: string]>(),
     contextReady: cmdCh("context:ready")(),
     popOut: cmdCh("win:pop-out")<[thread: string]>(),
     inPrivate: cmdCh("attention:private")<[on: boolean]>(),
@@ -286,6 +288,7 @@ export const CORE_IPC_SPEC = {
     canvasFramesReload: cmdCh("canvas-frame:reload")<[frameId: string]>(),
     canvasFramesDispose: cmdCh("canvas-frame:dispose")(),
     openTaskManager: cmdCh("task-manager:open")(),
+    statsSetUsageLimits: cmdCh("stats:usage-limits")<[plans: UsageLimitPlan[]]>(),
   },
   on: {
     onRemindSaid: pushCh("remind:said")<{ entry: Id; day: string; words: string }>(),
@@ -302,6 +305,7 @@ export const CORE_IPC_SPEC = {
     onStatus: pushCh("wm:changed")<SidebarStatus>(),
     onUpdateChanged: pushCh("update:changed")<PendingUpdate | null>(),
     onStatsSnapshot: pushCh("stats:snapshot")<StatsSnapshot>(),
+    onStatsRefreshUsageLimits: pushCh("stats:refresh-usage-limits")<null>(),
     onTaskManagerSnapshot: pushCh("task-manager:snapshot")<TaskManagerSnapshot>(),
   },
   listen: {

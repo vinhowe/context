@@ -188,6 +188,7 @@ export interface AgentsViewProps {
   onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
+  hiddenThreadKeys?: ReadonlySet<string> | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onSplitThread?: ((environmentId: string, threadId: string) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
@@ -318,6 +319,38 @@ export function agentTerminalSummaries(): readonly AgentTerminalSummary[];
 export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string;
 export function terminalSummaryKey(environmentId: string, threadId: string, terminalId: string): string;
 export function openTerminalSession(req: OpenTerminalRequest): Promise<OpenedTerminalHandle | null>;
+export type AgentUsageLimitPace = "ahead" | "on" | "under";
+export type AgentUsageLimitTone = "neutral" | "warn" | "critical";
+
+export interface AgentUsageLimitWindow {
+  readonly id: string;
+  readonly kind: "session" | "weekly" | "monthly" | "other";
+  readonly label: string;
+  readonly remainingPercent: number;
+  readonly paceRemainingPercent: number | null;
+  readonly pace: AgentUsageLimitPace | null;
+  readonly resetsAt?: string;
+}
+
+export interface AgentUsageLimitPlan {
+  readonly id: string;
+  readonly driver: string;
+  readonly label: string;
+  readonly primaryWindow: AgentUsageLimitWindow;
+  readonly windows: readonly AgentUsageLimitWindow[];
+  readonly tone: AgentUsageLimitTone;
+  readonly resetCreditsCount: number;
+  readonly resetCreditsLabel?: string;
+  readonly resetCreditsNextExpiresAt?: string;
+  readonly sourceLabel?: string;
+  readonly environmentId?: string;
+  readonly accountCount: number;
+  readonly checkedAt?: string;
+}
+
+export function agentUsageLimits(now?: number): readonly AgentUsageLimitPlan[];
+export function refreshAgentUsageLimits(): Promise<void>;
+
 export function closeTerminalSession(
   environmentId: string,
   input: { readonly threadId: string; readonly terminalId?: string; readonly deleteHistory?: boolean },

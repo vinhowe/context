@@ -26,6 +26,7 @@
   import StatTile from "./StatTile.svelte";
   import StatTooltipBody from "./StatTooltipBody.svelte";
   import StatsEditor from "./StatsEditor.svelte";
+  import UsageLimitsRow from "./UsageLimitsRow.svelte";
   import { statsStore } from "./stats.svelte";
 
   /** Compact view fits up to 10 tiles across 2 crisp 5-column rows. */
@@ -90,7 +91,7 @@
 
 <aside aria-label={copyPlain("sidebar.stats.title")} data-stats-dashboard class="shrink-0 px-2 pb-2 select-none">
   <div data-surface="pod" class="surface-pod rounded-pod border p-1.5">
-    {#if statsStore.disks.length === 0 && memories.length === 0 && slocs.length === 0 && !appMemory}
+    {#if statsStore.disks.length === 0 && memories.length === 0 && slocs.length === 0 && !appMemory && statsStore.usageLimits.length === 0}
       <div class="flex h-6 items-center justify-between px-1.5 text-2xs text-muted-foreground/80">
         <span><Copy id="sidebar.stats.scanning" /></span>
         <Tooltip label={copyPlain("sidebar.stats.refresh_title")} side="top" align="end">
@@ -105,6 +106,7 @@
         </Tooltip>
       </div>
     {:else}
+      <UsageLimitsRow plans={statsStore.usageLimits} expanded={statsStore.expanded} />
       <div
         style:grid-template-columns="repeat({gridCols}, minmax(0, 1fr))"
         class="scroll-quiet grid gap-1 overflow-y-auto {statsStore.expanded ? 'max-h-44' : 'max-h-28'}"

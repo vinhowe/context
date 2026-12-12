@@ -36,7 +36,7 @@
       const stance = e && stanceOf(e);
       return {
         id: p.entry,
-        html: renderMarkdown(withRefs(m, e?.text ?? "", view.current?.id)),
+        html: renderMarkdown(withRefs(m, e?.text ?? "", view.current?.id, view.hidden)),
         term: termOf(m, p, view.today),
         stance,
       };

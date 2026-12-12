@@ -1,5 +1,6 @@
 export const TASK_COLORS = ["blue", "emerald", "amber", "violet", "rose", "cyan"] as const;
 export type TaskColorId = (typeof TASK_COLORS)[number];
+export type TaskBrowserSessionMode = "shared" | "scoped";
 
 export interface TaskTabSnapshot {
   readonly uid: string;
@@ -132,6 +133,12 @@ export interface TimelineTask {
   readonly lastOutlinerThreadId?: string;
   readonly layout?: WorkspaceLayout;
   readonly splitGroups?: readonly WorkspaceLayout[];
+  /** True when explicitly marked private or linked to a private Outliner thread (mirrored for sync cold-boot safety). */
+  readonly private?: boolean;
+  /** Cached discreet label (`Thread N`) mirrored from Outliner Model so cold boot never flashes the real title. */
+  readonly privateLabel?: string;
+  /** Per-task Chrome session isolation: private tasks default fail-closed to `"scoped"`. */
+  readonly browserSession?: TaskBrowserSessionMode;
 }
 
 export interface WorkSession {
@@ -212,4 +219,22 @@ export function agentLinkKey(environmentId: string, threadId: string): string {
 
 export function terminalLinkKey(environmentId: string, threadId: string, terminalId: string): string {
   return `${environmentId}/${threadId}/${terminalId}`;
+}
+
+export function isTaskPrivate(task: TimelineTask): boolean {
+  return task.private === true;
+}
+
+/** Whether tabs in `task` use an isolated persistent Chrome partition (`persist:context-task-<id>`).
+ *  Private tasks fail closed to scoped unless the user explicitly chooses `"shared"`. */
+export function isTaskBrowserScoped(task: TimelineTask): boolean {
+  if (task.browserSession === "scoped") return true;
+  if (task.browserSession === "shared") return false;
+  return task.private === true;
+}
+
+/** Discreet label for a task row: real name when public or active, `Thread N` (or fallback) when inactive private. */
+export function taskDisplayLabel(task: TimelineTask, active: boolean, fallbackOrdinal = 1): string {
+  if (!isTaskPrivate(task) || active) return task.name;
+  return task.privateLabel ?? `Task ${String(fallbackOrdinal)}`;
 }

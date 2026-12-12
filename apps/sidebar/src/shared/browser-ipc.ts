@@ -11,6 +11,16 @@ import type {
 export const BROWSER_PARTITION = "persist:browser";
 export const DEVTOOLS_DIVIDER_PX = 5;
 
+/** Persistent Electron partition for a task with an isolated browser session. */
+export function taskBrowserPartition(taskId: string): string {
+  return `persist:context-task-${taskId}`;
+}
+
+/** True when `partition` is a task-scoped partition rather than the shared default browser session. */
+export function isScopedBrowserPartition(partition: string | undefined): boolean {
+  return Boolean(partition && partition !== BROWSER_PARTITION);
+}
+
 const MIN_PAGE_WIDTH = 240;
 const MIN_DEVTOOLS_WIDTH = 260;
 const DEFAULT_DEVTOOLS_RATIO = 0.42;
@@ -47,6 +57,7 @@ export interface BrowserTabSummary {
   readonly security: BrowserSiteInfo["security"];
   readonly pinned: boolean;
   readonly pinnedUrl?: string;
+  readonly partition?: string;
 }
 
 export type BrowserDownloadStatus = "progressing" | "paused" | "completed" | "cancelled" | "interrupted";
@@ -183,7 +194,12 @@ export type BrowserHostCommand =
   | "pane-focus-up"
   | "pane-focus-down"
   | "pane-focus-prev"
-  | "pane-focus-next";
+  | "pane-focus-next"
+  | "pause-task";
+
+interface BrowserNewTabOptions {
+  readonly partition?: string;
+}
 
 const req = <A extends unknown[] = [], R = undefined>() => null as unknown as { args: A; result: R };
 const push = <P>() => null as unknown as P;
@@ -191,7 +207,10 @@ const push = <P>() => null as unknown as P;
 /** Single source of truth for browser request channels (compile-time types + runtime preload allowlist). */
 export const BROWSER_REQUESTS = {
   "browser:state": req<[], BrowserStateSnapshot>(),
-  "browser:new-tab": req<[url?: string], string | null>(),
+  "browser:new-tab": req<[url?: string, opts?: BrowserNewTabOptions], string | null>(),
+  "browser:set-tab-partition": req<[uids: readonly string[], partition: string]>(),
+  "browser:set-private-tabs": req<[uids: readonly string[]]>(),
+  "browser:clear-partition-data": req<[partition: string], BrowserActionResult>(),
   "browser:select-tab": req<[uid: string]>(),
   "browser:close-tab": req<[uid: string]>(),
   "browser:reopen-tab": req<[], string | null>(),

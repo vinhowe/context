@@ -141,7 +141,13 @@ export class BrowserStore {
   }
 
   // Convenience shorthands shared with timeline workspace coordination.
-  openTab = (url?: string): Promise<string | null> => this.api.newTab(url);
+  openTab = (url?: string, partition?: string): Promise<string | null> =>
+    this.api.newTab(url, partition ? { partition } : undefined);
+  setTabPartition = (uids: readonly string[], partition: string): Promise<undefined> =>
+    this.api.setTabPartition(uids, partition);
+  setPrivateTabs = (uids: readonly string[]): void => void this.api.setPrivateTabs(uids);
+  clearPartitionData = (partition: string): Promise<BrowserActionResult> =>
+    this.runAction(this.api.clearPartitionData(partition));
   reopenTab = (): Promise<string | null> => this.api.reopenTab();
   selectTab = (uid: string): void => void this.api.selectTab(uid);
   closeTab = (uid: string): void => void this.api.closeTab(uid);
