@@ -1,6 +1,7 @@
 // The outline's undo/redo: a linear stack of actions for this session. Each step keeps the
 // batch it appended and that batch's inverse (computed before it applied). Undo appends the
 // inverse; redo appends the inverse's inverse. Nothing in the log is ever removed or rewritten.
+import { inheritPrivateThreads } from "$shared/privacy";
 import { inverseOf, isUndoable } from "$shared/undo";
 import type { Draft } from "$shared/model";
 import { store } from "./store.svelte";
@@ -24,11 +25,12 @@ function push(stack: Step[], step: Step): void {
  *  stopped (W14), so undo takes them back; otherwise they're moving around, and aren't. Applied
  *  here at once (store.svelte.ts), so it resolves at once: nothing after it waits for main. */
 export function perform(label: string, drafts: Draft[], { tasks = false } = {}): Promise<string[]> {
-  const undoable = isUndoable(drafts, { tasks });
-  const inverse = undoable ? inverseOf(drafts, store.model) : [];
-  const ids = store.append(drafts);
+  const expanded = inheritPrivateThreads(store.model, drafts);
+  const undoable = isUndoable(expanded, { tasks });
+  const inverse = undoable ? inverseOf(expanded, store.model) : [];
+  const ids = store.append(expanded);
   if (undoable) {
-    push(undoStack, { label, applied: drafts, inverse });
+    push(undoStack, { label, applied: expanded, inverse });
     redoStack.length = 0;
   }
   return Promise.resolve(ids);
