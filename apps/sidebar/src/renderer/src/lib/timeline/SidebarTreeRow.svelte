@@ -71,8 +71,8 @@
     <span
       data-row-action
       class={cn(
-        "absolute top-0.5 right-0.5 z-10 hidden h-5 items-center rounded-r-control bg-linear-to-l to-transparent pr-0.5 pl-3 group-hover/row:flex",
-        selected ? "from-sidebar-accent via-sidebar-accent/95" : "from-sidebar via-sidebar/95",
+        "absolute top-0.5 right-0.5 z-10 hidden h-5 items-center rounded-r-control bg-linear-to-l to-transparent pr-0.5 pl-5 group-hover/row:flex",
+        selected ? "from-sidebar-accent from-75% via-sidebar-accent/95" : "from-sidebar from-75% via-sidebar/95",
       )}
     >
       {@render actions()}

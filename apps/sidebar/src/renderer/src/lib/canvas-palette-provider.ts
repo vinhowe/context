@@ -6,6 +6,8 @@ export interface CanvasPaletteBridgeDeps {
   readonly copyStore: CopyStore;
   readonly openQuickPalette: () => void;
   readonly onOpenBoard: (boardId: string, split?: boolean) => void;
+  /** Called when Canvas itself activates a different board (e.g. via Canvas's own board drawer). */
+  readonly onCanvasBoardChanged?: (boardId: string) => void;
   readonly getHiddenBoardIds?: () => ReadonlySet<string>;
 }
 
@@ -103,10 +105,22 @@ async function searchCanvasBoards(
 export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): CanvasPaletteBridge {
   let source: CanvasPaletteSource | null = null;
   let active = false;
+  let pendingBoardId: string | null = null;
+  let lastRequestedBoardId: string | null = null;
+
+  const selectBoard = (boardId: string): void => {
+    lastRequestedBoardId = boardId;
+    if (source) {
+      pendingBoardId = null;
+      source.selectBoard(boardId);
+    } else {
+      pendingBoardId = boardId;
+    }
+  };
 
   const openBoard = (boardId: string, split = false): void => {
     deps.onOpenBoard(boardId, split);
-    source?.selectBoard(boardId);
+    selectBoard(boardId);
   };
 
   return {
@@ -114,6 +128,18 @@ export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): Canvas
       openPalette: deps.openQuickPalette,
       registerSource: (next) => {
         source = next;
+        if (next && pendingBoardId) {
+          const target = pendingBoardId;
+          pendingBoardId = null;
+          if (next.getActiveBoardId() !== target) next.selectBoard(target);
+        }
+      },
+      onBoardChange: (boardId) => {
+        // Ignore echoes of our own host-initiated selectBoard or initial boot while a host board is pending.
+        if (pendingBoardId && boardId !== pendingBoardId) return;
+        if (boardId === lastRequestedBoardId) return;
+        lastRequestedBoardId = boardId;
+        deps.onCanvasBoardChanged?.(boardId);
       },
     },
     provider: {
@@ -132,9 +158,7 @@ export function createCanvasPaletteBridge(deps: CanvasPaletteBridgeDeps): Canvas
     setActive: (next) => {
       active = next;
     },
-    selectBoard: (boardId) => {
-      source?.selectBoard(boardId);
-    },
+    selectBoard,
     getActiveBoardId: () => source?.getActiveBoardId() ?? null,
     getBoards: () =>
       source && !source.isGuest()

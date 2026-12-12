@@ -140,6 +140,15 @@
     copyStore,
     openQuickPalette: () => mruStore.toggleQuick(),
     onOpenBoard: (boardId, split) => ws.openCanvasBoard(boardId, split),
+    onCanvasBoardChanged: (boardId) => {
+      const layout = timeline.activeLayout;
+      if (!layout) return;
+      const paneId = primaryPaneIdForKind(layout, "canvas");
+      if (!paneId) return;
+      const leaf = listLeaves(layout.root).find((l) => l.id === paneId);
+      if (leaf?.surface.kind === "canvas" && leaf.surface.boardId === boardId) return;
+      ws.openCanvasBoard(boardId, false);
+    },
     getHiddenBoardIds: () => hiddenSurfaces.boards,
   });
 
@@ -802,7 +811,6 @@
     onOpenCanvasBoard={ws.openCanvasBoard}
     onOpenTerminal={ws.openTerminal}
     onSplitSurface={ws.splitWithSurface}
-    onCreateTask={timelineHost.createTaskAndOpen}
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onPauseTask={timelineHost.pauseTaskAndRestore}
     onDeleteTask={timelineHost.deleteTaskAndSync}

@@ -9,7 +9,7 @@
   import type { VimMode } from "../editor";
   import GutterMark from "../GutterMark.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
-  import { copyPlain, draftPlaceholder } from "../copy";
+  import { copyPlain } from "../copy";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import type { BrowserStore } from "../browser/browser.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
@@ -82,7 +82,6 @@
     onOpenCanvasBoard,
     onOpenTerminal,
     onSplitSurface,
-    onCreateTask,
     onSwitchTask,
     onPauseTask,
     onDeleteTask,
@@ -133,7 +132,6 @@
       workspaceId?: string | null,
     ) => void;
     onSplitSurface: (surface: PaneSurface) => void;
-    onCreateTask: (name: string) => TimelineTask | null;
     onSwitchTask: (taskId: string) => void;
     onPauseTask: () => void;
     onDeleteTask: (taskId: string) => void;
@@ -154,7 +152,6 @@
   let editVimMode = $state<VimMode | null>(null);
   let lastFocusSeq = 0;
 
-  let newTaskName = $state("");
   let linkPickerTarget = $state<{
     readonly taskId: string;
     readonly tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals";
@@ -219,13 +216,6 @@
   const linkPickerTask = $derived<TimelineTask | null>(
     linkPickerTarget ? (timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
   );
-  const taskQuery = $derived(newTaskName.trim().toLowerCase());
-  const matchingOutlinerNodes = $derived.by(() => {
-    if (!taskQuery) return [];
-    const exactHidden = hiddenOutlinerThreads.filter((t) => isExactNameMatch(newTaskName, t.title));
-    const visibleMatches = outlinerThreads.filter((t) => t.title.toLowerCase().includes(taskQuery));
-    return [...exactHidden, ...visibleMatches].slice(0, 4);
-  });
 
   const treeRows = $derived(
     buildSidebarTreeRows({
@@ -298,20 +288,6 @@
   function toggleClosedExpand(taskId: string): void {
     if (expandedClosed.has(taskId)) expandedClosed.delete(taskId);
     else expandedClosed.add(taskId);
-  }
-
-  function handleCreateTask(event: SubmitEvent): void {
-    event.preventDefault();
-    const exactNode =
-      outlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery) ??
-      hiddenOutlinerThreads.find((t) => t.title.trim().toLowerCase() === taskQuery);
-    if (exactNode) {
-      onPromoteOutlinerTask(exactNode);
-      newTaskName = "";
-      return;
-    }
-    const created = onCreateTask(newTaskName);
-    if (created) newTaskName = "";
   }
 
   function handleNewTabInTask(taskId: string): void {
@@ -400,10 +376,17 @@
     inlineNewTask = null;
     editVimMode = null;
     if (spec && name) {
-      const created = timeline.createTaskRelative(spec.anchorTaskId, name, spec.position);
-      if (created) {
-        onPruneSlots();
-        setCursor(taskRowId(created.id));
+      const exactNode =
+        outlinerThreads.find((t) => isExactNameMatch(name, t.title)) ??
+        hiddenOutlinerThreads.find((t) => isExactNameMatch(name, t.title));
+      if (exactNode) {
+        onPromoteOutlinerTask(exactNode);
+      } else {
+        const created = timeline.createTaskRelative(spec.anchorTaskId, name, spec.position);
+        if (created) {
+          onPruneSlots();
+          setCursor(taskRowId(created.id));
+        }
       }
     }
     void tick().then(focusTree);
@@ -776,50 +759,6 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 flex-col border-t border-sidebar-border" data-task-timeline>
-  <form class="flex items-center gap-1 px-2 pt-2 pb-1.5" onsubmit={handleCreateTask}>
-    <input
-      bind:value={newTaskName}
-      type="text"
-      aria-label={copyPlain("browser.timeline.new_task_placeholder")}
-      placeholder={copyPlain("browser.timeline.new_task_placeholder")}
-      class={cn(
-        "h-7 min-w-0 flex-1 rounded-control border border-sidebar-border bg-background px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/25",
-        draftPlaceholder("browser.timeline.new_task_placeholder"),
-      )}
-    />
-    <Button
-      type="submit"
-      variant="ghost"
-      size="icon-sm"
-      tabindex={-1}
-      disabled={!newTaskName.trim()}
-      aria-label={copyPlain("browser.timeline.start_task")}
-      class="text-muted-foreground"
-    >
-      <Icon name="plus" />
-    </Button>
-  </form>
-
-  {#if matchingOutlinerNodes.length > 0}
-    <div class="mx-2 mb-1.5 flex flex-col gap-0.5 rounded-control border border-sidebar-border bg-background p-1">
-      {#each matchingOutlinerNodes as node (node.id)}
-        <button
-          type="button"
-          tabindex={-1}
-          class="flex h-6 items-center gap-1.5 rounded-sm px-1.5 text-left text-xs text-foreground transition-colors hover:bg-sidebar-accent"
-          onclick={() => {
-            onPromoteOutlinerTask(node);
-            newTaskName = "";
-          }}
-        >
-          <Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate">{node.title}</span>
-          <span class="shrink-0 text-2xs text-muted-foreground"><Copy id="browser.timeline.link_node_hint" /></span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-
   <div
     bind:this={treeEl}
     role="tree"

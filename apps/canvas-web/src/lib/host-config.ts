@@ -52,6 +52,7 @@ export interface CanvasPaletteSource {
 export interface CanvasPaletteHost {
   readonly openPalette: () => void;
   readonly registerSource: (source: CanvasPaletteSource | null) => void;
+  readonly onBoardChange?: ((boardId: string) => void) | undefined;
 }
 
 /** Host environment configuration for standalone `canvas-web` vs embedded Electron Context tab. */

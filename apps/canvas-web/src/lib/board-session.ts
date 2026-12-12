@@ -131,6 +131,10 @@ function writeStoredBoardId(boardId: string): void {
 export function readBoardIdFromUrl(search?: string): string {
   const host = getCanvasHostConfig();
   if (!host.syncUrl && search === undefined) {
+    // When embedded with an explicit board ID from the host pane, honor it over stale localStorage.
+    if (host.embedded && host.initialBoardId && host.initialBoardId !== "home") {
+      return host.initialBoardId;
+    }
     return readStoredBoardId() ?? host.initialBoardId;
   }
   const raw = search ?? (typeof window !== "undefined" ? window.location.search : "");
@@ -468,6 +472,7 @@ class BoardSessionController<
     this.lastKnownTitle = null;
     this.boot = { ...this.boot, boardId: cleanId };
     this.hooks.onSessionResolved(this.boot);
+    getCanvasHostConfig().paletteHost?.onBoardChange?.(cleanId);
     this.publishResources();
     nextSync.start();
 
