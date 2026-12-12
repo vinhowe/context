@@ -1,55 +1,28 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
-  import type { AgentTerminalSummary, AgentThreadSummary } from "@context/agents";
   import { Badge, Button, Icon, Kbd, cn } from "@context/ui";
-  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { normalizeBrowserUrl } from "$shared/browser-url";
   import type { BrowserHistoryEntry } from "$shared/chrome-import";
   import { highlightText, type InlineCompletion } from "../browser/omnibox";
-  import type { BrowserStore } from "../browser/browser.svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { buildPanePickerModel, type PanePickerChoice } from "./pane-picker-model";
-  import { getWorkspaceTerminalLaunchPlan, type TerminalLaunchTarget } from "./terminal-actions";
-  import type { CanvasBoardOption, OutlinerThreadOption, PaneSurface, TimelineTask, WorkspaceLayout } from "./types";
+  import { getWorkspaceTerminalLaunchPlan } from "./terminal-actions";
+  import { useWorkspaceController } from "./workspace-controller.svelte";
 
   const {
-    browserStore,
-    activeTask,
-    activeLayout,
     paneId,
     focused = true,
-    liveTabs,
-    agentThreads,
-    canvasBoards,
-    outlinerThreads,
-    terminals = [],
     canClose,
-    onPickSurface,
-    onOpenUrl,
-    onCreateOutliner,
-    onCreateCanvas,
-    onCreateTerminal,
     onCancel,
   }: {
-    browserStore: BrowserStore;
-    activeTask: TimelineTask | null;
-    activeLayout?: WorkspaceLayout | undefined;
-    paneId?: string | undefined;
+    paneId: string;
     focused?: boolean | undefined;
-    liveTabs: readonly BrowserTabSummary[];
-    agentThreads: readonly AgentThreadSummary[];
-    canvasBoards: readonly CanvasBoardOption[];
-    outlinerThreads: readonly OutlinerThreadOption[];
-    terminals?: readonly AgentTerminalSummary[];
     canClose: boolean;
-    onPickSurface: (surface: PaneSurface, title: string, split?: boolean) => void;
-    onOpenUrl: (url?: string, split?: boolean) => void;
-    onCreateOutliner: (name: string) => Promise<void>;
-    onCreateCanvas: (title: string) => Promise<void>;
-    onCreateTerminal?: (target?: TerminalLaunchTarget) => Promise<void>;
     onCancel: () => void;
   } = $props();
+
+  const ctrl = useWorkspaceController();
 
   let draftQuery = $state("");
   let typedPrefix = $state("");
@@ -64,13 +37,14 @@
 
   const terminalPlan = $derived(
     getWorkspaceTerminalLaunchPlan({
-      task: activeTask,
-      layout: activeLayout,
+      task: ctrl.timeline.activeTask,
+      layout: ctrl.timeline.activeLayout,
       paneId,
-      agentThreads,
-      terminals,
+      agentThreads: ctrl.agentThreads,
+      terminals: ctrl.terminals,
     }),
   );
+  const defTarget = $derived(terminalPlan.defaultTarget);
 
   function cancelSuggestTimer(): void {
     if (!suggestTimer) return;
@@ -89,27 +63,28 @@
     });
   }
 
+  function buildPickerModel(query: string, history: readonly BrowserHistoryEntry[]) {
+    return buildPanePickerModel({
+      query,
+      activeTask: ctrl.timeline.activeTask,
+      liveTabs: ctrl.liveTabs,
+      agentThreads: ctrl.agentThreads,
+      canvasBoards: ctrl.canvasBoards,
+      outlinerThreads: ctrl.outlinerThreads,
+      terminals: ctrl.terminals,
+      terminalTargets: terminalPlan.targets,
+      history,
+      searchSuggestions,
+    });
+  }
+
   function refreshOmnibox(typed: string, allowInline: boolean): void {
     const seq = ++querySeq;
     cancelSuggestTimer();
-    void browserStore.api.listHistory(typed, 20).then((rows) => {
+    void ctrl.browserStore.api.listHistory(typed, 20).then((rows) => {
       if (seq !== querySeq) return;
       historyResults = rows;
-      if (allowInline) {
-        const next = buildPanePickerModel({
-          query: typed,
-          activeTask,
-          liveTabs,
-          agentThreads,
-          canvasBoards,
-          outlinerThreads,
-          terminals,
-          terminalTargets: terminalPlan.targets,
-          history: rows,
-          searchSuggestions,
-        });
-        applyInlineAutofill(typed, next.inlineCompletion);
-      }
+      if (allowInline) applyInlineAutofill(typed, buildPickerModel(typed, rows).inlineCompletion);
     });
     const clean = typed.trim();
     if (clean.length < 2) {
@@ -118,7 +93,7 @@
     }
     suggestTimer = setTimeout(() => {
       suggestTimer = null;
-      void browserStore.api.suggestSearch(clean).then((list) => {
+      void ctrl.browserStore.api.suggestSearch(clean).then((list) => {
         if (seq === querySeq) searchSuggestions = list;
       });
     }, 120);
@@ -137,21 +112,7 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  const model = $derived(
-    buildPanePickerModel({
-      query: typedPrefix,
-      activeTask,
-      liveTabs,
-      agentThreads,
-      canvasBoards,
-      outlinerThreads,
-      terminals,
-      terminalTargets: terminalPlan.targets,
-      history: historyResults,
-      searchSuggestions,
-    }),
-  );
-
+  const model = $derived(buildPickerModel(typedPrefix, historyResults));
   const filtered = $derived(model.choices);
   const clampedIndex = $derived(filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1));
 
@@ -164,21 +125,21 @@
   function runChoice(choice: PanePickerChoice, split = false): void {
     cancelSuggestTimer();
     if (choice.kind === "surface") {
-      onPickSurface(choice.surface, choice.title, split);
+      ctrl.pickSurfaceForPane(paneId, choice.surface, choice.title, split);
       return;
     }
     if (choice.kind === "create-terminal") {
-      void onCreateTerminal?.(choice.target);
+      void ctrl.createTerminalForPane(paneId, choice.target);
       return;
     }
     const target = choice.kind === "search" ? normalizeBrowserUrl(choice.query) : choice.url;
-    onOpenUrl(target, split);
+    ctrl.openNewBrowserTab(target, paneId, split);
   }
 
   function submitCurrent(split: boolean): void {
     if (inlineCompletion && clampedIndex === 0 && draftQuery === inlineCompletion.fullText) {
       cancelSuggestTimer();
-      onOpenUrl(inlineCompletion.url, split);
+      ctrl.openNewBrowserTab(inlineCompletion.url, paneId, split);
       return;
     }
     const chosen = filtered[clampedIndex];
@@ -187,7 +148,7 @@
       return;
     }
     const trimmed = draftQuery.trim();
-    if (trimmed) onOpenUrl(normalizeBrowserUrl(trimmed), split);
+    if (trimmed) ctrl.openNewBrowserTab(normalizeBrowserUrl(trimmed), paneId, split);
   }
 
   function handleInput(event: Event): void {
@@ -197,13 +158,11 @@
     typedPrefix = raw;
     selectedIndex = 0;
     inlineCompletion = null;
-    const isDelete = inputEv.inputType.startsWith("delete");
-    refreshOmnibox(raw, !isDelete);
+    refreshOmnibox(raw, !inputEv.inputType.startsWith("delete"));
   }
 
   function acceptHighlighted(): void {
-    const picked = filtered[clampedIndex];
-    const next = picked?.acceptText;
+    const next = filtered[clampedIndex]?.acceptText;
     if (!next) return;
     draftQuery = next;
     typedPrefix = next;
@@ -242,7 +201,7 @@
 
   function createTitle(fallback: string): string {
     const trimmed = typedPrefix.trim();
-    return trimmed.length > 0 ? trimmed : (activeTask?.name ?? fallback);
+    return trimmed.length > 0 ? trimmed : (ctrl.timeline.activeTask?.name ?? fallback);
   }
 </script>
 
@@ -269,7 +228,8 @@
         variant="outline"
         size="sm"
         class="h-6 px-2 text-2xs"
-        onclick={() => onOpenUrl(typedPrefix.trim() ? normalizeBrowserUrl(typedPrefix.trim()) : undefined)}
+        onclick={() =>
+          ctrl.openNewBrowserTab(typedPrefix.trim() ? normalizeBrowserUrl(typedPrefix.trim()) : undefined, paneId)}
       >
         <Icon name="globe" class="size-3" />
         <span><Copy id="browser.multiplex.new_tab" /></span>
@@ -278,7 +238,7 @@
         variant="outline"
         size="sm"
         class="h-6 px-2 text-2xs"
-        onclick={() => void onCreateOutliner(createTitle("Workspace notes"))}
+        onclick={() => void ctrl.createOutlinerForPane(paneId, createTitle("Workspace notes"))}
       >
         <Icon name="list-tree" class="size-3" />
         <span><Copy id="browser.multiplex.new_outliner" /></span>
@@ -287,43 +247,40 @@
         variant="outline"
         size="sm"
         class="h-6 px-2 text-2xs"
-        onclick={() => void onCreateCanvas(createTitle("Workspace board"))}
+        onclick={() => void ctrl.createCanvasForPane(paneId, createTitle("Workspace board"))}
       >
         <Icon name="pen" class="size-3" />
         <span><Copy id="browser.multiplex.new_canvas" /></span>
       </Button>
-      {#if onCreateTerminal}
-        {@const defTarget = terminalPlan.defaultTarget}
-        <div class="inline-flex max-w-full items-center gap-0.5">
-          <Button
-            variant="outline"
-            size="sm"
-            class="h-6 max-w-52 px-2 text-2xs"
-            onclick={() => void onCreateTerminal(defTarget ?? undefined)}
-          >
-            <Icon name="terminal" class="size-3 shrink-0" />
-            <span class="shrink-0"><Copy id="browser.multiplex.new_terminal" /></span>
-            {#if defTarget}
-              <span class="min-w-0 truncate font-normal text-muted-foreground">{defTarget.shortLabel}</span>
-            {/if}
-          </Button>
-          {#if terminalPlan.targets.length > 1}
-            <Button
-              variant={showTerminalTargets ? "secondary" : "outline"}
-              size="icon-xs"
-              class="h-6 w-6"
-              aria-label={copyPlain("browser.multiplex.choose_terminal_target")}
-              aria-expanded={showTerminalTargets}
-              onclick={() => (showTerminalTargets = !showTerminalTargets)}
-            >
-              <Icon name={showTerminalTargets ? "chevron-up" : "chevron-down"} class="size-3" />
-            </Button>
+      <div class="inline-flex max-w-full items-center gap-0.5">
+        <Button
+          variant="outline"
+          size="sm"
+          class="h-6 max-w-52 px-2 text-2xs"
+          onclick={() => void ctrl.createTerminalForPane(paneId, defTarget ?? undefined)}
+        >
+          <Icon name="terminal" class="size-3 shrink-0" />
+          <span class="shrink-0"><Copy id="browser.multiplex.new_terminal" /></span>
+          {#if defTarget}
+            <span class="min-w-0 truncate font-normal text-muted-foreground">{defTarget.shortLabel}</span>
           {/if}
-        </div>
-      {/if}
+        </Button>
+        {#if terminalPlan.targets.length > 1}
+          <Button
+            variant={showTerminalTargets ? "secondary" : "outline"}
+            size="icon-xs"
+            class="h-6 w-6"
+            aria-label={copyPlain("browser.multiplex.choose_terminal_target")}
+            aria-expanded={showTerminalTargets}
+            onclick={() => (showTerminalTargets = !showTerminalTargets)}
+          >
+            <Icon name={showTerminalTargets ? "chevron-up" : "chevron-down"} class="size-3" />
+          </Button>
+        {/if}
+      </div>
     </div>
 
-    {#if showTerminalTargets && onCreateTerminal && terminalPlan.targets.length > 1}
+    {#if showTerminalTargets && terminalPlan.targets.length > 1}
       <div class="flex flex-col gap-0.5 rounded-control border border-border/70 bg-surface p-1">
         {#each terminalPlan.targets as target, idx (target.key)}
           <button
@@ -332,7 +289,7 @@
             class="flex w-full items-center gap-2 rounded-control px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
             onclick={() => {
               showTerminalTargets = false;
-              void onCreateTerminal(target);
+              void ctrl.createTerminalForPane(paneId, target);
             }}
           >
             <Icon name={target.kind === "agent" ? "bot" : "terminal"} class="size-3 shrink-0 text-muted-foreground" />

@@ -30,7 +30,7 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
       "../timeline/TimelineTaskCard.svelte",
       "../timeline/TaskTimelineSidebar.svelte",
       "../timeline/TimelineClosedTabs.svelte",
-      "../timeline/WorkspaceMruSwitcher.svelte",
+      "../timeline/MruSwitcher.svelte",
       "../timeline/TaskLinkPicker.svelte",
     ];
     for (const rel of timelineFiles) {

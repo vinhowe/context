@@ -38,7 +38,7 @@ const TIMELINE_DIR = import.meta.dirname;
 const MAIN_DIR = resolve(TIMELINE_DIR, "../../../../main");
 const T0 = Date.UTC(2026, 11, 11, 18, 0, 0);
 
-const ACTIVE_TAB_UID_ALLOWED = new Set(["browser-bridge.ts", "multiplex-controller.svelte.ts", "WorkspacePane.svelte"]);
+const ACTIVE_TAB_UID_ALLOWED = new Set(["browser-bridge.ts", "workspace-controller.svelte.ts", "WorkspacePane.svelte"]);
 
 function readText(path: string): string {
   return readFileSync(path, "utf8");

@@ -1,15 +1,14 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { agentsMachines, AgentTerminalPane, AgentThreadPane } from "@context/agents";
-  import { Button, Icon, cn } from "@context/ui";
+  import { Button, Icon, Tooltip, cn } from "@context/ui";
   import BrowserHeader from "../browser/BrowserHeader.svelte";
   import BrowserViewport from "../browser/BrowserViewport.svelte";
+  import { copyPlain } from "../copy";
   import EmbeddedCanvas from "../EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "../EmbeddedOutliner.svelte";
-  import { describePaneSurface, isSurfaceLinkedToTask, type WorkspaceStageContext } from "./stage-context";
-  import type { TerminalLaunchTarget } from "./terminal-actions";
   import { isTaskBrowserScoped, type LeafPaneNode, type PaneSurface } from "./types";
-  import WorkspacePaneHeader from "./WorkspacePaneHeader.svelte";
+  import { describePaneSurface, isSurfaceLinkedToTask, useWorkspaceController } from "./workspace-controller.svelte";
   import WorkspacePanePicker from "./WorkspacePanePicker.svelte";
 
   const {
@@ -18,15 +17,17 @@
     zoomed,
     paneCount,
     overlayBlocking,
-    ctx,
   }: {
     pane: LeafPaneNode | undefined;
     focused: boolean;
     zoomed: boolean;
     paneCount: number;
     overlayBlocking: boolean;
-    ctx: WorkspaceStageContext;
   } = $props();
+
+  const ctrl = useWorkspaceController();
+  const SPLIT_RIGHT_SHORTCUT = "⌘\\";
+  const SPLIT_DOWN_SHORTCUT = "⇧⌘\\";
 
   // Guard against Svelte 5 transient teardown evaluations when a parent leaf splits or closes.
   const paneId = $derived(pane?.kind === "leaf" ? pane.id : "");
@@ -41,32 +42,30 @@
   const showHeader = $derived(multiPane || zoomed || surface?.kind === "picker");
 
   const browserTab = $derived(
-    surface?.kind === "browser" ? (ctx.browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid) ?? null) : null,
+    surface?.kind === "browser"
+      ? (ctrl.browserStore.snapshot.tabs.find((t) => t.uid === surface.tabUid) ?? null)
+      : null,
   );
   const agentInfo = $derived(
     agentRef
-      ? (ctx
-          .getAgentThreads()
-          .find((a) => a.environmentId === agentRef.environmentId && a.threadId === agentRef.threadId) ?? null)
+      ? (ctrl.agentThreads.find(
+          (a) => a.environmentId === agentRef.environmentId && a.threadId === agentRef.threadId,
+        ) ?? null)
       : null,
   );
-  const canvasInfo = $derived(
-    canvasBoardId ? (ctx.getCanvasBoards().find((b) => b.id === canvasBoardId) ?? null) : null,
-  );
+  const canvasInfo = $derived(canvasBoardId ? (ctrl.canvasBoards.find((b) => b.id === canvasBoardId) ?? null) : null);
   const outlinerInfo = $derived(
-    surface?.kind === "outliner" ? (ctx.getOutlinerThreads().find((o) => o.id === surface.threadId) ?? null) : null,
+    surface?.kind === "outliner" ? (ctrl.outlinerThreads.find((o) => o.id === surface.threadId) ?? null) : null,
   );
   const terminalRef = $derived(surface?.kind === "terminal" ? surface : null);
   const terminalInfo = $derived(
     terminalRef
-      ? (ctx
-          .getTerminals()
-          .find(
-            (t) =>
-              t.environmentId === terminalRef.environmentId &&
-              t.threadId === terminalRef.threadId &&
-              t.terminalId === terminalRef.terminalId,
-          ) ?? null)
+      ? (ctrl.terminals.find(
+          (t) =>
+            t.environmentId === terminalRef.environmentId &&
+            t.threadId === terminalRef.threadId &&
+            t.terminalId === terminalRef.terminalId,
+        ) ?? null)
       : null,
   );
 
@@ -77,7 +76,7 @@
   );
 
   const canLinkLabel = $derived.by<string | null>(() => {
-    const task = ctx.timeline.activeTask;
+    const task = ctrl.timeline.activeTask;
     if (!task || !surface || surface.kind === "picker") return null;
     return isSurfaceLinkedToTask(task, surface) ? null : `+ ${task.name}`;
   });
@@ -96,40 +95,53 @@
 
   // invariant-ignore: no-unreasoned-effect -- syncs Canvas active board when this pane owns the live EmbeddedCanvas
   $effect(() => {
-    if (!canvasBoardId || ctx.getPrimaryCanvasPaneId() !== paneId) return;
-    if (ctx.canvasPalette.getActiveBoardId() !== canvasBoardId) {
-      ctx.canvasPalette.selectBoard(canvasBoardId);
+    if (!canvasBoardId || ctrl.primaryCanvasPaneId !== paneId) return;
+    if (ctrl.canvasPalette.getActiveBoardId() !== canvasBoardId) {
+      ctrl.canvasPalette.selectBoard(canvasBoardId);
     }
   });
 
   function focusThisPane(): void {
     if (!paneId || !surface) return;
-    ctx.timeline.focusPaneById(paneId);
-    if (surface.kind === "browser" && ctx.browserStore.snapshot.activeTabUid !== surface.tabUid) {
-      ctx.browserStore.selectTab(surface.tabUid);
+    ctrl.timeline.focusPaneById(paneId);
+    if (surface.kind === "browser" && ctrl.browserStore.snapshot.activeTabUid !== surface.tabUid) {
+      ctrl.browserStore.selectTab(surface.tabUid);
     }
   }
 
-  const isPrimaryCanvas = $derived(Boolean(canvasBoardId) && ctx.getPrimaryCanvasPaneId() === paneId);
-  const isPrimaryOutliner = $derived(surface?.kind === "outliner" && ctx.getPrimaryOutlinerPaneId() === paneId);
+  const isPrimaryCanvas = $derived(Boolean(canvasBoardId) && ctrl.primaryCanvasPaneId === paneId);
+  const isPrimaryOutliner = $derived(surface?.kind === "outliner" && ctrl.primaryOutlinerPaneId === paneId);
   const agentMachineKnown = $derived(agentRef ? agentsMachines().some((m) => m.id === agentRef.environmentId) : false);
   const terminalMachineKnown = $derived(
     terminalRef ? agentsMachines().some((m) => m.id === terminalRef.environmentId) : false,
   );
   const browserSessionScope = $derived.by(() => {
-    const task = ctx.timeline.activeTask;
-    if (!task || !ctx.onToggleTaskBrowserSession || !ctx.onClearTaskBrowserData) return null;
-    const toggle = ctx.onToggleTaskBrowserSession;
-    const clear = ctx.onClearTaskBrowserData;
+    const task = ctrl.timeline.activeTask;
+    if (!task) return null;
     return {
       taskName: task.name,
       scoped: isTaskBrowserScoped(task),
-      onToggle: () => toggle(task.id),
-      onClearData: () => clear(task.id),
+      onToggle: () => ctrl.toggleTaskBrowserSession(task.id),
+      onClearData: () => ctrl.clearTaskBrowserData(task.id),
     };
   });
   const isTransparent = $derived(surface?.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
+
+{#snippet singleInstancePlaceholder(icon: "pen" | "list-tree")}
+  <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
+    <div class="flex flex-col items-center gap-2">
+      <Icon name={icon} class="size-5 text-muted-foreground" />
+      <p class="text-xs font-medium text-foreground">{meta.title}</p>
+      <p class="text-2xs text-muted-foreground">
+        <Copy id="browser.multiplex.single_instance_hint" />
+      </p>
+      <Button variant="outline" size="sm" onclick={focusThisPane}>
+        <Copy id="browser.multiplex.focus_here" />
+      </Button>
+    </div>
+  </div>
+{/snippet}
 
 {#if surface && paneId}
   <div
@@ -146,22 +158,136 @@
     onpointerdowncapture={focusThisPane}
   >
     {#if showHeader}
-      <WorkspacePaneHeader
-        icon={meta.icon}
-        title={meta.title}
-        subtitle={meta.subtitle}
-        {focused}
-        {zoomed}
-        {paneCount}
-        {canLinkLabel}
-        onFocus={focusThisPane}
-        onLinkToWorkspace={() => ctx.onLinkSurfaceToActiveTask(surface, meta.title)}
-        onSwap={() => ctx.timeline.replacePaneSurface(paneId, { kind: "picker" })}
-        onSplitRight={() => ctx.timeline.splitPaneById(paneId, "row", { kind: "picker" })}
-        onSplitDown={() => ctx.timeline.splitPaneById(paneId, "col", { kind: "picker" })}
-        onToggleZoom={() => ctx.timeline.togglePaneZoom(paneId)}
-        onClose={() => ctx.timeline.closePaneById(paneId)}
-      />
+      <div
+        class={cn(
+          "flex h-7 shrink-0 items-center justify-between gap-1.5 border-b px-2 text-xs select-none transition-colors",
+          focused
+            ? "border-primary/40 bg-sidebar-accent/70 text-foreground"
+            : "border-sidebar-border bg-sidebar text-muted-foreground",
+        )}
+        data-workspace-pane-header
+        data-focused={focused ? "true" : undefined}
+        role="presentation"
+        onpointerdown={focusThisPane}
+      >
+        <div class="flex min-w-0 flex-1 items-center gap-1.5">
+          <span class={cn("size-1.5 shrink-0 rounded-full", focused ? "bg-primary" : "bg-muted-foreground/30")}></span>
+          <Icon name={meta.icon} class="size-3 shrink-0" />
+          <span class={cn("truncate", focused && "font-medium")}>{meta.title}</span>
+          {#if meta.subtitle}
+            <span class="hidden truncate text-2xs text-muted-foreground/75 @sm:inline">{meta.subtitle}</span>
+          {/if}
+          {#if zoomed && multiPane}
+            <button
+              type="button"
+              tabindex={-1}
+              class="shrink-0 rounded-control bg-primary/15 px-1.5 py-0.5 text-3xs font-medium text-primary hover:bg-primary/25"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                ctrl.timeline.togglePaneZoom(paneId);
+              }}
+            >
+              <Copy id="browser.multiplex.zoomed_badge" params={{ count: paneCount }} />
+            </button>
+          {/if}
+        </div>
+
+        <div class="flex shrink-0 items-center gap-0.5">
+          {#if canLinkLabel}
+            <Button
+              variant="ghost"
+              size="sm"
+              tabindex={-1}
+              class="h-5 px-1.5 text-3xs text-muted-foreground hover:text-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                ctrl.linkSurfaceToActiveTask(surface, meta.title);
+              }}
+            >
+              <Icon name="link" class="size-2.5" />
+              <span class="max-w-24 truncate">{canLinkLabel}</span>
+            </Button>
+          {/if}
+          <Tooltip label={copyPlain("browser.multiplex.swap_pane")} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.multiplex.swap_pane")}
+              class="text-muted-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                ctrl.timeline.replacePaneSurface(paneId, { kind: "picker" });
+              }}
+            >
+              <Icon name="search" class="size-3" />
+            </Button>
+          </Tooltip>
+          <Tooltip label={copyPlain("browser.multiplex.split_right")} shortcut={SPLIT_RIGHT_SHORTCUT} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.multiplex.split_right")}
+              class="text-muted-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                ctrl.timeline.splitPaneById(paneId, "row", { kind: "picker" });
+              }}
+            >
+              <Icon name="distribute-h" class="size-3" />
+            </Button>
+          </Tooltip>
+          <Tooltip label={copyPlain("browser.multiplex.split_down")} shortcut={SPLIT_DOWN_SHORTCUT} side="bottom">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              tabindex={-1}
+              aria-label={copyPlain("browser.multiplex.split_down")}
+              class="text-muted-foreground"
+              onclick={(e: MouseEvent) => {
+                e.stopPropagation();
+                ctrl.timeline.splitPaneById(paneId, "col", { kind: "picker" });
+              }}
+            >
+              <Icon name="distribute-v" class="size-3" />
+            </Button>
+          </Tooltip>
+          {#if multiPane}
+            {@const zoomLabel = copyPlain(zoomed ? "browser.multiplex.unzoom_pane" : "browser.multiplex.zoom_pane")}
+            <Tooltip label={zoomLabel} shortcut="⇧⌘M" side="bottom">
+              <Button
+                variant={zoomed ? "secondary" : "ghost"}
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={zoomLabel}
+                class={cn(!zoomed && "text-muted-foreground")}
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  ctrl.timeline.togglePaneZoom(paneId);
+                }}
+              >
+                <Icon name="maximize" class="size-3" />
+              </Button>
+            </Tooltip>
+            <Tooltip label={copyPlain("browser.multiplex.close_pane")} shortcut="⌘W" side="bottom" align="end">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={copyPlain("browser.multiplex.close_pane")}
+                class="text-muted-foreground"
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  ctrl.timeline.closePaneById(paneId);
+                }}
+              >
+                <Icon name="x" class="size-3" />
+              </Button>
+            </Tooltip>
+          {/if}
+        </div>
+      </div>
     {/if}
 
     {#if surface.kind === "browser"}
@@ -169,30 +295,26 @@
         class="flex h-(--topbar-height) min-w-0 shrink-0 items-center overflow-hidden border-b border-border bg-background px-2"
       >
         <BrowserHeader
-          store={ctx.browserStore}
+          store={ctrl.browserStore}
           tab={browserTab}
-          visibleTabs={ctx.getPickerLiveTabs?.()}
+          visibleTabs={ctrl.liveTabs}
           showExtensions={focused || !multiPane}
           sessionScope={browserSessionScope}
           onSelectTab={(uid: string) => {
-            const chosen = ctx.browserStore.snapshot.tabs.find((t) => t.uid === uid);
-            ctx.onPickSurfaceForPane(
-              paneId,
-              { kind: "browser", tabUid: uid },
-              chosen ? chosen.title || chosen.url : "",
-            );
+            const chosen = ctrl.browserStore.snapshot.tabs.find((t) => t.uid === uid);
+            ctrl.pickSurfaceForPane(paneId, { kind: "browser", tabUid: uid }, chosen ? chosen.title || chosen.url : "");
           }}
-          onOpenExtensions={ctx.onOpenExtensions}
+          onOpenExtensions={ctrl.openExtensions}
         />
       </div>
       <BrowserViewport
-        store={ctx.browserStore}
+        store={ctrl.browserStore}
         active={focused}
         {overlayBlocking}
         tabUid={surface.tabUid}
         {paneId}
-        slotRegistry={ctx.slotRegistry}
-        onNewTab={() => ctx.onNewBrowserTabForPane(paneId)}
+        slotRegistry={ctrl.slotRegistry}
+        onNewTab={() => ctrl.openNewBrowserTab(undefined, paneId)}
       />
     {:else if agentRef}
       {#if agentMachineKnown}
@@ -214,25 +336,14 @@
         </div>
       {/if}
     {:else if canvasBoardId}
-      {#if isPrimaryCanvas && ctx.isStoreReady()}
+      {#if isPrimaryCanvas && ctrl.storeReady}
         <EmbeddedCanvas
           active={focused}
-          hostConfig={ctx.getCanvasHostConfig(canvasBoardId)}
-          onActiveChange={ctx.canvasPalette.setActive}
+          hostConfig={ctrl.canvasHostConfig(canvasBoardId)}
+          onActiveChange={ctrl.canvasPalette.setActive}
         />
       {:else}
-        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
-          <div class="flex flex-col items-center gap-2">
-            <Icon name="pen" class="size-5 text-muted-foreground" />
-            <p class="text-xs font-medium text-foreground">{meta.title}</p>
-            <p class="text-2xs text-muted-foreground">
-              <Copy id="browser.multiplex.single_instance_hint" />
-            </p>
-            <Button variant="outline" size="sm" onclick={focusThisPane}>
-              <Copy id="browser.multiplex.focus_here" />
-            </Button>
-          </div>
-        </div>
+        {@render singleInstancePlaceholder("pen")}
       {/if}
     {:else if surface.kind === "outliner"}
       {#if isPrimaryOutliner}
@@ -241,21 +352,10 @@
           compact={multiPane}
           autoFocus={focused}
           targetThread={outlinerTarget}
-          onSecretChange={ctx.onOutlinerSecretChange}
+          onSecretChange={ctrl.setOutlinerSecret}
         />
       {:else}
-        <div class="grid min-h-0 flex-1 place-items-center bg-background p-6 text-center">
-          <div class="flex flex-col items-center gap-2">
-            <Icon name="list-tree" class="size-5 text-muted-foreground" />
-            <p class="text-xs font-medium text-foreground">{meta.title}</p>
-            <p class="text-2xs text-muted-foreground">
-              <Copy id="browser.multiplex.single_instance_hint" />
-            </p>
-            <Button variant="outline" size="sm" onclick={focusThisPane}>
-              <Copy id="browser.multiplex.focus_here" />
-            </Button>
-          </div>
-        </div>
+        {@render singleInstancePlaceholder("list-tree")}
       {/if}
     {:else if terminalRef}
       {#if terminalMachineKnown}
@@ -268,10 +368,10 @@
               cwd={terminalRef.cwd}
               paneActive={focused}
               showTopbar={!showHeader}
-              onOpenUrl={ctx.onOpenTerminalUrl}
+              onOpenUrl={(url: string) => ctrl.openNewBrowserTab(url, undefined, true)}
               onClose={() => {
-                if (multiPane) ctx.timeline.closePaneById(paneId);
-                else ctx.timeline.replacePaneSurface(paneId, { kind: "picker" });
+                if (multiPane) ctrl.timeline.closePaneById(paneId);
+                else ctrl.timeline.replacePaneSurface(paneId, { kind: "picker" });
               }}
             />
           </div>
@@ -285,25 +385,11 @@
       {/if}
     {:else}
       <WorkspacePanePicker
-        browserStore={ctx.browserStore}
-        activeTask={ctx.timeline.activeTask}
-        activeLayout={ctx.timeline.activeLayout}
         {paneId}
         {focused}
-        liveTabs={ctx.getPickerLiveTabs?.() ?? ctx.browserStore.snapshot.tabs}
-        agentThreads={ctx.getPickerAgentThreads?.() ?? ctx.getAgentThreads()}
-        canvasBoards={ctx.getPickerCanvasBoards?.() ?? ctx.getCanvasBoards()}
-        outlinerThreads={ctx.getOutlinerThreads()}
-        terminals={ctx.getPickerTerminals?.() ?? ctx.getTerminals()}
         canClose={multiPane}
-        onPickSurface={(nextSurface: PaneSurface, title: string, split?: boolean) =>
-          ctx.onPickSurfaceForPane(paneId, nextSurface, title, split)}
-        onOpenUrl={(url?: string, split?: boolean) => ctx.onNewBrowserTabForPane(paneId, url, split)}
-        onCreateOutliner={(name: string) => ctx.onCreateOutlinerForPane(paneId, name)}
-        onCreateCanvas={(title: string) => ctx.onCreateCanvasForPane(paneId, title)}
-        onCreateTerminal={(target?: TerminalLaunchTarget) => ctx.onCreateTerminalForPane(paneId, target)}
         onCancel={() => {
-          if (multiPane) ctx.timeline.closePaneById(paneId);
+          if (multiPane) ctrl.timeline.closePaneById(paneId);
         }}
       />
     {/if}

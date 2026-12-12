@@ -15,7 +15,6 @@
   import { Button, Icon, Tooltip, cn } from "@context/ui";
   import { isEditingTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
-  import type { BrowserStore } from "../browser/browser.svelte";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import Bullet from "../Bullet.svelte";
   import type { VimMode } from "../editor";
@@ -35,10 +34,10 @@
   } from "./all-tree";
   import { SidebarVimKeySeq } from "./sidebar-tree";
   import SidebarTreeRow from "./SidebarTreeRow.svelte";
-  import type { TimelineStore } from "./store.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import { taskDotClass, type CanvasBoardOption, type OutlinerThreadOption, type PaneSurface } from "./types";
+  import { useWorkspaceController } from "./workspace-controller.svelte";
 
   const SECTION_COPY_ID: Readonly<Record<AllSectionKind, string>> = {
     tabs: "browser.timeline.all_section_tabs",
@@ -48,69 +47,22 @@
     notes: "browser.timeline.all_section_notes",
   };
 
+  // Filtered surface lists stay explicit props so privacy boundaries remain auditable at the call site.
   const {
-    timeline,
-    browserStore,
     visibleTabs,
-    extensionsActive,
-    focusedSurfaceKey,
-    visibleSurfaceKeys,
     agentSections,
     terminals,
     canvasBoards,
     outlinerThreads,
-    focusSeq = 0,
-    onSelectTab,
-    onNewTab,
-    onCloseTab,
-    onOpenExtensions,
-    onOpenAgentThread,
-    onArchiveAgentThread,
-    onUnarchiveAgentThread,
-    onOpenMachineSettings,
-    onOpenTerminal,
-    onCloseTerminal,
-    onOpenCanvasBoard,
-    onOpenOutlinerThread,
-    onSplitSurface,
-    onRenameSurface,
-    onExitToStage,
   }: {
-    timeline: TimelineStore;
-    browserStore: BrowserStore;
-    visibleTabs?: readonly BrowserTabSummary[] | undefined;
-    extensionsActive: boolean;
-    focusedSurfaceKey: string | null;
-    visibleSurfaceKeys: ReadonlySet<string>;
+    visibleTabs: readonly BrowserTabSummary[];
     agentSections: readonly AgentSidebarMachineSummary[];
     terminals: readonly AgentTerminalSummary[];
     canvasBoards: readonly CanvasBoardOption[];
     outlinerThreads: readonly OutlinerThreadOption[];
-    focusSeq?: number;
-    onSelectTab: (uid: string, split?: boolean) => void;
-    onNewTab: (url?: string) => void;
-    onCloseTab: (uid: string) => void;
-    onOpenExtensions: () => void;
-    onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean) => void;
-    onArchiveAgentThread: (environmentId: string, threadId: string) => void;
-    onUnarchiveAgentThread: (environmentId: string, threadId: string) => void;
-    onOpenMachineSettings: (environmentId: string) => void;
-    onOpenTerminal: (
-      terminal: {
-        readonly environmentId: string;
-        readonly threadId: string;
-        readonly terminalId: string;
-        readonly cwd?: string;
-      },
-      split?: boolean,
-    ) => void;
-    onCloseTerminal: (terminal: AgentTerminalSummary) => void;
-    onOpenCanvasBoard: (boardId: string, split?: boolean) => void;
-    onOpenOutlinerThread: (threadId: string, split?: boolean) => void;
-    onSplitSurface: (surface: PaneSurface) => void;
-    onRenameSurface: (surface: PaneSurface, title: string) => void;
-    onExitToStage?: () => void;
   } = $props();
+
+  const ctrl = useWorkspaceController();
 
   const collapsedNodes = new SvelteSet<string>(loadCollapsedAllNodes());
   const expandedMoreProjects = new SvelteSet<string>();
@@ -130,19 +82,18 @@
   } | null>(null);
   let assignTabTarget = $state<BrowserTabSummary | null>(null);
 
-  const liveTabs = $derived(visibleTabs ?? browserStore.snapshot.tabs);
-  const extCount = $derived(browserStore.snapshot.extensions.length);
+  const extCount = $derived(ctrl.browserStore.snapshot.extensions.length);
 
   const treeRows = $derived<readonly AllSidebarRow[]>(
     buildAllSidebarRows({
-      liveTabs,
+      liveTabs: visibleTabs,
       agentSections,
       terminals,
       canvasBoards,
       outlinerThreads,
-      tasks: timeline.state.tasks,
-      visibleSurfaceKeys,
-      now: timeline.now,
+      tasks: ctrl.timeline.state.tasks,
+      visibleSurfaceKeys: ctrl.visibleSurfaceKeys,
+      now: ctrl.timeline.now,
       collapsedNodes,
       expandedMoreProjects,
       expandedArchivedProjects,
@@ -156,7 +107,7 @@
       const idx = treeRows.findIndex((r) => r.id === cursorRowId);
       if (idx >= 0) return idx;
     }
-    const def = defaultAllCursorRowId(treeRows, focusedSurfaceKey);
+    const def = defaultAllCursorRowId(treeRows, ctrl.focusedSurfaceKey);
     const idx = def ? treeRows.findIndex((r) => r.id === def) : -1;
     return idx >= 0 ? idx : 0;
   });
@@ -203,7 +154,7 @@
   function focusTree(preferFocusedSurface = false): void {
     sidebarFocused = true;
     if (preferFocusedSurface || !cursorRowId || !treeRows.some((r) => r.id === cursorRowId)) {
-      setCursor(defaultAllCursorRowId(treeRows, focusedSurfaceKey));
+      setCursor(defaultAllCursorRowId(treeRows, ctrl.focusedSurfaceKey));
     }
     treeEl?.focus({ preventScroll: true });
   }
@@ -213,13 +164,13 @@
     editVimMode = null;
     sidebarFocused = false;
     vimKeys.reset();
-    onExitToStage?.();
+    ctrl.returnFocusToStage();
   }
 
-  let handledFocusSeq = untrack(() => focusSeq);
+  let handledFocusSeq = untrack(() => ctrl.sidebarFocusSeq);
   // invariant-ignore: no-unreasoned-effect -- focuses the All sidebar tree whenever the host bumps focusSeq (H / Cmd+Shift+E)
   $effect(() => {
-    const seq = focusSeq;
+    const seq = ctrl.sidebarFocusSeq;
     if (seq === handledFocusSeq) return;
     handledFocusSeq = seq;
     untrack(() => focusTree(true));
@@ -288,15 +239,15 @@
         toggleMoreSection(row.section);
         return;
       case "tab":
-        onSelectTab(row.tab.uid, split);
+        ctrl.openBrowserTab(row.tab.uid, split);
         exitSidebarToStage();
         return;
       case "agent-thread":
-        onOpenAgentThread(row.thread.environmentId, row.thread.threadId, split);
+        ctrl.openAgentThread(row.thread.environmentId, row.thread.threadId, split);
         exitSidebarToStage();
         return;
       case "terminal":
-        onOpenTerminal(
+        ctrl.openTerminal(
           {
             environmentId: row.terminal.environmentId,
             threadId: row.terminal.threadId,
@@ -308,11 +259,11 @@
         exitSidebarToStage();
         return;
       case "canvas":
-        onOpenCanvasBoard(row.board.id, split);
+        ctrl.openCanvasBoard(row.board.id, split);
         exitSidebarToStage();
         return;
       case "outliner":
-        onOpenOutlinerThread(row.thread.id, split);
+        ctrl.openOutlinerThread(row.thread.id, split);
         exitSidebarToStage();
         return;
     }
@@ -368,7 +319,7 @@
     editVimMode = null;
     const trimmed = raw.trim();
     if (target && (trimmed || target.surface.kind === "terminal") && trimmed !== target.doc) {
-      onRenameSurface(target.surface, trimmed);
+      void ctrl.renameSurface(target.surface, trimmed);
     }
     void tick().then(() => treeEl?.focus({ preventScroll: true }));
   }
@@ -384,16 +335,16 @@
     const nextFallback = treeRows[idx + 1]?.id ?? treeRows[idx - 1]?.id ?? null;
     switch (row.kind) {
       case "tab":
-        onCloseTab(row.tab.uid);
+        ctrl.closeTab(row.tab.uid);
         if (nextFallback) setCursor(nextFallback);
         return;
       case "agent-thread":
-        if (row.thread.archived) onUnarchiveAgentThread(row.thread.environmentId, row.thread.threadId);
-        else onArchiveAgentThread(row.thread.environmentId, row.thread.threadId);
+        if (row.thread.archived) ctrl.unarchiveAgent(row.thread.environmentId, row.thread.threadId);
+        else ctrl.archiveAgent(row.thread.environmentId, row.thread.threadId);
         if (nextFallback) setCursor(nextFallback);
         return;
       case "terminal":
-        onCloseTerminal(row.terminal);
+        ctrl.closeTerminal(row.terminal);
         if (nextFallback) setCursor(nextFallback);
         return;
       case "section":
@@ -475,7 +426,7 @@
         if (cursorRow) openRow(cursorRow, true);
       },
       openBelow: () => {
-        if (cursorRow?.kind === "tab" || cursorRow?.kind === "section") onNewTab();
+        if (cursorRow?.kind === "tab" || cursorRow?.kind === "section") ctrl.openNewBrowserTab();
       },
       openAbove: () => undefined,
       edit: (insert) => {
@@ -512,7 +463,7 @@
   function handleTreeFocusIn(): void {
     sidebarFocused = true;
     if (!cursorRowId || !treeRows.some((r) => r.id === cursorRowId)) {
-      setCursor(defaultAllCursorRowId(treeRows, focusedSurfaceKey));
+      setCursor(defaultAllCursorRowId(treeRows, ctrl.focusedSurfaceKey));
     }
   }
 
@@ -573,7 +524,7 @@
             class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              onNewTab();
+              ctrl.openNewBrowserTab();
             }}
           >
             <Icon name="plus" class="size-2.5" />
@@ -610,8 +561,8 @@
         </SidebarTreeRow>
       {:else if row.kind === "tab"}
         {@const tab = row.tab}
-        {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
+        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         <TimelineItemRow
           rowId={row.id}
           depth={1}
@@ -619,14 +570,14 @@
           selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
           focused={isCursor}
           visible={stageVisible}
-          otherTasks={timeline.tasksForTab(tab.uid)}
+          otherTasks={ctrl.timeline.tasksForTab(tab.uid)}
           removeLabel={copyPlain("browser.sidebar.close_tab")}
           onOpen={(e: MouseEvent) => {
-            onSelectTab(tab.uid, e.shiftKey);
+            ctrl.openBrowserTab(tab.uid, e.shiftKey);
             exitSidebarToStage();
           }}
-          onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
-          onRemove={() => onCloseTab(tab.uid)}
+          onSplit={() => ctrl.splitWithSurface({ kind: "browser", tabUid: tab.uid })}
+          onRemove={() => ctrl.closeTab(tab.uid)}
         >
           {#snippet leading()}
             {#if tab.loading}
@@ -717,7 +668,7 @@
                 class="size-4 text-muted-foreground hover:text-foreground"
                 onclick={(e: MouseEvent) => {
                   e.stopPropagation();
-                  onOpenMachineSettings(machine.environmentId);
+                  ctrl.openMachineSettings(machine.environmentId);
                 }}
               >
                 <Icon name="settings" class="size-2.5" />
@@ -772,11 +723,11 @@
         </SidebarTreeRow>
       {:else if row.kind === "agent-thread"}
         {@const thread = row.thread}
-        {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
+        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const rowSelected = isCursor || stageFocused || (sidebarFocused && stageVisible)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
-        {@const otherTasks = timeline.tasksForAgent(thread.environmentId, thread.threadId)}
+        {@const otherTasks = ctrl.timeline.tasksForAgent(thread.environmentId, thread.threadId)}
         {@const visual = agentStatusVisual(thread.status)}
         {@const question = !thread.archived && thread.status === "input" ? (thread.questionPreview ?? null) : null}
         {@const hasGlyph = showStatusGlyph(thread.status, thread.archived)}
@@ -806,7 +757,7 @@
               class="size-4 text-muted-foreground hover:text-foreground"
               onclick={(e: MouseEvent) => {
                 e.stopPropagation();
-                onSplitSurface({
+                ctrl.splitWithSurface({
                   kind: "agent",
                   environmentId: thread.environmentId,
                   threadId: thread.threadId,
@@ -826,8 +777,8 @@
             class="size-4 text-muted-foreground hover:text-foreground"
             onclick={(e: MouseEvent) => {
               e.stopPropagation();
-              if (thread.archived) onUnarchiveAgentThread(thread.environmentId, thread.threadId);
-              else onArchiveAgentThread(thread.environmentId, thread.threadId);
+              if (thread.archived) ctrl.unarchiveAgent(thread.environmentId, thread.threadId);
+              else ctrl.archiveAgent(thread.environmentId, thread.threadId);
             }}
           >
             <Icon name={thread.archived ? "archive-restore" : "archive"} class="size-2.5" />
@@ -875,7 +826,7 @@
               tabindex={-1}
               class="block w-full min-w-0 text-left font-sans tracking-tight outline-none"
               onclick={(e: MouseEvent) => {
-                onOpenAgentThread(thread.environmentId, thread.threadId, e.shiftKey);
+                ctrl.openAgentThread(thread.environmentId, thread.threadId, e.shiftKey);
                 exitSidebarToStage();
               }}
             >
@@ -972,8 +923,8 @@
           </button>
         </SidebarTreeRow>
       {:else if row.kind === "terminal"}
-        {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
+        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         <TimelineItemRow
           rowId={row.id}
@@ -986,14 +937,14 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={timeline.tasksForTerminal(
+          otherTasks={ctrl.timeline.tasksForTerminal(
             row.terminal.environmentId,
             row.terminal.threadId,
             row.terminal.terminalId,
           )}
           removeLabel={copyPlain("browser.timeline.all_close_terminal")}
           onOpen={(e: MouseEvent) => {
-            onOpenTerminal(
+            ctrl.openTerminal(
               {
                 environmentId: row.terminal.environmentId,
                 threadId: row.terminal.threadId,
@@ -1005,22 +956,22 @@
             exitSidebarToStage();
           }}
           onSplit={() =>
-            onSplitSurface({
+            ctrl.splitWithSurface({
               kind: "terminal",
               environmentId: row.terminal.environmentId,
               threadId: row.terminal.threadId,
               terminalId: row.terminal.terminalId,
               cwd: row.terminal.cwd,
             })}
-          onRemove={() => onCloseTerminal(row.terminal)}
+          onRemove={() => ctrl.closeTerminal(row.terminal)}
         >
           {#snippet leading()}
             <Icon name="terminal" class="size-3 shrink-0 text-muted-foreground" />
           {/snippet}
         </TimelineItemRow>
       {:else if row.kind === "canvas"}
-        {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
+        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         <TimelineItemRow
           rowId={row.id}
@@ -1033,20 +984,20 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={timeline.tasksForCanvas(row.board.id)}
+          otherTasks={ctrl.timeline.tasksForCanvas(row.board.id)}
           onOpen={(e: MouseEvent) => {
-            onOpenCanvasBoard(row.board.id, e.shiftKey);
+            ctrl.openCanvasBoard(row.board.id, e.shiftKey);
             exitSidebarToStage();
           }}
-          onSplit={() => onSplitSurface({ kind: "canvas", boardId: row.board.id })}
+          onSplit={() => ctrl.splitWithSurface({ kind: "canvas", boardId: row.board.id })}
         >
           {#snippet leading()}
             <Icon name="pen" class="size-3 shrink-0 text-muted-foreground" />
           {/snippet}
         </TimelineItemRow>
       {:else if row.kind === "outliner"}
-        {@const stageFocused = focusedSurfaceKey === row.surfaceKey}
-        {@const stageVisible = visibleSurfaceKeys.has(row.surfaceKey)}
+        {@const stageFocused = ctrl.focusedSurfaceKey === row.surfaceKey}
+        {@const stageVisible = ctrl.visibleSurfaceKeys.has(row.surfaceKey)}
         {@const editing = editingTarget?.rowId === row.id ? editingTarget : null}
         <TimelineItemRow
           rowId={row.id}
@@ -1059,12 +1010,12 @@
           onCommitEdit={commitEdit}
           onCancelEdit={cancelEdit}
           onEditMode={(m: VimMode) => (editVimMode = m)}
-          otherTasks={timeline.tasksForOutliner(row.thread.id)}
+          otherTasks={ctrl.timeline.tasksForOutliner(row.thread.id)}
           onOpen={(e: MouseEvent) => {
-            onOpenOutlinerThread(row.thread.id, e.shiftKey);
+            ctrl.openOutlinerThread(row.thread.id, e.shiftKey);
             exitSidebarToStage();
           }}
-          onSplit={() => onSplitSurface({ kind: "outliner", threadId: row.thread.id })}
+          onSplit={() => ctrl.splitWithSurface({ kind: "outliner", threadId: row.thread.id })}
         >
           {#snippet leading()}
             <Icon name="list-tree" class="size-3 shrink-0 text-muted-foreground" />
@@ -1112,7 +1063,7 @@
       size="sm"
       tabindex={-1}
       class="h-6 min-w-0 flex-1 justify-start text-muted-foreground"
-      onclick={() => onNewTab()}
+      onclick={() => ctrl.openNewBrowserTab()}
     >
       <Icon name="plus" class="size-3" />
       <span class="truncate"><Copy id="browser.sidebar.new_tab" /></span>
@@ -1126,13 +1077,13 @@
       <span class="shrink-0 rounded-xs bg-muted px-1 font-mono text-2xs text-foreground">{pendingKey}</span>
     {/if}
     <Button
-      variant={extensionsActive ? "secondary" : "ghost"}
+      variant={ctrl.extensionsRouteActive ? "secondary" : "ghost"}
       size={extCount > 0 ? "sm" : "icon-sm"}
       tabindex={-1}
-      aria-current={extensionsActive ? "page" : undefined}
+      aria-current={ctrl.extensionsRouteActive ? "page" : undefined}
       aria-label={copyPlain("browser.sidebar.extensions")}
-      class={cn("h-6 tabular-nums", !extensionsActive && "text-muted-foreground")}
-      onclick={onOpenExtensions}
+      class={cn("h-6 tabular-nums", !ctrl.extensionsRouteActive && "text-muted-foreground")}
+      onclick={ctrl.openExtensions}
     >
       <Icon name="puzzle" class="size-3" />
       {#if extCount > 0}
@@ -1146,10 +1097,10 @@
   {@const tabTarget = assignTabTarget}
   <TabTaskMenu
     tab={tabTarget}
-    tasks={timeline.state.tasks}
-    onToggleTask={(taskId: string) => timeline.toggleTabTask(taskId, tabTarget.uid)}
+    tasks={ctrl.timeline.state.tasks}
+    onToggleTask={(taskId: string) => ctrl.timeline.toggleTabTask(taskId, tabTarget.uid)}
     onCloseTabEverywhere={() => {
-      onCloseTab(tabTarget.uid);
+      ctrl.closeTab(tabTarget.uid);
       assignTabTarget = null;
       void tick().then(() => focusTree());
     }}
