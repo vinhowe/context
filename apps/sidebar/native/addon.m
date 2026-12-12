@@ -1,6 +1,7 @@
 // The Node API surface of the native module (loaded by src/main/wm.ts as NativeWM).
 #include <libproc.h>
 #include <node_api.h>
+#import <UserNotifications/UserNotifications.h>
 #import "banners.h"
 #import "js.h"
 #import "spaces.h"
@@ -292,6 +293,70 @@ static napi_value ProcessFootprints(napi_env env, napi_callback_info info) {
   return out;
 }
 
+/** clearNotifications(title?: string) — remove delivered notifications from macOS Notification
+ *  Center (all when omitted, or those matching `title`). Handles notifications orphaned across
+ *  app restarts / crashes where Electron's in-memory Notification handles are gone. */
+static napi_value ClearNotifications(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  NSString *matchTitle = nil;
+  if (argc > 0) {
+    napi_valuetype t = napi_undefined;
+    if (napi_typeof(env, argv[0], &t) == napi_ok && t == napi_string) {
+      size_t len = 0;
+      if (napi_get_value_string_utf8(env, argv[0], NULL, 0, &len) == napi_ok && len > 0) {
+        char *buf = (char *)malloc(len + 1);
+        if (buf) {
+          if (napi_get_value_string_utf8(env, argv[0], buf, len + 1, &len) == napi_ok) {
+            matchTitle = [NSString stringWithUTF8String:buf];
+          }
+          free(buf);
+        }
+      }
+    }
+  }
+
+  if (NSBundle.mainBundle.bundleIdentifier != nil) {
+    @try {
+      UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+      if (matchTitle == nil) {
+        [center removeAllDeliveredNotifications];
+      } else {
+        [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *notes) {
+          NSMutableArray<NSString *> *ids = [NSMutableArray new];
+          for (UNNotification *note in notes) {
+            if ([note.request.content.title isEqualToString:matchTitle]) {
+              [ids addObject:note.request.identifier];
+            }
+          }
+          if (ids.count > 0) [center removeDeliveredNotificationsWithIdentifiers:ids];
+        }];
+      }
+    } @catch (NSException *) {
+      // Unbundled or restricted process — fall through to legacy center.
+    }
+  }
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  @try {
+    NSUserNotificationCenter *legacy = [NSUserNotificationCenter defaultUserNotificationCenter];
+    if (matchTitle == nil) {
+      [legacy removeAllDeliveredNotifications];
+    } else {
+      for (NSUserNotification *note in [legacy.deliveredNotifications copy]) {
+        if ([note.title isEqualToString:matchTitle]) [legacy removeDeliveredNotification:note];
+      }
+    }
+  } @catch (NSException *) {
+    // Ignore if legacy center is unavailable.
+  }
+#pragma clang diagnostic pop
+
+  return NULL;
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"trusted", NULL, Trusted, NULL, NULL, NULL, napi_default, NULL},
@@ -309,6 +374,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"drainLog", NULL, DrainLog, NULL, NULL, NULL, napi_default, NULL},
       {"noNap", NULL, NoNap, NULL, NULL, NULL, napi_default, NULL},
       {"processFootprints", NULL, ProcessFootprints, NULL, NULL, NULL, napi_default, NULL},
+      {"clearNotifications", NULL, ClearNotifications, NULL, NULL, NULL, napi_default, NULL},
       {"watchBanners", NULL, WatchBanners, NULL, NULL, NULL, napi_default, NULL},
       {"watchTaps", NULL, WatchTaps, NULL, NULL, NULL, napi_default, NULL},
   };

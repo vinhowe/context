@@ -269,7 +269,7 @@ export const CORE_IPC_SPEC = {
     openWriting: cmdCh("write:open")<[entry: Id]>(),
     openContext: cmdCh("context:open")<[target: ContextOpenTarget]>(),
     contextNotify: cmdCh("context:notify")<[notification: ContextAgentNotification]>(),
-    contextNotifyDismiss: cmdCh("context:notify-dismiss")<[key: string]>(),
+    contextNotifyDismiss: cmdCh("context:notify-dismiss")<[key: string, title?: string]>(),
     contextReady: cmdCh("context:ready")(),
     popOut: cmdCh("win:pop-out")<[thread: string]>(),
     inPrivate: cmdCh("attention:private")<[on: boolean]>(),

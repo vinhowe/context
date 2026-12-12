@@ -7,7 +7,7 @@
       "MACOSX_DEPLOYMENT_TARGET": "12.0"
     },
     "link_settings": {
-      "libraries": ["-framework AppKit", "-framework ApplicationServices", "-framework CoreGraphics"]
+      "libraries": ["-framework AppKit", "-framework ApplicationServices", "-framework CoreGraphics", "-framework UserNotifications"]
     }
   }]
 }

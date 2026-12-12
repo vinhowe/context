@@ -1,78 +1,7 @@
 //! C-ABI zero-copy tile-bake frame view for the Sparse Quadtree Tile Pyramid.
 
-use super::{CanvasHandle, slice_ptr_len};
-use core::ptr;
+use super::{CanvasHandle, CanvasTileBakeView, slice_ptr_len};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-
-/// Zero-copy borrowed view over Rust's staging GPU buffers for baking one `512×512` tile layer.
-#[repr(C)]
-#[derive(Debug, Clone, Copy)]
-pub struct CanvasTileBakeView {
-    pub valid: bool,
-    pub layer: u32,
-    pub tile_px: u32,
-    pub origin_x: f64,
-    pub origin_y: f64,
-    pub viewport_w: f32,
-    pub viewport_h: f32,
-    pub zoom: f32,
-    pub dpr: f32,
-    pub is_dark: bool,
-    pub rect_ptr: *const f32,
-    pub rect_float_len: usize,
-    pub ink_ptr: *const f32,
-    pub ink_float_len: usize,
-    pub draw_op_ptr: *const f32,
-    pub draw_op_float_len: usize,
-    pub glyph_ptr: *const f32,
-    pub glyph_float_len: usize,
-    pub slug_curve_ptr: *const f32,
-    pub slug_curve_float_len: usize,
-    pub slug_band_ptr: *const u32,
-    pub slug_band_u32_len: usize,
-    pub slug_epoch: u64,
-    pub image_quad_ptr: *const f32,
-    pub image_quad_float_len: usize,
-    pub image_assets_epoch: u64,
-    pub tile_composite_ptr: *const f32,
-    pub tile_composite_float_len: usize,
-}
-
-impl CanvasTileBakeView {
-    #[must_use]
-    pub const fn empty() -> Self {
-        Self {
-            valid: false,
-            layer: 0,
-            tile_px: 0,
-            origin_x: 0.0,
-            origin_y: 0.0,
-            viewport_w: 0.0,
-            viewport_h: 0.0,
-            zoom: 1.0,
-            dpr: 1.0,
-            is_dark: false,
-            rect_ptr: ptr::null(),
-            rect_float_len: 0,
-            ink_ptr: ptr::null(),
-            ink_float_len: 0,
-            draw_op_ptr: ptr::null(),
-            draw_op_float_len: 0,
-            glyph_ptr: ptr::null(),
-            glyph_float_len: 0,
-            slug_curve_ptr: ptr::null(),
-            slug_curve_float_len: 0,
-            slug_band_ptr: ptr::null(),
-            slug_band_u32_len: 0,
-            slug_epoch: 0,
-            image_quad_ptr: ptr::null(),
-            image_quad_float_len: 0,
-            image_assets_epoch: 0,
-            tile_composite_ptr: ptr::null(),
-            tile_composite_float_len: 0,
-        }
-    }
-}
 
 /// Prepare flat GPU buffers for baking pending tile `bake_idx` (`0..pending_tile_bake_count`).
 ///

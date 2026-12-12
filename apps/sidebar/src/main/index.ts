@@ -180,7 +180,6 @@ const HIDDEN_INSET_CORNER_RADIUS = 18;
 /** The primary Context window, the Writing window, the embedded browser host, and the local T3 backend. */
 function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: WritingWindows; context: ContextWindow } {
   let writing: WritingWindows | null = null;
-  let contextWin: ContextWindow | null = null;
   const syncDock = () => {
     if (process.platform !== "darwin") return;
     const anyInDock = isOpenInDock(writing) || isOpenInDock(contextWin);
@@ -196,6 +195,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     onVisibilityChange: syncDock,
     onWindowCreated: (win) => native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS),
   });
+  native?.clearNotifications?.();
   const context = new ContextWindow({
     preload,
     page: pageUrl(),
@@ -205,6 +205,7 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
       sidebar.watchWindow(win);
       native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
     },
+    onClearNotifications: (title) => native?.clearNotifications?.(title),
   });
   contextWin = context;
   agentsBackend = new AgentsBackend({
@@ -391,6 +392,7 @@ let liveFrameManager: LiveFrameManager | null = null;
 let browserManager: BrowserManager | null = null;
 let statsService: StatsService | null = null;
 let taskManagerService: TaskManagerService | null = null;
+let contextWin: ContextWindow | null = null;
 let taskManagerWin: TaskManagerWindow | null = null;
 let externalUrls: ExternalUrlRouter | null = null;
 let debugDaemon: ContextDebugDaemon | null = null;
@@ -400,6 +402,7 @@ async function prepareShutdown(): Promise<void> {
   markCleanShutdown();
   await debugDaemon?.stop();
   debugDaemon = null;
+  contextWin?.dismissAllNotifications();
   taskManagerService?.dispose();
   taskManagerWin?.close();
   statsService?.stop();
