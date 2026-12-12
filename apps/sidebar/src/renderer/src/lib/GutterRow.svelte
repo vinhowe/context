@@ -28,7 +28,10 @@
 </script>
 
 {#if capsule}
-  <div class="relative flex min-w-0 flex-1 flex-col" style:padding-left={depth ? `${depth * INDENT}px` : undefined}>
+  <div
+    class="relative flex min-w-0 flex-1 flex-col self-stretch"
+    style:padding-left={depth ? `${depth * INDENT}px` : undefined}
+  >
     {#each rails as g (g)}
       <span
         aria-hidden="true"
@@ -55,7 +58,7 @@
   </div>
 {:else}
   <div
-    class="relative flex min-w-0 flex-1 items-start gap-1"
+    class="relative flex min-w-0 flex-1 items-start gap-1 self-stretch"
     style:padding-left={depth ? `${depth * INDENT}px` : undefined}
   >
     {#each rails as g (g)}

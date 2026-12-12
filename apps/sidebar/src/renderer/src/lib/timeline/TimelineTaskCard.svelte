@@ -567,157 +567,155 @@
   </div>
 
   {#if expanded && (hasItems || entry.active)}
-    <div class="flex flex-col gap-0.5">
-      {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
-        {#if itemEntry.kind === "single"}
-          <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
-            {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
-          </div>
-        {:else}
-          {@const sId = splitRowId(entry.task.id, itemEntry.groupKey)}
-          {@const splitExpanded = !collapsedSplits.has(sId)}
-          {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
-          {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
-          {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
-          {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
-          {@const splitRollup = !splitExpanded
-            ? rollupAgentStatuses(
-                itemEntry.items
-                  .filter((m) => m.kind === "agent")
-                  .map((m) => agentByKey.get(`${m.link.environmentId}/${m.link.threadId}`)?.status ?? "idle"),
-              )
-            : null}
-          <div
-            data-reorder-task={entry.task.id}
-            data-reorder-key={itemEntry.groupKey}
-            data-split-group={itemEntry.groupKey}
-            data-sidebar-row={sId}
-            class={cn(
-              "group/split relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
-              rowTint(null, splitSelected, splitIsCursor),
-              splitSelected
-                ? "font-medium text-foreground"
-                : groupVisible
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {#if groupDropLine === "before"}
-              <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
-            {:else if groupDropLine === "after"}
-              <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
-            {/if}
-            <GutterRow depth={1} selected={splitSelected}>
-              {#snippet mark()}
-                <GutterMark font="font-sans">
-                  <Icon
-                    name="distribute-h"
-                    class={cn("size-3 shrink-0", groupVisible ? "text-foreground" : "text-muted-foreground")}
-                  />
-                </GutterMark>
-              {/snippet}
-              {#if editingRow?.rowId === sId}
-                <InlineVimLine
-                  doc={editingRow.doc}
-                  insert={editingRow.insert}
-                  placeholder={copyPlain("browser.timeline.split_view")}
-                  onsave={(text: string) => onCommitEdit?.(text)}
-                  oncancel={() => onCancelEdit?.()}
-                  onmode={onEditMode}
+    {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
+      {#if itemEntry.kind === "single"}
+        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
+          {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
+        </div>
+      {:else}
+        {@const sId = splitRowId(entry.task.id, itemEntry.groupKey)}
+        {@const splitExpanded = !collapsedSplits.has(sId)}
+        {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
+        {@const groupDropLine = drag.reorderLineFor(entry.task.id, itemEntry.groupKey)}
+        {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
+        {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
+        {@const splitRollup = !splitExpanded
+          ? rollupAgentStatuses(
+              itemEntry.items
+                .filter((m) => m.kind === "agent")
+                .map((m) => agentByKey.get(`${m.link.environmentId}/${m.link.threadId}`)?.status ?? "idle"),
+            )
+          : null}
+        <div
+          data-reorder-task={entry.task.id}
+          data-reorder-key={itemEntry.groupKey}
+          data-split-group={itemEntry.groupKey}
+          data-sidebar-row={sId}
+          class={cn(
+            "group/split relative flex items-baseline gap-1.5 rounded-control px-1.5 py-0.5 transition-colors select-none",
+            rowTint(null, splitSelected, splitIsCursor),
+            splitSelected
+              ? "font-medium text-foreground"
+              : groupVisible
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {#if groupDropLine === "before"}
+            <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
+          {:else if groupDropLine === "after"}
+            <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
+          {/if}
+          <GutterRow depth={1} selected={splitSelected}>
+            {#snippet mark()}
+              <GutterMark font="font-sans">
+                <Icon
+                  name="distribute-h"
+                  class={cn("size-3 shrink-0", groupVisible ? "text-foreground" : "text-muted-foreground")}
                 />
-              {:else}
-                <button
-                  type="button"
-                  tabindex={-1}
-                  class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
-                  onclick={() => onFocusSplitGroup(itemEntry.groupKey)}
-                >
-                  <span class="min-w-0 truncate font-sans tracking-tight">
-                    {#if itemEntry.label}{itemEntry.label}{:else}<Copy id="browser.timeline.split_view" />{/if}
-                  </span>
-                  {#if splitRollup}
-                    {@const ri = rollupIcon(splitRollup)}
-                    <span
-                      class={cn(
-                        "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
-                        ri.text,
-                      )}
-                      data-split-rollup={splitRollup.kind}
-                    >
-                      <AgentStatusDot status={ri.status} />
-                      {#if splitRollup.count > 1}{splitRollup.count}{/if}
-                    </span>
-                  {/if}
-                  {#if !splitExpanded}
-                    <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
-                      {itemEntry.items.length}
-                    </span>
-                  {/if}
-                </button>
-              {/if}
-            </GutterRow>
-            {#if editingRow?.rowId !== sId}
-              <RowHoverActions group="split" selected={splitSelected}>
-                <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    tabindex={-1}
-                    aria-label={copyPlain("browser.multiplex.separate_split")}
-                    class="size-4 text-muted-foreground hover:text-foreground"
-                    onclick={(e: MouseEvent) => {
-                      e.stopPropagation();
-                      onUnsplitGroup(itemEntry.groupKey);
-                    }}
+              </GutterMark>
+            {/snippet}
+            {#if editingRow?.rowId === sId}
+              <InlineVimLine
+                doc={editingRow.doc}
+                insert={editingRow.insert}
+                placeholder={copyPlain("browser.timeline.split_view")}
+                onsave={(text: string) => onCommitEdit?.(text)}
+                oncancel={() => onCancelEdit?.()}
+                onmode={onEditMode}
+              />
+            {:else}
+              <button
+                type="button"
+                tabindex={-1}
+                class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
+                onclick={() => onFocusSplitGroup(itemEntry.groupKey)}
+              >
+                <span class="min-w-0 truncate font-sans tracking-tight">
+                  {#if itemEntry.label}{itemEntry.label}{:else}<Copy id="browser.timeline.split_view" />{/if}
+                </span>
+                {#if splitRollup}
+                  {@const ri = rollupIcon(splitRollup)}
+                  <span
+                    class={cn(
+                      "inline-flex shrink-0 items-center gap-0.5 self-center font-sans text-3xs font-medium tabular-nums",
+                      ri.text,
+                    )}
+                    data-split-rollup={splitRollup.kind}
                   >
-                    <Icon name="ungroup" class="size-2.5" />
-                  </Button>
-                </Tooltip>
+                    <AgentStatusDot status={ri.status} />
+                    {#if splitRollup.count > 1}{splitRollup.count}{/if}
+                  </span>
+                {/if}
+                {#if !splitExpanded}
+                  <span class="shrink-0 font-sans text-3xs font-normal text-muted-foreground/70 tabular-nums">
+                    {itemEntry.items.length}
+                  </span>
+                {/if}
+              </button>
+            {/if}
+          </GutterRow>
+          {#if editingRow?.rowId !== sId}
+            <RowHoverActions group="split" selected={splitSelected}>
+              <Tooltip label={copyPlain("browser.multiplex.separate_split")} side="top">
                 <Button
                   variant="ghost"
                   size="icon-xs"
                   tabindex={-1}
-                  aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+                  aria-label={copyPlain("browser.multiplex.separate_split")}
                   class="size-4 text-muted-foreground hover:text-foreground"
                   onclick={(e: MouseEvent) => {
                     e.stopPropagation();
-                    onToggleSplitExpand(sId);
+                    onUnsplitGroup(itemEntry.groupKey);
                   }}
                 >
-                  <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+                  <Icon name="ungroup" class="size-2.5" />
                 </Button>
-              </RowHoverActions>
-            {/if}
-          </div>
-          {#if splitExpanded}
-            {#each itemEntry.items as member (member.key)}
-              {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
-            {/each}
+              </Tooltip>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabindex={-1}
+                aria-label={copyPlain(splitExpanded ? "browser.timeline.collapse" : "browser.timeline.expand")}
+                class="size-4 text-muted-foreground hover:text-foreground"
+                onclick={(e: MouseEvent) => {
+                  e.stopPropagation();
+                  onToggleSplitExpand(sId);
+                }}
+              >
+                <Icon name={splitExpanded ? "chevron-down" : "chevron-right"} class="size-2.5" />
+              </Button>
+            </RowHoverActions>
           {/if}
-        {/if}
-      {/each}
-
-      <TimelineClosedTabs
-        taskId={entry.task.id}
-        {closedItems}
-        expanded={closedExpanded}
-        {cursorRowId}
-        {sidebarFocused}
-        onToggle={onToggleClosedExpand}
-        onRestoreItem={onRestoreClosedItem}
-        onDismissItem={onDismissClosedItem}
-      />
-
-      {#if entry.active && itemCount === 0 && closedItems.length === 0}
-        <div class="px-1.5 py-0.5 text-muted-foreground">
-          <GutterRow depth={1}>
-            {#snippet mark()}
-              <GutterMark font="font-sans" ariaHidden><span class="size-1"></span></GutterMark>
-            {/snippet}
-            <span class="font-sans text-2xs"><Copy id="browser.timeline.empty_task" /></span>
-          </GutterRow>
         </div>
+        {#if splitExpanded}
+          {#each itemEntry.items as member (member.key)}
+            {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
+          {/each}
+        {/if}
       {/if}
-    </div>
+    {/each}
+
+    <TimelineClosedTabs
+      taskId={entry.task.id}
+      {closedItems}
+      expanded={closedExpanded}
+      {cursorRowId}
+      {sidebarFocused}
+      onToggle={onToggleClosedExpand}
+      onRestoreItem={onRestoreClosedItem}
+      onDismissItem={onDismissClosedItem}
+    />
+
+    {#if entry.active && itemCount === 0 && closedItems.length === 0}
+      <div class="px-1.5 py-0.5 text-muted-foreground">
+        <GutterRow depth={1}>
+          {#snippet mark()}
+            <GutterMark font="font-sans" ariaHidden><span class="size-1"></span></GutterMark>
+          {/snippet}
+          <span class="font-sans text-2xs"><Copy id="browser.timeline.empty_task" /></span>
+        </GutterRow>
+      </div>
+    {/if}
   {/if}
 </div>

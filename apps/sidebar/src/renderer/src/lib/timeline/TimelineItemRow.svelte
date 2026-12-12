@@ -116,7 +116,7 @@
   {/if}
   {#if otherTasks.length > 0}
     <span
-      class="flex h-5 shrink-0 items-center gap-0.5 group-hover/row:opacity-0"
+      class="mt-1.5 flex shrink-0 items-center gap-0.5 group-hover/row:opacity-0"
       aria-label={otherTasks.map((o) => o.name).join(", ")}
     >
       {#each otherTasks.slice(0, 3) as other (other.id)}

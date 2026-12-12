@@ -36,6 +36,7 @@ describe("structural gutter baseline alignment (i-f69264)", () => {
   it("shares GutterRow and top-aligned flex rows across outline row types", () => {
     const gutterRow = readLib("GutterRow.svelte");
     expect(gutterRow).toMatch(/items-start/);
+    expect(gutterRow).toMatch(/self-stretch/);
 
     for (const file of ["Entry.svelte", "NewRow.svelte", "CrossPosts.svelte"]) {
       expect(readLib(file)).toContain("<GutterRow");
@@ -44,6 +45,11 @@ describe("structural gutter baseline alignment (i-f69264)", () => {
     for (const file of ["GlanceHeading.svelte", "QuietRow.svelte"]) {
       expect(readLib(file)).toMatch(/flex w-full items-start gap-1/);
     }
+
+    // Indented timeline rows must not be separated by flex-col vertical gaps,
+    // which slice GutterRow's `-top-0.5 -bottom-0.5` indent rails into dashes.
+    const taskCard = readLib("timeline/TimelineTaskCard.svelte");
+    expect(taskCard).not.toMatch(/flex-col\s+gap-/);
   });
 
   it("keeps sidebar row hover actions strictly out of flex flow so hover never shifts layout", () => {
