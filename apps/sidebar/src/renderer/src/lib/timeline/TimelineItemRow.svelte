@@ -40,7 +40,7 @@
     focused?: boolean;
     visible?: boolean;
     dragging?: boolean;
-    dropLine?: "before" | "after" | null;
+    dropLine?: "before" | "after" | "into" | null;
     editing?: { readonly doc: string; readonly insert: "start" | "end" | false } | null;
     onCommitEdit?: (text: string) => void;
     onCancelEdit?: () => void;

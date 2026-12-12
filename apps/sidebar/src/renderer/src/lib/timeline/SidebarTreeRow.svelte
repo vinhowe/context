@@ -31,7 +31,7 @@
     selected?: boolean;
     focused?: boolean;
     rowId?: string | undefined;
-    dropLine?: "before" | "after" | null;
+    dropLine?: "before" | "after" | "into" | null;
     class?: string | undefined;
     mark: Snippet;
     children: Snippet;
@@ -40,6 +40,7 @@
   } = $props();
 
   const tint = $derived(rowTint(null, selected, focused));
+  const dropIndentStyle = $derived(depth > 1 ? `left: ${(depth - 1) * 14 + 6}px; right: 4px;` : undefined);
 </script>
 
 <div
@@ -48,13 +49,16 @@
   class={cn(
     "group/row relative flex items-start gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
     tint,
+    dropLine === "into" && "bg-ring/10 ring-1 ring-inset ring-ring",
     className,
   )}
 >
   {#if dropLine === "before"}
-    <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring"></span>
+    <span class="pointer-events-none absolute inset-x-1 top-0 h-0.5 rounded-full bg-ring" style={dropIndentStyle}
+    ></span>
   {:else if dropLine === "after"}
-    <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring"></span>
+    <span class="pointer-events-none absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-ring" style={dropIndentStyle}
+    ></span>
   {/if}
   <GutterRow {depth} {selected} {mark}>
     {@render children()}

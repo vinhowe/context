@@ -201,6 +201,7 @@ export interface AgentsViewProps {
 
 export const agentsLayout: {
   readonly sidebarVisible: boolean;
+  readonly mainHasLeadingChrome: boolean;
   toggleSidebar(): void;
 };
 
@@ -301,7 +302,15 @@ export function createAgentNotificationTracker(): {
 
 export function seedLocalVisitBaselines(threads: readonly AgentThreadSummary[]): void;
 
+export interface MainTopbarProps {
+  class?: string | undefined;
+  leadingPadding?: string | undefined;
+  trailingPadding?: string | undefined;
+  children?: Snippet | undefined;
+}
+
 export const AgentsView: Component<AgentsViewProps>;
+export const MainTopbar: Component<MainTopbarProps>;
 export const PaletteDialog: Component<PaletteDialogProps>;
 export const AgentStatusDot: Component<{ status: string; class?: string }>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;

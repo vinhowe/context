@@ -150,19 +150,35 @@
           ),
   );
 
-  function beginDrag(event: PointerEvent, surfaceKey: string, item: TaskLinkRef, label: string): void {
+  function beginDrag(
+    event: PointerEvent,
+    surfaceKey: string,
+    item: TaskLinkRef,
+    label: string,
+    dragWholeGroup = false,
+  ): void {
     drag.begin(
       event,
-      { key: `${entry.task.id}:${surfaceKey}`, surfaceKey, item, fromTaskId: entry.task.id, label },
+      {
+        key: `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`,
+        surfaceKey,
+        item,
+        fromTaskId: entry.task.id,
+        label,
+        dragWholeGroup,
+      },
       {
         onMove: ctrl.moveSurfaceAndSync,
-        onReorder: (req) => ctrl.timeline.reorderTaskItem(req),
+        onPlace: ctrl.placeTaskItemAndSync,
+        onStageDrop: (req) => {
+          if (ctrl.dropSurfaceOnStagePane(req)) onAfterOpen();
+        },
       },
     );
   }
 
-  function isRowDragging(surfaceKey: string): boolean {
-    return drag.dragging && drag.active?.key === `${entry.task.id}:${surfaceKey}`;
+  function isRowDragging(surfaceKey: string, dragWholeGroup = false): boolean {
+    return drag.dragging && drag.active?.key === `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`;
   }
 
   /** Shares Outliner `rowTint(null, selected, focused)`: rimmed highlight ONLY when sidebar is focused on this row. */
@@ -240,7 +256,7 @@
   item: TaskSidebarItem,
   depth: 1 | 2,
   groupKey: string | null,
-  dropLine: "before" | "after" | null,
+  dropLine: "before" | "after" | "into" | null,
 )}
   {@const rId = itemRowId(entry.task.id, item.key)}
   {@const sel = itemSelection(item.key)}
@@ -513,17 +529,24 @@
   {#if effectiveExpanded && (hasItems || entry.active)}
     {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
       {#if itemEntry.kind === "single"}
-        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key}>
-          {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
+        <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key} data-reorder-role="single">
+          {@render renderSidebarItem(
+            itemEntry.item,
+            1,
+            null,
+            drag.reorderLineFor(entry.task.id, itemEntry.item.key, "single"),
+          )}
         </div>
       {:else}
         {@const splitGroupKey = itemEntry.groupKey}
         {@const sId = splitRowId(entry.task.id, splitGroupKey)}
         {@const splitExpanded = !collapsedSplits.has(sId)}
         {@const groupVisible = entry.active && itemEntry.items.some((m) => ctrl.visibleSurfaceKeys.has(m.key))}
-        {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey)}
+        {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey, "split-header")}
         {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
         {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
+        {@const firstMember = itemEntry.items[0]}
+        {@const splitHeaderTitle = itemEntry.label ?? copyPlain("browser.timeline.split_view")}
         {@const splitRollup = !splitExpanded
           ? rollupAgentStatuses(
               itemEntry.items
@@ -569,16 +592,23 @@
           dropLine={groupDropLine}
           data-reorder-task={entry.task.id}
           data-reorder-key={itemEntry.groupKey}
+          data-reorder-group={itemEntry.groupKey}
+          data-reorder-role="split-header"
           data-split-group={itemEntry.groupKey}
           actions={editingRow?.rowId === sId ? undefined : splitActions}
           class={cn(
             "select-none",
+            isRowDragging(splitGroupKey, true) && "opacity-45",
             splitSelected
               ? "font-medium text-foreground"
               : groupVisible
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",
           )}
+          onpointerdown={(e: PointerEvent) => {
+            if (!firstMember || editingRow?.rowId === sId) return;
+            beginDrag(e, splitGroupKey, sidebarItemLinkRef(firstMember), splitHeaderTitle, true);
+          }}
         >
           {#snippet mark()}
             <GutterMark font="font-sans">
@@ -633,7 +663,19 @@
         </SidebarTreeRow>
         {#if splitExpanded}
           {#each itemEntry.items as member (member.key)}
-            {@render renderSidebarItem(member, 2, itemEntry.groupKey, null)}
+            <div
+              data-reorder-task={entry.task.id}
+              data-reorder-key={member.key}
+              data-reorder-group={itemEntry.groupKey}
+              data-reorder-role="split-member"
+            >
+              {@render renderSidebarItem(
+                member,
+                2,
+                itemEntry.groupKey,
+                drag.reorderLineFor(entry.task.id, member.key, "split-member"),
+              )}
+            </div>
           {/each}
         {/if}
       {/if}

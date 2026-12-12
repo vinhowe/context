@@ -4,6 +4,7 @@ import type { BrowserTabSummary } from "$shared/browser-ipc";
 import {
   findPaneById,
   listLeaves,
+  moveOrInsertInLayout,
   paneSurfaceKey,
   removeSurfaceFromLayout,
   setLayoutLabel,
@@ -19,6 +20,7 @@ import {
   type TaskAgentLink,
   type TaskCanvasLink,
   type TaskClosedItem,
+  type TaskDropPlacement,
   type TaskLinkRef,
   type TaskOutlinerLink,
   type TaskTerminalLink,
@@ -316,6 +318,68 @@ export function reorderTaskItem(
   if (insertAt < 0) return task;
   const nextOrder = [...remaining.slice(0, insertAt), ...moving, ...remaining.slice(insertAt)];
   return nextOrder.every((k, i) => k === order[i]) ? task : { ...task, itemOrder: nextOrder };
+}
+
+/**
+ * Unified 2-level outline placement for pointer drag-and-drop:
+ * - `root`: place at depth 1 (pulling a single split member out of its split, or moving a whole split group).
+ * - `into-split`: insert or reorder a single item inside a target split view (appending on header drop,
+ *   or inserting before/after a specific member leaf).
+ */
+export function placeItemInTask(
+  task: TimelineTask,
+  dragKey: string,
+  dragSurface: PaneSurface,
+  placement: TaskDropPlacement,
+  dragWholeGroup = false,
+): TimelineTask {
+  if (placement.kind === "root") {
+    if (dragWholeGroup) return reorderTaskItem(task, dragKey, placement.targetKey, placement.position);
+    const sourceGroup = collectTaskSplitGroups(task).find((g) => g.keys.includes(dragKey));
+    if (!sourceGroup) return reorderTaskItem(task, dragKey, placement.targetKey, placement.position);
+    const remainingAnchor =
+      placement.targetKey === dragKey
+        ? (sourceGroup.keys.find((k) => k !== dragKey) ?? placement.targetKey)
+        : placement.targetKey;
+    const popped = removeItemFromSplitGroup(task, dragKey, placement.position);
+    return reorderTaskItem(popped, dragKey, remainingAnchor, placement.position);
+  }
+
+  if (dragWholeGroup) return task;
+  const groups = collectTaskSplitGroups(task);
+  const initialTarget = groups.find((g) => g.keys.includes(placement.groupKey));
+  if (!initialTarget) return task;
+  if (placement.memberKey && placement.memberKey === dragKey) return task;
+
+  const sourceGroup = groups.find((g) => g.keys.includes(dragKey));
+  const baseTask =
+    sourceGroup && sourceGroup.layout !== initialTarget.layout ? removeItemFromSplitGroup(task, dragKey) : task;
+  const targetGroup = collectTaskSplitGroups(baseTask).find((g) => g.keys.includes(placement.groupKey));
+  if (!targetGroup) return baseTask;
+
+  const leaves = listLeaves(targetGroup.layout.root);
+  const targetLeaf = placement.memberKey
+    ? leaves.find((l) => paneSurfaceKey(l.surface) === placement.memberKey)
+    : leaves.at(-1);
+  if (!targetLeaf || paneSurfaceKey(targetLeaf.surface) === dragKey) return baseTask;
+
+  const side: "before" | "after" = placement.memberKey ? (placement.position ?? "after") : "after";
+  const nextSplit = moveOrInsertInLayout(targetGroup.layout, dragSurface, targetLeaf.id, "row", side);
+  if (nextSplit === targetGroup.layout) return baseTask;
+
+  const touchesActive =
+    baseTask.layout === targetGroup.layout ||
+    layoutContainsKey(baseTask.layout, placement.groupKey) ||
+    layoutContainsKey(baseTask.layout, dragKey);
+  const nextLayout = touchesActive ? nextSplit : baseTask.layout;
+  const nextGroups = upsertSplitGroup(baseTask.splitGroups ?? [], nextSplit);
+
+  const anchorKeys = placement.memberKey ? [placement.memberKey] : targetGroup.keys.filter((k) => k !== dragKey);
+  const order = resolveTaskItemOrder(baseTask).filter((k) => k !== dragKey);
+  const insertAt = computeInsertIndex(order, anchorKeys, side);
+  const nextOrder =
+    insertAt >= 0 ? [...order.slice(0, insertAt), dragKey, ...order.slice(insertAt)] : [...order, dragKey];
+  return withLayouts(baseTask, nextLayout, nextGroups, nextOrder);
 }
 
 /**

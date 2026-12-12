@@ -103,6 +103,7 @@
   let storeReady = $state(false);
   let buildInfo = $state<BuildInfo | null>(null);
   let splitDragging = $state(false);
+  let sidebarDragging = $state(false);
   let outlinerSecret = $state(false);
   let navSeq = 0;
 
@@ -262,15 +263,17 @@
     return null;
   });
 
-  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks and forwards visible agent status transitions to native OS notifications
+  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks, auto-captures newly launched top-level threads into the active task, and forwards visible agent status transitions to native OS notifications
   $effect(() => {
     const allThreads = rawAgentThreads;
     const visibleThreads = agentThreads;
+    const connectedEnvIds = agentSections.filter((s) => s.phase === "connected").map((s) => s.environmentId);
     const scope = notificationPrefs.scope;
     const taskKeys = currentTaskThreadKeys;
     const focusedKey = focusedAgentKey;
     const focused = windowFocused;
     untrack(() => {
+      timeline.syncLiveAgentThreads(allThreads, connectedEnvIds);
       seedLocalVisitBaselines(allThreads);
       const alerts = agentNotificationTracker.observe(visibleThreads, {
         scope,
@@ -457,6 +460,7 @@
       onFocusAgentStage: focusAppRoot,
       onReturnFocusToStage: returnFocusToStage,
       onSplitDraggingChange: (dragging) => (splitDragging = dragging),
+      onSidebarDraggingChange: (dragging) => (sidebarDragging = dragging),
       onOutlinerSecretChange: (secret) => (outlinerSecret = secret),
       onToggleTaskBrowserSession: toggleTaskBrowserSession,
       onClearTaskBrowserData: clearTaskBrowserData,
@@ -782,7 +786,7 @@
         {#if activeLayout}
           <WorkspaceStage
             layout={activeLayout}
-            overlayBlocking={overlayBlocking || ctrl.overlayOpen || splitDragging}
+            overlayBlocking={overlayBlocking || ctrl.overlayOpen || splitDragging || sidebarDragging}
           />
         {/if}
       {/snippet}

@@ -191,9 +191,11 @@ export function splitPane(
   targetPaneId: string,
   axis: PaneAxis,
   newSurface: PaneSurface = { kind: "picker" },
+  side: "before" | "after" = "after",
 ): WorkspaceLayout {
   const newLeafId = makePaneId();
   const splitId = makePaneId("split");
+  const newLeaf: LeafPaneNode = { kind: "leaf", id: newLeafId, surface: newSurface };
   const root = mapTree(layout.root, (leaf) => {
     if (leaf.id !== targetPaneId) return leaf;
     return {
@@ -201,12 +203,32 @@ export function splitPane(
       id: splitId,
       axis,
       ratio: DEFAULT_RATIO,
-      first: leaf,
-      second: { kind: "leaf", id: newLeafId, surface: newSurface },
+      first: side === "before" ? newLeaf : leaf,
+      second: side === "before" ? leaf : newLeaf,
     };
   });
   if (root === layout.root) return layout;
   return normalizeLayout(balanceAxisRatios(root), newLeafId, null, layout.label);
+}
+
+/** Insert `surface` beside `targetPaneId` (or move it there if it already exists elsewhere in `layout`). */
+export function moveOrInsertInLayout(
+  layout: WorkspaceLayout,
+  surface: PaneSurface,
+  targetPaneId: string,
+  axis: PaneAxis,
+  side: "before" | "after" = "after",
+): WorkspaceLayout {
+  const key = paneSurfaceKey(surface);
+  const existing = key ? findPaneBySurfaceKey(layout.root, key) : null;
+  if (existing) {
+    if (existing.id === targetPaneId) return layout;
+    const without = closePane(layout, existing.id);
+    if (!without) return layout;
+    const split = splitPane(without, targetPaneId, axis, surface, side);
+    return layout.label ? setLayoutLabel(split, layout.label) : split;
+  }
+  return splitPane(layout, targetPaneId, axis, surface, side);
 }
 
 function removeLeaf(node: PaneNode, paneId: string): PaneNode | null {

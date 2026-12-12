@@ -1,4 +1,5 @@
 export { default as AgentsView } from "./AgentsView.svelte";
+export { default as MainTopbar } from "./components/MainTopbar.svelte";
 export { default as PaletteDialog } from "./components/PaletteDialog.svelte";
 export { default as AgentStatusDot } from "./components/StatusDot.svelte";
 export { default as AgentThreadPane } from "./components/Thread.svelte";

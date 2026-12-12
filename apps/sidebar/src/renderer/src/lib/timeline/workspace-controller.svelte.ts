@@ -46,6 +46,8 @@ import {
   type MoveSurfaceRequest,
   type OutlinerThreadOption,
   type PaneSurface,
+  type PlaceTaskItemRequest,
+  type StageDropRequest,
   type TaskClosedLink,
   type TaskTabSnapshot,
   type TimelineTask,
@@ -558,6 +560,7 @@ export interface WorkspaceControllerDeps {
   readonly onFocusAgentStage: () => void;
   readonly onReturnFocusToStage: () => void;
   readonly onSplitDraggingChange: (dragging: boolean) => void;
+  readonly onSidebarDraggingChange: (dragging: boolean) => void;
   readonly onOutlinerSecretChange: (secret: boolean) => void;
   readonly onToggleTaskBrowserSession: (taskId: string) => void;
   readonly onClearTaskBrowserData: (taskId: string) => Promise<boolean>;
@@ -1180,6 +1183,18 @@ export class WorkspaceController {
     this.pruneSlots();
   };
 
+  placeTaskItemAndSync = (req: PlaceTaskItemRequest): void => {
+    this.timeline.placeTaskItem(req);
+    this.pruneSlots();
+  };
+
+  dropSurfaceOnStagePane = (req: StageDropRequest): boolean => {
+    if (!this.timeline.dropSurfaceOnStagePane(req)) return false;
+    if (req.item.kind === "browser") this.browserStore.selectTab(req.item.tabUid);
+    this.pruneSlots();
+    return true;
+  };
+
   unsplitGroupAndSync = (taskId: string, memberKey: string): void => {
     this.timeline.unsplitGroup(taskId, memberKey);
     this.pruneSlots();
@@ -1223,6 +1238,7 @@ export class WorkspaceController {
   openMachineSettings = (envId: string): void => this.deps.onOpenMachineSettings(envId);
   returnFocusToStage = (): void => this.deps.onReturnFocusToStage();
   setSplitDragging = (dragging: boolean): void => this.deps.onSplitDraggingChange(dragging);
+  setSidebarDragging = (dragging: boolean): void => this.deps.onSidebarDraggingChange(dragging);
   setOutlinerSecret = (secret: boolean): void => this.deps.onOutlinerSecretChange(secret);
   toggleTaskBrowserSession = (taskId: string): void => this.deps.onToggleTaskBrowserSession(taskId);
   clearTaskBrowserData = (taskId: string): Promise<boolean> => this.deps.onClearTaskBrowserData(taskId);

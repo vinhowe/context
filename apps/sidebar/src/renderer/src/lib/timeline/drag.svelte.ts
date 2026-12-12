@@ -1,9 +1,24 @@
-// Pointer-event drag-and-drop controller for reordering items within a task or moving/Option-copying
-// them between tasks and Unassigned. Uses window pointer events so dragging works from anywhere on a row.
-import type { MoveSurfaceRequest, ReorderTaskItemRequest, TaskLinkRef } from "./types";
+// Pointer-event drag-and-drop controller for:
+//   1. Tree placement within or across tasks (reorder depth-1 items, drop into/reorder inside split views,
+//      pop split members back to depth 1, or drag a whole split group).
+//   2. Dropping any sidebar item directly onto a Stage pane edge (left/right/top/bottom split) or center,
+//      with a live ghost rect overlay.
+//   3. Moving or Option-copying items between tasks and Unassigned.
+// Uses window pointer events so dragging works from anywhere on a row.
+import type {
+  MoveSurfaceRequest,
+  PlaceTaskItemRequest,
+  StageDropRequest,
+  StageDropZone,
+  TaskDropPlacement,
+  TaskLinkRef,
+} from "./types";
 
 export const UNASSIGNED_DROP_ID = "__unassigned__";
 const DRAG_THRESHOLD_PX = 5;
+const SPLIT_HEADER_EDGE_FRACTION = 0.25;
+const STAGE_HORIZONTAL_EDGE = 0.3;
+const STAGE_VERTICAL_EDGE = 0.25;
 
 export interface TaskDragPayload {
   readonly key: string;
@@ -11,11 +26,13 @@ export interface TaskDragPayload {
   readonly item: TaskLinkRef;
   readonly fromTaskId: string | null;
   readonly label: string;
+  readonly dragWholeGroup?: boolean;
 }
 
 export interface TaskDragCallbacks {
   readonly onMove: (req: MoveSurfaceRequest) => void;
-  readonly onReorder?: (req: ReorderTaskItemRequest) => void;
+  readonly onPlace?: (req: PlaceTaskItemRequest) => void;
+  readonly onStageDrop?: (req: StageDropRequest) => void;
 }
 
 interface DropHit {
@@ -23,22 +40,122 @@ interface DropHit {
   readonly label: string;
 }
 
-export interface ReorderHit {
+export type TreeDropRole = "single" | "split-header" | "split-member";
+
+export interface TreeDropHit {
   readonly taskId: string;
   readonly targetKey: string;
-  readonly position: "before" | "after";
+  readonly role: TreeDropRole;
+  readonly indicator: "before" | "after" | "into";
+  readonly placement: TaskDropPlacement;
 }
 
-function hitTestReorder(clientX: number, clientY: number, fromTaskId: string | null): ReorderHit | null {
-  if (!fromTaskId) return null;
+export interface StageDropHit {
+  readonly paneId: string;
+  readonly zone: StageDropZone;
+  readonly ghostRect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+}
+
+/** Compute the stage drop zone & ghost rectangle for `(clientX, clientY)` inside `rect`. */
+function resolveStageDropZone(
+  clientX: number,
+  clientY: number,
+  rect: { readonly left: number; readonly top: number; readonly width: number; readonly height: number },
+): {
+  readonly zone: StageDropZone;
+  readonly ghostRect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+} {
+  const w = Math.max(1, rect.width);
+  const h = Math.max(1, rect.height);
+  const relX = (clientX - rect.left) / w;
+  const relY = (clientY - rect.top) / h;
+  const halfW = Math.round(w / 2);
+  const halfH = Math.round(h / 2);
+  if (relX < STAGE_HORIZONTAL_EDGE) {
+    return { zone: "left", ghostRect: { x: rect.left, y: rect.top, width: halfW, height: h } };
+  }
+  if (relX > 1 - STAGE_HORIZONTAL_EDGE) {
+    return { zone: "right", ghostRect: { x: rect.left + w - halfW, y: rect.top, width: halfW, height: h } };
+  }
+  if (relY < STAGE_VERTICAL_EDGE) {
+    return { zone: "top", ghostRect: { x: rect.left, y: rect.top, width: w, height: halfH } };
+  }
+  if (relY > 1 - STAGE_VERTICAL_EDGE) {
+    return { zone: "bottom", ghostRect: { x: rect.left, y: rect.top + h - halfH, width: w, height: halfH } };
+  }
+  return { zone: "center", ghostRect: { x: rect.left, y: rect.top, width: w, height: h } };
+}
+
+function hitTestStagePane(clientX: number, clientY: number, payload: TaskDragPayload): StageDropHit | null {
+  if (payload.dragWholeGroup) return null;
+  for (const el of document.elementsFromPoint(clientX, clientY)) {
+    if (!(el instanceof HTMLElement)) continue;
+    const paneId = el.dataset.workspacePane;
+    if (!paneId) continue;
+    const paneSurfaceKey = el.dataset.paneSurfaceKey;
+    if (paneSurfaceKey && paneSurfaceKey === payload.surfaceKey) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    const { zone, ghostRect } = resolveStageDropZone(clientX, clientY, r);
+    return { paneId, zone, ghostRect };
+  }
+  return null;
+}
+
+function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPayload): TreeDropHit | null {
   for (const el of document.elementsFromPoint(clientX, clientY)) {
     if (!(el instanceof HTMLElement)) continue;
     const taskId = el.dataset.reorderTask;
     const targetKey = el.dataset.reorderKey;
-    if (!taskId || !targetKey || taskId !== fromTaskId) continue;
+    if (!taskId || !targetKey) continue;
+    const role = el.dataset.reorderRole ?? "single";
+    const groupKey = el.dataset.reorderGroup;
     const rect = el.getBoundingClientRect();
-    const position = clientY < rect.top + rect.height / 2 ? "before" : "after";
-    return { taskId, targetKey, position };
+    const relY = rect.height > 0 ? (clientY - rect.top) / rect.height : 0.5;
+
+    if (role === "split-header") {
+      if (payload.dragWholeGroup && taskId === payload.fromTaskId && targetKey === payload.surfaceKey) return null;
+      if (!payload.dragWholeGroup && relY >= SPLIT_HEADER_EDGE_FRACTION && relY <= 1 - SPLIT_HEADER_EDGE_FRACTION) {
+        return {
+          taskId,
+          targetKey,
+          role: "split-header",
+          indicator: "into",
+          placement: { kind: "into-split", groupKey: groupKey ?? targetKey },
+        };
+      }
+      const position: "before" | "after" = relY < 0.5 ? "before" : "after";
+      return {
+        taskId,
+        targetKey,
+        role: "split-header",
+        indicator: position,
+        placement: { kind: "root", targetKey, position },
+      };
+    }
+
+    if (role === "split-member") {
+      if (payload.dragWholeGroup) return null;
+      if (taskId === payload.fromTaskId && targetKey === payload.surfaceKey) return null;
+      const position: "before" | "after" = relY < 0.5 ? "before" : "after";
+      return {
+        taskId,
+        targetKey,
+        role: "split-member",
+        indicator: position,
+        placement: { kind: "into-split", groupKey: groupKey ?? targetKey, memberKey: targetKey, position },
+      };
+    }
+
+    if (taskId === payload.fromTaskId && targetKey === payload.surfaceKey) return null;
+    const position: "before" | "after" = relY < 0.5 ? "before" : "after";
+    return {
+      taskId,
+      targetKey,
+      role: "single",
+      indicator: position,
+      placement: { kind: "root", targetKey, position },
+    };
   }
   return null;
 }
@@ -73,7 +190,8 @@ export class TaskDragController {
   copyMode = $state(false);
   overTaskId = $state<string | null | undefined>(undefined);
   overLabel = $state("");
-  reorderTarget = $state<ReorderHit | null>(null);
+  treeTarget = $state<TreeDropHit | null>(null);
+  stageDrop = $state<StageDropHit | null>(null);
 
   private startX = 0;
   private startY = 0;
@@ -88,10 +206,12 @@ export class TaskDragController {
     return this.dragging && this.overTaskId === targetTaskId;
   }
 
-  reorderLineFor(taskId: string, entryKey: string): "before" | "after" | null {
-    if (!this.dragging || !this.reorderTarget) return null;
-    if (this.reorderTarget.taskId !== taskId || this.reorderTarget.targetKey !== entryKey) return null;
-    return this.reorderTarget.position;
+  reorderLineFor(taskId: string, entryKey: string, role: TreeDropRole): "before" | "after" | "into" | null {
+    if (!this.dragging || !this.treeTarget) return null;
+    if (this.treeTarget.taskId !== taskId || this.treeTarget.targetKey !== entryKey || this.treeTarget.role !== role) {
+      return null;
+    }
+    return this.treeTarget.indicator;
   }
 
   begin(event: PointerEvent, payload: TaskDragPayload, callbacks: TaskDragCallbacks): void {
@@ -143,17 +263,27 @@ export class TaskDragController {
     this.y = event.clientY;
     this.copyMode = event.altKey;
 
-    const reorder = hitTestReorder(event.clientX, event.clientY, payload.fromTaskId);
-    if (reorder && reorder.targetKey !== payload.surfaceKey) {
-      this.reorderTarget = reorder;
+    const stage = hitTestStagePane(event.clientX, event.clientY, payload);
+    if (stage) {
+      this.stageDrop = stage;
+      this.treeTarget = null;
       this.overTaskId = undefined;
       this.overLabel = "";
       return;
     }
-    this.reorderTarget = null;
+    this.stageDrop = null;
+
+    const tree = hitTestTreeRow(event.clientX, event.clientY, payload);
+    if (tree) {
+      this.treeTarget = tree;
+      this.overTaskId = undefined;
+      this.overLabel = "";
+      return;
+    }
+    this.treeTarget = null;
 
     const hit = hitTestDropWorkspace(event.clientX, event.clientY);
-    if (hit && hit.taskId !== payload.fromTaskId) {
+    if (hit && hit.taskId !== payload.fromTaskId && !payload.dragWholeGroup) {
       this.overTaskId = hit.taskId;
       this.overLabel = hit.label;
     } else {
@@ -166,23 +296,36 @@ export class TaskDragController {
     const wasDragging = this.dragging;
     const payload = this.active;
     const callbacks = this.callbacks;
-    const reorder = this.reorderTarget;
+    const stage = this.stageDrop;
+    const tree = this.treeTarget;
     const targetTaskId = this.overTaskId;
     const copy = event.altKey;
     this.clear();
     if (!wasDragging) return;
     suppressNextClick();
     if (!payload || !callbacks) return;
-    if (reorder && callbacks.onReorder) {
-      callbacks.onReorder({
-        taskId: reorder.taskId,
-        dragKey: payload.surfaceKey,
-        targetKey: reorder.targetKey,
-        position: reorder.position,
+    if (stage && callbacks.onStageDrop) {
+      callbacks.onStageDrop({
+        item: payload.item,
+        fromTaskId: payload.fromTaskId,
+        paneId: stage.paneId,
+        zone: stage.zone,
       });
       return;
     }
-    if (targetTaskId === undefined || targetTaskId === payload.fromTaskId) return;
+    if (tree && callbacks.onPlace) {
+      callbacks.onPlace({
+        item: payload.item,
+        dragKey: payload.surfaceKey,
+        fromTaskId: payload.fromTaskId,
+        toTaskId: tree.taskId,
+        placement: tree.placement,
+        copy,
+        dragWholeGroup: payload.dragWholeGroup,
+      });
+      return;
+    }
+    if (targetTaskId === undefined || targetTaskId === payload.fromTaskId || payload.dragWholeGroup) return;
     callbacks.onMove({ item: payload.item, fromTaskId: payload.fromTaskId, toTaskId: targetTaskId, copy });
   }
 
@@ -196,7 +339,8 @@ export class TaskDragController {
     this.copyMode = false;
     this.overTaskId = undefined;
     this.overLabel = "";
-    this.reorderTarget = null;
+    this.treeTarget = null;
+    this.stageDrop = null;
   }
 
   destroy(): void {
