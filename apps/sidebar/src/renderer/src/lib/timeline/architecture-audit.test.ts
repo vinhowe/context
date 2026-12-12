@@ -173,6 +173,47 @@ describe("workspace architecture audit: single-owner boundaries", () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it("tracks store.rev inside store.model getter so reactive readers cannot forget rev", () => {
+    const storeSrc = readText(resolve(TIMELINE_DIR, "../store.svelte.ts"));
+    expect(storeSrc).toMatch(/get model\(\)\s*:\s*Model\s*\{[\s\S]{0,120}\bthis\.rev\b/);
+  });
+
+  it("keeps hidden: ReadonlySet<Id> required (non-optional) on outliner render/query helpers", () => {
+    const checks: readonly [string, readonly string[]][] = [
+      ["../refchips.ts", ["refLook", "withRefs", "plainTitleOf"]],
+      ["../glance.ts", ["glanceSaid"]],
+      ["../pinview.ts", ["stripPins"]],
+    ];
+    for (const [rel, fns] of checks) {
+      const src = readText(resolve(TIMELINE_DIR, rel));
+      for (const fn of fns) {
+        const match = new RegExp(`export function ${fn}\\(([^)]*)\\)`).exec(src);
+        expect(match, `${rel} missing exported ${fn}`).not.toBeNull();
+        const params = match?.[1] ?? "";
+        expect(params, `${rel}:${fn} must require hidden: ReadonlySet<Id>`).toMatch(/\bhidden\s*:\s*ReadonlySet<Id>/);
+        expect(params, `${rel}:${fn} must not make hidden optional or defaulted`).not.toMatch(
+          /\bhidden\s*(\?:|:\s*ReadonlySet<Id>\s*=)/,
+        );
+      }
+    }
+  });
+
+  it("keeps raw unfiltered surface lists out of notifications, sidebars, and palettes in ContextWindowApp", () => {
+    const src = readText(resolve(TIMELINE_DIR, "../ContextWindowApp.svelte"));
+    const rawNames = /\b(rawLiveTabs|rawAgentThreads|rawAgentSections|rawCanvasBoards|rawTerminals)\b/;
+    const guardedBlocks: readonly [string, RegExp][] = [
+      ["agentNotificationTracker.observe", /agentNotificationTracker\.observe\([\s\S]{0,600}\)/],
+      ["AllWorkspaceSidebar", /<AllWorkspaceSidebar[\s\S]*?\n  \/>/],
+      ["BrowserHeader", /<BrowserHeader[\s\S]*?\n        \/>/],
+      ["createTerminalPaletteProvider", /createTerminalPaletteProvider\(\{[\s\S]{0,600}\}\)/],
+    ];
+    for (const [label, pattern] of guardedBlocks) {
+      const match = pattern.exec(src);
+      expect(match, `ContextWindowApp.svelte missing ${label}`).not.toBeNull();
+      expect(match?.[0] ?? "", `${label} must consume filtered surface lists, not raw*`).not.toMatch(rawNames);
+    }
+  });
 });
 
 describe("workspace architecture audit: state-machine isolation invariants", () => {

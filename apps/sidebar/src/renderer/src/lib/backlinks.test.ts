@@ -80,12 +80,12 @@ describe("linksOf (Linked from)", () => {
     const masked = refLook(m, "priv", undefined, hidden);
     expect(masked?.title).toBe("Thread 2");
     expect(masked?.private).toBe(true);
-    expect(plainTitleOf(m, priv, undefined, hidden)).toBe("Thread 2");
+    expect(plainTitleOf(m, priv, hidden)).toBe("Thread 2");
 
     const unlocked = refLook(m, "priv", undefined, new Set());
     expect(unlocked?.title).toBe("Doctor Notes");
     expect(unlocked?.private).toBeUndefined();
-    expect(plainTitleOf(m, priv, undefined, new Set())).toBe("Doctor Notes");
+    expect(plainTitleOf(m, priv, new Set())).toBe("Doctor Notes");
   });
 
   it("auto-collapses parent bullets in Today that reference a hidden private thread and expands them on inline peek", () => {

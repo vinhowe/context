@@ -10,8 +10,9 @@
   import { titleOf } from "$shared/model";
   import { nameContext, nameKey, sharedNames } from "$shared/names";
   import { segmentLabel } from "./outlinepath";
-  import { plainTitleOf } from "./refchips";
+  import { plainTitleOf, UNMASKED } from "./refchips";
   import { store } from "./store.svelte";
+  import { view } from "./view.svelte";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
 
@@ -68,7 +69,11 @@
             <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">
               {#if item.trail?.length}<span class="text-muted-foreground/75">
                   {`${item.trail.map(segmentLabel).join(" / ")} / `}
-                </span>{/if}{plainTitleOf(store.model, item.entry)}
+                </span>{/if}{plainTitleOf(
+                store.model,
+                item.entry,
+                view.hidden.has(item.entry.id) ? UNMASKED : view.hidden,
+              )}
             </span>
             {#if !item.trail?.length && twins.has(nameKey(titleOf(item.entry)))}<span
                 class="max-w-[55%] shrink-0 truncate text-3xs text-muted-foreground/80"

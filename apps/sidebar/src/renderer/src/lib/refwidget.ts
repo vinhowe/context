@@ -79,7 +79,9 @@ const stepOver = EditorState.transactionFilter.of((tr) => {
 export function refAt(state: EditorState, pos: number): string | undefined {
   const line = state.doc.lineAt(pos);
   const at = pos - line.from;
-  return refsIn(line.text).find((r) => r.from <= at && at < r.to && refLook(store.model, r.entry))?.entry;
+  return refsIn(line.text).find(
+    (r) => r.from <= at && at < r.to && refLook(store.model, r.entry, undefined, view.hidden),
+  )?.entry;
 }
 
 export const refChips: Extension = [chips, stepOver];

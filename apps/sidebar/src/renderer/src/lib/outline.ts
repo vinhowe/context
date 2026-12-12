@@ -289,12 +289,8 @@ export function buildRows(model: Seen, current: Entry | undefined, top: TopSecti
 /** A filter's rows: each entry as filed in its thread, keyed by it (`thread/entry`, or with no
  *  thread `/entry`: so a row keeps its key when a filter comes or goes), with the `expanded` folds
  *  opened. */
-export function filingRows(
-  model: Seen,
-  filings: readonly { entry: Entry; thread: Id | null }[],
-  expanded: string[],
-): Line[] {
-  const rows = new Rows(model, expanded);
+export function filingRows(model: Seen, filings: readonly { entry: Entry; thread: Id | null }[], open: Open): Line[] {
+  const rows = new Rows(model, open);
   for (const f of filings) rows.add([f.entry], 0, f.thread, f.thread ?? "");
   return rows.out;
 }

@@ -234,4 +234,35 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     expect(isExactNameMatch("health", "Health Journal")).toBe(false);
     expect(isExactNameMatch("", "Health Journal")).toBe(false);
   });
+
+  it("never clears cached task privacy before hub catch-up or when linked threads are not yet loaded", () => {
+    const cachedState: TimelineState = {
+      version: 1,
+      activeTaskId: null,
+      tasks: [
+        makeTask("t-priv", "Health", {
+          private: true,
+          privateLabel: "Thread 78",
+          browserSession: "scoped",
+          outlinerThreads: [{ threadId: "priv", title: "Health" }],
+        }),
+      ],
+      sessions: [],
+    };
+
+    // Empty model (cold boot before IDB/hub load) must NOT clear cached privacy.
+    const emptyModel = buildModel();
+    expect(syncTaskPrivacyFromModel(cachedState, emptyModel, { allowClear: true }).state).toBe(cachedState);
+
+    // Loaded non-private thread while hub catch-up is still in flight (`allowClear: false`) must NOT clear cached privacy.
+    const loadedPublic = buildModel(
+      { type: "create", data: { entry: "priv", text: "now public" } },
+      { type: "title", data: { entry: "priv", title: "Health" } },
+    );
+    expect(syncTaskPrivacyFromModel(cachedState, loadedPublic, { allowClear: false }).state).toBe(cachedState);
+
+    // Once caught up (`allowClear: true`) and thread is genuinely public in the model, clears cleanly.
+    const cleared = syncTaskPrivacyFromModel(cachedState, loadedPublic, { allowClear: true });
+    expect(isTaskPrivate(cleared.state.tasks[0]!)).toBe(false);
+  });
 });

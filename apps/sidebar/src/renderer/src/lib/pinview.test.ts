@@ -65,12 +65,14 @@ describe("the pins view", () => {
 });
 
 describe("the pinned strip", () => {
-  it("holds a thread's pins (at Today, the overall ones), due first, then newest", () => {
+  it("holds a thread's pins (at Today, the overall ones), due first, then newest, excluding hidden private entries", () => {
     const m = pinned();
     apply(m, { type: "create", data: { entry: "loose", text: "loose" } }, pin("loose", null, null));
-    expect(stripPins(m, "T", SAT).map((p) => p.entry)).toEqual(["c", "d", "b", "a"]);
-    expect(stripPins(m, null, SAT).map((p) => p.entry)).toEqual(["loose"]);
-    expect(stripPins(m, "F", SAT).map((p) => p.entry)).toEqual(["e"]);
+    const empty = new Set<string>();
+    expect(stripPins(m, "T", SAT, empty).map((p) => p.entry)).toEqual(["c", "d", "b", "a"]);
+    expect(stripPins(m, null, SAT, empty).map((p) => p.entry)).toEqual(["loose"]);
+    expect(stripPins(m, null, SAT, new Set(["loose"])).map((p) => p.entry)).toEqual([]);
+    expect(stripPins(m, "F", SAT, empty).map((p) => p.entry)).toEqual(["e"]);
   });
 });
 

@@ -228,8 +228,8 @@ export class TimelineStore {
   }
 
   /** Sync cached `private` / `privateLabel` / fail-closed `browserSession` fields from Outliner's Model. */
-  syncPrivacyFromModel(model: Model): readonly TaskPartitionUpdate[] {
-    const res = syncTaskPrivacyFromModel(this.state, model);
+  syncPrivacyFromModel(model: Model, opts?: { readonly allowClear?: boolean }): readonly TaskPartitionUpdate[] {
+    const res = syncTaskPrivacyFromModel(this.state, model, opts);
     if (res.state !== this.state) this.commit(res.state);
     return res.partitionUpdates;
   }

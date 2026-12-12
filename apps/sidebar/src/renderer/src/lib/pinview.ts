@@ -61,8 +61,8 @@ export function pinGroups(m: Model, today: string): TopSection[] {
 
 /** The pinned strip at the top of a thread (or, at Today, `thread` null: the overall pins): its
  *  pins, due ones first (longest due first), then newest first. */
-export function stripPins(m: Model, thread: Id | null, today: string): Pin[] {
-  const here = pinsAll(m).filter((p) => p.thread === thread);
+export function stripPins(m: Model, thread: Id | null, today: string, hidden: ReadonlySet<Id>): Pin[] {
+  const here = pinsAll(m).filter((p) => p.thread === thread && !hidden.has(p.entry));
   const due = here.filter((p) => isDue(p, today)).sort((a, b) => ((a.until ?? "") < (b.until ?? "") ? -1 : 1));
   return [...due, ...here.filter((p) => !isDue(p, today))];
 }

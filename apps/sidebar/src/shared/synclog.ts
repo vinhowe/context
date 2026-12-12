@@ -73,6 +73,7 @@ export class SyncLog {
   private ws: WebSocket | null = null;
   private online = false;
   private caughtUp = false;
+  private catchUpDirty = false;
   private closed = false;
   private readonly inFlightIds = new Set<string>();
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -91,6 +92,11 @@ export class SyncLog {
 
   get model(): Model {
     return this.current;
+  }
+
+  /** True when no hub is configured or the initial catch-up through `head` has completed. */
+  get isCaughtUp(): boolean {
+    return !this.hubUrl || this.caughtUp;
   }
 
   get status(): SyncStatus {
@@ -251,12 +257,21 @@ export class SyncLog {
     this.seq = Math.max(this.seq, msg.seq);
     const changed = this.integrateConfirmed(added);
     if (added.length) void this.storage.saveConfirmed(startSeq, added, this.meta());
+    // Hold UI notifications during multi-batch catch-up so later privacy facts apply atomically
+    // before any newly synced entries are rendered.
+    if (!this.caughtUp && msg.head !== undefined && msg.seq < msg.head) {
+      if (changed) this.catchUpDirty = true;
+      this.emitStatus();
+      return;
+    }
     if (!this.caughtUp && (msg.head === undefined || msg.seq >= msg.head)) {
       this.caughtUp = true;
       this.resolveInitial();
     }
+    const shouldNotify = changed || this.catchUpDirty;
+    this.catchUpDirty = false;
     this.emitStatus();
-    if (changed) this.onChange?.();
+    if (shouldNotify) this.onChange?.();
     this.flush();
   }
 

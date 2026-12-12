@@ -8,6 +8,7 @@ import type { StoreOptions, SyncStatus } from "$shared/ipc";
 import { Model, type Draft, type Ev } from "$shared/model";
 import { memoryStorage, SyncLog } from "$shared/synclog";
 import { idbStorage } from "./idblog";
+import { track } from "./track";
 
 interface PeerMessage {
   t: "append";
@@ -30,6 +31,7 @@ class Store {
   private readonly listeners: (() => void)[] = [];
   rev = $state(0);
   ready = $state(false);
+  caughtUp = $state(false);
   sync = $state<SyncStatus>({ state: "off", pending: 0 });
 
   /** This device: what its facts say they came from. */
@@ -37,8 +39,10 @@ class Store {
     return this.options?.device ?? "";
   }
 
-  /** Always read it through the store (never keep it). */
+  /** Always read it through the store (never keep it). Reads `this.rev` so any Svelte
+   *  `$derived`/`$effect` touching `store.model` automatically reacts to new facts. */
   get model(): Model {
+    track(this.rev);
     return this.log?.model ?? this.empty;
   }
 
@@ -62,7 +66,10 @@ class Store {
         if (this.ready) this.changed();
       },
       onStatus: (s) => {
-        if (this.ready) this.sync = s;
+        if (this.ready) {
+          this.sync = s;
+          this.caughtUp = log.isCaughtUp;
+        }
       },
     });
     this.log = log;
@@ -71,6 +78,7 @@ class Store {
     window.addEventListener("online", () => log.reconnectNow());
     if (this.early.length) this.commit(this.early.splice(0));
     this.sync = log.status;
+    this.caughtUp = log.isCaughtUp;
     this.ready = true;
     this.changed();
   }

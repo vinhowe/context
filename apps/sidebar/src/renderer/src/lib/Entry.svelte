@@ -47,7 +47,7 @@
   import { segmentLabel } from "./outlinepath";
   import { hasKeys, thisPane } from "./panes.svelte";
   import type { Detail } from "./plantext";
-  import { hasRefs, withRefs } from "./refchips";
+  import { hasRefs, UNMASKED, withRefs } from "./refchips";
   import { onResize } from "./resize";
   import { rowClick } from "./rowclick";
   import { bulletMark } from "./rowmark";
@@ -135,8 +135,8 @@
     track(rev);
     // (A reference is drawn as its entry is now: drawn again at any change to the log or privacy mask.)
     const peeking = privateRow && expanded;
-    const hidden = peeking ? undefined : view.hidden;
-    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? `${rev}:${context ?? ""}:${hidden?.size ?? -1}` : ""}`;
+    const hidden = peeking ? UNMASKED : view.hidden;
+    const key = `${entry.id}:${entry.versions}:${nameLed ? "named" : ""}:${hasRefs(entry.text) ? `${rev}:${context ?? ""}:${peeking ? "peek" : hidden.size}` : ""}`;
     if (key !== renderedKey) {
       rendered = renderMarkdown(withRefs(store.model, nameLed ? bodyOf(entry) : entry.text, context, hidden));
       renderedKey = key;

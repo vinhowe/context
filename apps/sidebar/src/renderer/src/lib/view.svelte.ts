@@ -79,9 +79,15 @@ class View {
   });
   secret = $derived(!!this.current && this.privateScope.has(this.current.id));
   /** What's out of sight from here: everything private, unless you're in it or its task is active. */
-  hidden: ReadonlySet<Id> = $derived(this.secret ? setOf<Id>() : privacyContext.hiddenScope(store.model));
+  hidden: ReadonlySet<Id> = $derived.by(() => {
+    track(store.rev);
+    return this.secret ? setOf<Id>() : privacyContext.hiddenScope(store.model);
+  });
   /** Private threads, for the finder to show to their whole name typed. */
-  hiddenThreads = $derived(store.model.threads().filter((t) => this.hidden.has(t.id)));
+  hiddenThreads = $derived.by(() => {
+    track(store.rev);
+    return store.model.threads().filter((t) => this.hidden.has(t.id));
+  });
   /** The model as the outline sees it: what's out of sight left out (outline.ts). */
   seen = $derived({
     members: (t: Id) => membersOf(store.model, t),
@@ -165,7 +171,7 @@ class View {
   /** At glance, what each section's heading says: its thread's name and how much is in it. */
   said = $derived.by(() => {
     track(store.rev);
-    return this.atGlance ? glanceSaid(store.model, this.date, this.today) : {};
+    return this.atGlance ? glanceSaid(store.model, this.date, this.today, this.hidden) : {};
   });
   /** Every pin, in the pins view's groups (pinview.ts); only while it's on screen. */
   pinGroups = $derived.by(() => {
@@ -176,7 +182,7 @@ class View {
    *  pins view, which is all pins). Due ones first. */
   strip = $derived.by(() => {
     track(store.rev);
-    return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today);
+    return this.pins ? [] : stripPins(store.model, this.current?.id ?? null, this.today, this.hidden);
   });
   /** The thread on screen as today sees it: on today's thread, or put off. */
   chip = $derived.by((): Chip | null => {
