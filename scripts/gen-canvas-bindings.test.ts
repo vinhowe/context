@@ -22,6 +22,17 @@ void describe("gen-canvas-bindings", () => {
 
   void it("drives all 5 emitters (C header, FFI Rust, WASM Rust, Web .d.ts, Swift FFI) dynamically from the manifest", () => {
     const synthetic: BindingsManifest = {
+      structs: [
+        {
+          name: "ProbeView",
+          doc: "Synthetic ABI struct.",
+          fields: [
+            { name: "zoom", ty: "f64", default: "1.0" },
+            { name: "data_ptr", ty: "const_f32_ptr" },
+            { name: "data_len", ty: "usize" },
+          ],
+        },
+      ],
       statics: [
         {
           name: "probe_safe_token",
@@ -68,8 +79,15 @@ void describe("gen-canvas-bindings", () => {
       ],
     };
 
+    assert.match(
+      emitCHeader(synthetic),
+      /typedef struct ProbeView \{\n {2}double zoom;\n {2}const float \*data_ptr;\n {2}size_t data_len;\n\} ProbeView;/,
+    );
     assert.match(emitCHeader(synthetic), /bool canvas_probe_safe_token\(const char \*token\);/);
     assert.match(emitCHeader(synthetic), /bool canvas_probe_ping\(CanvasHandle \*handle, uint32_t code\);/);
+    assert.match(emitFfiRust(synthetic), /#\[repr\(C\)\]\n#\[derive\(Debug, Clone, Copy\)\]\npub struct ProbeView \{/);
+    assert.match(emitFfiRust(synthetic), /zoom: 1\.0,/);
+    assert.match(emitFfiRust(synthetic), /data_ptr: ptr::null\(\),/);
     assert.match(emitFfiRust(synthetic), /unsafe_static canvas_probe_safe_token\(str token\) -> bool/);
     assert.match(emitFfiRust(synthetic), /method canvas_probe_ping\(u32 code\) -> bool/);
     assert.match(emitWasmRust(synthetic), /js_name = probeSafeToken/);

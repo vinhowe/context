@@ -52,7 +52,23 @@ interface MethodEntry {
   readonly wasm?: TargetMethodSpec;
 }
 
+export type CStructFieldTy =
+  "bool" | "u8" | "u32" | "u64" | "usize" | "f32" | "f64" | "const_f32_ptr" | "const_u32_ptr";
+
+interface CStructFieldSpec {
+  readonly name: string;
+  readonly ty: CStructFieldTy;
+  readonly default?: string;
+}
+
+export interface CStructSpec {
+  readonly name: string;
+  readonly doc?: string;
+  readonly fields: readonly CStructFieldSpec[];
+}
+
 export interface BindingsManifest {
+  readonly structs?: readonly CStructSpec[];
   readonly statics: readonly StaticSpec[];
   readonly methods: readonly MethodEntry[];
 }

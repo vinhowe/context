@@ -5,6 +5,170 @@ use super::{CanvasHandle, ffi_bindings, str_from_c, to_c_bytes, to_c_string, wit
 use core::ffi::c_char;
 use core::ptr;
 
+/// Zero-copy borrowed view over Rust's 48-byte aligned GPU instance buffers.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct CanvasFrameView {
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub zoom: f64,
+    pub rect_ptr: *const f32,
+    pub rect_float_len: usize,
+    pub ink_ptr: *const f32,
+    pub ink_float_len: usize,
+    pub draw_op_ptr: *const f32,
+    pub draw_op_float_len: usize,
+    pub node_count: usize,
+    pub tool_mode: u8,
+    pub eraser_mode: u8,
+    pub active_pen_width: f32,
+    pub active_eraser_radius: f32,
+    pub active_color_r: f32,
+    pub active_color_g: f32,
+    pub active_color_b: f32,
+    pub active_color_a: f32,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub glyph_ptr: *const f32,
+    pub glyph_float_len: usize,
+    pub slug_curve_ptr: *const f32,
+    pub slug_curve_float_len: usize,
+    pub slug_band_ptr: *const u32,
+    pub slug_band_u32_len: usize,
+    pub slug_epoch: u64,
+    pub image_quad_ptr: *const f32,
+    pub image_quad_float_len: usize,
+    pub image_assets_epoch: u64,
+    pub anchor_offset_rel_x: f32,
+    pub anchor_offset_rel_y: f32,
+    pub static_epoch: u64,
+    pub static_rect_float_len: usize,
+    pub static_ink_float_len: usize,
+    pub static_glyph_float_len: usize,
+    pub static_image_quad_float_len: usize,
+    pub tile_composite_ptr: *const f32,
+    pub tile_composite_float_len: usize,
+    pub pending_tile_bake_count: usize,
+}
+
+impl CanvasFrameView {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            zoom: 1.0,
+            rect_ptr: ptr::null(),
+            rect_float_len: 0,
+            ink_ptr: ptr::null(),
+            ink_float_len: 0,
+            draw_op_ptr: ptr::null(),
+            draw_op_float_len: 0,
+            node_count: 0,
+            tool_mode: 0,
+            eraser_mode: 0,
+            active_pen_width: 4.0,
+            active_eraser_radius: 16.0,
+            active_color_r: 0.2,
+            active_color_g: 0.4,
+            active_color_b: 0.9,
+            active_color_a: 1.0,
+            can_undo: false,
+            can_redo: false,
+            glyph_ptr: ptr::null(),
+            glyph_float_len: 0,
+            slug_curve_ptr: ptr::null(),
+            slug_curve_float_len: 0,
+            slug_band_ptr: ptr::null(),
+            slug_band_u32_len: 0,
+            slug_epoch: 0,
+            image_quad_ptr: ptr::null(),
+            image_quad_float_len: 0,
+            image_assets_epoch: 0,
+            anchor_offset_rel_x: 0.0,
+            anchor_offset_rel_y: 0.0,
+            static_epoch: 0,
+            static_rect_float_len: 0,
+            static_ink_float_len: 0,
+            static_glyph_float_len: 0,
+            static_image_quad_float_len: 0,
+            tile_composite_ptr: ptr::null(),
+            tile_composite_float_len: 0,
+            pending_tile_bake_count: 0,
+        }
+    }
+}
+
+/// Zero-copy borrowed view over Rust's staging GPU buffers for baking one 512x512 tile layer.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct CanvasTileBakeView {
+    pub valid: bool,
+    pub layer: u32,
+    pub tile_px: u32,
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub viewport_w: f32,
+    pub viewport_h: f32,
+    pub zoom: f32,
+    pub dpr: f32,
+    pub is_dark: bool,
+    pub rect_ptr: *const f32,
+    pub rect_float_len: usize,
+    pub ink_ptr: *const f32,
+    pub ink_float_len: usize,
+    pub draw_op_ptr: *const f32,
+    pub draw_op_float_len: usize,
+    pub glyph_ptr: *const f32,
+    pub glyph_float_len: usize,
+    pub slug_curve_ptr: *const f32,
+    pub slug_curve_float_len: usize,
+    pub slug_band_ptr: *const u32,
+    pub slug_band_u32_len: usize,
+    pub slug_epoch: u64,
+    pub image_quad_ptr: *const f32,
+    pub image_quad_float_len: usize,
+    pub image_assets_epoch: u64,
+    pub tile_composite_ptr: *const f32,
+    pub tile_composite_float_len: usize,
+}
+
+impl CanvasTileBakeView {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            valid: false,
+            layer: 0,
+            tile_px: 0,
+            origin_x: 0.0,
+            origin_y: 0.0,
+            viewport_w: 0.0,
+            viewport_h: 0.0,
+            zoom: 1.0,
+            dpr: 1.0,
+            is_dark: false,
+            rect_ptr: ptr::null(),
+            rect_float_len: 0,
+            ink_ptr: ptr::null(),
+            ink_float_len: 0,
+            draw_op_ptr: ptr::null(),
+            draw_op_float_len: 0,
+            glyph_ptr: ptr::null(),
+            glyph_float_len: 0,
+            slug_curve_ptr: ptr::null(),
+            slug_curve_float_len: 0,
+            slug_band_ptr: ptr::null(),
+            slug_band_u32_len: 0,
+            slug_epoch: 0,
+            image_quad_ptr: ptr::null(),
+            image_quad_float_len: 0,
+            image_assets_epoch: 0,
+            tile_composite_ptr: ptr::null(),
+            tile_composite_float_len: 0,
+        }
+    }
+}
+
 ffi_bindings! {
   unsafe_static canvas_static_call_json(str req_json) -> json("null") => { canvas_client::static_call_json(req_json) };
   unsafe_static canvas_inject_png_cicp_chunk(bytes png_bytes png_bytes_len, u8 primaries, u8 transfer) -> bytes => { canvas_client::inject_png_cicp_chunk(png_bytes, primaries, transfer) };
