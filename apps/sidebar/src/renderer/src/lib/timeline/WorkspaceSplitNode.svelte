@@ -3,23 +3,22 @@
   import { copyPlain } from "../copy";
   import WorkspaceSplitNode from "./WorkspaceSplitNode.svelte";
   import WorkspacePane from "./WorkspacePane.svelte";
-  import type { WorkspaceStageContext } from "./stage-context";
   import type { PaneNode } from "./types";
+  import { useWorkspaceController } from "./workspace-controller.svelte";
 
   const {
     node,
     focusedPaneId,
     paneCount,
     overlayBlocking,
-    ctx,
   }: {
     node: PaneNode | undefined;
     focusedPaneId: string;
     paneCount: number;
     overlayBlocking: boolean;
-    ctx: WorkspaceStageContext;
   } = $props();
 
+  const ctrl = useWorkspaceController();
   let containerEl = $state<HTMLDivElement | null>(null);
   let dragging = $state(false);
 
@@ -28,7 +27,7 @@
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     dragging = true;
-    ctx.onSplitDraggingChange(true);
+    ctrl.setSplitDragging(true);
   }
 
   function moveDrag(event: PointerEvent): void {
@@ -38,7 +37,7 @@
       node.axis === "row"
         ? (event.clientX - rect.left) / Math.max(1, rect.width)
         : (event.clientY - rect.top) / Math.max(1, rect.height);
-    ctx.timeline.resizeSplit(node.id, ratio);
+    ctrl.timeline.resizeSplit(node.id, ratio);
   }
 
   function endDrag(event: PointerEvent): void {
@@ -46,13 +45,13 @@
     const el = event.currentTarget as HTMLElement;
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     dragging = false;
-    ctx.onSplitDraggingChange(false);
+    ctrl.setSplitDragging(false);
   }
 
   // invariant-ignore: no-unreasoned-effect -- guarantees split-drag z-order override never leaks if the split unmounts mid-drag
   $effect(() => {
     return () => {
-      if (dragging) ctx.onSplitDraggingChange(false);
+      if (dragging) ctrl.setSplitDragging(false);
     };
   });
 
@@ -70,7 +69,6 @@
       zoomed={false}
       {paneCount}
       {overlayBlocking}
-      {ctx}
     />
   {/key}
 {:else if splitNode}
@@ -82,7 +80,7 @@
     data-split-axis={splitNode.axis}
   >
     <div class="flex min-h-0 min-w-0 overflow-hidden" style={`flex: ${splitNode.ratio} 1 0%;`}>
-      <WorkspaceSplitNode node={splitFirst} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
+      <WorkspaceSplitNode node={splitFirst} {focusedPaneId} {paneCount} {overlayBlocking} />
     </div>
     <div
       role="separator"
@@ -100,7 +98,7 @@
       onlostpointercapture={endDrag}
     ></div>
     <div class="flex min-h-0 min-w-0 overflow-hidden" style={`flex: ${1 - splitNode.ratio} 1 0%;`}>
-      <WorkspaceSplitNode node={splitSecond} {focusedPaneId} {paneCount} {overlayBlocking} {ctx} />
+      <WorkspaceSplitNode node={splitSecond} {focusedPaneId} {paneCount} {overlayBlocking} />
     </div>
   </div>
 {/if}

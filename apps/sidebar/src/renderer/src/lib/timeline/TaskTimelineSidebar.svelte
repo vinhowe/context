@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { archiveAgentThread, type AgentTerminalSummary, type AgentThreadSummary } from "@context/agents";
   import { Button, Icon, cn } from "@context/ui";
   import { hasBlockingModal, isForeignTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
@@ -11,7 +10,6 @@
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
-  import type { BrowserStore } from "../browser/browser.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
   import { isExactNameMatch } from "./privacy";
   import {
@@ -30,141 +28,29 @@
   import TaskLinkPicker from "./TaskLinkPicker.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
   import TimelineTaskCard from "./TimelineTaskCard.svelte";
-  import { buildLiveTitleMap, isSurfaceRenamable } from "./titles";
+  import { isSurfaceRenamable } from "./titles";
   import { tabWorkspaceKey } from "./workspace";
-  import type { TimelineStore } from "./store.svelte";
-  import type { TerminalLaunchTarget } from "./terminal-actions";
   import {
     isTaskPrivate,
-    type CanvasBoardOption,
-    type MoveSurfaceRequest,
-    type OutlinerThreadOption,
     type PaneSurface,
-    type PlaceTaskItemRequest,
     type StageDropRequest,
-    type TaskAgentLink,
-    type TaskCanvasLink,
     type TaskClosedItem,
-    type TaskClosedLink,
-    type TaskOutlinerLink,
-    type TaskTabSnapshot,
-    type TaskTerminalLink,
     type TimelineTask,
   } from "./types";
+  import { useWorkspaceController } from "./workspace-controller.svelte";
 
-  const {
-    timeline,
-    browserStore,
-    extensionsActive,
-    focusedSurfaceKey,
-    visibleSurfaceKeys,
-    outlinerThreads,
-    hiddenOutlinerThreads = [],
-    agentThreads,
-    canvasBoards,
-    terminals = [],
-    pickerLiveTabs,
-    pickerAgentThreads,
-    pickerCanvasBoards,
-    pickerTerminals,
-    focusSeq = 0,
-    onToggleTaskBrowserSession,
-    onSelectTab,
-    onNewTab,
-    onReopenClosedTab,
-    onRestoreClosedLink,
-    onCloseTab,
-    onOpenExtensions,
-    onOpenOutlinerThread,
-    onCreateOutlinerThread,
-    onCreateCanvasBoard,
-    onCreateTerminal,
-    onOpenAgentThread,
-    onOpenCanvasBoard,
-    onOpenTerminal,
-    onSplitSurface,
-    onSwitchTask,
-    onPauseTask,
-    onDeleteTask,
-    onMoveSurface,
-    onUnsplitGroup,
-    onFocusSplitGroup,
-    onPromoteOutlinerTask,
-    onRenameSurface,
-    onPruneSlots,
-    onExitToStage,
-    onDraggingChange,
-  }: {
-    timeline: TimelineStore;
-    browserStore: BrowserStore;
-    extensionsActive: boolean;
-    focusedSurfaceKey: string | null;
-    visibleSurfaceKeys: ReadonlySet<string>;
-    outlinerThreads: readonly OutlinerThreadOption[];
-    hiddenOutlinerThreads?: readonly OutlinerThreadOption[];
-    agentThreads: readonly AgentThreadSummary[];
-    canvasBoards: readonly CanvasBoardOption[];
-    terminals?: readonly AgentTerminalSummary[];
-    pickerLiveTabs?: readonly BrowserTabSummary[];
-    pickerAgentThreads?: readonly AgentThreadSummary[];
-    pickerCanvasBoards?: readonly CanvasBoardOption[];
-    pickerTerminals?: readonly AgentTerminalSummary[];
-    focusSeq?: number;
-    onToggleTaskBrowserSession?: (taskId: string) => void;
-    onSelectTab: (uid: string, split?: boolean, workspaceId?: string | null) => void;
-    onNewTab: (url?: string) => void;
-    onReopenClosedTab: (taskId: string, snap: TaskTabSnapshot, split?: boolean) => void;
-    onRestoreClosedLink: (taskId: string, item: TaskClosedLink, split?: boolean) => void;
-    onCloseTab: (uid: string) => void;
-    onOpenExtensions: () => void;
-    onOpenOutlinerThread: (threadId: string, split?: boolean, workspaceId?: string | null) => void;
-    onCreateOutlinerThread: (taskId: string, name: string) => Promise<void>;
-    onCreateCanvasBoard: (taskId: string, title: string) => Promise<void>;
-    onCreateTerminal: (taskId: string, target?: TerminalLaunchTarget) => Promise<void>;
-    onOpenAgentThread: (environmentId: string, threadId: string, split?: boolean, workspaceId?: string | null) => void;
-    onOpenCanvasBoard: (boardId: string, split?: boolean, workspaceId?: string | null) => void;
-    onOpenTerminal: (
-      ref: {
-        readonly environmentId: string;
-        readonly threadId: string;
-        readonly terminalId: string;
-        readonly cwd?: string;
-      },
-      split?: boolean,
-      workspaceId?: string | null,
-    ) => void;
-    onSplitSurface: (surface: PaneSurface) => void;
-    onSwitchTask: (taskId: string) => void;
-    onPauseTask: () => void;
-    onDeleteTask: (taskId: string) => void;
-    onMoveSurface: (req: MoveSurfaceRequest) => void;
-    onUnsplitGroup: (taskId: string, memberKey: string) => void;
-    onFocusSplitGroup: (taskId: string, groupKey: string) => void;
-    onPromoteOutlinerTask: (thread: OutlinerThreadOption) => void;
-    onRenameSurface: (surface: PaneSurface, title: string) => Promise<void>;
-    onPruneSlots: () => void;
-    onExitToStage: () => void;
-    onDraggingChange?: (dragging: boolean) => void;
-  } = $props();
-
+  const ctrl = useWorkspaceController();
   const drag = new TaskDragController();
+
   let treeEl = $state<HTMLDivElement | null>(null);
 
   // invariant-ignore: no-unreasoned-effect -- keeps shellView above native browser views during sidebar drag so stage drop zones and ghost overlays work over Chrome tabs
   $effect(() => {
-    onDraggingChange?.(drag.dragging);
+    ctrl.setSidebarDragging(drag.dragging);
   });
 
-  function handlePlaceItem(req: PlaceTaskItemRequest): void {
-    timeline.placeTaskItem(req);
-    onPruneSlots();
-  }
-
   function handleStageDrop(req: StageDropRequest): void {
-    if (!timeline.dropSurfaceOnStagePane(req)) return;
-    if (req.item.kind === "browser") browserStore.selectTab(req.item.tabUid);
-    onPruneSlots();
-    exitSidebarToStage();
+    if (ctrl.dropSurfaceOnStagePane(req)) exitSidebarToStage();
   }
   let sidebarFocused = $state(false);
   let cursorRowId = $state<string | null>(null);
@@ -226,20 +112,19 @@
     };
   });
 
-  const liveTabs = $derived(browserStore.snapshot.tabs);
-  const liveTabsByUid = $derived(new Map(liveTabs.map((t) => [t.uid, t])));
-  const agentByKey = $derived(new Map(agentThreads.map((t) => [t.key, t])));
-  const liveTitlesByKey = $derived(buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals }));
-  const unassigned = $derived(timeline.unassignedTabs(liveTabs));
-  const unassignedActive = $derived(timeline.state.activeTaskId === null);
-  const extCount = $derived(browserStore.snapshot.extensions.length);
+  const liveTabsByUid = $derived(new Map(ctrl.liveTabs.map((t) => [t.uid, t])));
+  const agentByKey = $derived(new Map(ctrl.agentThreads.map((t) => [t.key, t])));
+  const liveTitlesByKey = $derived(ctrl.liveTitlesByKey);
+  const unassigned = $derived(ctrl.timeline.unassignedTabs(ctrl.liveTabs));
+  const unassignedActive = $derived(ctrl.timeline.state.activeTaskId === null);
+  const extCount = $derived(ctrl.browserStore.snapshot.extensions.length);
   const linkPickerTask = $derived<TimelineTask | null>(
-    linkPickerTarget ? (timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
+    linkPickerTarget ? (ctrl.timeline.state.tasks.find((t) => t.id === linkPickerTarget?.taskId) ?? null) : null,
   );
 
   const treeRows = $derived(
     buildSidebarTreeRows({
-      taskCards: timeline.taskCards,
+      taskCards: ctrl.timeline.taskCards,
       liveTabsByUid,
       liveTitlesByKey,
       unassigned,
@@ -257,7 +142,7 @@
       const idx = treeRows.findIndex((r) => r.id === cursorRowId);
       if (idx >= 0) return idx;
     }
-    const fallback = defaultCursorRowId(treeRows, timeline.state.activeTaskId, focusedSurfaceKey);
+    const fallback = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
     return fallback ? treeRows.findIndex((r) => r.id === fallback) : 0;
   });
   const cursorRow = $derived<TimelineTreeRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
@@ -279,9 +164,10 @@
 
   // invariant-ignore: no-unreasoned-effect -- focuses the sidebar vim tree when host focus shortcuts fire
   $effect(() => {
-    if (focusSeq === lastFocusSeq) return;
-    lastFocusSeq = focusSeq;
-    const initial = defaultCursorRowId(treeRows, timeline.state.activeTaskId, focusedSurfaceKey);
+    const seq = ctrl.sidebarFocusSeq;
+    if (seq === lastFocusSeq) return;
+    lastFocusSeq = seq;
+    const initial = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
     cursorRowId = initial;
     void tick().then(() => {
       treeEl?.focus();
@@ -290,10 +176,10 @@
   });
 
   function toggleTaskExpand(taskId: string): void {
-    const task = timeline.state.tasks.find((t) => t.id === taskId);
-    if (task && isTaskPrivate(task) && timeline.state.activeTaskId !== taskId) {
+    const task = ctrl.timeline.state.tasks.find((t) => t.id === taskId);
+    if (task && isTaskPrivate(task) && ctrl.timeline.state.activeTaskId !== taskId) {
       collapsedTasks.delete(taskId);
-      onSwitchTask(taskId);
+      ctrl.switchTaskAndRestore(taskId);
       return;
     }
     if (collapsedTasks.has(taskId)) collapsedTasks.delete(taskId);
@@ -310,28 +196,22 @@
     else expandedClosed.add(taskId);
   }
 
-  function handleNewTabInTask(taskId: string): void {
-    if (timeline.state.activeTaskId !== taskId) onSwitchTask(taskId);
-    onNewTab();
-  }
-
   function closeItemSoft(taskId: string, item: TaskSidebarItem): void {
     if (item.kind === "tab") {
-      const owners = timeline.tasksForTab(item.tab.uid);
-      if (owners.length > 1) {
-        timeline.closeSharedTabInTask(taskId, item.tab);
-        onPruneSlots();
+      if (ctrl.timeline.tasksForSurface({ kind: "browser", tabUid: item.tab.uid }).length > 1) {
+        ctrl.timeline.closeSharedTabInTask(taskId, item.tab);
+        ctrl.pruneSlots();
       } else {
-        onCloseTab(item.tab.uid);
+        ctrl.closeTab(item.tab.uid);
       }
       return;
     }
     if (item.kind === "terminal") {
-      timeline.toggleTerminal(taskId, item.link);
-      onPruneSlots();
+      ctrl.timeline.toggleSurface(taskId, { kind: "terminal", ...item.link });
+      ctrl.pruneSlots();
       return;
     }
-    timeline.closeTaskLink(
+    ctrl.timeline.closeTaskLink(
       taskId,
       item.kind === "agent"
         ? { kind: "agent", ...item.link }
@@ -339,34 +219,30 @@
           ? { kind: "canvas", ...item.link }
           : { kind: "outliner", ...item.link },
     );
-    onPruneSlots();
+    ctrl.pruneSlots();
   }
 
   function removeItemHard(taskId: string, item: TaskSidebarItem): void {
     const ref = sidebarItemLinkRef(item);
     if (item.kind === "tab") {
-      timeline.removeTaskItemHard(taskId, ref, true, item.tab.url);
-      onCloseTab(item.tab.uid);
-      onPruneSlots();
+      ctrl.timeline.removeTaskItemHard(taskId, ref, true, item.tab.url);
+      ctrl.closeTab(item.tab.uid);
+      ctrl.pruneSlots();
       return;
     }
-    timeline.removeTaskItemHard(taskId, ref, true);
-    if (item.kind === "agent") {
-      void archiveAgentThread(item.link.environmentId, item.link.threadId).catch(() => undefined);
-    }
-    onPruneSlots();
+    ctrl.timeline.removeTaskItemHard(taskId, ref, true);
+    if (item.kind === "agent") ctrl.archiveAgent(item.link.environmentId, item.link.threadId);
+    ctrl.pruneSlots();
   }
 
   function handleRestoreClosedItem(taskId: string, item: TaskClosedItem, split: boolean): void {
-    if (item.kind === "tab") onReopenClosedTab(taskId, item, split);
-    else onRestoreClosedLink(taskId, item, split);
+    if (item.kind === "tab") ctrl.reopenClosedTabForTask(taskId, item, split);
+    else ctrl.restoreClosedLinkAndSync(taskId, item, split);
   }
 
   function handleDismissClosedItem(taskId: string, item: TaskClosedItem, archiveIfAgent = false): void {
-    timeline.dismissClosedItem(taskId, item);
-    if (archiveIfAgent && item.kind === "agent") {
-      void archiveAgentThread(item.environmentId, item.threadId).catch(() => undefined);
-    }
+    ctrl.timeline.dismissClosedItem(taskId, item);
+    if (archiveIfAgent && item.kind === "agent") ctrl.archiveAgent(item.environmentId, item.threadId);
   }
 
   function commitEdit(text: string): void {
@@ -375,11 +251,11 @@
     editingTarget = null;
     editVimMode = null;
     if (target.kind === "task") {
-      if (text.trim()) timeline.renameTask(target.taskId, text);
+      if (text.trim()) ctrl.timeline.renameTask(target.taskId, text);
     } else if (target.kind === "split") {
-      timeline.renameSplitGroup(target.taskId, target.groupKey, text);
+      ctrl.timeline.renameSplitGroup(target.taskId, target.groupKey, text);
     } else if (text.trim() || target.surface.kind === "terminal") {
-      void onRenameSurface(target.surface, text);
+      void ctrl.renameSurface(target.surface, text);
     }
     void tick().then(focusTree);
   }
@@ -397,14 +273,14 @@
     editVimMode = null;
     if (spec && name) {
       const exactNode =
-        outlinerThreads.find((t) => isExactNameMatch(name, t.title)) ??
-        hiddenOutlinerThreads.find((t) => isExactNameMatch(name, t.title));
+        ctrl.outlinerThreads.find((t) => isExactNameMatch(name, t.title)) ??
+        ctrl.hiddenOutlinerThreads.find((t) => isExactNameMatch(name, t.title));
       if (exactNode) {
-        onPromoteOutlinerTask(exactNode);
+        ctrl.promoteOutlinerTask(exactNode);
       } else {
-        const created = timeline.createTaskRelative(spec.anchorTaskId, name, spec.position);
+        const created = ctrl.timeline.createTaskRelative(spec.anchorTaskId, name, spec.position);
         if (created) {
-          onPruneSlots();
+          ctrl.pruneSlots();
           setCursor(taskRowId(created.id));
         }
       }
@@ -419,11 +295,11 @@
   }
 
   function openSidebarItemRow(taskId: string, item: TaskSidebarItem, split: boolean): void {
-    if (item.kind === "tab") onSelectTab(item.tab.uid, split, taskId);
-    else if (item.kind === "agent") onOpenAgentThread(item.link.environmentId, item.link.threadId, split, taskId);
-    else if (item.kind === "canvas") onOpenCanvasBoard(item.link.boardId, split, taskId);
+    if (item.kind === "tab") ctrl.openBrowserTab(item.tab.uid, split, taskId);
+    else if (item.kind === "agent") ctrl.openAgentThread(item.link.environmentId, item.link.threadId, split, taskId);
+    else if (item.kind === "canvas") ctrl.openCanvasBoard(item.link.boardId, split, taskId);
     else if (item.kind === "terminal") {
-      onOpenTerminal(
+      ctrl.openTerminal(
         {
           environmentId: item.link.environmentId,
           threadId: item.link.threadId,
@@ -433,14 +309,14 @@
         split,
         taskId,
       );
-    } else onOpenOutlinerThread(item.link.threadId, split, taskId);
+    } else ctrl.openOutlinerThread(item.link.threadId, split, taskId);
   }
 
   function exitSidebarToStage(): void {
     vimSeq.reset();
     treeEl?.blur();
     sidebarFocused = false;
-    onExitToStage();
+    ctrl.returnFocusToStage();
   }
 
   function neighborCursorAfterRemove(idx: number): void {
@@ -455,8 +331,7 @@
       move: (delta) => {
         if (treeRows.length === 0) return;
         const base = cursorIndex < 0 ? 0 : cursorIndex;
-        const nextIdx = Math.max(0, Math.min(treeRows.length - 1, base + delta));
-        const target = treeRows[nextIdx];
+        const target = treeRows[Math.max(0, Math.min(treeRows.length - 1, base + delta))];
         if (target) setCursor(target.id);
       },
       moveTop: () => {
@@ -470,8 +345,7 @@
       halfPage: (dir) => {
         if (treeRows.length === 0) return;
         const base = cursorIndex < 0 ? 0 : cursorIndex;
-        const nextIdx = Math.max(0, Math.min(treeRows.length - 1, base + dir * 10));
-        const target = treeRows[nextIdx];
+        const target = treeRows[Math.max(0, Math.min(treeRows.length - 1, base + dir * 10))];
         if (target) setCursor(target.id);
       },
       collapseOrParent: () => {
@@ -501,7 +375,7 @@
         if (row.kind === "task") {
           if (!row.expanded) {
             collapsedTasks.delete(row.taskId);
-            if (isTaskPrivate(row.entry.task) && !row.entry.active) onSwitchTask(row.taskId);
+            if (isTaskPrivate(row.entry.task) && !row.entry.active) ctrl.switchTaskAndRestore(row.taskId);
           } else if (treeRows[cursorIndex + 1]?.kind !== "task") setCursor(treeRows[cursorIndex + 1]?.id ?? row.id);
           return;
         }
@@ -536,17 +410,17 @@
         unassignedOpen = true;
       },
       collapseAll: () => {
-        for (const c of timeline.taskCards) collapsedTasks.add(c.task.id);
+        for (const c of ctrl.timeline.taskCards) collapsedTasks.add(c.task.id);
         expandedClosed.clear();
       },
       open: (split) => {
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "task") {
-          onSwitchTask(row.taskId);
+          ctrl.switchTaskAndRestore(row.taskId);
           exitSidebarToStage();
         } else if (row.kind === "split") {
-          onFocusSplitGroup(row.taskId, row.groupKey);
+          ctrl.focusSplitGroupAndSync(row.taskId, row.groupKey);
           exitSidebarToStage();
         } else if (row.kind === "item") {
           openSidebarItemRow(row.taskId, row.item, split);
@@ -557,10 +431,10 @@
           handleRestoreClosedItem(row.taskId, row.item, split);
           exitSidebarToStage();
         } else if (row.kind === "unassigned-header") {
-          onPauseTask();
+          ctrl.pauseTaskAndRestore();
           exitSidebarToStage();
         } else {
-          onSelectTab(row.tab.uid, split, null);
+          ctrl.openBrowserTab(row.tab.uid, split, null);
           exitSidebarToStage();
         }
       },
@@ -568,11 +442,11 @@
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "item") {
-          if (timeline.state.activeTaskId !== row.taskId) onSwitchTask(row.taskId);
-          onSplitSurface(sidebarItemSurface(row.item));
+          if (ctrl.timeline.state.activeTaskId !== row.taskId) ctrl.switchTaskAndRestore(row.taskId);
+          ctrl.splitWithSurface(sidebarItemSurface(row.item));
           exitSidebarToStage();
         } else if (row.kind === "unassigned-tab") {
-          onSplitSurface({ kind: "browser", tabUid: row.tab.uid });
+          ctrl.splitWithSurface({ kind: "browser", tabUid: row.tab.uid });
           exitSidebarToStage();
         }
       },
@@ -587,9 +461,7 @@
           linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
           return;
         }
-        if ("taskId" in row) {
-          linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
-        }
+        if ("taskId" in row) linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
       },
       openAbove: () => {
         const row = cursorRow;
@@ -598,9 +470,7 @@
           inlineNewTask = { anchorTaskId: row.taskId, position: "before" };
           return;
         }
-        if ("taskId" in row) {
-          linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
-        }
+        if ("taskId" in row) linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
       },
       edit: (insert) => {
         const row = cursorRow;
@@ -631,24 +501,24 @@
       indent: () => {
         const row = cursorRow;
         if (row?.kind !== "item" || row.depth !== 1) return;
-        timeline.joinTaskItemWithAbove(row.taskId, row.item.key, liveTabsByUid);
+        ctrl.timeline.joinTaskItemWithAbove(row.taskId, row.item.key, liveTabsByUid);
         collapsedSplits.clear();
-        if (row.taskId === timeline.state.activeTaskId && row.item.kind === "tab" && row.item.tab.unloaded) {
-          browserStore.selectTab(row.item.tab.uid);
+        if (row.taskId === ctrl.timeline.state.activeTaskId && row.item.kind === "tab" && row.item.tab.unloaded) {
+          ctrl.browserStore.selectTab(row.item.tab.uid);
         }
-        onPruneSlots();
+        ctrl.pruneSlots();
         setCursor(itemRowId(row.taskId, row.item.key));
       },
       outdent: () => {
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "item" && row.depth === 2) {
-          timeline.removeTaskItemFromSplit(row.taskId, row.item.key, "after");
-          onPruneSlots();
+          ctrl.timeline.removeTaskItemFromSplit(row.taskId, row.item.key, "after");
+          ctrl.pruneSlots();
           setCursor(itemRowId(row.taskId, row.item.key));
         } else if (row.kind === "split") {
           const firstKey = row.items[0]?.key;
-          onUnsplitGroup(row.taskId, row.groupKey);
+          ctrl.unsplitGroupAndSync(row.taskId, row.groupKey);
           if (firstKey) setCursor(itemRowId(row.taskId, firstKey));
         }
       },
@@ -656,17 +526,23 @@
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "task") {
-          timeline.reorderTasks(row.taskId, delta);
+          ctrl.timeline.reorderTasks(row.taskId, delta);
           setCursor(row.id);
         } else if (row.kind === "item") {
-          const nextTaskId = timeline.stepTaskItem(row.taskId, row.item.key, delta, liveTabsByUid, row.depth === 2);
+          const nextTaskId = ctrl.timeline.stepTaskItem(
+            row.taskId,
+            row.item.key,
+            delta,
+            liveTabsByUid,
+            row.depth === 2,
+          );
           if (nextTaskId !== row.taskId) collapsedTasks.delete(nextTaskId);
-          onPruneSlots();
+          ctrl.pruneSlots();
           setCursor(itemRowId(nextTaskId, row.item.key));
         } else if (row.kind === "split") {
-          const nextTaskId = timeline.stepTaskItem(row.taskId, row.groupKey, delta, liveTabsByUid, false);
+          const nextTaskId = ctrl.timeline.stepTaskItem(row.taskId, row.groupKey, delta, liveTabsByUid, false);
           if (nextTaskId !== row.taskId) collapsedTasks.delete(nextTaskId);
-          onPruneSlots();
+          ctrl.pruneSlots();
           setCursor(splitRowId(nextTaskId, row.groupKey));
         }
       },
@@ -679,15 +555,15 @@
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "split") {
           const firstKey = row.items[0]?.key;
-          onUnsplitGroup(row.taskId, row.groupKey);
+          ctrl.unsplitGroupAndSync(row.taskId, row.groupKey);
           if (firstKey) setCursor(itemRowId(row.taskId, firstKey));
         } else if (row.kind === "closed-item") {
           handleDismissClosedItem(row.taskId, row.item, false);
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "task" && row.entry.active) {
-          onPauseTask();
+          ctrl.pauseTaskAndRestore();
         } else if (row.kind === "unassigned-tab") {
-          onCloseTab(row.tab.uid);
+          ctrl.closeTab(row.tab.uid);
           neighborCursorAfterRemove(idx);
         }
       },
@@ -705,29 +581,25 @@
           handleDismissClosedItem(row.taskId, row.item, true);
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "task") {
-          onDeleteTask(row.taskId);
+          ctrl.deleteTaskAndSync(row.taskId);
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "unassigned-tab") {
-          onCloseTab(row.tab.uid);
+          ctrl.closeTab(row.tab.uid);
           neighborCursorAfterRemove(idx);
         }
       },
       assignTasks: () => {
         const row = cursorRow;
         if (!row) return;
-        if (row.kind === "item" && row.item.kind === "tab") {
-          assignTabTarget = row.item.tab;
-        } else if (row.kind === "unassigned-tab") {
-          assignTabTarget = row.tab;
-        } else if ("taskId" in row) {
-          linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
-        }
+        if (row.kind === "item" && row.item.kind === "tab") assignTabTarget = row.item.tab;
+        else if (row.kind === "unassigned-tab") assignTabTarget = row.tab;
+        else if ("taskId" in row) linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
       },
       undo: () => {
-        if (timeline.undo()) onPruneSlots();
+        if (ctrl.timeline.undo()) ctrl.pruneSlots();
       },
       redo: () => {
-        if (timeline.redo()) onPruneSlots();
+        if (ctrl.timeline.redo()) ctrl.pruneSlots();
       },
       exitToStage: exitSidebarToStage,
     },
@@ -746,7 +618,7 @@
   function handleTreeFocusIn(): void {
     sidebarFocused = true;
     if (!cursorRowId || !treeRows.some((r) => r.id === cursorRowId)) {
-      cursorRowId = defaultCursorRowId(treeRows, timeline.state.activeTaskId, focusedSurfaceKey);
+      cursorRowId = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
     }
   }
 
@@ -793,7 +665,7 @@
     onfocusout={handleTreeFocusOut}
     class="scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-1 pb-2 text-[13px]/[1.45] outline-none select-none"
   >
-    {#each timeline.taskCards as entry (entry.task.id)}
+    {#each ctrl.timeline.taskCards as entry (entry.task.id)}
       {#if inlineNewTask?.anchorTaskId === entry.task.id && inlineNewTask.position === "before"}
         {@render inlineNewTaskRow()}
       {/if}
@@ -813,88 +685,14 @@
         {liveTabsByUid}
         {liveTitlesByKey}
         {agentByKey}
-        {focusedSurfaceKey}
-        {visibleSurfaceKeys}
-        tasksForTab={(uid: string) => timeline.tasksForTab(uid)}
-        tasksForOutliner={(id: string) => timeline.tasksForOutliner(id)}
-        tasksForAgent={(envId: string, tid: string) => timeline.tasksForAgent(envId, tid)}
-        tasksForCanvas={(boardId: string) => timeline.tasksForCanvas(boardId)}
-        tasksForTerminal={(envId: string, tid: string, termId: string) => timeline.tasksForTerminal(envId, tid, termId)}
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onToggleSplitExpand={toggleSplitExpand}
         onToggleClosedExpand={() => toggleClosedExpand(entry.task.id)}
-        onActivateTask={() => {
-          onSwitchTask(entry.task.id);
-          exitSidebarToStage();
-        }}
-        {onPauseTask}
-        onDeleteTask={() => onDeleteTask(entry.task.id)}
-        onFocusSplitGroup={(groupKey: string) => {
-          onFocusSplitGroup(entry.task.id, groupKey);
-          exitSidebarToStage();
-        }}
-        onSelectTab={(tab: BrowserTabSummary, split: boolean) => {
-          onSelectTab(tab.uid, split, entry.task.id);
-          exitSidebarToStage();
-        }}
-        onRemoveTabFromTask={(tab: BrowserTabSummary, shared: boolean) =>
-          shared ? (timeline.closeSharedTabInTask(entry.task.id, tab), onPruneSlots()) : onCloseTab(tab.uid)}
         onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
-        onRestoreClosedItem={(item: TaskClosedItem, split: boolean) => {
-          handleRestoreClosedItem(entry.task.id, item, split);
-          exitSidebarToStage();
-        }}
-        onDismissClosedItem={(item: TaskClosedItem) => handleDismissClosedItem(entry.task.id, item, false)}
-        onOpenOutliner={(link: TaskOutlinerLink, split: boolean) => {
-          onOpenOutlinerThread(link.threadId, split, entry.task.id);
-          exitSidebarToStage();
-        }}
-        onUnlinkOutliner={(link: TaskOutlinerLink) => {
-          timeline.closeTaskLink(entry.task.id, { kind: "outliner", ...link });
-          onPruneSlots();
-        }}
-        onOpenAgent={(link: TaskAgentLink, split: boolean) => {
-          onOpenAgentThread(link.environmentId, link.threadId, split, entry.task.id);
-          exitSidebarToStage();
-        }}
-        onUnlinkAgent={(link: TaskAgentLink) => {
-          timeline.closeTaskLink(entry.task.id, { kind: "agent", ...link });
-          onPruneSlots();
-        }}
-        onOpenCanvas={(link: TaskCanvasLink, split: boolean) => {
-          onOpenCanvasBoard(link.boardId, split, entry.task.id);
-          exitSidebarToStage();
-        }}
-        onUnlinkCanvas={(link: TaskCanvasLink) => {
-          timeline.closeTaskLink(entry.task.id, { kind: "canvas", ...link });
-          onPruneSlots();
-        }}
-        onOpenTerminal={(link: TaskTerminalLink, split: boolean) => {
-          onOpenTerminal(
-            {
-              environmentId: link.environmentId,
-              threadId: link.threadId,
-              terminalId: link.terminalId,
-              ...(link.cwd ? { cwd: link.cwd } : {}),
-            },
-            split,
-            entry.task.id,
-          );
-          exitSidebarToStage();
-        }}
-        onUnlinkTerminal={(link: TaskTerminalLink) => {
-          timeline.toggleTerminal(entry.task.id, link);
-          onPruneSlots();
-        }}
-        {onSplitSurface}
-        onUnsplitGroup={(memberKey: string) => onUnsplitGroup(entry.task.id, memberKey)}
-        onPlaceItem={handlePlaceItem}
-        onStageDrop={handleStageDrop}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
-        onNewTabInTask={() => handleNewTabInTask(entry.task.id)}
+        onAfterOpen={exitSidebarToStage}
         {drag}
-        {onMoveSurface}
       />
       {#if inlineNewTask?.anchorTaskId === entry.task.id && inlineNewTask.position === "after"}
         {@render inlineNewTaskRow()}
@@ -911,7 +709,7 @@
           variant="outline"
           size="sm"
           tabindex={-1}
-          onclick={() => timeline.seedSample(liveTabs, outlinerThreads, agentThreads)}
+          onclick={() => ctrl.timeline.seedSample(ctrl.liveTabs, ctrl.outlinerThreads, ctrl.agentThreads)}
         >
           <Icon name="play" class="size-3" />
           <Copy id="browser.timeline.seed_sample" />
@@ -922,7 +720,8 @@
     {#if unassigned.length > 0 || drag.canDropOn(null)}
       {@const unassignedDropOver = drag.isOver(null)}
       {@const unassignedHasFocusedChild =
-        focusedSurfaceKey !== null && unassigned.some((tab) => tabWorkspaceKey(tab.uid) === focusedSurfaceKey)}
+        ctrl.focusedSurfaceKey !== null &&
+        unassigned.some((tab) => tabWorkspaceKey(tab.uid) === ctrl.focusedSurfaceKey)}
       {@const unassignedIsCursor = sidebarFocused && cursorRow?.id === "unassigned"}
       {@const unassignedHeaderSelected =
         unassignedIsCursor || (unassignedActive && (!unassignedOpen || !unassignedHasFocusedChild))}
@@ -950,7 +749,7 @@
               unassignedActive ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
             onclick={() => {
-              onPauseTask();
+              ctrl.pauseTaskAndRestore();
               exitSidebarToStage();
             }}
           >
@@ -977,8 +776,8 @@
             {@const key = tabWorkspaceKey(tab.uid)}
             {@const rowId = unassignedTabRowId(tab.uid)}
             {@const isCursor = sidebarFocused && cursorRow?.id === rowId}
-            {@const stageFocused = unassignedActive && focusedSurfaceKey === key}
-            {@const stageVisible = unassignedActive && visibleSurfaceKeys.has(key)}
+            {@const stageFocused = unassignedActive && ctrl.focusedSurfaceKey === key}
+            {@const stageVisible = unassignedActive && ctrl.visibleSurfaceKeys.has(key)}
             <TimelineItemRow
               {rowId}
               depth={1}
@@ -989,11 +788,11 @@
               dragging={drag.dragging && drag.active?.key === `unassigned:${key}`}
               removeLabel={copyPlain("browser.sidebar.close_tab")}
               onOpen={(e: MouseEvent) => {
-                onSelectTab(tab.uid, e.shiftKey, null);
+                ctrl.openBrowserTab(tab.uid, e.shiftKey, null);
                 exitSidebarToStage();
               }}
-              onSplit={() => onSplitSurface({ kind: "browser", tabUid: tab.uid })}
-              onRemove={() => onCloseTab(tab.uid)}
+              onSplit={() => ctrl.splitWithSurface({ kind: "browser", tabUid: tab.uid })}
+              onRemove={() => ctrl.closeTab(tab.uid)}
               onPointerDown={(e: PointerEvent) =>
                 drag.begin(
                   e,
@@ -1004,7 +803,7 @@
                     fromTaskId: null,
                     label: tab.title || tab.url,
                   },
-                  { onMove: onMoveSurface, onPlace: handlePlaceItem, onStageDrop: handleStageDrop },
+                  { onMove: ctrl.moveSurfaceAndSync, onPlace: ctrl.placeTaskItemAndSync, onStageDrop: handleStageDrop },
                 )}
             >
               {#snippet leading()}
@@ -1047,7 +846,7 @@
       size="sm"
       tabindex={-1}
       class="h-6 min-w-0 flex-1 justify-start text-muted-foreground"
-      onclick={() => onNewTab()}
+      onclick={() => ctrl.openNewBrowserTab()}
     >
       <Icon name="plus" class="size-3" />
       <span class="truncate"><Copy id="browser.sidebar.new_tab" /></span>
@@ -1060,14 +859,14 @@
     {#if pendingKey}
       <span class="shrink-0 rounded-xs bg-muted px-1 font-mono text-2xs text-foreground">{pendingKey}</span>
     {/if}
-    {#if timeline.state.tasks.length > 0}
+    {#if ctrl.timeline.state.tasks.length > 0}
       <Button
         variant="ghost"
         size="icon-sm"
         tabindex={-1}
         aria-label={copyPlain("browser.timeline.clear_all")}
         class="text-muted-foreground"
-        onclick={() => timeline.clearAll()}
+        onclick={() => ctrl.timeline.clearAll()}
       >
         <Icon name="trash" class="size-3" />
       </Button>
@@ -1078,19 +877,19 @@
         tabindex={-1}
         aria-label={copyPlain("browser.timeline.seed_sample")}
         class="text-muted-foreground"
-        onclick={() => timeline.seedSample(liveTabs, outlinerThreads, agentThreads)}
+        onclick={() => ctrl.timeline.seedSample(ctrl.liveTabs, ctrl.outlinerThreads, ctrl.agentThreads)}
       >
         <Icon name="play" class="size-3" />
       </Button>
     {/if}
     <Button
-      variant={extensionsActive ? "secondary" : "ghost"}
+      variant={ctrl.extensionsRouteActive ? "secondary" : "ghost"}
       size={extCount > 0 ? "sm" : "icon-sm"}
       tabindex={-1}
-      aria-current={extensionsActive ? "page" : undefined}
+      aria-current={ctrl.extensionsRouteActive ? "page" : undefined}
       aria-label={copyPlain("browser.sidebar.extensions")}
-      class={cn("h-6 tabular-nums", !extensionsActive && "text-muted-foreground")}
-      onclick={onOpenExtensions}
+      class={cn("h-6 tabular-nums", !ctrl.extensionsRouteActive && "text-muted-foreground")}
+      onclick={ctrl.openExtensions}
     >
       <Icon name="puzzle" class="size-3" />
       {#if extCount > 0}
@@ -1143,39 +942,7 @@
 {#if linkPickerTask && linkPickerTarget}
   <TaskLinkPicker
     task={linkPickerTask}
-    liveTabs={pickerLiveTabs ?? liveTabs}
-    {outlinerThreads}
-    {hiddenOutlinerThreads}
-    agentThreads={pickerAgentThreads ?? agentThreads}
-    canvasBoards={pickerCanvasBoards ?? canvasBoards}
-    terminals={pickerTerminals ?? terminals}
     initialTab={linkPickerTarget.tab}
-    onToggleTab={(uid: string) => timeline.toggleTabTask(linkPickerTask.id, uid)}
-    onToggleBrowserSession={onToggleTaskBrowserSession
-      ? () => onToggleTaskBrowserSession(linkPickerTask.id)
-      : undefined}
-    onToggleOutliner={(thread: OutlinerThreadOption) =>
-      timeline.toggleOutlinerThread(linkPickerTask.id, { threadId: thread.id, title: thread.title })}
-    onToggleAgent={(agent: AgentThreadSummary) =>
-      timeline.toggleAgentThread(linkPickerTask.id, {
-        environmentId: agent.environmentId,
-        threadId: agent.threadId,
-        title: agent.title,
-      })}
-    onToggleCanvas={(board: CanvasBoardOption) =>
-      timeline.toggleCanvasBoard(linkPickerTask.id, { boardId: board.id, title: board.title })}
-    onToggleTerminal={(term: AgentTerminalSummary) =>
-      timeline.toggleTerminal(linkPickerTask.id, {
-        environmentId: term.environmentId,
-        threadId: term.threadId,
-        terminalId: term.terminalId,
-        cwd: term.cwd,
-        title: term.title,
-      })}
-    onCreateOutlinerThread={(name: string) => onCreateOutlinerThread(linkPickerTask.id, name)}
-    onCreateCanvasBoard={(title: string) => onCreateCanvasBoard(linkPickerTask.id, title)}
-    onCreateTerminal={(target?: TerminalLaunchTarget) => onCreateTerminal(linkPickerTask.id, target)}
-    onOpenNewTab={() => handleNewTabInTask(linkPickerTask.id)}
     onClose={() => {
       linkPickerTarget = null;
       void tick().then(focusTree);
@@ -1187,11 +954,11 @@
   {@const tabTarget = assignTabTarget}
   <TabTaskMenu
     tab={tabTarget}
-    tasks={timeline.state.tasks}
-    activeTaskId={timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => timeline.toggleTabTask(taskId, tabTarget.uid)}
+    tasks={ctrl.timeline.state.tasks}
+    activeTaskId={ctrl.timeline.state.activeTaskId}
+    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
     onCloseTabEverywhere={() => {
-      onCloseTab(tabTarget.uid);
+      ctrl.closeTab(tabTarget.uid);
       assignTabTarget = null;
       void tick().then(focusTree);
     }}

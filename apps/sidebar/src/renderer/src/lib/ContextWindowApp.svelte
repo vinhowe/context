@@ -14,20 +14,16 @@
     agentThreadSummaries,
     agentUsageLimits,
     AgentsView,
-    archiveAgentThread,
-    closeTerminalSession,
     createAgentNotificationTracker,
     mruStore,
     notificationPrefs,
     refreshAgentUsageLimits,
     seedLocalVisitBaselines,
-    unarchiveAgentThread,
     type AgentDraftSeed,
-    type AgentTerminalSummary,
   } from "@context/agents";
   import { getCanvasMemoryStats, type CanvasHostConfig } from "@context/canvas-web/host";
   import { BROWSER_PARTITION, taskBrowserPartition } from "$shared/browser-ipc";
-  import type { BuildInfo, CyclePhase } from "$shared/ipc";
+  import type { BuildInfo } from "$shared/ipc";
   import { formatMemKb, type ShellSurfaceItem } from "$shared/task-manager";
   import { BrowserStore } from "./browser/browser.svelte";
   import { BrowserPaneSlotRegistry } from "./browser/pane-slots";
@@ -46,7 +42,6 @@
   import { privacyContext } from "./privacy-context.svelte";
   import { createSidebarReviewTransport } from "./review";
   import { store as outlinerStore } from "./store.svelte";
-  import { createContextTimelineHost } from "./timeline/host.svelte";
   import {
     hasLiveBrowserHoleInLayout,
     listLeaves,
@@ -55,48 +50,44 @@
     visibleSurfaceKeysForLayout,
   } from "./timeline/layout";
   import {
-    attachContextWindowListeners,
-    createCanvasHostConfig,
-    createLiveFramesBridge,
-    httpBaseFromHub,
-    linkEntryToAgentThread,
-    listHiddenOutlinerThreads,
-    listVisibleOutlinerThreads,
-    mergePendingUpdate,
-  } from "./timeline/context-bridges";
-  import {
     closeActiveWorkspaceItem,
     createHostCommandRouter,
     handleBrowserTabEvent,
     reconcileHydratedBrowserState,
   } from "./timeline/browser-bridge";
   import {
-    applyContextOpenTarget,
-    buildWorkspaceStageContext,
-    computeFocusedSurfaceKey,
-    createWorkspaceSurfaceActions,
-    emptyNavTargets,
-    isUtilityView,
-    stageSurfaceIntent,
-    type NavTargetState,
-    type RouteFallbackDeps,
-  } from "./timeline/multiplex-controller.svelte";
-  import {
     activeUnlockedPrivateRoots,
     hiddenSurfacesForInactivePrivateTasks,
     privateTabUidsInState,
   } from "./timeline/privacy";
-  import { resolveSurfaceTitleFromLists } from "./timeline/stage-context";
   import { fallbackLayoutForTask } from "./timeline/splits";
   import { TimelineStore } from "./timeline/store.svelte";
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
-  import { buildLiveTitleMap } from "./timeline/titles";
   import { agentLinkKey, isTaskBrowserScoped, isTaskPrivate, terminalLinkKey } from "./timeline/types";
+  import {
+    applyContextOpenTarget,
+    attachContextWindowListeners,
+    computeFocusedSurfaceKey,
+    createCanvasHostConfig,
+    createLiveFramesBridge,
+    emptyNavTargets,
+    httpBaseFromHub,
+    isUtilityView,
+    linkEntryToAgentThread,
+    listHiddenOutlinerThreads,
+    listVisibleOutlinerThreads,
+    mergePendingUpdate,
+    setWorkspaceController,
+    stageSurfaceIntent,
+    WorkspaceController,
+    type NavTargetState,
+    type RouteFallbackDeps,
+  } from "./timeline/workspace-controller.svelte";
   import AllWorkspaceSidebar from "./timeline/AllWorkspaceSidebar.svelte";
+  import MruSwitcher from "./timeline/MruSwitcher.svelte";
   import TaskTimelineSidebar from "./timeline/TaskTimelineSidebar.svelte";
   import TimelineNavControls from "./timeline/TimelineNavControls.svelte";
-  import TimelineOverlays from "./timeline/TimelineOverlays.svelte";
   import WorkspaceStage from "./timeline/WorkspaceStage.svelte";
   import { track } from "./track";
 
@@ -140,7 +131,7 @@
   const canvasPalette = createCanvasPaletteBridge({
     copyStore,
     openQuickPalette: () => mruStore.toggleQuick(),
-    onOpenBoard: (boardId, split) => ws.openCanvasBoard(boardId, split),
+    onOpenBoard: (boardId, split) => ctrl.openCanvasBoard(boardId, split),
     onCanvasBoardChanged: (boardId) => {
       const layout = timeline.activeLayout;
       if (!layout) return;
@@ -148,7 +139,7 @@
       if (!paneId) return;
       const leaf = listLeaves(layout.root).find((l) => l.id === paneId);
       if (leaf?.surface.kind === "canvas" && leaf.surface.boardId === boardId) return;
-      ws.openCanvasBoard(boardId, false);
+      ctrl.openCanvasBoard(boardId, false);
     },
     getHiddenBoardIds: () => hiddenSurfaces.boards,
   });
@@ -435,71 +426,65 @@
     target?.focus({ preventScroll: true });
   }
 
-  const ws = createWorkspaceSurfaceActions({
-    timeline,
-    browserStore,
-    slotRegistry,
-    canvasPalette,
-    ensureStage,
-    resolveSurfaceTitle: (surface) =>
-      resolveSurfaceTitleFromLists(surface, {
-        liveTabs,
-        agentThreads,
-        canvasBoards,
-        outlinerThreads,
-        terminals,
-      }),
-    getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
-    getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
-    getAgentThreads: () => agentThreads,
-    getTerminals: () => terminals,
-    onCanvasBoardSelected: (boardId) => (navTargets.canvasBoardId = boardId),
-    onFocusSidebar: focusTimelineSidebar,
-    onFocusAgentStage: focusAppRoot,
-  });
-
-  const timelineHost = createContextTimelineHost({
-    timeline,
-    getLiveTabs: () => liveTabs,
-    getAgentThreads: () => agentThreads,
-    getOutlinerThreads: () => outlinerThreads,
-    getHiddenOutlinerThreads: () => hiddenOutlinerThreads,
-    getCanvasBoards: () => canvasBoards,
-    getTerminals: () => terminals,
-    openBrowserTab: ws.openBrowserTab,
-    openRawBrowserTab: (url) => ws.openNewBrowserTab(url),
-    openUnassignedBrowserTab: ws.openUnassignedBrowserTab,
-    openAgentThread: ws.openAgentThread,
-    openOutlinerThread: ws.openOutlinerThread,
-    openCanvasBoard: ws.openCanvasBoard,
-    openTerminal: ws.openTerminal,
-    createCanvasBoard: (title) => canvasBoardsStore.createBoard(title),
-    renameCanvasBoard: (boardId, title) => canvasBoardsStore.renameBoard(boardId, title),
-    onToggleTaskBrowserSession: toggleTaskBrowserSession,
-    onClearTaskBrowserData: clearTaskBrowserData,
-    ensureStage,
-    syncBrowserTabForSurface: ws.syncBrowserTabForSurface,
-    pruneSlots: ws.pruneSlots,
-  });
+  const ctrl = setWorkspaceController(
+    new WorkspaceController({
+      timeline,
+      browserStore,
+      slotRegistry,
+      canvasPalette,
+      canvasBoardsStore,
+      liveFramesBridge,
+      getLiveTabs: () => liveTabs,
+      getAgentThreads: () => agentThreads,
+      getAgentSections: () => agentSections,
+      getCanvasBoards: () => canvasBoards,
+      getOutlinerThreads: () => outlinerThreads,
+      getHiddenOutlinerThreads: () => hiddenOutlinerThreads,
+      getTerminals: () => terminals,
+      getFocusedSurfaceKey: () => focusedSurfaceKey,
+      getVisibleSurfaceKeys: () => visibleSurfaceKeys,
+      getExtensionsRouteActive: () => extensionsRouteActive,
+      getSidebarFocusSeq: () => sidebarFocusSeq,
+      getPrimaryCanvasPaneId: () => primaryCanvasPaneId,
+      getPrimaryOutlinerPaneId: () => primaryOutlinerPaneId,
+      getStoreReady: () => storeReady,
+      getCanvasServer: () => canvasServer,
+      getDefaultOutlinerThreadId: () => routeFallback.outlinerThreadId,
+      getDefaultCanvasBoardId: () => routeFallback.canvasBoardId,
+      ensureStage,
+      onSelectCanvasBoard: (boardId) => (navTargets.canvasBoardId = boardId),
+      onOpenExtensions: () => agentsRoute.openExtensions(),
+      onOpenMachineSettings: (envId) => agentsRoute.openProviders(envId),
+      onDismissAgentNotification: (key) => dismissAgentNotification(key),
+      onFocusSidebar: focusTimelineSidebar,
+      onFocusAgentStage: focusAppRoot,
+      onReturnFocusToStage: returnFocusToStage,
+      onSplitDraggingChange: (dragging) => (splitDragging = dragging),
+      onSidebarDraggingChange: (dragging) => (sidebarDragging = dragging),
+      onOutlinerSecretChange: (secret) => (outlinerSecret = secret),
+      onToggleTaskBrowserSession: toggleTaskBrowserSession,
+      onClearTaskBrowserData: clearTaskBrowserData,
+    }),
+  );
 
   const hostCommands = createHostCommandRouter({
     browserStore,
     onOpenCommandBar: () => {
-      timelineHost.mru.closeWorkspace();
-      timelineHost.mru.closeTasks();
+      ctrl.mru.closeWorkspace();
+      ctrl.mru.closeTasks();
       mruStore.toggleQuick();
     },
     onToggleSidebar: () => agentsLayout.toggleSidebar(),
     onFocusSidebar: focusTimelineSidebar,
     onCloseActive: () => closeActiveWorkspaceItem(timeline, browserStore, multiplexActive, slotRegistry),
-    onReopenTab: ws.reopenBrowserTab,
-    onPauseTask: timelineHost.pauseTaskAndRestore,
+    onReopenTab: ctrl.reopenBrowserTab,
+    onPauseTask: ctrl.pauseTaskAndRestore,
     onPaneCommand: (cmd) => {
       if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
         returnFocusToStage();
         return;
       }
-      ws.runPaneCommand(cmd);
+      ctrl.runPaneCommand(cmd);
     },
   });
 
@@ -509,11 +494,11 @@
   const browserPalette = createBrowserPaletteProvider({
     store: browserStore,
     isBrowserActive: () => agentsRoute.current.view === "browser" || timeline.focusedPane?.surface.kind === "browser",
-    onOpenTab: (uid, split) => ws.openBrowserTab(uid, split),
-    onNewTab: (url) => timelineHost.palette.openTabForCurrentDestination(url),
-    onReopenTab: ws.reopenBrowserTab,
+    onOpenTab: (uid, split) => ctrl.openBrowserTab(uid, split),
+    onNewTab: (url) => ctrl.palette.openTabForCurrentDestination(url),
+    onReopenTab: ctrl.reopenBrowserTab,
     onOpenExtensions: () => agentsRoute.openExtensions(),
-    getDestinationLabel: () => timelineHost.palette.getDestinationLabel(),
+    getDestinationLabel: () => ctrl.palette.getDestinationLabel(),
     getHiddenTabUids: () => hiddenSurfaces.tabs,
   });
   const terminalPalette = createTerminalPaletteProvider({
@@ -527,8 +512,8 @@
         agentThreads,
         terminals,
       }),
-    onOpenTerminal: ws.openTerminal,
-    onCreateTerminal: ws.createNewTerminal,
+    onOpenTerminal: ctrl.openTerminal,
+    onCreateTerminal: ctrl.createNewTerminal,
   });
 
   const initialDraft = $derived<AgentDraftSeed | null>(
@@ -543,38 +528,6 @@
     }),
   );
 
-  const stageCtx = buildWorkspaceStageContext({
-    timeline,
-    browserStore,
-    slotRegistry,
-    canvasPalette,
-    canvasBoardsStore,
-    getAgentThreads: () => agentThreads,
-    getCanvasBoards: () => canvasBoards,
-    getOutlinerThreads: () => outlinerThreads,
-    getTerminals: () => terminals,
-    getPickerLiveTabs: () => liveTabs,
-    getPickerAgentThreads: () => agentThreads,
-    getPickerCanvasBoards: () => canvasBoards,
-    getPickerTerminals: () => terminals,
-    getCanvasHostConfig: (boardId) =>
-      createCanvasHostConfig({ canvasServer, boardId, liveFrames: liveFramesBridge, paletteHost: canvasPalette.host }),
-    isStoreReady: () => storeReady,
-    getPrimaryCanvasPaneId: () => primaryCanvasPaneId,
-    getPrimaryOutlinerPaneId: () => primaryOutlinerPaneId,
-    onSelectCanvasBoard: (boardId) => {
-      navTargets.canvasBoardId = boardId;
-      canvasPalette.selectBoard(boardId);
-    },
-    onOpenExtensions: () => agentsRoute.openExtensions(),
-    onNewBrowserTabForPane: (paneId, url, split) => ws.openNewBrowserTab(url, paneId, split),
-    onOpenTerminalUrl: (url) => ws.openNewBrowserTab(url, undefined, true),
-    onSplitDraggingChange: (dragging) => (splitDragging = dragging),
-    onOutlinerSecretChange: (secret) => (outlinerSecret = secret),
-    onToggleTaskBrowserSession: toggleTaskBrowserSession,
-    onClearTaskBrowserData: clearTaskBrowserData,
-  });
-
   function handleThreadCreated(environmentId: string, threadId: string): void {
     const pending = navTargets.draft;
     const matched = rawAgentThreads.find((a) => a.environmentId === environmentId && a.threadId === threadId);
@@ -583,7 +536,7 @@
       threadId,
       title: matched?.title ?? pending?.title ?? "New thread",
     });
-    ws.openAgentThread(environmentId, threadId);
+    ctrl.openAgentThread(environmentId, threadId);
     if (!pending) return;
     navTargets.draft = null;
     linkEntryToAgentThread(pending.entryId, environmentId, threadId);
@@ -637,7 +590,7 @@
         agentsRoute.openProviders(target.environmentId);
         return;
       }
-      navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ws);
+      navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ctrl);
     });
     window.sidebar.onStatsRefreshUsageLimits(() => {
       void refreshAgentUsageLimits();
@@ -645,13 +598,13 @@
     window.sidebar.contextReady();
     const stopListeners = attachContextWindowListeners({
       isMac,
-      isOverlayOpen: () => timelineHost.overlayOpen || mruStore.mode !== "closed",
+      isOverlayOpen: () => ctrl.overlayOpen || mruStore.mode !== "closed",
       onPaneCommand: (cmd) => {
         if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
           returnFocusToStage();
           return;
         }
-        ws.runPaneCommand(cmd);
+        ctrl.runPaneCommand(cmd);
       },
       onResize: () => slotRegistry.remeasureAll(),
     });
@@ -781,96 +734,11 @@
 </script>
 
 {#snippet timelineSidebar()}
-  <TaskTimelineSidebar
-    {timeline}
-    {browserStore}
-    extensionsActive={extensionsRouteActive}
-    {focusedSurfaceKey}
-    {visibleSurfaceKeys}
-    {outlinerThreads}
-    {hiddenOutlinerThreads}
-    {agentThreads}
-    {canvasBoards}
-    {terminals}
-    pickerLiveTabs={liveTabs}
-    pickerAgentThreads={agentThreads}
-    pickerCanvasBoards={canvasBoards}
-    pickerTerminals={terminals}
-    focusSeq={sidebarFocusSeq}
-    onSelectTab={ws.openBrowserTab}
-    onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
-    onReopenClosedTab={ws.reopenClosedTabForTask}
-    onRestoreClosedLink={timelineHost.restoreClosedLinkAndSync}
-    onCloseTab={(uid: string) => browserStore.closeTab(uid)}
-    onOpenExtensions={() => agentsRoute.openExtensions()}
-    onOpenOutlinerThread={ws.openOutlinerThread}
-    onCreateOutlinerThread={timelineHost.createOutlinerForTask}
-    onCreateCanvasBoard={timelineHost.createCanvasForTask}
-    onCreateTerminal={timelineHost.createTerminalForTask}
-    onOpenAgentThread={(envId: string, threadId: string, split?: boolean, workspaceId?: string | null) => {
-      dismissAgentNotification(`${envId}/${threadId}`);
-      ws.openAgentThread(envId, threadId, split, workspaceId);
-    }}
-    onOpenCanvasBoard={ws.openCanvasBoard}
-    onOpenTerminal={ws.openTerminal}
-    onSplitSurface={ws.splitWithSurface}
-    onSwitchTask={timelineHost.switchTaskAndRestore}
-    onPauseTask={timelineHost.pauseTaskAndRestore}
-    onDeleteTask={timelineHost.deleteTaskAndSync}
-    onMoveSurface={timelineHost.moveSurfaceAndSync}
-    onUnsplitGroup={timelineHost.unsplitGroupAndSync}
-    onFocusSplitGroup={timelineHost.focusSplitGroupAndSync}
-    onPromoteOutlinerTask={timelineHost.promoteOutlinerTask}
-    onRenameSurface={timelineHost.renameSurface}
-    onToggleTaskBrowserSession={toggleTaskBrowserSession}
-    onPruneSlots={ws.pruneSlots}
-    onExitToStage={returnFocusToStage}
-    onDraggingChange={(dragging: boolean) => (sidebarDragging = dragging)}
-  />
+  <TaskTimelineSidebar />
 {/snippet}
 
 {#snippet allSidebar()}
-  <AllWorkspaceSidebar
-    {timeline}
-    {browserStore}
-    visibleTabs={liveTabs}
-    extensionsActive={extensionsRouteActive}
-    {focusedSurfaceKey}
-    {visibleSurfaceKeys}
-    {agentSections}
-    {terminals}
-    {canvasBoards}
-    {outlinerThreads}
-    focusSeq={sidebarFocusSeq}
-    onSelectTab={(uid: string, split?: boolean) => ws.openBrowserTab(uid, split)}
-    onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
-    onCloseTab={(uid: string) => browserStore.closeTab(uid)}
-    onOpenExtensions={() => agentsRoute.openExtensions()}
-    onOpenAgentThread={(envId: string, threadId: string, split?: boolean) => {
-      dismissAgentNotification(`${envId}/${threadId}`);
-      ws.openAgentThread(envId, threadId, split);
-    }}
-    onArchiveAgentThread={(envId: string, threadId: string) => {
-      void archiveAgentThread(envId, threadId).catch(() => undefined);
-    }}
-    onUnarchiveAgentThread={(envId: string, threadId: string) => {
-      void unarchiveAgentThread(envId, threadId).catch(() => undefined);
-    }}
-    onOpenMachineSettings={(envId: string) => agentsRoute.openProviders(envId)}
-    onOpenTerminal={(terminal: Parameters<typeof ws.openTerminal>[0], split?: boolean) =>
-      ws.openTerminal(terminal, split)}
-    onCloseTerminal={(terminal: AgentTerminalSummary) => {
-      void closeTerminalSession(terminal.environmentId, {
-        threadId: terminal.threadId,
-        terminalId: terminal.terminalId,
-      }).catch(() => undefined);
-    }}
-    onOpenCanvasBoard={(boardId: string, split?: boolean) => ws.openCanvasBoard(boardId, split)}
-    onOpenOutlinerThread={(threadId: string, split?: boolean) => ws.openOutlinerThread(threadId, split)}
-    onSplitSurface={ws.splitWithSurface}
-    onRenameSurface={timelineHost.renameSurface}
-    onExitToStage={returnFocusToStage}
-  />
+  <AllWorkspaceSidebar visibleTabs={liveTabs} {agentSections} {terminals} {canvasBoards} {outlinerThreads} />
 {/snippet}
 
 <div
@@ -893,18 +761,18 @@
       stageActive={multiplexActive}
       stageTransparent={browserHole}
       {stageActiveSurface}
-      onOpenSurface={ws.openSurfaceIntent}
+      onOpenSurface={ctrl.openSurfaceIntent}
       paletteProviders={[
         outlinerPalette,
         canvasPalette.provider,
         browserPalette,
         terminalPalette,
-        timelineHost.palette.provider,
+        ctrl.palette.provider,
       ]}
-      paletteDestination={timelineHost.palette.destinationHost}
+      paletteDestination={ctrl.palette.destinationHost}
       hiddenThreadKeys={hiddenSurfaces.agents}
-      onMruStep={(delta) => timelineHost.stepTasks(delta)}
-      onSplitThread={(envId, threadId) => ws.openAgentThread(envId, threadId, true)}
+      onMruStep={(delta) => ctrl.stepTasks(delta)}
+      onSplitThread={(envId, threadId) => ctrl.openAgentThread(envId, threadId, true)}
       onCaptureScreenshot={() => window.sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
       onRestartToUpdate={() => window.sidebar.restartToUpdate()}
@@ -912,18 +780,13 @@
       fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
     >
       {#snippet sidebarNavExtra()}
-        <TimelineNavControls
-          {timeline}
-          onSplitRight={() => ws.runPaneCommand("pane-split-right")}
-          onToggleOutlinerSplit={() => ws.toggleOutlinerSplit(outlinerThreads[0]?.id ?? null)}
-        />
+        <TimelineNavControls />
       {/snippet}
       {#snippet stage({ overlayBlocking })}
         {#if activeLayout}
           <WorkspaceStage
             layout={activeLayout}
-            overlayBlocking={overlayBlocking || timelineHost.overlayOpen || splitDragging || sidebarDragging}
-            ctx={stageCtx}
+            overlayBlocking={overlayBlocking || ctrl.overlayOpen || splitDragging || sidebarDragging}
           />
         {/if}
       {/snippet}
@@ -951,30 +814,21 @@
         <BrowserViewport
           store={browserStore}
           {active}
-          overlayBlocking={overlayBlocking || timelineHost.overlayOpen}
+          overlayBlocking={overlayBlocking || ctrl.overlayOpen}
           paneId="__fallback_browser__"
           {slotRegistry}
-          onNewTab={() => ws.openNewBrowserTab()}
+          onNewTab={() => ctrl.openNewBrowserTab()}
         />
       {/snippet}
       {#snippet extensionsHeader()}
-        <BrowserExtensionsHeader store={browserStore} onOpenUrl={(url: string) => ws.openNewBrowserTab(url)} />
+        <BrowserExtensionsHeader store={browserStore} onOpenUrl={(url: string) => ctrl.openNewBrowserTab(url)} />
       {/snippet}
       {#snippet extensions()}
         <BrowserExtensionsView store={browserStore} onOpenBrowser={() => agentsRoute.openBrowser()} />
       {/snippet}
     </AgentsView>
   </div>
-  <TimelineOverlays
-    {timeline}
-    mru={timelineHost.mru}
-    liveTabs={browserStore.snapshot.tabs}
-    liveTitlesByKey={buildLiveTitleMap({ agentThreads, outlinerThreads, canvasBoards, terminals })}
-    currentWorkspaceKey={focusedSurfaceKey}
-    onOptionCycle={(phase: CyclePhase) => timelineHost.handleOptionCycle(phase, focusedSurfaceKey)}
-    onSwitchTask={timelineHost.switchTaskAndRestore}
-    onSelectWorkspaceItem={timelineHost.selectWorkspaceItem}
-  />
+  <MruSwitcher />
   <BrowserOverlayLayer store={browserStore} onOpenExtensions={() => agentsRoute.openExtensions()} />
   <DevOverlay
     app="agents"

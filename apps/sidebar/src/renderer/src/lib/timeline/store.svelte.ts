@@ -2,7 +2,7 @@ import type { AgentThreadSummary } from "@context/agents";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import type { Model } from "$shared/model";
 import { syncTaskPrivacyFromModel, type TaskPartitionUpdate } from "./privacy";
-import { linkSurfaceRef, updateTaskInState } from "./surface-links";
+import { updateTaskInState } from "./surface-links";
 import {
   buildTaskCardEntries,
   isTabAllowedInActiveWorkspace,
@@ -35,56 +35,7 @@ import {
   replacePaneAndSyncGroups,
   upsertSplitGroup,
 } from "./splits";
-import {
-  closeSharedTabInTask,
-  closeTaskLink,
-  createTask,
-  createTaskRelative,
-  deleteTask,
-  dismissClosedItem,
-  EMPTY_TIMELINE,
-  findTaskByOutlinerThread,
-  focusSplitGroupInState,
-  joinTaskItemWithAboveInState,
-  linkAgentThread,
-  linkCanvasBoard,
-  linkOutlinerThread,
-  linkTab,
-  linkTerminal,
-  moveSurfaceBetweenTasks,
-  pauseTask,
-  placeTaskItemInState,
-  promoteOutlinerToTask,
-  reconcileLiveAgentThreads,
-  reconcileLiveTabs,
-  recordTaskItemFocus,
-  removeClosedTab,
-  removeTaskItemFromSplitInState,
-  removeTaskItemHard,
-  renameSplitGroupInState,
-  renameTask,
-  reorderTaskItemInState,
-  reorderTasksInState,
-  restoreClosedLink,
-  setTaskLayout,
-  setUnassignedLayout,
-  stepTaskItemInState,
-  switchTask,
-  tasksForAgent,
-  tasksForCanvas,
-  tasksForOutliner,
-  tasksForTab,
-  tasksForTerminal,
-  toggleAgentThread,
-  toggleCanvasBoard,
-  toggleOutlinerThread,
-  toggleTabTask,
-  toggleTerminal,
-  unassignedTabs,
-  unlinkTab,
-  unsplitTaskGroupInState,
-  updateSurfaceTitleInState,
-} from "./model";
+import * as model from "./model";
 import {
   loadSidebarMode,
   loadTimelineState,
@@ -108,14 +59,11 @@ import {
   type StageDropRequest,
   type TaskAgentLink,
   type TaskBrowserSessionMode,
-  type TaskCanvasLink,
   type TaskCardEntry,
   type TaskClosedItem,
   type TaskClosedLink,
   type TaskLinkRef,
   type TaskOutlinerLink,
-  type TaskTabSnapshot,
-  type TaskTerminalLink,
   type TimelineState,
   type TimelineTask,
   type WorkspaceLayout,
@@ -191,31 +139,40 @@ export class TimelineStore {
     saveTimelineState(clean);
   }
 
-  undo(): boolean {
-    const prev = this.undoStack.at(-1);
-    if (!prev) return false;
-    this.undoStack = this.undoStack.slice(0, -1);
-    this.redoStack = [...this.redoStack.slice(-49), this.state];
-    this.state = sanitizeTimelineState(prev);
+  private stepHistory(direction: "undo" | "redo"): boolean {
+    const source = direction === "undo" ? this.undoStack : this.redoStack;
+    const target = source.at(-1);
+    if (!target) return false;
+    const popped = source.slice(0, -1);
+    const pushed = [...(direction === "undo" ? this.redoStack : this.undoStack).slice(-49), this.state];
+    this.undoStack = direction === "undo" ? popped : pushed;
+    this.redoStack = direction === "undo" ? pushed : popped;
+    this.state = sanitizeTimelineState(target);
     saveTimelineState(this.state);
     return true;
   }
 
+  undo(): boolean {
+    return this.stepHistory("undo");
+  }
+
   redo(): boolean {
-    const next = this.redoStack.at(-1);
-    if (!next) return false;
-    this.redoStack = this.redoStack.slice(0, -1);
-    this.undoStack = [...this.undoStack.slice(-49), this.state];
-    this.state = sanitizeTimelineState(next);
-    saveTimelineState(this.state);
-    return true;
+    return this.stepHistory("redo");
   }
 
   private commitActiveLayout(layout: WorkspaceLayout | undefined, splitGroups?: readonly WorkspaceLayout[]): void {
     const activeId = this.state.activeTaskId;
     this.commit(
-      activeId ? setTaskLayout(this.state, activeId, layout, splitGroups) : setUnassignedLayout(this.state, layout),
+      activeId
+        ? model.setTaskLayout(this.state, activeId, layout, splitGroups)
+        : model.setUnassignedLayout(this.state, layout),
     );
+  }
+
+  private recordFocusedSurface(surface: PaneSurface | undefined): void {
+    if (!surface) return;
+    const key = paneSurfaceKey(surface);
+    if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
   }
 
   setSidebarMode(mode: ContextSidebarMode): void {
@@ -235,8 +192,8 @@ export class TimelineStore {
   }
 
   /** Sync cached `private` / `privateLabel` / fail-closed `browserSession` fields from Outliner's Model. */
-  syncPrivacyFromModel(model: Model, opts?: { readonly allowClear?: boolean }): readonly TaskPartitionUpdate[] {
-    const res = syncTaskPrivacyFromModel(this.state, model, opts);
+  syncPrivacyFromModel(modelRef: Model, opts?: { readonly allowClear?: boolean }): readonly TaskPartitionUpdate[] {
+    const res = syncTaskPrivacyFromModel(this.state, modelRef, opts);
     if (res.state !== this.state) this.commit(res.state);
     return res.partitionUpdates;
   }
@@ -248,10 +205,7 @@ export class TimelineStore {
     const groups = this.activeTask?.splitGroups ?? [];
     const next = openSurfaceChromeStyle(this.activeLayout, groups, surface, mode);
     this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
-    const key = paneSurfaceKey(surface);
-    if (key) {
-      this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
-    }
+    this.recordFocusedSurface(surface);
   }
 
   ensureActiveLayout(fallback: PaneSurface | WorkspaceLayout): void {
@@ -299,26 +253,20 @@ export class TimelineStore {
 
   splitPaneById(paneId: string, axis: PaneAxis, surface: PaneSurface = { kind: "picker" }): void {
     const current = this.activeLayout;
-    if (!current) {
-      this.commitActiveLayout(singlePaneLayout(surface));
-      return;
-    }
-    this.commitActiveLayout(splitPane(current, paneId, axis, surface));
+    this.commitActiveLayout(current ? splitPane(current, paneId, axis, surface) : singlePaneLayout(surface));
   }
 
   replacePaneSurface(paneId: string, surface: PaneSurface): void {
     const groups = this.activeTask?.splitGroups ?? [];
     const next = replacePaneAndSyncGroups(this.activeLayout, groups, paneId, surface);
     this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
-    const key = paneSurfaceKey(surface);
-    if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
+    this.recordFocusedSurface(surface);
   }
 
   closePaneById(paneId: string): boolean {
     const current = this.activeLayout;
     if (!current) return false;
-    const groups = this.activeTask?.splitGroups ?? [];
-    const next = closePaneAndSyncGroups(current, groups, paneId);
+    const next = closePaneAndSyncGroups(current, this.activeTask?.splitGroups ?? [], paneId);
     if (!next) return false;
     this.commitActiveLayout(next.layout, this.activeTask ? next.splitGroups : undefined);
     return true;
@@ -335,9 +283,7 @@ export class TimelineStore {
     const next = focusPane(current, paneId);
     if (next === current) return;
     this.commitActiveLayout(next);
-    const leaf = findPaneById(next.root, next.focusedPaneId);
-    const key = leaf ? paneSurfaceKey(leaf.surface) : null;
-    if (key) this.recordItemFocus(key, leaf?.surface.kind === "outliner" ? leaf.surface.threadId : undefined);
+    this.recordFocusedSurface(findPaneById(next.root, next.focusedPaneId)?.surface);
   }
 
   focusDirection(dir: PaneDirection): boolean {
@@ -357,9 +303,7 @@ export class TimelineStore {
   }
 
   togglePaneZoom(paneId?: string): void {
-    const current = this.activeLayout;
-    if (!current) return;
-    this.commitActiveLayout(toggleZoom(current, paneId));
+    if (this.activeLayout) this.commitActiveLayout(toggleZoom(this.activeLayout, paneId));
   }
 
   resizeSplit(splitId: string, ratio: number): void {
@@ -372,21 +316,21 @@ export class TimelineStore {
 
   preferredOutlinerThreadId(fallback: string | null): string | null {
     const task = this.activeTask;
-    if (!task) return fallback;
-    return task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId ?? fallback;
+    return task ? (task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId ?? fallback) : fallback;
   }
 
   createTask(name: string): TimelineTask | null {
-    const res = createTask(this.state, name, Date.now());
+    const now = Date.now();
+    const res = model.createTask(this.state, name, now);
     if (!res) return null;
-    this.now = Date.now();
+    this.now = now;
     this.commit(res.state);
     return res.task;
   }
 
   createTaskRelative(anchorTaskId: string, name: string, position: "before" | "after"): TimelineTask | null {
     const now = Date.now();
-    const res = createTaskRelative(this.state, anchorTaskId, name, position, now);
+    const res = model.createTaskRelative(this.state, anchorTaskId, name, position, now);
     if (!res) return null;
     this.now = now;
     this.commit(res.state, true);
@@ -394,32 +338,36 @@ export class TimelineStore {
   }
 
   renameTask(taskId: string, name: string): void {
-    this.commit(renameTask(this.state, taskId, name), true);
+    this.commit(model.renameTask(this.state, taskId, name), true);
   }
+
   deleteTask(taskId: string): void {
-    this.commit(deleteTask(this.state, taskId, Date.now()), true);
+    this.commit(model.deleteTask(this.state, taskId, Date.now()), true);
   }
+
   switchTask(taskId: string): void {
     const now = Date.now();
     this.now = now;
-    this.commit(switchTask(this.state, taskId, now));
+    this.commit(model.switchTask(this.state, taskId, now));
+  }
+
+  pauseTask(): void {
+    const now = Date.now();
+    this.now = now;
+    this.commit(model.pauseTask(this.state, now));
   }
 
   promoteOutlinerThread(link: TaskOutlinerLink, activate = true): TimelineTask {
     const now = Date.now();
     this.now = now;
-    const res = promoteOutlinerToTask(this.state, link, now, activate);
+    const res = model.promoteOutlinerToTask(this.state, link, now, activate);
     this.commit(res.state);
     return res.task;
   }
 
-  taskForOutliner(threadId: string): TimelineTask | null {
-    return findTaskByOutlinerThread(this.state, threadId);
-  }
-
   recordItemFocus(itemKey: string, outlinerThreadId?: string): void {
     if (!this.state.activeTaskId) return;
-    this.commit(recordTaskItemFocus(this.state, this.state.activeTaskId, itemKey, outlinerThreadId));
+    this.commit(model.recordTaskItemFocus(this.state, this.state.activeTaskId, itemKey, outlinerThreadId));
   }
 
   expectNextTabUnassigned(): void {
@@ -431,88 +379,43 @@ export class TimelineStore {
     if (!existing.includes(taskId)) this.pendingReopenByUrl.set(url, [...existing, taskId]);
   }
 
-  pauseTask(): void {
-    const now = Date.now();
-    this.now = now;
-    this.commit(pauseTask(this.state, now));
+  linkSurface(taskId: string, item: TaskLinkRef): void {
+    this.commit(model.linkSurfaceRef(this.state, taskId, item));
   }
 
-  linkTab(taskId: string, uid: string): void {
-    this.commit(linkTab(this.state, taskId, uid));
+  toggleSurface(taskId: string, item: TaskLinkRef): void {
+    this.commit(model.toggleSurfaceRef(this.state, taskId, item));
   }
 
-  unlinkTab(taskId: string, uid: string): void {
-    this.commit(unlinkTab(this.state, taskId, uid));
+  tasksForSurface(surface: PaneSurface): readonly TimelineTask[] {
+    return model.tasksForSurface(this.state, surface);
   }
 
-  toggleTabTask(taskId: string, uid: string): void {
-    this.commit(toggleTabTask(this.state, taskId, uid));
-  }
-
-  removeClosedTab(taskId: string, url: string): void {
-    this.commit(removeClosedTab(this.state, taskId, url));
-  }
-
-  expectReopenForTask(taskId: string, snapshot: TaskTabSnapshot): void {
-    const existing = this.pendingReopenByUrl.get(snapshot.url) ?? [];
-    if (!existing.includes(taskId)) this.pendingReopenByUrl.set(snapshot.url, [...existing, taskId]);
-  }
-
-  toggleOutlinerThread(taskId: string, link: TaskOutlinerLink): void {
-    this.commit(toggleOutlinerThread(this.state, taskId, link));
-  }
-
-  linkOutlinerThread(taskId: string, link: TaskOutlinerLink): void {
-    this.commit(linkOutlinerThread(this.state, taskId, link));
-  }
-
-  toggleAgentThread(taskId: string, link: TaskAgentLink): void {
-    this.commit(toggleAgentThread(this.state, taskId, link));
-  }
-
-  linkAgentThread(taskId: string, link: TaskAgentLink): void {
-    this.commit(linkAgentThread(this.state, taskId, link));
-  }
-
-  toggleCanvasBoard(taskId: string, link: TaskCanvasLink): void {
-    this.commit(toggleCanvasBoard(this.state, taskId, link));
-  }
-
-  linkCanvasBoard(taskId: string, link: TaskCanvasLink): void {
-    this.commit(linkCanvasBoard(this.state, taskId, link));
-  }
-
-  toggleTerminal(taskId: string, link: TaskTerminalLink): void {
-    this.commit(toggleTerminal(this.state, taskId, link));
-  }
-
-  linkTerminal(taskId: string, link: TaskTerminalLink): void {
-    this.commit(linkTerminal(this.state, taskId, link));
+  captureNewAgentThread(link: TaskAgentLink): void {
+    if (this.state.activeTaskId) this.linkSurface(this.state.activeTaskId, { kind: "agent", ...link });
   }
 
   moveSurfaceBetweenTasks(req: MoveSurfaceRequest): void {
-    this.commit(moveSurfaceBetweenTasks(this.state, req), true);
+    this.commit(model.moveSurfaceBetweenTasks(this.state, req), true);
   }
 
   unsplitGroup(taskId: string, memberKey: string): void {
-    this.commit(unsplitTaskGroupInState(this.state, taskId, memberKey), true);
+    this.commit(model.unsplitTaskGroupInState(this.state, taskId, memberKey), true);
   }
 
   reorderTaskItem(req: ReorderTaskItemRequest): void {
-    this.commit(reorderTaskItemInState(this.state, req), true);
+    this.commit(model.reorderTaskItemInState(this.state, req), true);
   }
 
   placeTaskItem(req: PlaceTaskItemRequest): void {
-    this.commit(placeTaskItemInState(this.state, req), true);
+    this.commit(model.placeTaskItemInState(this.state, req), true);
   }
 
   dropSurfaceOnStagePane(req: StageDropRequest): boolean {
     const current = this.activeLayout;
     if (!current) return false;
     const activeTaskId = this.state.activeTaskId;
-    if (activeTaskId) {
-      this.commit(linkSurfaceRef(this.state, activeTaskId, req.item));
-    }
+    if (activeTaskId) this.linkSurface(activeTaskId, req.item);
     const surface = taskLinkSurface(req.item);
     const refreshed = this.activeLayout;
     let next: WorkspaceLayout;
@@ -527,33 +430,32 @@ export class TimelineStore {
     }
     const groups = this.activeTask ? upsertSplitGroup(this.activeTask.splitGroups ?? [], next) : undefined;
     this.commitActiveLayout(next, groups);
-    const key = paneSurfaceKey(surface);
-    if (key) this.recordItemFocus(key, surface.kind === "outliner" ? surface.threadId : undefined);
+    this.recordFocusedSurface(surface);
     return true;
   }
 
   joinTaskItemWithAbove(taskId: string, itemKey: string, liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>): void {
-    this.commit(joinTaskItemWithAboveInState(this.state, taskId, itemKey, liveTabsByUid), true);
+    this.commit(model.joinTaskItemWithAboveInState(this.state, taskId, itemKey, liveTabsByUid), true);
   }
 
   removeTaskItemFromSplit(taskId: string, itemKey: string, place: "before" | "after" = "after"): void {
-    this.commit(removeTaskItemFromSplitInState(this.state, taskId, itemKey, place), true);
+    this.commit(model.removeTaskItemFromSplitInState(this.state, taskId, itemKey, place), true);
   }
 
   renameSplitGroup(taskId: string, groupKey: string, label: string): void {
-    this.commit(renameSplitGroupInState(this.state, taskId, groupKey, label), true);
+    this.commit(model.renameSplitGroupInState(this.state, taskId, groupKey, label), true);
   }
 
   updateSurfaceTitle(surface: PaneSurface, title: string): void {
-    this.commit(updateSurfaceTitleInState(this.state, surface, title));
+    this.commit(model.updateSurfaceTitleInState(this.state, surface, title));
   }
 
   focusSplitGroup(taskId: string, groupKey: string): void {
-    this.commit(focusSplitGroupInState(this.state, taskId, groupKey));
+    this.commit(model.focusSplitGroupInState(this.state, taskId, groupKey));
   }
 
   reorderTasks(taskId: string, delta: -1 | 1): void {
-    this.commit(reorderTasksInState(this.state, taskId, delta, this.now), true);
+    this.commit(model.reorderTasksInState(this.state, taskId, delta, this.now), true);
   }
 
   stepTaskItem(
@@ -563,41 +465,36 @@ export class TimelineStore {
     liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
     asSplitMember: boolean,
   ): string {
-    const res = stepTaskItemInState(this.state, taskId, targetKey, delta, liveTabsByUid, asSplitMember, this.now);
+    const res = model.stepTaskItemInState(this.state, taskId, targetKey, delta, liveTabsByUid, asSplitMember, this.now);
     this.commit(res.state, true);
     return res.nextTaskId;
   }
 
   closeTaskLink(taskId: string, item: Exclude<TaskLinkRef, { kind: "browser" | "terminal" }>): void {
-    this.commit(closeTaskLink(this.state, taskId, item, Date.now()), true);
+    this.commit(model.closeTaskLink(this.state, taskId, item, Date.now()), true);
   }
 
   closeSharedTabInTask(taskId: string, tab: LiveTabRef): void {
-    this.commit(closeSharedTabInTask(this.state, taskId, tab, Date.now()), true);
+    this.commit(model.closeSharedTabInTask(this.state, taskId, tab, Date.now()), true);
   }
 
   restoreClosedLink(taskId: string, item: TaskClosedLink): void {
-    this.commit(restoreClosedLink(this.state, taskId, item), true);
+    this.commit(model.restoreClosedLink(this.state, taskId, item), true);
   }
 
   dismissClosedItem(taskId: string, item: TaskClosedItem): void {
-    this.commit(dismissClosedItem(this.state, taskId, item), true);
+    this.commit(model.dismissClosedItem(this.state, taskId, item), true);
   }
 
   removeTaskItemHard(taskId: string, item: TaskLinkRef, allTasks = false, tabUrl?: string): void {
-    this.commit(removeTaskItemHard(this.state, taskId, item, allTasks, tabUrl), true);
+    this.commit(model.removeTaskItemHard(this.state, taskId, item, allTasks, tabUrl), true);
   }
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal per-machine thread-diff snapshot mutated inside syncLiveAgentThreads; reactive would loop
   private seenAgentThreadsByEnv = new Map<string, Set<string>>();
 
-  captureNewAgentThread(link: TaskAgentLink): void {
-    if (!this.state.activeTaskId) return;
-    this.commit(linkAgentThread(this.state, this.state.activeTaskId, link));
-  }
-
   syncLiveAgentThreads(threads: readonly AgentThreadSummary[], connectedEnvIds?: readonly string[]): void {
-    const next = reconcileLiveAgentThreads(this.state, {
+    const next = model.reconcileLiveAgentThreads(this.state, {
       liveThreads: threads,
       connectedEnvIds,
       seenByEnv: this.seenAgentThreadsByEnv,
@@ -618,7 +515,7 @@ export class TimelineStore {
     const suppressCapture = hasNew && this.skipNextAutoCapture > 0;
     if (suppressCapture) this.skipNextAutoCapture -= 1;
     const baseState = suppressCapture ? { ...this.state, activeTaskId: null } : this.state;
-    const reconciled = reconcileLiveTabs(baseState, {
+    const reconciled = model.reconcileLiveTabs(baseState, {
       liveTabs: tabs,
       previousByUid: this.previousTabsByUid,
       now,
@@ -640,43 +537,23 @@ export class TimelineStore {
     let next = state;
     for (const task of state.tasks) {
       const reconciled = reconcileTaskClosedBrowserLayout(task, liveUids);
-      if (reconciled) next = setTaskLayout(next, task.id, reconciled.layout, reconciled.splitGroups);
+      if (reconciled) next = model.setTaskLayout(next, task.id, reconciled.layout, reconciled.splitGroups);
     }
     if (next.unassignedLayout) {
-      const firstUnassigned = unassignedTabs(
+      const firstUnassigned = model.unassignedTabs(
         next,
         [...liveUids].map((uid) => ({ uid })),
       )[0];
       const pruned = reconcileClosedBrowserPanes(next.unassignedLayout, liveUids, () =>
         firstUnassigned ? { kind: "browser", tabUid: firstUnassigned.uid } : { kind: "picker" },
       );
-      if (pruned !== next.unassignedLayout) next = setUnassignedLayout(next, pruned);
+      if (pruned !== next.unassignedLayout) next = model.setUnassignedLayout(next, pruned);
     }
     return next;
   }
 
-  tasksForTab(uid: string): readonly TimelineTask[] {
-    return tasksForTab(this.state, uid);
-  }
-
-  tasksForOutliner(threadId: string): readonly TimelineTask[] {
-    return tasksForOutliner(this.state, threadId);
-  }
-
-  tasksForAgent(environmentId: string, threadId: string): readonly TimelineTask[] {
-    return tasksForAgent(this.state, environmentId, threadId);
-  }
-
-  tasksForCanvas(boardId: string): readonly TimelineTask[] {
-    return tasksForCanvas(this.state, boardId);
-  }
-
-  tasksForTerminal(environmentId: string, threadId: string, terminalId: string): readonly TimelineTask[] {
-    return tasksForTerminal(this.state, environmentId, threadId, terminalId);
-  }
-
   unassignedTabs<T extends { readonly uid: string }>(tabs: readonly T[]): readonly T[] {
-    return unassignedTabs(this.state, tabs);
+    return model.unassignedTabs(this.state, tabs);
   }
 
   seedSample(
@@ -690,6 +567,6 @@ export class TimelineStore {
   }
 
   clearAll(): void {
-    this.commit(EMPTY_TIMELINE);
+    this.commit(model.EMPTY_TIMELINE);
   }
 }
