@@ -1,6 +1,7 @@
 <script lang="ts">
   import { copy, plain } from "../lib/copy";
   import type { SidebarProjectGroup, SidebarThreadEntry } from "../lib/sidebarSections";
+  import { agentStatusVisual, type AgentThreadStatus } from "../lib/threadStatus";
   import { Icon, Tooltip, cn } from "@context/ui";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
@@ -47,6 +48,9 @@
   </Tooltip>
 
   {#each group.entries as entry (entry.key)}
+    {@const status: AgentThreadStatus = entry.status ?? "idle"}
+    {@const visual = agentStatusVisual(status)}
+    {@const question = status === "input" ? (entry.questionPreview ?? null) : null}
     {#if entry.key === renamingKey}
       <div
         class={cn(
@@ -57,7 +61,7 @@
         data-nav-id={entry.key}
         data-cursor={entry.key === cursor || undefined}
       >
-        <StatusDot status={entry.thread.status} />
+        <StatusDot {status} />
         <ThreadRenameInput
           title={entry.thread.title}
           onCommit={(nextTitle: string) => onCommitRename(entry, nextTitle)}
@@ -68,22 +72,55 @@
       <button
         type="button"
         class={cn(
-          "flex h-7 w-full items-center gap-2 border-l-2 border-transparent px-2.5 text-left text-xs hover:bg-sidebar-accent/60",
+          "group/thread flex min-h-7 w-full items-start gap-2 border-l-2 border-transparent px-2.5 py-1 text-left text-xs hover:bg-sidebar-accent/60",
           entry.key === opened && "bg-sidebar-accent text-sidebar-accent-foreground",
           entry.key === menuTargetKey && entry.key !== opened && "bg-sidebar-accent/70",
           cursorBorder(entry.key),
         )}
         data-nav-id={entry.key}
         data-cursor={entry.key === cursor || undefined}
+        data-thread-status={status}
         tabindex="-1"
         onclick={() => onOpenThread(entry)}
         oncontextmenu={(event) => onContextMenu(entry, event)}
       >
-        <StatusDot status={entry.thread.status} />
-        <span class="truncate">{entry.thread.title}</span>
-        {#if entry.thread.pinnedAt}
-          <Icon name="pin" class="ml-auto size-3 shrink-0 text-muted-foreground" />
-        {/if}
+        <span class="flex h-4.5 w-3 shrink-0 items-center justify-center">
+          <StatusDot {status} />
+        </span>
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span class="flex min-w-0 items-baseline gap-1.5">
+            <span
+              class={cn(
+                "min-w-0 flex-1 truncate tracking-tight",
+                visual.emphasis === "strong"
+                  ? "text-foreground"
+                  : entry.key === opened
+                    ? "text-sidebar-accent-foreground"
+                    : "text-muted-foreground group-hover/thread:text-foreground",
+              )}
+            >
+              {entry.thread.title}
+            </span>
+            {#if entry.thread.pinnedAt}
+              <Icon name="pin" class="size-3 shrink-0 self-center text-muted-foreground" />
+            {/if}
+          </span>
+          {#if question}
+            <Tooltip label={question.text} side="right" class="mt-0.5 block w-full min-w-0">
+              <span
+                class="line-clamp-2 border-l-2 border-warning/50 pl-1.5 text-2xs/snug break-words text-muted-foreground"
+                data-question-preview
+              >
+                {question.text}
+              </span>
+            </Tooltip>
+            {#if question.extraCount > 0}
+              <span class="pl-2 text-3xs font-medium text-warning">
+                <Text text={copy("agents.sidebar.more_questions", { count: question.extraCount })} />
+              </span>
+            {/if}
+          {/if}
+        </span>
       </button>
     {/if}
   {/each}

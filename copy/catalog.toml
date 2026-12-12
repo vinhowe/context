@@ -1365,6 +1365,28 @@ template = "Rename"
 status = "approved"
 template = "Restore"
 
+[entries."agents.sidebar.more_questions"]
+status = "draft"
+template = "+{count} more"
+
+[entries."agents.sidebar.status_label"]
+status = "draft"
+[entries."agents.sidebar.status_label".variants]
+approval = "Approval"
+input = "Input"
+request = "Request"
+preparing = "Starting"
+working = "Working"
+waiting = "Waiting"
+limited = "Limited"
+failed = "Failed"
+plan_ready = "Plan"
+done = "Done"
+connecting = "Connecting"
+reconnecting = "Reconnecting"
+offline = "Offline"
+idle = "Idle"
+
 [entries."agents.sidebar.rename_failed"]
 status = "draft"
 template = "Rename failed: {error}"
@@ -5923,6 +5945,41 @@ template = "Providers on {machine}"
 [entries."agents.settings.machine_configure"]
 status = "draft"
 template = "Configure {machine}"
+
+[entries."agents.settings.notifications"]
+status = "draft"
+template = "Notifications"
+
+[entries."agents.settings.notifications_title"]
+status = "draft"
+template = "Desktop notifications"
+
+[entries."agents.settings.notifications_help"]
+status = "draft"
+template = "Notify when an agent finishes a turn or needs your input."
+
+[entries."agents.settings.notifications_scope"]
+status = "draft"
+[entries."agents.settings.notifications_scope".variants]
+current_task = "Current task"
+all = "All threads"
+off = "Off"
+
+[entries."agents.notifications.done_body"]
+status = "draft"
+template = "Finished and ready for review"
+
+[entries."agents.notifications.approval_body"]
+status = "draft"
+template = "Waiting for your approval"
+
+[entries."agents.notifications.input_body"]
+status = "draft"
+template = "Waiting for your answer"
+
+[entries."agents.notifications.failed_body"]
+status = "draft"
+template = "Run failed"
 
 [entries."agents.switcher.action_settings"]
 status = "draft"

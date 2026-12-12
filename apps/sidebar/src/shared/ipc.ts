@@ -71,6 +71,15 @@ export interface RemindUp {
   body: string;
 }
 
+/** A desktop notification for an agent thread finishing or needing user attention. */
+export interface ContextAgentNotification {
+  readonly key: string;
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly title: string;
+  readonly body: string;
+}
+
 interface ProblemReport {
   level: "error" | "warn";
   message: string;
@@ -235,6 +244,8 @@ export interface Commands extends BrowserCommands {
   "write:tab-closed": [entry: Id];
   /** Open or focus the primary Context window, optionally jumping to a view, thread, or draft. */
   "context:open": [target: ContextOpenTarget];
+  /** Show a native OS notification for an agent thread; clicking focuses that thread in Context. */
+  "context:notify": [notification: ContextAgentNotification];
   /** The primary Context window's page mounted and is listening for `context:navigate`. */
   "context:ready": [];
   /** Take the keyboard, into the entry box (a link dropped on the window, drop.ts). */

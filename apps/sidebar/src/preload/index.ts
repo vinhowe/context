@@ -87,6 +87,7 @@ const api = {
       writingTabClosed: "write:tab-closed",
       openWriting: "write:open",
       openContext: "context:open",
+      contextNotify: "context:notify",
       contextReady: "context:ready",
       popOut: "win:pop-out",
       inPrivate: "attention:private",

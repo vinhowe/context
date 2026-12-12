@@ -11,7 +11,10 @@
     agentTerminalSummaries,
     agentThreadSummaries,
     AgentsView,
+    createAgentNotificationTracker,
     mruStore,
+    notificationPrefs,
+    seedLocalVisitBaselines,
     type AgentDraftSeed,
   } from "@context/agents";
   import type { CanvasHostConfig } from "@context/canvas-web/host";
@@ -26,7 +29,7 @@
   import BrowserOverlayLayer from "./browser/overlay/BrowserOverlayLayer.svelte";
   import { CanvasBoardsStore } from "./canvas-boards.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
-  import { copyStore } from "./copy";
+  import { copyPlain, copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
   import { createOutlinerPaletteProvider } from "./outliner-palette-provider";
@@ -96,6 +99,8 @@
   const timeline = new TimelineStore();
   const canvasBoardsStore = new CanvasBoardsStore();
   const liveFramesBridge = createLiveFramesBridge();
+  const agentNotificationTracker = createAgentNotificationTracker();
+  let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
 
   const canvasPalette = createCanvasPaletteBridge({
     copyStore,
@@ -137,6 +142,54 @@
 
   const primaryCanvasPaneId = $derived(primaryPaneIdForKind(activeLayout, "canvas"));
   const primaryOutlinerPaneId = $derived(primaryPaneIdForKind(activeLayout, "outliner"));
+
+  const currentTaskThreadKeys = $derived.by<ReadonlySet<string> | null>(() => {
+    const task = timeline.activeTask;
+    if (!task) return null;
+    return new Set(task.agentThreads.map((a) => `${a.environmentId}/${a.threadId}`));
+  });
+  const focusedAgentKey = $derived.by<string | null>(() => {
+    const paneSurface = multiplexActive ? timeline.focusedPane?.surface : null;
+    if (paneSurface?.kind === "agent") return `${paneSurface.environmentId}/${paneSurface.threadId}`;
+    if (agentsRoute.current.view === "thread" && agentsRoute.current.threadId) {
+      const env = agentsRoute.current.environmentId ?? agentsEnvironmentId();
+      if (env) return `${env}/${agentsRoute.current.threadId}`;
+    }
+    return null;
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks and forwards agent status transitions to native OS notifications
+  $effect(() => {
+    const list = agentThreads;
+    const scope = notificationPrefs.scope;
+    const taskKeys = currentTaskThreadKeys;
+    const focusedKey = focusedAgentKey;
+    const focused = windowFocused;
+    untrack(() => {
+      seedLocalVisitBaselines(list);
+      const alerts = agentNotificationTracker.observe(list, {
+        scope,
+        currentTaskThreadKeys: taskKeys,
+        focusedThreadKey: focusedKey,
+        windowFocused: focused,
+        bodies: {
+          done: copyPlain("agents.notifications.done_body"),
+          approval: copyPlain("agents.notifications.approval_body"),
+          input: copyPlain("agents.notifications.input_body"),
+          failed: copyPlain("agents.notifications.failed_body"),
+        },
+      });
+      for (const alert of alerts) {
+        window.sidebar.contextNotify({
+          key: alert.key,
+          environmentId: alert.environmentId,
+          threadId: alert.threadId,
+          title: alert.title,
+          body: alert.body,
+        });
+      }
+    });
+  });
 
   // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views, prunes stale browser slots, and syncs BaseWindow hole
   $effect(() => {
@@ -350,6 +403,12 @@
   }
 
   onMount(() => {
+    const syncFocus = () => {
+      windowFocused = document.visibilityState === "visible" && document.hasFocus();
+    };
+    window.addEventListener("focus", syncFocus);
+    window.addEventListener("blur", syncFocus);
+    document.addEventListener("visibilitychange", syncFocus);
     const disconnectBrowser = browserStore.connect({
       onHostCommand: (cmd) => hostCommands[cmd](),
       onHydrated: (snap) => reconcileHydratedBrowserState(timeline, browserStore, snap),
@@ -393,6 +452,9 @@
       onResize: () => slotRegistry.remeasureAll(),
     });
     return () => {
+      window.removeEventListener("focus", syncFocus);
+      window.removeEventListener("blur", syncFocus);
+      document.removeEventListener("visibilitychange", syncFocus);
       stopListeners();
       slotRegistry.clear();
       stopTimelineClock();

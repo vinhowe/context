@@ -59,6 +59,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { read, registry } from "./atoms.svelte";
 import { settle } from "./commands";
 import { runtime } from "./runtime";
+import { formatQuestionPreview, type AgentQuestionPreview } from "./threadStatus";
 
 export { addProject, folderListing, scratchProject, unarchiveProject, type FolderListing } from "./t3Projects";
 export { repoRefs, type VcsRef } from "./vcs";
@@ -200,6 +201,24 @@ export function pendingRequests(state: EnvironmentThreadState) {
   return Option.match(state.data, {
     onNone: () => ({ approvals: [], userInputs: [] }),
     onSome: derivePendingThreadRequests,
+  });
+}
+
+/**
+ * Reactively peeks at a thread's pending user-input question text without pinning its full
+ * transcript into the LRU cache. Only subscribes while `hasPendingQuestion` is true.
+ */
+export function threadQuestionPreview(
+  id: EnvironmentId,
+  threadId: ThreadId,
+  hasPendingQuestion: boolean,
+): AgentQuestionPreview | null {
+  if (!hasPendingQuestion || !id || !threadId) return null;
+  const result = read(threads.stateAtom(id, threadId));
+  const state = AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
+  return Option.match(state.data, {
+    onNone: () => null,
+    onSome: (projection) => formatQuestionPreview(derivePendingThreadRequests(projection).userInputs),
   });
 }
 
