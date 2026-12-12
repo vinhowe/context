@@ -40,9 +40,12 @@ interface DropHit {
   readonly label: string;
 }
 
+export type TreeDropRole = "single" | "split-header" | "split-member";
+
 export interface TreeDropHit {
   readonly taskId: string;
   readonly targetKey: string;
+  readonly role: TreeDropRole;
   readonly indicator: "before" | "after" | "into";
   readonly placement: TaskDropPlacement;
 }
@@ -116,6 +119,7 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
         return {
           taskId,
           targetKey,
+          role: "split-header",
           indicator: "into",
           placement: { kind: "into-split", groupKey: groupKey ?? targetKey },
         };
@@ -124,6 +128,7 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
       return {
         taskId,
         targetKey,
+        role: "split-header",
         indicator: position,
         placement: { kind: "root", targetKey, position },
       };
@@ -136,6 +141,7 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
       return {
         taskId,
         targetKey,
+        role: "split-member",
         indicator: position,
         placement: { kind: "into-split", groupKey: groupKey ?? targetKey, memberKey: targetKey, position },
       };
@@ -146,6 +152,7 @@ function hitTestTreeRow(clientX: number, clientY: number, payload: TaskDragPaylo
     return {
       taskId,
       targetKey,
+      role: "single",
       indicator: position,
       placement: { kind: "root", targetKey, position },
     };
@@ -199,9 +206,11 @@ export class TaskDragController {
     return this.dragging && this.overTaskId === targetTaskId;
   }
 
-  reorderLineFor(taskId: string, entryKey: string): "before" | "after" | "into" | null {
+  reorderLineFor(taskId: string, entryKey: string, role: TreeDropRole): "before" | "after" | "into" | null {
     if (!this.dragging || !this.treeTarget) return null;
-    if (this.treeTarget.taskId !== taskId || this.treeTarget.targetKey !== entryKey) return null;
+    if (this.treeTarget.taskId !== taskId || this.treeTarget.targetKey !== entryKey || this.treeTarget.role !== role) {
+      return null;
+    }
     return this.treeTarget.indicator;
   }
 

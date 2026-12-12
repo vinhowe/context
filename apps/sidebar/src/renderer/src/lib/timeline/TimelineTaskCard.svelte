@@ -213,13 +213,20 @@
   ): void {
     drag.begin(
       event,
-      { key: `${entry.task.id}:${surfaceKey}`, surfaceKey, item, fromTaskId: entry.task.id, label, dragWholeGroup },
+      {
+        key: `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`,
+        surfaceKey,
+        item,
+        fromTaskId: entry.task.id,
+        label,
+        dragWholeGroup,
+      },
       { onMove: onMoveSurface, onPlace: onPlaceItem, onStageDrop },
     );
   }
 
-  function isRowDragging(surfaceKey: string): boolean {
-    return drag.dragging && drag.active?.key === `${entry.task.id}:${surfaceKey}`;
+  function isRowDragging(surfaceKey: string, dragWholeGroup = false): boolean {
+    return drag.dragging && drag.active?.key === `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`;
   }
 
   /** Shares Outliner `rowTint(null, selected, focused)`: rimmed highlight ONLY when sidebar is focused on this row. */
@@ -589,14 +596,19 @@
     {#each sidebarEntries as itemEntry (itemEntry.kind === "single" ? itemEntry.item.key : `split:${itemEntry.groupKey}`)}
       {#if itemEntry.kind === "single"}
         <div data-reorder-task={entry.task.id} data-reorder-key={itemEntry.item.key} data-reorder-role="single">
-          {@render renderSidebarItem(itemEntry.item, 1, null, drag.reorderLineFor(entry.task.id, itemEntry.item.key))}
+          {@render renderSidebarItem(
+            itemEntry.item,
+            1,
+            null,
+            drag.reorderLineFor(entry.task.id, itemEntry.item.key, "single"),
+          )}
         </div>
       {:else}
         {@const splitGroupKey = itemEntry.groupKey}
         {@const sId = splitRowId(entry.task.id, splitGroupKey)}
         {@const splitExpanded = !collapsedSplits.has(sId)}
         {@const groupVisible = entry.active && itemEntry.items.some((m) => visibleSurfaceKeys.has(m.key))}
-        {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey)}
+        {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey, "split-header")}
         {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
         {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
         {@const firstMember = itemEntry.items[0]}
@@ -652,7 +664,7 @@
           actions={editingRow?.rowId === sId ? undefined : splitActions}
           class={cn(
             "select-none",
-            isRowDragging(splitGroupKey) && "opacity-45",
+            isRowDragging(splitGroupKey, true) && "opacity-45",
             splitSelected
               ? "font-medium text-foreground"
               : groupVisible
@@ -720,7 +732,12 @@
               data-reorder-group={itemEntry.groupKey}
               data-reorder-role="split-member"
             >
-              {@render renderSidebarItem(member, 2, itemEntry.groupKey, drag.reorderLineFor(entry.task.id, member.key))}
+              {@render renderSidebarItem(
+                member,
+                2,
+                itemEntry.groupKey,
+                drag.reorderLineFor(entry.task.id, member.key, "split-member"),
+              )}
             </div>
           {/each}
         {/if}
