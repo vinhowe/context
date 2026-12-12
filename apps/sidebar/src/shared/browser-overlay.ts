@@ -58,6 +58,7 @@ export type BrowserOverlaySpec =
       readonly desktopError: string;
     }
   | { readonly kind: "downloads"; readonly anchor: OverlayRect }
+  | { readonly kind: "extensions"; readonly anchor: OverlayRect }
   | { readonly kind: "site-info"; readonly anchor: OverlayRect; readonly info: BrowserSiteInfo }
   | { readonly kind: "permission"; readonly anchor: OverlayRect; readonly prompt: BrowserPermissionPrompt }
   | { readonly kind: "chrome-import" }
@@ -74,6 +75,7 @@ export const OVERLAY_META: Readonly<Record<ActiveBrowserOverlayKind, OverlayMeta
   "basic-auth": { width: 380 },
   "display-media": { width: 680 },
   downloads: { width: 360 },
+  extensions: { width: 320 },
   "site-info": { width: 320 },
   permission: { width: 340 },
   "chrome-import": { width: 720 },

@@ -4675,6 +4675,42 @@ popup = "Popup"
 load = "Load"
 page = "Page"
 
+[entries."browser.extensions.menu_title"]
+status = "draft"
+template = "Extensions"
+
+[entries."browser.extensions.menu_manage"]
+status = "draft"
+template = "Manage extensions"
+
+[entries."browser.extensions.menu_pinned"]
+status = "draft"
+template = "Pinned"
+
+[entries."browser.extensions.menu_more"]
+status = "draft"
+template = "More extensions"
+
+[entries."browser.extensions.menu_pin"]
+status = "draft"
+template = "Pin to toolbar"
+
+[entries."browser.extensions.menu_unpin"]
+status = "draft"
+template = "Unpin from toolbar"
+
+[entries."browser.extensions.menu_move_up"]
+status = "draft"
+template = "Move earlier"
+
+[entries."browser.extensions.menu_move_down"]
+status = "draft"
+template = "Move later"
+
+[entries."browser.extensions.menu_empty"]
+status = "draft"
+template = "No extensions installed."
+
 [entries."browser.timeline.add_tab"]
 status = "draft"
 template = "Tab"

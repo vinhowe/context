@@ -236,7 +236,7 @@ export const BROWSER_REQUESTS = {
   "browser:devtools": req(),
   "browser:download-action": req<[id: string, action: BrowserDownloadAction]>(),
   "browser:clear-downloads": req(),
-  "browser:open-overlay": req<[kind: "downloads" | "site-info", anchor: OverlayRect]>(),
+  "browser:open-overlay": req<[kind: "downloads" | "site-info" | "extensions", anchor: OverlayRect]>(),
   "browser:close-overlay": req(),
   "browser:overlay-state": req<[], BrowserOverlaySpec>(),
   "browser:overlay-action": req<[action: BrowserOverlayAction]>(),

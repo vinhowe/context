@@ -221,23 +221,6 @@ html[data-browser-hole] body {
   background: var(--color-border);
 }
 
-.ctx-browser-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 28px;
-}
-
-.ctx-browser-actions::part(action) {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-sm);
-}
-
-.ctx-browser-actions::part(action):hover {
-  background-color: var(--color-accent);
-}
-
 /* Sculpted Tier 0 outliner row selection, fused VISUAL capsule, hairline tree rails, and pod focus lift. */
 @utility surface-row-selected {
   background-color: light-dark(oklch(0 0 0 / 0.05), oklch(1 0 0 / 0.07));

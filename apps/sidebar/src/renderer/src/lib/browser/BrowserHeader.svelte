@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Button, FloatingSurface, Icon, Separator, cn } from "@context/ui";
-  import { BROWSER_PARTITION, isScopedBrowserPartition, type BrowserTabSummary } from "$shared/browser-ipc";
+  import { isScopedBrowserPartition, type BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
+  import { onMount } from "svelte";
   import { copyPlain } from "../copy";
   import type { BrowserStore } from "./browser.svelte";
   import BrowserAddressBar from "./BrowserAddressBar.svelte";
+  import { extensionToolbar } from "./extension-toolbar.svelte";
 
   const {
     store,
@@ -31,10 +33,16 @@
   } = $props();
 
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
+  let extensionsAnchor = $state<HTMLSpanElement | null>(null);
   let sessionAnchor = $state<HTMLSpanElement | null>(null);
   let sessionMenuOpen = $state(false);
   let sessionCleared = $state(false);
   let sessionRect = $state<OverlayRect>({ x: 256, y: 40, width: 280, height: 0 });
+  let draggingExtId = $state<string | null>(null);
+  let extDropTarget = $state<{ readonly id: string; readonly position: "before" | "after" } | null>(null);
+  let failedExtIcons = $state<Readonly<Record<string, boolean>>>({});
+
+  onMount(() => extensionToolbar.retain());
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
   const activeWebContentsId = $derived(active?.webContentsId ?? null);
@@ -42,6 +50,35 @@
   const activeDownloads = $derived(store.activeDownloadCount);
   const totalDownloads = $derived(store.snapshot.downloads.length);
   const downloadBadge = $derived(activeDownloads > 0 ? activeDownloads : totalDownloads);
+  const extLists = $derived(extensionToolbar.resolve(store.snapshot.extensions, activeWebContentsId));
+
+  function handleExtDragStart(e: DragEvent, id: string): void {
+    draggingExtId = id;
+    e.dataTransfer?.setData("text/plain", id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+
+  function handleExtDragOver(e: DragEvent, targetId: string): void {
+    if (!draggingExtId || draggingExtId === targetId) return;
+    e.preventDefault();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const position: "before" | "after" = e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+    extDropTarget = { id: targetId, position };
+  }
+
+  function handleExtDrop(e: DragEvent, targetId: string): void {
+    e.preventDefault();
+    if (draggingExtId && draggingExtId !== targetId && extDropTarget?.id === targetId) {
+      extensionToolbar.reorderPinned(draggingExtId, targetId, extDropTarget.position, extLists.allIds);
+    }
+    draggingExtId = null;
+    extDropTarget = null;
+  }
+
+  function handleExtDragEnd(): void {
+    draggingExtId = null;
+    extDropTarget = null;
+  }
 
   function rectOf(el: HTMLElement | null): OverlayRect {
     if (!el) return { x: 256, y: 12, width: 28, height: 28 };
@@ -157,14 +194,66 @@
     </Button>
   {/if}
 
-  {#if showExtensions && !tabIsScoped}
-    <div class="hidden max-w-56 shrink-0 items-center gap-1 overflow-hidden @[42rem]:flex" data-no-drag>
-      <browser-action-list
-        class="ctx-browser-actions"
-        partition={BROWSER_PARTITION}
-        tab={activeWebContentsId !== null && activeWebContentsId > 0 ? activeWebContentsId : undefined}
-        alignment="bottom right"
-      ></browser-action-list>
+  {#if showExtensions && !tabIsScoped && extLists.pinned.length > 0}
+    <div class="hidden shrink-0 items-center gap-0.5 @[42rem]:flex" data-no-drag>
+      {#each extLists.pinned as item (item.id)}
+        {@const dropBefore = extDropTarget?.id === item.id && extDropTarget.position === "before"}
+        {@const dropAfter = extDropTarget?.id === item.id && extDropTarget.position === "after"}
+        <button
+          type="button"
+          tabindex={-1}
+          draggable="true"
+          aria-label={item.title || item.name}
+          ondragstart={(e) => handleExtDragStart(e, item.id)}
+          ondragover={(e) => handleExtDragOver(e, item.id)}
+          ondrop={(e) => handleExtDrop(e, item.id)}
+          ondragend={handleExtDragEnd}
+          onclick={(e: MouseEvent) =>
+            extensionToolbar.activate(item.id, activeWebContentsId, rectOf(e.currentTarget as HTMLElement), "click")}
+          oncontextmenu={(e: MouseEvent) => {
+            e.preventDefault();
+            extensionToolbar.activate(
+              item.id,
+              activeWebContentsId,
+              rectOf(e.currentTarget as HTMLElement),
+              "contextmenu",
+            );
+          }}
+          class={cn(
+            "relative inline-flex size-6.5 shrink-0 items-center justify-center rounded-sm transition-colors outline-none hover:bg-accent",
+            draggingExtId === item.id && "opacity-45",
+          )}
+        >
+          {#if dropBefore}
+            <span class="pointer-events-none absolute inset-y-1 left-0 w-0.5 rounded-full bg-ring"></span>
+          {:else if dropAfter}
+            <span class="pointer-events-none absolute inset-y-1 right-0 w-0.5 rounded-full bg-ring"></span>
+          {/if}
+          {#if !failedExtIcons[item.id]}
+            <img
+              src={item.iconUrl}
+              alt=""
+              draggable="false"
+              class="size-4 rounded-xs object-contain"
+              onerror={() => (failedExtIcons = { ...failedExtIcons, [item.id]: true })}
+            />
+          {:else}
+            <span
+              class="flex size-4 items-center justify-center rounded-xs bg-muted text-3xs font-semibold text-muted-foreground uppercase"
+            >
+              {item.name.slice(0, 1)}
+            </span>
+          {/if}
+          {#if item.badgeText}
+            <span
+              class="pointer-events-none absolute right-0 bottom-0 max-w-full truncate rounded-xs px-0.5 text-3xs/none font-medium text-white"
+              style:background-color={item.badgeColor}
+            >
+              {item.badgeText}
+            </span>
+          {/if}
+        </button>
+      {/each}
     </div>
 
     <Separator orientation="vertical" class="hidden @[42rem]:block" />
@@ -200,16 +289,22 @@
         {/if}
       </Button>
     </span>
-    <Button
-      variant="ghost"
-      size="icon"
-      tabindex={-1}
-      aria-label={copyPlain("browser.header.extensions")}
-      class="text-muted-foreground"
-      onclick={onOpenExtensions}
-    >
-      <Icon name="puzzle" />
-    </Button>
+    <span bind:this={extensionsAnchor} class="inline-flex shrink-0">
+      <Button
+        variant={store.overlay.kind === "extensions" ? "secondary" : "ghost"}
+        size="icon"
+        tabindex={-1}
+        aria-expanded={store.overlay.kind === "extensions"}
+        aria-label={copyPlain("browser.header.extensions")}
+        class={cn(store.overlay.kind !== "extensions" && "text-muted-foreground")}
+        onclick={() => {
+          if (tabIsScoped || !showExtensions) onOpenExtensions();
+          else store.openOverlay("extensions", rectOf(extensionsAnchor));
+        }}
+      >
+        <Icon name="puzzle" />
+      </Button>
+    </span>
     <Button
       variant={active?.devtoolsOpen ? "secondary" : "ghost"}
       size="icon"

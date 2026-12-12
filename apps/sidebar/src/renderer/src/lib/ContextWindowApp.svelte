@@ -971,7 +971,7 @@
     onSwitchTask={timelineHost.switchTaskAndRestore}
     onSelectWorkspaceItem={timelineHost.selectWorkspaceItem}
   />
-  <BrowserOverlayLayer store={browserStore} />
+  <BrowserOverlayLayer store={browserStore} onOpenExtensions={() => agentsRoute.openExtensions()} />
   <DevOverlay
     app="agents"
     transport={reviewTransport}

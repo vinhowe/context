@@ -113,16 +113,26 @@ export class BrowserStore {
         markHydrated();
       }),
       ...(opts?.onTabEvent ? [api.onTabEvent(opts.onTabEvent)] : []),
-      api.onDownloads((downloads) => (this.snapshot = { ...this.snapshot, downloads })),
-      api.onExtensions((extensions) => (this.snapshot = { ...this.snapshot, extensions })),
-      api.onExtLogs((extensionLogs) => (this.snapshot = { ...this.snapshot, extensionLogs })),
+      api.onDownloads((downloads) => {
+        this.snapshot = { ...this.snapshot, downloads };
+      }),
+      api.onExtensions((extensions) => {
+        this.snapshot = { ...this.snapshot, extensions };
+      }),
+      api.onExtLogs((extensionLogs) => {
+        this.snapshot = { ...this.snapshot, extensionLogs };
+      }),
       api.onExtLogAppend((entry) => {
         const next = [...this.snapshot.extensionLogs, entry];
         const trimmed = next.length > MAX_RENDERER_LOGS ? next.slice(next.length - MAX_RENDERER_LOGS) : next;
         this.snapshot = { ...this.snapshot, extensionLogs: trimmed };
       }),
-      api.onFindResult((res) => this.patchActiveFind({ result: res })),
-      api.onOverlayState((spec) => (this.overlay = spec)),
+      api.onFindResult((res) => {
+        this.patchActiveFind({ result: res });
+      }),
+      api.onOverlayState((spec) => {
+        this.overlay = spec;
+      }),
       ...(opts?.onHostCommand ? [api.onHostCommand(opts.onHostCommand)] : []),
     ];
     return () => {
@@ -151,7 +161,8 @@ export class BrowserStore {
   reopenTab = (): Promise<string | null> => this.api.reopenTab();
   selectTab = (uid: string): void => void this.api.selectTab(uid);
   closeTab = (uid: string): void => void this.api.closeTab(uid);
-  openOverlay = (kind: "downloads" | "site-info", anchor: OverlayRect): void => void this.api.openOverlay(kind, anchor);
+  openOverlay = (kind: "downloads" | "site-info" | "extensions", anchor: OverlayRect): void =>
+    void this.api.openOverlay(kind, anchor);
 
   focusAddress(): void {
     this.focusAddressSeq += 1;

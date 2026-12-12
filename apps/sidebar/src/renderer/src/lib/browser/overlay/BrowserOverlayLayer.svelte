@@ -13,11 +13,12 @@
   import OverlayChromeImport from "./OverlayChromeImport.svelte";
   import OverlayDisplayMedia from "./OverlayDisplayMedia.svelte";
   import OverlayDownloads from "./OverlayDownloads.svelte";
+  import OverlayExtensions from "./OverlayExtensions.svelte";
   import OverlayHistory from "./OverlayHistory.svelte";
   import OverlayPermissionPrompt from "./OverlayPermissionPrompt.svelte";
   import OverlaySiteInfo from "./OverlaySiteInfo.svelte";
 
-  const { store }: { store: BrowserStore } = $props();
+  const { store, onOpenExtensions }: { store: BrowserStore; onOpenExtensions?: (() => void) | undefined } = $props();
 
   const spec = $derived(store.overlay);
 
@@ -29,6 +30,7 @@
     "chrome-import": "flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
     history: "flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden p-0 outline-none",
     downloads: "fixed flex w-90 flex-col gap-2.5 outline-none",
+    extensions: "fixed flex w-80 flex-col gap-2 outline-none",
     "site-info": "fixed flex w-80 flex-col gap-3 outline-none",
     permission: "fixed flex w-85 flex-col justify-between gap-3 outline-none",
   };
@@ -50,6 +52,8 @@
         return copyPlain("browser.history.title");
       case "downloads":
         return copyPlain("browser.downloads.title");
+      case "extensions":
+        return copyPlain("browser.extensions.menu_title");
       case "site-info":
         return copyPlain("browser.site_info.title");
       case "permission":
@@ -78,7 +82,8 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if spec.kind !== "none"}
-  {@const anchored = spec.kind === "downloads" || spec.kind === "site-info" || spec.kind === "permission"}
+  {@const anchored =
+    spec.kind === "downloads" || spec.kind === "extensions" || spec.kind === "site-info" || spec.kind === "permission"}
   {@const label = overlayLabel(spec)}
   {@const pos = anchored
     ? clampPopoverPosition(spec.anchor, OVERLAY_META[spec.kind].width, {
@@ -118,6 +123,13 @@
         <OverlayHistory {store} onClose={() => dispatch({ type: "dismiss" })} />
       {:else if spec.kind === "downloads"}
         <OverlayDownloads downloads={store.snapshot.downloads} onAction={dispatch} />
+      {:else if spec.kind === "extensions"}
+        <OverlayExtensions
+          {store}
+          anchor={spec.anchor}
+          onDismiss={() => dispatch({ type: "dismiss" })}
+          onManageExtensions={onOpenExtensions}
+        />
       {:else if spec.kind === "site-info"}
         <OverlaySiteInfo info={spec.info} onAction={dispatch} />
       {:else}

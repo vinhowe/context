@@ -54,9 +54,10 @@ export class BrowserOverlayHost {
     return this.spec;
   }
 
-  openAnchored(kind: "downloads" | "site-info", anchor: OverlayRect): void {
+  openAnchored(kind: "downloads" | "site-info" | "extensions", anchor: OverlayRect): void {
     if (this.spec.kind === kind) return this.close();
     if (kind === "downloads") return this.show({ kind: "downloads", anchor }, true);
+    if (kind === "extensions") return this.show({ kind: "extensions", anchor }, true);
     const info = this.deps.getSiteInfo();
     if (info) this.show({ kind: "site-info", anchor, info }, true);
   }
