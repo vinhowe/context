@@ -168,7 +168,7 @@ export class ContextWindow {
   private rendererReady = false;
   private showWhenReady: "focus" | "inactive" | false = false;
   private quitting = false;
-  private readonly activeNotifications = new Map<string, Notification>();
+  private readonly activeNotifications = new Map<string, { readonly note: Notification; readonly title: string }>();
   private readonly session: SessionStore<Kept>;
 
   constructor(
@@ -179,6 +179,7 @@ export class ContextWindow {
       onVisibilityChange: () => void;
       onWindowCreated?: (win: BaseWindow) => void;
       onBeforeInput?: (event: Electron.Event, input: Electron.Input) => boolean;
+      onClearNotifications?: (title?: string) => void;
     },
   ) {
     this.session = new SessionStore(join(o.dir, "context-window.json"), "context", () => this.snapshot());
@@ -186,8 +187,7 @@ export class ContextWindow {
     app.on("before-quit", (e) => {
       if (!e.defaultPrevented) {
         this.quitting = true;
-        for (const n of this.activeNotifications.values()) n.close();
-        this.activeNotifications.clear();
+        this.dismissAllNotifications();
       }
     });
     ipcMain.on("context:open", (_e, target: unknown) => {
@@ -195,20 +195,21 @@ export class ContextWindow {
     });
     ipcMain.on("context:notify", (_e, payload: unknown) => {
       if (!Notification.isSupported() || !isAgentNotification(payload)) return;
-      this.dismissNotification(payload.key);
+      this.dismissNotification(payload.key, payload.title);
       const n = new Notification({ title: payload.title, body: payload.body });
-      this.activeNotifications.set(payload.key, n);
+      this.activeNotifications.set(payload.key, { note: n, title: payload.title });
       n.on("close", () => {
-        if (this.activeNotifications.get(payload.key) === n) this.activeNotifications.delete(payload.key);
+        if (this.activeNotifications.get(payload.key)?.note === n) this.activeNotifications.delete(payload.key);
       });
       n.on("click", () => {
-        this.dismissNotification(payload.key);
+        this.dismissNotification(payload.key, payload.title);
         this.show({ kind: "thread", environmentId: payload.environmentId, threadId: payload.threadId });
       });
       n.show();
     });
-    ipcMain.on("context:notify-dismiss", (_e, key: unknown) => {
-      if (typeof key === "string" && key.length > 0) this.dismissNotification(key);
+    ipcMain.on("context:notify-dismiss", (_e, key: unknown, title: unknown) => {
+      if (typeof key !== "string" || key.length === 0) return;
+      this.dismissNotification(key, typeof title === "string" && title.length > 0 ? title : undefined);
     });
     ipcMain.on("context:ready", (e) => {
       const wc = this.shellWebContents();
@@ -447,11 +448,21 @@ export class ContextWindow {
     this.session.watchWindow(win);
   }
 
-  private dismissNotification(key: string): void {
+  /** Close every active notification and clear macOS Notification Center entries on shutdown/restart. */
+  dismissAllNotifications(): void {
+    for (const entry of this.activeNotifications.values()) entry.note.close();
+    this.activeNotifications.clear();
+    this.o.onClearNotifications?.();
+  }
+
+  private dismissNotification(key: string, title?: string): void {
     const existing = this.activeNotifications.get(key);
-    if (!existing) return;
-    this.activeNotifications.delete(key);
-    existing.close();
+    if (existing) {
+      this.activeNotifications.delete(key);
+      existing.note.close();
+    }
+    const matchTitle = title ?? existing?.title;
+    if (matchTitle) this.o.onClearNotifications?.(matchTitle);
   }
 
   private loadState(): void {

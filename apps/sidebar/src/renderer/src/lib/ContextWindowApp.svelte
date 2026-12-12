@@ -124,9 +124,16 @@
   const agentNotificationTracker = createAgentNotificationTracker();
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive IPC dedupe bookkeeping mutated inside untrack
   const activeNotifiedKeys = new Set<string>();
+  let lastDismissedAgentKey: string | null = null;
   let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
 
   const hiddenSurfaces = $derived(hiddenSurfacesForInactivePrivateTasks(timeline.state));
+
+  function dismissAgentNotification(key: string, title?: string): void {
+    activeNotifiedKeys.delete(key);
+    const resolvedTitle = title ?? agentThreads.find((t) => t.key === key)?.title;
+    window.sidebar.contextNotifyDismiss(key, resolvedTitle);
+  }
 
   const canvasPalette = createCanvasPaletteBridge({
     copyStore,
@@ -272,6 +279,7 @@
       });
       for (const alert of alerts) {
         activeNotifiedKeys.add(alert.key);
+        if (lastDismissedAgentKey === alert.key) lastDismissedAgentKey = null;
         window.sidebar.contextNotify({
           key: alert.key,
           environmentId: alert.environmentId,
@@ -280,15 +288,18 @@
           body: alert.body,
         });
       }
-      if (focused && focusedKey && activeNotifiedKeys.has(focusedKey)) {
-        activeNotifiedKeys.delete(focusedKey);
-        window.sidebar.contextNotifyDismiss(focusedKey);
+      if (focused && focusedKey) {
+        if (lastDismissedAgentKey !== focusedKey) {
+          lastDismissedAgentKey = focusedKey;
+          dismissAgentNotification(focusedKey, allThreads.find((t) => t.key === focusedKey)?.title);
+        }
+      } else {
+        lastDismissedAgentKey = null;
       }
       for (const thread of allThreads) {
         if (!activeNotifiedKeys.has(thread.key)) continue;
         if (thread.status === "working" || thread.status === "preparing" || thread.status === "idle") {
-          activeNotifiedKeys.delete(thread.key);
-          window.sidebar.contextNotifyDismiss(thread.key);
+          dismissAgentNotification(thread.key, thread.title);
         }
       }
     });
@@ -706,7 +717,10 @@
     onCreateOutlinerThread={timelineHost.createOutlinerForTask}
     onCreateCanvasBoard={timelineHost.createCanvasForTask}
     onCreateTerminal={timelineHost.createTerminalForTask}
-    onOpenAgentThread={ws.openAgentThread}
+    onOpenAgentThread={(envId: string, threadId: string, split?: boolean, workspaceId?: string | null) => {
+      dismissAgentNotification(`${envId}/${threadId}`);
+      ws.openAgentThread(envId, threadId, split, workspaceId);
+    }}
     onOpenCanvasBoard={ws.openCanvasBoard}
     onOpenTerminal={ws.openTerminal}
     onSplitSurface={ws.splitWithSurface}
@@ -742,7 +756,10 @@
     onNewTab={(url?: string) => ws.openNewBrowserTab(url)}
     onCloseTab={(uid: string) => browserStore.closeTab(uid)}
     onOpenExtensions={() => agentsRoute.openExtensions()}
-    onOpenAgentThread={(envId: string, threadId: string, split?: boolean) => ws.openAgentThread(envId, threadId, split)}
+    onOpenAgentThread={(envId: string, threadId: string, split?: boolean) => {
+      dismissAgentNotification(`${envId}/${threadId}`);
+      ws.openAgentThread(envId, threadId, split);
+    }}
     onArchiveAgentThread={(envId: string, threadId: string) => {
       void archiveAgentThread(envId, threadId).catch(() => undefined);
     }}

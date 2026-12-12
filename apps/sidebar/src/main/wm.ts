@@ -36,6 +36,8 @@ export interface NativeWM {
   noNap(): void;
   /** Exact macOS phys_footprint and resident_size (KiB) per PID via proc_pid_rusage(RUSAGE_INFO_V4). */
   processFootprints?(pids: readonly number[]): Record<string, { footprintKb: number; residentKb: number }>;
+  /** Remove delivered notifications from macOS Notification Center (all when omitted, or matching `title`). */
+  clearNotifications?(title?: string): void;
   /** Report where notification banners are, each time they change (native/banners.m); whether it
    *  can (Accessibility trust, Notification Center running). */
   watchBanners(cb: (banners: Rectangle[]) => void): boolean;
