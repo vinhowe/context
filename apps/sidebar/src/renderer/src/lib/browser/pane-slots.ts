@@ -7,7 +7,7 @@ import type { BrowserStore } from "./browser.svelte";
 
 export interface PaneSlotEntry {
   readonly slot: BrowserPaneSlot;
-  readonly shellOnTop: boolean;
+  readonly pagesHidden: boolean;
   readonly shellHasFocus: boolean;
 }
 
@@ -19,7 +19,7 @@ const HIDDEN_LAYOUT: BrowserViewportLayout = {
   width: 0,
   height: 0,
   visible: false,
-  shellOnTop: false,
+  pagesHidden: false,
   shellHasFocus: false,
 };
 
@@ -126,11 +126,11 @@ export class BrowserPaneSlotRegistry {
     }
     const list = [...this.entries.values()];
     const slots = list.map((e) => e.slot);
-    const shellOnTop = list.some((e) => e.shellOnTop);
+    const pagesHidden = list.some((e) => e.pagesHidden);
     const shellHasFocus = list.some((e) => e.shellHasFocus);
     const primary = slots.find((s) => s.active) ?? slots[0];
     if (!primary) return;
-    const key = `${shellOnTop}|${shellHasFocus}|${slots.map(slotKey).join(";")}`;
+    const key = `${pagesHidden}|${shellHasFocus}|${slots.map(slotKey).join(";")}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.store.api.setLayout({
@@ -141,7 +141,7 @@ export class BrowserPaneSlotRegistry {
       width: primary.width,
       height: primary.height,
       visible: true,
-      shellOnTop,
+      pagesHidden,
       shellHasFocus,
       devtoolsWidth: primary.devtoolsWidth,
       slots,

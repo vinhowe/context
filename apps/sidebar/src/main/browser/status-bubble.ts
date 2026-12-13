@@ -31,6 +31,7 @@ export class BrowserStatusBubble {
   private ready = false;
   private currentUrl = "";
   private layout: BrowserViewportLayout | null = null;
+  private overlayActive = false;
 
   attachHost(host: BaseWindow): void {
     if (this.host === host) return;
@@ -46,11 +47,17 @@ export class BrowserStatusBubble {
 
   setLayout(layout: BrowserViewportLayout): void {
     this.layout = layout;
-    if (!layout.visible || layout.shellOnTop) {
+    if (!layout.visible || layout.pagesHidden || this.overlayActive) {
       this.hide();
       return;
     }
     if (this.currentUrl) this.render();
+  }
+
+  setOverlayActive(active: boolean): void {
+    this.overlayActive = active;
+    if (active) this.hide();
+    else if (this.currentUrl) this.render();
   }
 
   setUrl(url: string): void {
@@ -107,7 +114,13 @@ export class BrowserStatusBubble {
   }
 
   private render(): void {
-    if (!this.host || this.host.isDestroyed() || !this.layout?.visible || this.layout.shellOnTop) {
+    if (
+      !this.host ||
+      this.host.isDestroyed() ||
+      !this.layout?.visible ||
+      this.layout.pagesHidden ||
+      this.overlayActive
+    ) {
       this.hide();
       return;
     }

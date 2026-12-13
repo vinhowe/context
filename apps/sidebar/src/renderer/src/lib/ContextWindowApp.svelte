@@ -35,18 +35,17 @@
   import BrowserExtensionsView from "./browser/BrowserExtensionsView.svelte";
   import BrowserHeader from "./browser/BrowserHeader.svelte";
   import BrowserViewport from "./browser/BrowserViewport.svelte";
-  import BrowserOverlayLayer from "./browser/overlay/BrowserOverlayLayer.svelte";
   import { CanvasBoardsStore } from "./canvas-boards.svelte";
   import { createCanvasPaletteBridge } from "./canvas-palette-provider";
   import { copyPlain, copyStore } from "./copy";
   import EmbeddedCanvas from "./EmbeddedCanvas.svelte";
   import EmbeddedOutliner from "./EmbeddedOutliner.svelte";
+  import { ContextOverlayClient, setContextOverlayClient } from "./overlay/client";
   import { createOutlinerPaletteProvider } from "./outliner-palette-provider";
   import { privacyContext } from "./privacy-context.svelte";
   import { createSidebarReviewTransport } from "./review";
   import { store as outlinerStore } from "./store.svelte";
   import {
-    hasLiveBrowserHoleInLayout,
     listLeaves,
     primaryPaneIdForKind,
     visibleBrowserPaneIdsForLayout,
@@ -107,11 +106,10 @@
   let canvasServer = $state<string | null>(null);
   let storeReady = $state(false);
   let buildInfo = $state<BuildInfo | null>(null);
-  let splitDragging = $state(false);
-  let sidebarDragging = $state(false);
   let outlinerSecret = $state(false);
   let navSeq = 0;
 
+  const overlayClient = setContextOverlayClient(new ContextOverlayClient());
   const browserStore = new BrowserStore();
   const slotRegistry = new BrowserPaneSlotRegistry(browserStore);
   const timeline = new TimelineStore();
@@ -255,7 +253,7 @@
   const visibleBrowserPaneIds = $derived<ReadonlySet<string>>(
     visibleBrowserPaneIdsForLayout(multiplexActive ? activeLayout : undefined, browserStore.snapshot.tabs),
   );
-  const browserHole = $derived(multiplexActive && hasLiveBrowserHoleInLayout(activeLayout, browserStore.snapshot.tabs));
+  const hasVisibleBrowserPane = $derived(visibleBrowserPaneIds.size > 0);
 
   const primaryCanvasPaneId = $derived(primaryPaneIdForKind(activeLayout, "canvas"));
   const primaryOutlinerPaneId = $derived(primaryPaneIdForKind(activeLayout, "outliner"));
@@ -327,13 +325,12 @@
     });
   });
 
-  // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views, prunes stale browser slots, and syncs BaseWindow hole
+  // invariant-ignore: no-unreasoned-effect -- keeps an active layout on non-utility views and prunes stale Layer 1 browser slots
   $effect(() => {
     const view = agentsRoute.current.view;
     const hasLayout = Boolean(timeline.activeLayout);
     const suppressed = !multiplexActive;
     const validIds = visibleBrowserPaneIds;
-    const hole = browserHole;
     untrack(() => {
       if (!isUtilityView(view) && !hasLayout) {
         if (timeline.activeTask) {
@@ -348,9 +345,6 @@
       slotRegistry.setSuppressed(suppressed);
       slotRegistry.pruneToPanes(validIds);
     });
-    if (hole) document.documentElement.dataset.browserHole = "true";
-    else delete document.documentElement.dataset.browserHole;
-    return () => delete document.documentElement.dataset.browserHole;
   });
 
   // invariant-ignore: no-unreasoned-effect -- reconciles live browser tabs with the workspace timeline store once initial state has hydrated
@@ -474,8 +468,6 @@
       onFocusSidebar: focusTimelineSidebar,
       onFocusAgentStage: focusAppRoot,
       onReturnFocusToStage: returnFocusToStage,
-      onSplitDraggingChange: (dragging) => (splitDragging = dragging),
-      onSidebarDraggingChange: (dragging) => (sidebarDragging = dragging),
       onOutlinerSecretChange: (secret) => (outlinerSecret = secret),
       onToggleTaskBrowserSession: toggleTaskBrowserSession,
       onClearTaskBrowserData: clearTaskBrowserData,
@@ -589,6 +581,10 @@
     window.addEventListener("focus", syncFocus);
     window.addEventListener("blur", syncFocus);
     document.addEventListener("visibilitychange", syncFocus);
+    const disconnectOverlay = overlayClient.connect();
+    const stopBrowserOverlayEvents = overlayClient.onEvent("browser-overlay", () => {
+      agentsRoute.openExtensions();
+    });
     const disconnectBrowser = browserStore.connect({
       onHostCommand: (cmd) => hostCommands[cmd](),
       onHydrated: (snap) => reconcileHydratedBrowserState(timeline, browserStore, snap),
@@ -757,6 +753,8 @@
       delete window.__contextDebug;
       privacyContext.setUnlockedRoots([]);
       stopListeners();
+      stopBrowserOverlayEvents();
+      disconnectOverlay();
       slotRegistry.clear();
       stopTimelineClock();
       disconnectBrowser();
@@ -772,11 +770,7 @@
   <AllWorkspaceSidebar visibleTabs={liveTabs} {agentSections} {terminals} {canvasBoards} {outlinerThreads} />
 {/snippet}
 
-<div
-  class="relative flex h-screen w-screen overflow-clip {browserHole
-    ? 'bg-transparent'
-    : 'bg-background'} text-foreground"
->
+<div class="relative flex h-screen w-screen overflow-clip bg-background text-foreground">
   <div class="min-w-0 flex-1">
     <AgentsView
       embedded={true}
@@ -790,7 +784,6 @@
       sidebarBody={timeline.sidebarMode === "timeline" ? timelineSidebar : allSidebar}
       onFocusSidebarBody={focusTimelineSidebar}
       stageActive={multiplexActive}
-      stageTransparent={browserHole}
       {stageActiveSurface}
       onOpenSurface={ctrl.openSurfaceIntent}
       paletteProviders={[
@@ -801,6 +794,7 @@
         ctrl.palette.provider,
       ]}
       paletteDestination={ctrl.palette.destinationHost}
+      quickSwitcherOverlay={overlayClient.quickSwitcherBridge}
       hiddenThreadKeys={hiddenSurfaces.agents}
       onMruStep={(delta) => ctrl.stepTasks(delta)}
       onSplitThread={(envId, threadId) => ctrl.openAgentThread(envId, threadId, true)}
@@ -817,10 +811,7 @@
       {/snippet}
       {#snippet stage({ overlayBlocking })}
         {#if activeLayout}
-          <WorkspaceStage
-            layout={activeLayout}
-            overlayBlocking={overlayBlocking || ctrl.overlayOpen || splitDragging || sidebarDragging}
-          />
+          <WorkspaceStage layout={activeLayout} {overlayBlocking} />
         {/if}
       {/snippet}
       {#snippet outliner({ active })}
@@ -847,7 +838,7 @@
         <BrowserViewport
           store={browserStore}
           {active}
-          overlayBlocking={overlayBlocking || ctrl.overlayOpen}
+          {overlayBlocking}
           paneId="__fallback_browser__"
           {slotRegistry}
           onNewTab={() => ctrl.openNewBrowserTab()}
@@ -862,11 +853,10 @@
     </AgentsView>
   </div>
   <MruSwitcher />
-  <BrowserOverlayLayer store={browserStore} onOpenExtensions={() => agentsRoute.openExtensions()} />
   <DevOverlay
     app="agents"
     transport={reviewTransport}
-    anchor={browserHole ? "bottom-left" : "bottom-right"}
-    offset={{ x: 16, y: browserHole ? 14 : 56 }}
+    anchor={hasVisibleBrowserPane ? "bottom-left" : "bottom-right"}
+    offset={{ x: 16, y: hasVisibleBrowserPane ? 14 : 56 }}
   />
 </div>

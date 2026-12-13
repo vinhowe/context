@@ -39,6 +39,7 @@ class ExtensionToolbarStore {
   activeTabId = $state<number>(-1);
   private refCount = 0;
   private boundUpdate: ((state: ElectronBrowserActionState) => void) | null = null;
+  private boundStorage: ((event: StorageEvent) => void) | null = null;
 
   /** Reference-counted subscription to `window.browserAction` updates for `BROWSER_PARTITION`. */
   retain(): () => void {
@@ -64,6 +65,13 @@ class ExtensionToolbarStore {
       .getState(BROWSER_PARTITION)
       .then(onUpdate)
       .catch(() => undefined);
+    if (typeof window !== "undefined") {
+      const onStorage = (event: StorageEvent): void => {
+        if (event.key === STORAGE_KEY) this.prefs = loadPrefs();
+      };
+      this.boundStorage = onStorage;
+      window.addEventListener("storage", onStorage);
+    }
   }
 
   private stopObserving(): void {
@@ -73,6 +81,10 @@ class ExtensionToolbarStore {
       bridge.removeObserver(BROWSER_PARTITION);
     }
     this.boundUpdate = null;
+    if (typeof window !== "undefined" && this.boundStorage) {
+      window.removeEventListener("storage", this.boundStorage);
+    }
+    this.boundStorage = null;
   }
 
   private commit(next: ExtensionToolbarPrefs): void {

@@ -6,6 +6,7 @@ import type { ReviewCaptureRect, ReviewPinInput, ReviewSnapshot } from "@context
 import type { BuildInfoSummary } from "@context/issues/client";
 import type { CopyEntry, CopyStatus, Issue } from "@context/issues/core";
 import type { BrowserCommands, BrowserPushes, BrowserRequests } from "./browser-ipc";
+import type { ContextOverlayEvent, ContextOverlayPresented, ContextOverlayUpdate } from "./context-overlay";
 import type { Attachment, Id } from "./model";
 import type { StatsConfig, StatsSnapshot, UsageLimitPlan } from "./stats";
 import type { TaskManagerAction, TaskManagerActionResult, TaskManagerSnapshot } from "./task-manager";
@@ -271,6 +272,11 @@ export const CORE_IPC_SPEC = {
     contextNotify: cmdCh("context:notify")<[notification: ContextAgentNotification]>(),
     contextNotifyDismiss: cmdCh("context:notify-dismiss")<[key: string, title?: string]>(),
     contextReady: cmdCh("context:ready")(),
+    contextOverlayReady: cmdCh("context-overlay:ready")(),
+    contextOverlayUpdate: cmdCh("context-overlay:update")<[update: ContextOverlayUpdate]>(),
+    contextOverlayEvent: cmdCh("context-overlay:event")<[event: ContextOverlayEvent]>(),
+    contextOverlayPresented: cmdCh("context-overlay:presented")<[ack: ContextOverlayPresented]>(),
+    contextCycleEnd: cmdCh("context:cycle-end")(),
     popOut: cmdCh("win:pop-out")<[thread: string]>(),
     inPrivate: cmdCh("attention:private")<[on: boolean]>(),
     reportFocus: cmdCh("win:dom-focus")<[focused: boolean]>(),
@@ -302,6 +308,7 @@ export const CORE_IPC_SPEC = {
     onContextNavigate: pushCh("context:navigate")<ContextOpenTarget>(),
     onInset: pushCh("win:inset")<number>(),
     onCycle: pushCh("win:cycle")<CyclePhase>(),
+    onTaskCycle: pushCh("win:task-cycle")<CyclePhase>(),
     onStatus: pushCh("wm:changed")<SidebarStatus>(),
     onUpdateChanged: pushCh("update:changed")<PendingUpdate | null>(),
     onStatsSnapshot: pushCh("stats:snapshot")<StatsSnapshot>(),
@@ -310,6 +317,8 @@ export const CORE_IPC_SPEC = {
   },
   listen: {
     onCanvasFrameStatus: pushCh("canvas-frame:status")<CanvasLiveFrameStatus>(),
+    onContextOverlayUpdate: pushCh("context-overlay:update")<ContextOverlayUpdate>(),
+    onContextOverlayEvent: pushCh("context-overlay:event")<ContextOverlayEvent>(),
   },
 } as const;
 

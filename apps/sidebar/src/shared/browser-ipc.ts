@@ -158,8 +158,9 @@ export interface BrowserViewportLayout {
   readonly width: number;
   readonly height: number;
   readonly visible: boolean;
-  readonly shellOnTop?: boolean;
-  /** True while a shell text control owns keyboard focus, so z-order changes never steal focus into the page. */
+  /** True while a rare shell-owned fallback modal is open in Layer 0, hiding Layer 1 via setVisible(false) without reparenting. */
+  readonly pagesHidden?: boolean;
+  /** True while a shell text control owns keyboard focus, so layout updates never steal focus into the page. */
   readonly shellHasFocus?: boolean;
   readonly devtoolsWidth?: number;
   readonly slots?: readonly BrowserPaneSlot[];

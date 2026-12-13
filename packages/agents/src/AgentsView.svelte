@@ -66,11 +66,11 @@
     extensions,
     stage,
     stageActive = false,
-    stageTransparent = false,
     stageActiveSurface = null,
     onOpenSurface,
     paletteProviders = [],
     paletteDestination,
+    quickSwitcherOverlay,
     hiddenThreadKeys,
     onMruStep,
     onSplitThread,
@@ -104,7 +104,11 @@
   const hasExtensions = $derived(extensions !== undefined);
   const extensionsActive = $derived(hasExtensions && route.current.view === "extensions");
   const overlayBlocking = $derived(
-    layout.sidebarOverlay || nav.help || Boolean(nav.picker) || Boolean(nav.confirm) || mruStore.mode !== "closed",
+    layout.sidebarOverlay ||
+      nav.help ||
+      Boolean(nav.picker) ||
+      Boolean(nav.confirm) ||
+      (mruStore.mode !== "closed" && !(mruStore.mode === "quick" && quickSwitcherOverlay)),
   );
   const customStageActive = $derived(stage !== undefined && stageActive);
   const embeddedSurfaceActive = $derived(
@@ -393,8 +397,7 @@
 <!-- Focusable so the app can take the keyboard back from an editor. -->
 <div
   class={cn(
-    "relative grid grid-rows-[minmax(0,1fr)_auto] text-foreground outline-none",
-    browserActive || (customStageActive && stageTransparent) ? "bg-transparent" : "bg-background",
+    "relative grid grid-rows-[minmax(0,1fr)_auto] bg-background text-foreground outline-none",
     layout.sidebarDocked ? "grid-cols-[15rem_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
     embedded ? "h-full" : "h-dvh",
   )}
@@ -539,6 +542,7 @@
     {hasCanvas}
     providers={paletteProviders}
     {paletteDestination}
+    overlayBridge={quickSwitcherOverlay}
     onSelectTarget={switchTarget}
     onSplitTarget={onSplitThread
       ? (target: SwitchTarget) => {

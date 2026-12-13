@@ -102,6 +102,7 @@ export class FakeWebContentsView {
   readonly webContents = new FakeWebContents();
   readonly backgroundHistory: string[] = [];
   backgroundColor = "";
+  visible = true;
   bounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
   readonly name?: string;
   private readonly log?: string[];
@@ -116,6 +117,11 @@ export class FakeWebContentsView {
   setBackgroundColor = (color: string) => {
     this.backgroundColor = color;
     this.backgroundHistory.push(color);
+  };
+
+  setVisible = (visible: boolean) => {
+    this.visible = visible;
+    if (this.log && this.name) this.log.push(`visible:${this.name}:${visible}`);
   };
 
   setBounds = (rect: Rectangle) => {

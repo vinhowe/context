@@ -12,7 +12,7 @@ const VISIBLE_LAYOUT: BrowserViewportLayout = {
   width: 960,
   height: 756,
   visible: true,
-  shellOnTop: false,
+  pagesHidden: false,
 };
 
 describe("BrowserViewHost", () => {
@@ -75,45 +75,58 @@ describe("BrowserViewHost", () => {
     expect(log).toEqual(["remove:right"]);
   });
 
-  it("reorders only page views (never shellView) when shellOnTop changes", () => {
+  it("inserts Layer 1 pages below overlayView and toggles visibility without reparenting", () => {
     const log: string[] = [];
     const shell = fakeView("shell", log);
+    const overlay = fakeView("overlay", log);
     const page = fakeView("page1", log);
     const win = fakeWindow(log);
     win.contentView.addChildView(shell);
+    win.contentView.addChildView(overlay);
     log.length = 0;
     const host = new BrowserViewHost();
-    host.attachHost(win, () => undefined);
+    host.attachHost(
+      win,
+      () => undefined,
+      () => overlay,
+    );
 
     host.syncMany([{ view: page, devtoolsView: null }], VISIBLE_LAYOUT, false);
-    expect(win.contentView.children).toEqual([shell, page]);
+    expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1@1"]);
+    expect(win.contentView.children).toEqual([shell, page, overlay]);
     log.length = 0;
 
-    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    expect(log).toEqual(["add:page1@0"]);
-    expect(win.contentView.children).toEqual([page, shell]);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, pagesHidden: true }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, pagesHidden: true }, false);
+    expect(log).toEqual(["visible:page1:false"]);
+    expect(win.contentView.children).toEqual([shell, page, overlay]);
 
     log.length = 0;
-    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
-    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: false }, false);
-    expect(log).toEqual(["add:page1"]);
-    expect(win.contentView.children).toEqual([shell, page]);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, pagesHidden: false }, false);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, pagesHidden: false }, false);
+    expect(log).toEqual(["visible:page1:true"]);
+    expect(win.contentView.children).toEqual([shell, page, overlay]);
   });
 
-  it("mounts newly attached tabs directly below shellView when shellOnTop is already true", () => {
+  it("mounts newly attached tabs hidden at Layer 1 when pagesHidden is already true", () => {
     const log: string[] = [];
     const shell = fakeView("shell", log);
+    const overlay = fakeView("overlay", log);
     const page = fakeView("page1", log);
     const win = fakeWindow(log);
     win.contentView.addChildView(shell);
+    win.contentView.addChildView(overlay);
     log.length = 0;
     const host = new BrowserViewHost();
-    host.attachHost(win, () => undefined);
+    host.attachHost(
+      win,
+      () => undefined,
+      () => overlay,
+    );
 
-    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, shellOnTop: true }, false);
-    expect(log).toEqual(["bounds:page1:240,44,960x756", "add:page1@0"]);
-    expect(win.contentView.children).toEqual([page, shell]);
+    host.syncMany([{ view: page, devtoolsView: null }], { ...VISIBLE_LAYOUT, pagesHidden: true }, false);
+    expect(log).toEqual(["bounds:page1:240,44,960x756", "visible:page1:false", "add:page1@1"]);
+    expect(win.contentView.children).toEqual([shell, page, overlay]);
   });
 
   it("removes the resize listener from the previous host window on detachHost and host switch", () => {

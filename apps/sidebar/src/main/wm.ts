@@ -47,6 +47,8 @@ export interface NativeWM {
   watchTaps(cb: (kind: number, at: number, now: number) => void): boolean;
 }
 
+/** NSEventModifierFlagControl */
+export const CONTROL_FLAG = 1 << 18;
 /** NSEventModifierFlagOption */
 export const OPTION_FLAG = 1 << 19;
 

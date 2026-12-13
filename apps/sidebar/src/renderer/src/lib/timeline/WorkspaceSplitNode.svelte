@@ -27,7 +27,6 @@
     event.preventDefault();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     dragging = true;
-    ctrl.setSplitDragging(true);
   }
 
   function moveDrag(event: PointerEvent): void {
@@ -45,15 +44,7 @@
     const el = event.currentTarget as HTMLElement;
     if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
     dragging = false;
-    ctrl.setSplitDragging(false);
   }
-
-  // invariant-ignore: no-unreasoned-effect -- guarantees split-drag z-order override never leaks if the split unmounts mid-drag
-  $effect(() => {
-    return () => {
-      if (dragging) ctrl.setSplitDragging(false);
-    };
-  });
 
   const leafNode = $derived(node?.kind === "leaf" ? node : undefined);
   const splitNode = $derived(node?.kind === "split" ? node : undefined);

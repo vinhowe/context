@@ -56,8 +56,20 @@ export interface BrowserManagerOptions {
   readonly getHostWindow: () => BaseWindow | null;
   readonly getHostWebContents: () => WebContents | null;
   readonly getShellView: () => WebContentsView | null;
+  readonly getOverlayView?: () => WebContentsView | null;
+  readonly getOverlayWebContents?: () => WebContents | null;
+  readonly isOverlayFocused?: () => boolean;
+  readonly onBrowserOverlayActive?: (active: boolean, focus: boolean) => void;
+  readonly onControlCycle?: (delta: -1 | 1) => void;
   readonly onTogglePin?: () => void;
 }
+
+const OVERLAY_PUSH_CHANNELS = new Set<keyof BrowserPushes>([
+  "browser:overlay-state",
+  "browser:downloads",
+  "browser:extensions",
+  "browser:tabs",
+]);
 
 const DEFERRED_BOOT_MS = 350;
 
@@ -162,8 +174,14 @@ export class BrowserManager {
         return url ? this.permissions.siteInfoFor(url) : null;
       },
       onStateChanged: (spec, focusHost) => {
-        if (focusHost) this.opts.getHostWebContents()?.focus();
+        const active = spec.kind !== "none";
         this.push("browser:overlay-state", spec);
+        if (this.opts.onBrowserOverlayActive) {
+          this.opts.onBrowserOverlayActive(active, focusHost);
+        } else if (focusHost) {
+          this.opts.getHostWebContents()?.focus();
+        }
+        this.statusBubble.setOverlayActive(active);
       },
       onDownloadAction: (id, action) => this.downloads.act(id, action),
       onClearDownloads: () => this.downloads.clearFinished(),
@@ -181,6 +199,8 @@ export class BrowserManager {
       resolveSession: (partition) => this.ensureSession(partition),
       getHost: () => this.ensureHost(),
       getShellView: () => this.opts.getShellView(),
+      getOverlayView: () => this.opts.getOverlayView?.() ?? null,
+      isOverlayFocused: () => this.opts.isOverlayFocused?.() ?? false,
       getExtensions: () => this.chromeExtensions,
       securityFor: (url) => this.permissions.securityFor(url),
       onTabsChanged: () => this.handleTabsChanged(),
@@ -429,6 +449,10 @@ export class BrowserManager {
     this.ensureHost();
     const wc = this.opts.getHostWebContents();
     if (wc && !wc.isDestroyed()) wc.send(channel, payload);
+    if (OVERLAY_PUSH_CHANNELS.has(channel)) {
+      const overlayWc = this.opts.getOverlayWebContents?.();
+      if (overlayWc && !overlayWc.isDestroyed()) overlayWc.send(channel, payload);
+    }
   }
 
   private handleTabsChanged(): void {
@@ -461,6 +485,10 @@ export class BrowserManager {
   togglePin(): void {
     this.opts.onTogglePin?.();
   }
+
+  onControlCycle = (delta: -1 | 1): void => {
+    this.opts.onControlCycle?.(delta);
+  };
 
   openHistory(): void {
     this.ensureHost();

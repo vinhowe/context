@@ -57,7 +57,7 @@ function visibleLayoutFor(tabUid: string): BrowserViewportLayout {
     width: 960,
     height: 756,
     visible: true,
-    shellOnTop: false,
+    pagesHidden: false,
     slots: [
       {
         tabUid,
@@ -74,7 +74,7 @@ function visibleLayoutFor(tabUid: string): BrowserViewportLayout {
 }
 
 function hiddenLayout(): BrowserViewportLayout {
-  return { x: 0, y: 0, rightInset: 0, bottomInset: 0, width: 0, height: 0, visible: false, shellOnTop: false };
+  return { x: 0, y: 0, rightInset: 0, bottomInset: 0, width: 0, height: 0, visible: false, pagesHidden: false };
 }
 
 function makeHarness(reentrantExtensions = false) {
@@ -293,30 +293,37 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     });
     expect(h.shellView.webContents.focused).toBeGreaterThan(0);
 
-    // Raising shellOnTop (e.g. Option+Tab switcher) also returns focus to shell, and lowering restores the tab.
+    // Hiding Layer 1 pages (e.g. fallback shell modal) returns focus to shell, and unhiding restores the tab.
     h.pool.setLayout(visibleLayoutFor(a.uid));
     h.shellView.webContents.focused = 0;
-    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: true });
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), pagesHidden: true });
     expect(h.shellView.webContents.focused).toBeGreaterThan(0);
 
     tabWc.focused = 0;
     h.pool.setLayout(visibleLayoutFor(a.uid));
     expect(tabWc.focused).toBeGreaterThan(0);
 
-    // While a shell text input holds focus (shellHasFocus), toggling shellOnTop never steals focus
+    // While a shell text input holds focus (shellHasFocus), toggling pagesHidden never steals focus
     // back into the browser tab or redundantly re-focuses an already-focused shell.
     h.shellView.webContents.focused = 0;
     h.shellView.webContents.currentlyFocused = true;
-    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: true, shellHasFocus: true });
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), pagesHidden: true, shellHasFocus: true });
     expect(h.shellView.webContents.focused).toBe(0);
 
     tabWc.focused = 0;
-    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: false, shellHasFocus: true });
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), pagesHidden: false, shellHasFocus: true });
     expect(tabWc.focused).toBe(0);
 
     // Once the shell input blurs (shellHasFocus -> false), focus returns cleanly to the browser tab.
     h.shellView.webContents.currentlyFocused = false;
-    h.pool.setLayout({ ...visibleLayoutFor(a.uid), shellOnTop: false, shellHasFocus: false });
+    h.pool.setLayout({ ...visibleLayoutFor(a.uid), pagesHidden: false, shellHasFocus: false });
+    expect(tabWc.focused).toBeGreaterThan(0);
+
+    // Focusing Layer 2 overlay does not steal focus back into the tab, and hiding Layer 2 restores the active tab.
+    tabWc.focused = 0;
+    expect(h.pool.syncOverlayFocus(true)).toBe(false);
+    expect(tabWc.focused).toBe(0);
+    expect(h.pool.syncOverlayFocus(false)).toBe(true);
     expect(tabWc.focused).toBeGreaterThan(0);
   });
 
@@ -528,7 +535,7 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     h.pool.setLayout({
       ...slotRect,
       visible: true,
-      shellOnTop: false,
+      pagesHidden: false,
       slots: [{ ...slotRect, tabUid: a.uid, active: true }],
     });
     h.tabEvents.length = 0;
@@ -538,7 +545,7 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     h.pool.setLayout({
       ...slotRect,
       visible: true,
-      shellOnTop: false,
+      pagesHidden: false,
       slots: [{ ...slotRect, tabUid: a.uid, active: true }],
     });
     (a.wc as unknown as { emit: (ev: string) => void }).emit("focus");
@@ -551,7 +558,7 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     h.pool.setLayout({
       ...slotRect,
       visible: true,
-      shellOnTop: false,
+      pagesHidden: false,
       slots: [
         { ...slotRect, width: 450, tabUid: b.uid, active: true },
         { ...slotRect, x: 690, width: 450, tabUid: a.uid, active: false },

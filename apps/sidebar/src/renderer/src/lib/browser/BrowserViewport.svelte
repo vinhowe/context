@@ -66,7 +66,7 @@
     width: 0,
     height: 0,
     visible: false,
-    shellOnTop: false,
+    pagesHidden: false,
     shellHasFocus: false,
   } as const;
 
@@ -74,7 +74,6 @@
   const effectiveTab = $derived(
     effectiveTabUid !== null ? (store.snapshot.tabs.find((t) => t.uid === effectiveTabUid) ?? null) : null,
   );
-  const tabLive = $derived(effectiveTab !== null && !effectiveTab.unloaded);
   const tabBooting = $derived(!store.hydrated || Boolean(effectiveTab?.unloaded));
   const bootingLabel = $derived(
     effectiveTab ? (effectiveTab.title.length > 0 ? effectiveTab.title : effectiveTab.url) : "",
@@ -85,7 +84,8 @@
   const clampedDevToolsWidth = $derived(
     devtoolsOpen ? clampDevToolsWidth(viewportWidth, devtoolsWidth || undefined) : 0,
   );
-  const shellOnTop = $derived(overlayBlocking || domOverlayOpen || store.overlay.kind !== "none" || draggingDivider);
+  // Only rare shell-owned fallback modals (Help, TaskLinkPicker, DevFeedbackDrawer) hide Layer 1 pages.
+  const pagesHidden = $derived(overlayBlocking || domOverlayOpen);
 
   function buildSlotEntry(r: DOMRect, uid: string): PaneSlotEntry {
     return {
@@ -100,7 +100,7 @@
         devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
         active,
       },
-      shellOnTop,
+      pagesHidden,
       shellHasFocus,
     };
   }
@@ -120,7 +120,7 @@
     width: number;
     height: number;
     visible: boolean;
-    shellOnTop: boolean;
+    pagesHidden: boolean;
     shellHasFocus: boolean;
     devtoolsWidth?: number;
   }): void {
@@ -141,12 +141,12 @@
           devtoolsWidth: next.devtoolsWidth,
           active,
         },
-        shellOnTop: next.shellOnTop,
+        pagesHidden: next.pagesHidden,
         shellHasFocus: next.shellHasFocus,
       });
       return;
     }
-    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.shellOnTop}:${next.shellHasFocus}:${next.devtoolsWidth ?? 0}`;
+    const key = `${Math.round(next.x)}:${Math.round(next.y)}:${Math.round(next.rightInset)}:${Math.round(next.bottomInset)}:${Math.round(next.width)}:${Math.round(next.height)}:${next.visible}:${next.pagesHidden}:${next.shellHasFocus}:${next.devtoolsWidth ?? 0}`;
     if (key === lastSentLayoutKey) return;
     lastSentLayoutKey = key;
     store.api.setLayout(next);
@@ -171,7 +171,7 @@
       width: r.width,
       height: r.height,
       visible: r.width > 0 && r.height > 0,
-      shellOnTop,
+      pagesHidden,
       shellHasFocus,
       devtoolsWidth: devtoolsWidth > 0 ? devtoolsWidth : undefined,
     });
@@ -202,7 +202,7 @@
   }
 
   const layoutKey = $derived(
-    `${paneVisible}:${active}:${shellOnTop}:${shellHasFocus}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
+    `${paneVisible}:${active}:${pagesHidden}:${shellHasFocus}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes and shell text focus so native browser views yield z-order without stealing focus from shell inputs
@@ -266,7 +266,7 @@
   });
 
   function handleShortcut(event: KeyboardEvent): void {
-    if (!active || shellOnTop) return;
+    if (!active || pagesHidden || store.overlay.kind !== "none") return;
     handleBrowserShortcut(event, { store, tabUid: effectiveTabUid });
   }
 </script>
@@ -347,10 +347,7 @@
     </div>
   {/if}
 
-  <div
-    bind:this={viewportEl}
-    class={cn("relative min-h-0 flex-1 overflow-hidden", tabLive ? "bg-transparent" : "bg-background")}
-  >
+  <div bind:this={viewportEl} class="relative min-h-0 flex-1 overflow-hidden bg-background">
     {#if devtoolsOpen && clampedDevToolsWidth > 0}
       <div
         role="separator"

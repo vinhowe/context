@@ -16,6 +16,17 @@ import type {
   SurfacePaletteProvider,
 } from "./lib/public-contracts";
 
+import type {
+  QuickSwitcherFocusRequest,
+  QuickSwitcherOverlayBridge,
+  QuickSwitcherOverlayDestination,
+  QuickSwitcherOverlayEvent,
+  QuickSwitcherOverlayKey,
+  QuickSwitcherOverlayRow,
+  QuickSwitcherOverlaySnapshot,
+  SerializedQuickItem,
+} from "./lib/quickSwitcherOverlay";
+
 export type {
   AgentBuildInfo,
   AgentDraftSeed,
@@ -26,6 +37,14 @@ export type {
   PaletteCheckState,
   PaletteDestination,
   PaletteDestinationHost,
+  QuickSwitcherFocusRequest,
+  QuickSwitcherOverlayBridge,
+  QuickSwitcherOverlayDestination,
+  QuickSwitcherOverlayEvent,
+  QuickSwitcherOverlayKey,
+  QuickSwitcherOverlayRow,
+  QuickSwitcherOverlaySnapshot,
+  SerializedQuickItem,
   SurfacePaletteCommand,
   SurfacePaletteItem,
   SurfacePaletteProvider,
@@ -197,11 +216,11 @@ export interface AgentsViewProps {
   extensions?: Snippet<[{ active: boolean }]> | undefined;
   stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
   stageActive?: boolean | undefined;
-  stageTransparent?: boolean | undefined;
   stageActiveSurface?: AgentSurfaceIntent | null | undefined;
   onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
+  quickSwitcherOverlay?: QuickSwitcherOverlayBridge | undefined;
   hiddenThreadKeys?: ReadonlySet<string> | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onSplitThread?: ((environmentId: string, threadId: string) => void) | undefined;
@@ -346,6 +365,11 @@ export interface MainTopbarProps {
 export const AgentsView: Component<AgentsViewProps>;
 export const MainTopbar: Component<MainTopbarProps>;
 export const PaletteDialog: Component<PaletteDialogProps>;
+export const QuickSwitcherRow: Component<{
+  target: SerializedQuickItem;
+  positions?: readonly number[];
+  isCurrent?: boolean;
+}>;
 export const AgentStatusDot: Component<{ status: string; class?: string }>;
 export const AgentThreadActions: Component<AgentThreadActionsProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;

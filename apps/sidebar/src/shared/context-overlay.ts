@@ -1,0 +1,111 @@
+// Typed IPC contract between Context's opaque Layer 0 shellView (#context), the main process
+// ContextWindow coordinator, and the pre-warmed transparent Layer 2 overlayView (#overlay).
+import type { QuickSwitcherOverlayEvent, QuickSwitcherOverlaySnapshot } from "@context/agents";
+import type { OverlayRect } from "./browser-overlay";
+
+export type ContextOverlayBounds =
+  | { readonly kind: "full" }
+  | { readonly kind: "rect"; readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+export interface MruTaskOverlayRow {
+  readonly id: string;
+  readonly displayName: string;
+  readonly color: string;
+  readonly isCurrent: boolean;
+  readonly isPrivate: boolean;
+  readonly hiddenPrivate: boolean;
+  readonly tabPreviewText: string;
+  readonly tabCount: number;
+  readonly firstNoteTitle: string | null;
+  readonly agentCount: number;
+  readonly canvasCount: number;
+  readonly terminalCount: number;
+}
+
+export interface MruWorkspaceOverlayRow {
+  readonly key: string;
+  readonly kind: "tab" | "closed-tab" | "agent" | "canvas" | "outliner" | "terminal";
+  readonly title: string;
+  readonly subtitle: string;
+  readonly favicon?: string;
+  readonly isCurrent: boolean;
+  readonly isClosed: boolean;
+}
+
+export interface OmniboxOverlayItem {
+  readonly id: string;
+  readonly kind: "search" | "go" | "tab" | "history";
+  readonly title: string;
+  readonly displayUrl: string;
+  readonly query?: string;
+  readonly pinned?: boolean;
+}
+
+interface StageDropOverlayState {
+  readonly label: string;
+  readonly x: number;
+  readonly y: number;
+  readonly overLabel: string | null;
+  readonly copyMode: boolean;
+  readonly stageDrop: {
+    readonly zone: "left" | "right" | "top" | "bottom" | "center";
+    readonly ghostRect: OverlayRect;
+  } | null;
+}
+
+export type ContextOverlaySurface =
+  | { readonly kind: "none" }
+  | { readonly kind: "mru-tasks"; readonly selectedIndex: number; readonly tasks: readonly MruTaskOverlayRow[] }
+  | {
+      readonly kind: "mru-workspace";
+      readonly taskName: string | null;
+      readonly taskColor: string | null;
+      readonly selectedIndex: number;
+      readonly items: readonly MruWorkspaceOverlayRow[];
+    }
+  | { readonly kind: "quick-switcher"; readonly snapshot: QuickSwitcherOverlaySnapshot }
+  | {
+      readonly kind: "omnibox";
+      readonly anchor: OverlayRect;
+      readonly typedPrefix: string;
+      readonly selectedIndex: number;
+      readonly items: readonly OmniboxOverlayItem[];
+    }
+  | {
+      readonly kind: "session-menu";
+      readonly anchor: OverlayRect;
+      readonly taskName: string;
+      readonly scoped: boolean;
+      readonly cleared: boolean;
+    }
+  | { readonly kind: "stage-drop"; readonly state: StageDropOverlayState };
+
+export interface ContextOverlayUpdate {
+  readonly seq: number;
+  readonly focus: boolean;
+  readonly bounds: ContextOverlayBounds;
+  readonly surface: ContextOverlaySurface;
+}
+
+export interface ContextOverlayPresented {
+  readonly seq: number;
+  readonly visible: boolean;
+  readonly bounds?: ContextOverlayBounds;
+}
+
+export type ContextOverlayEvent =
+  | { readonly target: "mru-tasks"; readonly type: "hover"; readonly index: number }
+  | { readonly target: "mru-tasks"; readonly type: "commit"; readonly index?: number }
+  | { readonly target: "mru-tasks"; readonly type: "step"; readonly delta: -1 | 1 }
+  | { readonly target: "mru-tasks"; readonly type: "cancel" }
+  | { readonly target: "mru-workspace"; readonly type: "hover"; readonly index: number }
+  | { readonly target: "mru-workspace"; readonly type: "commit"; readonly index?: number; readonly split?: boolean }
+  | { readonly target: "mru-workspace"; readonly type: "step"; readonly delta: -1 | 1 }
+  | { readonly target: "mru-workspace"; readonly type: "cancel" }
+  | { readonly target: "quick-switcher"; readonly event: QuickSwitcherOverlayEvent }
+  | { readonly target: "omnibox"; readonly type: "hover"; readonly index: number }
+  | { readonly target: "omnibox"; readonly type: "pick"; readonly index: number; readonly newTab: boolean }
+  | { readonly target: "session-menu"; readonly type: "toggle" }
+  | { readonly target: "session-menu"; readonly type: "clear-data" }
+  | { readonly target: "session-menu"; readonly type: "close" }
+  | { readonly target: "browser-overlay"; readonly type: "open-extensions" };

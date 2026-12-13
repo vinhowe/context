@@ -352,4 +352,117 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     expect(popup.template.find((item) => item.role === "paste")?.enabled).toBe(true);
     expect(popup.template.find((item) => item.role === "selectAll")?.enabled).toBe(true);
   });
+
+  it("mounts a static opaque shell (Layer 0) and pre-warmed transparent hidden overlay (Layer 2)", () => {
+    themeBus.shouldUseDarkColors = true;
+    const { context } = makeContextWindow();
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    expect(win.contentView.children).toHaveLength(2);
+    const [shell, overlay] = win.contentView.children;
+    expect(shell?.webContents.loadedUrl).toBe("app://sidebar/index.html#context");
+    expect(shell?.backgroundColor).toBe("#171717");
+    expect(overlay?.webContents.loadedUrl).toBe("app://sidebar/index.html#overlay");
+    expect(overlay?.backgroundColor).toBe("#00000000");
+    expect(overlay?.visible).toBe(false);
+
+    // Theme update keeps shell opaque and matched to nativeTheme while overlay stays transparent.
+    themeBus.shouldUseDarkColors = false;
+    themeBus.emit("updated");
+    expect(shell?.backgroundColor).toBe("#fafafa");
+    expect(overlay?.backgroundColor).toBe("#00000000");
+  });
+
+  it("coordinates Layer 2 overlay presented handshake, rect clamping, focus handoff, and event relay", () => {
+    const focusEvents: boolean[] = [];
+    const { context } = makeContextWindow();
+    context.setOverlayFocusListener((focused) => {
+      focusEvents.push(focused);
+      return false;
+    });
+    context.show({ kind: "focus" });
+    const win = FakeBaseWindow.instances[0]!;
+    win.emitReady();
+    const [shell, overlay] = win.contentView.children;
+    expect(shell).toBeDefined();
+    expect(overlay).toBeDefined();
+    if (!shell || !overlay) return;
+
+    ipcBus.emit("context-overlay:ready", { sender: overlay.webContents });
+
+    // Non-focusing omnibox update waits for presented handshake and applies measured rect without focusing overlay.
+    const omniboxUpdate = {
+      seq: 1,
+      focus: false,
+      bounds: { kind: "rect", x: 100, y: 44, width: 420, height: 180 },
+      surface: {
+        kind: "omnibox",
+        anchor: { x: 108, y: 48, width: 400, height: 0 },
+        typedPrefix: "git",
+        selectedIndex: 0,
+        items: [],
+      },
+    };
+    ipcBus.emit("context-overlay:update", { sender: shell.webContents }, omniboxUpdate);
+    expect(overlay.visible).toBe(false);
+    expect(overlay.webContents.sent).toEqual([{ channel: "context-overlay:update", payload: omniboxUpdate }]);
+
+    ipcBus.emit(
+      "context-overlay:presented",
+      { sender: overlay.webContents },
+      { seq: 1, visible: true, bounds: { kind: "rect", x: 100, y: 44, width: 420, height: 240 } },
+    );
+    expect(overlay.visible).toBe(true);
+    expect(overlay.bounds).toEqual({ x: 100, y: 44, width: 420, height: 240 });
+    expect(overlay.webContents.focused).toBe(0);
+    expect(context.isOverlayFocused()).toBe(false);
+
+    // Events emitted from #overlay relay back to shellView.
+    const pickEvent = { target: "omnibox", type: "pick", index: 0, newTab: false };
+    ipcBus.emit("context-overlay:event", { sender: overlay.webContents }, pickEvent);
+    expect(shell.webContents.sent).toContainEqual({ channel: "context-overlay:event", payload: pickEvent });
+
+    // Focusing MRU update expands to full window, focuses overlay, and restores focus on hide.
+    const mruUpdate = {
+      seq: 2,
+      focus: true,
+      bounds: { kind: "full" },
+      surface: { kind: "mru-tasks", selectedIndex: 0, tasks: [] },
+    };
+    ipcBus.emit("context-overlay:update", { sender: shell.webContents }, mruUpdate);
+    expect(overlay.bounds).toEqual({ x: 0, y: 0, width: 1120, height: 760 });
+    expect(overlay.webContents.focused).toBe(1);
+    expect(context.isOverlayFocused()).toBe(true);
+
+    shell.webContents.focused = 0;
+    ipcBus.emit(
+      "context-overlay:update",
+      { sender: shell.webContents },
+      { seq: 3, focus: false, bounds: { kind: "full" }, surface: { kind: "none" } },
+    );
+    expect(overlay.visible).toBe(false);
+    expect(context.isOverlayFocused()).toBe(false);
+    expect(focusEvents).toEqual([true, false]);
+    expect(shell.webContents.focused).toBe(1);
+  });
+
+  it("forwards before-input-event from Layer 2 overlayView to onBeforeInput", () => {
+    const onBeforeInput = vi.fn().mockReturnValue(true);
+    const context = new ContextWindow({
+      preload: "/preload.mjs",
+      page: "app://sidebar/index.html",
+      dir,
+      onVisibilityChange: vi.fn(),
+      onBeforeInput,
+    });
+    context.warm();
+    const win = FakeBaseWindow.instances[0]!;
+    const overlay = win.contentView.children[1]!;
+    overlay.webContents.emit(
+      "before-input-event",
+      { preventDefault: vi.fn() },
+      { type: "keyDown", key: "Tab", meta: false, shift: false, alt: false, control: true, isAutoRepeat: false },
+    );
+    expect(onBeforeInput).toHaveBeenCalledTimes(1);
+  });
 });

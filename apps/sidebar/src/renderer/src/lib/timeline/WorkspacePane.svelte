@@ -134,7 +134,6 @@
       onClearData: () => ctrl.clearTaskBrowserData(task.id),
     };
   });
-  const isTransparent = $derived(surface?.kind === "browser" && browserTab !== null && !browserTab.unloaded);
 </script>
 
 {#snippet singleInstancePlaceholder(icon: "pen" | "list-tree")}
@@ -157,8 +156,7 @@
     role="region"
     aria-label={meta.title}
     class={cn(
-      "@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-      isTransparent ? "bg-transparent" : "bg-background",
+      "@container relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background",
       multiPane && !zoomed && focused && "ring-1 ring-inset ring-ring/50",
     )}
     data-workspace-pane={paneId}

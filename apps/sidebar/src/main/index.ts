@@ -2,7 +2,7 @@
 // ⌥Tab in cycle.ts, IPC in ipc.ts, pictures in assets.ts (the log is the renderer's: docs/livestore.md).
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, globalShortcut, protocol, screen, session } from "electron";
+import { app, globalShortcut, ipcMain, protocol, screen, session } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
 import { ASSET_NAME } from "@context/hub/protocol";
 import { assetMimeType } from "@context/issues";
@@ -177,8 +177,16 @@ function isOpenInDock(win: { isVisible(): boolean; isMinimized(): boolean } | nu
 /** Concentric macOS 26 corner radius for hiddenInset windows (12pt traffic-light inset + 6pt radius). */
 const HIDDEN_INSET_CORNER_RADIUS = 18;
 
+function isControlTabInput(input: Electron.Input): boolean {
+  return input.type === "keyDown" && input.control && !input.meta && !input.alt && input.key === "Tab";
+}
+
 /** The primary Context window, the Writing window, the embedded browser host, and the local T3 backend. */
-function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: WritingWindows; context: ContextWindow } {
+function startAppWindows(
+  sidebar: SidebarWindow,
+  test: boolean,
+  cycle: Cycle,
+): { writing: WritingWindows; context: ContextWindow } {
   let writing: WritingWindows | null = null;
   const syncDock = () => {
     if (process.platform !== "darwin") return;
@@ -205,6 +213,12 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
       sidebar.watchWindow(win);
       native?.setWindowCornerRadius?.(win.getNativeWindowHandle(), HIDDEN_INSET_CORNER_RADIUS);
     },
+    onBeforeInput: (e, input) => {
+      if (!isControlTabInput(input)) return false;
+      e.preventDefault();
+      cycle.stepControl(input.shift ? -1 : 1);
+      return true;
+    },
     onClearNotifications: (title) => native?.clearNotifications?.(title),
   });
   contextWin = context;
@@ -219,8 +233,15 @@ function startAppWindows(sidebar: SidebarWindow, test: boolean): { writing: Writ
     getHostWindow: () => context.baseWindow(),
     getHostWebContents: () => context.shellWebContents(),
     getShellView: () => context.shellView(),
+    getOverlayView: () => context.overlayView(),
+    getOverlayWebContents: () => context.overlayWebContents(),
+    isOverlayFocused: () => context.isOverlayFocused(),
+    onBrowserOverlayActive: (active, focus) => context.setBrowserOverlayActive(active, focus),
+    onControlCycle: (delta) => cycle.stepControl(delta),
     onTogglePin: () => context.togglePin(),
   });
+  context.setOverlayFocusListener((focused) => browserManager?.pool.syncOverlayFocus(focused) ?? false);
+  ipcMain.on("context:cycle-end", () => cycle.clear());
   registerBrowserIpc(browserManager);
   installAppMenu({
     getContextWindow: () => context.baseWindow(),
@@ -303,7 +324,7 @@ function start(): void {
   });
   sidebarWin = sidebar;
   cycle = new Cycle(sidebar, native);
-  const { writing, context } = startAppWindows(sidebar, place.test);
+  const { writing, context } = startAppWindows(sidebar, place.test, cycle);
   cycle.attachContext(context);
   const popouts = startPopOuts(here, app.getPath("userData"));
   watchActivate({ context, writing, popouts, sidebar });
@@ -315,7 +336,12 @@ function start(): void {
   registerIpc(assets, storeOptions(device, place), sidebar, usage);
   const reloadShells = (): void => {
     browserManager?.overlays.close();
-    const shells = [context.shellWebContents(), sidebar.win.webContents, writing.webContents()];
+    const shells = [
+      context.shellWebContents(),
+      context.overlayWebContents(),
+      sidebar.win.webContents,
+      writing.webContents(),
+    ];
     for (const wc of shells) {
       if (wc && !wc.isDestroyed()) wc.reloadIgnoringCache();
     }

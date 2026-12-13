@@ -61,6 +61,8 @@ export interface TabPoolDeps {
   readonly resolveSession?: (partition: string) => Session;
   readonly getHost: () => BaseWindow | null;
   readonly getShellView: () => WebContentsView | null;
+  readonly getOverlayView?: () => WebContentsView | null;
+  readonly isOverlayFocused?: () => boolean;
   readonly getExtensions: () => ElectronChromeExtensions | null;
   readonly securityFor: (url: string) => BrowserSiteInfo["security"];
   readonly onTabsChanged: () => void;
@@ -261,7 +263,7 @@ export class BrowserTabPool {
   }
 
   attachHost(win: BaseWindow): void {
-    if (this.viewHost.attachHost(win, () => this.syncMountedView())) this.syncMountedView();
+    if (this.viewHost.attachHost(win, () => this.syncMountedView(), this.deps.getOverlayView)) this.syncMountedView();
   }
 
   detachHost(win: BaseWindow): void {
@@ -585,11 +587,20 @@ export class BrowserTabPool {
   }
 
   private activeBrowserFocusTarget(layout: BrowserViewportLayout): string | null {
-    if (!layout.visible || layout.shellOnTop || layout.shellHasFocus) return null;
+    if (!layout.visible || layout.pagesHidden || layout.shellHasFocus || this.deps.isOverlayFocused?.()) return null;
     if (layout.slots && layout.slots.length > 0) {
       return layout.slots.find((s) => s.active)?.tabUid ?? null;
     }
     return this.activeUid;
+  }
+
+  /** Restore focus to the active browser tab when Layer 2 overlayView releases focus. */
+  syncOverlayFocus(overlayFocused: boolean): boolean {
+    if (overlayFocused) return false;
+    const target = this.activeBrowserFocusTarget(this.layout);
+    if (target === null) return false;
+    this.focusTabByUid(target);
+    return true;
   }
 
   private canFocusHost(): boolean {

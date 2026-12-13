@@ -1,6 +1,7 @@
-// The primary Context window: a real, resizable macOS BaseWindow hosting the Context shell in a
-// transparent WebContentsView (`shellView`) so embedded browser tabs can sit below or above the
-// shell in z-order with 0ms flips and zero screenshot capture.
+// The primary Context window: a real, resizable macOS BaseWindow with a static 3-layer view stack:
+//   Layer 0 (bottom, opaque):   `shell` WebContentsView (#context) — sidebar, headers, non-browser panes
+//   Layer 1 (middle, static):   Browser & DevTools WebContentsViews (inserted below `overlay`, never reparented)
+//   Layer 2 (top, transparent): Pre-warmed `overlay` WebContentsView (#overlay) — toggled via setVisible()
 // Pre-warmed hidden after the Sidebar loads so opening is instant; closing hides it so running
 // sessions and the live issues stream stay warm; bounds persist in `context-window.json`.
 import {
@@ -19,6 +20,12 @@ import {
   type WebContents,
 } from "electron";
 import { join } from "node:path";
+import type {
+  ContextOverlayBounds,
+  ContextOverlayEvent,
+  ContextOverlayPresented,
+  ContextOverlayUpdate,
+} from "$shared/context-overlay";
 import type { ContextAgentNotification, ContextOpenTarget } from "$shared/ipc";
 import { recordBreadcrumb, watchRenderer } from "./diag.js";
 import { guardWidgetSubframeNavigations } from "./pages.js";
@@ -26,6 +33,7 @@ import { SessionStore } from "./session.js";
 
 const WIDTH = 1120;
 const HEIGHT = 760;
+const OVERLAY_REVEAL_FALLBACK_MS = 50;
 
 interface Kept {
   bounds?: Rectangle;
@@ -154,9 +162,64 @@ function buildShellContextMenu(wc: WebContents, params: ContextMenuParams): Menu
   return template;
 }
 
+function isOverlayBounds(value: unknown): value is ContextOverlayBounds {
+  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
+  const r = value as Record<string, unknown>;
+  if (r.kind === "full") return true;
+  return (
+    r.kind === "rect" &&
+    typeof r.x === "number" &&
+    typeof r.y === "number" &&
+    typeof r.width === "number" &&
+    typeof r.height === "number"
+  );
+}
+
+function isOverlayUpdate(value: unknown): value is ContextOverlayUpdate {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.seq === "number" &&
+    typeof r.focus === "boolean" &&
+    isOverlayBounds(r.bounds) &&
+    typeof r.surface === "object" &&
+    r.surface !== null &&
+    typeof (r.surface as Record<string, unknown>).kind === "string"
+  );
+}
+
+function isOverlayPresented(value: unknown): value is ContextOverlayPresented {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r.seq === "number" && typeof r.visible === "boolean" && (r.bounds === undefined || isOverlayBounds(r.bounds))
+  );
+}
+
+function isOverlayEvent(value: unknown): value is ContextOverlayEvent {
+  if (typeof value !== "object" || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return typeof r.target === "string";
+}
+
+function computeOverlayRect(win: BaseWindow, bounds: ContextOverlayBounds): Rectangle {
+  const { width, height } = win.getContentBounds();
+  if (bounds.kind === "full") return { x: 0, y: 0, width, height };
+  const x = Math.max(0, Math.min(Math.round(bounds.x), Math.max(0, width - 1)));
+  const y = Math.max(0, Math.min(Math.round(bounds.y), Math.max(0, height - 1)));
+  const w = Math.max(1, Math.min(Math.round(bounds.width), Math.max(1, width - x)));
+  const h = Math.max(1, Math.min(Math.round(bounds.height), Math.max(1, height - y)));
+  return { x, y, width: w, height: h };
+}
+
+function sameRect(a: Rectangle | null, b: Rectangle): boolean {
+  return a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 export class ContextWindow {
   private win: BaseWindow | null = null;
   private shell: WebContentsView | null = null;
+  private overlay: WebContentsView | null = null;
   private bounds: Rectangle | undefined;
   private keptShown = false;
   private keptFocused = false;
@@ -166,8 +229,17 @@ export class ContextWindow {
   private pending: ContextOpenTarget | null = null;
   private readyToShow = false;
   private rendererReady = false;
+  private overlayReady = false;
   private showWhenReady: "focus" | "inactive" | false = false;
   private quitting = false;
+  private overlayVisible = false;
+  private overlayFocused = false;
+  private overlayBrowserActive = false;
+  private overlayBounds: ContextOverlayBounds = { kind: "full" };
+  private lastOverlayRect: Rectangle | null = null;
+  private overlayShellUpdate: ContextOverlayUpdate | null = null;
+  private overlayRevealTimer: ReturnType<typeof setTimeout> | null = null;
+  private overlayFocusListener: ((focused: boolean) => boolean) | null = null;
   private readonly activeNotifications = new Map<string, { readonly note: Notification; readonly title: string }>();
   private readonly session: SessionStore<Kept>;
 
@@ -217,6 +289,28 @@ export class ContextWindow {
         this.onRendererReady(this.win);
       }
     });
+    ipcMain.on("context-overlay:ready", (e) => {
+      const wc = this.overlayWebContents();
+      if (wc && e.sender === wc) {
+        this.overlayReady = true;
+        if (this.overlayShellUpdate) wc.send("context-overlay:update", this.overlayShellUpdate);
+      }
+    });
+    ipcMain.on("context-overlay:update", (e, payload: unknown) => {
+      const wc = this.shellWebContents();
+      if (!wc || e.sender !== wc || !isOverlayUpdate(payload)) return;
+      this.handleShellOverlayUpdate(payload);
+    });
+    ipcMain.on("context-overlay:presented", (e, payload: unknown) => {
+      const wc = this.overlayWebContents();
+      if (!wc || e.sender !== wc || !isOverlayPresented(payload)) return;
+      this.handleOverlayPresented(payload);
+    });
+    ipcMain.on("context-overlay:event", (e, payload: unknown) => {
+      const wc = this.overlayWebContents();
+      if (!wc || e.sender !== wc || !isOverlayEvent(payload)) return;
+      this.shellWebContents()?.send("context-overlay:event", payload);
+    });
   }
 
   baseWindow(): BaseWindow | null {
@@ -233,6 +327,43 @@ export class ContextWindow {
     return this.shellView()?.webContents ?? null;
   }
 
+  overlayView(): WebContentsView | null {
+    return this.win && !this.win.isDestroyed() && this.overlay && !this.overlay.webContents.isDestroyed()
+      ? this.overlay
+      : null;
+  }
+
+  overlayWebContents(): WebContents | null {
+    return this.overlayView()?.webContents ?? null;
+  }
+
+  isOverlayVisible(): boolean {
+    return this.overlayVisible;
+  }
+
+  isOverlayFocused(): boolean {
+    return this.overlayVisible && this.overlayFocused;
+  }
+
+  setOverlayFocusListener(listener: ((focused: boolean) => boolean) | null): void {
+    this.overlayFocusListener = listener;
+  }
+
+  setBrowserOverlayActive(active: boolean, focus = true): void {
+    this.overlayBrowserActive = active;
+    if (active) {
+      this.clearOverlayRevealTimer();
+      this.showOverlayView({ kind: "full" }, focus);
+      return;
+    }
+    const shell = this.overlayShellUpdate;
+    if (shell && shell.surface.kind !== "none") {
+      this.showOverlayView(shell.bounds, shell.focus);
+      return;
+    }
+    this.hideOverlayView();
+  }
+
   isVisible(): boolean {
     return Boolean(this.win && !this.win.isDestroyed() && this.win.isVisible());
   }
@@ -245,6 +376,10 @@ export class ContextWindow {
     this.shellWebContents()?.send(channel, payload);
   }
 
+  sendOverlay(channel: string, payload: unknown): void {
+    this.overlayWebContents()?.send(channel, payload);
+  }
+
   togglePin(): void {
     this.pinned = !this.pinned;
     if (this.win && !this.win.isDestroyed()) this.win.setAlwaysOnTop(this.pinned, "floating");
@@ -254,7 +389,7 @@ export class ContextWindow {
   restore(): boolean {
     if (!this.keptShown) return false;
     const win = this.window();
-    this.shellWebContents()?.setBackgroundThrottling(false);
+    this.setThrottling(false);
     const mode = this.keptFocused ? "focus" : "inactive";
     if (this.readyToShow) {
       if (mode === "focus") this.raise(win);
@@ -273,11 +408,107 @@ export class ContextWindow {
 
   show(target: ContextOpenTarget = { kind: "focus" }): void {
     const win = this.window();
-    this.shellWebContents()?.setBackgroundThrottling(false);
+    this.setThrottling(false);
     if (this.rendererReady) this.navigate(target);
     else if (target.kind !== "focus") this.pending = target;
     if (this.readyToShow) this.raise(win);
     else this.showWhenReady = "focus";
+  }
+
+  private setThrottling(throttled: boolean): void {
+    this.shellWebContents()?.setBackgroundThrottling(throttled);
+    this.overlayWebContents()?.setBackgroundThrottling(throttled);
+  }
+
+  private clearOverlayRevealTimer(): void {
+    if (!this.overlayRevealTimer) return;
+    clearTimeout(this.overlayRevealTimer);
+    this.overlayRevealTimer = null;
+  }
+
+  private handleShellOverlayUpdate(update: ContextOverlayUpdate): void {
+    if (update.surface.kind === "none") {
+      this.overlayShellUpdate = null;
+      this.clearOverlayRevealTimer();
+      this.overlayWebContents()?.send("context-overlay:update", update);
+      if (!this.overlayBrowserActive) this.hideOverlayView();
+      return;
+    }
+    this.overlayShellUpdate = update;
+    if (this.overlayReady) {
+      this.overlayWebContents()?.send("context-overlay:update", update);
+    }
+    if (this.overlayBrowserActive) return;
+    if (this.overlayVisible) {
+      this.clearOverlayRevealTimer();
+      this.showOverlayView(update.bounds, update.focus);
+      return;
+    }
+    this.clearOverlayRevealTimer();
+    this.overlayRevealTimer = setTimeout(() => {
+      this.overlayRevealTimer = null;
+      const current = this.overlayShellUpdate;
+      if (current && current.surface.kind !== "none" && !this.overlayBrowserActive) {
+        this.showOverlayView(current.bounds, current.focus);
+      }
+    }, OVERLAY_REVEAL_FALLBACK_MS);
+  }
+
+  private handleOverlayPresented(ack: ContextOverlayPresented): void {
+    this.clearOverlayRevealTimer();
+    if (this.overlayBrowserActive) {
+      this.showOverlayView({ kind: "full" }, true);
+      return;
+    }
+    const current = this.overlayShellUpdate;
+    if (!current || current.surface.kind === "none" || ack.seq < current.seq) return;
+    if (!ack.visible) {
+      this.hideOverlayView();
+      return;
+    }
+    this.showOverlayView(ack.bounds ?? current.bounds, current.focus);
+  }
+
+  private showOverlayView(bounds: ContextOverlayBounds, focus: boolean): void {
+    const win = this.baseWindow();
+    const overlay = this.overlayView();
+    if (!win || !overlay) return;
+    this.overlayBounds = bounds;
+    const rect = computeOverlayRect(win, bounds);
+    if (!sameRect(this.lastOverlayRect, rect)) {
+      overlay.setBounds(rect);
+      this.lastOverlayRect = rect;
+    }
+    if (!this.overlayVisible) {
+      overlay.setVisible(true);
+      this.overlayVisible = true;
+    }
+    const wasFocused = this.overlayFocused;
+    this.overlayFocused = focus;
+    if (focus && win.isFocused()) {
+      overlay.webContents.focus();
+    }
+    if (wasFocused !== focus) {
+      this.overlayFocusListener?.(focus);
+    }
+  }
+
+  private hideOverlayView(): void {
+    this.clearOverlayRevealTimer();
+    const overlay = this.overlayView();
+    if (overlay && this.overlayVisible) {
+      overlay.setVisible(false);
+    }
+    this.overlayVisible = false;
+    const wasFocused = this.overlayFocused || Boolean(overlay?.webContents.isFocused());
+    this.overlayFocused = false;
+    if (wasFocused) {
+      const restoredBrowser = this.overlayFocusListener?.(false) ?? false;
+      const win = this.baseWindow();
+      if (!restoredBrowser && win?.isFocused()) {
+        this.shellWebContents()?.focus();
+      }
+    }
   }
 
   private navigate(target: ContextOpenTarget): void {
@@ -302,30 +533,39 @@ export class ContextWindow {
 
   private maybeThrottleHidden(win: BaseWindow): void {
     if (this.readyToShow && this.rendererReady && !this.showWhenReady && !win.isVisible() && !win.isDestroyed()) {
-      this.shellWebContents()?.setBackgroundThrottling(true);
+      this.setThrottling(true);
     }
   }
 
   private resetWindow(): void {
+    this.clearOverlayRevealTimer();
     this.win = null;
     this.shell = null;
+    this.overlay = null;
     this.minimized = false;
     this.readyToShow = false;
     this.rendererReady = false;
+    this.overlayReady = false;
     this.showWhenReady = false;
     this.pending = null;
+    this.overlayVisible = false;
+    this.overlayFocused = false;
+    this.overlayBrowserActive = false;
+    this.overlayBounds = { kind: "full" };
+    this.lastOverlayRect = null;
+    this.overlayShellUpdate = null;
   }
 
   private showInactive(win: BaseWindow): void {
     if (win.isDestroyed()) return;
-    this.shellWebContents()?.setBackgroundThrottling(false);
+    this.setThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
     win.showInactive();
   }
 
   private raise(win: BaseWindow): void {
     if (win.isDestroyed()) return;
-    this.shellWebContents()?.setBackgroundThrottling(false);
+    this.setThrottling(false);
     win.setAlwaysOnTop(this.pinned, "floating");
     if (win.isMinimized()) win.restore();
     win.show();
@@ -334,16 +574,23 @@ export class ContextWindow {
     this.shellWebContents()?.focus();
   }
 
-  private syncShellBounds(win: BaseWindow, shell: WebContentsView): void {
+  private syncViewBounds(win: BaseWindow, shell: WebContentsView, overlay: WebContentsView): void {
     if (win.isDestroyed()) return;
     const { width, height } = win.getContentBounds();
     shell.setBounds({ x: 0, y: 0, width, height });
+    const nextBounds: ContextOverlayBounds = this.overlayBrowserActive ? { kind: "full" } : this.overlayBounds;
+    const overlayRect = computeOverlayRect(win, nextBounds);
+    if (!sameRect(this.lastOverlayRect, overlayRect)) {
+      overlay.setBounds(overlayRect);
+      this.lastOverlayRect = overlayRect;
+    }
   }
 
   private window(): BaseWindow {
     if (this.win && !this.win.isDestroyed()) return this.win;
     this.readyToShow = false;
     this.rendererReady = false;
+    this.overlayReady = false;
     this.showWhenReady = false;
     const win = new BaseWindow({
       ...(this.bounds ?? { width: WIDTH, height: HEIGHT }),
@@ -361,23 +608,59 @@ export class ContextWindow {
       // Keep unthrottled while loading hidden so pre-warm finishes at full speed; re-throttled once idle.
       webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
     });
-    shell.setBackgroundColor("#00000000");
+    shell.setBackgroundColor(surfaceColor());
     win.contentView.addChildView(shell);
-    this.syncShellBounds(win, shell);
+
+    const overlay = new WebContentsView({
+      webPreferences: { preload: this.o.preload, sandbox: false, backgroundThrottling: false },
+    });
+    overlay.setBackgroundColor("#00000000");
+    overlay.setVisible(false);
+    win.contentView.addChildView(overlay);
+
+    this.syncViewBounds(win, shell, overlay);
     if (this.pinned) win.setAlwaysOnTop(true, "floating");
     const onTheme = () => {
-      if (!win.isDestroyed()) win.setBackgroundColor(surfaceColor());
+      const bg = surfaceColor();
+      if (!win.isDestroyed()) win.setBackgroundColor(bg);
+      if (!shell.webContents.isDestroyed()) shell.setBackgroundColor(bg);
     };
     nativeTheme.on("updated", onTheme);
-    this.watch(win, shell, onTheme);
+    this.watch(win, shell, overlay, onTheme);
     this.o.onWindowCreated?.(win);
     void shell.webContents.loadURL(`${this.o.page}#context`).catch(() => undefined);
+    void overlay.webContents.loadURL(`${this.o.page}#overlay`).catch(() => undefined);
     this.win = win;
     this.shell = shell;
+    this.overlay = overlay;
     return win;
   }
 
-  private watch(win: BaseWindow, shell: WebContentsView, onTheme: () => void): void {
+  private watchOverlay(win: BaseWindow, overlay: WebContentsView): void {
+    const wc = overlay.webContents;
+    watchRenderer(wc, "context-overlay", () => {
+      if (this.win === win) this.overlayReady = false;
+    });
+    wc.on("will-navigate", (e) => e.preventDefault());
+    wc.setWindowOpenHandler(({ url }) => {
+      const safeUrl = parseSafeWebUrl(url);
+      if (safeUrl) void electronShell.openExternal(safeUrl);
+      return { action: "deny" };
+    });
+    guardWidgetSubframeNavigations(wc, this.o.page, { allowHttpSubframes: false });
+    wc.on("did-start-navigation", (_e, _url, isInPlace) => {
+      if (!isInPlace && this.win === win) this.overlayReady = false;
+    });
+    wc.on("before-input-event", (e, input) => {
+      if (this.o.onBeforeInput?.(e, input)) return;
+      if (isTogglePinInput(input)) {
+        e.preventDefault();
+        this.togglePin();
+      }
+    });
+  }
+
+  private watch(win: BaseWindow, shell: WebContentsView, overlay: WebContentsView, onTheme: () => void): void {
     const wc = shell.webContents;
     watchRenderer(wc, "context", () => {
       if (this.win === win) this.rendererReady = false;
@@ -418,7 +701,8 @@ export class ContextWindow {
         this.togglePin();
       }
     });
-    win.on("resize", () => this.syncShellBounds(win, shell));
+    this.watchOverlay(win, overlay);
+    win.on("resize", () => this.syncViewBounds(win, shell, overlay));
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
@@ -442,7 +726,7 @@ export class ContextWindow {
       this.o.onVisibilityChange();
     });
     win.on("hide", () => {
-      if (!wc.isDestroyed()) wc.setBackgroundThrottling(true);
+      this.setThrottling(true);
       this.o.onVisibilityChange();
     });
     this.session.watchWindow(win);

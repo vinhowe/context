@@ -9,6 +9,7 @@
   import GutterMark from "../GutterMark.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
+  import { useContextOverlayClient } from "../overlay/client";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
   import { isExactNameMatch } from "./privacy";
@@ -40,13 +41,33 @@
   import { useWorkspaceController } from "./workspace-controller.svelte";
 
   const ctrl = useWorkspaceController();
+  const overlayClient = useContextOverlayClient();
   const drag = new TaskDragController();
 
   let treeEl = $state<HTMLDivElement | null>(null);
 
-  // invariant-ignore: no-unreasoned-effect -- keeps shellView above native browser views during sidebar drag so stage drop zones and ghost overlays work over Chrome tabs
+  // invariant-ignore: no-unreasoned-effect -- projects sidebar drag ghost & cursor pill onto Layer 2 (#overlay) so stage drop zones float directly above live browser pages
   $effect(() => {
-    ctrl.setSidebarDragging(drag.dragging);
+    if (!overlayClient) return;
+    if (!drag.dragging || !drag.active) {
+      overlayClient.setSlot("stage-drop", null);
+      return;
+    }
+    overlayClient.setSlot("stage-drop", {
+      focus: false,
+      bounds: { kind: "full" },
+      surface: {
+        kind: "stage-drop",
+        state: {
+          label: drag.active.label,
+          x: drag.x,
+          y: drag.y,
+          overLabel: drag.overLabel || null,
+          copyMode: drag.copyMode,
+          stageDrop: drag.stageDrop ? { zone: drag.stageDrop.zone, ghostRect: drag.stageDrop.ghostRect } : null,
+        },
+      },
+    });
   });
 
   function handleStageDrop(req: StageDropRequest): void {
@@ -109,6 +130,7 @@
       window.removeEventListener("blur", onWindowBlur);
       window.removeEventListener("focus", onWindowFocus);
       drag.destroy();
+      overlayClient?.setSlot("stage-drop", null);
     };
   });
 
@@ -899,46 +921,6 @@
     </Button>
   </div>
 </div>
-
-{#if drag.dragging && drag.stageDrop && drag.active}
-  {@const ghost = drag.stageDrop}
-  <div
-    class="pointer-events-none fixed z-40 grid place-items-center rounded-panel border-2 border-ring/80 bg-ring/12 p-3 transition-all duration-100"
-    style={`left: ${Math.round(ghost.ghostRect.x) + 4}px; top: ${Math.round(ghost.ghostRect.y) + 4}px; width: ${Math.max(24, Math.round(ghost.ghostRect.width) - 8)}px; height: ${Math.max(24, Math.round(ghost.ghostRect.height) - 8)}px;`}
-    data-stage-drop-ghost={ghost.zone}
-  >
-    <div
-      class="flex max-w-full items-center gap-1.5 rounded-control border border-ring/60 bg-popover/95 px-2.5 py-1 text-xs font-medium text-popover-foreground shadow-sm"
-    >
-      <Icon
-        name={ghost.zone === "left" || ghost.zone === "right"
-          ? "distribute-h"
-          : ghost.zone === "top" || ghost.zone === "bottom"
-            ? "distribute-v"
-            : "layout-grid"}
-        class="size-3.5 shrink-0 text-ring"
-      />
-      <span class="truncate">{drag.active.label}</span>
-    </div>
-  </div>
-{/if}
-
-{#if drag.dragging && drag.active}
-  <div
-    class="pointer-events-none fixed z-50 flex max-w-56 items-center gap-1.5 rounded-control border border-ring bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
-    style={`left: ${drag.x + 12}px; top: ${drag.y + 12}px;`}
-  >
-    <span class="min-w-0 flex-1 truncate font-medium">{drag.active.label}</span>
-    {#if drag.overLabel}
-      <span
-        class="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-secondary px-1 py-0.5 text-2xs text-secondary-foreground"
-      >
-        <Icon name={drag.copyMode ? "plus" : "arrow-right"} class="size-2.5 shrink-0" />
-        <span>{drag.overLabel}</span>
-      </span>
-    {/if}
-  </div>
-{/if}
 
 {#if linkPickerTask && linkPickerTarget}
   <TaskLinkPicker

@@ -170,6 +170,7 @@ export interface BrowserInputHandlers {
   readonly pool: BrowserTabPool;
   readonly ensureHost: () => BaseWindow | null;
   readonly sendHostCommand: (command: BrowserHostCommand, focusHost: boolean) => void;
+  readonly onControlCycle?: (delta: -1 | 1) => void;
   readonly togglePin: () => void;
   readonly copyActiveUrl: () => Promise<boolean>;
   readonly viewSource: () => void;
@@ -184,7 +185,13 @@ type ActionDispatch = {
 };
 
 const ACTION_DISPATCH: ActionDispatch = {
-  host: (a, h) => (a.command === "toggle-pin" ? h.togglePin() : h.sendHostCommand(a.command, a.focusHost)),
+  host: (a, h) => {
+    if (a.command === "toggle-pin") return h.togglePin();
+    if ((a.command === "mru-next" || a.command === "mru-prev") && h.onControlCycle) {
+      return h.onControlCycle(a.command === "mru-prev" ? -1 : 1);
+    }
+    h.sendHostCommand(a.command, a.focusHost);
+  },
   "toggle-pin-tab": (_a, h) => {
     if (h.pool.activeTabUid !== null) h.pool.togglePin(h.pool.activeTabUid);
   },

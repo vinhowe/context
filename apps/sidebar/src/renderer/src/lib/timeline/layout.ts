@@ -91,15 +91,6 @@ export function primaryPaneIdForKind(layout: WorkspaceLayout | undefined, kind: 
   return visibleLayoutLeaves(layout).find((l) => l.surface.kind === kind)?.id ?? null;
 }
 
-/** True when at least one visible browser pane has a materialized (non-unloaded) tab. */
-export function hasLiveBrowserHoleInLayout(
-  layout: WorkspaceLayout | undefined,
-  liveTabs: readonly { readonly uid: string; readonly unloaded?: boolean }[],
-): boolean {
-  const ready = new Set(liveTabs.filter((t) => !t.unloaded).map((t) => t.uid));
-  return visibleLayoutLeaves(layout).some((leaf) => leaf.surface.kind === "browser" && ready.has(leaf.surface.tabUid));
-}
-
 export function findPaneById(node: PaneNode, paneId: string): LeafPaneNode | null {
   if (node.kind === "leaf") return node.id === paneId ? node : null;
   return findPaneById(node.first, paneId) ?? findPaneById(node.second, paneId);

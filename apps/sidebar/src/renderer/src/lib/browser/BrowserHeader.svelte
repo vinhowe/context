@@ -1,10 +1,11 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Button, FloatingSurface, Icon, Separator, cn } from "@context/ui";
+  import { Button, Icon, Separator, cn } from "@context/ui";
   import { isScopedBrowserPartition, type BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import { onMount } from "svelte";
   import { copyPlain } from "../copy";
+  import { useContextOverlayClient } from "../overlay/client";
   import type { BrowserStore } from "./browser.svelte";
   import BrowserAddressBar from "./BrowserAddressBar.svelte";
   import { extensionToolbar } from "./extension-toolbar.svelte";
@@ -32,6 +33,7 @@
     onOpenExtensions: () => void;
   } = $props();
 
+  const overlayClient = useContextOverlayClient();
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
   let extensionsAnchor = $state<HTMLSpanElement | null>(null);
   let sessionAnchor = $state<HTMLSpanElement | null>(null);
@@ -41,8 +43,54 @@
   let draggingExtId = $state<string | null>(null);
   let extDropTarget = $state<{ readonly id: string; readonly position: "before" | "after" } | null>(null);
   let failedExtIcons = $state<Readonly<Record<string, boolean>>>({});
+  let ownsSessionSlot = false;
 
-  onMount(() => extensionToolbar.retain());
+  // invariant-ignore: no-unreasoned-effect -- projects the browser session popover onto Layer 2 (#overlay) above native browser pages
+  $effect(() => {
+    if (!overlayClient) return;
+    if (!sessionMenuOpen || !sessionScope) {
+      if (ownsSessionSlot) {
+        ownsSessionSlot = false;
+        overlayClient.setSlot("session-menu", null);
+      }
+      return;
+    }
+    ownsSessionSlot = true;
+    overlayClient.setSlot("session-menu", {
+      focus: true,
+      bounds: { kind: "full" },
+      surface: {
+        kind: "session-menu",
+        anchor: sessionRect,
+        taskName: sessionScope.taskName,
+        scoped: sessionScope.scoped,
+        cleared: sessionCleared,
+      },
+    });
+  });
+
+  onMount(() => {
+    const releaseToolbar = extensionToolbar.retain();
+    const stopEvents = overlayClient?.onEvent("session-menu", (event) => {
+      if (!ownsSessionSlot) return;
+      if (event.type === "close") {
+        sessionMenuOpen = false;
+      } else if (event.type === "toggle") {
+        sessionCleared = false;
+        sessionScope?.onToggle();
+      } else {
+        void handleClearSessionData();
+      }
+    });
+    return () => {
+      releaseToolbar();
+      stopEvents?.();
+      if (ownsSessionSlot) {
+        ownsSessionSlot = false;
+        overlayClient?.setSlot("session-menu", null);
+      }
+    };
+  });
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
   const activeWebContentsId = $derived(active?.webContentsId ?? null);
@@ -318,78 +366,3 @@
     </Button>
   </div>
 </div>
-
-{#if sessionMenuOpen && sessionScope}
-  <div
-    class="fixed inset-0 z-50"
-    role="presentation"
-    data-modal-dialog="true"
-    onpointerdown={() => (sessionMenuOpen = false)}
-    onkeydown={(e) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        sessionMenuOpen = false;
-      }
-    }}
-  >
-    <FloatingSurface
-      kind="popover"
-      class="fixed flex w-72 flex-col gap-1 p-1.5 select-none"
-      style={`left: ${Math.round(sessionRect.x)}px; top: ${Math.round(sessionRect.y)}px;`}
-      onpointerdown={(e: PointerEvent) => e.stopPropagation()}
-    >
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={sessionScope.scoped}
-        class="flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-muted/70"
-        onclick={() => {
-          sessionCleared = false;
-          sessionScope.onToggle();
-        }}
-      >
-        <span
-          aria-hidden="true"
-          class={cn(
-            "mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors",
-            sessionScope.scoped
-              ? "border-foreground bg-foreground text-background"
-              : "border-foreground/30 bg-transparent",
-          )}
-        >
-          {#if sessionScope.scoped}
-            <Icon name="check" class="size-2.5" strokeWidth={2.75} />
-          {/if}
-        </span>
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-xs font-medium text-foreground">
-            <Copy id="browser.session.toggle_label" />
-          </span>
-          <span class="text-2xs text-muted-foreground">
-            <Copy
-              id={sessionScope.scoped ? "browser.session.toggle_desc_scoped" : "browser.session.toggle_desc_shared"}
-              params={{ name: sessionScope.taskName }}
-            />
-          </span>
-        </span>
-      </button>
-      <Separator class="my-0.5" />
-      <button
-        type="button"
-        disabled={!sessionScope.scoped}
-        class="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
-        onclick={() => void handleClearSessionData()}
-      >
-        <Icon name="trash" class="size-3 shrink-0" />
-        <span class="truncate">
-          <Copy id="browser.session.clear_data" params={{ name: sessionScope.taskName }} />
-        </span>
-      </button>
-      {#if sessionCleared}
-        <p class="px-2 pb-1 text-2xs text-muted-foreground">
-          <Copy id="browser.session.cleared" />
-        </p>
-      {/if}
-    </FloatingSurface>
-  </div>
-{/if}

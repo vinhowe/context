@@ -106,7 +106,7 @@ if (typeof sharedTexture.setSharedTextureReceiver === "function") {
   });
 }
 
-if (location.hash === "#context") {
+if (location.hash === "#context" || location.hash === "#overlay") {
   injectBrowserAction();
 }
 if ((location.hash === "#context" || location.hash === "#tasks") && process.platform === "darwin") {

@@ -204,13 +204,22 @@ export function highlightRuns(text: string, positions: readonly number[], draft?
 
 export type DestinationShortcutKind = "clear" | "lock" | "unassigned" | "new-task";
 
-function isLockKey(event: KeyboardEvent, caretAtEnd: boolean): boolean {
+export interface DestinationKeyEvent {
+  readonly key: string;
+  readonly metaKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly shiftKey: boolean;
+  readonly repeat: boolean;
+}
+
+function isLockKey(event: DestinationKeyEvent, caretAtEnd: boolean): boolean {
   const plainRight = event.key === "ArrowRight" && caretAtEnd && !event.metaKey && !event.ctrlKey && !event.altKey;
   const ctrlL = event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "l";
   return plainRight || ctrlL;
 }
 
-function matchAltEnter(event: KeyboardEvent): "unassigned" | "new-task" | null {
+function matchAltEnter(event: DestinationKeyEvent): "unassigned" | "new-task" | null {
   if (event.key !== "Enter" || event.repeat) return null;
   if (event.shiftKey) return "unassigned";
   return event.metaKey || event.ctrlKey ? "new-task" : null;
@@ -218,7 +227,7 @@ function matchAltEnter(event: KeyboardEvent): "unassigned" | "new-task" | null {
 
 /** Match destination-pill insert-mode shortcuts (1-Backspace clear, Right/Ctrl+L lock, Shift/Cmd+Enter). */
 export function matchDestinationShortcut(
-  event: KeyboardEvent,
+  event: DestinationKeyEvent,
   opts: { readonly emptyQuery: boolean; readonly caretAtEnd: boolean; readonly canLock: boolean },
 ): DestinationShortcutKind | null {
   if (event.key === "Backspace" && opts.emptyQuery && !event.metaKey && !event.ctrlKey && !event.altKey) {

@@ -1,18 +1,15 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
-  import { Badge, Button, FloatingSurface, Icon, afterFocusLoss, cn } from "@context/ui";
+  import { Badge, Button, Icon, afterFocusLoss, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import type { BrowserHistoryEntry } from "$shared/chrome-import";
+  import type { OmniboxOverlayItem } from "$shared/context-overlay";
+  import { onMount } from "svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
+  import { useContextOverlayClient } from "../overlay/client";
   import type { BrowserStore } from "./browser.svelte";
-  import {
-    buildOmniboxItems,
-    computeInlineCompletion,
-    highlightText,
-    type InlineCompletion,
-    type OmniboxItem,
-  } from "./omnibox";
+  import { buildOmniboxItems, computeInlineCompletion, type InlineCompletion, type OmniboxItem } from "./omnibox";
 
   const {
     store,
@@ -26,6 +23,7 @@
     onSelectTab?: ((uid: string) => void) | undefined;
   } = $props();
 
+  const overlayClient = useContextOverlayClient();
   let addressEl = $state<HTMLInputElement | null>(null);
   let formEl = $state<HTMLFormElement | null>(null);
   let siteInfoAnchor = $state<HTMLSpanElement | null>(null);
@@ -41,6 +39,8 @@
   let lastFocusSeq = 0;
   let querySeq = 0;
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
+  let ownsOmniboxSlot = false;
+  let acceptPendingPick = false;
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
   const omniboxTabs = $derived(visibleTabs ?? store.snapshot.tabs);
@@ -186,6 +186,7 @@
     draftUrl = active?.url ?? "";
     typedPrefix = "";
     editing = true;
+    acceptPendingPick = true;
     inlineCompletion = null;
     selectedIndex = 0;
     syncDropdownRect();
@@ -253,6 +254,79 @@
       acceptHighlightedIntoInput();
     }
   }
+
+  function serializeOmniboxItem(item: OmniboxItem): OmniboxOverlayItem {
+    if (item.kind === "search") {
+      return { id: item.id, kind: "search", title: item.query, displayUrl: "", query: item.query };
+    }
+    if (item.kind === "go") {
+      return { id: item.id, kind: "go", title: item.displayUrl, displayUrl: item.displayUrl };
+    }
+    if (item.kind === "tab") {
+      return {
+        id: item.id,
+        kind: "tab",
+        title: item.title,
+        displayUrl: item.displayUrl,
+        pinned: item.pinned,
+      };
+    }
+    return { id: item.id, kind: "history", title: item.title, displayUrl: item.displayUrl };
+  }
+
+  // invariant-ignore: no-unreasoned-effect -- projects open omnibox suggestions onto Layer 2 (#overlay) without taking keyboard focus away from the address bar input
+  $effect(() => {
+    if (!overlayClient) return;
+    if (!dropdownOpen || items.length === 0) {
+      if (ownsOmniboxSlot) {
+        ownsOmniboxSlot = false;
+        overlayClient.setSlot("omnibox", null);
+      }
+      return;
+    }
+    const anchor = dropdownRect;
+    const padLeft = Math.min(8, Math.max(0, Math.round(anchor.x)));
+    ownsOmniboxSlot = true;
+    overlayClient.setSlot("omnibox", {
+      focus: false,
+      bounds: {
+        kind: "rect",
+        x: Math.max(0, Math.round(anchor.x) - padLeft),
+        y: Math.max(0, Math.round(anchor.y) - 4),
+        width: Math.round(anchor.width) + padLeft + 8,
+        height: Math.min(416, Math.max(64, items.length * 34 + 52)),
+      },
+      surface: {
+        kind: "omnibox",
+        anchor,
+        typedPrefix,
+        selectedIndex,
+        items: items.map(serializeOmniboxItem),
+      },
+    });
+  });
+
+  onMount(() => {
+    const stopEvents = overlayClient?.onEvent("omnibox", (event) => {
+      if (event.type === "hover") {
+        if (ownsOmniboxSlot && event.index >= 0 && event.index < items.length) selectedIndex = event.index;
+        return;
+      }
+      if (!ownsOmniboxSlot && !acceptPendingPick) return;
+      acceptPendingPick = false;
+      const chosen = items[event.index];
+      if (chosen) runItem(chosen, event.newTab);
+    });
+    return () => {
+      cancelSuggestTimer();
+      stopEvents?.();
+      acceptPendingPick = false;
+      if (ownsOmniboxSlot) {
+        ownsOmniboxSlot = false;
+        overlayClient?.setSlot("omnibox", null);
+      }
+    };
+  });
 </script>
 
 <form
@@ -322,84 +396,3 @@
     </Button>
   {/if}
 </form>
-
-{#if dropdownOpen && items.length > 0}
-  <div
-    class="fixed inset-x-0 bottom-0 z-40"
-    style={`top: ${Math.max(0, Math.round(dropdownRect.y - 4))}px;`}
-    role="presentation"
-    data-modal-dialog="true"
-    onpointerdown={(e) => {
-      if (e.target === e.currentTarget) closeDropdown(true);
-    }}
-  >
-    <FloatingSurface
-      kind="popover"
-      id="ctx-omnibox-list"
-      role="listbox"
-      class="fixed flex max-h-96 flex-col gap-0.5 overflow-y-auto p-1.5 select-none"
-      style={`left: ${Math.round(dropdownRect.x)}px; top: ${Math.round(dropdownRect.y)}px; width: ${Math.round(dropdownRect.width)}px;`}
-      onpointerdown={(e: PointerEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-    >
-      {#each items as item, idx (item.id)}
-        {@const selected = idx === selectedIndex}
-        <button
-          type="button"
-          role="option"
-          aria-selected={selected}
-          class={cn(
-            "flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left text-xs transition-colors",
-            selected ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted/60",
-          )}
-          onpointerenter={() => (selectedIndex = idx)}
-          onclick={(e) => runItem(item, e.altKey || e.metaKey)}
-        >
-          {#if item.kind === "search"}
-            <Icon name="search" class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate text-foreground">
-              {#each highlightText(item.query, typedPrefix) as seg, sIdx (`${sIdx}:${seg.text}`)}
-                <span class={seg.match ? "font-semibold" : undefined}>{seg.text}</span>
-              {/each}
-            </span>
-            <span class="shrink-0 text-2xs text-muted-foreground">
-              <Copy id="browser.omnibox.search_google" />
-            </span>
-          {:else if item.kind === "go"}
-            <Icon name="globe" class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate font-medium text-foreground">
-              <Copy id="browser.omnibox.go_to" params={{ url: item.displayUrl }} />
-            </span>
-          {:else}
-            <Icon
-              name={item.kind === "tab" && item.pinned ? "pin" : item.kind === "tab" ? "globe" : "clock"}
-              class="size-3.5 shrink-0 text-muted-foreground"
-            />
-            <span class="min-w-0 flex-1 truncate text-foreground">
-              {#each highlightText(item.title, typedPrefix) as seg, sIdx (`${sIdx}:${seg.text}`)}
-                <span class={seg.match ? "font-semibold" : undefined}>{seg.text}</span>
-              {/each}
-            </span>
-            <span class="max-w-52 shrink-0 truncate text-2xs text-muted-foreground">
-              {#each highlightText(item.displayUrl, typedPrefix) as seg, sIdx (`${sIdx}:${seg.text}`)}
-                <span class={seg.match ? "font-semibold text-foreground" : undefined}>{seg.text}</span>
-              {/each}
-            </span>
-            {#if item.kind === "tab"}
-              <Badge variant="outline" size="xs">
-                <Copy id={item.pinned ? "browser.omnibox.pinned" : "browser.omnibox.switch_tab"} />
-              </Badge>
-            {/if}
-          {/if}
-        </button>
-      {/each}
-      <div
-        class="mt-0.5 flex items-center justify-end border-t border-border/60 px-2 pt-1 text-2xs text-muted-foreground"
-      >
-        <Copy id="browser.omnibox.new_tab_hint" />
-      </div>
-    </FloatingSurface>
-  </div>
-{/if}

@@ -432,6 +432,35 @@ class TimelineMruController {
     return true;
   }
 
+  stepTaskIndex(delta: -1 | 1): void {
+    if (!this.taskOpen || this.taskList.length === 0) return;
+    this.taskIndex = stepWrap(this.taskIndex, delta, this.taskList.length);
+  }
+
+  handleControlTaskCycle(
+    phase: CyclePhase,
+    tasksMru: readonly TimelineTask[],
+    onCommitTask: (task: TimelineTask) => void,
+  ): void {
+    if (phase.phase === "start") {
+      this.closeWorkspace();
+      this.taskOpen = true;
+      this.taskList = tasksMru;
+      this.taskIndex = tasksMru.length > 1 ? stepWrap(0, phase.delta, tasksMru.length) : 0;
+      return;
+    }
+    if (phase.phase === "step") {
+      if (!this.taskOpen) return;
+      this.taskIndex = this.taskList.length > 0 ? stepWrap(this.taskIndex, phase.delta, this.taskList.length) : 0;
+      return;
+    }
+    if (phase.phase === "commit") {
+      this.commitTask(onCommitTask);
+      return;
+    }
+    this.closeTasks();
+  }
+
   hoverTask(index: number): void {
     if (index >= 0 && index < this.taskList.length) this.taskIndex = index;
   }
@@ -446,6 +475,11 @@ class TimelineMruController {
     this.taskOpen = false;
     this.taskList = [];
     this.taskIndex = 0;
+  }
+
+  stepWorkspaceIndex(delta: -1 | 1): void {
+    if (!this.workspaceOpen || this.workspaceItems.length === 0) return;
+    this.workspaceIndex = stepWrap(this.workspaceIndex, delta, this.workspaceItems.length);
   }
 
   handleOptionWorkspaceCycle(
@@ -561,8 +595,6 @@ export interface WorkspaceControllerDeps {
   readonly onFocusSidebar: () => void;
   readonly onFocusAgentStage: () => void;
   readonly onReturnFocusToStage: () => void;
-  readonly onSplitDraggingChange: (dragging: boolean) => void;
-  readonly onSidebarDraggingChange: (dragging: boolean) => void;
   readonly onOutlinerSecretChange: (secret: boolean) => void;
   readonly onToggleTaskBrowserSession: (taskId: string) => void;
   readonly onClearTaskBrowserData: (taskId: string) => Promise<boolean>;
@@ -1246,13 +1278,21 @@ export class WorkspaceController {
 
   stepTasks = (delta: -1 | 1): boolean => this.mru.stepTasks(delta, this.timeline.tasksMru);
 
-  handleOptionCycle = (phase: CyclePhase): void => {
+  handleControlCycle = (phase: CyclePhase, onCommitTask?: (task: TimelineTask) => void): void => {
+    this.mru.handleControlTaskCycle(
+      phase,
+      this.timeline.tasksMru,
+      onCommitTask ?? ((t) => this.switchTaskAndRestore(t.id)),
+    );
+  };
+
+  handleOptionCycle = (phase: CyclePhase, onCommitItem?: (item: WorkspaceItem, split?: boolean) => void): void => {
     const active = this.timeline.activeTask;
     const currentKey = this.focusedSurfaceKey;
     const items = active
       ? orderWorkspaceItems(active, this.buildLookup(), currentKey)
       : orderUnassignedWorkspaceItems(this.timeline.state, this.liveTabs, this.agentThreads, currentKey);
-    this.mru.handleOptionWorkspaceCycle(phase, active, items, this.selectWorkspaceItem);
+    this.mru.handleOptionWorkspaceCycle(phase, active, items, onCommitItem ?? this.selectWorkspaceItem);
   };
 
   // ── Shell delegations ──────────────────────────────────────────────────────
@@ -1260,8 +1300,6 @@ export class WorkspaceController {
   openExtensions = (): void => this.deps.onOpenExtensions();
   openMachineSettings = (envId: string): void => this.deps.onOpenMachineSettings(envId);
   returnFocusToStage = (): void => this.deps.onReturnFocusToStage();
-  setSplitDragging = (dragging: boolean): void => this.deps.onSplitDraggingChange(dragging);
-  setSidebarDragging = (dragging: boolean): void => this.deps.onSidebarDraggingChange(dragging);
   setOutlinerSecret = (secret: boolean): void => this.deps.onOutlinerSecretChange(secret);
   toggleTaskBrowserSession = (taskId: string): void => this.deps.onToggleTaskBrowserSession(taskId);
   clearTaskBrowserData = (taskId: string): Promise<boolean> => this.deps.onClearTaskBrowserData(taskId);

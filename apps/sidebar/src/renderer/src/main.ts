@@ -35,16 +35,18 @@ watchStalls();
 
 const target = document.getElementById("app");
 if (!target) throw new Error("index.html has no #app");
-// Windows share index.html via hash (#write, #context, #tasks), code-split so each window only
-// parses and evaluates its own app and dependencies.
+// Windows share index.html via hash (#write, #context, #overlay, #tasks), code-split so each
+// view only parses and evaluates its own app and dependencies.
 const loadPage = () =>
   location.hash === "#write"
     ? import("./lib/writing/WritingApp.svelte")
     : location.hash === "#context"
       ? import("./lib/ContextWindowApp.svelte")
-      : location.hash === "#tasks"
-        ? import("./lib/TaskManagerApp.svelte")
-        : import("./App.svelte");
+      : location.hash === "#overlay"
+        ? import("./lib/overlay/ContextOverlayApp.svelte")
+        : location.hash === "#tasks"
+          ? import("./lib/TaskManagerApp.svelte")
+          : import("./App.svelte");
 
 const { default: Page } = await loadPage();
 export default mount(Page, { target });

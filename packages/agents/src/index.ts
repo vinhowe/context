@@ -1,6 +1,7 @@
 export { default as AgentsView } from "./AgentsView.svelte";
 export { default as MainTopbar } from "./components/MainTopbar.svelte";
 export { default as PaletteDialog } from "./components/PaletteDialog.svelte";
+export { default as QuickSwitcherRow } from "./components/SwitcherRow.svelte";
 export { default as AgentStatusDot } from "./components/StatusDot.svelte";
 export { default as AgentThreadActions } from "./components/ThreadActions.svelte";
 export { default as AgentThreadPane } from "./components/Thread.svelte";
@@ -63,6 +64,16 @@ export {
   type AgentUsageLimitTone,
   type AgentUsageLimitWindow,
 } from "./lib/usageLimits";
+export type {
+  QuickSwitcherFocusRequest,
+  QuickSwitcherOverlayBridge,
+  QuickSwitcherOverlayDestination,
+  QuickSwitcherOverlayEvent,
+  QuickSwitcherOverlayKey,
+  QuickSwitcherOverlayRow,
+  QuickSwitcherOverlaySnapshot,
+  SerializedQuickItem,
+} from "./lib/quickSwitcherOverlay";
 export type {
   AgentDraftSeed,
   AgentIssuesTarget,

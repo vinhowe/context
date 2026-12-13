@@ -36,8 +36,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-html[data-browser-hole],
-html[data-browser-hole] body {
+html[data-overlay],
+html[data-overlay] body {
   background: transparent;
 }
 

@@ -3,6 +3,7 @@
   import { Icon, Kbd, cn, type IconName } from "@context/ui";
   import { copy } from "../lib/copy";
   import { issueStatusLabel } from "../lib/issues-helpers";
+  import type { SerializedQuickItem } from "../lib/quickSwitcherOverlay";
   import { highlightRuns, issueStatusTone, type QuickActionId, type QuickItem } from "../lib/switcher";
   import StatusDot from "./StatusDot.svelte";
   import Text from "./Text.svelte";
@@ -12,7 +13,7 @@
     positions = [],
     isCurrent = false,
   }: {
-    target: QuickItem;
+    target: QuickItem | SerializedQuickItem;
     positions?: readonly number[];
     isCurrent?: boolean;
   } = $props();

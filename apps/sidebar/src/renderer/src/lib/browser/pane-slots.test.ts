@@ -15,7 +15,7 @@ function makeEntry(tabUid: string, active = true): PaneSlotEntry {
       height: 760,
       active,
     },
-    shellOnTop: false,
+    pagesHidden: false,
     shellHasFocus: false,
   };
 }

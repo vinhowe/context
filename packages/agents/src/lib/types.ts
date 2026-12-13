@@ -9,6 +9,7 @@ import type {
   PaletteDestinationHost,
   SurfacePaletteProvider,
 } from "./public-contracts";
+import type { QuickSwitcherOverlayBridge } from "./quickSwitcherOverlay";
 
 export type { AgentDraftSeed, AgentIssuesTarget, NewThreadChoice };
 
@@ -47,11 +48,11 @@ export interface AgentsViewProps {
   extensions?: Snippet<[{ active: boolean }]> | undefined;
   stage?: Snippet<[{ overlayBlocking: boolean }]> | undefined;
   stageActive?: boolean | undefined;
-  stageTransparent?: boolean | undefined;
   stageActiveSurface?: AgentSurfaceIntent | null | undefined;
   onOpenSurface?: ((intent: AgentSurfaceIntent) => void) | undefined;
   paletteProviders?: readonly SurfacePaletteProvider[] | undefined;
   paletteDestination?: PaletteDestinationHost | undefined;
+  quickSwitcherOverlay?: QuickSwitcherOverlayBridge | undefined;
   hiddenThreadKeys?: ReadonlySet<string> | undefined;
   onMruStep?: ((delta: -1 | 1) => boolean) | undefined;
   onSplitThread?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
