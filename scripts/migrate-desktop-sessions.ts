@@ -23,7 +23,11 @@ import {
   readClaudeDesktopSessions,
   type ClaudeDesktopSessionRecord,
 } from "./lib/claude-source.ts";
-import { buildCodexMigrationSpecs, readCodexGlobalPinnedIds } from "./lib/codex-source.ts";
+import {
+  buildCodexMigrationSpecs,
+  readCodexDesktopReferencedIds,
+  readCodexGlobalPinnedIds,
+} from "./lib/codex-source.ts";
 import { nativeImportThreadId, type NativeImportThreadSpec } from "./lib/t3-import-types.ts";
 import { listOwnedNativeSessionKeys, writeNativeImportBatch } from "./lib/t3-native-import.ts";
 import { applyMigration } from "./lib/t3-sqlite-import.ts";
@@ -35,6 +39,7 @@ interface DesktopManifest {
   readonly exportedAt: string;
   readonly claudeSessions: readonly ClaudeDesktopSessionRecord[];
   readonly codexPinnedThreadIds: readonly string[];
+  readonly codexDesktopThreadIds?: readonly string[];
 }
 
 interface CliOptions {
@@ -123,16 +128,18 @@ function parseCliArgs(argv: readonly string[]): CliOptions {
 function exportDesktopManifest(opts: CliOptions, outPath: string): void {
   const claudeSessions = readClaudeDesktopSessions(opts.claudeAppDir).filter((rec) => !rec.isArchived);
   const codexPinnedThreadIds = readCodexGlobalPinnedIds(opts.codexHome);
+  const codexDesktopThreadIds = readCodexDesktopReferencedIds(opts.codexHome);
   const manifest: DesktopManifest = {
     version: 1,
     exportedAt: new Date().toISOString(),
     claudeSessions,
     codexPinnedThreadIds,
+    codexDesktopThreadIds,
   };
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   console.log(
-    `Exported ${String(claudeSessions.length)} active Claude Desktop session(s) and ${String(codexPinnedThreadIds.length)} Codex pinned ID(s) -> ${outPath}`,
+    `Exported ${String(claudeSessions.length)} active Claude Desktop session(s), ${String(codexPinnedThreadIds.length)} Codex pinned ID(s), and ${String(codexDesktopThreadIds.length)} Codex Desktop thread ID(s) -> ${outPath}`,
   );
 }
 
@@ -225,10 +232,15 @@ async function collectSpecs(
 
   if (opts.source === "codex" || opts.source === "all") {
     const pinnedSet = new Set([...(manifest?.codexPinnedThreadIds ?? []), ...readCodexGlobalPinnedIds(opts.codexHome)]);
+    const desktopRefSet = new Set([
+      ...(manifest?.codexDesktopThreadIds ?? []),
+      ...readCodexDesktopReferencedIds(opts.codexHome),
+    ]);
     const codexSpecs = await buildCodexMigrationSpecs({
       codexHome: opts.codexHome,
       only: opts.only,
       pinnedThreadIds: pinnedSet,
+      desktopReferencedIds: desktopRefSet,
     });
     specs.push(...codexSpecs);
   }
