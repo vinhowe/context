@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { AgentStatusRollup, AgentThreadStatus } from "@context/agents";
 import { BROWSER_PARTITION, taskBrowserPartition, type BrowserTabSummary } from "$shared/browser-ipc";
 import { newId } from "$shared/ids";
 import { localModel, type Draft, type Model } from "$shared/model";
 import { loadTimelineState, saveTimelineState } from "./parse";
 import {
   activeUnlockedPrivateRoots,
+  buildTaskAgentRollups,
   hiddenSurfacesForInactivePrivateTasks,
   isExactNameMatch,
   partitionForTask,
@@ -264,5 +266,79 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     // Once caught up (`allowClear: true`) and thread is genuinely public in the model, clears cleanly.
     const cleared = syncTaskPrivacyFromModel(cachedState, loadedPublic, { allowClear: true });
     expect(isTaskPrivate(cleared.state.tasks[0]!)).toBe(false);
+  });
+
+  it("computes task agent rollups for attention/failed/done (ignoring working) and clamps counts on inactive private tasks", () => {
+    const tasks: readonly TimelineTask[] = [
+      makeTask("t-pub-mixed", "Work", {
+        agentThreads: [
+          { environmentId: "e1", threadId: "q1", title: "Q1" },
+          { environmentId: "e1", threadId: "q2", title: "Q2" },
+          { environmentId: "e1", threadId: "f1", title: "F1" },
+          { environmentId: "e1", threadId: "d1", title: "D1" },
+        ],
+      }),
+      makeTask("t-pub-working", "Working Only", {
+        agentThreads: [{ environmentId: "e1", threadId: "w1", title: "W1" }],
+      }),
+      makeTask("t-priv-attn", "Private Attn", {
+        private: true,
+        privateLabel: "Thread 2",
+        agentThreads: [
+          { environmentId: "e1", threadId: "pq1", title: "PQ1" },
+          { environmentId: "e1", threadId: "pq2", title: "PQ2" },
+          { environmentId: "e1", threadId: "pf1", title: "PF1" },
+        ],
+      }),
+      makeTask("t-priv-done", "Private Done", {
+        private: true,
+        privateLabel: "Thread 3",
+        agentThreads: [{ environmentId: "e1", threadId: "pd1", title: "PD1" }],
+      }),
+      makeTask("t-priv-working", "Private Working", {
+        private: true,
+        privateLabel: "Thread 4",
+        agentThreads: [{ environmentId: "e1", threadId: "pw1", title: "PW1" }],
+      }),
+    ];
+
+    const statusByKey = new Map([
+      ["e1/q1", "input" as const],
+      ["e1/q2", "approval" as const],
+      ["e1/f1", "failed" as const],
+      ["e1/d1", "done" as const],
+      ["e1/w1", "working" as const],
+      ["e1/pq1", "input" as const],
+      ["e1/pq2", "input" as const],
+      ["e1/pf1", "failed" as const],
+      ["e1/pd1", "done" as const],
+      ["e1/pw1", "working" as const],
+    ]);
+
+    const testRollup = (statuses: readonly AgentThreadStatus[]): AgentStatusRollup | null => {
+      const attention = statuses.filter((s) => s === "input" || s === "approval").length;
+      if (attention > 0) return { kind: "attention", count: attention };
+      const failed = statuses.filter((s) => s === "failed").length;
+      if (failed > 0) return { kind: "failed", count: failed };
+      const done = statuses.filter((s) => s === "done").length;
+      if (done > 0) return { kind: "done", count: done };
+      return null;
+    };
+
+    const inactiveState: TimelineState = { version: 1, activeTaskId: "t-pub-mixed", tasks, sessions: [] };
+    const rollups = buildTaskAgentRollups(inactiveState, statusByKey, testRollup);
+    expect(rollups.get("t-pub-mixed")).toEqual({ kind: "attention", count: 2 });
+    expect(rollups.get("t-pub-working")).toBeUndefined();
+    // Inactive private task exposes only the urgency tier (count clamped to 1).
+    expect(rollups.get("t-priv-attn")).toEqual({ kind: "attention", count: 1 });
+    expect(rollups.get("t-priv-done")).toEqual({ kind: "done", count: 1 });
+    expect(rollups.get("t-priv-working")).toBeUndefined();
+
+    // Once the private task is active, full count is preserved.
+    const activePrivState: TimelineState = { version: 1, activeTaskId: "t-priv-attn", tasks, sessions: [] };
+    expect(buildTaskAgentRollups(activePrivState, statusByKey, testRollup).get("t-priv-attn")).toEqual({
+      kind: "attention",
+      count: 2,
+    });
   });
 });

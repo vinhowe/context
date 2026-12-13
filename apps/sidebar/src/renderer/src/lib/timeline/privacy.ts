@@ -1,4 +1,5 @@
 // Task-level privacy propagation, surface visibility boundary, and Chrome partition mapping.
+import type { AgentStatusRollup, AgentThreadStatus } from "@context/agents";
 import { BROWSER_PARTITION, taskBrowserPartition } from "$shared/browser-ipc";
 import type { Id, Model } from "$shared/model";
 import {
@@ -157,4 +158,27 @@ export function hiddenSurfacesForInactivePrivateTasks(state: TimelineState): Hid
     boards: hiddenBoards,
     terminals: hiddenTerminals,
   };
+}
+
+/**
+ * Computes per-task agent status rollups (attention > failed > done; quiet while merely working)
+ * across both public and private tasks. Inactive private tasks clamp `count` to 1 at this boundary
+ * so no thread count, title, or question detail ever leaks past `ContextWindowApp`.
+ */
+export function buildTaskAgentRollups(
+  state: TimelineState,
+  statusByKey: ReadonlyMap<string, AgentThreadStatus>,
+  rollupStatuses: (statuses: readonly AgentThreadStatus[]) => AgentStatusRollup | null,
+): ReadonlyMap<string, AgentStatusRollup> {
+  const out = new Map<string, AgentStatusRollup>();
+  for (const task of state.tasks) {
+    if (task.agentThreads.length === 0) continue;
+    const rollup = rollupStatuses(
+      task.agentThreads.map((a) => statusByKey.get(agentLinkKey(a.environmentId, a.threadId)) ?? "idle"),
+    );
+    if (!rollup) continue;
+    const hiddenPrivate = isTaskPrivate(task) && task.id !== state.activeTaskId;
+    out.set(task.id, hiddenPrivate ? { kind: rollup.kind, count: 1 } : rollup);
+  }
+  return out;
 }

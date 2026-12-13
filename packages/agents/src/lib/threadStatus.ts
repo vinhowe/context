@@ -40,7 +40,7 @@ export interface AgentQuestionPreview {
   readonly extraCount: number;
 }
 
-export type AgentStatusRollupKind = "attention" | "failed" | "done" | "working";
+export type AgentStatusRollupKind = "attention" | "failed" | "done";
 
 export interface AgentStatusRollup {
   readonly kind: AgentStatusRollupKind;
@@ -220,14 +220,14 @@ export function agentStatusNeedsAttention(status: AgentThreadStatus): boolean {
 }
 
 /**
- * Summarizes the highest-urgency agent status inside a collapsed task or split group.
- * Priority: attention (input/approval/request/limited/plan_ready) > failed > done > working.
+ * Summarizes the highest-urgency actionable agent status inside a collapsed task or split group.
+ * Priority: attention (input/approval/request/limited/plan_ready) > failed > done.
+ * Merely in-progress (`working` / `preparing` / `waiting`) stays quiet (`null`).
  */
 export function rollupAgentStatuses(statuses: readonly AgentThreadStatus[]): AgentStatusRollup | null {
   let attention = 0;
   let failed = 0;
   let done = 0;
-  let working = 0;
   for (const status of statuses) {
     if (
       status === "input" ||
@@ -241,14 +241,11 @@ export function rollupAgentStatuses(statuses: readonly AgentThreadStatus[]): Age
       failed += 1;
     } else if (status === "done") {
       done += 1;
-    } else if (status === "working" || status === "preparing") {
-      working += 1;
     }
   }
   if (attention > 0) return { kind: "attention", count: attention };
   if (failed > 0) return { kind: "failed", count: failed };
   if (done > 0) return { kind: "done", count: done };
-  if (working > 0) return { kind: "working", count: working };
   return null;
 }
 

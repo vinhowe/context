@@ -9,6 +9,7 @@ import {
   unarchiveAgentThread,
   type AgentIssuesTarget,
   type AgentSidebarMachineSummary,
+  type AgentStatusRollup,
   type AgentSurfaceIntent,
   type AgentTerminalSummary,
   type AgentThreadSummary,
@@ -536,6 +537,7 @@ export interface WorkspaceControllerDeps {
   readonly liveFramesBridge: LiveAppFrameBridge;
   readonly getLiveTabs: () => readonly BrowserTabSummary[];
   readonly getAgentThreads: () => readonly AgentThreadSummary[];
+  readonly getTaskAgentRollups: () => ReadonlyMap<string, AgentStatusRollup>;
   readonly getAgentSections: () => readonly AgentSidebarMachineSummary[];
   readonly getCanvasBoards: () => readonly CanvasBoardOption[];
   readonly getOutlinerThreads: () => readonly OutlinerThreadOption[];
@@ -629,6 +631,9 @@ export class WorkspaceController {
   }
   get agentThreads(): readonly AgentThreadSummary[] {
     return this.deps.getAgentThreads();
+  }
+  get taskAgentRollups(): ReadonlyMap<string, AgentStatusRollup> {
+    return this.deps.getTaskAgentRollups();
   }
   get agentSections(): readonly AgentSidebarMachineSummary[] {
     return this.deps.getAgentSections();

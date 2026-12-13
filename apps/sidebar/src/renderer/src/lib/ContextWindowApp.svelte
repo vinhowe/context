@@ -18,6 +18,7 @@
     mruStore,
     notificationPrefs,
     refreshAgentUsageLimits,
+    rollupAgentStatuses,
     seedLocalVisitBaselines,
     type AgentDraftSeed,
     type NewThreadChoice,
@@ -58,6 +59,7 @@
   } from "./timeline/browser-bridge";
   import {
     activeUnlockedPrivateRoots,
+    buildTaskAgentRollups,
     hiddenSurfacesForInactivePrivateTasks,
     privateTabUidsInState,
   } from "./timeline/privacy";
@@ -170,7 +172,14 @@
   });
 
   // Fail-closed surface lists: inactive private-task surfaces are stripped by default.
-  // Only internal reconcilers and baseline seeding should touch `raw*`.
+  // Only internal reconcilers, baseline seeding, and non-leaky task urgency rollups should touch `raw*`.
+  const taskAgentRollups = $derived(
+    buildTaskAgentRollups(
+      timeline.state,
+      new Map(rawAgentThreads.map((t) => [t.key, t.status ?? "idle"])),
+      rollupAgentStatuses,
+    ),
+  );
   const liveTabs = $derived(rawLiveTabs.filter((t) => !hiddenSurfaces.tabs.has(t.uid)));
   const agentSections = $derived(
     hiddenSurfaces.agents.size === 0
@@ -438,6 +447,7 @@
       liveFramesBridge,
       getLiveTabs: () => liveTabs,
       getAgentThreads: () => agentThreads,
+      getTaskAgentRollups: () => taskAgentRollups,
       getAgentSections: () => agentSections,
       getCanvasBoards: () => canvasBoards,
       getOutlinerThreads: () => outlinerThreads,
