@@ -1,5 +1,6 @@
 // What normal mode changes: moving an entry (m's destination), taking it out of a thread (dd),
 // deleting (D), stance (1–5, 0), copying and opening (yy, gx), undo and redo, and captures.
+import { sidebar } from "$lib/ipc";
 import { assetName } from "@context/hub/protocol";
 import { imagesIn } from "$shared/imagerefs";
 import { newId } from "$shared/ids";
@@ -100,7 +101,7 @@ export function captured(attachment: Attachment): Id {
 
 /** s: capture a screen region into the thread on screen, then write its caption. */
 export async function capture(): Promise<void> {
-  const res = await window.sidebar.capture(true);
+  const res = await sidebar.capture(true);
   if ("attachment" in res) await editCaption(captured(res.attachment));
   else flash("Capture cancelled");
 }
@@ -121,7 +122,7 @@ export function setSelectedStance(n: Stance | null, target?: readonly Row[]): vo
 export function yank(target?: readonly Row[]): void {
   const rows = target ?? outline.selectedRoots;
   if (!rows.length) return;
-  window.sidebar.copy(rows.map((r) => r.entry.text).join("\n"));
+  sidebar.copy(rows.map((r) => r.entry.text).join("\n"));
   flash(rows.length === 1 ? "Copied" : `Copied ${String(rows.length)}`);
 }
 
@@ -129,5 +130,5 @@ export function yank(target?: readonly Row[]): void {
 export function openAsset(): void {
   const e = outline.selected;
   const a = e && (e.attachments[0] ?? imagesIn(e.text)[0]);
-  if (a) window.sidebar.openAsset(assetName(a));
+  if (a) sidebar.openAsset(assetName(a));
 }

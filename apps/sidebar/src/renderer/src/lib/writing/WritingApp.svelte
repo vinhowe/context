@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   import { Icon, Tooltip } from "@context/ui";
   // The writing window (main/writing.ts): its tabs down the left, as Obsidian's are, each an entry
   // (WritingTab.svelte): what it's called, the threads it's in, and a dot while it has typing not
@@ -51,13 +52,17 @@
 
   onMount(() => {
     void store.init();
-    window.sidebar.onWritingTabs((t) => {
+    const stopTabs = sidebar.onWritingTabs((t) => {
       shown = t;
       dirty = Object.fromEntries(Object.entries(dirty).filter(([id]) => t.tabs.includes(id)));
     });
-    window.sidebar.onWritingCloseTab((id) => {
+    const stopCloseTab = sidebar.onWritingCloseTab((id) => {
       close(id, "⌘W");
     });
+    return () => {
+      stopTabs();
+      stopCloseTab();
+    };
   });
 </script>
 
@@ -81,7 +86,7 @@
             class="flex min-w-0 flex-1 cursor-default items-start gap-1 text-left"
             onclick={() => {
               used("write.tab", "click");
-              window.sidebar.writingTab({ entry: r.id });
+              sidebar.writingTab({ entry: r.id });
             }}
           >
             <div class="min-w-0 flex-1">

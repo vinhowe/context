@@ -1,6 +1,7 @@
 // A window of its own (main/popout.ts): the same page at #window/<thread>, the outline in a plain
 // window beside the sidebar. ⌃w T (and :window) pops the pane you're in out into one, at the thread
 // it shows; a pane among others goes from here, as vim's ⌃w T moves a window to a tab.
+import { sidebar } from "$lib/ipc";
 import type { Id } from "$shared/model";
 import { closePane, panes } from "./panes.svelte";
 import { used } from "./usage";
@@ -18,6 +19,6 @@ export const openedAt = (): Id | null =>
 /** ⌃w T: the pane you're in, in a window of its own. */
 export function popOut(): void {
   used("pane.popout");
-  window.sidebar.popOut(view.current?.id ?? "");
+  sidebar.popOut(view.current?.id ?? "");
   if (panes.list.length > 1) closePane();
 }

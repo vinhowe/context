@@ -1,11 +1,12 @@
 <script module lang="ts">
+  import { sidebar } from "$lib/ipc";
   import { createLinkIconApplicator } from "@context/editor";
   import type { Id, Model } from "$shared/model";
   import { isDue, pinOf } from "$shared/pins";
   import { dayName } from "$shared/when";
 
   const AREA_SHOWN = 2;
-  const applyIcons = createLinkIconApplicator((url) => window.sidebar.linkIcon(url));
+  const applyIcons = createLinkIconApplicator((url) => sidebar.linkIcon(url));
 
   /** On a rendered entry: its links' icons, again whenever it's rendered anew (`html`). */
   function linkIcons(el: HTMLElement, _html: string): { update: (html: string) => void } {
@@ -362,7 +363,7 @@
       alt=""
       class="mt-1 max-h-60 max-w-full rounded-sm border border-border object-contain"
       use:tally={["open.image", "dblclick"]}
-      ondblclick={() => window.sidebar.openAsset(assetName(a))}
+      ondblclick={() => sidebar.openAsset(assetName(a))}
     />
   {/each}
   {#if hasNotes}

@@ -24,6 +24,7 @@ import type {
   ContextOverlayBounds,
   ContextOverlayEvent,
   ContextOverlayPresented,
+  ContextOverlayRectBounds,
   ContextOverlayUpdate,
 } from "$shared/context-overlay";
 import type { ContextAgentNotification, ContextOpenTarget } from "$shared/ipc";
@@ -162,10 +163,9 @@ function buildShellContextMenu(wc: WebContents, params: ContextMenuParams): Menu
   return template;
 }
 
-function isOverlayBounds(value: unknown): value is ContextOverlayBounds {
+function isOverlayRectBounds(value: unknown): value is ContextOverlayRectBounds {
   if (typeof value !== "object" || value === null || !("kind" in value)) return false;
   const r = value as Record<string, unknown>;
-  if (r.kind === "full") return true;
   return (
     r.kind === "rect" &&
     typeof r.x === "number" &&
@@ -175,17 +175,27 @@ function isOverlayBounds(value: unknown): value is ContextOverlayBounds {
   );
 }
 
+function isOverlayBounds(value: unknown): value is ContextOverlayBounds {
+  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
+  return (value as Record<string, unknown>).kind === "full" || isOverlayRectBounds(value);
+}
+
 function isOverlayUpdate(value: unknown): value is ContextOverlayUpdate {
   if (typeof value !== "object" || value === null) return false;
   const r = value as Record<string, unknown>;
-  return (
-    typeof r.seq === "number" &&
-    typeof r.focus === "boolean" &&
-    isOverlayBounds(r.bounds) &&
-    typeof r.surface === "object" &&
-    r.surface !== null &&
-    typeof (r.surface as Record<string, unknown>).kind === "string"
-  );
+  if (
+    typeof r.seq !== "number" ||
+    typeof r.focus !== "boolean" ||
+    !isOverlayBounds(r.bounds) ||
+    typeof r.surface !== "object" ||
+    r.surface === null
+  ) {
+    return false;
+  }
+  const kind = (r.surface as Record<string, unknown>).kind;
+  if (typeof kind !== "string") return false;
+  if (kind !== "none" && !r.focus && !isOverlayRectBounds(r.bounds)) return false;
+  return true;
 }
 
 function isOverlayPresented(value: unknown): value is ContextOverlayPresented {
@@ -466,7 +476,8 @@ export class ContextWindow {
       this.hideOverlayView();
       return;
     }
-    this.showOverlayView(ack.bounds ?? current.bounds, current.focus);
+    const resolvedBounds = ack.bounds && (current.focus || ack.bounds.kind === "rect") ? ack.bounds : current.bounds;
+    this.showOverlayView(resolvedBounds, current.focus);
   }
 
   private showOverlayView(bounds: ContextOverlayBounds, focus: boolean): void {

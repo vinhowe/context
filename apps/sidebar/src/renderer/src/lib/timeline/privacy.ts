@@ -192,6 +192,127 @@ export function hiddenSurfacesForInactivePrivateTasks(
   };
 }
 
+export interface RawWorkspaceCatalog<
+  TTab extends { readonly uid: string },
+  TSection extends {
+    readonly projects: readonly {
+      readonly threads: readonly { readonly environmentId: string; readonly threadId: string }[];
+      readonly archivedThreads: readonly { readonly environmentId: string; readonly threadId: string }[];
+    }[];
+  },
+  TThread extends AgentThreadLineageRef & {
+    readonly key: string;
+    readonly status?: AgentThreadStatus | undefined;
+  },
+  TBoard extends { readonly id: string },
+  TTerminal extends {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly terminalId: string;
+    readonly title: string;
+  },
+> {
+  readonly liveTabs: readonly TTab[];
+  readonly agentSections: readonly TSection[];
+  readonly agentThreads: readonly TThread[];
+  readonly canvasBoards: readonly TBoard[];
+  readonly terminals: readonly TTerminal[];
+}
+
+export interface VisibleWorkspaceCatalog<TTab, TSection, TThread, TBoard, TTerminal> {
+  readonly hiddenSurfaces: HiddenPrivateSurfaces;
+  readonly liveTabs: readonly TTab[];
+  readonly agentSections: readonly TSection[];
+  readonly agentThreads: readonly TThread[];
+  readonly canvasBoards: readonly TBoard[];
+  readonly terminals: readonly TTerminal[];
+  readonly taskAgentRollups: ReadonlyMap<string, AgentStatusRollup>;
+}
+
+/**
+ * Single fail-closed privacy projection for all live workspace surfaces: strips items owned
+ * exclusively by inactive private tasks (including lineage descendants of private agent threads),
+ * applies custom terminal titles, and computes count-clamped per-task agent urgency rollups.
+ */
+export function buildVisibleWorkspaceCatalog<
+  TTab extends { readonly uid: string },
+  TSection extends {
+    readonly projects: readonly {
+      readonly threads: readonly { readonly environmentId: string; readonly threadId: string }[];
+      readonly archivedThreads: readonly { readonly environmentId: string; readonly threadId: string }[];
+    }[];
+  },
+  TThread extends AgentThreadLineageRef & {
+    readonly key: string;
+    readonly status?: AgentThreadStatus | undefined;
+  },
+  TBoard extends { readonly id: string },
+  TTerminal extends {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly terminalId: string;
+    readonly title: string;
+  },
+>(
+  state: TimelineState,
+  raw: RawWorkspaceCatalog<TTab, TSection, TThread, TBoard, TTerminal>,
+  rollupStatuses: (statuses: readonly AgentThreadStatus[]) => AgentStatusRollup | null,
+): VisibleWorkspaceCatalog<TTab, TSection, TThread, TBoard, TTerminal> {
+  const hiddenSurfaces = hiddenSurfacesForInactivePrivateTasks(state, raw.agentThreads);
+  const taskAgentRollups = buildTaskAgentRollups(
+    state,
+    new Map(raw.agentThreads.map((t) => [t.key, t.status ?? "idle"])),
+    rollupStatuses,
+  );
+  const liveTabs =
+    hiddenSurfaces.tabs.size === 0 ? raw.liveTabs : raw.liveTabs.filter((t) => !hiddenSurfaces.tabs.has(t.uid));
+  const agentSections =
+    hiddenSurfaces.agents.size === 0
+      ? raw.agentSections
+      : raw.agentSections.map((machine) => ({
+          ...machine,
+          projects: machine.projects.map((project) => ({
+            ...project,
+            threads: project.threads.filter(
+              (t) => !hiddenSurfaces.agents.has(agentLinkKey(t.environmentId, t.threadId)),
+            ),
+            archivedThreads: project.archivedThreads.filter(
+              (t) => !hiddenSurfaces.agents.has(agentLinkKey(t.environmentId, t.threadId)),
+            ),
+          })),
+        }));
+  const agentThreads =
+    hiddenSurfaces.agents.size === 0
+      ? raw.agentThreads
+      : raw.agentThreads.filter((a) => !hiddenSurfaces.agents.has(agentLinkKey(a.environmentId, a.threadId)));
+  const canvasBoards =
+    hiddenSurfaces.boards.size === 0
+      ? raw.canvasBoards
+      : raw.canvasBoards.filter((b) => !hiddenSurfaces.boards.has(b.id));
+  const visibleTerminals =
+    hiddenSurfaces.terminals.size === 0
+      ? raw.terminals
+      : raw.terminals.filter(
+          (t) => !hiddenSurfaces.terminals.has(terminalLinkKey(t.environmentId, t.threadId, t.terminalId)),
+        );
+  const customTitles = state.terminalTitles;
+  const terminals = !customTitles
+    ? visibleTerminals
+    : visibleTerminals.map((t) => {
+        const custom = customTitles[terminalLinkKey(t.environmentId, t.threadId, t.terminalId)];
+        return custom && custom !== t.title ? { ...t, title: custom } : t;
+      });
+  return {
+    hiddenSurfaces,
+    liveTabs,
+    agentSections,
+    agentThreads,
+    canvasBoards,
+    terminals,
+    taskAgentRollups,
+  };
+}
+
 /**
  * Computes per-task agent status rollups (attention > failed > done; quiet while merely working)
  * across both public and private tasks. Inactive private tasks clamp `count` to 1 at this boundary

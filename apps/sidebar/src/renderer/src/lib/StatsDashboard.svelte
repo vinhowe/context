@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Bottom micro stats dashboard docked beneath the sidebar as a concentric floating island pod:
   // compact 5-column value+sparkline grid (host/mount names on tooltip hover) with an expandable
   // 3-column labeled view, plus inline warning-threshold and remote/mountpoint configuration.
@@ -199,7 +200,7 @@
             threshold={appWarnGb}
             tone={tileTone(appSev)}
             compact={!statsStore.expanded}
-            onclick={() => window.sidebar.openTaskManager()}
+            onclick={() => sidebar.openTaskManager()}
           >
             {#snippet tooltipBody()}
               <StatTooltipBody {appMemory} config={statsStore.config} />

@@ -81,6 +81,7 @@
           status: shell.status,
           groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
             connectionPhase: phase,
+            subagentPendingRequests: shell.subagentPendingRequests,
             localVisitedAt,
             questionPreview: threadQuestionPreview,
           }),

@@ -2,6 +2,7 @@
 // notifications (main/remind.ts shows each once): looked at every few seconds and as facts arrive.
 // Only those due while this page is open; one due before shows at its row instead. A reply there
 // is the day's answer, written as the answer line writes it.
+import { sidebar } from "$lib/ipc";
 import { answerDrafts } from "$shared/daythreads";
 import type { RemindUp } from "$shared/ipc";
 import { titleOf, type Id, type Model } from "$shared/model";
@@ -26,12 +27,17 @@ function due(m: Model, device: string, since: number, now: number): RemindUp[] {
   });
 }
 
-export function watchReminders(): void {
+export function watchReminders(): () => void {
   const since = Date.now();
   const look = () => {
-    window.sidebar.remindUp(due(store.model, store.device, since, Date.now()));
+    sidebar.remindUp(due(store.model, store.device, since, Date.now()));
   };
-  setInterval(look, LOOK_MS);
-  store.onFacts(look);
-  window.sidebar.onRemindSaid((r) => store.append(answerDrafts(store.model, r)));
+  const timer = setInterval(look, LOOK_MS);
+  const stopFacts = store.onFacts(look);
+  const stopSaid = sidebar.onRemindSaid((r) => store.append(answerDrafts(store.model, r)));
+  return () => {
+    clearInterval(timer);
+    stopFacts();
+    stopSaid();
+  };
 }

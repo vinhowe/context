@@ -1,6 +1,7 @@
 // Unified reactive workspace multiplexer & timeline controller provided via Svelte context.
 // Replaces the layered host / multiplex-controller / stage-context / context-bridges / mru-controller
 // callback-bag wrappers with a single cohesive owner for ContextWindowApp and all timeline/stage UI.
+import { sidebar } from "$lib/ipc";
 import { getContext, setContext } from "svelte";
 import {
   archiveAgentThread,
@@ -354,14 +355,14 @@ export function httpBaseFromHub(hub: string | null): string {
 
 export function createLiveFramesBridge(): LiveAppFrameBridge {
   return {
-    syncFrames: (specs) => window.sidebar.canvasFramesSync([...specs]),
-    onFrameVideo: (cb) => window.sidebar.onCanvasFrameVideo(cb),
-    onFrameStatus: (cb) => window.sidebar.onCanvasFrameStatus(cb),
-    sendInput: (frameId, event) => window.sidebar.canvasFramesInput(frameId, event),
-    reload: (frameId) => window.sidebar.canvasFramesReload(frameId),
-    captureSnapshot: (frameId) => window.sidebar.canvasFramesSnapshot(frameId),
-    inspectDesign: (frameId) => window.sidebar.canvasFramesInspect(frameId),
-    disposeAll: () => window.sidebar.canvasFramesDispose(),
+    syncFrames: (specs) => sidebar.canvasFramesSync([...specs]),
+    onFrameVideo: (cb) => sidebar.onCanvasFrameVideo(cb),
+    onFrameStatus: (cb) => sidebar.onCanvasFrameStatus(cb),
+    sendInput: (frameId, event) => sidebar.canvasFramesInput(frameId, event),
+    reload: (frameId) => sidebar.canvasFramesReload(frameId),
+    captureSnapshot: (frameId) => sidebar.canvasFramesSnapshot(frameId),
+    inspectDesign: (frameId) => sidebar.canvasFramesInspect(frameId),
+    disposeAll: () => sidebar.canvasFramesDispose(),
   };
 }
 

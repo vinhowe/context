@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Top row of the bottom stats pod: compact subscription remaining-quota bars with T3 pace ticks
   // and rich multi-window inverted tooltips. Hidden automatically when no provider reports limits.
   import { onMount } from "svelte";
@@ -100,7 +101,7 @@
   }
 
   function openProviders(plan: UsageLimitPlan): void {
-    window.sidebar.openContext(
+    sidebar.openContext(
       plan.environmentId ? { kind: "providers", environmentId: plan.environmentId } : { kind: "providers" },
     );
   }

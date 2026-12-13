@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Context Task Manager (#tasks): compact Chrome-style process inspector (Levels 1–4).
   import { onMount } from "svelte";
   import { Copy, setCopyStore } from "@context/dev-review";
@@ -172,13 +173,13 @@
     const i = selected ? visibleRows.findIndex((r) => r.key === selected.key) : -1;
     selectedKey = visibleRows[i < 0 ? 0 : Math.max(0, Math.min(visibleRows.length - 1, i + d))]?.key ?? null;
   };
-  const refreshNow = async () => (snapshot = await window.sidebar.taskManagerRefresh());
+  const refreshNow = async () => (snapshot = await sidebar.taskManagerRefresh());
 
   async function run(key: string, act: TaskManagerAction): Promise<void> {
     if (busy) return;
     busy = key;
     try {
-      const res = await window.sidebar.taskManagerAction(act);
+      const res = await sidebar.taskManagerAction(act);
       if (!res.ok) banner = { tone: "error", text: res.message ?? "Action failed." };
       else if (res.message && act.kind !== "set-deep-metrics" && act.kind !== "reveal-file" && act.kind !== "focus") {
         banner = { tone: "ok", text: res.message, path: res.savedPath };
@@ -229,10 +230,11 @@
   }
 
   onMount(() => {
-    window.sidebar.onTaskManagerSnapshot((s) => {
+    const stopSnapshot = sidebar.onTaskManagerSnapshot((s) => {
       if (!paused) snapshot = s;
     });
-    void window.sidebar.taskManagerGet().then((s) => (snapshot = s));
+    void sidebar.taskManagerGet().then((s) => (snapshot = s));
+    return stopSnapshot;
   });
 </script>
 

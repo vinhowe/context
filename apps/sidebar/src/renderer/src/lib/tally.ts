@@ -1,6 +1,7 @@
 // Where usage is counted from in the window (usage.ts): the view and the selected row, so keys
 // whose meaning depends on the row (dd, ↵, x) can be told apart later; clicks on things marked
 // use:tally; and sending the counts to main once a minute and when the page goes away.
+import { sidebar } from "$lib/ipc";
 import type { Feature } from "$shared/features";
 import type { Row, View } from "$shared/usage";
 import { isDaySection, isPinSection } from "./outline";
@@ -29,7 +30,7 @@ export function startUsage(): () => void {
       return { in: viewNow(), ...(row ? { row } : {}) };
     },
     send: (counts) => {
-      window.sidebar.recordUsage(counts);
+      sidebar.recordUsage(counts);
     },
   });
   const timer = setInterval(flushUsage, SEND_MS);

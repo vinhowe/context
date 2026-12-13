@@ -77,6 +77,17 @@ void describe("repo-wide invariants", () => {
     assert.deepEqual(lintInvariantFile("apps/sidebar/src/renderer/src/lib/resize.ts", bad), []);
   });
 
+  void it("bans raw window.sidebar in sidebar renderer outside lib/ipc.ts and tests", () => {
+    const bad = `window.sidebar.contextReady();`;
+    const problems = lintInvariantFile("apps/sidebar/src/renderer/src/lib/foo.ts", bad);
+    assert.deepEqual(
+      problems.map((p) => p.rule),
+      ["invariant/no-raw-window-sidebar"],
+    );
+    assert.deepEqual(lintInvariantFile("apps/sidebar/src/renderer/src/lib/ipc.ts", bad), []);
+    assert.deepEqual(lintInvariantFile("apps/sidebar/src/renderer/src/lib/foo.test.ts", bad), []);
+  });
+
   void it("detects broken backticked file paths in active markdown docs while ignoring code fences and globs", () => {
     const md = [
       "See `scripts/check.ts` and `docs/missing.md` and `crates/*/clippy.toml`.",

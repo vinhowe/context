@@ -3,6 +3,7 @@
 // windows (pop-outs, writing window) hear local appends immediately over BroadcastChannel.
 // `rev` is the single reactive signal: anything derived from the model reads it so it recomputes
 // when facts arrive.
+import { sidebar } from "$lib/ipc";
 import { newId } from "$shared/ids";
 import type { StoreOptions, SyncStatus } from "$shared/ipc";
 import { Model, type Draft, type Ev } from "$shared/model";
@@ -54,7 +55,7 @@ class Store {
   }
 
   private async load(): Promise<void> {
-    const o = await window.sidebar.storeOptions();
+    const o = await sidebar.storeOptions();
     this.options = o;
     const isMemory = o.storage === "memory";
     const log = new SyncLog({
@@ -97,8 +98,12 @@ class Store {
   }
 
   /** Each time facts arrive or change (remind.ts). */
-  onFacts(fn: () => void): void {
+  onFacts(fn: () => void): () => void {
     this.listeners.push(fn);
+    return () => {
+      const idx = this.listeners.indexOf(fn);
+      if (idx >= 0) this.listeners.splice(idx, 1);
+    };
   }
 
   /** New facts: stamped, applied to `Model` at once (no frame flash), persisted, broadcast to

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Pre-warmed Layer 2 (#overlay) WebContentsView root: floats permanently above Layer 1 browser
   // views and toggles via setVisible() in <1ms with zero CALayer reparenting or backdrop flashes.
   import type { QuickSwitcherOverlayEvent } from "@context/agents";
@@ -21,7 +22,7 @@
   let omniboxEl = $state<HTMLElement | null>(null);
 
   function emit(event: ContextOverlayEvent): void {
-    window.sidebar.contextOverlayEvent(event);
+    sidebar.contextOverlayEvent(event);
   }
 
   function measureOmniboxBounds(anchor: { x: number; y: number; width: number }): ContextOverlayBounds {
@@ -38,29 +39,29 @@
 
   function acknowledge(update: ContextOverlayUpdate): void {
     if (update.surface.kind === "none") {
-      window.sidebar.contextOverlayPresented({ seq: update.seq, visible: false });
+      sidebar.contextOverlayPresented({ seq: update.seq, visible: false });
       return;
     }
     if (update.surface.kind === "omnibox") {
-      window.sidebar.contextOverlayPresented({
+      sidebar.contextOverlayPresented({
         seq: update.seq,
         visible: true,
         bounds: measureOmniboxBounds(update.surface.anchor),
       });
       return;
     }
-    window.sidebar.contextOverlayPresented({ seq: update.seq, visible: true });
+    sidebar.contextOverlayPresented({ seq: update.seq, visible: true });
   }
 
   onMount(() => {
     const disconnectBrowser = browserStore.connect();
-    const stopUpdates = window.sidebar.onContextOverlayUpdate((update) => {
+    const stopUpdates = sidebar.onContextOverlayUpdate((update) => {
       flushSync(() => {
         current = update.surface.kind === "none" ? null : update;
       });
       acknowledge(update);
     });
-    window.sidebar.contextOverlayReady();
+    sidebar.contextOverlayReady();
     return () => {
       delete document.documentElement.dataset.overlay;
       stopUpdates();

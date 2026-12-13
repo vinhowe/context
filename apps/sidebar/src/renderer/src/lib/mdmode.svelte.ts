@@ -3,6 +3,7 @@
 // `:plain` switches, in the : line or while editing, every editor at once. A way of seeing on this
 // device, not a fact about anything, so it's kept here (localStorage), never in the log; the mode
 // line says "plain" while it's on and you're writing.
+import { sidebar } from "$lib/ipc";
 import { createMarkdownExtensions, markdownFormatKeymap } from "@context/editor";
 import { Compartment, type Extension } from "@codemirror/state";
 import { ViewPlugin, type EditorView } from "@codemirror/view";
@@ -34,7 +35,7 @@ function resolveImageUrl(address: string): string | undefined {
 const live: Extension = createMarkdownExtensions({
   renderHtml: renderMarkdown,
   resolveImageUrl,
-  fetchLinkIcon: (url) => window.sidebar.linkIcon(url),
+  fetchLinkIcon: (url) => sidebar.linkIcon(url),
   math: true,
 });
 

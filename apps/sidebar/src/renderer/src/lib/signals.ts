@@ -1,5 +1,6 @@
 // What main tells the window (right ⌘ twice, the ⌥Tab cycle, giving the keyboard back, window status,
 // captures), and the DOM focus main relies on. Connected once, when the app mounts.
+import { sidebar } from "$lib/ipc";
 import { openedAt, poppedOut } from "./popout";
 import { tick } from "svelte";
 import { titleOf } from "$shared/model";
@@ -47,7 +48,7 @@ async function onSummon(t: SummonTarget): Promise<void> {
   else if (t.kind === "outline") summonOutline();
   else await answerAt(t.entry);
   // The frame after the next has been drawn: what you see (for main's timing log).
-  requestAnimationFrame(() => requestAnimationFrame(() => window.sidebar.summonDrawn()));
+  requestAnimationFrame(() => requestAnimationFrame(() => sidebar.summonDrawn()));
 }
 
 // ⌥Tab: main walks the stack while ⌥ is held, and releasing it commits.
@@ -98,14 +99,20 @@ function onYielding(): void {
 
 /** The DOM knows when we really have the keyboard (including a click on the panel, which
  *  Electron's focus events miss), so it's the one source of truth, here and in main. */
-function watchFocus(): void {
+function watchFocus(): () => void {
   const setFocus = (f: boolean) => {
     ui.windowFocused = f;
-    window.sidebar.reportFocus(f);
+    sidebar.reportFocus(f);
   };
-  window.addEventListener("focus", () => setFocus(true));
-  window.addEventListener("blur", () => setFocus(false));
-  window.sidebar.reportFocus(document.hasFocus());
+  const onFocus = () => setFocus(true);
+  const onBlur = () => setFocus(false);
+  window.addEventListener("focus", onFocus);
+  window.addEventListener("blur", onBlur);
+  sidebar.reportFocus(document.hasFocus());
+  return () => {
+    window.removeEventListener("focus", onFocus);
+    window.removeEventListener("blur", onBlur);
+  };
 }
 
 function onCaptured(attachment: Attachment): void {
@@ -131,41 +138,51 @@ function onLoadedApart(): void {
   focusRoot();
 }
 
-function onLoaded(apart: boolean, noAutoFocus: boolean): void {
+function onLoaded(apart: boolean, noAutoFocus: boolean, addCleanup: (fn: () => void) => void): void {
   if (poppedOut) return onLoadedApart();
   if (apart) {
     if (!noAutoFocus) focusRoot();
     return;
   }
   keepLeftOver();
-  watchReminders();
+  addCleanup(watchReminders());
   if (!store.model.entries.size) openSwitcher({ purpose: "go" });
   else focusRoot();
 }
 
-/** Wire the window to main; the returned function stops the clock and usage's sending. */
+/** Wire the window to main; the returned function stops every listener, timer, and usage sender. */
 export function connect(opts?: { apart?: boolean; noAutoFocus?: boolean }): () => void {
   const apart = Boolean(opts?.apart);
   const noAutoFocus = Boolean(opts?.noAutoFocus);
-  const stopUsage = startUsage();
-  window.sidebar.onWritingOpen((ids) => (ui.writing = ids));
+  let disposed = false;
+  const cleanups: (() => void)[] = [];
+  const addCleanup = (fn: () => void) => {
+    if (disposed) fn();
+    else cleanups.push(fn);
+  };
+  addCleanup(startUsage());
+  addCleanup(sidebar.onWritingOpen((ids) => (ui.writing = ids)));
   if (!apart) {
-    window.sidebar.onSummon((t) => void onSummon(t));
-    window.sidebar.onWarm(warmUp);
-    window.sidebar.onInset((px) => (ui.inset = px));
-    watchDrops();
-    window.sidebar.onCycle(onCycle);
-    window.sidebar.onYielding(onYielding);
-    watchFocus();
-    window.sidebar.onStatus((s) => (ui.status = s));
-    window.sidebar.onCaptured(onCaptured);
-    void window.sidebar.status().then((s) => (ui.status = s));
+    addCleanup(sidebar.onSummon((t) => void onSummon(t)));
+    addCleanup(sidebar.onWarm(warmUp));
+    addCleanup(sidebar.onInset((px) => (ui.inset = px)));
+    addCleanup(watchDrops());
+    addCleanup(sidebar.onCycle(onCycle));
+    addCleanup(sidebar.onYielding(onYielding));
+    addCleanup(watchFocus());
+    addCleanup(sidebar.onStatus((s) => (ui.status = s)));
+    addCleanup(sidebar.onCaptured(onCaptured));
+    void sidebar.status().then((s) => {
+      if (!disposed) ui.status = s;
+    });
   }
-  void store.init().then(() => onLoaded(apart, noAutoFocus));
-  const stopClock = startClock();
+  void store.init().then(() => {
+    if (!disposed) onLoaded(apart, noAutoFocus, addCleanup);
+  });
+  addCleanup(startClock());
   return () => {
-    stopClock();
-    stopUsage();
+    disposed = true;
+    for (const stop of cleanups.splice(0)) stop();
   };
 }
 

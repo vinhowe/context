@@ -1,3 +1,4 @@
+import { sidebar } from "$lib/ipc";
 import "./app.css";
 import { notAFault } from "$shared/notfaults";
 
@@ -14,7 +15,7 @@ function messageOf(err: unknown): string {
 // Uncaught problems go to the diagnostics log with their stacks (console errors are picked up too).
 window.addEventListener("error", (e) => {
   if (notAFault(e.message)) return;
-  window.sidebar.report({
+  sidebar.report({
     level: "error",
     message: e.message,
     stack: stackOf(e.error),
@@ -22,7 +23,7 @@ window.addEventListener("error", (e) => {
   });
 });
 window.addEventListener("unhandledrejection", (e) => {
-  window.sidebar.report({
+  sidebar.report({
     level: "error",
     message: `unhandled rejection: ${messageOf(e.reason)}`,
     stack: stackOf(e.reason),

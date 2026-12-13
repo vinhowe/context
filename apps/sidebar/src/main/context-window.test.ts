@@ -446,6 +446,55 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     expect(shell.webContents.focused).toBe(1);
   });
 
+  it("rejects non-focusing visible overlays that request full-window bounds", () => {
+    const { context } = makeContextWindow();
+    context.show({ kind: "focus" });
+    const win = FakeBaseWindow.instances[0]!;
+    win.emitReady();
+    const [shell, overlay] = win.contentView.children;
+    if (!shell || !overlay) throw new Error("expected shell and overlay views");
+
+    ipcBus.emit("context-overlay:ready", { sender: overlay.webContents });
+
+    // Malformed / boundary-violating full-window non-focusing overlay is dropped before reaching Layer 2.
+    ipcBus.emit(
+      "context-overlay:update",
+      { sender: shell.webContents },
+      {
+        seq: 1,
+        focus: false,
+        bounds: { kind: "full" },
+        surface: { kind: "stage-drop", state: { label: "Tab", zone: "right" } },
+      },
+    );
+    expect(overlay.visible).toBe(false);
+    expect(overlay.webContents.sent).toEqual([]);
+
+    // Valid rect-bounded non-focusing overlay still works, and an ack trying to widen it to `full` is ignored.
+    const validRect = { kind: "rect", x: 320, y: 40, width: 500, height: 600 };
+    ipcBus.emit(
+      "context-overlay:update",
+      { sender: shell.webContents },
+      {
+        seq: 2,
+        focus: false,
+        bounds: validRect,
+        surface: { kind: "stage-drop", state: { label: "Tab", zone: "right" } },
+      },
+    );
+    ipcBus.emit(
+      "context-overlay:presented",
+      { sender: overlay.webContents },
+      {
+        seq: 2,
+        visible: true,
+        bounds: { kind: "full" },
+      },
+    );
+    expect(overlay.visible).toBe(true);
+    expect(overlay.bounds).toEqual({ x: 320, y: 40, width: 500, height: 600 });
+  });
+
   it("forwards before-input-event from Layer 2 overlayView to onBeforeInput", () => {
     const onBeforeInput = vi.fn().mockReturnValue(true);
     const context = new ContextWindow({

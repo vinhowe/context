@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContextOverlayUpdate } from "$shared/context-overlay";
-import { ContextOverlayClient, toPlainClone } from "./client";
+import { toPlainClone } from "../ipc";
+import { ContextOverlayClient } from "./client";
 
 describe("ContextOverlayClient", () => {
   const originalWindow = (globalThis as { window?: unknown }).window;

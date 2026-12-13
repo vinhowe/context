@@ -61,11 +61,6 @@ function buildCoreBridge(): CorePreloadApi {
       (...args: unknown[]) =>
         ipcRenderer.send(ch, ...args),
   );
-  bindEntries(out, CORE_IPC_SPEC.on, (ch) => (cb: (payload: unknown) => void) => {
-    ipcRenderer.on(ch, (_e, payload: unknown) => {
-      cb(payload);
-    });
-  });
   bindEntries(out, CORE_IPC_SPEC.listen, (ch) => (cb: (payload: unknown) => void) => ipcListen(ch, cb));
   return out as unknown as CorePreloadApi;
 }

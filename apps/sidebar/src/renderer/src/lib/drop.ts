@@ -2,6 +2,7 @@
 // there (else at the end), and the box takes the keyboard. A drop into an editor is the editor's
 // (it puts the text where it's dropped). Nothing dropped ever navigates the window away; main
 // refuses that too.
+import { sidebar } from "$lib/ipc";
 import type { EditorView } from "@codemirror/view";
 import { linksIn } from "@context/editor";
 import { titleLater } from "./linktitle";
@@ -32,7 +33,7 @@ function onDrop(e: DragEvent): void {
   const at = box.state.selection.main.head;
   insertAtCursor(box, links.join(" "));
   for (const url of links) titleLater(box, at, url);
-  window.sidebar.takeKeyboard();
+  sidebar.takeKeyboard();
 }
 
 export function watchDrops(target: EventTarget = window): () => void {

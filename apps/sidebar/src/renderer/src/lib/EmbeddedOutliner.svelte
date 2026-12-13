@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Full Outliner mounted inside the primary Context window (#context): shares the same LiveStore and
   // keyboard model as the sidebar edge strip without taking over window-level shortcuts or chores.
   import { onMount, tick } from "svelte";
@@ -62,7 +63,7 @@
       onSecretChange(secret);
       return () => onSecretChange(false);
     }
-    window.sidebar.inPrivate(secret);
+    sidebar.inPrivate(secret);
     if (secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
     return undefined;

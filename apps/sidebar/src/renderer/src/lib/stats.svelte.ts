@@ -1,4 +1,5 @@
 // Reactive renderer state for the bottom micro stats dashboard (disk space + repo SLOC).
+import { sidebar } from "$lib/ipc";
 import {
   DEFAULT_STATS_CONFIG,
   diskTargetId,
@@ -71,14 +72,14 @@ class StatsStore {
   connect(): void {
     if (this.started) return;
     this.started = true;
-    window.sidebar.onStatsSnapshot((snap) => this.apply(snap));
-    void window.sidebar.statsGet().then((snap) => this.apply(snap));
+    sidebar.onStatsSnapshot((snap) => this.apply(snap));
+    void sidebar.statsGet().then((snap) => this.apply(snap));
   }
 
   async refresh(): Promise<void> {
     this.polling = true;
     try {
-      this.apply(await window.sidebar.statsRefresh());
+      this.apply(await sidebar.statsRefresh());
     } finally {
       this.polling = false;
     }
@@ -112,18 +113,18 @@ class StatsStore {
   }
 
   async setAppWarnGb(gb: number): Promise<void> {
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ appWarnGb: gb })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ appWarnGb: gb })));
   }
 
   async setDefaultRule(rule: WarnRule): Promise<void> {
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ defaultWarn: rule })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ defaultWarn: rule })));
   }
 
   async setMachineOverride(machineId: string, rule: WarnRule | null): Promise<void> {
     const entries = Object.entries(this.config.overrides).filter(([k]) => k !== machineId);
     if (rule !== null) entries.push([machineId, { unit: rule.unit, value: rule.value }]);
     const overrides = Object.fromEntries(entries) as Record<string, WarnRule>;
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ overrides })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ overrides })));
   }
 
   /** Opt a host's RAM + swap tile in or out. */
@@ -134,7 +135,7 @@ class StatsStore {
     const memoryHosts = enabled
       ? this.config.memoryHosts.filter((h) => h !== cleanHost)
       : [...this.config.memoryHosts, cleanHost];
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ memoryHosts })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ memoryHosts })));
   }
 
   /** Opt a host in (adds `/` target) or opt it out (removes all targets for that host). */
@@ -143,7 +144,7 @@ class StatsStore {
     const targets = hasHost
       ? this.config.targets.filter((t) => t.host !== host)
       : [...this.config.targets, { host, mount: "/" }];
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ targets })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ targets })));
   }
 
   async addTarget(host: string, mount: string): Promise<void> {
@@ -153,13 +154,13 @@ class StatsStore {
     const id = diskTargetId(cleanHost, cleanMount);
     if (this.config.targets.some((t) => diskTargetId(t.host, t.mount) === id)) return;
     const targets = [...this.config.targets, { host: cleanHost, mount: cleanMount }];
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ targets })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ targets })));
   }
 
   async removeTarget(host: string, mount: string): Promise<void> {
     const id = diskTargetId(host, mount);
     const targets = this.config.targets.filter((t) => diskTargetId(t.host, t.mount) !== id);
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ targets })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ targets })));
   }
 
   async addRepo(host: string, repoPath: string): Promise<void> {
@@ -169,13 +170,13 @@ class StatsStore {
     const id = repoTargetId(cleanHost, cleanPath);
     if (this.config.repos.some((r) => repoTargetId(r.host, r.path) === id)) return;
     const repos = [...this.config.repos, { host: cleanHost, path: cleanPath }];
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ repos })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ repos })));
   }
 
   async removeRepo(host: string, repoPath: string): Promise<void> {
     const id = repoTargetId(host, repoPath);
     const repos = this.config.repos.filter((r) => repoTargetId(r.host, r.path) !== id);
-    this.apply(await window.sidebar.statsSetConfig(this.plainConfig({ repos })));
+    this.apply(await sidebar.statsSetConfig(this.plainConfig({ repos })));
   }
 }
 

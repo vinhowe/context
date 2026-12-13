@@ -2,6 +2,7 @@
 // editor is open at a time (ui.editing). j/k past its edge save and carry on in the next row
 // that way (any row, over headings; a new row too: newrow.ts), so the outline edits like one vim
 // buffer, as Logseq's vim mode does: Esc goes back to moving between rows.
+import { sidebar } from "$lib/ipc";
 import { tick } from "svelte";
 import { withBody, type Entry, type Id } from "$shared/model";
 import { editableText } from "$shared/titles";
@@ -25,7 +26,7 @@ export function editRow(insert: "start" | "end" | false, cursor?: "start" | "end
   if (!r) focusComposer();
   else if (ui.writing.includes(r.entry.id)) {
     // Being written in its own window: one place edits it at a time.
-    window.sidebar.openWriting(r.entry.id);
+    sidebar.openWriting(r.entry.id);
   } else ui.editing = { kind: "entry", key: r.key, id: r.entry.id, insert, cursor };
 }
 

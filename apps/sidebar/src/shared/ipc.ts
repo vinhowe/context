@@ -296,7 +296,7 @@ export const CORE_IPC_SPEC = {
     openTaskManager: cmdCh("task-manager:open")(),
     statsSetUsageLimits: cmdCh("stats:usage-limits")<[plans: UsageLimitPlan[]]>(),
   },
-  on: {
+  listen: {
     onRemindSaid: pushCh("remind:said")<{ entry: Id; day: string; words: string }>(),
     onCaptured: pushCh("capture:done")<Attachment>(),
     onYielding: pushCh("win:yielding")<null>(),
@@ -314,8 +314,6 @@ export const CORE_IPC_SPEC = {
     onStatsSnapshot: pushCh("stats:snapshot")<StatsSnapshot>(),
     onStatsRefreshUsageLimits: pushCh("stats:refresh-usage-limits")<null>(),
     onTaskManagerSnapshot: pushCh("task-manager:snapshot")<TaskManagerSnapshot>(),
-  },
-  listen: {
     onCanvasFrameStatus: pushCh("canvas-frame:status")<CanvasLiveFrameStatus>(),
     onContextOverlayUpdate: pushCh("context-overlay:update")<ContextOverlayUpdate>(),
     onContextOverlayEvent: pushCh("context-overlay:event")<ContextOverlayEvent>(),
@@ -324,9 +322,7 @@ export const CORE_IPC_SPEC = {
 
 type CoreInvokeMap = typeof CORE_IPC_SPEC.invoke;
 type CoreSendMap = typeof CORE_IPC_SPEC.send;
-type CoreOnMap = typeof CORE_IPC_SPEC.on;
 type CoreListenMap = typeof CORE_IPC_SPEC.listen;
-type CorePushMap = CoreOnMap & CoreListenMap;
 
 /** Renderer asks, main answers. */
 export type Requests = BrowserRequests & {
@@ -340,7 +336,7 @@ export type Commands = BrowserCommands & {
 
 /** Main tells the renderer. */
 export type Pushes = BrowserPushes & {
-  [K in keyof CorePushMap as ChannelName<CorePushMap[K]>]: SpecOf<CorePushMap[K]>;
+  [K in keyof CoreListenMap as ChannelName<CoreListenMap[K]>]: SpecOf<CoreListenMap[K]>;
 };
 
 export type CorePreloadApi = {
@@ -349,8 +345,6 @@ export type CorePreloadApi = {
     : never;
 } & {
   [K in keyof CoreSendMap]: SpecOf<CoreSendMap[K]> extends infer A extends unknown[] ? (...args: A) => void : never;
-} & {
-  [K in keyof CoreOnMap]: (cb: (payload: SpecOf<CoreOnMap[K]>) => void) => void;
 } & {
   [K in keyof CoreListenMap]: (cb: (payload: SpecOf<CoreListenMap[K]>) => void) => () => void;
 };

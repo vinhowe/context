@@ -99,6 +99,7 @@ describe("switcher catalog", () => {
             },
           ] as unknown as ShellView["threads"],
           archivedThreads: [],
+          subagentPendingRequests: new Map(),
         },
       ],
       [
@@ -118,6 +119,7 @@ describe("switcher catalog", () => {
             },
           ] as unknown as ShellView["threads"],
           archivedThreads: [],
+          subagentPendingRequests: new Map(),
         },
       ],
     ]);
@@ -149,6 +151,7 @@ describe("switcher catalog", () => {
             },
           ] as unknown as ShellView["threads"],
           archivedThreads: [],
+          subagentPendingRequests: new Map(),
         },
       ],
     ]);
@@ -191,6 +194,7 @@ describe("switcher catalog", () => {
             },
           ] as unknown as ShellView["threads"],
           archivedThreads: [],
+          subagentPendingRequests: new Map(),
         },
       ],
     ]);

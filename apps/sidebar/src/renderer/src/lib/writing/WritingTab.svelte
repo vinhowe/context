@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // One tab of the writing window (WritingApp.svelte): an entry at length, the same editor as the
   // sidebar's (live preview, vim, :plain) in larger type, with its threads and stance above it.
   // Every tab stays made while it's open, hidden when it isn't in front, so each keeps its cursor
@@ -73,7 +74,7 @@
   async function close(): Promise<void> {
     await saving.save();
     if (isEmpty(entry)) await act.deleteEntry(entry, "empty draft");
-    window.sidebar.writingTabClosed(entry);
+    sidebar.writingTabClosed(entry);
   }
 
   onMount(() => {
@@ -91,7 +92,7 @@
           leave: () => undefined,
           discard: () => void close(),
           tab: (step) => {
-            window.sidebar.writingTab({ step });
+            sidebar.writingTab({ step });
           },
           // ⌘↵: done, as in the entry box: saved, and the tab closes (:w only saves).
           keys: [

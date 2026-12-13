@@ -1,3 +1,4 @@
+import { sidebar } from "$lib/ipc";
 import type { SurfacePaletteItem, SurfacePaletteProvider } from "@context/agents";
 import { classifyBrowserInput, normalizedUrlMatchKey } from "$shared/browser-url";
 import type { BrowserStore } from "./browser.svelte";
@@ -66,7 +67,7 @@ function browserPaletteCommands(opts: BrowserPaletteOptions) {
       title: "Task Manager",
       surface: "Context",
       keywords: "memory ram leak cpu processes heap snapshot gc task manager footprint",
-      run: () => window.sidebar.openTaskManager(),
+      run: () => sidebar.openTaskManager(),
     },
     ...(!opts.store.snapshot.isDefaultBrowser
       ? [

@@ -2,6 +2,7 @@
 // by its content (main/assets.ts), and its reference written where it was put (imagerefs.ts), over
 // what was selected. Shown there as the picture whenever the cursor's off its line (mdlive.ts),
 // and in the entry's row (md.ts).
+import { sidebar } from "$lib/ipc";
 import type { EditorView } from "@codemirror/view";
 import { imageRef } from "$shared/imagerefs";
 import { flash } from "./ui.svelte";
@@ -23,7 +24,7 @@ const pictureIn = (dt: DataTransfer | null): File | undefined => [...(dt?.files 
 
 /** Keep it, then write its reference at `at` (if the editor's still there). */
 async function put(view: EditorView, file: File, at: number, how: string): Promise<void> {
-  const name = await window.sidebar.storeAsset(new Uint8Array(await file.arrayBuffer()), EXT[file.type] ?? "png");
+  const name = await sidebar.storeAsset(new Uint8Array(await file.arrayBuffer()), EXT[file.type] ?? "png");
   const [sha = "", ext = ""] = name?.split(".") ?? [];
   if (!name) {
     flash("Couldn't keep that picture (too big, or nowhere to keep it here)", { toast: true, tone: "warn" });

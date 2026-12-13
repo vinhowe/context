@@ -26,6 +26,7 @@
     promoteQueuedToSteer,
     providers,
     queuedMessages,
+    rawThreadById,
     reorderQueuedRun,
     sendMessage,
     shellView,
@@ -37,12 +38,7 @@
   import type { ProviderInteractionMode, RunId, RuntimeMode } from "@t3tools/contracts";
   import { connectionPhase, machines } from "../lib/machines";
   import { copy, isCopy } from "../lib/copy";
-  import {
-    deriveSubagentPendingRequests,
-    presentAgentThread,
-    resolveAgentThreadStatus,
-    type AgentThreadStatus,
-  } from "../lib/threadStatus";
+  import { presentAgentThread, resolveAgentThreadStatus, type AgentThreadStatus } from "../lib/threadStatus";
   import { localVisitedAt, recordThreadVisit } from "../lib/threadVisits.svelte";
   import {
     openThreadAccessPicker,
@@ -80,12 +76,10 @@
   /** Named in the header when the thread runs somewhere other than this app's own machine. */
   const remote = $derived(machines().find((machine) => machine.id === environmentId && machine.kind !== "local"));
   const shell = $derived(shellView(environmentId));
-  const shellThread = $derived(
-    shell.threads.find((t) => t.id === threadId) ?? shell.archivedThreads.find((t) => t.id === threadId),
-  );
+  const shellThread = $derived(rawThreadById(environmentId, threadId));
   const presentedShell = $derived.by(() => {
     if (!shellThread) return null;
-    const subagentReq = deriveSubagentPendingRequests(shell.threads).get(threadId) ?? null;
+    const subagentReq = shell.subagentPendingRequests.get(threadId) ?? null;
     return presentAgentThread(environmentId, shellThread, subagentReq, connectionPhase(environmentId));
   });
   const threadStatus = $derived<AgentThreadStatus>(

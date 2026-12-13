@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   import { Icon, Tooltip } from "@context/ui";
   // A thread's text, at its top (docs/outliner.md, docs/outline.md): what it's about and its plan,
   // in its own words, foregrounded and whole (scrolling on its own when long); its name, if it has
@@ -76,7 +77,7 @@
           type="button"
           class="rounded-sm bg-background/90 p-0.5 text-muted-foreground backdrop-blur-xs hover:bg-muted hover:text-foreground"
           aria-label={copyPlain("sidebar.thread_notes.popout_title")}
-          onclick={() => view.current && window.sidebar.openWriting(view.current.id)}
+          onclick={() => view.current && sidebar.openWriting(view.current.id)}
         >
           <Icon name="maximize" class="size-3" />
         </button>

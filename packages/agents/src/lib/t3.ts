@@ -13,7 +13,9 @@ import {
   createAttachmentEnvironmentAtoms,
   deletePendingAttachmentUpload,
 } from "@t3tools/client-runtime/state/attachments";
+import { createEnvironmentCatalogAtoms, enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import { createFilesystemEnvironmentAtoms } from "@t3tools/client-runtime/state/filesystem";
+import type { PendingSubagentRequest } from "@t3tools/client-runtime/state/models";
 import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
 import {
   createPeerLinkEnvironmentAtoms,
@@ -89,7 +91,8 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { read, registry } from "./atoms.svelte";
 import { itemNeedsDetailFetch } from "./itemDetail";
 import { runtime } from "./runtime";
-import { formatQuestionPreview, type AgentQuestionPreview } from "./threadStatus";
+import { isListedTopLevelThread, threadNavKey } from "./sidebarSections";
+import { deriveSubagentPendingRequests, formatQuestionPreview, type AgentQuestionPreview } from "./threadStatus";
 
 export {
   buildPendingUserInputAnswers,
@@ -148,6 +151,7 @@ export const newCommandId = () => CommandId.make(crypto.randomUUID());
 
 // ── Atoms & RPC commands ───────────────────────────────────────────────────────
 
+const catalog = createEnvironmentCatalogAtoms(runtime);
 const shell = createEnvironmentShellAtoms(runtime);
 const threads = createEnvironmentThreadStateAtoms(runtime);
 const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
@@ -246,9 +250,15 @@ export function turnItemDetail(
 export interface ShellView {
   readonly status: string;
   readonly projects: readonly OrchestrationProjectShell[];
+  /** Listed top-level active threads only (subagents, side chats, workflow steps, listed-parent delegated tasks, and departed handoff copies are pre-filtered out). */
   readonly threads: readonly OrchestrationV2ThreadShell[];
+  /** Listed top-level archived threads only. */
   readonly archivedThreads: readonly OrchestrationV2ThreadShell[];
+  /** Pending approval/input requests rolled up from hidden subagent threads onto their parent thread id. */
+  readonly subagentPendingRequests: ReadonlyMap<ThreadId, PendingSubagentRequest>;
 }
+
+const EMPTY_SUBAGENT_REQUESTS: ReadonlyMap<ThreadId, PendingSubagentRequest> = new Map();
 
 function mergeArchivedThreads(
   active: readonly OrchestrationV2ThreadShell[],
@@ -263,8 +273,12 @@ function mergeArchivedThreads(
   return [...byId.values()];
 }
 
-export function shellView(id: EnvironmentId): ShellView {
-  if (!id) return { status: "disconnected", projects: [], threads: [], archivedThreads: [] };
+function readRawShellSnapshot(id: EnvironmentId): {
+  readonly status: string;
+  readonly projects: readonly OrchestrationProjectShell[];
+  readonly active: readonly OrchestrationV2ThreadShell[];
+  readonly archived: readonly OrchestrationV2ThreadShell[];
+} {
   const state = read(shell.stateValueAtom(id));
   const snapshot = Option.getOrUndefined(state.snapshot);
   const active = snapshot?.threads ?? [];
@@ -275,9 +289,74 @@ export function shellView(id: EnvironmentId): ShellView {
   return {
     status: state.status,
     projects: snapshot?.projects ?? [],
-    threads: active,
-    archivedThreads: mergeArchivedThreads(active, snapshot?.archivedThreads ?? [], archivedSnapshot?.threads ?? []),
+    active,
+    archived: mergeArchivedThreads(active, snapshot?.archivedThreads ?? [], archivedSnapshot?.threads ?? []),
   };
+}
+
+function knownActiveThreadKeysAcrossEnvironments(primaryId: EnvironmentId): ReadonlySet<string> {
+  const envIds = new Set<EnvironmentId>(enabledEnvironmentIds(read(catalog.catalogValueAtom)));
+  envIds.add(primaryId);
+  const keys = new Set<string>();
+  for (const envId of envIds) {
+    const snapshot = Option.getOrUndefined(read(shell.stateValueAtom(envId)).snapshot);
+    for (const thread of snapshot?.threads ?? []) {
+      if (!thread.archivedAt) keys.add(threadNavKey(envId, thread.id));
+    }
+  }
+  return keys;
+}
+
+/**
+ * Canonical top-level shell view for an environment. Every consumer iterating `shellView(id).threads`
+ * automatically excludes unlisted child threads (subagents, side chats, workflow steps, listed-parent
+ * delegated tasks, and departed handoff copies); subagent request rollups are pre-derived from the
+ * raw active threads before filtering.
+ */
+export function shellView(id: EnvironmentId): ShellView {
+  if (!id) {
+    return {
+      status: "disconnected",
+      projects: [],
+      threads: [],
+      archivedThreads: [],
+      subagentPendingRequests: EMPTY_SUBAGENT_REQUESTS,
+    };
+  }
+  const raw = readRawShellSnapshot(id);
+  const knownActiveKeys = knownActiveThreadKeysAcrossEnvironments(id);
+  return {
+    status: raw.status,
+    projects: raw.projects,
+    threads: raw.active.filter((thread) => isListedTopLevelThread(thread, knownActiveKeys)),
+    archivedThreads: raw.archived.filter((thread) => isListedTopLevelThread(thread, knownActiveKeys)),
+    subagentPendingRequests: deriveSubagentPendingRequests(raw.active),
+  };
+}
+
+/**
+ * Explicit raw lookup by id (including unlisted subagents, side chats, workflow steps, and delegated
+ * children). Use ONLY when rendering or acting on a specific opened thread id — never to list threads.
+ */
+export function rawThreadById(id: EnvironmentId, threadId: ThreadId): OrchestrationV2ThreadShell | undefined {
+  if (!id || !threadId) return undefined;
+  const raw = readRawShellSnapshot(id);
+  return raw.active.find((t) => t.id === threadId) ?? raw.archived.find((t) => t.id === threadId);
+}
+
+/** Keys (`envId/threadId`) of threads on `id` excluded from `shellView(id)` because they are unlisted children or moved copies. */
+export function unlistedThreadKeys(id: EnvironmentId): ReadonlySet<string> {
+  if (!id) return new Set();
+  const raw = readRawShellSnapshot(id);
+  const knownActiveKeys = knownActiveThreadKeysAcrossEnvironments(id);
+  const out = new Set<string>();
+  for (const thread of raw.active) {
+    if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(id, thread.id));
+  }
+  for (const thread of raw.archived) {
+    if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(id, thread.id));
+  }
+  return out;
 }
 
 const MAX_PINNED_THREADS = 12;

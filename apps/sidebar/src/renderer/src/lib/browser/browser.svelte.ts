@@ -1,3 +1,4 @@
+import { sidebar } from "$lib/ipc";
 import type {
   BrowserActionResult,
   BrowserFindResult,
@@ -46,9 +47,9 @@ export class BrowserStore {
   private connected = false;
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Typed preload bridge (`window.sidebar.browser`) for direct browser IPC calls. */
+  /** Typed preload bridge (`sidebar.browser`) for direct browser IPC calls. */
   get api(): BrowserPreloadApi {
-    return window.sidebar.browser;
+    return sidebar.browser;
   }
 
   get activeTab(): BrowserTabSummary | null {

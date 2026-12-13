@@ -1,5 +1,6 @@
 // The command line (:). Each command is a row: the names it answers to, and what it does with
 // the rest of the line.
+import { sidebar } from "$lib/ipc";
 import { titleOf, type Entry, type Id } from "$shared/model";
 import { popOut } from "./popout";
 import {
@@ -172,7 +173,7 @@ const COMMANDS: Command[] = [
     f: "thread.notes",
     names: ["notes"],
     run: onCurrent((t) => {
-      window.sidebar.openWriting(t.id);
+      sidebar.openWriting(t.id);
       return Promise.resolve();
     }),
   },
@@ -201,7 +202,7 @@ const COMMANDS: Command[] = [
       ui.overlay = { kind: "help" };
     },
   },
-  { f: "yield", names: ["q", "quit"], run: () => window.sidebar.yieldFocus() },
+  { f: "yield", names: ["q", "quit"], run: () => sidebar.yieldFocus() },
 ];
 
 export async function runCommand(line: string, opened: Opened = {}): Promise<void> {

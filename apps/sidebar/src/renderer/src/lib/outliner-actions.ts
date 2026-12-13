@@ -1,5 +1,6 @@
 // Contextual Outliner actions shared by the standalone Command Palette (⌘T / ⌘K) and
 // Context's unified Cmd+T Command Bar (outliner-palette-provider.ts).
+import { sidebar } from "$lib/ipc";
 import type { IconName } from "@context/ui";
 import { titleOf, type Entry } from "$shared/model";
 import { startFilter } from "./filters.svelte";
@@ -143,7 +144,7 @@ function threadExtraActions(thread: Entry, title: string): OutlinerAction[] {
     keywords: "notes writing window popout",
     run: () => {
       used("thread.notes", "palette");
-      window.sidebar.openWriting(thread.id);
+      sidebar.openWriting(thread.id);
     },
   });
   if (canModifyThread(thread)) {

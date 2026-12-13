@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   import { Copy } from "@context/dev-review";
   import { Badge, Button, Icon } from "@context/ui";
   import type { BrowserExtensionInfo } from "$shared/browser-ipc";
@@ -22,7 +23,7 @@
   let copiedId = $state<string | null>(null);
 
   function copyId(id: string): void {
-    window.sidebar.copy(id);
+    sidebar.copy(id);
     copiedId = id;
     setTimeout(() => {
       if (copiedId === id) copiedId = null;

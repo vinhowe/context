@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // The sidebar: where you are, the log as an outline, the entry box and the mode line, with the
   // finder, the ⌥Tab switcher and help over the log. State lives in lib/*.svelte.ts; this lays it
   // out and connects the window to main.
@@ -25,7 +26,7 @@
   // and the page says so, so the tools that look at it (scripts/cdp.ts) refuse to.
   const secret = $derived(panes.list.some((p) => p.view.secret || p.outline.hasActivePeek));
   $effect(() => {
-    window.sidebar.inPrivate(secret);
+    sidebar.inPrivate(secret);
     if (secret) document.documentElement.dataset.private = "";
     else delete document.documentElement.dataset.private;
   });
@@ -38,7 +39,7 @@
     if (!wide) strip = width;
   });
   $effect(() => {
-    window.sidebar.setColumns(wide ? panes.list.length : 1);
+    sidebar.setColumns(wide ? panes.list.length : 1);
   });
   // What ⌥Tab walks: each thread that comes on screen (viewed.svelte.ts).
   $effect.pre(() => {

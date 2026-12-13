@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Primary Context window (#context, main/context-window.ts): mounts the Context shell on the
   // same Electron process and LiveStore as the Sidebar strip, with a multi-pane workspace
   // multiplexer spanning embedded Chrome, Agent threads, Outliner, and native WebGPU Canvas.
@@ -58,18 +59,13 @@
     handleBrowserTabEvent,
     reconcileHydratedBrowserState,
   } from "./timeline/browser-bridge";
-  import {
-    activeUnlockedPrivateRoots,
-    buildTaskAgentRollups,
-    hiddenSurfacesForInactivePrivateTasks,
-    privateTabUidsInState,
-  } from "./timeline/privacy";
+  import { activeUnlockedPrivateRoots, buildVisibleWorkspaceCatalog, privateTabUidsInState } from "./timeline/privacy";
   import { fallbackLayoutForTask } from "./timeline/splits";
   import { TimelineStore } from "./timeline/store.svelte";
   import { resolveTaskAgentDefaults } from "./timeline/task-defaults";
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
-  import { agentLinkKey, isTaskBrowserScoped, isTaskPrivate, terminalLinkKey } from "./timeline/types";
+  import { isTaskBrowserScoped, isTaskPrivate } from "./timeline/types";
   import {
     applyContextOpenTarget,
     attachContextWindowListeners,
@@ -127,7 +123,7 @@
   function dismissAgentNotification(key: string, title?: string): void {
     activeNotifiedKeys.delete(key);
     const resolvedTitle = title ?? agentThreads.find((t) => t.key === key)?.title;
-    window.sidebar.contextNotifyDismiss(key, resolvedTitle);
+    sidebar.contextNotifyDismiss(key, resolvedTitle);
   }
 
   const canvasPalette = createCanvasPaletteBridge({
@@ -154,7 +150,6 @@
   const unlistedAgentKeys = $derived(agentUnlistedThreadKeys());
   const rawTerminals = $derived(agentTerminalSummaries());
   const rawLiveTabs = $derived(browserStore.snapshot.tabs);
-  const hiddenSurfaces = $derived(hiddenSurfacesForInactivePrivateTasks(timeline.state, rawAgentThreads));
 
   const unlockedPrivateRoots = $derived(
     outlinerStore.ready ? activeUnlockedPrivateRoots(timeline.state, outlinerStore.model) : [],
@@ -171,47 +166,28 @@
     });
   });
 
-  // Fail-closed surface lists: inactive private-task surfaces are stripped by default.
-  // Only internal reconcilers, baseline seeding, and non-leaky task urgency rollups should touch `raw*`.
-  const taskAgentRollups = $derived(
-    buildTaskAgentRollups(
+  // Single fail-closed privacy projection: inactive private-task surfaces are stripped once here.
+  // Only internal reconcilers and baseline seeding should touch `raw*`.
+  const visibleCatalog = $derived(
+    buildVisibleWorkspaceCatalog(
       timeline.state,
-      new Map(rawAgentThreads.map((t) => [t.key, t.status ?? "idle"])),
+      {
+        liveTabs: rawLiveTabs,
+        agentSections: rawAgentSections,
+        agentThreads: rawAgentThreads,
+        canvasBoards: rawCanvasBoards,
+        terminals: rawTerminals,
+      },
       rollupAgentStatuses,
     ),
   );
-  const liveTabs = $derived(rawLiveTabs.filter((t) => !hiddenSurfaces.tabs.has(t.uid)));
-  const agentSections = $derived(
-    hiddenSurfaces.agents.size === 0
-      ? rawAgentSections
-      : rawAgentSections.map((machine) => ({
-          ...machine,
-          projects: machine.projects.map((project) => ({
-            ...project,
-            threads: project.threads.filter(
-              (t) => !hiddenSurfaces.agents.has(agentLinkKey(t.environmentId, t.threadId)),
-            ),
-            archivedThreads: project.archivedThreads.filter(
-              (t) => !hiddenSurfaces.agents.has(agentLinkKey(t.environmentId, t.threadId)),
-            ),
-          })),
-        })),
-  );
-  const agentThreads = $derived(
-    rawAgentThreads.filter((a) => !hiddenSurfaces.agents.has(agentLinkKey(a.environmentId, a.threadId))),
-  );
-  const canvasBoards = $derived(rawCanvasBoards.filter((b) => !hiddenSurfaces.boards.has(b.id)));
-  const terminals = $derived.by(() => {
-    const customTitles = timeline.state.terminalTitles;
-    const visible = rawTerminals.filter(
-      (t) => !hiddenSurfaces.terminals.has(terminalLinkKey(t.environmentId, t.threadId, t.terminalId)),
-    );
-    if (!customTitles) return visible;
-    return visible.map((t) => {
-      const custom = customTitles[terminalLinkKey(t.environmentId, t.threadId, t.terminalId)];
-      return custom && custom !== t.title ? { ...t, title: custom } : t;
-    });
-  });
+  const hiddenSurfaces = $derived(visibleCatalog.hiddenSurfaces);
+  const taskAgentRollups = $derived(visibleCatalog.taskAgentRollups);
+  const liveTabs = $derived(visibleCatalog.liveTabs);
+  const agentSections = $derived(visibleCatalog.agentSections);
+  const agentThreads = $derived(visibleCatalog.agentThreads);
+  const canvasBoards = $derived(visibleCatalog.canvasBoards);
+  const terminals = $derived(visibleCatalog.terminals);
   const isActiveTaskPrivate = $derived(Boolean(timeline.activeTask && isTaskPrivate(timeline.activeTask)));
   const contextSecret = $derived(isActiveTaskPrivate || outlinerSecret);
 
@@ -302,7 +278,7 @@
       for (const alert of alerts) {
         activeNotifiedKeys.add(alert.key);
         if (lastDismissedAgentKey === alert.key) lastDismissedAgentKey = null;
-        window.sidebar.contextNotify({
+        sidebar.contextNotify({
           key: alert.key,
           environmentId: alert.environmentId,
           threadId: alert.threadId,
@@ -384,11 +360,11 @@
   // invariant-ignore: no-unreasoned-effect -- enforces window-level content protection across all panes while a private task is active or an inline peek is open
   $effect(() => {
     const secret = contextSecret;
-    window.sidebar.inPrivate(secret);
+    sidebar.inPrivate(secret);
     if (secret) document.documentElement.dataset.private = "true";
     else delete document.documentElement.dataset.private;
     return () => {
-      window.sidebar.inPrivate(false);
+      sidebar.inPrivate(false);
       delete document.documentElement.dataset.private;
     };
   });
@@ -573,7 +549,7 @@
     const json = JSON.stringify(plans);
     if (json === lastUsageLimitsJson) return;
     lastUsageLimitsJson = json;
-    window.sidebar.statsSetUsageLimits(plans.map((p) => ({ ...p, windows: [...p.windows] })));
+    sidebar.statsSetUsageLimits(plans.map((p) => ({ ...p, windows: [...p.windows] })));
   });
 
   onMount(() => {
@@ -603,27 +579,27 @@
     const stopTimelineClock = timeline.startClock();
     void outlinerStore.init().catch(() => undefined);
     canvasBoardsStore.ensureLoaded();
-    void window.sidebar.storeOptions().then((opts) => {
+    void sidebar.storeOptions().then((opts) => {
       issuesUrl = httpBaseFromHub(opts.hub);
       canvasServer = opts.canvasServer ?? null;
       storeReady = true;
       void canvasBoardsStore.refresh();
     });
-    void window.sidebar.buildInfo().then((info) => (buildInfo = info));
-    window.sidebar.onUpdateChanged((pending) => {
+    void sidebar.buildInfo().then((info) => (buildInfo = info));
+    const stopUpdateChanged = sidebar.onUpdateChanged((pending) => {
       buildInfo = mergePendingUpdate(buildInfo, pending);
     });
-    window.sidebar.onContextNavigate((target) => {
+    const stopContextNavigate = sidebar.onContextNavigate((target) => {
       if (target.kind === "providers") {
         agentsRoute.openProviders(target.environmentId);
         return;
       }
       navTargets = applyContextOpenTarget(navTargets, target, () => ++navSeq, ctrl);
     });
-    window.sidebar.onStatsRefreshUsageLimits(() => {
+    const stopRefreshUsageLimits = sidebar.onStatsRefreshUsageLimits(() => {
       void refreshAgentUsageLimits();
     });
-    window.sidebar.contextReady();
+    sidebar.contextReady();
     const stopListeners = attachContextWindowListeners({
       isMac,
       isOverlayOpen: () => ctrl.overlayOpen || mruStore.mode !== "closed",
@@ -754,6 +730,9 @@
       delete window.__contextMemoryProbe;
       delete window.__contextDebug;
       privacyContext.setUnlockedRoots([]);
+      stopUpdateChanged();
+      stopContextNavigate();
+      stopRefreshUsageLimits();
       stopListeners();
       stopBrowserOverlayEvents();
       disconnectOverlay();
@@ -800,13 +779,13 @@
       hiddenThreadKeys={hiddenSurfaces.agents}
       onMruStep={(delta) => ctrl.stepTasks(delta)}
       onSplitThread={(envId, threadId) => ctrl.openAgentThread(envId, threadId, true)}
-      onCaptureScreenshot={() => window.sidebar.reviewCapture()}
+      onCaptureScreenshot={() => sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
       {newThreadDefaults}
       onNewThreadChoice={handleNewThreadChoice}
-      onRestartToUpdate={() => window.sidebar.restartToUpdate()}
-      fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
-      fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}
+      onRestartToUpdate={() => sidebar.restartToUpdate()}
+      fetchLinkTitle={(url) => sidebar.linkTitle(url)}
+      fetchLinkIcon={(url) => sidebar.linkIcon(url)}
     >
       {#snippet sidebarNavExtra()}
         <TimelineNavControls />

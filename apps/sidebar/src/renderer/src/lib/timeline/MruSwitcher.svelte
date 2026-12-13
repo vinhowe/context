@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sidebar } from "$lib/ipc";
   // Headless coordinator for hold-tap-release vertical MRU switchers projected onto Layer 2 (#overlay):
   // - Ctrl+Tab across Tasks (`onTaskCycle` from hardware CONTROL_FLAG poll)
   // - Option+Tab within Active Workspace (`onCycle` from hardware OPTION_FLAG poll)
@@ -107,7 +108,7 @@
   function onKeyDown(event: KeyboardEvent): void {
     if (event.isComposing || document.querySelector("[data-dev-shield]") !== null) return;
     if (mru.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "t") {
-      window.sidebar.contextCycleEnd();
+      sidebar.contextCycleEnd();
       mru.closeWorkspace();
       mru.closeTasks();
       return;
@@ -116,27 +117,27 @@
       mru.handleKeyDown(
         event,
         (task) => {
-          window.sidebar.contextCycleEnd();
+          sidebar.contextCycleEnd();
           commitTaskAtomically(task);
         },
         (item, split) => {
-          window.sidebar.contextCycleEnd();
+          sidebar.contextCycleEnd();
           commitWorkspaceAtomically(item, split);
         },
       )
     ) {
-      if (!mru.open) window.sidebar.contextCycleEnd();
+      if (!mru.open) sidebar.contextCycleEnd();
       event.preventDefault();
       event.stopImmediatePropagation();
     }
   }
 
   onMount(() => {
-    window.sidebar.onCycle((phase) => {
+    const stopCycle = sidebar.onCycle((phase) => {
       if (phase.phase === "start") mruStore.close();
       ctrl.handleOptionCycle(phase, commitWorkspaceAtomically);
     });
-    window.sidebar.onTaskCycle((phase) => {
+    const stopTaskCycle = sidebar.onTaskCycle((phase) => {
       if (phase.phase === "start") mruStore.close();
       ctrl.handleControlCycle(phase, commitTaskAtomically);
     });
@@ -146,11 +147,11 @@
       } else if (event.type === "step") {
         mru.stepTaskIndex(event.delta);
       } else if (event.type === "commit") {
-        window.sidebar.contextCycleEnd();
+        sidebar.contextCycleEnd();
         const explicit = event.index !== undefined ? mru.taskList[event.index] : undefined;
         mru.commitTask(commitTaskAtomically, explicit);
       } else {
-        window.sidebar.contextCycleEnd();
+        sidebar.contextCycleEnd();
         mru.closeTasks();
       }
     });
@@ -160,16 +161,18 @@
       } else if (event.type === "step") {
         mru.stepWorkspaceIndex(event.delta);
       } else if (event.type === "commit") {
-        window.sidebar.contextCycleEnd();
+        sidebar.contextCycleEnd();
         const explicit = event.index !== undefined ? mru.workspaceItems[event.index] : undefined;
         mru.commitWorkspace(commitWorkspaceAtomically, explicit, event.split);
       } else {
-        window.sidebar.contextCycleEnd();
+        sidebar.contextCycleEnd();
         mru.closeWorkspace();
       }
     });
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      stopCycle();
+      stopTaskCycle();
       stopTaskEvents?.();
       stopWorkspaceEvents?.();
       overlayClient?.setSlot("mru", null);

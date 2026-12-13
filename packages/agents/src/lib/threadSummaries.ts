@@ -2,7 +2,6 @@ import { machineNote } from "./formItems";
 import { connectionPhase, machines } from "./machines";
 import {
   buildProjectGroups,
-  isListedTopLevelThread,
   machineActivityMs,
   projectActivityMs,
   sortMachineSections,
@@ -10,10 +9,9 @@ import {
   threadNavKey,
   type SidebarMachineSection,
 } from "./sidebarSections";
-import { shellView, threadQuestionPreview, type EnvironmentId, type ThreadId } from "./t3";
+import { shellView, threadQuestionPreview, unlistedThreadKeys, type EnvironmentId, type ThreadId } from "./t3";
 import {
   agentStatusNeedsAttention,
-  deriveSubagentPendingRequests,
   presentAgentThread,
   resolveAgentThreadStatus,
   resolveEffectiveLastVisitedAt,
@@ -92,35 +90,16 @@ export interface AgentSidebarMachineSummary {
   readonly projects: readonly AgentSidebarProjectSummary[];
 }
 
-function collectActiveThreadKeys(): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const machine of machines()) {
-    const shell = shellView(machine.id);
-    for (const thread of shell.threads) {
-      if (!thread.archivedAt) keys.add(threadNavKey(machine.id, thread.id));
-    }
-  }
-  return keys;
-}
-
-/** Keys (`envId/threadId`) of non-listed child threads (subagents, side chats, workflow steps, delegated children). */
+/** Keys (`envId/threadId`) of non-listed child threads (subagents, side chats, workflow steps, delegated children, and moved copies). */
 export function agentUnlistedThreadKeys(): ReadonlySet<string> {
-  const knownActiveKeys = collectActiveThreadKeys();
   const out = new Set<string>();
   for (const machine of machines()) {
-    const shell = shellView(machine.id);
-    for (const thread of shell.threads) {
-      if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(machine.id, thread.id));
-    }
-    for (const thread of shell.archivedThreads) {
-      if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(machine.id, thread.id));
-    }
+    for (const key of unlistedThreadKeys(machine.id)) out.add(key);
   }
   return out;
 }
 
 function buildSortedMachineSections(): readonly SidebarMachineSection[] {
-  const allActiveThreadKeys = collectActiveThreadKeys();
   return sortMachineSections(
     machines().map((machine) => {
       const shell = shellView(machine.id);
@@ -131,7 +110,7 @@ function buildSortedMachineSections(): readonly SidebarMachineSection[] {
         status: shell.status,
         groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
           connectionPhase: phase,
-          allActiveThreadKeys,
+          subagentPendingRequests: shell.subagentPendingRequests,
           localVisitedAt,
           questionPreview: threadQuestionPreview,
         }),
@@ -186,7 +165,7 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
   const out: AgentThreadSummary[] = [];
   for (const section of buildSortedMachineSections()) {
     const shell = shellView(section.machine.id);
-    const subagentRequests = deriveSubagentPendingRequests(shell.threads);
+    const subagentRequests = shell.subagentPendingRequests;
     for (const group of section.groups) {
       for (const entry of group.entries) {
         const presented = presentAgentThread(

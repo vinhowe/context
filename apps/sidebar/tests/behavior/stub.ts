@@ -23,7 +23,7 @@ interface TestHooks {
   picture?: string;
   /** The hub unreachable (every connection dropped, and none taken) or back. */
   hubDown?: (down: boolean) => void;
-  on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => void;
+  on: <K extends keyof Pushes>(channel: K) => (cb: (payload: Pushes[K]) => void) => () => void;
   record: (name: string, args: unknown) => void;
   newId: () => string;
   pushMap?: Record<string, keyof Pushes>;
@@ -50,7 +50,13 @@ function installHooks(): void {
       for (const cb of listeners[name] ?? []) cb(payload);
     },
     on: (name) => (cb) => {
-      (listeners[name] ??= []).push(cb as (payload: unknown) => void);
+      const list = (listeners[name] ??= []);
+      const fn = cb as (payload: unknown) => void;
+      list.push(fn);
+      return () => {
+        const idx = list.indexOf(fn);
+        if (idx >= 0) list.splice(idx, 1);
+      };
     },
     record: (name, args) => {
       calls.push(`${name} ${JSON.stringify(structuredClone(args))}`);
@@ -285,7 +291,7 @@ function installWindowApi(): void {
   }) as unknown as SidebarApi;
 }
 
-const installPushSpec = `window.__test.pushMap = ${JSON.stringify(CORE_IPC_SPEC.on)};`;
+const installPushSpec = `window.__test.pushMap = ${JSON.stringify(CORE_IPC_SPEC.listen)};`;
 
 /** Installed in this order. */
 export const STUB: readonly (string | (() => void))[] = [

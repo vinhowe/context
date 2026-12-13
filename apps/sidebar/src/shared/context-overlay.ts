@@ -3,9 +3,25 @@
 import type { QuickSwitcherOverlayEvent, QuickSwitcherOverlaySnapshot } from "@context/agents";
 import type { OverlayRect } from "./browser-overlay";
 
-export type ContextOverlayBounds =
-  | { readonly kind: "full" }
-  | { readonly kind: "rect"; readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+export interface ContextOverlayRectBounds {
+  readonly kind: "rect";
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type ContextOverlayBounds = { readonly kind: "full" } | ContextOverlayRectBounds;
+
+/**
+ * Placement invariant for visible Layer 2 overlays:
+ * - `focus: true` (modal overlays like MRU or QuickSwitcher) may claim the full window or a rect.
+ * - `focus: false` (non-focusing overlays like omnibox, session menu, or drag ghosts) must supply
+ *   an explicit `rect` so Layer 2 can never blanket Layer 0's sidebar or pointer targets.
+ */
+export type ContextOverlayPlacement =
+  | { readonly focus: true; readonly bounds: ContextOverlayBounds }
+  | { readonly focus: false; readonly bounds: ContextOverlayRectBounds };
 
 export interface MruTaskOverlayRow {
   readonly id: string;
@@ -73,12 +89,19 @@ export type ContextOverlaySurface =
     }
   | { readonly kind: "stage-drop"; readonly state: StageDropOverlayState };
 
-export interface ContextOverlayUpdate {
-  readonly seq: number;
-  readonly focus: boolean;
-  readonly bounds: ContextOverlayBounds;
-  readonly surface: ContextOverlaySurface;
-}
+export type ContextOverlayActiveSurface = Exclude<ContextOverlaySurface, { readonly kind: "none" }>;
+
+export type ContextOverlayUpdate =
+  | (ContextOverlayPlacement & {
+      readonly seq: number;
+      readonly surface: ContextOverlayActiveSurface;
+    })
+  | {
+      readonly seq: number;
+      readonly focus: false;
+      readonly bounds: ContextOverlayBounds;
+      readonly surface: { readonly kind: "none" };
+    };
 
 export interface ContextOverlayPresented {
   readonly seq: number;

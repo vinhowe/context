@@ -1,6 +1,7 @@
 // What the whole window shares besides the model: the overlay that's up, the in-place editor,
 // the mode line's message, and the window's own status. Components, key bindings and main's
 // signals all read and write it here.
+import { sidebar } from "$lib/ipc";
 import { tick } from "svelte";
 import type { EditorView } from "@codemirror/view";
 import type { Span } from "$shared/buffers";
@@ -167,5 +168,5 @@ export function escape(): void {
 
 /** Dock, hide, side, width: main applies it and answers with where things stand. */
 export async function setLayout(change: LayoutChange): Promise<void> {
-  ui.status = await window.sidebar.setLayout(change);
+  ui.status = await sidebar.setLayout(change);
 }

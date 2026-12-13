@@ -2,26 +2,25 @@
 // Projects shell-owned overlays (MRU, QuickSwitcher, session menu, omnibox, stage-drop) by priority,
 // routes user events back from #overlay, and holds closing transitions across a layout flush so
 // Layer 1 browser swaps reveal atomically without cross-task tab flashes.
+import { sidebar } from "$lib/ipc";
 import type {
   QuickSwitcherOverlayBridge,
   QuickSwitcherOverlayEvent,
   QuickSwitcherOverlaySnapshot,
 } from "@context/agents";
 import type {
-  ContextOverlayBounds,
+  ContextOverlayActiveSurface,
   ContextOverlayEvent,
-  ContextOverlaySurface,
+  ContextOverlayPlacement,
   ContextOverlayUpdate,
 } from "$shared/context-overlay";
 import { getContext, setContext, tick } from "svelte";
 
 export type ContextOverlaySlotId = "mru" | "quick-switcher" | "session-menu" | "omnibox" | "stage-drop";
 
-export interface ContextOverlaySlotSpec {
-  readonly focus: boolean;
-  readonly bounds: ContextOverlayBounds;
-  readonly surface: Exclude<ContextOverlaySurface, { readonly kind: "none" }>;
-}
+export type ContextOverlaySlotSpec = ContextOverlayPlacement & {
+  readonly surface: ContextOverlayActiveSurface;
+};
 
 type TargetEvent<T extends ContextOverlayEvent["target"]> = Extract<ContextOverlayEvent, { readonly target: T }>;
 type TargetHandler<T extends ContextOverlayEvent["target"]> = (event: TargetEvent<T>) => void;
@@ -49,23 +48,6 @@ function nextAnimationFrame(): Promise<void> {
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => resolve());
     else setTimeout(resolve, 0);
   });
-}
-
-/**
- * Strip Svelte 5 `$state` Proxy wrappers recursively before crossing Electron's `contextBridge`
- * (whose V8 structured-clone throws `An object could not be cloned` on any Proxy).
- */
-export function toPlainClone<T>(value: T): T {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) {
-    return (value as readonly unknown[]).map((item) => toPlainClone(item)) as unknown as T;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (entry === undefined || typeof entry === "function" || typeof entry === "symbol") continue;
-    out[key] = toPlainClone(entry);
-  }
-  return out as T;
 }
 
 export class ContextOverlayClient {
@@ -107,7 +89,7 @@ export class ContextOverlayClient {
   };
 
   connect(): () => void {
-    const stop = window.sidebar.onContextOverlayEvent((event) => {
+    const stop = sidebar.onContextOverlayEvent((event) => {
       const set = this.handlers.get(event.target);
       if (!set) return;
       for (const handler of [...set]) handler(event);
@@ -205,12 +187,11 @@ export class ContextOverlayClient {
       const spec = this.slots.get(id);
       if (spec) {
         this.activeSlot = id;
-        this.send({
-          seq: ++this.seq,
-          focus: spec.focus,
-          bounds: spec.bounds,
-          surface: spec.surface,
-        });
+        this.send(
+          spec.focus
+            ? { seq: ++this.seq, focus: true, bounds: spec.bounds, surface: spec.surface }
+            : { seq: ++this.seq, focus: false, bounds: spec.bounds, surface: spec.surface },
+        );
         return;
       }
     }
@@ -225,6 +206,6 @@ export class ContextOverlayClient {
   }
 
   private send(update: ContextOverlayUpdate): void {
-    window.sidebar.contextOverlayUpdate(toPlainClone(update));
+    sidebar.contextOverlayUpdate(update);
   }
 }

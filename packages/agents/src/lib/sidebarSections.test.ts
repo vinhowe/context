@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ThreadShell } from "./t3";
 import { envId, makeProject, makeThread, projectId, threadId, ts } from "../test/fixtures";
 import {
   archiveSectionKey,
@@ -177,5 +178,62 @@ describe("sidebarSections", () => {
       [],
     );
     expect(groups[0]?.entries.map((e) => e.thread.id)).toEqual(["fork-1", "parent"]);
+  });
+
+  it("hides departed handoff copies when their continuation is active and preserves pre-computed subagent request rollups", () => {
+    const baseStatusFields = {
+      pendingRuntimeRequest: null,
+      pendingUserInputQuestions: [],
+      modelSelection: { instanceId: "antigravity", model: "gemini" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      worktreePath: null,
+      latestRunId: null,
+      latestRunStatus: null,
+      latestRunCompletedAt: null,
+      latestRunStopRequested: false,
+      latestRunBackgroundWake: false,
+      activeBackgroundWork: null,
+      lastVisitedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      hasActionableProposedPlan: false,
+      itemCount: 0,
+      visibleItemCount: 0,
+      deletedAt: null,
+    };
+    const movedCopy = {
+      ...makeThread("copy-1", "p1", { userAuthoredMs: 300, createdMs: 50 }),
+      ...baseStatusFields,
+      handoff: {
+        state: "departed",
+        handoffId: "h1",
+        environmentId: envId("env-remote"),
+        label: "remote",
+        threadId: threadId("cont-1"),
+      },
+    } as unknown as ThreadShell;
+    const orphanCopy = {
+      ...makeThread("copy-2", "p1", { userAuthoredMs: 250, createdMs: 50 }),
+      ...baseStatusFields,
+      handoff: {
+        state: "departed",
+        handoffId: "h2",
+        environmentId: envId("env-offline"),
+        label: "offline",
+        threadId: threadId("missing-1"),
+      },
+    } as unknown as ThreadShell;
+    const parent = {
+      ...makeThread("parent", "p1", { userAuthoredMs: 100, createdMs: 50 }),
+      ...baseStatusFields,
+    } as unknown as ThreadShell;
+
+    const groups = buildProjectGroups(ENV, [makeProject("p1")], [movedCopy, orphanCopy, parent], [], {
+      allActiveThreadKeys: new Set([`${ENV}/copy-1`, `${ENV}/copy-2`, `${ENV}/parent`, "env-remote/cont-1"]),
+      subagentPendingRequests: new Map([[threadId("parent"), "approval"]]),
+    });
+    expect(groups[0]?.entries.map((e) => e.thread.id)).toEqual(["copy-2", "parent"]);
+    expect(groups[0]?.entries.find((e) => e.thread.id === "parent")?.status).toBe("approval");
   });
 });

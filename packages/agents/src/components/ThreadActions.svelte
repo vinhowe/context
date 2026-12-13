@@ -5,7 +5,14 @@
   import { nav } from "../keys/nav.svelte";
   import { copy, plain } from "../lib/copy";
   import { route } from "../lib/route.svelte";
-  import { archiveThread, shellView, threadState, unarchiveThread, type EnvironmentId, type ThreadId } from "../lib/t3";
+  import {
+    archiveThread,
+    rawThreadById,
+    threadState,
+    unarchiveThread,
+    type EnvironmentId,
+    type ThreadId,
+  } from "../lib/t3";
   import Text from "./Text.svelte";
 
   /**
@@ -32,11 +39,7 @@
   const needsDetail = $derived(archivedProp === undefined || titleProp === undefined);
   const detail = $derived(needsDetail ? threadState(environmentId, threadId) : null);
   const projection = $derived(detail ? Option.getOrUndefined(detail.data) : undefined);
-  const shellThread = $derived.by(() => {
-    if (!needsDetail) return undefined;
-    const shell = shellView(environmentId);
-    return shell.threads.find((t) => t.id === threadId) ?? shell.archivedThreads.find((t) => t.id === threadId);
-  });
+  const shellThread = $derived(needsDetail ? rawThreadById(environmentId, threadId) : undefined);
 
   const resolvedTitle = $derived(titleProp ?? shellThread?.title ?? projection?.thread.title);
   const resolvedArchived = $derived(archivedProp ?? Boolean(shellThread?.archivedAt ?? projection?.thread.archivedAt));

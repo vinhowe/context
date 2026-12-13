@@ -1,4 +1,5 @@
-// Renderer-side ReviewTransport bridging @context/dev-review over window.sidebar IPC (plain values only).
+// Renderer-side ReviewTransport bridging @context/dev-review over sidebar IPC (plain values only).
+import { sidebar } from "$lib/ipc";
 import type { ReviewImageInput, ReviewPinInput, ReviewTransport } from "@context/dev-review";
 
 function cloneReviewImage(image: ReviewImageInput): ReviewImageInput {
@@ -31,29 +32,29 @@ function withCanvasPerfBody(existing: string | undefined): string | undefined {
 export function createSidebarReviewTransport(): ReviewTransport {
   return {
     load() {
-      return window.sidebar.reviewLoad();
+      return sidebar.reviewLoad();
     },
     loadBuildSummary(sha, app) {
-      return window.sidebar.reviewBuildInfo(sha, app);
+      return sidebar.reviewBuildInfo(sha, app);
     },
     loadPendingUpdate() {
-      return window.sidebar.pendingUpdate();
+      return sidebar.pendingUpdate();
     },
     onPendingUpdateChanged(cb) {
-      window.sidebar.onUpdateChanged(cb);
+      return sidebar.onUpdateChanged(cb);
     },
     restartToUpdate() {
-      window.sidebar.restartToUpdate();
+      sidebar.restartToUpdate();
     },
     createPin(input) {
       const body = withCanvasPerfBody(input.body);
-      return window.sidebar.reviewCreate(toPinPayload({ ...input, ...(body ? { body } : {}) }));
+      return sidebar.reviewCreate(toPinPayload({ ...input, ...(body ? { body } : {}) }));
     },
     dismissPin(id) {
-      return window.sidebar.reviewDismiss(id);
+      return sidebar.reviewDismiss(id);
     },
     saveCopy(id, update, meta) {
-      return window.sidebar.reviewCopy({
+      return sidebar.reviewCopy({
         id,
         status: update.status,
         ...(update.template !== undefined ? { template: update.template } : {}),
@@ -62,7 +63,7 @@ export function createSidebarReviewTransport(): ReviewTransport {
       });
     },
     captureScreenshot(rect) {
-      return window.sidebar.reviewCapture(rect);
+      return sidebar.reviewCapture(rect);
     },
     async acquireVideoStream() {
       const mediaDevices = navigator.mediaDevices as MediaDevices | undefined;
@@ -71,7 +72,7 @@ export function createSidebarReviewTransport(): ReviewTransport {
       return { stream, owned: true };
     },
     openTracker(issueId) {
-      window.sidebar.openContext({ kind: "issues", ...(issueId ? { issueId } : {}) });
+      sidebar.openContext({ kind: "issues", ...(issueId ? { issueId } : {}) });
     },
   };
 }

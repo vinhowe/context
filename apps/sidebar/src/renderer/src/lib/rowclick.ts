@@ -1,6 +1,7 @@
 // A click on an entry's row: in the open editor it's the editor's (it keeps the keyboard), on a
 // reference's chip it goes to that entry, on a link it opens in the browser, and anywhere else it
 // selects the row.
+import { sidebar } from "$lib/ipc";
 import { goToEntry } from "./goto";
 import { used } from "./usage";
 
@@ -23,7 +24,7 @@ export function rowClick(e: MouseEvent, select: () => void): void {
   if (a?.href) {
     e.preventDefault();
     used("open.link", "click");
-    window.sidebar.openExternal(a.href);
+    sidebar.openExternal(a.href);
     return;
   }
   used("click.row", "click");

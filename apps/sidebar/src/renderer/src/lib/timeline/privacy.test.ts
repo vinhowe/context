@@ -7,6 +7,7 @@ import { loadTimelineState, saveTimelineState } from "./parse";
 import {
   activeUnlockedPrivateRoots,
   buildTaskAgentRollups,
+  buildVisibleWorkspaceCatalog,
   hiddenSurfacesForInactivePrivateTasks,
   isExactNameMatch,
   partitionForTask,
@@ -340,5 +341,82 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
       kind: "attention",
       count: 2,
     });
+  });
+
+  it("filters every live surface through buildVisibleWorkspaceCatalog and applies custom terminal titles", () => {
+    const priv = makeTask("t-priv", "Private", {
+      private: true,
+      tabUids: ["tab-priv"],
+      agentThreads: [{ environmentId: "e1", threadId: "th-priv", title: "Secret" }],
+      canvasBoards: [{ boardId: "brd-priv", title: "Private board" }],
+      terminals: [{ environmentId: "e1", threadId: "th-priv", terminalId: "term-1", title: "zsh" }],
+    });
+    const pub = makeTask("t-pub", "Public", {
+      tabUids: ["tab-pub"],
+      agentThreads: [{ environmentId: "e1", threadId: "th-pub", title: "Public" }],
+      canvasBoards: [{ boardId: "brd-pub", title: "Public board" }],
+      terminals: [{ environmentId: "e1", threadId: "th-pub", terminalId: "term-1", title: "zsh" }],
+    });
+    const state: TimelineState = {
+      version: 1,
+      activeTaskId: "t-pub",
+      tasks: [priv, pub],
+      sessions: [],
+      terminalTitles: { "e1/th-pub/term-1": "dev server" },
+    };
+
+    const catalog = buildVisibleWorkspaceCatalog(
+      state,
+      {
+        liveTabs: [{ uid: "tab-priv" }, { uid: "tab-pub" }],
+        agentSections: [
+          {
+            projects: [
+              {
+                threads: [
+                  { environmentId: "e1", threadId: "th-priv" },
+                  { environmentId: "e1", threadId: "th-priv-child" },
+                  { environmentId: "e1", threadId: "th-pub" },
+                ],
+                archivedThreads: [{ environmentId: "e1", threadId: "th-priv" }],
+              },
+            ],
+          },
+        ],
+        agentThreads: [
+          { key: "e1/th-priv", environmentId: "e1", threadId: "th-priv", status: "input" as const },
+          {
+            key: "e1/th-priv-child",
+            environmentId: "e1",
+            threadId: "th-priv-child",
+            parentThreadId: "th-priv",
+            status: "working" as const,
+          },
+          { key: "e1/th-pub", environmentId: "e1", threadId: "th-pub", status: "done" as const },
+        ],
+        canvasBoards: [{ id: "brd-priv" }, { id: "brd-pub" }],
+        terminals: [
+          { environmentId: "e1", threadId: "th-priv", terminalId: "term-1", title: "zsh" },
+          { environmentId: "e1", threadId: "th-pub", terminalId: "term-1", title: "zsh" },
+        ],
+      },
+      (statuses) => {
+        const input = statuses.filter((s) => s === "input").length;
+        if (input > 0) return { kind: "attention", count: input };
+        const done = statuses.filter((s) => s === "done").length;
+        return done > 0 ? { kind: "done", count: done } : null;
+      },
+    );
+
+    expect(catalog.liveTabs.map((t) => t.uid)).toEqual(["tab-pub"]);
+    expect(catalog.agentThreads.map((t) => t.threadId)).toEqual(["th-pub"]);
+    expect(catalog.agentSections[0]?.projects[0]?.threads.map((t) => t.threadId)).toEqual(["th-pub"]);
+    expect(catalog.agentSections[0]?.projects[0]?.archivedThreads).toEqual([]);
+    expect(catalog.canvasBoards.map((b) => b.id)).toEqual(["brd-pub"]);
+    expect(catalog.terminals).toEqual([
+      { environmentId: "e1", threadId: "th-pub", terminalId: "term-1", title: "dev server" },
+    ]);
+    expect(catalog.taskAgentRollups.get("t-priv")).toEqual({ kind: "attention", count: 1 });
+    expect(catalog.taskAgentRollups.get("t-pub")).toEqual({ kind: "done", count: 1 });
   });
 });

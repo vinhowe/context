@@ -22,6 +22,7 @@ type InvariantRule =
   | "invariant/no-lucide-icons"
   | "invariant/no-webgl"
   | "invariant/no-raw-resize-observer"
+  | "invariant/no-raw-window-sidebar"
   | "invariant/no-raw-popover-api"
   | "invariant/no-window-viewport-in-embedded-canvas"
   | "invariant/no-raw-focusout-close"
@@ -187,6 +188,19 @@ const PER_FILE_RULES: readonly RegexRule<InvariantRule>[] = [
     re: /\bnew\s+ResizeObserver\s*\(/g,
     subject: "new ResizeObserver",
     message: "Use the shared observeResize() singleton from $lib/resize instead of new ResizeObserver().",
+  },
+  {
+    rule: "invariant/no-raw-window-sidebar",
+    target: "allComments",
+    match: (f) =>
+      f.startsWith("apps/sidebar/src/renderer/src/") &&
+      f !== "apps/sidebar/src/renderer/src/lib/ipc.ts" &&
+      !isTestFile(f) &&
+      (f.endsWith(".ts") || f.endsWith(".svelte")),
+    re: /\bwindow\.sidebar\b/g,
+    subject: "window.sidebar",
+    message:
+      "Import `sidebar` from `$lib/ipc` instead of calling raw `window.sidebar` directly so Svelte `$state` proxies are unwrapped before Electron's structured-clone IPC boundary.",
   },
   {
     rule: "invariant/no-unreasoned-effect",

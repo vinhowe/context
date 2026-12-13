@@ -1,3 +1,4 @@
+import type { PendingSubagentRequest } from "@t3tools/client-runtime/state/models";
 import { isListedThreadLineage } from "@t3tools/contracts";
 import type { Machine } from "./machines";
 import type { EnvironmentId, Project, ThreadId, ThreadShell } from "./t3";
@@ -14,18 +15,27 @@ export const threadNavKey = (environmentId: EnvironmentId, threadId: ThreadId): 
   `${environmentId}/${threadId}`;
 
 /**
- * Matches upstream T3 Code's `isShownUnderParent`: subagents, side chats, workflow steps, and
- * delegated tasks whose delegating parent is listed live inside their parent's view — never in
- * top-level thread lists, switchers, or task sidebars.
+ * Matches upstream T3 Code's `isShownUnderParent` + `movedThreadCopyKeys`: subagents, side chats,
+ * workflow steps, delegated tasks whose delegating parent is listed, and departed handoff copies
+ * whose continuation is listed never appear in top-level thread lists, switchers, or task sidebars.
  */
 export function isListedTopLevelThread(
-  thread: Pick<ThreadShell, "delegatedFrom"> & { readonly lineage?: ThreadShell["lineage"] | undefined },
+  thread: Pick<ThreadShell, "delegatedFrom"> & {
+    readonly lineage?: ThreadShell["lineage"] | undefined;
+    readonly handoff?: ThreadShell["handoff"] | undefined;
+  },
   knownActiveThreadKeys?: ReadonlySet<string>,
 ): boolean {
   if (thread.lineage && !isListedThreadLineage(thread.lineage)) return false;
-  if (thread.delegatedFrom != null && knownActiveThreadKeys) {
-    const parentKey = `${thread.delegatedFrom.environmentId}/${thread.delegatedFrom.threadId}`;
-    if (knownActiveThreadKeys.has(parentKey)) return false;
+  if (knownActiveThreadKeys) {
+    if (thread.delegatedFrom != null) {
+      const parentKey = `${thread.delegatedFrom.environmentId}/${thread.delegatedFrom.threadId}`;
+      if (knownActiveThreadKeys.has(parentKey)) return false;
+    }
+    if (thread.handoff?.state === "departed") {
+      const continuationKey = `${thread.handoff.environmentId}/${thread.handoff.threadId}`;
+      if (knownActiveThreadKeys.has(continuationKey)) return false;
+    }
   }
   return true;
 }
@@ -48,6 +58,8 @@ export interface SidebarThreadEntry {
 export interface ProjectGroupsStatusOptions {
   readonly connectionPhase?: string | undefined;
   readonly allActiveThreadKeys?: ReadonlySet<string> | undefined;
+  /** Pre-computed subagent pending requests from raw shell threads (used when `activeThreads` is already filtered). */
+  readonly subagentPendingRequests?: ReadonlyMap<ThreadId, PendingSubagentRequest> | undefined;
   readonly localVisitedAt?: (environmentId: EnvironmentId, threadId: ThreadId) => string | undefined;
   readonly questionPreview?: (
     environmentId: EnvironmentId,
@@ -192,7 +204,9 @@ export function buildProjectGroups(
   const knownActiveKeys =
     statusOptions?.allActiveThreadKeys ??
     new Set(activeThreads.filter((t) => !t.archivedAt).map((t) => threadNavKey(environmentId, t.id)));
-  const subagentRequests = statusOptions ? deriveSubagentPendingRequests(activeThreads) : null;
+  const subagentRequests = statusOptions
+    ? (statusOptions.subagentPendingRequests ?? deriveSubagentPendingRequests(activeThreads))
+    : null;
   return projects
     .filter((project) => !project.archivedAt)
     .map((project) => {

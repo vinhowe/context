@@ -19,7 +19,7 @@ import { AsyncResult } from "effect/reactivity";
 import { read, registry } from "./atoms.svelte";
 import { environmentId as localEnvironmentId, machines } from "./machines";
 import { runtime } from "./runtime";
-import { server, settle, shellView } from "./t3";
+import { rawThreadById, server, settle, shellView, type ThreadId } from "./t3";
 
 export interface AgentTerminalSummary {
   readonly key: string;
@@ -90,8 +90,12 @@ export function agentTerminalSummaries(): readonly AgentTerminalSummary[] {
   return out;
 }
 
-function threadCwdFromShell(view: ReturnType<typeof shellView>, preferredThreadId: string): string | null {
-  const thread = view.threads.find((t) => t.id === preferredThreadId);
+function threadCwdFromShell(
+  id: EnvironmentId,
+  view: ReturnType<typeof shellView>,
+  preferredThreadId: string,
+): string | null {
+  const thread = rawThreadById(id, preferredThreadId as ThreadId);
   if (!thread) return null;
   if (thread.worktreePath) return thread.worktreePath;
   return view.projects.find((p) => p.id === thread.projectId)?.workspaceRoot ?? null;
@@ -101,7 +105,7 @@ function threadCwdFromShell(view: ReturnType<typeof shellView>, preferredThreadI
 export function defaultTerminalCwd(envId: string, preferredThreadId?: string): string {
   const id = envId as EnvironmentId;
   const view = shellView(id);
-  const threadCwd = preferredThreadId ? threadCwdFromShell(view, preferredThreadId) : null;
+  const threadCwd = preferredThreadId ? threadCwdFromShell(id, view, preferredThreadId) : null;
   if (threadCwd) return threadCwd;
   const serverCfg = read(server.configValueAtom(id));
   return serverCfg?.cwd ?? view.projects[0]?.workspaceRoot ?? ".";
