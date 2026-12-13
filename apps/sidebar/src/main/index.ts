@@ -227,6 +227,7 @@ function startAppWindows(
     enabled: !test,
     onPasswordPrompt: (req) => context.send("agents-bridge:ssh-prompt", req),
     onPasswordPromptSettled: (id) => context.send("agents-bridge:ssh-prompt-settled", id),
+    onConnectionWakeup: (ev) => context.send("agents-bridge:wakeup", ev),
   });
   agentsBackend.start();
   browserManager = new BrowserManager({

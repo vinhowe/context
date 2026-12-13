@@ -22,9 +22,11 @@ import type { PickerItem } from "../keys/picker";
 import { copy } from "./copy";
 import { desktopBridge } from "./desktop";
 
+const SSH_AUTH_CANCEL_RE = /\bssh authentication cancelled\b|\bcancelled by user\b/i;
+
 function preparationError(cause: unknown) {
   const message = cause instanceof Error ? cause.message : String(cause);
-  if (message.toLowerCase().includes("cancel")) {
+  if (SSH_AUTH_CANCEL_RE.test(message)) {
     return new ConnectionBlockedError({ reason: "authentication", detail: message });
   }
   return new ConnectionTransientError({

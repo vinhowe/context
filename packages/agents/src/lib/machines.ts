@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
-import { desktopBridge } from "./desktop";
+import { desktopBridge, onDesktopConnectionWakeup } from "./desktop";
 import { runtime } from "./runtime";
 import { formatSshTarget, sshTargetAlias } from "./ssh";
 import { settle } from "./t3";
@@ -88,6 +88,32 @@ export function connectionPhase(id: EnvironmentId): string {
   return AsyncResult.isSuccess(state) ? state.value.phase : "starting";
 }
 
+const RETRYABLE_PHASES = new Set(["backoff", "offline", "blocked"]);
+const NUDGE_COOLDOWN_MS = 5_000;
+const lastNudgeByEnv = new Map<EnvironmentId, number>();
+
+export function connectionRetryable(phase: string): boolean {
+  return RETRYABLE_PHASES.has(phase);
+}
+
+/** Immediately reset backoff and retry connecting an environment (ignoring stale offline reports). */
+export function retryEnvironment(id: EnvironmentId): Promise<void> {
+  lastNudgeByEnv.set(id, Date.now());
+  return settle(runAtomCommand(registry, catalog.retryNow, id));
+}
+
+/** Gently wake a backed-off or offline environment on user interaction, rate-limited per machine. */
+export function nudgeEnvironmentIfDisconnected(id: EnvironmentId): void {
+  const state = registry.get(catalog.stateAtom(id));
+  const phase = AsyncResult.isSuccess(state) ? state.value.phase : null;
+  if (!phase || !RETRYABLE_PHASES.has(phase)) return;
+  const now = Date.now();
+  const prev = lastNudgeByEnv.get(id) ?? 0;
+  if (now - prev < NUDGE_COOLDOWN_MS) return;
+  lastNudgeByEnv.set(id, now);
+  void runAtomCommand(registry, catalog.retryNow, id).catch(() => undefined);
+}
+
 /** Connection phase of this app's own local server, or `"registering"` before it registers. */
 export function localConnectionPhase(): string {
   const id = environmentId();
@@ -97,6 +123,21 @@ export function localConnectionPhase(): string {
 const DISMISSED_SSH_KEY = "context.agents.dismissedSshPeers";
 const LEGACY_SEEDED_SSH_KEY = "context.agents.seededSshPeers";
 const attemptedSshPeers = new Set<string>();
+const failedSshPeers = new Set<string>();
+let sshSeedRetryInstalled = false;
+
+function ensureSshSeedRecoveryListener(): void {
+  if (sshSeedRetryInstalled || typeof window === "undefined") return;
+  sshSeedRetryInstalled = true;
+  const clearFailed = () => {
+    for (const alias of failedSshPeers) attemptedSshPeers.delete(alias);
+    failedSshPeers.clear();
+  };
+  window.addEventListener("online", clearFailed);
+  onDesktopConnectionWakeup((event) => {
+    if (event.online) clearFailed();
+  });
+}
 
 function readDismissedSshPeers(): Set<string> {
   if (typeof localStorage === "undefined") return new Set();
@@ -111,10 +152,11 @@ function readDismissedSshPeers(): Set<string> {
   }
 }
 
-/** Connect each missing default SSH peer once per session when running under `desktopBridge`. */
+/** Connect each missing default SSH peer when running under `desktopBridge`; retries failed seeds after network recovery. */
 export function seedDefaultSshPeers(aliases: readonly string[], known: readonly Machine[]): void {
   const bridge = desktopBridge;
   if (!bridge || aliases.length === 0) return;
+  ensureSshSeedRecoveryListener();
   const dismissed = readDismissedSshPeers();
   for (const raw of aliases) {
     const alias = raw.trim();
@@ -125,11 +167,13 @@ export function seedDefaultSshPeers(aliases: readonly string[], known: readonly 
     );
     if (!alias || dismissed.has(alias) || attemptedSshPeers.has(alias) || isKnown) continue;
     attemptedSshPeers.add(alias);
+    failedSshPeers.delete(alias);
     void bridge
       .resolveSshHost(alias)
       .then((target) => connectSsh(target))
       .catch(() => {
-        // Leave in `attemptedSshPeers` for this session so reactive updates do not hammer an offline host.
+        // Defer re-attempt until network recovers so reactive updates do not hammer an offline host.
+        failedSshPeers.add(alias);
       });
   }
 }

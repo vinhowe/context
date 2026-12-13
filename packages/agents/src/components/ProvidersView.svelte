@@ -7,7 +7,7 @@
   import { copy, plain, variant } from "../lib/copy";
   import { desktopBridge } from "../lib/desktop";
   import { CONNECT, machineNote } from "../lib/formItems";
-  import { connectionPhase, machines } from "../lib/machines";
+  import { connectionPhase, machines, retryEnvironment } from "../lib/machines";
   import { notificationPrefs, type AgentNotificationScope } from "../lib/notificationPrefs.svelte";
   import { orderSetupProviders, setupErrorText } from "../lib/providerSetup";
   import { route } from "../lib/route.svelte";
@@ -244,9 +244,21 @@
       </div>
 
       {#if phase !== "connected" && providers.length === 0}
-        <p class="text-xs text-muted-foreground">
-          <Text text={copy("agents.providers.machine_connecting", { machine: machineLabel, phase })} />
-        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-xs text-muted-foreground">
+            <Text text={copy("agents.providers.machine_connecting", { machine: machineLabel, phase })} />
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            tabindex={-1}
+            class="h-6 px-2 text-2xs"
+            onclick={() => void retryEnvironment(environmentId)}
+          >
+            <Icon name="rotate-cw" class="size-3" />
+            <Text text={copy("agents.providers.auth_retry_connect")} />
+          </Button>
+        </div>
       {:else if providers.length === 0}
         <p class="text-xs text-muted-foreground">
           <Text text={copy("agents.providers.empty")} />

@@ -14,6 +14,7 @@ import {
   type AgentsPasswordPromptRequest,
 } from "@context/agents/desktop";
 import type { DesktopBridgeRequests } from "$shared/ipc";
+import { startAgentsWakeupMonitor, type AgentsConnectionWakeupEvent } from "./agents-wakeup.js";
 import { registerIpcHandlers, type IpcHandlerMap } from "./ipc.js";
 
 const nodeRequire = createRequire(import.meta.url);
@@ -23,6 +24,7 @@ export interface AgentsBackendOptions {
   readonly enabled: boolean;
   readonly onPasswordPrompt: (request: AgentsPasswordPromptRequest) => void;
   readonly onPasswordPromptSettled: (requestId: string) => void;
+  readonly onConnectionWakeup?: (event: AgentsConnectionWakeupEvent) => void;
 }
 
 class CatalogStore {
@@ -86,9 +88,12 @@ function resolveT3LauncherPath(): string {
 export class AgentsBackend {
   private readonly backend: AgentsDesktopBackend | null;
   private readonly catalog: CatalogStore;
+  private readonly onConnectionWakeup: ((event: AgentsConnectionWakeupEvent) => void) | undefined;
+  private stopWakeupMonitor: (() => void) | null = null;
 
   constructor(options: AgentsBackendOptions) {
     this.catalog = new CatalogStore(options.userData);
+    this.onConnectionWakeup = options.onConnectionWakeup;
     this.backend = options.enabled
       ? createAgentsDesktopBackend({
           t3LauncherPath: resolveT3LauncherPath(),
@@ -105,12 +110,17 @@ export class AgentsBackend {
 
   start(): void {
     if (!this.backend) return;
+    if (this.onConnectionWakeup && !this.stopWakeupMonitor) {
+      this.stopWakeupMonitor = startAgentsWakeupMonitor({ onWakeup: this.onConnectionWakeup });
+    }
     void this.backend.start().catch((err: unknown) => {
       console.warn("[agents] local T3 server failed to start:", err);
     });
   }
 
   stop(): Promise<void> {
+    this.stopWakeupMonitor?.();
+    this.stopWakeupMonitor = null;
     return this.backend ? this.backend.stop() : Promise.resolve();
   }
 

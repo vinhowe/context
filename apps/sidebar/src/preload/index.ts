@@ -161,6 +161,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   onSshPasswordPrompt: (listener: (request: unknown) => void) => ipcListen("agents-bridge:ssh-prompt", listener),
   onSshPasswordPromptSettled: (listener: (requestId: string) => void) =>
     ipcListen("agents-bridge:ssh-prompt-settled", listener),
+  onConnectionWakeup: (listener: (event: unknown) => void) => ipcListen("agents-bridge:wakeup", listener),
 });
 
 export type SidebarApi = typeof api;

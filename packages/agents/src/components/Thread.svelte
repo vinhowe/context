@@ -36,7 +36,7 @@
     type ThreadId,
   } from "../lib/t3";
   import type { ProviderInteractionMode, RunId, RuntimeMode } from "@t3tools/contracts";
-  import { connectionPhase, machines } from "../lib/machines";
+  import { connectionPhase, connectionRetryable, machines, nudgeEnvironmentIfDisconnected } from "../lib/machines";
   import { copy, isCopy } from "../lib/copy";
   import { presentAgentThread, resolveAgentThreadStatus, type AgentThreadStatus } from "../lib/threadStatus";
   import { localVisitedAt, recordThreadVisit } from "../lib/threadVisits.svelte";
@@ -77,10 +77,11 @@
   const remote = $derived(machines().find((machine) => machine.id === environmentId && machine.kind !== "local"));
   const shell = $derived(shellView(environmentId));
   const shellThread = $derived(rawThreadById(environmentId, threadId));
+  const envPhase = $derived(connectionPhase(environmentId));
   const presentedShell = $derived.by(() => {
     if (!shellThread) return null;
     const subagentReq = shell.subagentPendingRequests.get(threadId) ?? null;
-    return presentAgentThread(environmentId, shellThread, subagentReq, connectionPhase(environmentId));
+    return presentAgentThread(environmentId, shellThread, subagentReq, envPhase);
   });
   const threadStatus = $derived<AgentThreadStatus>(
     presentedShell ? resolveAgentThreadStatus(presentedShell, localVisitedAt(environmentId, threadId)) : "idle",
@@ -100,6 +101,12 @@
       document.removeEventListener("visibilitychange", sync);
     };
   });
+  watch(
+    () => (paneActive && windowFocused && connectionRetryable(envPhase) ? environmentId : null),
+    (envId) => {
+      if (envId) nudgeEnvironmentIfDisconnected(envId);
+    },
+  );
   let lastVisitViewKey: string | null = null;
   let lastVisitCompletedAt: string | null = null;
   // Advance visit watermark when the user is actively viewing this thread pane.

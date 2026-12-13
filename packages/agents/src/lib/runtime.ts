@@ -23,6 +23,7 @@ import { TokenStore } from "@t3tools/client-runtime/authorization";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
@@ -30,7 +31,7 @@ import * as Socket from "effect/socket/Socket";
 import { Atom } from "effect/reactivity";
 
 import { layerCatalog } from "./catalog";
-import { desktopBridge } from "./desktop";
+import { desktopBridge, onDesktopConnectionWakeup } from "./desktop";
 import { sshGateway } from "./ssh";
 
 /**
@@ -119,21 +120,84 @@ const layerStores = Layer.mergeAll(
 
 const hasBrowserGlobals = typeof window !== "undefined" && typeof document !== "undefined";
 
+interface NetworkInformationLike extends EventTarget {
+  readonly type?: string;
+}
+
+const networkPathChanges = Stream.callback<"network-changed">((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const connection =
+        typeof navigator === "undefined"
+          ? undefined
+          : (navigator as Navigator & { readonly connection?: NetworkInformationLike }).connection;
+      if (connection?.type === undefined) return undefined;
+      let previous = connection.type;
+      const listener = () => {
+        const type = connection.type;
+        if (type === undefined || type === previous) return;
+        previous = type;
+        Queue.offerUnsafe(queue, "network-changed");
+      };
+      connection.addEventListener("change", listener);
+      return { connection, listener };
+    }),
+    (subscription) =>
+      Effect.sync(() => {
+        subscription?.connection.removeEventListener("change", subscription.listener);
+      }),
+  ).pipe(Effect.asVoid),
+);
+
+const desktopConnectivityChanges = Stream.callback<"online" | "offline">((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() =>
+      onDesktopConnectionWakeup((event) => {
+        Queue.offerUnsafe(queue, event.online ? "online" : "offline");
+      }),
+    ),
+    (stop) => Effect.sync(stop),
+  ).pipe(Effect.asVoid),
+);
+
+const desktopWakeupChanges = Stream.callback<"application-active" | "application-active-long" | "network-changed">(
+  (queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() =>
+        onDesktopConnectionWakeup((event) => {
+          Queue.offerUnsafe(queue, event.reason);
+        }),
+      ),
+      (stop) => Effect.sync(stop),
+    ).pipe(Effect.asVoid),
+);
+
 const layerBrowser = Layer.mergeAll(
   Connectivity.layer({
     status: Effect.sync(() => (typeof navigator === "undefined" || navigator.onLine ? "online" : "offline")),
     changes: hasBrowserGlobals
-      ? Stream.merge(
-          Stream.fromEventListener(window, "online").pipe(Stream.map(() => "online" as const)),
-          Stream.fromEventListener(window, "offline").pipe(Stream.map(() => "offline" as const)),
+      ? Stream.mergeAll(
+          [
+            Stream.fromEventListener(window, "online").pipe(Stream.map(() => "online" as const)),
+            Stream.fromEventListener(window, "offline").pipe(Stream.map(() => "offline" as const)),
+            desktopConnectivityChanges,
+          ],
+          { concurrency: "unbounded" },
         )
       : Stream.empty,
   }),
   Wakeups.layer({
     changes: hasBrowserGlobals
-      ? Stream.fromEventListener(document, "visibilitychange").pipe(
-          Stream.filter(() => document.visibilityState === "visible"),
-          Stream.map(() => "application-active" as const),
+      ? Stream.mergeAll(
+          [
+            Stream.fromEventListener(document, "visibilitychange").pipe(
+              Stream.filter(() => document.visibilityState === "visible"),
+              Stream.map(() => "application-active" as const),
+            ),
+            networkPathChanges,
+            desktopWakeupChanges,
+          ],
+          { concurrency: "unbounded" },
         )
       : Stream.empty,
   }),

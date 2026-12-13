@@ -26,6 +26,12 @@
   } from "../lib/drafts";
   import { clipboardFiles, hasDraggedFiles } from "../lib/editorHelpers";
   import { attachPopupKeydown, createIssueRefPopup, dispatchTextEdit } from "../lib/editorPopup.svelte";
+  import {
+    connectionPhase,
+    connectionRetryable,
+    nudgeEnvironmentIfDisconnected,
+    retryEnvironment,
+  } from "../lib/machines";
   import type { ChatAttachment, EnvironmentId, ServerProvider } from "../lib/t3";
   import type { EditorControls } from "../keys/nav.svelte";
   import ComposerAttachmentStrip from "./ComposerAttachmentStrip.svelte";
@@ -89,9 +95,12 @@
   let editorWrapEl: HTMLDivElement | undefined = $state();
   let fileInputEl: HTMLInputElement | undefined = $state();
   let error = $state<string | null>(null);
+  let errorFromDisconnect = $state(false);
   let textValue = $state(startText);
   let dragDepth = $state(0);
 
+  const envPhase = $derived(connectionPhase(environmentId));
+  const showReconnect = $derived(envPhase !== "connected" && (connectionRetryable(envPhase) || errorFromDisconnect));
   const primaryLabel = $derived(sendLabel ?? copy("agents.composer.send"));
   const busy = $derived(sending.has(draftKey));
   const readiness = $derived(composerSendReadiness(textValue, attachments.items));
@@ -141,6 +150,15 @@
     () => environmentId,
     (nextEnvId) => attachments.setEnvironment(nextEnvId),
   );
+  watch(
+    () => envPhase === "connected",
+    (connected) => {
+      if (connected && errorFromDisconnect) {
+        error = null;
+        errorFromDisconnect = false;
+      }
+    },
+  );
   onDestroy(() => {
     flushComposerDrafts();
     releaseEmptyComposerAttachments(draftKey);
@@ -156,6 +174,7 @@
     const readyAttachments = attachments.takeReady();
     sending.add(key);
     error = null;
+    errorFromDisconnect = false;
     try {
       await runner(message, readyAttachments);
       attachments.clearAfterSend();
@@ -167,7 +186,11 @@
       else setComposerDraft(key, rest);
       return true;
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      const msg = cause instanceof Error ? cause.message : String(cause);
+      error = msg;
+      const disconnected = envPhase !== "connected" || /\bnot connected\b/i.test(msg);
+      errorFromDisconnect = disconnected;
+      if (disconnected) nudgeEnvironmentIfDisconnected(environmentId);
       return false;
     } finally {
       sending.delete(key);
@@ -222,7 +245,23 @@
   ondrop={onDrop}
 >
   <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-1.5 px-4 py-2.5 sm:px-6 sm:py-3">
-    {#if displayError}<p class="text-xs text-destructive">{displayError}</p>{/if}
+    {#if displayError}
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-xs text-destructive">{displayError}</p>
+        {#if showReconnect}
+          <Button
+            variant="outline"
+            size="sm"
+            tabindex={-1}
+            class="h-6 shrink-0 px-2 text-2xs"
+            onclick={() => void retryEnvironment(environmentId)}
+          >
+            <Icon name="rotate-cw" class="size-3" />
+            <Text text={copy("agents.providers.auth_retry_connect")} />
+          </Button>
+        {/if}
+      </div>
+    {/if}
     <ComposerAttachmentStrip
       items={attachments.items}
       onRemove={(id: string) => attachments.remove(id)}
