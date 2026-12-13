@@ -63,4 +63,10 @@ export {
   type AgentUsageLimitTone,
   type AgentUsageLimitWindow,
 } from "./lib/usageLimits";
-export type { AgentDraftSeed, AgentIssuesTarget, AgentSurfaceIntent, AgentThreadRef } from "./lib/types";
+export type {
+  AgentDraftSeed,
+  AgentIssuesTarget,
+  AgentSurfaceIntent,
+  AgentThreadRef,
+  NewThreadChoice,
+} from "./lib/types";

@@ -3,7 +3,9 @@ import { parseWorkspaceLayout } from "./layout";
 import {
   nextTaskColor,
   TASK_COLORS,
+  type TaskAgentDefaults,
   type TaskAgentLink,
+  type TaskAgentModelOption,
   type TaskCanvasLink,
   type TaskClosedLink,
   type TaskColorId,
@@ -126,6 +128,38 @@ function parseClosedLink(raw: unknown): TaskClosedLink | null {
   return null;
 }
 
+function parseAgentModelOption(raw: unknown): TaskAgentModelOption | null {
+  if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id) return null;
+  if (typeof raw.value !== "string" && typeof raw.value !== "boolean") return null;
+  return { id: raw.id, value: raw.value };
+}
+
+function parseTaskAgentDefaults(raw: unknown): TaskAgentDefaults | undefined {
+  if (!isRecord(raw)) return undefined;
+  const environmentId = typeof raw.environmentId === "string" && raw.environmentId ? raw.environmentId : null;
+  const projectId = typeof raw.projectId === "string" && raw.projectId ? raw.projectId : null;
+  const instanceId = typeof raw.instanceId === "string" && raw.instanceId ? raw.instanceId : null;
+  const model = typeof raw.model === "string" && raw.model ? raw.model : null;
+  const runtimeMode = typeof raw.runtimeMode === "string" && raw.runtimeMode ? raw.runtimeMode : null;
+  if (!environmentId || !projectId || !instanceId || !model || !runtimeMode) return undefined;
+  const interactionMode =
+    typeof raw.interactionMode === "string" && raw.interactionMode ? raw.interactionMode : undefined;
+  const workspaceMode = typeof raw.workspaceMode === "string" && raw.workspaceMode ? raw.workspaceMode : undefined;
+  const baseRef = typeof raw.baseRef === "string" && raw.baseRef ? raw.baseRef : undefined;
+  const modelOptions = parseArray(raw.modelOptions, parseAgentModelOption);
+  return {
+    environmentId,
+    projectId,
+    instanceId,
+    model,
+    runtimeMode,
+    ...(interactionMode ? { interactionMode } : {}),
+    ...(modelOptions.length > 0 ? { modelOptions } : {}),
+    ...(workspaceMode ? { workspaceMode } : {}),
+    ...(baseRef ? { baseRef } : {}),
+  };
+}
+
 function parseTaskExtras(
   raw: Record<string, unknown>,
 ): Pick<
@@ -139,6 +173,7 @@ function parseTaskExtras(
   | "private"
   | "privateLabel"
   | "browserSession"
+  | "agentDefaults"
 > {
   const closedLinks = parseArray(raw.closedLinks, parseClosedLink);
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
@@ -151,6 +186,7 @@ function parseTaskExtras(
   const privateLabel = typeof raw.privateLabel === "string" && raw.privateLabel ? raw.privateLabel : undefined;
   const browserSession =
     raw.browserSession === "scoped" || raw.browserSession === "shared" ? raw.browserSession : undefined;
+  const agentDefaults = parseTaskAgentDefaults(raw.agentDefaults);
   return {
     ...(closedLinks.length > 0 ? { closedLinks } : {}),
     ...(itemMru.length > 0 ? { itemMru } : {}),
@@ -161,6 +197,7 @@ function parseTaskExtras(
     ...(isPrivate ? { private: true } : {}),
     ...(privateLabel ? { privateLabel } : {}),
     ...(browserSession ? { browserSession } : {}),
+    ...(agentDefaults ? { agentDefaults } : {}),
   };
 }
 

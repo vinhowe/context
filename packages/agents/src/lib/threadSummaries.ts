@@ -27,6 +27,7 @@ export interface AgentThreadSummary {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly title: string;
+  readonly projectId?: string | undefined;
   readonly projectName: string;
   readonly machineLabel: string;
   readonly archived: boolean;
@@ -43,6 +44,15 @@ export interface AgentThreadSummary {
   readonly cwd?: string | undefined;
   readonly worktreePath?: string | null | undefined;
   readonly branch?: string | null | undefined;
+  readonly modelSelection?:
+    | {
+        readonly instanceId: string;
+        readonly model: string;
+        readonly options?: readonly { readonly id: string; readonly value: string | boolean }[] | undefined;
+      }
+    | undefined;
+  readonly runtimeMode?: string | undefined;
+  readonly interactionMode?: string | undefined;
 }
 
 export interface AgentSidebarThreadSummary {
@@ -167,6 +177,7 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           environmentId: entry.environmentId,
           threadId: entry.thread.id,
           title: entry.thread.title,
+          projectId: entry.thread.projectId,
           projectName: group.project.title,
           machineLabel: section.machine.label,
           archived: entry.archived,
@@ -183,6 +194,13 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           cwd: entry.thread.worktreePath ?? group.project.workspaceRoot,
           worktreePath: entry.thread.worktreePath,
           branch: entry.thread.branch,
+          modelSelection: {
+            instanceId: entry.thread.modelSelection.instanceId,
+            model: entry.thread.modelSelection.model,
+            ...(entry.thread.modelSelection.options ? { options: entry.thread.modelSelection.options } : {}),
+          },
+          runtimeMode: entry.thread.runtimeMode,
+          interactionMode: entry.thread.interactionMode,
         });
       }
     }

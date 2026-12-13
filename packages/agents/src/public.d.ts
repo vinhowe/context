@@ -6,6 +6,8 @@ import type {
   AgentDraftSeed,
   AgentIssuesTarget,
   ExternalQuickItem,
+  NewThreadChoice,
+  NewThreadOptionSelection,
   PaletteCheckState,
   PaletteDestination,
   PaletteDestinationHost,
@@ -19,6 +21,8 @@ export type {
   AgentDraftSeed,
   AgentIssuesTarget,
   ExternalQuickItem,
+  NewThreadChoice,
+  NewThreadOptionSelection,
   PaletteCheckState,
   PaletteDestination,
   PaletteDestinationHost,
@@ -87,6 +91,16 @@ export interface AgentThreadSummary {
   readonly cwd?: string | undefined;
   readonly worktreePath?: string | null | undefined;
   readonly branch?: string | null | undefined;
+  readonly projectId?: string | undefined;
+  readonly modelSelection?:
+    | {
+        readonly instanceId: string;
+        readonly model: string;
+        readonly options?: readonly NewThreadOptionSelection[] | undefined;
+      }
+    | undefined;
+  readonly runtimeMode?: string | undefined;
+  readonly interactionMode?: string | undefined;
 }
 
 export interface AgentSidebarThreadSummary {
@@ -193,6 +207,8 @@ export interface AgentsViewProps {
   onSplitThread?: ((environmentId: string, threadId: string) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: string, threadId: string) => void) | undefined;
+  newThreadDefaults?: Partial<NewThreadChoice> | null | undefined;
+  onNewThreadChoice?: ((choice: NewThreadChoice) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
   onExit?: (() => void) | undefined;
   fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;

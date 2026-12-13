@@ -5,11 +5,12 @@ import type { BuildInfo } from "./issues.svelte";
 import type {
   AgentDraftSeed,
   AgentIssuesTarget,
+  NewThreadChoice,
   PaletteDestinationHost,
   SurfacePaletteProvider,
 } from "./public-contracts";
 
-export type { AgentDraftSeed, AgentIssuesTarget };
+export type { AgentDraftSeed, AgentIssuesTarget, NewThreadChoice };
 
 export interface AgentThreadRef {
   readonly environmentId: EnvironmentId;
@@ -56,6 +57,8 @@ export interface AgentsViewProps {
   onSplitThread?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   onCaptureScreenshot?: (() => Promise<{ bytes: Uint8Array; ext: string } | null>) | undefined;
   onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
+  newThreadDefaults?: Partial<NewThreadChoice> | null | undefined;
+  onNewThreadChoice?: ((choice: NewThreadChoice) => void) | undefined;
   onRestartToUpdate?: (() => void) | undefined;
   onExit?: (() => void) | undefined;
   fetchLinkTitle?: ((url: string) => Promise<string | null>) | undefined;

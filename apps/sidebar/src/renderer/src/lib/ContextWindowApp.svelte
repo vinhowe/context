@@ -20,6 +20,7 @@
     refreshAgentUsageLimits,
     seedLocalVisitBaselines,
     type AgentDraftSeed,
+    type NewThreadChoice,
   } from "@context/agents";
   import { getCanvasMemoryStats, type CanvasHostConfig } from "@context/canvas-web/host";
   import { BROWSER_PARTITION, taskBrowserPartition } from "$shared/browser-ipc";
@@ -62,6 +63,7 @@
   } from "./timeline/privacy";
   import { fallbackLayoutForTask } from "./timeline/splits";
   import { TimelineStore } from "./timeline/store.svelte";
+  import { resolveTaskAgentDefaults } from "./timeline/task-defaults";
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
   import { agentLinkKey, isTaskBrowserScoped, isTaskPrivate, terminalLinkKey } from "./timeline/types";
@@ -519,6 +521,21 @@
   const initialDraft = $derived<AgentDraftSeed | null>(
     navTargets.draft ? { text: navTargets.draft.text, entryTitle: navTargets.draft.title } : null,
   );
+  const newThreadDefaults = $derived<Partial<NewThreadChoice> | null>(
+    resolveTaskAgentDefaults({
+      task: timeline.activeTask,
+      layout: activeLayout,
+      agentThreads: rawAgentThreads,
+      terminals: rawTerminals,
+      agentSections: rawAgentSections,
+    }),
+  );
+
+  function handleNewThreadChoice(choice: NewThreadChoice): void {
+    const activeTask = timeline.activeTask;
+    if (!activeTask) return;
+    timeline.setTaskAgentDefaults(activeTask.id, choice);
+  }
   const canvasHostConfig = $derived<CanvasHostConfig>(
     createCanvasHostConfig({
       canvasServer,
@@ -775,6 +792,8 @@
       onSplitThread={(envId, threadId) => ctrl.openAgentThread(envId, threadId, true)}
       onCaptureScreenshot={() => window.sidebar.reviewCapture()}
       onThreadCreated={handleThreadCreated}
+      {newThreadDefaults}
+      onNewThreadChoice={handleNewThreadChoice}
       onRestartToUpdate={() => window.sidebar.restartToUpdate()}
       fetchLinkTitle={(url) => window.sidebar.linkTitle(url)}
       fetchLinkIcon={(url) => window.sidebar.linkIcon(url)}

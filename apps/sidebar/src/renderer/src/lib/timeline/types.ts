@@ -2,6 +2,23 @@ export const TASK_COLORS = ["blue", "emerald", "amber", "violet", "rose", "cyan"
 export type TaskColorId = (typeof TASK_COLORS)[number];
 export type TaskBrowserSessionMode = "shared" | "scoped";
 
+export interface TaskAgentModelOption {
+  readonly id: string;
+  readonly value: string | boolean;
+}
+
+export interface TaskAgentDefaults {
+  readonly environmentId: string;
+  readonly projectId: string;
+  readonly instanceId: string;
+  readonly model: string;
+  readonly runtimeMode: string;
+  readonly interactionMode?: string;
+  readonly modelOptions?: readonly TaskAgentModelOption[];
+  readonly workspaceMode?: string;
+  readonly baseRef?: string;
+}
+
 export interface TaskTabSnapshot {
   readonly uid: string;
   readonly url: string;
@@ -181,6 +198,8 @@ export interface TimelineTask {
   readonly privateLabel?: string;
   /** Per-task Chrome session isolation: private tasks default fail-closed to `"scoped"`. */
   readonly browserSession?: TaskBrowserSessionMode;
+  /** Remembered `gn` agent launch defaults (machine, project, model, options, worktree) for this task. */
+  readonly agentDefaults?: TaskAgentDefaults;
 }
 
 export interface WorkSession {

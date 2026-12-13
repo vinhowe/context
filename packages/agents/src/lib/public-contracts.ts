@@ -5,6 +5,23 @@ export interface AgentDraftSeed {
   readonly entryTitle?: string | undefined;
 }
 
+export interface NewThreadOptionSelection {
+  readonly id: string;
+  readonly value: string | boolean;
+}
+
+export interface NewThreadChoice {
+  readonly environmentId: string;
+  readonly projectId: string;
+  readonly instanceId: string;
+  readonly model: string;
+  readonly runtimeMode: string;
+  readonly interactionMode?: string | undefined;
+  readonly modelOptions?: readonly NewThreadOptionSelection[] | undefined;
+  readonly workspaceMode?: string | undefined;
+  readonly baseRef?: string | undefined;
+}
+
 export interface AgentIssuesTarget {
   readonly tab?: "verify" | "ready" | "active" | "blocked" | "later" | "copy" | "all" | undefined;
   readonly issueId?: string | undefined;

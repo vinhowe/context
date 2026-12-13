@@ -11,8 +11,9 @@
 
   import { nav } from "../keys/nav.svelte";
   import { openAddProject } from "../lib/addProject";
-  import { loadChoice, loadMachine, loadRuntimeMode, saveChoice, saveMachine } from "../lib/choices";
+  import { loadChoice, loadMachine, loadRuntimeMode, saveChoice, saveMachine, type Choice } from "../lib/choices";
   import { copy, plain, variant } from "../lib/copy";
+  import type { NewThreadChoice } from "../lib/public-contracts";
   import { desktopBridge } from "../lib/desktop";
   import {
     ADD,
@@ -63,22 +64,47 @@
   const {
     localId,
     initialDraft = null,
+    defaultChoice = null,
+    onChoiceCommitted,
     onThreadCreated,
   }: {
     localId: EnvironmentId;
     initialDraft?: { readonly text: string; readonly entryTitle?: string | undefined } | null | undefined;
+    defaultChoice?: Partial<NewThreadChoice> | null | undefined;
+    onChoiceCommitted?: ((choice: NewThreadChoice) => void) | undefined;
     onThreadCreated?: ((environmentId: EnvironmentId, threadId: ThreadId) => void) | undefined;
   } = $props();
 
   const allMachines = $derived(machines());
-  /** The machine asked for, kept even while a saved machine is still registering. */
-  let machineId = $state<string | null>(loadMachine());
+  /** Explicit machine picked in this form session; overrides task defaults and global memory. */
+  let pickedMachineId = $state<string | null>(null);
+  const machineId = $derived(pickedMachineId ?? defaultChoice?.environmentId ?? loadMachine());
   const environmentId = $derived(allMachines.find((machine) => machine.id === machineId)?.id ?? localId);
   /** The machine row shows inside the desktop app, where SSH can add one, or with several. */
   const showMachines = $derived(desktopBridge !== undefined || allMachines.length > 1);
   const ssh = new SshConnect(selectMachine);
 
   const remembered = $derived(loadChoice(environmentId, localId));
+  const taskSeed = $derived(
+    defaultChoice && (!defaultChoice.environmentId || defaultChoice.environmentId === environmentId)
+      ? defaultChoice
+      : null,
+  );
+  const seed = $derived<Partial<Choice>>(
+    taskSeed
+      ? {
+          ...remembered,
+          ...(taskSeed.projectId ? { projectId: taskSeed.projectId } : {}),
+          ...(taskSeed.instanceId ? { instanceId: taskSeed.instanceId } : {}),
+          ...(taskSeed.model ? { model: taskSeed.model } : {}),
+          ...(taskSeed.modelOptions ? { modelOptions: taskSeed.modelOptions } : {}),
+          ...(taskSeed.runtimeMode ? { runtimeMode: taskSeed.runtimeMode } : {}),
+          ...(taskSeed.interactionMode ? { interactionMode: taskSeed.interactionMode } : {}),
+          ...(taskSeed.workspaceMode ? { workspaceMode: taskSeed.workspaceMode } : {}),
+          ...(taskSeed.baseRef ? { baseRef: taskSeed.baseRef } : {}),
+        }
+      : remembered,
+  );
   let pickedProjectId = $state<string | null>(null);
   let workspaceMode = $state<WorkspaceMode>("local");
   let workspacePickedFor = $state<string | null>(null);
@@ -86,8 +112,12 @@
   let pickedModel = $state<string | null>(null);
   let pickedOptions = $state<readonly ProviderOptionSelection[] | undefined>(undefined);
   let pickedInteractionMode = $state<ProviderInteractionMode | null>(null);
+  let pickedRuntimeMode = $state<RuntimeMode | null>(null);
   const initialMode = loadRuntimeMode();
-  let runtimeMode = $state<RuntimeMode>(isRuntimeMode(initialMode) ? initialMode : "full-access");
+  const runtimeMode = $derived<RuntimeMode>(
+    pickedRuntimeMode ??
+      (isRuntimeMode(seed.runtimeMode) ? seed.runtimeMode : isRuntimeMode(initialMode) ? initialMode : "full-access"),
+  );
 
   const shell = $derived(shellView(environmentId));
   const config = $derived(serverConfig(environmentId));
@@ -100,7 +130,7 @@
   const projectId = $derived.by(() => {
     if (arriving !== null && pickedProjectId === arriving) return arriving;
     if (pickedProjectId !== null && projectValid(pickedProjectId)) return pickedProjectId;
-    const saved = remembered.projectId;
+    const saved = seed.projectId;
     return saved !== undefined && projectValid(saved) ? saved : (projects[0]?.id ?? (scratchRoot ? SCRATCH : ""));
   });
   const selectedProject = $derived(projects.find((project) => project.id === projectId));
@@ -114,7 +144,7 @@
   const baseRef = $derived.by(() => {
     if (!isGitProject) return "";
     if (pickedBaseRef !== null && refs.some((ref) => ref.name === pickedBaseRef)) return pickedBaseRef;
-    const saved = remembered.baseRef;
+    const saved = seed.baseRef;
     return saved !== undefined && refs.some((ref) => ref.name === saved) ? saved : resolveDefaultBaseRef(refs);
   });
   const startFromOrigin = $derived(worktreesStartFromOrigin(selectedProject, config));
@@ -123,26 +153,25 @@
     if (pickedInstanceId !== null && available.some((entry) => entry.instanceId === pickedInstanceId)) {
       return pickedInstanceId;
     }
-    const saved = available.find((entry) => entry.instanceId === remembered.instanceId);
+    const saved = available.find((entry) => entry.instanceId === seed.instanceId);
     return (saved ?? available[0])?.instanceId ?? "";
   });
   const selectedProvider = $derived(available.find((entry) => entry.instanceId === instanceId));
   const models = $derived(selectedProvider?.models ?? []);
   const model = $derived.by(() => {
     if (pickedModel !== null && models.some((entry) => entry.slug === pickedModel)) return pickedModel;
-    const saved = instanceId === remembered.instanceId && models.find((entry) => entry.slug === remembered.model);
+    const saved = instanceId === seed.instanceId && models.find((entry) => entry.slug === seed.model);
     return saved ? saved.slug : defaultModel(models);
   });
   const selectedModel = $derived(models.find((entry) => entry.slug === model));
   const activeOptionSeed = $derived(
-    pickedOptions ??
-      (instanceId === remembered.instanceId && model === remembered.model ? remembered.modelOptions : undefined),
+    pickedOptions ?? (instanceId === seed.instanceId && model === seed.model ? seed.modelOptions : undefined),
   );
   const optionDescriptors = $derived(resolveModelOptionDescriptors(selectedModel, activeOptionSeed));
   const resolvedOptions = $derived(reconcileModelOptionsForModel(selectedModel, activeOptionSeed));
   const effectiveRuntimeMode = $derived(resolveCompatibleRuntimeMode(runtimeMode, selectedProvider));
   const interactionMode = $derived<ProviderInteractionMode>(
-    pickedInteractionMode ?? (isInteractionMode(remembered.interactionMode) ? remembered.interactionMode : "default"),
+    pickedInteractionMode ?? (isInteractionMode(seed.interactionMode) ? seed.interactionMode : "default"),
   );
 
   watch(
@@ -151,12 +180,15 @@
       if (arriving !== null && list.some((project) => project.id === arriving)) arriving = null;
     },
   );
+  // invariant-ignore: no-unreasoned-effect -- resets workspaceMode to task/remembered default when machine or project defaults change
   $effect(() => {
     if (workspacePickedFor === environmentId) return;
-    const saved = remembered.workspaceMode;
+    const saved = seed.workspaceMode;
     workspaceMode = isWorkspaceMode(saved) ? saved : defaultWorkspaceMode(selectedProject, config);
   });
+  // invariant-ignore: no-unreasoned-effect -- persists standalone form selections to global localStorage when no task-scoped defaults are active
   $effect(() => {
+    if (taskSeed) return;
     if (projectId && instanceId && model) {
       saveChoice(environmentId, localId, {
         projectId,
@@ -262,7 +294,7 @@
   }
 
   function chooseAccess(value: string) {
-    if (isRuntimeMode(value)) runtimeMode = value;
+    if (isRuntimeMode(value)) pickedRuntimeMode = value;
   }
 
   function chooseMode(value: string) {
@@ -304,7 +336,13 @@
   }
 
   function selectMachine(id: string) {
-    machineId = id;
+    pickedMachineId = id;
+    pickedProjectId = null;
+    pickedInstanceId = null;
+    pickedModel = null;
+    pickedOptions = undefined;
+    pickedBaseRef = null;
+    workspacePickedFor = null;
     saveMachine(id);
   }
 
@@ -372,6 +410,19 @@
       text,
       attachments,
     });
+    const storedChoice: Choice = {
+      projectId,
+      instanceId,
+      model,
+      runtimeMode: effectiveRuntimeMode,
+      interactionMode,
+      ...(resolvedOptions ? { modelOptions: resolvedOptions } : {}),
+      workspaceMode,
+      ...(baseRef ? { baseRef } : {}),
+    };
+    saveMachine(environmentId);
+    saveChoice(environmentId, localId, storedChoice);
+    onChoiceCommitted?.({ environmentId, ...storedChoice });
     onThreadCreated?.(environmentId, threadId);
     nav.leaveEditor();
     nav.focus("transcript");

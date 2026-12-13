@@ -76,6 +76,8 @@
     onSplitThread,
     onCaptureScreenshot,
     onThreadCreated,
+    newThreadDefaults = null,
+    onNewThreadChoice,
     onRestartToUpdate,
     onExit,
     fetchLinkTitle,
@@ -493,7 +495,13 @@
             </p>
           {/if}
         {:else}
-          <NewThread localId={id} initialDraft={activeDraft} onThreadCreated={handleThreadCreated} />
+          <NewThread
+            localId={id}
+            initialDraft={activeDraft}
+            defaultChoice={newThreadDefaults}
+            onChoiceCommitted={onNewThreadChoice}
+            onThreadCreated={handleThreadCreated}
+          />
         {/if}
       {/if}
     {/if}

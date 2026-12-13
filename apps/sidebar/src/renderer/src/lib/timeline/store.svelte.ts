@@ -57,6 +57,7 @@ import {
   type PlaceTaskItemRequest,
   type ReorderTaskItemRequest,
   type StageDropRequest,
+  type TaskAgentDefaults,
   type TaskAgentLink,
   type TaskBrowserSessionMode,
   type TaskCardEntry,
@@ -187,6 +188,14 @@ export class TimelineStore {
       updateTaskInState(this.state, taskId, (task) =>
         task.browserSession === mode ? task : { ...task, browserSession: mode },
       ),
+      true,
+    );
+  }
+
+  /** Remember the most recently committed `gn` agent launch defaults on `taskId`. */
+  setTaskAgentDefaults(taskId: string, defaults: TaskAgentDefaults): void {
+    this.commit(
+      updateTaskInState(this.state, taskId, (task) => ({ ...task, agentDefaults: defaults })),
       true,
     );
   }
