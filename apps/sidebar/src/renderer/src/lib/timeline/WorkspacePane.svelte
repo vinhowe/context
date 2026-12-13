@@ -163,6 +163,10 @@
     data-pane-kind={surface.kind}
     data-pane-surface-key={paneSurfaceKey(surface) ?? undefined}
     data-pane-focused={focused ? "true" : undefined}
+    data-embedded-host={focused &&
+    (surface.kind === "outliner" || surface.kind === "canvas" || surface.kind === "terminal")
+      ? "active"
+      : undefined}
     onpointerdowncapture={focusThisPane}
   >
     {#if showHeader}

@@ -383,11 +383,11 @@
       rows: rows.map((entry) => ({
         section: entry.section,
         key: entry.item.key,
-        positions: entry.positions,
+        positions: [...entry.positions],
         disabled: entry.item.kind === "command" && entry.item.enabled === false,
         item: serializeQuickItem(entry.item),
       })),
-      focusRequest,
+      focusRequest: { ...focusRequest },
     };
   });
 

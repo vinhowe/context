@@ -51,6 +51,23 @@ function nextAnimationFrame(): Promise<void> {
   });
 }
 
+/**
+ * Strip Svelte 5 `$state` Proxy wrappers recursively before crossing Electron's `contextBridge`
+ * (whose V8 structured-clone throws `An object could not be cloned` on any Proxy).
+ */
+export function toPlainClone<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    return (value as readonly unknown[]).map((item) => toPlainClone(item)) as unknown as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (entry === undefined || typeof entry === "function" || typeof entry === "symbol") continue;
+    out[key] = toPlainClone(entry);
+  }
+  return out as T;
+}
+
 export class ContextOverlayClient {
   private readonly slots = new Map<ContextOverlaySlotId, ContextOverlaySlotSpec>();
   private readonly holdTokens = new Map<ContextOverlaySlotId, number>();
@@ -208,6 +225,6 @@ export class ContextOverlayClient {
   }
 
   private send(update: ContextOverlayUpdate): void {
-    window.sidebar.contextOverlayUpdate(update);
+    window.sidebar.contextOverlayUpdate(toPlainClone(update));
   }
 }
