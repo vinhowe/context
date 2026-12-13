@@ -166,11 +166,9 @@ export interface ContextOverlayPresented {
 }
 
 export type ContextOverlayEvent =
-  | { readonly target: "mru-tasks"; readonly type: "hover"; readonly index: number }
   | { readonly target: "mru-tasks"; readonly type: "commit"; readonly index?: number }
   | { readonly target: "mru-tasks"; readonly type: "step"; readonly delta: -1 | 1 }
   | { readonly target: "mru-tasks"; readonly type: "cancel" }
-  | { readonly target: "mru-workspace"; readonly type: "hover"; readonly index: number }
   | { readonly target: "mru-workspace"; readonly type: "commit"; readonly index?: number; readonly split?: boolean }
   | { readonly target: "mru-workspace"; readonly type: "step"; readonly delta: -1 | 1 }
   | { readonly target: "mru-workspace"; readonly type: "cancel" }

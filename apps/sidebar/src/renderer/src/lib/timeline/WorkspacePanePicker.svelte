@@ -199,6 +199,10 @@
     }
   }
 
+  export function focus(): void {
+    inputEl?.focus();
+  }
+
   function createTitle(fallback: string): string {
     const trimmed = typedPrefix.trim();
     return trimmed.length > 0 ? trimmed : (ctrl.timeline.activeTask?.name ?? fallback);

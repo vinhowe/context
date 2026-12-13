@@ -95,6 +95,10 @@
     if (view.id) sawThread(view.id);
   });
 
+  export function focus(): void {
+    focusRoot();
+  }
+
   function handleKeydown(e: KeyboardEvent): void {
     if (!active || document.querySelector("[data-modal-dialog]") !== null) return;
     onKeydown(e);

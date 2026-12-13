@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import {
     agentsMachines,
@@ -93,6 +94,41 @@
   let outlinerNavSeq = 0;
   let lastOutlinerId = "";
   let outlinerTarget = $state<{ id: string; seq: number } | null>(null);
+  let paneEl = $state<HTMLDivElement | null>(null);
+  let browserViewportRef = $state<{ focus: () => void } | null>(null);
+  let canvasRef = $state<{ focus: () => void } | null>(null);
+  let outlinerRef = $state<{ focus: () => void } | null>(null);
+  let terminalPaneRef = $state<{ focus: () => void } | null>(null);
+  let pickerRef = $state<{ focus: () => void } | null>(null);
+
+  // invariant-ignore: no-unreasoned-effect -- binds this paneId's active surface focus handler into WorkspaceController.paneFocus
+  $effect(() => {
+    const id = paneId;
+    const kind = surface?.kind;
+    if (!id || !kind) return;
+    let handler: (() => void) | null = null;
+    if (kind === "browser") {
+      const ref = browserViewportRef;
+      if (ref) handler = () => ref.focus();
+    } else if (kind === "agent") {
+      const el = paneEl;
+      if (agentMachineKnown && el) handler = () => ctrl.focusAgentPane(el);
+    } else if (kind === "canvas") {
+      const ref = canvasRef;
+      if (ref) handler = () => ref.focus();
+    } else if (kind === "outliner") {
+      const ref = outlinerRef;
+      if (ref) handler = () => ref.focus();
+    } else if (kind === "terminal") {
+      const ref = terminalPaneRef;
+      if (ref) handler = () => ref.focus();
+    } else {
+      const ref = pickerRef;
+      if (ref) handler = () => ref.focus();
+    }
+    if (!handler) return;
+    return untrack(() => ctrl.paneFocus.register(id, handler));
+  });
 
   // invariant-ignore: no-unreasoned-effect -- forwards pane outliner threadId into EmbeddedOutliner when pane surface changes
   $effect(() => {
@@ -153,6 +189,7 @@
 
 {#if surface && paneId}
   <div
+    bind:this={paneEl}
     role="region"
     aria-label={meta.title}
     class={cn(
@@ -350,6 +387,7 @@
         </div>
       {/if}
       <BrowserViewport
+        bind:this={browserViewportRef}
         store={ctrl.browserStore}
         active={focused}
         {overlayBlocking}
@@ -381,6 +419,7 @@
     {:else if canvasBoardId}
       {#if isPrimaryCanvas && ctrl.storeReady}
         <EmbeddedCanvas
+          bind:this={canvasRef}
           active={focused}
           hostConfig={ctrl.canvasHostConfig(canvasBoardId)}
           onActiveChange={ctrl.canvasPalette.setActive}
@@ -391,6 +430,7 @@
     {:else if surface.kind === "outliner"}
       {#if isPrimaryOutliner}
         <EmbeddedOutliner
+          bind:this={outlinerRef}
           active={focused}
           compact={multiPane}
           autoFocus={focused}
@@ -405,6 +445,7 @@
         {#key `${terminalRef.environmentId}/${terminalRef.threadId}/${terminalRef.terminalId}`}
           <div class="flex min-h-0 flex-1 flex-col bg-background">
             <AgentTerminalPane
+              bind:this={terminalPaneRef}
               environmentId={terminalRef.environmentId}
               threadId={terminalRef.threadId}
               terminalId={terminalRef.terminalId}
@@ -428,6 +469,7 @@
       {/if}
     {:else}
       <WorkspacePanePicker
+        bind:this={pickerRef}
         {paneId}
         {focused}
         canClose={multiPane}

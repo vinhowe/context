@@ -88,8 +88,7 @@
         aria-selected={idx === surface.selectedIndex}
         tabindex={-1}
         data-index={idx}
-        class="flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground"
-        onpointermove={() => onEvent({ target: "mru-tasks", type: "hover", index: idx })}
+        class="flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-xs transition-colors hover:bg-pod-hover/40 aria-selected:bg-pod-hover aria-selected:text-foreground"
         onclick={() => onEvent({ target: "mru-tasks", type: "commit", index: idx })}
       >
         <span
@@ -206,8 +205,7 @@
           aria-selected={idx === surface.selectedIndex}
           tabindex={-1}
           data-index={idx}
-          class="flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover aria-selected:bg-pod-hover aria-selected:text-foreground"
-          onpointermove={() => onEvent({ target: "mru-workspace", type: "hover", index: idx })}
+          class="flex w-full items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-pod-hover/40 aria-selected:bg-pod-hover aria-selected:text-foreground"
           onclick={(e: MouseEvent) =>
             onEvent({ target: "mru-workspace", type: "commit", index: idx, split: e.shiftKey })}
         >

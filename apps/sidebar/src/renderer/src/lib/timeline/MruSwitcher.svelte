@@ -142,9 +142,7 @@
       ctrl.handleControlCycle(phase, commitTaskAtomically);
     });
     const stopTaskEvents = overlayClient?.onEvent("mru-tasks", (event) => {
-      if (event.type === "hover") {
-        mru.hoverTask(event.index);
-      } else if (event.type === "step") {
+      if (event.type === "step") {
         mru.stepTaskIndex(event.delta);
       } else if (event.type === "commit") {
         sidebar.contextCycleEnd();
@@ -156,9 +154,7 @@
       }
     });
     const stopWorkspaceEvents = overlayClient?.onEvent("mru-workspace", (event) => {
-      if (event.type === "hover") {
-        mru.hoverWorkspace(event.index);
-      } else if (event.type === "step") {
+      if (event.type === "step") {
         mru.stepWorkspaceIndex(event.delta);
       } else if (event.type === "commit") {
         sidebar.contextCycleEnd();

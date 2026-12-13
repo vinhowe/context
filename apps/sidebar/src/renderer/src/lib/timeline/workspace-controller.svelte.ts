@@ -2,7 +2,7 @@
 // Replaces the layered host / multiplex-controller / stage-context / context-bridges / mru-controller
 // callback-bag wrappers with a single cohesive owner for ContextWindowApp and all timeline/stage UI.
 import { sidebar } from "$lib/ipc";
-import { getContext, setContext } from "svelte";
+import { getContext, setContext, tick } from "svelte";
 import {
   archiveAgentThread,
   closeTerminalSession,
@@ -37,6 +37,7 @@ import {
 import { findPaneById, findPaneByKind, paneSurfaceKey } from "./layout";
 import { matchMultiplexKey, type PaneCommand } from "./multiplex-keys";
 import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palette.svelte";
+import { PaneFocusRegistry } from "./pane-focus";
 import { partitionForTask } from "./privacy";
 import type { TimelineStore } from "./store.svelte";
 import { createWorkspaceTerminal, type TerminalLaunchTarget } from "./terminal-actions";
@@ -462,10 +463,6 @@ class TimelineMruController {
     this.closeTasks();
   }
 
-  hoverTask(index: number): void {
-    if (index >= 0 && index < this.taskList.length) this.taskIndex = index;
-  }
-
   commitTask(onCommit: (t: TimelineTask) => void, explicit?: TimelineTask): void {
     const chosen = explicit ?? this.taskList[this.taskIndex];
     this.closeTasks();
@@ -508,10 +505,6 @@ class TimelineMruController {
       return;
     }
     this.closeWorkspace();
-  }
-
-  hoverWorkspace(index: number): void {
-    if (index >= 0 && index < this.workspaceItems.length) this.workspaceIndex = index;
   }
 
   commitWorkspace(
@@ -594,8 +587,7 @@ export interface WorkspaceControllerDeps {
   readonly onOpenMachineSettings: (environmentId: string) => void;
   readonly onDismissAgentNotification: (key: string) => void;
   readonly onFocusSidebar: () => void;
-  readonly onFocusAgentStage: () => void;
-  readonly onReturnFocusToStage: () => void;
+  readonly onFocusAgentPane: (paneEl: HTMLElement | null) => void;
   readonly onOutlinerSecretChange: (secret: boolean) => void;
   readonly onToggleTaskBrowserSession: (taskId: string) => void;
   readonly onClearTaskBrowserData: (taskId: string) => Promise<boolean>;
@@ -631,9 +623,11 @@ export class WorkspaceController {
   readonly slotRegistry: BrowserPaneSlotRegistry;
   readonly canvasPalette: CanvasPaletteBridge;
   readonly canvasBoardsStore: CanvasBoardsStore;
+  readonly paneFocus = new PaneFocusRegistry();
   readonly mru = new TimelineMruController();
   readonly palette: TimelinePaletteBridge;
   private readonly deps: WorkspaceControllerDeps;
+  private focusReqSeq = 0;
 
   constructor(deps: WorkspaceControllerDeps) {
     this.deps = deps;
@@ -779,6 +773,7 @@ export class WorkspaceController {
     this.linkSurfaceToActiveTask(surface, this.resolveSurfaceTitle(surface));
     this.timeline.openSurface(surface, split ? "split-right" : "focus-or-replace");
     this.pruneSlots();
+    this.focusActivePane({ defer: true });
   }
 
   // ── Opening & navigating surfaces ──────────────────────────────────────────
@@ -790,6 +785,7 @@ export class WorkspaceController {
     this.linkSurfaceToActiveTask(surf, this.resolveSurfaceTitle(surf));
     this.timeline.openSurface(surf, split ? "split-right" : "focus-or-replace");
     this.browserStore.selectTab(uid);
+    this.focusActivePane({ defer: true });
   };
 
   openActiveBrowser = (): void => {
@@ -869,7 +865,6 @@ export class WorkspaceController {
   openAgentThread = (environmentId: string, threadId: string, split = false, workspaceId?: string | null): void => {
     this.deps.onDismissAgentNotification(`${environmentId}/${threadId}`);
     this.openNonBrowser({ kind: "agent", environmentId, threadId }, split, workspaceId);
-    this.deps.onFocusAgentStage();
   };
 
   openTerminal = (
@@ -917,9 +912,39 @@ export class WorkspaceController {
       this.deps.onSelectCanvasBoard(surface.boardId);
       this.canvasPalette.selectBoard(surface.boardId);
     }
+    this.focusActivePane({ defer: true });
   };
 
-  // ── Pane commands & splits ─────────────────────────────────────────────────
+  // ── Pane commands, focus & splits ──────────────────────────────────────────
+
+  cancelPendingFocus = (): void => {
+    this.focusReqSeq += 1;
+    this.paneFocus.cancelPending();
+  };
+
+  private focusSidebar = (): void => {
+    this.cancelPendingFocus();
+    this.deps.onFocusSidebar();
+  };
+
+  focusActivePane = (opts?: { readonly defer?: boolean }): void => {
+    const paneId = this.timeline.focusedPane?.id ?? null;
+    const seq = ++this.focusReqSeq;
+    if (!paneId) {
+      this.paneFocus.cancelPending();
+      return;
+    }
+    if (!opts?.defer) {
+      this.paneFocus.focus(paneId);
+      return;
+    }
+    void tick().then(() => {
+      if (seq !== this.focusReqSeq) return;
+      if (this.timeline.focusedPane?.id === paneId) {
+        this.paneFocus.focus(paneId);
+      }
+    });
+  };
 
   private runStageAction(fn: () => void): void {
     this.deps.ensureStage();
@@ -930,18 +955,27 @@ export class WorkspaceController {
 
   runPaneCommand = (cmd: PaneCommand): void => {
     if (cmd === "focus-sidebar") {
-      this.deps.onFocusSidebar();
+      this.focusSidebar();
       return;
     }
     this.runStageAction(() => {
       if (cmd === "pane-focus-left" && !this.timeline.focusDirection("left")) {
-        this.deps.onFocusSidebar();
+        this.focusSidebar();
         return;
       }
-      PANE_COMMANDS[cmd](this.timeline, this.deps.onFocusSidebar);
-      const surface = this.timeline.focusedPane?.surface;
-      if (surface?.kind === "browser") this.browserStore.selectTab(surface.tabUid);
-      else if (surface?.kind === "agent") this.deps.onFocusAgentStage();
+      const prevPaneId = this.timeline.focusedPane?.id ?? null;
+      PANE_COMMANDS[cmd](this.timeline, this.focusSidebar);
+      const nextPane = this.timeline.focusedPane;
+      if (!nextPane) return;
+      if (nextPane.surface.kind === "browser") this.browserStore.selectTab(nextPane.surface.tabUid);
+      const needsMount =
+        cmd === "pane-split-right" ||
+        cmd === "pane-split-down" ||
+        cmd === "pane-toggle-zoom" ||
+        (cmd === "pane-close" && !this.paneFocus.has(nextPane.id));
+      if (needsMount || nextPane.id !== prevPaneId) {
+        this.focusActivePane({ defer: needsMount });
+      }
     });
   };
 
@@ -949,10 +983,16 @@ export class WorkspaceController {
     this.runStageAction(() => {
       const current = this.timeline.activeLayout;
       const existing = current ? findPaneByKind(current.root, "outliner") : null;
-      if (existing && this.timeline.closePaneById(existing.id)) return;
+      if (existing && this.timeline.closePaneById(existing.id)) {
+        this.focusActivePane();
+        return;
+      }
       const threadId = this.timeline.preferredOutlinerThreadId(fallbackId);
       if (threadId) this.openOutlinerThread(threadId, Boolean(current));
-      else this.timeline.splitFocused("row", { kind: "picker" });
+      else {
+        this.timeline.splitFocused("row", { kind: "picker" });
+        this.focusActivePane({ defer: true });
+      }
     });
   };
 
@@ -960,7 +1000,7 @@ export class WorkspaceController {
     this.deps.ensureStage();
     this.pruneSlots();
     if (surface.kind === "browser") this.browserStore.selectTab(surface.tabUid);
-    else if (surface.kind === "agent") this.deps.onFocusAgentStage();
+    this.focusActivePane({ defer: true });
   };
 
   // ── Creating & mutating surfaces ───────────────────────────────────────────
@@ -1300,7 +1340,8 @@ export class WorkspaceController {
 
   openExtensions = (): void => this.deps.onOpenExtensions();
   openMachineSettings = (envId: string): void => this.deps.onOpenMachineSettings(envId);
-  returnFocusToStage = (): void => this.deps.onReturnFocusToStage();
+  focusAgentPane = (paneEl: HTMLElement | null): void => this.deps.onFocusAgentPane(paneEl);
+  returnFocusToStage = (): void => this.focusActivePane();
   setOutlinerSecret = (secret: boolean): void => this.deps.onOutlinerSecretChange(secret);
   toggleTaskBrowserSession = (taskId: string): void => this.deps.onToggleTaskBrowserSession(taskId);
   clearTaskBrowserData = (taskId: string): Promise<boolean> => this.deps.onClearTaskBrowserData(taskId);

@@ -59,6 +59,10 @@
     return path.replace(/^\/(?:Users|home)\/[^/]+/, "~");
   }
 
+  export function focus(): void {
+    surfaceRef?.focus();
+  }
+
   function handleClear(): void {
     void clearTerminalSession(environmentId, threadId, terminalId);
     surfaceRef?.focus();

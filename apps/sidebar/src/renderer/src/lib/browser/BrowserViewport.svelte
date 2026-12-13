@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
@@ -9,7 +9,7 @@
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
   import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots";
-  import { observeShellOverlays } from "./shell-overlay";
+  import { isEditableShellElement, observeShellOverlays } from "./shell-overlay";
   import { handleBrowserShortcut } from "./shortcuts";
 
   const DEVTOOLS_WIDTH_STORAGE_KEY = "context-browser:devtools-width";
@@ -326,6 +326,27 @@
       }
     };
   });
+
+  export function focus(): void {
+    const activeEl = document.activeElement;
+    const wasEditable = isEditableShellElement(activeEl);
+    if (activeEl instanceof HTMLElement && activeEl !== document.body) {
+      activeEl.blur();
+    }
+    const uid = effectiveTabUid;
+    if (uid === null) return;
+    if (wasEditable) {
+      // Wait for observeShellOverlays' microtask + Svelte's layout flush to clear shellHasFocus across
+      // all mounted BrowserViewports before asking main to focus this Chromium WebContentsView.
+      queueMicrotask(() => {
+        void tick().then(() => {
+          if (effectiveTabUid === uid && active) store.selectTab(uid);
+        });
+      });
+      return;
+    }
+    store.selectTab(uid);
+  }
 
   function handleShortcut(event: KeyboardEvent): void {
     if (!active || pagesHidden || store.overlay.kind !== "none") return;

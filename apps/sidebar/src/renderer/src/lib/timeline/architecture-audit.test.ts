@@ -214,6 +214,11 @@ describe("workspace architecture audit: single-owner boundaries", () => {
       expect(match?.[0] ?? "", `${label} must consume filtered surface lists, not raw*`).not.toMatch(rawNames);
     }
   });
+
+  it("routes stage focus handoffs through PaneFocusRegistry instead of DOM querySelector guessing", () => {
+    const src = readText(resolve(TIMELINE_DIR, "../ContextWindowApp.svelte"));
+    expect(src).not.toContain('[data-workspace-stage] [data-pane-focused="true"]');
+  });
 });
 
 describe("workspace architecture audit: state-machine isolation invariants", () => {

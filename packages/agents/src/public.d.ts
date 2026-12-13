@@ -377,7 +377,7 @@ export const AgentStatusDot: Component<{ status: string; class?: string }>;
 export const AgentThreadActions: Component<AgentThreadActionsProps>;
 export const AgentThreadPane: Component<AgentThreadPaneProps>;
 export const AgentTerminalActions: Component<AgentTerminalActionsProps>;
-export const AgentTerminalPane: Component<AgentTerminalPaneProps>;
+export const AgentTerminalPane: Component<AgentTerminalPaneProps, { focus(): void }>;
 export function agentStatusVisual(status: AgentThreadStatus): AgentStatusVisual;
 export function rollupAgentStatuses(statuses: readonly AgentThreadStatus[]): AgentStatusRollup | null;
 export function agentsEnvironmentId(): string | null;

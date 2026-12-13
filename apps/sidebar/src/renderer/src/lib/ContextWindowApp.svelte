@@ -378,38 +378,22 @@
   let sidebarFocusSeq = $state(0);
 
   function focusTimelineSidebar(): void {
+    ctrl.cancelPendingFocus();
     if (!agentsLayout.sidebarVisible) agentsLayout.toggleSidebar();
     sidebarFocusSeq += 1;
   }
 
-  function focusAppRoot(): void {
+  function focusAgentPane(paneEl: HTMLElement | null): void {
     const apply = (): void => {
       if (hasBlockingModal()) return;
-      if (document.activeElement?.closest(".cm-editor")) return;
+      const activeEl = document.activeElement;
+      if (activeEl?.closest(".cm-editor") && (!paneEl || paneEl.contains(activeEl))) return;
       document.querySelector<HTMLElement>("[data-app-root]")?.focus({ preventScroll: true });
     };
     apply();
     void tick().then(() => {
       if (timeline.focusedPane?.surface.kind === "agent") apply();
     });
-  }
-
-  function returnFocusToStage(): void {
-    const surface = timeline.focusedPane?.surface;
-    if (surface?.kind === "browser") {
-      browserStore.selectTab(surface.tabUid);
-      return;
-    }
-    if (surface?.kind === "agent") {
-      focusAppRoot();
-      return;
-    }
-    const paneEl = document.querySelector<HTMLElement>('[data-workspace-stage] [data-pane-focused="true"]');
-    const target =
-      paneEl?.querySelector<HTMLElement>(
-        '[data-key-scope="exclusive"], [data-key-scope="shell"], textarea, input, [tabindex="-1"]',
-      ) ?? paneEl;
-    target?.focus({ preventScroll: true });
   }
 
   const ctrl = setWorkspaceController(
@@ -444,8 +428,7 @@
       onOpenMachineSettings: (envId) => agentsRoute.openProviders(envId),
       onDismissAgentNotification: (key) => dismissAgentNotification(key),
       onFocusSidebar: focusTimelineSidebar,
-      onFocusAgentStage: focusAppRoot,
-      onReturnFocusToStage: returnFocusToStage,
+      onFocusAgentPane: focusAgentPane,
       onOutlinerSecretChange: (secret) => (outlinerSecret = secret),
       onToggleTaskBrowserSession: toggleTaskBrowserSession,
       onClearTaskBrowserData: clearTaskBrowserData,
@@ -483,7 +466,7 @@
     onPauseTask: ctrl.pauseTaskAndRestore,
     onPaneCommand: (cmd) => {
       if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
-        returnFocusToStage();
+        ctrl.returnFocusToStage();
         return;
       }
       ctrl.runPaneCommand(cmd);
@@ -622,7 +605,7 @@
       isOverlayOpen: () => ctrl.overlayOpen || mruStore.mode !== "closed",
       onPaneCommand: (cmd) => {
         if (cmd === "pane-focus-right" && document.activeElement?.closest("[data-task-timeline-tree]")) {
-          returnFocusToStage();
+          ctrl.returnFocusToStage();
           return;
         }
         ctrl.runPaneCommand(cmd);

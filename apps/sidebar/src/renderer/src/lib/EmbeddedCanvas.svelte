@@ -55,6 +55,10 @@
     };
   });
 
+  export function focus(): void {
+    hostEl?.focus({ preventScroll: true });
+  }
+
   function handlePointerDown(event: PointerEvent): void {
     if (isEditingTarget(event.target)) return;
     if (!hostEl?.contains(document.activeElement)) {
