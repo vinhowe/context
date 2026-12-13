@@ -4769,7 +4769,7 @@ template = "Assign tasks"
 
 [entries."browser.timeline.assign_tasks_hint"]
 status = "draft"
-template = "Link this tab to one or more tasks"
+template = "Link this item to one or more tasks"
 
 [entries."browser.timeline.clear_all"]
 status = "draft"

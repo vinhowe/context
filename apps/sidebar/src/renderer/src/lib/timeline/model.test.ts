@@ -30,6 +30,7 @@ import {
   updateSurfaceTitleInState,
 } from "./model";
 import { listLeaves, singlePaneLayout, splitPane } from "./layout";
+import { isTaskLinkedToRef, toggleSurfaceRef } from "./surface-links";
 import { buildSampleDay } from "./seed";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { isSurfaceRenamable } from "./titles";
@@ -348,6 +349,19 @@ describe("task timeline model", () => {
       toTaskId: null,
     });
     expect(tasksForCanvas(withCanvas, "b1")).toEqual([]);
+
+    // Toggling an agent thread off via f/m unlinks it cleanly without closing or archiving it.
+    const agentRef = { kind: "agent" as const, environmentId: "local", threadId: "chat-1", title: "Chat 1" };
+    expect(
+      isTaskLinkedToRef(
+        withCanvas.tasks.find((t) => t.id === b.task.id)!,
+        agentRef,
+      ),
+    ).toBe(true);
+    const untoggled = toggleSurfaceRef(withCanvas, b.task.id, agentRef);
+    const taskBAfter = untoggled.tasks.find((t) => t.id === b.task.id)!;
+    expect(isTaskLinkedToRef(taskBAfter, agentRef)).toBe(false);
+    expect(taskBAfter.closedLinks ?? []).toEqual([]);
   });
 
   it("persists custom terminal names across tasks and clears back to live process title on empty rename", () => {

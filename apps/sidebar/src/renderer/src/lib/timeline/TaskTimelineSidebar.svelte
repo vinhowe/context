@@ -2,7 +2,6 @@
   import { Copy } from "@context/dev-review";
   import { Button, Icon, afterFocusLoss, cn } from "@context/ui";
   import { hasBlockingModal, isForeignTarget } from "@context/ui/keys";
-  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { computePaddedOverlayRect, ZERO_OVERLAY_INSET } from "$shared/context-overlay";
   import { onMount, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -37,6 +36,7 @@
     type PaneSurface,
     type StageDropRequest,
     type TaskClosedItem,
+    type TaskLinkRef,
     type TimelineTask,
   } from "./types";
   import { useWorkspaceController } from "./workspace-controller.svelte";
@@ -87,7 +87,11 @@
     readonly taskId: string;
     readonly tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals";
   } | null>(null);
-  let assignTabTarget = $state<BrowserTabSummary | null>(null);
+  let assignTarget = $state<{
+    readonly ref: TaskLinkRef;
+    readonly title: string;
+    readonly closeTabUid?: string | undefined;
+  } | null>(null);
   let editingTarget = $state<
     | {
         readonly kind: "task";
@@ -619,9 +623,22 @@
       assignTasks: () => {
         const row = cursorRow;
         if (!row) return;
-        if (row.kind === "item" && row.item.kind === "tab") assignTabTarget = row.item.tab;
-        else if (row.kind === "unassigned-tab") assignTabTarget = row.tab;
-        else if ("taskId" in row) linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
+        if (row.kind === "item") {
+          const fallbackTitle = row.item.kind === "tab" ? row.item.tab.title || row.item.tab.url : row.item.link.title;
+          assignTarget = {
+            ref: sidebarItemLinkRef(row.item),
+            title: liveTitlesByKey.get(row.item.key) ?? fallbackTitle,
+            ...(row.item.kind === "tab" ? { closeTabUid: row.item.tab.uid } : {}),
+          };
+        } else if (row.kind === "unassigned-tab") {
+          assignTarget = {
+            ref: { kind: "browser", tabUid: row.tab.uid },
+            title: row.tab.title || row.tab.url,
+            closeTabUid: row.tab.uid,
+          };
+        } else if ("taskId" in row) {
+          linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
+        }
       },
       undo: () => {
         if (ctrl.timeline.undo()) ctrl.pruneSlots();
@@ -715,7 +732,8 @@
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onToggleSplitExpand={toggleSplitExpand}
         onToggleClosedExpand={() => toggleClosedExpand(entry.task.id)}
-        onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
+        onAssignItem={(ref: TaskLinkRef, title: string, closeTabUid?: string) =>
+          (assignTarget = { ref, title, closeTabUid })}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onAfterOpen={exitSidebarToStage}
@@ -854,7 +872,11 @@
                   class="size-4 text-muted-foreground hover:text-foreground"
                   onclick={(e: MouseEvent) => {
                     e.stopPropagation();
-                    assignTabTarget = tab;
+                    assignTarget = {
+                      ref: { kind: "browser", tabUid: tab.uid },
+                      title: tab.title || tab.url,
+                      closeTabUid: tab.uid,
+                    };
                   }}
                 >
                   <Icon name="tag" class="size-2.5" />
@@ -954,20 +976,26 @@
   />
 {/if}
 
-{#if assignTabTarget}
-  {@const tabTarget = assignTabTarget}
+{#if assignTarget}
+  {@const target = assignTarget}
   <TabTaskMenu
-    tab={tabTarget}
+    item={target.ref}
+    title={target.title}
     tasks={ctrl.timeline.state.tasks}
     activeTaskId={ctrl.timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
-    onCloseTabEverywhere={() => {
-      ctrl.closeTab(tabTarget.uid);
-      assignTabTarget = null;
-      void tick().then(focusTree);
+    onToggleTask={(taskId: string) => {
+      ctrl.timeline.toggleSurface(taskId, target.ref);
+      ctrl.pruneSlots();
     }}
+    onCloseTabEverywhere={target.closeTabUid
+      ? () => {
+          if (target.closeTabUid) ctrl.closeTab(target.closeTabUid);
+          assignTarget = null;
+          void tick().then(focusTree);
+        }
+      : undefined}
     onClose={() => {
-      assignTabTarget = null;
+      assignTarget = null;
       void tick().then(focusTree);
     }}
   />
