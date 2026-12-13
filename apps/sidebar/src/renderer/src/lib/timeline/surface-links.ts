@@ -168,3 +168,8 @@ export const tasksForAgent = (state: TimelineState, environmentId: string, threa
   tasksWithKey(state, `agent:${agentLinkKey(environmentId, threadId)}`);
 export const tasksForCanvas = (state: TimelineState, boardId: string): readonly TimelineTask[] =>
   tasksWithKey(state, `canvas:${boardId}`);
+
+/** Whether `task` currently links `ref` (any task-linkable surface). */
+export function isTaskLinkedToRef(task: TimelineTask, ref: TaskLinkRef): boolean {
+  return taskHasKey(task, taskLinkKey(ref));
+}

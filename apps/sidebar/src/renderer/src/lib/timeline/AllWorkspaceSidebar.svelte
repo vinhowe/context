@@ -13,7 +13,7 @@
     type AgentThreadStatus,
   } from "@context/agents";
   import { Button, Icon, Tooltip, afterFocusLoss, cn } from "@context/ui";
-  import { isEditingTarget } from "@context/ui/keys";
+  import { hasBlockingModal, isEditingTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import Bullet from "../Bullet.svelte";
@@ -669,7 +669,8 @@
   );
 
   function handleTreeKeydown(e: KeyboardEvent): void {
-    if (isEditingTarget(e.target instanceof Element ? e.target : null)) return;
+    if (hasBlockingModal() || assignItemsTarget || isEditingTarget(e.target instanceof Element ? e.target : null))
+      return;
     if (editingTarget) return;
     if (vimKeys.feedEvent(e)) {
       e.preventDefault();
@@ -1260,7 +1261,10 @@
     items={target.items}
     tasks={ctrl.timeline.state.tasks}
     activeTaskId={ctrl.timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurfacesInTaskBatch(taskId, target.items)}
+    onToggleTask={(taskId: string) => {
+      ctrl.timeline.toggleSurfacesInTaskBatch(taskId, target.items);
+      ctrl.pruneSlots();
+    }}
     onCloseEverywhere={target.onCloseEverywhere}
     onClose={() => {
       assignItemsTarget = null;

@@ -273,16 +273,24 @@
     return dragEntries.length > 1 ? dragEntries : undefined;
   }
 
-  function openAssignForTab(tab: BrowserTabSummary): void {
+  function openAssignForItem(ref: TaskLinkRef, title: string, closeTabUid?: string): void {
     assignItemsTarget = {
-      label: tab.title || tab.url,
-      items: [{ kind: "browser", tabUid: tab.uid }],
-      onCloseEverywhere: () => {
-        ctrl.closeTab(tab.uid);
-        assignItemsTarget = null;
-        void tick().then(focusTree);
-      },
+      label: title,
+      items: [ref],
+      ...(closeTabUid
+        ? {
+            onCloseEverywhere: () => {
+              ctrl.closeTab(closeTabUid);
+              assignItemsTarget = null;
+              void tick().then(focusTree);
+            },
+          }
+        : {}),
     };
+  }
+
+  function openAssignForTab(tab: BrowserTabSummary): void {
+    openAssignForItem({ kind: "browser", tabUid: tab.uid }, tab.title || tab.url, tab.uid);
   }
 
   // invariant-ignore: no-unreasoned-effect -- focuses the sidebar vim tree when host focus shortcuts fire
@@ -828,13 +836,12 @@
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "item") {
-          if (row.item.kind === "tab") openAssignForTab(row.item.tab);
-          else {
-            assignItemsTarget = {
-              label: row.item.link.title,
-              items: [sidebarItemLinkRef(row.item)],
-            };
-          }
+          const fallbackTitle = row.item.kind === "tab" ? row.item.tab.title || row.item.tab.url : row.item.link.title;
+          openAssignForItem(
+            sidebarItemLinkRef(row.item),
+            liveTitlesByKey.get(row.item.key) ?? fallbackTitle,
+            row.item.kind === "tab" ? row.item.tab.uid : undefined,
+          );
         } else if (row.kind === "unassigned-tab") {
           openAssignForTab(row.tab);
         } else if ("taskId" in row) {
@@ -947,7 +954,7 @@
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onToggleSplitExpand={toggleSplitExpand}
         onToggleClosedExpand={() => toggleClosedExpand(entry.task.id)}
-        onAssignTab={openAssignForTab}
+        onAssignItem={openAssignForItem}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onAfterOpen={exitSidebarToStage}
@@ -1222,7 +1229,10 @@
     items={target.items}
     tasks={ctrl.timeline.state.tasks}
     activeTaskId={ctrl.timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurfacesInTaskBatch(taskId, target.items)}
+    onToggleTask={(taskId: string) => {
+      ctrl.timeline.toggleSurfacesInTaskBatch(taskId, target.items);
+      ctrl.pruneSlots();
+    }}
     onCloseEverywhere={target.onCloseEverywhere}
     onClose={() => {
       assignItemsTarget = null;
