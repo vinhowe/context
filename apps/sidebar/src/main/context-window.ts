@@ -501,7 +501,7 @@ export class ContextWindow {
     }
     const wasFocused = this.overlayFocused;
     this.overlayFocused = focus;
-    if (focus && win.isFocused()) {
+    if (focus && win.isFocused() && !overlay.webContents.isFocused()) {
       overlay.webContents.focus();
     }
     if (wasFocused !== focus) {

@@ -27,6 +27,9 @@
   } = $props();
 
   let inputEl = $state<HTMLInputElement | null>(null);
+  let localQuery = $state("");
+  let lastEmittedQuery = "";
+  let lastFocusSeq = -1;
 
   function focusAndSelect(): void {
     inputEl?.focus();
@@ -34,6 +37,10 @@
   }
 
   onMount(() => {
+    localQuery = query;
+    lastEmittedQuery = query;
+    lastFocusSeq = focusSeq;
+    if (inputEl && inputEl.value !== query) inputEl.value = query;
     focusAndSelect();
     const onWindowBlur = () => onEvent({ target: "find", type: "blur" });
     window.addEventListener("blur", onWindowBlur);
@@ -42,9 +49,23 @@
     };
   });
 
+  // Sync externally-pushed query changes (e.g. Cmd+E Use Selection for Find) without
+  // clobbering in-flight local typing over async IPC.
+  watch(
+    () => query,
+    (next) => {
+      if (next === lastEmittedQuery) return;
+      lastEmittedQuery = next;
+      localQuery = next;
+      if (inputEl && inputEl.value !== next) inputEl.value = next;
+    },
+  );
+
   watch(
     () => focusSeq,
-    () => {
+    (seq) => {
+      if (seq === lastFocusSeq) return;
+      lastFocusSeq = seq;
       focusAndSelect();
     },
   );
@@ -59,7 +80,7 @@
   >
     <input
       bind:this={inputEl}
-      value={query}
+      value={localQuery}
       type="text"
       aria-label={copyPlain("browser.find.placeholder")}
       placeholder={copyPlain("browser.find.placeholder")}
@@ -67,7 +88,12 @@
         "h-7 min-w-0 flex-1 rounded-control border border-border bg-muted/40 px-2 text-xs text-foreground transition-colors outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-2 focus:ring-ring/30 dark:bg-input/30",
         draftPlaceholder("browser.find.placeholder"),
       )}
-      oninput={(e) => onEvent({ target: "find", type: "query", text: e.currentTarget.value })}
+      oninput={(e) => {
+        const text = e.currentTarget.value;
+        localQuery = text;
+        lastEmittedQuery = text;
+        onEvent({ target: "find", type: "query", text });
+      }}
       onkeydown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
