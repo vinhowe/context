@@ -57,7 +57,7 @@
     onToggleExpand,
     onToggleSplitExpand,
     onToggleClosedExpand,
-    onAssignTab,
+    onAssignItem,
     onOpenLinkPicker,
     onAfterOpen,
     drag,
@@ -78,7 +78,7 @@
     onToggleExpand: () => void;
     onToggleSplitExpand: (splitId: string) => void;
     onToggleClosedExpand: () => void;
-    onAssignTab: (tab: BrowserTabSummary) => void;
+    onAssignItem: (ref: TaskLinkRef, title: string, closeTabUid?: string) => void;
     onOpenLinkPicker: (kind: "tabs" | "outliner" | "agents" | "canvas" | "terminals") => void;
     onAfterOpen: () => void;
     drag: TaskDragController;
@@ -274,23 +274,20 @@
           ? "text-muted-foreground group-hover/row:text-foreground"
           : undefined
       : undefined}
-  {#snippet tabAssignAction()}
-    {#if item.kind === "tab"}
-      {@const tab = item.tab}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        tabindex={-1}
-        aria-label={copyPlain("browser.timeline.assign_tasks")}
-        class="size-4 text-muted-foreground hover:text-foreground"
-        onclick={(e: MouseEvent) => {
-          e.stopPropagation();
-          onAssignTab(tab);
-        }}
-      >
-        <Icon name="tag" class="size-2.5" />
-      </Button>
-    {/if}
+  {#snippet itemAssignAction()}
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      tabindex={-1}
+      aria-label={copyPlain("browser.timeline.assign_tasks")}
+      class="size-4 text-muted-foreground hover:text-foreground"
+      onclick={(e: MouseEvent) => {
+        e.stopPropagation();
+        onAssignItem(sidebarItemLinkRef(item), title, item.kind === "tab" ? item.tab.uid : undefined);
+      }}
+    >
+      <Icon name="tag" class="size-2.5" />
+    </Button>
   {/snippet}
   {#snippet agentQuestionSubline()}
     {#if agentQuestion}
@@ -332,7 +329,7 @@
           : "browser.sidebar.close_tab"
         : "browser.timeline.unlink_item",
     )}
-    extraAction={item.kind === "tab" ? tabAssignAction : undefined}
+    extraAction={itemAssignAction}
     subline={agentQuestion ? agentQuestionSubline : undefined}
     onOpen={(e: MouseEvent) => openItem(item, e.shiftKey)}
     onSplit={() => ctrl.splitWithSurface(sidebarItemSurface(item))}

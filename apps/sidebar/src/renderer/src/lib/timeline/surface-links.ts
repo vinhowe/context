@@ -227,3 +227,18 @@ export const tasksForAgent = (state: TimelineState, environmentId: string, threa
   tasksWithIn(AGENTS, state, agentLinkKey(environmentId, threadId));
 export const tasksForCanvas = (state: TimelineState, boardId: string): readonly TimelineTask[] =>
   tasksWithIn(CANVASES, state, boardId);
+
+/** Whether `task` currently links `ref` (any task-linkable surface). */
+export function isTaskLinkedToRef(task: TimelineTask, ref: TaskLinkRef): boolean {
+  if (ref.kind === "browser") return task.tabUids.includes(ref.tabUid);
+  if (ref.kind === "agent") {
+    const key = agentLinkKey(ref.environmentId, ref.threadId);
+    return task.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key);
+  }
+  if (ref.kind === "canvas") return task.canvasBoards.some((c) => c.boardId === ref.boardId);
+  if (ref.kind === "terminal") {
+    const key = terminalLinkKey(ref.environmentId, ref.threadId, ref.terminalId);
+    return (task.terminals ?? []).some((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key);
+  }
+  return task.outlinerThreads.some((o) => o.threadId === ref.threadId);
+}

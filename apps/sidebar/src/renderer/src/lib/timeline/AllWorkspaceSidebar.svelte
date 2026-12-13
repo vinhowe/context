@@ -13,7 +13,7 @@
     type AgentThreadStatus,
   } from "@context/agents";
   import { Button, Icon, Tooltip, afterFocusLoss, cn } from "@context/ui";
-  import { isEditingTarget } from "@context/ui/keys";
+  import { hasBlockingModal, isEditingTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
   import Bullet from "../Bullet.svelte";
@@ -36,7 +36,13 @@
   import SidebarTreeRow from "./SidebarTreeRow.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
   import TimelineItemRow from "./TimelineItemRow.svelte";
-  import { taskDotClass, type CanvasBoardOption, type OutlinerThreadOption, type PaneSurface } from "./types";
+  import {
+    taskDotClass,
+    type CanvasBoardOption,
+    type OutlinerThreadOption,
+    type PaneSurface,
+    type TaskLinkRef,
+  } from "./types";
   import { useWorkspaceController } from "./workspace-controller.svelte";
 
   const SECTION_COPY_ID: Readonly<Record<AllSectionKind, string>> = {
@@ -80,7 +86,56 @@
     readonly doc: string;
     readonly insert: "start" | "end" | false;
   } | null>(null);
-  let assignTabTarget = $state<BrowserTabSummary | null>(null);
+  let assignTarget = $state<{
+    readonly ref: TaskLinkRef;
+    readonly title: string;
+    readonly closeTabUid?: string | undefined;
+  } | null>(null);
+
+  function assignTargetForRow(row: AllSidebarRow): {
+    readonly ref: TaskLinkRef;
+    readonly title: string;
+    readonly closeTabUid?: string | undefined;
+  } | null {
+    if (row.kind === "tab") {
+      return {
+        ref: { kind: "browser", tabUid: row.tab.uid },
+        title: row.tab.title || row.tab.url,
+        closeTabUid: row.tab.uid,
+      };
+    }
+    if (row.kind === "agent-thread") {
+      return {
+        ref: {
+          kind: "agent",
+          environmentId: row.thread.environmentId,
+          threadId: row.thread.threadId,
+          title: row.thread.title,
+        },
+        title: row.thread.title,
+      };
+    }
+    if (row.kind === "terminal") {
+      return {
+        ref: {
+          kind: "terminal",
+          environmentId: row.terminal.environmentId,
+          threadId: row.terminal.threadId,
+          terminalId: row.terminal.terminalId,
+          ...(row.terminal.cwd ? { cwd: row.terminal.cwd } : {}),
+          title: row.terminal.title,
+        },
+        title: row.terminal.title,
+      };
+    }
+    if (row.kind === "canvas") {
+      return { ref: { kind: "canvas", boardId: row.board.id, title: row.board.title }, title: row.board.title };
+    }
+    if (row.kind === "outliner") {
+      return { ref: { kind: "outliner", threadId: row.thread.id, title: row.thread.title }, title: row.thread.title };
+    }
+    return null;
+  }
 
   const extCount = $derived(ctrl.browserStore.snapshot.extensions.length);
 
@@ -431,7 +486,9 @@
         if (cursorRow) closeOrArchiveRow(cursorRow);
       },
       assignTasks: () => {
-        if (cursorRow?.kind === "tab") assignTabTarget = cursorRow.tab;
+        if (!cursorRow) return;
+        const target = assignTargetForRow(cursorRow);
+        if (target) assignTarget = target;
       },
       undo: () => undefined,
       redo: () => undefined,
@@ -441,7 +498,7 @@
   );
 
   function handleTreeKeydown(e: KeyboardEvent): void {
-    if (isEditingTarget(e.target instanceof Element ? e.target : null)) return;
+    if (hasBlockingModal() || assignTarget || isEditingTarget(e.target instanceof Element ? e.target : null)) return;
     if (editingTarget) return;
     if (vimKeys.feedEvent(e)) {
       e.preventDefault();
@@ -587,7 +644,11 @@
               class="size-4 text-muted-foreground hover:text-foreground"
               onclick={(e: MouseEvent) => {
                 e.stopPropagation();
-                assignTabTarget = tab;
+                assignTarget = {
+                  ref: { kind: "browser", tabUid: tab.uid },
+                  title: tab.title || tab.url,
+                  closeTabUid: tab.uid,
+                };
               }}
             >
               <Icon name="tag" class="size-2.5" />
@@ -993,19 +1054,26 @@
   </div>
 </div>
 
-{#if assignTabTarget}
-  {@const tabTarget = assignTabTarget}
+{#if assignTarget}
+  {@const target = assignTarget}
   <TabTaskMenu
-    tab={tabTarget}
+    item={target.ref}
+    title={target.title}
     tasks={ctrl.timeline.state.tasks}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
-    onCloseTabEverywhere={() => {
-      ctrl.closeTab(tabTarget.uid);
-      assignTabTarget = null;
-      void tick().then(() => focusTree());
+    activeTaskId={ctrl.timeline.state.activeTaskId}
+    onToggleTask={(taskId: string) => {
+      ctrl.timeline.toggleSurface(taskId, target.ref);
+      ctrl.pruneSlots();
     }}
+    onCloseTabEverywhere={target.closeTabUid
+      ? () => {
+          if (target.closeTabUid) ctrl.closeTab(target.closeTabUid);
+          assignTarget = null;
+          void tick().then(() => focusTree());
+        }
+      : undefined}
     onClose={() => {
-      assignTabTarget = null;
+      assignTarget = null;
       void tick().then(() => focusTree());
     }}
   />
