@@ -4,6 +4,7 @@
   // multiplexer spanning embedded Chrome, Agent threads, Outliner, and native WebGPU Canvas.
   import { onMount, tick, untrack } from "svelte";
   import { DevOverlay, setCopyStore } from "@context/dev-review";
+  import { watch } from "@context/ui";
   import { hasBlockingModal } from "@context/ui/keys";
   import {
     agentsEnvironmentId,
@@ -370,11 +371,13 @@
     }
   });
 
-  // invariant-ignore: no-unreasoned-effect -- shares active private task root IDs with Outliner views so backlinks and refs unmask while active
-  $effect(() => {
-    privacyContext.setUnlockedRoots(unlockedPrivateRoots);
-    return () => privacyContext.setUnlockedRoots([]);
-  });
+  // Shares active private task root IDs with Outliner views so backlinks and refs unmask while active.
+  watch(
+    () => unlockedPrivateRoots,
+    (roots) => {
+      privacyContext.setUnlockedRoots(roots);
+    },
+  );
 
   // invariant-ignore: no-unreasoned-effect -- keeps main-process BrowserManager aware of private task tab UIDs for Layer A history and closed-stack suppression
   $effect(() => {
@@ -752,6 +755,7 @@
       document.removeEventListener("visibilitychange", syncFocus);
       delete window.__contextMemoryProbe;
       delete window.__contextDebug;
+      privacyContext.setUnlockedRoots([]);
       stopListeners();
       slotRegistry.clear();
       stopTimelineClock();

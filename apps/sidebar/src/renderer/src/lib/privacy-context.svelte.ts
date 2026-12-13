@@ -1,6 +1,7 @@
 // Shared reactive privacy unlock context: when a private task is active in ContextWindowApp,
 // its linked private thread roots are unlocked so the Outliner, backlinks, and `[[ref]]` chips
 // show their real names everywhere while that task is active, then snap back to `Thread N` on exit.
+import { untrack } from "svelte";
 import type { Id, Model } from "$shared/model";
 
 class PrivacyContext {
@@ -8,7 +9,8 @@ class PrivacyContext {
   unlockedRoots = $state<readonly Id[]>([]);
 
   setUnlockedRoots(roots: readonly Id[]): void {
-    if (roots.length === this.unlockedRoots.length && roots.every((id, i) => id === this.unlockedRoots[i])) {
+    const prev = untrack(() => this.unlockedRoots);
+    if (roots.length === prev.length && roots.every((id, i) => id === prev[i])) {
       return;
     }
     this.unlockedRoots = [...roots];

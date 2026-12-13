@@ -211,11 +211,24 @@
   );
 
   let scroller: HTMLElement | undefined = $state();
+  let contentEl: HTMLElement | undefined = $state();
   let pinned = true;
   let initialScrollDone = false;
   let lastScrollTop = 0;
+  let programmaticScroll = false;
   let pendingScrollAnchor: ScrollAnchorSnapshot | null = null;
   let loadingEarlierRequest = $state(false);
+
+  function pinToBottom(): void {
+    if (!scroller || !pinned) return;
+    programmaticScroll = true;
+    scroller.scrollTop = scroller.scrollHeight;
+    lastScrollTop = scroller.scrollTop;
+    initialScrollDone = true;
+    queueMicrotask(() => {
+      programmaticScroll = false;
+    });
+  }
 
   const history = $derived(detail.history);
   const showHistoryBar = $derived(shouldShowHistoryControl(history));
@@ -241,6 +254,10 @@
   function onScroll() {
     if (!scroller) return;
     const nextTop = scroller.scrollTop;
+    if (programmaticScroll) {
+      lastScrollTop = nextTop;
+      return;
+    }
     const scrollingUp = nextTop < lastScrollTop;
     lastScrollTop = nextTop;
     pinned = scroller.scrollHeight - nextTop - scroller.clientHeight < 80;
@@ -275,6 +292,20 @@
     },
   );
 
+  // Keep pinned transcripts anchored to the bottom when async turnItemDetail fetches, images,
+  // or HtmlRenderItem iframes grow content height without changing the `items` array.
+  watch(
+    () => contentEl,
+    (el) => {
+      if (!el || typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(() => {
+        if (pinned && pendingScrollAnchor === null) pinToBottom();
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    },
+  );
+
   // Preserve reading position when older turns prepend, or follow new output when pinned to bottom.
   $effect.pre(() => {
     const firstId = items[0]?.sourceItemId ?? null;
@@ -283,18 +314,17 @@
       pendingScrollAnchor = null;
       void tick().then(() => {
         if (!scroller) return;
+        programmaticScroll = true;
         restoreScrollAnchor(scroller, snapshot);
         lastScrollTop = scroller.scrollTop;
+        queueMicrotask(() => {
+          programmaticScroll = false;
+        });
       });
       return;
     }
     if (items.length === 0 || !pinned) return;
-    void tick().then(() => {
-      if (!scroller || !pinned) return;
-      scroller.scrollTop = scroller.scrollHeight;
-      lastScrollTop = scroller.scrollTop;
-      initialScrollDone = true;
-    });
+    void tick().then(() => pinToBottom());
   });
 
   function itemFor(id: string | null) {
@@ -466,7 +496,7 @@
   onscroll={onScroll}
   onpointerdown={() => nav.focus("transcript")}
 >
-  <div class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
+  <div bind:this={contentEl} class="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5">
     {#if (detail.status === "empty" || detail.status === "synchronizing") && !error}
       {#if items.length === 0}<p class="text-muted-foreground"><Text text={copy("agents.loading")} /></p>{/if}
     {/if}
@@ -509,7 +539,7 @@
     {#each items as entry (entry.sourceItemId)}
       <div
         class={cn(
-          "transcript-row relative flex min-w-0 flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
+          "relative flex min-w-0 flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
           entry.sourceItemId === cursor && (active ? "before:bg-primary" : "before:bg-muted-foreground/30"),
         )}
         role="article"
@@ -570,9 +600,5 @@
 <style>
   .history-bar {
     overflow-anchor: none;
-  }
-  .transcript-row {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 72px;
   }
 </style>
