@@ -25,12 +25,24 @@ export const OMNIBOX_SHADOW_INSET: OverlayShadowInset = {
   bottom: 32,
 };
 
+/** Flush zero-inset bounds for shadowless overlays (e.g. stage drop preview ghosts). */
+export const ZERO_OVERLAY_INSET: OverlayShadowInset = {
+  left: 0,
+  right: 0,
+  top: 0,
+  bottom: 0,
+};
+
+declare const OVERLAY_RECT_BRAND: unique symbol;
+
+/** Branded Layer 2 rect bounds; construct via `computePaddedOverlayRect(...)` so shadow gutters are never forgotten. */
 export interface ContextOverlayRectBounds {
   readonly kind: "rect";
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly [OVERLAY_RECT_BRAND]: true;
 }
 
 /** Expand a popover card's window rect by transparent shadow gutter so Layer 2 OS bounds never clip FloatingSurface shadows. */
@@ -44,14 +56,15 @@ export function computePaddedOverlayRect(
   const cardH = Math.max(1, Math.round(card.height));
   const padLeft = Math.min(inset.left, cardX);
   const padTop = Math.min(inset.top, cardY);
+  const bounds = {
+    kind: "rect" as const,
+    x: cardX - padLeft,
+    y: cardY - padTop,
+    width: cardW + padLeft + inset.right,
+    height: cardH + padTop + inset.bottom,
+  } as ContextOverlayRectBounds;
   return {
-    bounds: {
-      kind: "rect",
-      x: cardX - padLeft,
-      y: cardY - padTop,
-      width: cardW + padLeft + inset.right,
-      height: cardH + padTop + inset.bottom,
-    },
+    bounds,
     padLeft,
     padTop,
   };

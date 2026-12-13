@@ -25,6 +25,21 @@ export type ContextOverlaySlotSpec = ContextOverlayPlacement & {
 type TargetEvent<T extends ContextOverlayEvent["target"]> = Extract<ContextOverlayEvent, { readonly target: T }>;
 type TargetHandler<T extends ContextOverlayEvent["target"]> = (event: TargetEvent<T>) => void;
 
+export interface ContextOverlaySlotHandle {
+  /** Publish or update this instance's overlay spec, taking ownership of the slot. */
+  set(spec: ContextOverlaySlotSpec): void;
+  /** Clear the slot only if this instance currently owns it (safe no-op for inactive split panes). */
+  clear(): void;
+  /** True while this handle is the active owner of its slot. */
+  isOwner(): boolean;
+  /** Subscribe to events for `target`, firing only while this handle owns its slot (unless `always: true`). */
+  onEvent<T extends ContextOverlayEvent["target"]>(
+    target: T,
+    handler: TargetHandler<T>,
+    opts?: { readonly always?: boolean },
+  ): () => void;
+}
+
 const SLOT_PRIORITY: readonly ContextOverlaySlotId[] = [
   "mru",
   "quick-switcher",
@@ -53,6 +68,7 @@ function nextAnimationFrame(): Promise<void> {
 
 export class ContextOverlayClient {
   private readonly slots = new Map<ContextOverlaySlotId, ContextOverlaySlotSpec>();
+  private readonly slotOwners = new Map<ContextOverlaySlotId, symbol>();
   private readonly holdTokens = new Map<ContextOverlaySlotId, number>();
   private readonly activeHolds = new Set<ContextOverlaySlotId>();
   private readonly handlers = new Map<ContextOverlayEvent["target"], Set<(event: ContextOverlayEvent) => void>>();
@@ -98,6 +114,7 @@ export class ContextOverlayClient {
     return () => {
       stop();
       this.slots.clear();
+      this.slotOwners.clear();
       this.holdTokens.clear();
       this.activeHolds.clear();
       this.activeSlot = null;
@@ -124,13 +141,35 @@ export class ContextOverlayClient {
     };
   }
 
-  setSlot(id: ContextOverlaySlotId, spec: ContextOverlaySlotSpec | null): void {
+  /**
+   * Create a token-owned handle for a shared Layer 2 slot so multiple mounted pane instances
+   * (e.g. split BrowserViewports/Headers/AddressBars) can never clobber the active pane's overlay.
+   */
+  claimSlot(id: ContextOverlaySlotId): ContextOverlaySlotHandle {
+    const token = Symbol(id);
+    const isOwner = (): boolean => this.slotOwners.get(id) === token;
+    return {
+      set: (spec) => this.setSlot(id, spec, token),
+      clear: () => this.setSlot(id, null, token),
+      isOwner,
+      onEvent: (target, handler, opts) =>
+        this.onEvent(target, (event) => {
+          if (opts?.always || isOwner()) handler(event);
+        }),
+    };
+  }
+
+  setSlot(id: ContextOverlaySlotId, spec: ContextOverlaySlotSpec | null, owner?: symbol): void {
     if (spec === null) {
+      if (owner !== undefined && this.slotOwners.get(id) !== owner) return;
       // Preserve an active atomic commit hold until its post-flush hide completes.
       if (this.activeHolds.has(id)) return;
+      this.slotOwners.delete(id);
       if (!this.slots.delete(id)) return;
     } else {
       this.cancelHold(id);
+      if (owner !== undefined) this.slotOwners.set(id, owner);
+      else this.slotOwners.delete(id);
       this.slots.set(id, spec);
     }
     this.sync();
@@ -152,6 +191,7 @@ export class ContextOverlayClient {
         if (this.holdTokens.get(id) !== token) return;
         this.holdTokens.delete(id);
         this.activeHolds.delete(id);
+        this.slotOwners.delete(id);
         if (this.slots.delete(id)) this.sync();
       });
   }
@@ -165,6 +205,7 @@ export class ContextOverlayClient {
         if (this.holdTokens.get(id) !== token) return;
         this.holdTokens.delete(id);
         this.activeHolds.delete(id);
+        this.slotOwners.delete(id);
         if (this.slots.delete(id)) this.sync();
       });
   }

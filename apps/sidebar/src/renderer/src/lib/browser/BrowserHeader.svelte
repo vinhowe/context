@@ -36,6 +36,7 @@
   } = $props();
 
   const overlayClient = useContextOverlayClient();
+  const sessionSlot = overlayClient?.claimSlot("session-menu") ?? null;
   let downloadsAnchor = $state<HTMLSpanElement | null>(null);
   let extensionsAnchor = $state<HTMLSpanElement | null>(null);
   let sessionAnchor = $state<HTMLSpanElement | null>(null);
@@ -45,20 +46,15 @@
   let draggingExtId = $state<string | null>(null);
   let extDropTarget = $state<{ readonly id: string; readonly position: "before" | "after" } | null>(null);
   let failedExtIcons = $state<Readonly<Record<string, boolean>>>({});
-  let ownsSessionSlot = false;
 
   // invariant-ignore: no-unreasoned-effect -- projects the browser session popover onto Layer 2 (#overlay) above native browser pages
   $effect(() => {
-    if (!overlayClient) return;
+    if (!sessionSlot) return;
     if (!sessionMenuOpen || !sessionScope) {
-      if (ownsSessionSlot) {
-        ownsSessionSlot = false;
-        overlayClient.setSlot("session-menu", null);
-      }
+      sessionSlot.clear();
       return;
     }
-    ownsSessionSlot = true;
-    overlayClient.setSlot("session-menu", {
+    sessionSlot.set({
       focus: true,
       bounds: { kind: "full" },
       surface: {
@@ -73,8 +69,7 @@
 
   onMount(() => {
     const releaseToolbar = extensionToolbar.retain();
-    const stopEvents = overlayClient?.onEvent("session-menu", (event) => {
-      if (!ownsSessionSlot) return;
+    const stopEvents = sessionSlot?.onEvent("session-menu", (event) => {
       if (event.type === "close") {
         sessionMenuOpen = false;
       } else if (event.type === "toggle") {
@@ -87,10 +82,7 @@
     return () => {
       releaseToolbar();
       stopEvents?.();
-      if (ownsSessionSlot) {
-        ownsSessionSlot = false;
-        overlayClient?.setSlot("session-menu", null);
-      }
+      sessionSlot?.clear();
     };
   });
 

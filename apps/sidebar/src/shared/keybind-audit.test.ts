@@ -232,6 +232,33 @@ describe("cross-layer keybind conflict audit", () => {
     }
   });
 
+  it("never intercepts page-overridable chords (Cmd+F/G/E/D/P/Shift+S) pre-page in browser-shortcuts", () => {
+    const pageOverridable = [
+      { key: "f", shift: false },
+      { key: "g", shift: false },
+      { key: "G", shift: true },
+      { key: "e", shift: false },
+      { key: "d", shift: false },
+      { key: "p", shift: false },
+      { key: "S", shift: true },
+    ] as const;
+    for (const platform of ["darwin", "linux"] as const) {
+      const isMac = platform === "darwin";
+      const menuChords = new Set(appMenuAccelerators(platform).map((a) => formatChord(a.spec)));
+      for (const { key, shift } of pageOverridable) {
+        const spec: KeySpec = { key, code: codeForKey(key), meta: isMac, control: !isMac, alt: false, shift };
+        expect(
+          matchBrowserShortcut(asShortcutInput(spec), isMac),
+          `${platform} ${formatChord(spec)} must stay post-page in app-menu (not pre-page before-input-event)`,
+        ).toBeNull();
+        expect(
+          menuChords.has(formatChord(spec)),
+          `${platform} ${formatChord(spec)} missing post-page app-menu fallback`,
+        ).toBe(true);
+      }
+    }
+  });
+
   it("leaves standard OS Edit and web-app chords (Cmd+K/B/C/V/X/A/Z) completely free", () => {
     const reserved = [
       { key: "k", shift: false },

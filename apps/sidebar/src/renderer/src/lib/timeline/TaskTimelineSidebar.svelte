@@ -3,6 +3,7 @@
   import { Button, Icon, afterFocusLoss, cn } from "@context/ui";
   import { hasBlockingModal, isForeignTarget } from "@context/ui/keys";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
+  import { computePaddedOverlayRect, ZERO_OVERLAY_INSET } from "$shared/context-overlay";
   import { onMount, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import type { VimMode } from "../editor";
@@ -54,15 +55,18 @@
       return;
     }
     const { zone, ghostRect } = drag.stageDrop;
+    const { bounds } = computePaddedOverlayRect(
+      {
+        x: ghostRect.x,
+        y: ghostRect.y,
+        width: Math.max(24, ghostRect.width),
+        height: Math.max(24, ghostRect.height),
+      },
+      ZERO_OVERLAY_INSET,
+    );
     overlayClient.setSlot("stage-drop", {
       focus: false,
-      bounds: {
-        kind: "rect",
-        x: Math.round(ghostRect.x),
-        y: Math.round(ghostRect.y),
-        width: Math.max(24, Math.round(ghostRect.width)),
-        height: Math.max(24, Math.round(ghostRect.height)),
-      },
+      bounds,
       surface: {
         kind: "stage-drop",
         state: { label: drag.active.label, zone },

@@ -26,6 +26,7 @@
   } = $props();
 
   const overlayClient = useContextOverlayClient();
+  const omniboxSlot = overlayClient?.claimSlot("omnibox") ?? null;
   let addressEl = $state<HTMLInputElement | null>(null);
   let formEl = $state<HTMLFormElement | null>(null);
   let siteInfoAnchor = $state<HTMLSpanElement | null>(null);
@@ -41,7 +42,6 @@
   let lastFocusSeq = 0;
   let querySeq = 0;
   let suggestTimer: ReturnType<typeof setTimeout> | null = null;
-  let ownsOmniboxSlot = false;
   let acceptPendingPick = false;
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
@@ -132,7 +132,7 @@
         const nextItems = buildOmniboxItems({
           query: typed,
           tabs: omniboxTabs,
-          activeTabUid: store.snapshot.activeTabUid,
+          activeTabUid: active?.uid ?? store.snapshot.activeTabUid,
           history: rows,
           searchSuggestions,
         });
@@ -279,12 +279,9 @@
 
   // invariant-ignore: no-unreasoned-effect -- projects open omnibox suggestions onto Layer 2 (#overlay) without taking keyboard focus away from the address bar input
   $effect(() => {
-    if (!overlayClient) return;
+    if (!omniboxSlot) return;
     if (!dropdownOpen || items.length === 0) {
-      if (ownsOmniboxSlot) {
-        ownsOmniboxSlot = false;
-        overlayClient.setSlot("omnibox", null);
-      }
+      omniboxSlot.clear();
       return;
     }
     const anchor = dropdownRect;
@@ -297,8 +294,7 @@
       },
       OMNIBOX_SHADOW_INSET,
     );
-    ownsOmniboxSlot = true;
-    overlayClient.setSlot("omnibox", {
+    omniboxSlot.set({
       focus: false,
       bounds,
       surface: {
@@ -312,24 +308,25 @@
   });
 
   onMount(() => {
-    const stopEvents = overlayClient?.onEvent("omnibox", (event) => {
-      if (event.type === "hover") {
-        if (ownsOmniboxSlot && event.index >= 0 && event.index < items.length) selectedIndex = event.index;
-        return;
-      }
-      if (!ownsOmniboxSlot && !acceptPendingPick) return;
-      acceptPendingPick = false;
-      const chosen = items[event.index];
-      if (chosen) runItem(chosen, event.newTab);
-    });
+    const stopEvents = omniboxSlot?.onEvent(
+      "omnibox",
+      (event) => {
+        if (event.type === "hover") {
+          if (omniboxSlot.isOwner() && event.index >= 0 && event.index < items.length) selectedIndex = event.index;
+          return;
+        }
+        if (!omniboxSlot.isOwner() && !acceptPendingPick) return;
+        acceptPendingPick = false;
+        const chosen = items[event.index];
+        if (chosen) runItem(chosen, event.newTab);
+      },
+      { always: true },
+    );
     return () => {
       cancelSuggestTimer();
       stopEvents?.();
       acceptPendingPick = false;
-      if (ownsOmniboxSlot) {
-        ownsOmniboxSlot = false;
-        overlayClient?.setSlot("omnibox", null);
-      }
+      omniboxSlot?.clear();
     };
   });
 </script>

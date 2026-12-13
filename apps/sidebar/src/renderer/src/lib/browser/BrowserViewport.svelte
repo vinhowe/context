@@ -51,6 +51,7 @@
   } = $props();
 
   const overlayClient = useContextOverlayClient();
+  const findSlot = overlayClient?.claimSlot("find") ?? null;
 
   let viewportEl = $state<HTMLDivElement | null>(null);
   let viewportWidth = $state(0);
@@ -61,7 +62,6 @@
   let shellHasFocus = $state(false);
   let lastSentLayoutKey = "";
   let blurredAtFocusSeq = $state(0);
-  let ownsFindSlot = false;
   const findHasFocus = $derived(blurredAtFocusSeq !== store.focusFindSeq);
 
   const HIDDEN_LAYOUT = {
@@ -278,13 +278,10 @@
 
   // invariant-ignore: no-unreasoned-effect -- projects the active browser pane's floating Find pill onto Layer 2 (#overlay) without resizing the browser WebContentsView
   $effect(() => {
-    if (!overlayClient) return;
+    if (!findSlot) return;
     const rect = viewportRect;
     if (!active || !paneVisible || pagesHidden || !findState.open || !rect || rect.width <= 0) {
-      if (ownsFindSlot) {
-        ownsFindSlot = false;
-        overlayClient.setSlot("find", null);
-      }
+      findSlot.clear();
       return;
     }
     const pillWidth = Math.min(340, Math.max(200, rect.width - 24));
@@ -306,13 +303,11 @@
       padTop,
       width: pillWidth,
     };
-    ownsFindSlot = true;
-    overlayClient.setSlot("find", findHasFocus ? { focus: true, bounds, surface } : { focus: false, bounds, surface });
+    findSlot.set(findHasFocus ? { focus: true, bounds, surface } : { focus: false, bounds, surface });
   });
 
   onMount(() => {
-    const stopFindEvents = overlayClient?.onEvent("find", (event) => {
-      if (!ownsFindSlot) return;
+    const stopFindEvents = findSlot?.onEvent("find", (event) => {
       if (event.type === "query") store.runFind(event.text, true, false, effectiveTabUid);
       else if (event.type === "step") store.runFind(findState.query, event.forward, true, effectiveTabUid);
       else if (event.type === "close") store.toggleFind(false, effectiveTabUid);
@@ -320,10 +315,7 @@
     });
     return () => {
       stopFindEvents?.();
-      if (ownsFindSlot) {
-        ownsFindSlot = false;
-        overlayClient?.setSlot("find", null);
-      }
+      findSlot?.clear();
     };
   });
 

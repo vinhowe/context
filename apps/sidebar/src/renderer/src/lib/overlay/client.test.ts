@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ContextOverlayUpdate } from "$shared/context-overlay";
+import {
+  computePaddedOverlayRect,
+  OMNIBOX_SHADOW_INSET,
+  type ContextOverlayEvent,
+  type ContextOverlayUpdate,
+} from "$shared/context-overlay";
 import { toPlainClone } from "../ipc";
 import { ContextOverlayClient } from "./client";
 
@@ -59,7 +64,7 @@ describe("ContextOverlayClient", () => {
 
     client.setSlot("omnibox", {
       focus: false,
-      bounds: { kind: "rect", x: 100, y: 40, width: 420, height: 180 },
+      bounds: computePaddedOverlayRect({ x: 100, y: 40, width: 420, height: 180 }, OMNIBOX_SHADOW_INSET).bounds,
       surface: {
         kind: "omnibox",
         anchor: proxyAnchor,
@@ -95,7 +100,7 @@ describe("ContextOverlayClient", () => {
 
     client.setSlot("omnibox", {
       focus: false,
-      bounds: { kind: "rect", x: 0, y: 0, width: 300, height: 120 },
+      bounds: computePaddedOverlayRect({ x: 0, y: 0, width: 300, height: 120 }, OMNIBOX_SHADOW_INSET).bounds,
       surface: {
         kind: "omnibox",
         anchor: { x: 0, y: 0, width: 300, height: 0 },
@@ -114,5 +119,78 @@ describe("ContextOverlayClient", () => {
     stop();
 
     expect(sent.map((u) => u.surface.kind)).toEqual(["omnibox", "mru-tasks", "omnibox", "none", "none"]);
+  });
+
+  it("isolates shared slot ownership across split-pane claimSlot handles", () => {
+    const sent: ContextOverlayUpdate[] = [];
+    const listener = { emit: null as ((event: ContextOverlayEvent) => void) | null };
+    globalThis.window = {
+      sidebar: {
+        contextOverlayUpdate: (update: ContextOverlayUpdate) => sent.push(structuredClone(update)),
+        onContextOverlayEvent: (cb: (event: ContextOverlayEvent) => void) => {
+          listener.emit = cb;
+          return () => {
+            listener.emit = null;
+          };
+        },
+      },
+    } as unknown as Window & typeof globalThis;
+
+    const client = new ContextOverlayClient();
+    const stop = client.connect();
+    const paneA = client.claimSlot("find");
+    const paneB = client.claimSlot("find");
+    const eventsA = vi.fn();
+    const eventsB = vi.fn();
+    const stopA = paneA.onEvent("find", eventsA);
+    const stopB = paneB.onEvent("find", eventsB);
+
+    const makeSpec = (query: string) => ({
+      focus: true as const,
+      bounds: computePaddedOverlayRect({ x: 20, y: 20, width: 240, height: 42 }).bounds,
+      surface: {
+        kind: "find" as const,
+        query,
+        activeMatchOrdinal: 1,
+        matches: 3,
+        focusSeq: 1,
+        padLeft: 20,
+        padTop: 12,
+        width: 240,
+      },
+    });
+
+    paneA.set(makeSpec("alpha"));
+    expect(paneA.isOwner()).toBe(true);
+    expect(paneB.isOwner()).toBe(false);
+
+    // Inactive pane B clearing its handle must not clobber active pane A's slot.
+    paneB.clear();
+    expect(paneA.isOwner()).toBe(true);
+    expect(sent).toHaveLength(1);
+
+    // Overlay events route exclusively to the current slot owner.
+    listener.emit?.({ target: "find", type: "query", text: "alpha2" });
+    expect(eventsA).toHaveBeenCalledTimes(1);
+    expect(eventsB).not.toHaveBeenCalled();
+
+    // Pane B taking ownership transfers events and makes pane A's clear a no-op.
+    paneB.set(makeSpec("beta"));
+    expect(paneA.isOwner()).toBe(false);
+    expect(paneB.isOwner()).toBe(true);
+    paneA.clear();
+    expect(paneB.isOwner()).toBe(true);
+
+    listener.emit?.({ target: "find", type: "close" });
+    expect(eventsA).toHaveBeenCalledTimes(1);
+    expect(eventsB).toHaveBeenCalledTimes(1);
+
+    paneB.clear();
+    expect(paneB.isOwner()).toBe(false);
+    expect(sent.at(-1)?.surface.kind).toBe("none");
+
+    stopA();
+    stopB();
+    stop();
   });
 });
