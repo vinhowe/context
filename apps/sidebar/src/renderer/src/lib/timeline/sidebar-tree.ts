@@ -228,6 +228,7 @@ export function defaultCursorRowId(
 
 export interface SidebarVimActions {
   readonly move: (delta: number) => void;
+  readonly moveVisual?: (dir: -1 | 1) => void;
   readonly moveTop: () => void;
   readonly moveBottom: () => void;
   readonly halfPage: (dir: -1 | 1) => void;
@@ -247,6 +248,9 @@ export interface SidebarVimActions {
   readonly closeSoft: () => void;
   readonly removeHard: () => void;
   readonly assignTasks: () => void;
+  readonly toggleVisual?: () => void;
+  readonly swapVisualEnd?: () => void;
+  readonly clearSelection?: () => void;
   readonly undo: () => void;
   readonly redo: () => void;
   readonly exitToStage: () => void;
@@ -256,7 +260,7 @@ interface SidebarBinding extends KeySequenceBinding {
   readonly run: () => void;
 }
 
-function makeBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
+function makeNormalBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
   const entries: readonly [string, () => void][] = [
     ["j", () => actions.move(1)],
     ["<Down>", () => actions.move(1)],
@@ -279,6 +283,7 @@ function makeBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
     ["<S-CR>", () => actions.open(true)],
     ["s", actions.splitNew],
     ["v", actions.splitNew],
+    ["V", () => actions.toggleVisual?.()],
     ["o", actions.openBelow],
     ["O", actions.openAbove],
     ["i", () => actions.edit("start")],
@@ -305,14 +310,55 @@ function makeBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
   return entries.map(([seq, run]) => ({ keys: parseKeys(seq), run }));
 }
 
-/** Stateful key-sequence runner for the sidebar outline (shares `@context/ui/keys` `KeySequenceRunner`). */
+function makeVisualBindings(actions: SidebarVimActions): readonly SidebarBinding[] {
+  const stepDown = () => (actions.moveVisual ? actions.moveVisual(1) : actions.move(1));
+  const stepUp = () => (actions.moveVisual ? actions.moveVisual(-1) : actions.move(-1));
+  const clear = () => (actions.clearSelection ? actions.clearSelection() : actions.exitToStage());
+  const entries: readonly [string, () => void][] = [
+    ["j", stepDown],
+    ["<Down>", stepDown],
+    ["k", stepUp],
+    ["<Up>", stepUp],
+    ["gg", actions.moveTop],
+    ["G", actions.moveBottom],
+    ["<C-d>", () => actions.halfPage(1)],
+    ["<C-u>", () => actions.halfPage(-1)],
+    ["o", () => actions.swapVisualEnd?.()],
+    ["d", actions.closeSoft],
+    ["D", actions.removeHard],
+    ["s", actions.splitNew],
+    ["v", actions.splitNew],
+    ["<CR>", actions.splitNew],
+    ["<S-CR>", actions.splitNew],
+    ["f", actions.assignTasks],
+    ["m", actions.assignTasks],
+    [">", actions.indent],
+    ["<Tab>", actions.indent],
+    ["<", actions.outdent],
+    ["<S-Tab>", actions.outdent],
+    ["J", () => actions.reorder(1)],
+    ["K", () => actions.reorder(-1)],
+    ["u", actions.undo],
+    ["<C-r>", actions.redo],
+    ["V", clear],
+    ["<Esc>", clear],
+  ];
+  return entries.map(([seq, run]) => ({ keys: parseKeys(seq), run }));
+}
+
+/** Stateful key-sequence runner for sidebar outlines (Normal + Visual keymaps via `@context/ui/keys`). */
 export class SidebarVimKeySeq {
   private readonly runner: KeySequenceRunner<SidebarBinding>;
 
-  constructor(actions: SidebarVimActions, onPending: (pending: string) => void = () => undefined) {
-    const bindings = makeBindings(actions);
+  constructor(
+    actions: SidebarVimActions,
+    onPending: (pending: string) => void = () => undefined,
+    isVisual: () => boolean = () => false,
+  ) {
+    const normalBindings = makeNormalBindings(actions);
+    const visualBindings = makeVisualBindings(actions);
     this.runner = new KeySequenceRunner(
-      () => bindings,
+      () => (isVisual() ? visualBindings : normalBindings),
       (binding) => binding.run(),
       onPending,
     );

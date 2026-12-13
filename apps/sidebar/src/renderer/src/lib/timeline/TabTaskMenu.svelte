@@ -1,25 +1,36 @@
 <script lang="ts">
   import { Copy } from "@context/dev-review";
   import { Button, FloatingSurface, Icon, Separator, cn } from "@context/ui";
-  import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
-  import { isTaskPrivate, taskDisplayLabel, taskDotClass, taskHasTab, type TimelineTask } from "./types";
+  import {
+    isTaskPrivate,
+    taskDisplayLabel,
+    taskDotClass,
+    taskHasKey,
+    taskLinkKey,
+    type TaskLinkRef,
+    type TimelineTask,
+  } from "./types";
 
   const {
-    tab,
+    label,
+    items,
     tasks,
     activeTaskId = null,
     onToggleTask,
-    onCloseTabEverywhere,
+    onCloseEverywhere,
     onClose,
   }: {
-    tab: BrowserTabSummary;
+    label: string;
+    items: readonly TaskLinkRef[];
     tasks: readonly TimelineTask[];
     activeTaskId?: string | null;
     onToggleTask: (taskId: string) => void;
-    onCloseTabEverywhere: () => void;
+    onCloseEverywhere?: () => void;
     onClose: () => void;
   } = $props();
+
+  const itemKeys = $derived(items.map(taskLinkKey));
 </script>
 
 <div
@@ -39,7 +50,7 @@
 >
   <FloatingSurface kind="menu" class="flex w-64 flex-col gap-0.5 p-1.5">
     <div class="flex items-center justify-between gap-1 px-1.5 py-1">
-      <span class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{tab.title || tab.url}</span>
+      <span class="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{label}</span>
       <Button variant="ghost" size="icon-xs" aria-label={copyPlain("browser.timeline.close")} onclick={onClose}>
         <Icon name="x" class="size-3" />
       </Button>
@@ -49,14 +60,16 @@
     </p>
     <div class="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
       {#each tasks as task (task.id)}
-        {@const linked = taskHasTab(task, tab.uid)}
+        {@const linkedCount = itemKeys.filter((k) => taskHasKey(task, k)).length}
+        {@const allLinked = itemKeys.length > 0 && linkedCount === itemKeys.length}
+        {@const someLinked = linkedCount > 0 && linkedCount < itemKeys.length}
         {@const isPrivate = isTaskPrivate(task)}
         {@const isCurrent = task.id === activeTaskId}
         <button
           type="button"
           class={cn(
             "flex h-7 items-center gap-2 rounded-control px-2 text-left text-xs transition-colors hover:bg-accent",
-            linked && "bg-secondary/70 font-medium",
+            (allLinked || someLinked) && "bg-secondary/70 font-medium",
           )}
           onclick={() => onToggleTask(task.id)}
         >
@@ -67,8 +80,10 @@
             )}
           ></span>
           <span class="min-w-0 flex-1 truncate">{taskDisplayLabel(task, isCurrent)}</span>
-          {#if linked}
+          {#if allLinked}
             <Icon name="check" class="size-3 shrink-0 text-foreground" />
+          {:else if someLinked}
+            <span class="text-2xs text-muted-foreground tabular-nums">{linkedCount}/{itemKeys.length}</span>
           {/if}
         </button>
       {:else}
@@ -77,17 +92,19 @@
         </p>
       {/each}
     </div>
-    <Separator class="my-1" />
-    <button
-      type="button"
-      class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-destructive transition-colors hover:bg-destructive/10"
-      onclick={() => {
-        onCloseTabEverywhere();
-        onClose();
-      }}
-    >
-      <Icon name="x" class="size-3.5 shrink-0" />
-      <span><Copy id="browser.timeline.close_tab_everywhere" /></span>
-    </button>
+    {#if onCloseEverywhere}
+      <Separator class="my-1" />
+      <button
+        type="button"
+        class="flex h-7 items-center gap-1.5 rounded-control px-2 text-left text-xs text-destructive transition-colors hover:bg-destructive/10"
+        onclick={() => {
+          onCloseEverywhere();
+          onClose();
+        }}
+      >
+        <Icon name="x" class="size-3.5 shrink-0" />
+        <span><Copy id="browser.timeline.close_tab_everywhere" /></span>
+      </button>
+    {/if}
   </FloatingSurface>
 </div>

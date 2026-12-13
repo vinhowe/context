@@ -18,6 +18,8 @@
     depth = 0,
     selected = false,
     focused = false,
+    visual = false,
+    radius = "rounded-control",
     rowId,
     dropLine = null,
     dropDepth,
@@ -31,6 +33,8 @@
     depth?: number;
     selected?: boolean;
     focused?: boolean;
+    visual?: boolean;
+    radius?: string;
     rowId?: string | undefined;
     dropLine?: "before" | "after" | "into" | null;
     dropDepth?: number | undefined;
@@ -41,7 +45,7 @@
     actions?: Snippet | undefined;
   } = $props();
 
-  const tint = $derived(rowTint(null, selected, focused));
+  const tint = $derived(rowTint(null, selected || visual, focused, visual));
   const lineDepth = $derived(dropDepth ?? depth);
   const dropIndentStyle = $derived(lineDepth > 1 ? `left: ${(lineDepth - 1) * 14 + 6}px; right: 4px;` : undefined);
 </script>
@@ -50,7 +54,8 @@
   {...rest}
   data-sidebar-row={rowId}
   class={cn(
-    "group/row relative flex items-start gap-1.5 rounded-control px-1.5 py-0.5 transition-colors",
+    "group/row relative flex items-start gap-1.5 px-1.5 py-0.5 transition-colors",
+    radius,
     tint,
     dropLine === "into" && "bg-ring/10 ring-1 ring-inset ring-ring",
     className,

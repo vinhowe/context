@@ -15,7 +15,7 @@
   import GutterMark from "../GutterMark.svelte";
   import InlineVimLine from "../InlineVimLine.svelte";
   import { copyPlain } from "../copy";
-  import type { TaskDragController } from "./drag.svelte";
+  import type { TaskDragBatchEntry, TaskDragController } from "./drag.svelte";
   import { formatDuration } from "./model";
   import { itemRowId, splitRowId, taskRowId } from "./sidebar-tree";
   import {
@@ -47,6 +47,11 @@
     closedExpanded,
     cursorRowId = null,
     sidebarFocused = false,
+    selectedKeys,
+    radiusFor,
+    onPointerSelect,
+    getDragBatchForRow,
+    onBatchMoved,
     editingRow = null,
     onCommitEdit,
     onCancelEdit,
@@ -68,6 +73,11 @@
     closedExpanded: boolean;
     cursorRowId?: string | null;
     sidebarFocused?: boolean;
+    selectedKeys: ReadonlySet<string>;
+    radiusFor: (rowId: string) => string;
+    onPointerSelect: (rowId: string, event: MouseEvent) => boolean;
+    getDragBatchForRow: (rowId: string) => readonly TaskDragBatchEntry[] | undefined;
+    onBatchMoved: () => void;
     editingRow?: { readonly rowId: string; readonly doc: string; readonly insert: "start" | "end" | false } | null;
     onCommitEdit?: (text: string) => void;
     onCancelEdit?: () => void;
@@ -117,8 +127,9 @@
   const visibleOtherTasks = (tasks: readonly TimelineTask[]): readonly TimelineTask[] =>
     tasks.filter((t) => t.id !== entry.task.id && !isTaskPrivate(t));
   const taskIsCursor = $derived(sidebarFocused && cursorRowId === tRowId);
+  const taskIsVisual = $derived(selectedKeys.has(tRowId));
   const taskIsActiveStage = $derived(entry.active && (!effectiveExpanded || !hasFocusedChild));
-  const taskRowSelected = $derived(taskIsCursor || taskIsActiveStage);
+  const taskRowSelected = $derived(taskIsCursor || taskIsVisual || taskIsActiveStage);
   const showTaskMeta = $derived(editingRow?.rowId !== tRowId && !hiddenPrivate);
   const hasTaskTrailing = $derived(showTaskMeta && (entry.active || entry.durationMs > 0));
   const dotTone = $derived(
@@ -141,11 +152,14 @@
 
   function beginDrag(
     event: PointerEvent,
+    rowId: string,
     surfaceKey: string,
     item: TaskLinkRef,
     label: string,
     dragWholeGroup = false,
   ): void {
+    const batchItems = getDragBatchForRow(rowId);
+    const dragLabel = batchItems && batchItems.length > 1 ? `${batchItems.length} items` : label;
     drag.begin(
       event,
       {
@@ -153,11 +167,16 @@
         surfaceKey,
         item,
         fromTaskId: entry.task.id,
-        label,
+        label: dragLabel,
         dragWholeGroup,
+        ...(batchItems && batchItems.length > 1 ? { batchItems } : {}),
       },
       {
         onMove: ctrl.moveSurfaceAndSync,
+        onMoveBatch: (reqs) => {
+          ctrl.moveSurfacesBatchAndSync(reqs);
+          onBatchMoved();
+        },
         onPlace: ctrl.placeTaskItemAndSync,
         onStageDrop: (req) => {
           if (ctrl.dropSurfaceOnStagePane(req)) onAfterOpen();
@@ -167,18 +186,25 @@
   }
 
   function isRowDragging(surfaceKey: string, dragWholeGroup = false): boolean {
-    return drag.dragging && drag.active?.key === `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`;
+    if (!drag.dragging || !drag.active) return false;
+    if (drag.active.batchItems?.some((b) => b.fromTaskId === entry.task.id && b.surfaceKey === surfaceKey)) {
+      return true;
+    }
+    return drag.active.key === `${entry.task.id}:${dragWholeGroup ? "group:" : ""}${surfaceKey}`;
   }
 
-  /** Shares Outliner `rowTint(null, selected, focused)`: rimmed highlight ONLY when sidebar is focused on this row. */
-  function itemSelection(surfaceKey: string): { selected: boolean; focused: boolean } {
+  /** Shares Outliner `rowTint(null, selected, focused, visual)`: rimmed highlight or fused amber VISUAL capsule. */
+  function itemSelection(surfaceKey: string): { selected: boolean; focused: boolean; visual: boolean; radius: string } {
     const rId = itemRowId(entry.task.id, surfaceKey);
     const isCursor = sidebarFocused && cursorRowId === rId;
+    const visual = selectedKeys.has(rId);
     const isStageFocused = entry.active && ctrl.focusedSurfaceKey === surfaceKey;
     const isStageVisible = entry.active && ctrl.visibleSurfaceKeys.has(surfaceKey);
     return {
-      selected: isCursor || isStageFocused || (sidebarFocused && isStageVisible),
+      selected: isCursor || visual || isStageFocused || (sidebarFocused && isStageVisible),
       focused: isCursor,
+      visual,
+      radius: radiusFor(rId),
     };
   }
 
@@ -309,6 +335,8 @@
     {title}
     selected={sel.selected}
     focused={sel.focused}
+    visual={sel.visual}
+    radius={sel.radius}
     visible={entry.active && ctrl.visibleSurfaceKeys.has(item.key)}
     dragging={isRowDragging(item.key)}
     {dropLine}
@@ -328,11 +356,14 @@
     )}
     extraAction={item.kind === "tab" ? tabAssignAction : undefined}
     subline={agentQuestion ? agentQuestionSubline : undefined}
-    onOpen={(e: MouseEvent) => openItem(item, e.shiftKey)}
+    onOpen={(e: MouseEvent) => {
+      if (onPointerSelect(rId, e)) return;
+      openItem(item, e.altKey);
+    }}
     onSplit={() => ctrl.splitWithSurface(sidebarItemSurface(item))}
     onUnsplit={groupKey ? () => ctrl.unsplitGroupAndSync(entry.task.id, groupKey) : undefined}
     onRemove={() => removeItem(item, shared)}
-    onPointerDown={(e: PointerEvent) => beginDrag(e, item.key, sidebarItemLinkRef(item), title)}
+    onPointerDown={(e: PointerEvent) => beginDrag(e, rId, item.key, sidebarItemLinkRef(item), title)}
   >
     {#snippet leading()}
       {#if item.kind === "tab"}
@@ -461,6 +492,8 @@
     depth={0}
     selected={taskRowSelected}
     focused={taskIsCursor}
+    visual={taskIsVisual}
+    radius={radiusFor(tRowId)}
     trailing={hasTaskTrailing ? taskTrailing : undefined}
     actions={showTaskMeta ? taskActions : undefined}
   >
@@ -482,7 +515,8 @@
         type="button"
         tabindex={-1}
         class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
-        onclick={() => {
+        onclick={(e: MouseEvent) => {
+          if (onPointerSelect(tRowId, e)) return;
           ctrl.switchTaskAndRestore(entry.task.id);
           onAfterOpen();
         }}
@@ -536,7 +570,8 @@
         {@const groupVisible = entry.active && itemEntry.items.some((m) => ctrl.visibleSurfaceKeys.has(m.key))}
         {@const groupDropLine = drag.reorderLineFor(entry.task.id, splitGroupKey, "split-header")}
         {@const splitIsCursor = sidebarFocused && cursorRowId === sId}
-        {@const splitSelected = splitIsCursor || (groupVisible && !splitExpanded)}
+        {@const splitIsVisual = selectedKeys.has(sId)}
+        {@const splitSelected = splitIsCursor || splitIsVisual || (groupVisible && !splitExpanded)}
         {@const firstMember = itemEntry.items[0]}
         {@const splitHeaderTitle = itemEntry.label ?? copyPlain("browser.timeline.split_view")}
         {@const splitRollup = !splitExpanded
@@ -581,6 +616,8 @@
           depth={1}
           selected={splitSelected}
           focused={splitIsCursor}
+          visual={splitIsVisual}
+          radius={radiusFor(sId)}
           dropLine={groupDropLine}
           data-reorder-task={entry.task.id}
           data-reorder-key={itemEntry.groupKey}
@@ -600,7 +637,7 @@
           )}
           onpointerdown={(e: PointerEvent) => {
             if (!firstMember || editingRow?.rowId === sId) return;
-            beginDrag(e, splitGroupKey, sidebarItemLinkRef(firstMember), splitHeaderTitle, true);
+            beginDrag(e, sId, splitGroupKey, sidebarItemLinkRef(firstMember), splitHeaderTitle, true);
           }}
         >
           {#snippet mark()}
@@ -625,7 +662,8 @@
               type="button"
               tabindex={-1}
               class="flex w-full min-w-0 items-baseline gap-1.5 text-left outline-none"
-              onclick={() => {
+              onclick={(e: MouseEvent) => {
+                if (onPointerSelect(sId, e)) return;
                 ctrl.focusSplitGroupAndSync(entry.task.id, itemEntry.groupKey);
                 onAfterOpen();
               }}
@@ -682,6 +720,9 @@
       expanded={closedExpanded}
       {cursorRowId}
       {sidebarFocused}
+      {selectedKeys}
+      {radiusFor}
+      {onPointerSelect}
       onToggle={onToggleClosedExpand}
       onRestoreItem={restoreClosedItem}
       onDismissItem={(item: TaskClosedItem) => ctrl.timeline.dismissClosedItem(entry.task.id, item)}

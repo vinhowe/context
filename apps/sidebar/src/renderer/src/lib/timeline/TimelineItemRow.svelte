@@ -14,6 +14,8 @@
     depth = 1,
     selected = false,
     focused = false,
+    visual = false,
+    radius = "rounded-control",
     visible = false,
     dragging = false,
     dropLine = null,
@@ -39,6 +41,8 @@
     depth?: number;
     selected?: boolean;
     focused?: boolean;
+    visual?: boolean;
+    radius?: string;
     visible?: boolean;
     dragging?: boolean;
     dropLine?: "before" | "after" | "into" | null;
@@ -97,7 +101,7 @@
       </Button>
     </Tooltip>
   {:else}
-    <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⇧Click" side="top">
+    <Tooltip label={copyPlain("browser.multiplex.open_in_split")} shortcut="⌥Click" side="top">
       <Button
         variant="ghost"
         size="icon-xs"
@@ -137,6 +141,8 @@
   {depth}
   {selected}
   {focused}
+  {visual}
+  {radius}
   {dropLine}
   {dropDepth}
   onpointerdown={editing ? undefined : onPointerDown}

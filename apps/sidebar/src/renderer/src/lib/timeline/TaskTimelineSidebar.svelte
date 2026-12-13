@@ -12,7 +12,7 @@
   import { copyPlain } from "../copy";
   import { useContextOverlayClient } from "../overlay/client";
   import BrowserTabFavicon from "../browser/BrowserTabFavicon.svelte";
-  import { TaskDragController, UNASSIGNED_DROP_ID } from "./drag.svelte";
+  import { TaskDragController, UNASSIGNED_DROP_ID, type TaskDragBatchEntry } from "./drag.svelte";
   import { isExactNameMatch } from "./privacy";
   import {
     buildSidebarTreeRows,
@@ -24,6 +24,8 @@
     unassignedTabRowId,
     type SidebarTreeRow as TimelineTreeRow,
   } from "./sidebar-tree";
+  import { SidebarTreeSelection } from "./tree-selection-state.svelte";
+  import type { SurfaceCloseTarget } from "./surface-adapters";
   import { sidebarItemLinkRef, sidebarItemSurface, type TaskSidebarItem } from "./task-items";
   import SidebarTreeRow from "./SidebarTreeRow.svelte";
   import TabTaskMenu from "./TabTaskMenu.svelte";
@@ -34,9 +36,11 @@
   import { tabWorkspaceKey } from "./workspace";
   import {
     isTaskPrivate,
+    type ConcretePaneSurface,
     type PaneSurface,
     type StageDropRequest,
     type TaskClosedItem,
+    type TaskLinkRef,
     type TimelineTask,
   } from "./types";
   import { useWorkspaceController } from "./workspace-controller.svelte";
@@ -78,7 +82,6 @@
     if (ctrl.dropSurfaceOnStagePane(req)) exitSidebarToStage();
   }
   let sidebarFocused = $state(false);
-  let cursorRowId = $state<string | null>(null);
   let pendingKey = $state("");
   let editVimMode = $state<VimMode | null>(null);
   let lastFocusSeq = 0;
@@ -87,7 +90,11 @@
     readonly taskId: string;
     readonly tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals";
   } | null>(null);
-  let assignTabTarget = $state<BrowserTabSummary | null>(null);
+  let assignItemsTarget = $state<{
+    readonly label: string;
+    readonly items: readonly TaskLinkRef[];
+    readonly onCloseEverywhere?: () => void;
+  } | null>(null);
   let editingTarget = $state<
     | {
         readonly kind: "task";
@@ -162,16 +169,19 @@
     }),
   );
 
-  const cursorIndex = $derived.by(() => {
-    if (treeRows.length === 0) return -1;
-    if (cursorRowId) {
-      const idx = treeRows.findIndex((r) => r.id === cursorRowId);
-      if (idx >= 0) return idx;
-    }
-    const fallback = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
-    return fallback ? treeRows.findIndex((r) => r.id === fallback) : 0;
+  const treeSel = new SidebarTreeSelection<TimelineTreeRow>({
+    getRows: () => treeRows,
+    keyOf: (row) => row.id,
+    parentKeyOf: (row) => ("parentId" in row ? row.parentId : null),
+    isSelectable: (row) => row.kind !== "closed-toggle" && row.kind !== "unassigned-header",
+    getFallbackRowId: (rows) => defaultCursorRowId(rows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey),
+    onRevealRow: (rowId) => {
+      void tick().then(() => revealRow(rowId));
+    },
   });
-  const cursorRow = $derived<TimelineTreeRow | null>(cursorIndex >= 0 ? (treeRows[cursorIndex] ?? null) : null);
+
+  const cursorIndex = $derived(treeSel.cursorIndex);
+  const cursorRow = $derived<TimelineTreeRow | null>(treeSel.cursorRow);
 
   function focusTree(): void {
     treeEl?.focus({ preventScroll: true });
@@ -184,8 +194,95 @@
   }
 
   function setCursor(rowId: string | null): void {
-    cursorRowId = rowId;
-    void tick().then(() => revealRow(rowId));
+    treeSel.setCursor(rowId);
+  }
+
+  function handlePointerSelect(rowId: string, event: MouseEvent): boolean {
+    const consumed = treeSel.handlePointerClick(rowId, event);
+    if (consumed) {
+      sidebarFocused = true;
+      focusTree();
+    }
+    return consumed;
+  }
+
+  function collectBatchEntries(roots: readonly TimelineTreeRow[]): {
+    readonly closeTargets: SurfaceCloseTarget[];
+    readonly linkRefs: TaskLinkRef[];
+    readonly surfaces: ConcretePaneSurface[];
+    readonly dragEntries: TaskDragBatchEntry[];
+    readonly closedItems: { readonly taskId: string; readonly item: TaskClosedItem }[];
+    readonly taskIds: string[];
+    readonly firstWorkspaceId: string | null | undefined;
+    readonly firstLabel: string;
+  } {
+    const closeTargets: SurfaceCloseTarget[] = [];
+    const linkRefs: TaskLinkRef[] = [];
+    const surfaces: ConcretePaneSurface[] = [];
+    const dragEntries: TaskDragBatchEntry[] = [];
+    const closedItems: { readonly taskId: string; readonly item: TaskClosedItem }[] = [];
+    const taskIds: string[] = [];
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- ephemeral dedupe set inside batch helper
+    const seen = new Set<string>();
+    let firstWorkspaceId: string | null | undefined = undefined;
+    let firstLabel = "";
+
+    const pushSidebarItem = (taskId: string, item: TaskSidebarItem): void => {
+      const dedupeKey = `${taskId}\0${item.key}`;
+      if (seen.has(dedupeKey)) return;
+      seen.add(dedupeKey);
+      const surface = sidebarItemSurface(item);
+      const linkRef = sidebarItemLinkRef(item);
+      if (firstWorkspaceId === undefined) firstWorkspaceId = taskId;
+      if (!firstLabel) firstLabel = item.kind === "tab" ? item.tab.title || item.tab.url : item.link.title;
+      closeTargets.push({ taskId, surface });
+      linkRefs.push(linkRef);
+      surfaces.push(surface);
+      dragEntries.push({ surfaceKey: item.key, item: linkRef, fromTaskId: taskId });
+    };
+
+    for (const row of roots) {
+      if (row.kind === "item") {
+        pushSidebarItem(row.taskId, row.item);
+      } else if (row.kind === "split") {
+        for (const member of row.items) pushSidebarItem(row.taskId, member);
+      } else if (row.kind === "unassigned-tab") {
+        const dedupeKey = `unassigned\0${row.key}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        const surface: ConcretePaneSurface = { kind: "browser", tabUid: row.tab.uid };
+        const linkRef: TaskLinkRef = { kind: "browser", tabUid: row.tab.uid };
+        if (firstWorkspaceId === undefined) firstWorkspaceId = null;
+        if (!firstLabel) firstLabel = row.tab.title || row.tab.url;
+        closeTargets.push({ taskId: null, surface });
+        linkRefs.push(linkRef);
+        surfaces.push(surface);
+        dragEntries.push({ surfaceKey: row.key, item: linkRef, fromTaskId: null });
+      } else if (row.kind === "closed-item") {
+        closedItems.push({ taskId: row.taskId, item: row.item });
+      } else if (row.kind === "task") {
+        taskIds.push(row.taskId);
+      }
+    }
+    return { closeTargets, linkRefs, surfaces, dragEntries, closedItems, taskIds, firstWorkspaceId, firstLabel };
+  }
+
+  function getDragBatchForRow(rowId: string): readonly TaskDragBatchEntry[] | undefined {
+    if (!treeSel.rangeKeys.has(rowId) || treeSel.selectedRoots.length < 2) return undefined;
+    const { dragEntries } = collectBatchEntries(treeSel.selectedRoots);
+    return dragEntries.length > 1 ? dragEntries : undefined;
+  }
+
+  function openAssignForTab(tab: BrowserTabSummary): void {
+    assignItemsTarget = {
+      label: tab.title || tab.url,
+      items: [{ kind: "browser", tabUid: tab.uid }],
+      onCloseEverywhere: () => {
+        ctrl.closeTab(tab.uid);
+        assignItemsTarget = null;
+        void tick().then(focusTree);
+      },
+    };
   }
 
   // invariant-ignore: no-unreasoned-effect -- focuses the sidebar vim tree when host focus shortcuts fire
@@ -196,7 +293,8 @@
     const initial = untrack(() =>
       defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey),
     );
-    cursorRowId = initial;
+    treeSel.clearMulti();
+    treeSel.cursorRowId = initial;
     void tick().then(() => {
       treeEl?.focus({ preventScroll: true });
       revealRow(initial);
@@ -341,6 +439,7 @@
   }
 
   function exitSidebarToStage(): void {
+    treeSel.clearMulti();
     vimSeq.reset();
     treeEl?.blur();
     sidebarFocused = false;
@@ -362,6 +461,10 @@
         const target = treeRows[Math.max(0, Math.min(treeRows.length - 1, base + delta))];
         if (target) setCursor(target.id);
       },
+      moveVisual: (dir) => treeSel.stepVisual(dir),
+      toggleVisual: () => treeSel.toggleVisual(),
+      swapVisualEnd: () => treeSel.swapVisualEnd(),
+      clearSelection: () => treeSel.clearMulti(),
       moveTop: () => {
         const first = treeRows[0];
         if (first) setCursor(first.id);
@@ -467,6 +570,14 @@
         }
       },
       splitNew: () => {
+        if (treeSel.hasMultiSelect) {
+          const batch = collectBatchEntries(treeSel.selectedRoots);
+          if (batch.surfaces.length > 0) {
+            ctrl.openSurfaces(batch.surfaces, { split: true, workspaceId: batch.firstWorkspaceId });
+            exitSidebarToStage();
+          }
+          return;
+        }
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "item") {
@@ -527,6 +638,25 @@
         }
       },
       indent: () => {
+        if (treeSel.hasMultiSelect) {
+          const itemRows = treeSel.selectedRoots.filter(
+            (r): r is Extract<TimelineTreeRow, { kind: "item" }> => r.kind === "item",
+          );
+          const taskId = itemRows[0]?.taskId;
+          if (taskId && itemRows.every((r) => r.taskId === taskId)) {
+            ctrl.timeline.groupTaskItemsIntoSplit(
+              taskId,
+              itemRows.map((r) => r.item.key),
+              liveTabsByUid,
+            );
+            collapsedSplits.clear();
+            ctrl.pruneSlots();
+            treeSel.clearMulti();
+            const first = itemRows[0];
+            if (first) setCursor(itemRowId(taskId, first.item.key));
+          }
+          return;
+        }
         const row = cursorRow;
         if (row?.kind !== "item" || row.depth !== 1) return;
         ctrl.timeline.joinTaskItemWithAbove(row.taskId, row.item.key, liveTabsByUid);
@@ -538,6 +668,29 @@
         setCursor(itemRowId(row.taskId, row.item.key));
       },
       outdent: () => {
+        if (treeSel.hasMultiSelect) {
+          const itemRows = treeSel.selectedRoots.filter(
+            (r): r is Extract<TimelineTreeRow, { kind: "item" }> => r.kind === "item",
+          );
+          const splitRows = treeSel.selectedRoots.filter(
+            (r): r is Extract<TimelineTreeRow, { kind: "split" }> => r.kind === "split",
+          );
+          const taskId = itemRows[0]?.taskId ?? splitRows[0]?.taskId;
+          if (taskId) {
+            const keys = [
+              ...itemRows.filter((r) => r.taskId === taskId).map((r) => r.item.key),
+              ...splitRows.filter((r) => r.taskId === taskId).flatMap((r) => r.items.map((m) => m.key)),
+            ];
+            if (keys.length > 0) {
+              ctrl.timeline.outdentTaskItems(taskId, keys);
+              ctrl.pruneSlots();
+              treeSel.clearMulti();
+              const firstKey = keys[0];
+              if (firstKey) setCursor(itemRowId(taskId, firstKey));
+            }
+          }
+          return;
+        }
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "item" && row.depth === 2) {
@@ -551,6 +704,18 @@
         }
       },
       reorder: (delta) => {
+        if (treeSel.hasMultiSelect) {
+          const movable = treeSel.selectedRoots.filter(
+            (r): r is Extract<TimelineTreeRow, { kind: "item" | "split" }> => r.kind === "item" || r.kind === "split",
+          );
+          const taskId = movable[0]?.taskId;
+          if (taskId && movable.every((r) => r.taskId === taskId)) {
+            const keys = movable.map((r) => (r.kind === "item" ? r.item.key : r.groupKey));
+            ctrl.timeline.stepTaskItemsBlock(taskId, keys, delta, liveTabsByUid);
+            ctrl.pruneSlots();
+          }
+          return;
+        }
         const row = cursorRow;
         if (!row) return;
         if (row.kind === "task") {
@@ -575,8 +740,16 @@
         }
       },
       closeSoft: () => {
-        const row = cursorRow;
         const idx = cursorIndex;
+        if (treeSel.hasMultiSelect) {
+          const batch = collectBatchEntries(treeSel.selectedRoots);
+          treeSel.clearMulti();
+          if (batch.closeTargets.length > 0) ctrl.closeSurfaces(batch.closeTargets, "soft");
+          for (const closed of batch.closedItems) handleDismissClosedItem(closed.taskId, closed.item, false);
+          if (batch.closeTargets.length > 0 || batch.closedItems.length > 0) neighborCursorAfterRemove(idx);
+          return;
+        }
+        const row = cursorRow;
         if (!row) return;
         if (row.kind === "item") {
           closeItemSoft(row.taskId, row.item);
@@ -596,14 +769,28 @@
         }
       },
       removeHard: () => {
-        const row = cursorRow;
         const idx = cursorIndex;
+        if (treeSel.hasMultiSelect) {
+          const batch = collectBatchEntries(treeSel.selectedRoots);
+          treeSel.clearMulti();
+          if (batch.closeTargets.length > 0) ctrl.closeSurfaces(batch.closeTargets, "hard");
+          for (const closed of batch.closedItems) handleDismissClosedItem(closed.taskId, closed.item, true);
+          for (const taskId of batch.taskIds) ctrl.deleteTaskAndSync(taskId);
+          if (batch.closeTargets.length > 0 || batch.closedItems.length > 0 || batch.taskIds.length > 0) {
+            neighborCursorAfterRemove(idx);
+          }
+          return;
+        }
+        const row = cursorRow;
         if (!row) return;
         if (row.kind === "item") {
           removeItemHard(row.taskId, row.item);
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "split") {
-          for (const member of row.items) closeItemSoft(row.taskId, member);
+          ctrl.closeSurfaces(
+            row.items.map((member) => ({ taskId: row.taskId, surface: sidebarItemSurface(member) })),
+            "soft",
+          );
           neighborCursorAfterRemove(idx);
         } else if (row.kind === "closed-item") {
           handleDismissClosedItem(row.taskId, row.item, true);
@@ -617,21 +804,61 @@
         }
       },
       assignTasks: () => {
+        if (treeSel.hasMultiSelect) {
+          const batch = collectBatchEntries(treeSel.selectedRoots);
+          if (batch.linkRefs.length > 0) {
+            const allTabs = batch.linkRefs.every((r) => r.kind === "browser");
+            assignItemsTarget = {
+              label: batch.linkRefs.length === 1 ? batch.firstLabel : `${batch.linkRefs.length} items`,
+              items: batch.linkRefs,
+              ...(allTabs
+                ? {
+                    onCloseEverywhere: () => {
+                      ctrl.closeSurfaces(batch.closeTargets, "hard");
+                      treeSel.clearMulti();
+                      assignItemsTarget = null;
+                      void tick().then(focusTree);
+                    },
+                  }
+                : {}),
+            };
+          }
+          return;
+        }
         const row = cursorRow;
         if (!row) return;
-        if (row.kind === "item" && row.item.kind === "tab") assignTabTarget = row.item.tab;
-        else if (row.kind === "unassigned-tab") assignTabTarget = row.tab;
-        else if ("taskId" in row) linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
+        if (row.kind === "item") {
+          if (row.item.kind === "tab") openAssignForTab(row.item.tab);
+          else {
+            assignItemsTarget = {
+              label: row.item.link.title,
+              items: [sidebarItemLinkRef(row.item)],
+            };
+          }
+        } else if (row.kind === "unassigned-tab") {
+          openAssignForTab(row.tab);
+        } else if ("taskId" in row) {
+          linkPickerTarget = { taskId: row.taskId, tab: "outliner" };
+        }
       },
       undo: () => {
+        treeSel.clearMulti();
         if (ctrl.timeline.undo()) ctrl.pruneSlots();
       },
       redo: () => {
+        treeSel.clearMulti();
         if (ctrl.timeline.redo()) ctrl.pruneSlots();
       },
-      exitToStage: exitSidebarToStage,
+      exitToStage: () => {
+        if (treeSel.hasMultiSelect) {
+          treeSel.clearMulti();
+          return;
+        }
+        exitSidebarToStage();
+      },
     },
     (p) => (pendingKey = p),
+    () => treeSel.inVisual,
   );
 
   function handleTreeKeydown(e: KeyboardEvent): void {
@@ -645,8 +872,8 @@
 
   function handleTreeFocusIn(): void {
     sidebarFocused = true;
-    if (!cursorRowId || !treeRows.some((r) => r.id === cursorRowId)) {
-      cursorRowId = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
+    if (!treeSel.cursorRowId || !treeRows.some((r) => r.id === treeSel.cursorRowId)) {
+      treeSel.cursorRowId = defaultCursorRowId(treeRows, ctrl.timeline.state.activeTaskId, ctrl.focusedSurfaceKey);
     }
   }
 
@@ -703,6 +930,11 @@
         closedExpanded={expandedClosed.has(entry.task.id)}
         cursorRowId={cursorRow?.id ?? null}
         {sidebarFocused}
+        selectedKeys={treeSel.rangeKeys}
+        radiusFor={(id: string) => treeSel.radiusFor(id)}
+        onPointerSelect={handlePointerSelect}
+        {getDragBatchForRow}
+        onBatchMoved={() => treeSel.clearMulti()}
         editingRow={editingTarget
           ? { rowId: editingTarget.rowId, doc: editingTarget.doc, insert: editingTarget.insert }
           : null}
@@ -715,7 +947,7 @@
         onToggleExpand={() => toggleTaskExpand(entry.task.id)}
         onToggleSplitExpand={toggleSplitExpand}
         onToggleClosedExpand={() => toggleClosedExpand(entry.task.id)}
-        onAssignTab={(tab: BrowserTabSummary) => (assignTabTarget = tab)}
+        onAssignTab={openAssignForTab}
         onOpenLinkPicker={(tab: "tabs" | "outliner" | "agents" | "canvas" | "terminals") =>
           (linkPickerTarget = { taskId: entry.task.id, tab })}
         onAfterOpen={exitSidebarToStage}
@@ -803,19 +1035,28 @@
             {@const key = tabWorkspaceKey(tab.uid)}
             {@const rowId = unassignedTabRowId(tab.uid)}
             {@const isCursor = sidebarFocused && cursorRow?.id === rowId}
+            {@const isVisual = treeSel.rangeKeys.has(rowId)}
             {@const stageFocused = unassignedActive && ctrl.focusedSurfaceKey === key}
             {@const stageVisible = unassignedActive && ctrl.visibleSurfaceKeys.has(key)}
+            {@const batchDrag = getDragBatchForRow(rowId)}
+            {@const isDraggingThis =
+              drag.dragging &&
+              (drag.active?.key === `unassigned:${key}` ||
+                drag.active?.batchItems?.some((b) => b.fromTaskId === null && b.surfaceKey === key) === true)}
             <TimelineItemRow
               {rowId}
               depth={1}
               title={tab.title || tab.url}
-              selected={isCursor || stageFocused || (sidebarFocused && stageVisible)}
+              selected={isCursor || isVisual || stageFocused || (sidebarFocused && stageVisible)}
               focused={isCursor}
+              visual={isVisual}
+              radius={treeSel.radiusFor(rowId)}
               visible={stageVisible}
-              dragging={drag.dragging && drag.active?.key === `unassigned:${key}`}
+              dragging={isDraggingThis}
               removeLabel={copyPlain("browser.sidebar.close_tab")}
               onOpen={(e: MouseEvent) => {
-                ctrl.openBrowserTab(tab.uid, e.shiftKey, null);
+                if (handlePointerSelect(rowId, e)) return;
+                ctrl.openBrowserTab(tab.uid, e.altKey, null);
                 exitSidebarToStage();
               }}
               onSplit={() => ctrl.splitWithSurface({ kind: "browser", tabUid: tab.uid })}
@@ -828,9 +1069,18 @@
                     surfaceKey: key,
                     item: { kind: "browser", tabUid: tab.uid },
                     fromTaskId: null,
-                    label: tab.title || tab.url,
+                    label: batchDrag && batchDrag.length > 1 ? `${batchDrag.length} items` : tab.title || tab.url,
+                    ...(batchDrag && batchDrag.length > 1 ? { batchItems: batchDrag } : {}),
                   },
-                  { onMove: ctrl.moveSurfaceAndSync, onPlace: ctrl.placeTaskItemAndSync, onStageDrop: handleStageDrop },
+                  {
+                    onMove: ctrl.moveSurfaceAndSync,
+                    onMoveBatch: (reqs) => {
+                      ctrl.moveSurfacesBatchAndSync(reqs);
+                      treeSel.clearMulti();
+                    },
+                    onPlace: ctrl.placeTaskItemAndSync,
+                    onStageDrop: handleStageDrop,
+                  },
                 )}
             >
               {#snippet leading()}
@@ -854,7 +1104,7 @@
                   class="size-4 text-muted-foreground hover:text-foreground"
                   onclick={(e: MouseEvent) => {
                     e.stopPropagation();
-                    assignTabTarget = tab;
+                    openAssignForTab(tab);
                   }}
                 >
                   <Icon name="tag" class="size-2.5" />
@@ -878,6 +1128,17 @@
       <Icon name="plus" class="size-3" />
       <span class="truncate"><Copy id="browser.sidebar.new_tab" /></span>
     </Button>
+    {#if treeSel.hasMultiSelect}
+      <button
+        type="button"
+        tabindex={-1}
+        class="inline-flex shrink-0 items-center gap-1 rounded-xs surface-row-visual px-1 font-sans text-3xs font-medium text-foreground tabular-nums"
+        onclick={() => treeSel.clearMulti()}
+      >
+        {#if treeSel.inVisual}<Copy id="sidebar.mode.badge" variant="visual" />{/if}
+        <span>{treeSel.multiCount}</span>
+      </button>
+    {/if}
     {#if editVimMode}
       <span class="shrink-0 rounded-xs bg-muted px-1 font-sans text-3xs font-medium uppercase text-muted-foreground">
         {editVimMode}
@@ -954,20 +1215,17 @@
   />
 {/if}
 
-{#if assignTabTarget}
-  {@const tabTarget = assignTabTarget}
+{#if assignItemsTarget}
+  {@const target = assignItemsTarget}
   <TabTaskMenu
-    tab={tabTarget}
+    label={target.label}
+    items={target.items}
     tasks={ctrl.timeline.state.tasks}
     activeTaskId={ctrl.timeline.state.activeTaskId}
-    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurface(taskId, { kind: "browser", tabUid: tabTarget.uid })}
-    onCloseTabEverywhere={() => {
-      ctrl.closeTab(tabTarget.uid);
-      assignTabTarget = null;
-      void tick().then(focusTree);
-    }}
+    onToggleTask={(taskId: string) => ctrl.timeline.toggleSurfacesInTaskBatch(taskId, target.items)}
+    onCloseEverywhere={target.onCloseEverywhere}
     onClose={() => {
-      assignTabTarget = null;
+      assignItemsTarget = null;
       void tick().then(focusTree);
     }}
   />

@@ -15,6 +15,9 @@
     expanded,
     cursorRowId = null,
     sidebarFocused = false,
+    selectedKeys,
+    radiusFor,
+    onPointerSelect,
     onToggle,
     onRestoreItem,
     onDismissItem,
@@ -24,6 +27,9 @@
     expanded: boolean;
     cursorRowId?: string | null;
     sidebarFocused?: boolean;
+    selectedKeys?: ReadonlySet<string>;
+    radiusFor?: (rowId: string) => string;
+    onPointerSelect?: (rowId: string, event: MouseEvent) => boolean;
     onToggle: () => void;
     onRestoreItem: (item: TaskClosedItem, split: boolean) => void;
     onDismissItem: (item: TaskClosedItem) => void;
@@ -58,12 +64,15 @@
   {#if expanded}
     {#each closedItems as item (closedItemKey(item))}
       {@const rowId = closedItemRowId(taskId, item)}
-      {@const rowSelected = sidebarFocused && cursorRowId === rowId}
+      {@const inVisual = selectedKeys?.has(rowId) === true}
+      {@const rowSelected = (sidebarFocused && cursorRowId === rowId) || inVisual}
       <SidebarTreeRow
         {rowId}
         depth={2}
         selected={rowSelected}
         focused={sidebarFocused}
+        visual={inVisual}
+        radius={radiusFor ? radiusFor(rowId) : "rounded-control"}
         class={cn("text-muted-foreground hover:text-foreground", rowSelected && "text-foreground")}
       >
         {#snippet mark()}
@@ -85,7 +94,10 @@
           type="button"
           tabindex={-1}
           class="block w-full truncate text-left font-sans tracking-tight outline-none"
-          onclick={(e: MouseEvent) => onRestoreItem(item, e.shiftKey)}
+          onclick={(e: MouseEvent) => {
+            if (onPointerSelect?.(rowId, e)) return;
+            onRestoreItem(item, e.altKey);
+          }}
         >
           {item.title}
         </button>

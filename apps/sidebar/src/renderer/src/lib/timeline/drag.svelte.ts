@@ -22,6 +22,12 @@ const SPLIT_DEDENT_X_PX = 28;
 const STAGE_HORIZONTAL_EDGE = 0.3;
 const STAGE_VERTICAL_EDGE = 0.25;
 
+export interface TaskDragBatchEntry {
+  readonly surfaceKey: string;
+  readonly item: TaskLinkRef;
+  readonly fromTaskId: string | null;
+}
+
 export interface TaskDragPayload {
   readonly key: string;
   readonly surfaceKey: string;
@@ -29,10 +35,13 @@ export interface TaskDragPayload {
   readonly fromTaskId: string | null;
   readonly label: string;
   readonly dragWholeGroup?: boolean;
+  /** Non-empty when dragging a multi-selected group of rows together. */
+  readonly batchItems?: readonly TaskDragBatchEntry[];
 }
 
 export interface TaskDragCallbacks {
   readonly onMove: (req: MoveSurfaceRequest) => void;
+  readonly onMoveBatch?: (reqs: readonly MoveSurfaceRequest[]) => void;
   readonly onPlace?: (req: PlaceTaskItemRequest) => void;
   readonly onStageDrop?: (req: StageDropRequest) => void;
 }
@@ -347,6 +356,32 @@ export class TaskDragController {
     if (!wasDragging) return;
     suppressNextClick();
     if (!payload || !callbacks) return;
+    const batch = payload.batchItems;
+    if (batch && batch.length > 1) {
+      if (tree && callbacks.onMoveBatch) {
+        callbacks.onMoveBatch(
+          batch.map((entry) => ({
+            item: entry.item,
+            fromTaskId: entry.fromTaskId,
+            toTaskId: tree.taskId,
+            copy,
+          })),
+        );
+        return;
+      }
+      if (targetTaskId !== undefined && callbacks.onMoveBatch) {
+        callbacks.onMoveBatch(
+          batch.map((entry) => ({
+            item: entry.item,
+            fromTaskId: entry.fromTaskId,
+            toTaskId: targetTaskId,
+            copy,
+          })),
+        );
+        return;
+      }
+      return;
+    }
     if (stage && callbacks.onStageDrop) {
       callbacks.onStageDrop({
         item: payload.item,

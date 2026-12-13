@@ -341,4 +341,86 @@ describe("sidebar tree & vim operations", () => {
     expect(resolveTaskItemOrder(state.tasks[0]!)).toEqual(["tab:t2", "tab:t3"]);
     expect(listTaskClosedItems(state.tasks[0]!)).toHaveLength(2);
   });
+
+  it("dispatches Visual mode keymap in SidebarVimKeySeq when isVisual() is active", () => {
+    const calls: string[] = [];
+    let visual = false;
+    const seq = new SidebarVimKeySeq(
+      {
+        move: (d) => calls.push(`move:${d}`),
+        moveVisual: (d) => calls.push(`visual:${d}`),
+        toggleVisual: () => {
+          visual = !visual;
+          calls.push(`V:${visual}`);
+        },
+        swapVisualEnd: () => calls.push("swap"),
+        clearSelection: () => {
+          visual = false;
+          calls.push("clear");
+        },
+        moveTop: () => calls.push("top"),
+        moveBottom: () => calls.push("bottom"),
+        halfPage: (d) => calls.push(`half:${d}`),
+        collapseOrParent: () => calls.push("h"),
+        expandOrChild: () => calls.push("l"),
+        toggleFold: () => calls.push("za"),
+        expandAll: () => calls.push("zR"),
+        collapseAll: () => calls.push("zM"),
+        open: (s) => calls.push(`open:${s}`),
+        splitNew: () => calls.push("split"),
+        openBelow: () => calls.push("o"),
+        openAbove: () => calls.push("O"),
+        edit: (mode) => calls.push(`edit:${String(mode)}`),
+        indent: () => calls.push("indent"),
+        outdent: () => calls.push("outdent"),
+        reorder: (d) => calls.push(`reorder:${d}`),
+        closeSoft: () => calls.push("close"),
+        removeHard: () => calls.push("hard"),
+        assignTasks: () => calls.push("assign"),
+        undo: () => calls.push("u"),
+        redo: () => calls.push("redo"),
+        exitToStage: () => calls.push("esc"),
+      },
+      undefined,
+      () => visual,
+    );
+
+    // Normal mode: V enters visual, then visual j/k/o/d/s/m/Tab/S-Tab/J/K/Esc all fire single-key batch verbs.
+    expect(seq.feedToken("V")).toBe(true);
+    expect(seq.feedToken("j")).toBe(true);
+    expect(seq.feedToken("k")).toBe(true);
+    expect(seq.feedToken("o")).toBe(true);
+    expect(seq.feedToken("d")).toBe(true);
+    expect(seq.feedToken("D")).toBe(true);
+    expect(seq.feedToken("s")).toBe(true);
+    expect(seq.feedToken("<CR>")).toBe(true);
+    expect(seq.feedToken("m")).toBe(true);
+    expect(seq.feedToken(">")).toBe(true);
+    expect(seq.feedToken("<")).toBe(true);
+    expect(seq.feedToken("J")).toBe(true);
+    expect(seq.feedToken("K")).toBe(true);
+    expect(seq.feedToken("<Esc>")).toBe(true);
+    // Back in normal mode: j calls move, o calls openBelow.
+    expect(seq.feedToken("j")).toBe(true);
+    expect(seq.feedToken("o")).toBe(true);
+
+    expect(calls).toEqual([
+      "V:true",
+      "visual:1",
+      "visual:-1",
+      "swap",
+      "close",
+      "hard",
+      "split",
+      "split",
+      "assign",
+      "indent",
+      "outdent",
+      "reorder:1",
+      "reorder:-1",
+      "clear",
+      "move:1",
+      "o",
+    ]);
+  });
 });
