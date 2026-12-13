@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createClock } from "$tests/test-helpers";
 import type { Model } from "$shared/model";
-import { ancestorTrail, isAddressable, qualifiedTitle, resolvePath, segmentLabel } from "./outlinepath";
+import {
+  ancestorTrail,
+  compactTrailLabel,
+  formatQualifiedTitle,
+  isAddressable,
+  qualifiedParts,
+  resolvePath,
+  segmentLabel,
+} from "./outlinepath";
 
 const { makeModel: build } = createClock("2026-12-05T12:00:00.000Z", 60_000, "t");
 
@@ -56,15 +64,21 @@ describe("outlinepath", () => {
       { type: "file", data: { entry: "child", thread: "prose" } },
     );
 
-    expect(qualifiedTitle(m, m.get("ctx")!)).toBe("Context app");
-    expect(qualifiedTitle(m, m.get("agents")!)).toBe("Context app / agents");
-    expect(qualifiedTitle(m, m.get("agents")!, "ctx")).toBe("agents");
-    expect(qualifiedTitle(m, m.get("sub")!)).toBe("Context app / agents / runs");
-    expect(qualifiedTitle(m, m.get("sub")!, "ctx")).toBe("agents / runs");
-    expect(qualifiedTitle(m, m.get("sub")!, "agents")).toBe("runs");
+    const qual = (id: string, ctx?: string): string => formatQualifiedTitle(qualifiedParts(m, m.get(id)!, ctx));
+    expect(qual("ctx")).toBe("Context app");
+    expect(qual("agents")).toBe("Context app / agents");
+    expect(qual("agents", "ctx")).toBe("agents");
+    expect(qual("sub")).toBe("Context app / agents / runs");
+    expect(qual("sub", "ctx")).toBe("agents / runs");
+    expect(qual("sub", "agents")).toBe("runs");
+    expect(qualifiedParts(m, m.get("sub")!)).toEqual({ trail: ["Context app", "agents"], leaf: "runs" });
+    expect(compactTrailLabel([])).toBe("");
+    expect(compactTrailLabel(["Context app"])).toBe("Context app");
+    expect(compactTrailLabel(["actualization", "Context app"])).toBe("… / Context app");
+    expect(compactTrailLabel(["root", "actualization", "Context app"])).toBe("… / Context app");
     expect(segmentLabel(m.get("prose")!).length).toBeLessThanOrEqual(32);
     expect(segmentLabel(m.get("prose")!).endsWith("…")).toBe(true);
-    expect(qualifiedTitle(m, m.get("child")!)).toBe(`${segmentLabel(m.get("prose")!)} / child`);
+    expect(qual("child")).toBe(`${segmentLabel(m.get("prose")!)} / child`);
   });
 
   function seedHierarchy(): { m: Model; roots: ReturnType<Model["get"]>[] } {

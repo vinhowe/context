@@ -96,13 +96,31 @@ export function ancestorTrail(model: Model, entry: Entry, stopAt?: Id | null): E
   return trail;
 }
 
-/** Path-qualified display label (`Context app / agents`, or `Groceries / bulk / spices`) when
- *  `entry` lives inside a non-buffer parent outside `context`, else its plain `titleOf(entry)`. */
-export function qualifiedTitle(model: Model, entry: Entry, context?: Id | null): string {
-  const base = titleOf(entry) || "(empty)";
-  if (!entry.title && base.length > 40) return base;
-  const trail = ancestorTrail(model, entry, context);
-  return trail.length ? `${trail.map(segmentLabel).join(" / ")} / ${base}` : base;
+export interface QualifiedParts {
+  /** Ancestor segment labels from root to immediate parent (outermost first). */
+  readonly trail: readonly string[];
+  /** Leaf (target entry) display label. */
+  readonly leaf: string;
+}
+
+/** Structured ancestor trail + leaf display label for `entry` outside `context`. */
+export function qualifiedParts(model: Model, entry: Entry, context?: Id | null): QualifiedParts {
+  const leaf = titleOf(entry) || "(empty)";
+  if (!entry.title && leaf.length > 40) return { trail: [], leaf };
+  const trail = ancestorTrail(model, entry, context).map(segmentLabel);
+  return { trail, leaf };
+}
+
+/** Collapse grandparents (2+ ancestors) to `… / immediateParent` for compact inline display. */
+export function compactTrailLabel(trail: readonly string[]): string {
+  if (trail.length === 0) return "";
+  if (trail.length === 1) return trail[0] ?? "";
+  return `… / ${trail.at(-1) ?? ""}`;
+}
+
+/** Full path-qualified display label (`Context app / agents`, or `Groceries / bulk / spices`). */
+export function formatQualifiedTitle({ trail, leaf }: QualifiedParts): string {
+  return trail.length ? `${trail.join(" / ")} / ${leaf}` : leaf;
 }
 
 interface ChildFilter {

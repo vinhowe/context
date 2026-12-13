@@ -23,6 +23,7 @@
   import { closeOverlay } from "./ui.svelte";
   import { used } from "./usage";
   import Keys from "./Keys.svelte";
+  import PathLabel from "./PathLabel.svelte";
   import SwitcherRowActions from "./SwitcherRowActions.svelte";
 
   const {
@@ -252,15 +253,13 @@
 </script>
 
 {#snippet thread(e: Entry, trail?: readonly Entry[])}
-  <span
-    class="min-w-0 flex-1 truncate {nameFont(e)} {e.state === 'resolved'
+  <PathLabel
+    trail={trail?.map(segmentLabel)}
+    leaf={plainTitleOf(store.model, e, view.hidden.has(e.id) ? UNMASKED : view.hidden)}
+    class="flex-1 {nameFont(e)} {e.state === 'resolved'
       ? 'text-muted-foreground/70 line-through decoration-muted-foreground/40'
       : ''}"
-  >
-    {#if trail?.length}<span class="text-muted-foreground/75">
-        {`${trail.map(segmentLabel).join(" / ")} / `}
-      </span>{/if}{plainTitleOf(store.model, e, view.hidden.has(e.id) ? UNMASKED : view.hidden)}
-  </span>
+  />
   {@const home = trail?.length ? undefined : homeIfTwin(e)}
   {#if home}<span class="max-w-[35%] shrink-0 truncate text-3xs text-muted-foreground/70">{home}</span>{/if}
   {#if tags?.has(e.id)}<span class="shrink-0 text-3xs text-muted-foreground/70">{tags.get(e.id)}</span>{/if}

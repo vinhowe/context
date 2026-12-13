@@ -7,7 +7,12 @@ import type { Row, Section } from "./outline";
 
 export interface CrossPost {
   id: Id;
+  /** Full unelided path (`a / b / leaf`) for tooltips and accessibility. */
   title: string;
+  /** Ancestor segment labels (omitted for top-level, buffer, or private-masked labels). */
+  trail?: readonly string[];
+  /** Leaf display label (actual target thread name). */
+  leaf?: string;
   /** True when this parent represents a private thread scope (rendered with hollow bullet). */
   private?: boolean;
 }

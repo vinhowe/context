@@ -15,6 +15,7 @@
   import { view } from "./view.svelte";
   import { acceptMention, mention } from "./mention.svelte";
   import Keys from "./Keys.svelte";
+  import PathLabel from "./PathLabel.svelte";
 
   const { editor }: { editor?: EditorView } = $props();
   const here = $derived(editor ? mention.target?.editor === editor : !mention.target);
@@ -66,15 +67,11 @@
                 />{:else}<Copy id="sidebar.mention.new_thread" params={{ name: item.names.join(" / ") }} />{/if}
             </span>
           {:else}
-            <span class="min-w-0 flex-1 truncate {nameFont(item.entry)}">
-              {#if item.trail?.length}<span class="text-muted-foreground/75">
-                  {`${item.trail.map(segmentLabel).join(" / ")} / `}
-                </span>{/if}{plainTitleOf(
-                store.model,
-                item.entry,
-                view.hidden.has(item.entry.id) ? UNMASKED : view.hidden,
-              )}
-            </span>
+            <PathLabel
+              trail={item.trail?.map(segmentLabel)}
+              leaf={plainTitleOf(store.model, item.entry, view.hidden.has(item.entry.id) ? UNMASKED : view.hidden)}
+              class="flex-1 {nameFont(item.entry)}"
+            />
             {#if !item.trail?.length && twins.has(nameKey(titleOf(item.entry)))}<span
                 class="max-w-[55%] shrink-0 truncate text-3xs text-muted-foreground/80"
               >

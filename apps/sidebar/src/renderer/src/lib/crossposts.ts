@@ -8,10 +8,21 @@ import type { Entry, Id, Model } from "$shared/model";
 import { isGlance } from "./glance";
 import { isGroup, isRow, type CrossPost, type GroupLine, type Line } from "./lines";
 import { isDirectorySection, type Row } from "./outline";
-import { qualifiedTitle } from "./outlinepath";
+import { formatQualifiedTitle, qualifiedParts } from "./outlinepath";
 import { dayTitle } from "./plantext";
 
 export type { CrossPost };
+
+function crossPostFor(model: Model, entry: Entry, context: Id | null, isPrivate?: boolean): CrossPost {
+  const parts = qualifiedParts(model, entry, context);
+  const { trail, leaf } = parts;
+  return {
+    id: entry.id,
+    title: formatQualifiedTitle(parts),
+    ...(trail.length ? { trail, leaf } : {}),
+    ...(isPrivate ? { private: true } : {}),
+  };
+}
 
 /** Other live, non-buffer threads `entry` is filed into besides `context`. */
 export function otherParentsOf(model: Model, entry: Entry, context: Id | null): Entry[] {
@@ -54,10 +65,7 @@ function bufferOriginOf(model: Model, entry: Entry, today?: string): CrossPost[]
  *  backlinks from Today or past days show a clean day origin header. */
 export function crossPostsOf(model: Model, row: Row, today?: string): CrossPost[] {
   if (isDirectorySection(row.section)) return [];
-  const parents = otherParentsOf(model, row.entry, row.context).map((t) => ({
-    id: t.id,
-    title: qualifiedTitle(model, t, row.context),
-  }));
+  const parents = otherParentsOf(model, row.entry, row.context).map((t) => crossPostFor(model, t, row.context));
   if (parents.length || row.section !== "links") return parents;
   return bufferOriginOf(model, row.entry, today);
 }
@@ -71,7 +79,7 @@ export function crossPostsFromIds(model: Model, ids: readonly Id[], context: Id 
     const parent = model.get(id);
     if (!parent || parent.deleted === true) continue;
     seen.add(id);
-    out.push({ id, title: qualifiedTitle(model, parent, context) });
+    out.push(crossPostFor(model, parent, context));
   }
   return out;
 }
@@ -204,11 +212,16 @@ class OutlineGrouper {
     let parents = run.parents;
     if (isPrivate && run.privateRoot) {
       const rootEntry = this.model.get(run.privateRoot);
-      const title =
+      parents =
         expanded && rootEntry
-          ? qualifiedTitle(this.model, rootEntry, first.context)
-          : this.model.privacy.genericLabel(this.model, run.privateRoot);
-      parents = [{ id: run.privateRoot, title, private: true }];
+          ? [crossPostFor(this.model, rootEntry, first.context, true)]
+          : [
+              {
+                id: run.privateRoot,
+                title: this.model.privacy.genericLabel(this.model, run.privateRoot),
+                private: true,
+              },
+            ];
     }
     const group: GroupLine = {
       key,

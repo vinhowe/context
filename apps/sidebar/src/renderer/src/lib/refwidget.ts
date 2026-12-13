@@ -6,7 +6,7 @@
 import { EditorSelection, EditorState, StateField, type Extension, type RangeSet } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import { refsIn } from "$shared/refs";
-import { chipClass, refLook, type RefLook } from "./refchips";
+import { chipClass, populateRefChipDom, refLook, type RefLook } from "./refchips";
 import { store } from "./store.svelte";
 import { view } from "./view.svelte";
 
@@ -22,6 +22,8 @@ class Chip extends WidgetType {
     return (
       other.entry === this.entry &&
       a.title === b.title &&
+      a.leaf === b.leaf &&
+      a.trail.length === b.trail.length &&
       a.done === b.done &&
       a.named === b.named &&
       a.private === b.private
@@ -31,7 +33,7 @@ class Chip extends WidgetType {
     const el = document.createElement("span");
     el.className = chipClass(this.look);
     el.dataset.ref = this.entry;
-    el.textContent = this.look.title;
+    populateRefChipDom(el, this.look);
     return el;
   }
 }

@@ -11,6 +11,7 @@
   import GutterRow from "./GutterRow.svelte";
   import LineMark from "./LineMark.svelte";
   import { nameFontOf } from "./namefont";
+  import PathLabel from "./PathLabel.svelte";
   import { used } from "./usage";
 
   const {
@@ -85,13 +86,13 @@
           {#if peekToggleOnly}
             <button
               type="button"
-              class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-sans font-medium transition-colors hover:text-foreground"
+              class="min-w-0 max-w-full font-sans font-medium transition-colors hover:text-foreground"
               onclick={(e) => {
                 e.stopPropagation();
                 toggle();
               }}
             >
-              {t.title}
+              <PathLabel trail={t.trail} leaf={t.leaf ?? t.title} />
             </button>
           {:else if onjump}
             <Tooltip
@@ -101,7 +102,7 @@
             >
               <button
                 type="button"
-                class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium transition-colors {t.private
+                class="min-w-0 max-w-full font-medium transition-colors {t.private
                   ? 'font-sans'
                   : nameFontOf(
                       t.id,
@@ -113,16 +114,12 @@
                   onjump(t.id);
                 }}
               >
-                {t.title}
+                <PathLabel trail={t.trail} leaf={t.leaf ?? t.title} tooltip={false} />
               </button>
             </Tooltip>
           {:else}
-            <span
-              class="min-w-0 overflow-clip text-ellipsis whitespace-nowrap font-medium {t.private
-                ? 'font-sans'
-                : nameFontOf(t.id)}"
-            >
-              {t.title}
+            <span class="min-w-0 max-w-full font-medium {t.private ? 'font-sans' : nameFontOf(t.id)}">
+              <PathLabel trail={t.trail} leaf={t.leaf ?? t.title} />
             </span>
           {/if}{#if i < threads.length - 1}<span class="text-muted-foreground/50">,</span>{/if}
         </span>

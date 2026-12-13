@@ -5,7 +5,7 @@ import { createClock } from "$tests/test-helpers";
 import { linksOf } from "./backlinks";
 import { groupOutline } from "./crossposts";
 import { buildRows, isGroup, isRow } from "./outline";
-import { plainTitleOf, refLook } from "./refchips";
+import { plainTitleOf, refLook, withRefs } from "./refchips";
 
 const { makeModel: build } = createClock("2026-12-01T12:00:00.000Z", 60_000, "t");
 
@@ -132,5 +132,27 @@ describe("linksOf (Linked from)", () => {
       peeked: new Set(),
     });
     expect(unlockedRows.some((l) => isRow(l) && l.entry.id === "child")).toBe(true);
+  });
+
+  it("collapses grandparents in [[ref]] chips while keeping the leaf and full-path tooltip intact", () => {
+    const m = build(
+      { type: "create", data: { entry: "a", text: "actualization" } },
+      { type: "title", data: { entry: "a", title: "actualization" } },
+      { type: "create", data: { entry: "b", text: "context app" } },
+      { type: "title", data: { entry: "b", title: "context app" } },
+      { type: "file", data: { entry: "b", thread: "a" } },
+      { type: "create", data: { entry: "c", text: "pain points" } },
+      { type: "title", data: { entry: "c", title: "pain points" } },
+      { type: "file", data: { entry: "c", thread: "b" } },
+    );
+    const look = refLook(m, "c", undefined, new Set());
+    expect(look?.trail).toEqual(["actualization", "context app"]);
+    expect(look?.leaf).toBe("pain points");
+    expect(look?.title).toBe("actualization / context app / pain points");
+
+    const html = withRefs(m, "see [[c]]", undefined, new Set());
+    expect(html).toContain('title="actualization / context app / pain points"');
+    expect(html).toContain('<span class="path-trail-text">… / context app</span>');
+    expect(html).toContain('<span class="path-leaf">pain points</span>');
   });
 });

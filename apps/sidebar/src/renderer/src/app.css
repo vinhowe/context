@@ -57,6 +57,45 @@ html[data-overlay] body {
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* Leaf-protected hierarchical path: ancestor trail yields space first so the leaf stays visible. */
+.path-elide {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.path-trail {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  color: color-mix(in oklch, var(--color-muted-foreground) 80%, transparent);
+  text-decoration: inherit;
+}
+.path-trail-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.path-sep {
+  flex: 0 0 auto;
+  white-space: pre;
+  opacity: 0.75;
+}
+.path-leaf {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: inherit;
+}
 /* A reference to an entry ($shared/refs.ts): the entry's title now, as a chip. */
 .ref-chip {
   display: inline-block;
@@ -71,6 +110,12 @@ html[data-overlay] body {
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-foreground) 14%, transparent);
   color: var(--color-foreground);
   cursor: pointer;
+}
+.ref-chip.path-elide {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 18em;
+  text-overflow: clip;
 }
 /* A reference to a named entry: its name, so DM Sans (namefont.ts). */
 .ref-name {
