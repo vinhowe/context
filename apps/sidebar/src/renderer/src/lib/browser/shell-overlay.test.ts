@@ -9,6 +9,10 @@ import {
 type Listener = (event: unknown) => void;
 
 class StubMutationObserver {
+  static lastCallback: ((records: MutationRecord[]) => void) | null = null;
+  constructor(cb: (records: MutationRecord[]) => void) {
+    StubMutationObserver.lastCallback = cb;
+  }
   observe(): void {}
   disconnect(): void {}
 }
@@ -45,14 +49,15 @@ function createFakeShellEnv() {
       docListeners.get(type)?.delete(fn);
     },
   };
+  const querySelector = vi.fn(() => null);
   const root = {
     ownerDocument: doc,
-    querySelector: () => null,
+    querySelector,
   };
   const dispatchDoc = (type: string, event: Record<string, unknown> = {}) => {
     for (const fn of [...(docListeners.get(type) ?? [])]) fn(event);
   };
-  return { doc, root, dispatchDoc };
+  return { doc, root, querySelector, dispatchDoc };
 }
 
 afterEach(() => {
@@ -133,6 +138,36 @@ describe("observeShellOverlays", () => {
     await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(states).toEqual([{ overlayOpen: false, inputFocused: true }]);
+    stop();
+  });
+
+  it("skips full-document querySelector scans for routine text/non-overlay childList churn", () => {
+    vi.stubGlobal("MutationObserver", StubMutationObserver);
+    const { root, querySelector } = createFakeShellEnv();
+    const stop = observeShellOverlays(() => undefined, root as unknown as HTMLElement);
+    expect(querySelector).toHaveBeenCalledTimes(1);
+
+    const textNode = { nodeType: 3 } as unknown as Node;
+    const plainSpan = {
+      nodeType: 1,
+      matches: () => false,
+      querySelector: () => null,
+    } as unknown as Node;
+    StubMutationObserver.lastCallback?.([
+      { type: "childList", addedNodes: [textNode, plainSpan], removedNodes: [] } as unknown as MutationRecord,
+    ]);
+    // Must NOT rescan root on routine CodeMirror/transcript DOM churn.
+    expect(querySelector).toHaveBeenCalledTimes(1);
+
+    const modalEl = {
+      nodeType: 1,
+      matches: () => true,
+      querySelector: () => null,
+    } as unknown as Node;
+    StubMutationObserver.lastCallback?.([
+      { type: "childList", addedNodes: [modalEl], removedNodes: [] } as unknown as MutationRecord,
+    ]);
+    expect(querySelector).toHaveBeenCalledTimes(2);
     stop();
   });
 });

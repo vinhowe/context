@@ -17,7 +17,13 @@
   } from "../lib/composerAttachments.svelte";
   import { createComposerMentionPopups } from "../lib/composerPopups.svelte";
   import { copy, plain, type Text as Shown } from "../lib/copy";
-  import { deleteComposerDraft, getComposerDraft, setComposerDraft } from "../lib/drafts";
+  import {
+    deleteComposerDraft,
+    flushComposerDrafts,
+    getComposerDraft,
+    scheduleComposerDraft,
+    setComposerDraft,
+  } from "../lib/drafts";
   import { clipboardFiles, hasDraggedFiles } from "../lib/editorHelpers";
   import { attachPopupKeydown, createIssueRefPopup, dispatchTextEdit } from "../lib/editorPopup.svelte";
   import type { ChatAttachment, EnvironmentId, ServerProvider } from "../lib/t3";
@@ -136,6 +142,7 @@
     (nextEnvId) => attachments.setEnvironment(nextEnvId),
   );
   onDestroy(() => {
+    flushComposerDrafts();
     releaseEmptyComposerAttachments(draftKey);
     mentions.dispose();
   });
@@ -169,7 +176,7 @@
 
   function change(text: string) {
     textValue = text;
-    setComposerDraft(draftKey, text);
+    scheduleComposerDraft(draftKey, text);
   }
 
   function onFileInputChange(event: Event): void {

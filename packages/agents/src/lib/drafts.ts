@@ -29,9 +29,13 @@ export interface IssuePromptDraft {
 const COMPOSER_KEY = "context-agents:composer-drafts";
 const ISSUE_PROMPT_KEY = "context-agents:issue-prompt";
 const MAX_COMPOSER_DRAFTS = 50;
+const DRAFT_FLUSH_DELAY_MS = 250;
 
 let composerCache: Map<string, string> | null = null;
 let issuePromptCache: IssuePromptDraft | null | undefined;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushPending = false;
+let unloadBound = false;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
@@ -51,6 +55,11 @@ function loadComposerMap(): Map<string, string> {
 }
 
 function saveComposerMap(map: Map<string, string>): void {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  flushPending = false;
   while (map.size > MAX_COMPOSER_DRAFTS) {
     const oldest = map.keys().next().value;
     if (oldest === undefined) break;
@@ -60,20 +69,51 @@ function saveComposerMap(map: Map<string, string>): void {
   else writeStorage(COMPOSER_KEY, JSON.stringify(Object.fromEntries(map)));
 }
 
+function bindFlushOnUnload(): void {
+  if (unloadBound || typeof window === "undefined") return;
+  unloadBound = true;
+  window.addEventListener("pagehide", flushComposerDrafts);
+  window.addEventListener("beforeunload", flushComposerDrafts);
+}
+
+/** Synchronously flushes any debounced composer draft edits to `localStorage`. */
+export function flushComposerDrafts(): void {
+  if (!flushPending || composerCache === null) return;
+  saveComposerMap(composerCache);
+}
+
 export function getComposerDraft(key: string): string {
   return loadComposerMap().get(key) ?? "";
 }
 
-export function setComposerDraft(key: string, text: string): void {
+function writeComposerCache(key: string, text: string): Map<string, string> | null {
   const map = loadComposerMap();
   if (text.trim() === "") {
-    if (!map.delete(key)) return;
+    if (!map.delete(key)) return null;
   } else {
     // Re-insert so recently edited drafts stay at the end (LRU order).
     map.delete(key);
     map.set(key, text);
   }
-  saveComposerMap(map);
+  return map;
+}
+
+export function setComposerDraft(key: string, text: string): void {
+  const map = writeComposerCache(key, text);
+  if (map) saveComposerMap(map);
+}
+
+/** Updates the in-memory draft synchronously and debounces `localStorage` serialization. */
+export function scheduleComposerDraft(key: string, text: string): void {
+  const map = writeComposerCache(key, text);
+  if (!map) return;
+  flushPending = true;
+  bindFlushOnUnload();
+  if (flushTimer !== null) clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    if (flushPending && composerCache !== null) saveComposerMap(composerCache);
+  }, DRAFT_FLUSH_DELAY_MS);
 }
 
 export function deleteComposerDraft(key: string): void {
@@ -218,6 +258,11 @@ export function hasIssuePromptContent(draft: {
 
 /** Resets in-memory caches so tests can simulate a fresh page reload. */
 export function resetDraftCachesForTest(): void {
+  if (flushTimer !== null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  flushPending = false;
   composerCache = null;
   issuePromptCache = undefined;
 }

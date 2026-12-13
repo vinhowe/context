@@ -212,6 +212,8 @@
 
   let scroller: HTMLElement | undefined = $state();
   let pinned = true;
+  let initialScrollDone = false;
+  let lastScrollTop = 0;
   let pendingScrollAnchor: ScrollAnchorSnapshot | null = null;
   let loadingEarlierRequest = $state(false);
 
@@ -227,7 +229,6 @@
     void loadEarlierHistory(environmentId, threadId)
       .then((result) => {
         if (result._tag !== "loaded") pendingScrollAnchor = null;
-        else void tick().then(() => (pendingScrollAnchor = null));
       })
       .catch(() => {
         pendingScrollAnchor = null;
@@ -239,11 +240,18 @@
 
   function onScroll() {
     if (!scroller) return;
-    pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+    const nextTop = scroller.scrollTop;
+    const scrollingUp = nextTop < lastScrollTop;
+    lastScrollTop = nextTop;
+    pinned = scroller.scrollHeight - nextTop - scroller.clientHeight < 80;
+    // Only auto-load earlier history when the user actively scrolls upward after the initial
+    // scroll-to-bottom settles, preventing cold-boot scrollTop=0 or height-growth cascades.
     if (
+      initialScrollDone &&
+      scrollingUp &&
       !pinned &&
       shouldAutoLoadEarlier({
-        scrollTop: scroller.scrollTop,
+        scrollTop: nextTop,
         scrollHeight: scroller.scrollHeight,
         clientHeight: scroller.clientHeight,
         hasMoreHistory: history.hasMoreHistory,
@@ -262,6 +270,8 @@
       pendingScrollAnchor = null;
       loadingEarlierRequest = false;
       pinned = true;
+      initialScrollDone = false;
+      lastScrollTop = 0;
     },
   );
 
@@ -272,12 +282,19 @@
       const snapshot = pendingScrollAnchor;
       pendingScrollAnchor = null;
       void tick().then(() => {
-        if (scroller) restoreScrollAnchor(scroller, snapshot);
+        if (!scroller) return;
+        restoreScrollAnchor(scroller, snapshot);
+        lastScrollTop = scroller.scrollTop;
       });
       return;
     }
     if (items.length === 0 || !pinned) return;
-    void tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight }));
+    void tick().then(() => {
+      if (!scroller || !pinned) return;
+      scroller.scrollTop = scroller.scrollHeight;
+      lastScrollTop = scroller.scrollTop;
+      initialScrollDone = true;
+    });
   });
 
   function itemFor(id: string | null) {
@@ -458,7 +475,7 @@
     {/if}
     {#if error}<p class="text-destructive">{error}</p>{/if}
     {#if showHistoryBar}
-      <div class="flex flex-col items-center gap-1.5 pb-1" data-history-pagination>
+      <div class="history-bar flex flex-col items-center gap-1.5 pb-1" data-history-pagination>
         {#if history.hasMoreHistory || historyLoading}
           <Button
             size="sm"
@@ -492,7 +509,7 @@
     {#each items as entry (entry.sourceItemId)}
       <div
         class={cn(
-          "relative flex min-w-0 flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
+          "transcript-row relative flex min-w-0 flex-col before:absolute before:inset-y-0 before:-left-3 before:w-0.5",
           entry.sourceItemId === cursor && (active ? "before:bg-primary" : "before:bg-muted-foreground/30"),
         )}
         role="article"
@@ -549,3 +566,13 @@
           sendMessage(environmentId, threadId, { text, mode: "steer", attachments }),
       }}
 />
+
+<style>
+  .history-bar {
+    overflow-anchor: none;
+  }
+  .transcript-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+  }
+</style>

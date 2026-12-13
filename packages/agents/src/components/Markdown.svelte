@@ -3,6 +3,7 @@
 
   import { copy, plain } from "../lib/copy";
   import { issueAssetUrl } from "../lib/issueAttachments";
+  import { ISSUE_REF_PREFIX_RE } from "../lib/issueRefs";
   import { openIssueRef } from "../lib/issues-actions";
   import { issuesStore } from "../lib/issues.svelte";
   import { applyLinkIcons } from "../lib/linkMeta";
@@ -51,14 +52,16 @@
     unavailable: plain(copy("agents.item.image_unavailable")),
   });
 
-  const assetBaseUrl = $derived(issuesStore.baseUrl);
-  const issuesById = $derived(issuesStore.byId);
+  const hasIssueRefs = $derived(ISSUE_REF_PREFIX_RE.test(source));
+  const hasAssetUris = $derived(source.includes("asset:"));
+  const assetBaseUrl = $derived(hasAssetUris ? issuesStore.baseUrl : null);
+  const issuesById = $derived(hasIssueRefs ? issuesStore.byId : null);
   const html = $derived(
     renderMarkdown(source, {
       workspaceRoot,
       resolveImage: (key) => resolvedImages.get(key),
-      resolveAssetUrl: (address) => issueAssetUrl(address, assetBaseUrl),
-      resolveIssue: (id) => issuesById.get(id),
+      resolveAssetUrl: assetBaseUrl ? (address) => issueAssetUrl(address, assetBaseUrl) : undefined,
+      resolveIssue: issuesById ? (id) => issuesById.get(id) : undefined,
       isFailedUrl: (url) => failedUrls.has(url),
       labels,
     }),

@@ -40,6 +40,27 @@ function hasShellOverlay(root: ParentNode = document): boolean {
   return root.querySelector(SHELL_OVERLAY_SELECTOR) !== null;
 }
 
+function nodeMayAffectOverlay(node: Node): boolean {
+  if (node.nodeType !== 1) return false;
+  const el = node as Element;
+  if (typeof el.matches === "function" && el.matches(SHELL_OVERLAY_SELECTOR)) return true;
+  if (typeof el.querySelector === "function" && el.querySelector(SHELL_OVERLAY_SELECTOR) !== null) return true;
+  return false;
+}
+
+function mutationsMayAffectOverlay(records: readonly MutationRecord[]): boolean {
+  for (const record of records) {
+    if (record.type === "attributes") return true;
+    for (const node of record.addedNodes) {
+      if (nodeMayAffectOverlay(node)) return true;
+    }
+    for (const node of record.removedNodes) {
+      if (nodeMayAffectOverlay(node)) return true;
+    }
+  }
+  return false;
+}
+
 export function observeShellOverlays(
   onChange: (state: ShellPresence) => void,
   root: HTMLElement = document.body,
@@ -58,7 +79,10 @@ export function observeShellOverlays(
     onChange({ overlayOpen, inputFocused });
   };
   onChange({ overlayOpen, inputFocused });
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((records) => {
+    // Skip full-document overlay scans on routine text/editor/transcript DOM churn (e.g. typing
+    // in CodeMirror or streaming messages in a split next to a browser pane).
+    if (!mutationsMayAffectOverlay(records)) return;
     const nextInput =
       (typeof doc.hasFocus === "function" ? doc.hasFocus() : true) && isEditableShellElement(doc.activeElement);
     emit(hasShellOverlay(root), nextInput);
