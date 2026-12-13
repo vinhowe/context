@@ -3,6 +3,13 @@
 import type { QuickSwitcherOverlayEvent, QuickSwitcherOverlaySnapshot } from "@context/agents";
 import type { OverlayRect } from "./browser-overlay";
 
+export const OVERLAY_SHADOW_INSET = {
+  left: 24,
+  right: 24,
+  top: 12,
+  bottom: 32,
+} as const;
+
 export interface ContextOverlayRectBounds {
   readonly kind: "rect";
   readonly x: number;
@@ -87,6 +94,16 @@ export type ContextOverlaySurface =
       readonly scoped: boolean;
       readonly cleared: boolean;
     }
+  | {
+      readonly kind: "find";
+      readonly query: string;
+      readonly activeMatchOrdinal: number;
+      readonly matches: number;
+      readonly focusSeq: number;
+      readonly padLeft: number;
+      readonly padTop: number;
+      readonly width: number;
+    }
   | { readonly kind: "stage-drop"; readonly state: StageDropOverlayState };
 
 export type ContextOverlayActiveSurface = Exclude<ContextOverlaySurface, { readonly kind: "none" }>;
@@ -124,4 +141,8 @@ export type ContextOverlayEvent =
   | { readonly target: "session-menu"; readonly type: "toggle" }
   | { readonly target: "session-menu"; readonly type: "clear-data" }
   | { readonly target: "session-menu"; readonly type: "close" }
+  | { readonly target: "find"; readonly type: "query"; readonly text: string }
+  | { readonly target: "find"; readonly type: "step"; readonly forward: boolean }
+  | { readonly target: "find"; readonly type: "close" }
+  | { readonly target: "find"; readonly type: "blur" }
   | { readonly target: "browser-overlay"; readonly type: "open-extensions" };

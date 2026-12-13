@@ -16,7 +16,7 @@ import type {
 } from "$shared/context-overlay";
 import { getContext, setContext, tick } from "svelte";
 
-export type ContextOverlaySlotId = "mru" | "quick-switcher" | "session-menu" | "omnibox" | "stage-drop";
+export type ContextOverlaySlotId = "mru" | "quick-switcher" | "session-menu" | "omnibox" | "find" | "stage-drop";
 
 export type ContextOverlaySlotSpec = ContextOverlayPlacement & {
   readonly surface: ContextOverlayActiveSurface;
@@ -30,6 +30,7 @@ const SLOT_PRIORITY: readonly ContextOverlaySlotId[] = [
   "quick-switcher",
   "session-menu",
   "omnibox",
+  "find",
   "stage-drop",
 ];
 

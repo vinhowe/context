@@ -1,5 +1,8 @@
-// Shared Arc-style browser keyboard shortcut matcher used by both main (`before-input-event`) and
-// renderer (`keydown`), deliberately leaving Cmd+K and Cmd+B free for guest web apps.
+// Shared Arc-style browser keyboard shortcut matcher for reserved pre-page shortcuts
+// (`before-input-event` and host `keydown`). Page-overridable shortcuts (`Cmd+F`, `Cmd+G`,
+// `Cmd+Shift+G`, `Cmd+E`, `Cmd+P`, `Cmd+Shift+S`, `Cmd+D`) live in `app-menu.ts` so they run
+// post-page via Chromium's `HandleKeyboardEvent` only when the webpage does not `preventDefault()`.
+// `Cmd+K` and `Cmd+B` stay completely free for guest web apps.
 import type { BrowserHostCommand } from "./browser-ipc.js";
 
 export interface BrowserShortcutInput {
@@ -45,12 +48,10 @@ const ALT_MAP: Readonly<Record<string, BrowserInputAction>> = {
 };
 
 const SHIFT_MAP: Readonly<Record<string, BrowserInputAction>> = {
-  s: { kind: "save-page" },
   c: { kind: "copy-url" },
   e: { kind: "host", command: "focus-sidebar", focusHost: true },
   r: { kind: "reload", ignoreCache: true },
   p: { kind: "host", command: "toggle-pin", focusHost: false },
-  g: { kind: "host", command: "find-prev", focusHost: false },
   m: { kind: "host", command: "pane-toggle-zoom", focusHost: false },
   Backslash: { kind: "host", command: "pane-split-down", focusHost: true },
   "|": { kind: "host", command: "pane-split-down", focusHost: true },
@@ -66,17 +67,12 @@ const PLAIN_MAP: Readonly<Record<string, BrowserInputAction>> = {
   t: { kind: "host", command: "open-command-bar", focusHost: true },
   s: { kind: "host", command: "toggle-sidebar", focusHost: false },
   l: { kind: "host", command: "focus-address", focusHost: true },
-  d: { kind: "toggle-pin-tab" },
   r: { kind: "reload", ignoreCache: false },
   "\\": { kind: "host", command: "pane-split-right", focusHost: true },
   "[": { kind: "nav", action: "back" },
   "]": { kind: "nav", action: "forward" },
   y: { kind: "open-history" },
-  f: { kind: "host", command: "toggle-find", focusHost: true },
-  g: { kind: "host", command: "find-next", focusHost: false },
-  e: { kind: "host", command: "find-use-selection", focusHost: false },
   j: { kind: "host", command: "open-downloads", focusHost: false },
-  p: { kind: "print" },
   "=": { kind: "zoom", delta: "in" },
   "+": { kind: "zoom", delta: "in" },
   "-": { kind: "zoom", delta: "out" },

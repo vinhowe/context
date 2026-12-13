@@ -172,12 +172,13 @@ export class BrowserStore {
   toggleFind(open?: boolean): void {
     const next = open ?? !this.findOpen;
     if (!next) {
-      this.patchActiveFind({ open: false, query: "", result: { activeMatchOrdinal: 0, matches: 0 } });
+      this.patchActiveFind({ open: false, result: { activeMatchOrdinal: 0, matches: 0 } });
       void this.api.stopFind();
       return;
     }
     this.patchActiveFind({ open: true });
     this.focusFindSeq += 1;
+    if (this.findQuery) void this.api.find(this.findQuery, true, false);
   }
 
   runFind(text: string, forward = true, findNext = false): void {

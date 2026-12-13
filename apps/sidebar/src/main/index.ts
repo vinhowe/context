@@ -247,6 +247,13 @@ function startAppWindows(
     getContextWindow: () => context.baseWindow(),
     onCloseActiveInContext: () => browserManager?.sendHostCommand("close-active", false),
     onReopenTabInContext: () => browserManager?.sendHostCommand("reopen-tab", false),
+    onTogglePinTabInContext: () => browserManager?.toggleActivePinIfVisible(),
+    onSavePageInContext: () => browserManager?.saveActivePageIfVisible(),
+    onPrintInContext: () => browserManager?.printActivePageIfVisible(),
+    onFindInContext: () => browserManager?.sendHostCommand("toggle-find", false),
+    onFindNextInContext: () => browserManager?.sendHostCommand("find-next", false),
+    onFindPrevInContext: () => browserManager?.sendHostCommand("find-prev", false),
+    onFindUseSelectionInContext: () => browserManager?.sendHostCommand("find-use-selection", false),
     onOpenTaskManager: () => taskManagerWin?.show(),
   });
   return { writing, context };

@@ -10,6 +10,7 @@
   import { BrowserStore } from "../browser/browser.svelte";
   import BrowserOverlayLayer from "../browser/overlay/BrowserOverlayLayer.svelte";
   import { copyStore } from "../copy";
+  import OverlayFind from "./OverlayFind.svelte";
   import OverlayMruSwitcher from "./OverlayMruSwitcher.svelte";
   import OverlayOmnibox from "./OverlayOmnibox.svelte";
   import OverlayQuickSwitcher from "./OverlayQuickSwitcher.svelte";
@@ -84,6 +85,17 @@
     <OverlayQuickSwitcher
       snapshot={surface.snapshot}
       onEvent={(event: QuickSwitcherOverlayEvent) => emit({ target: "quick-switcher", event })}
+    />
+  {:else if surface?.kind === "find"}
+    <OverlayFind
+      query={surface.query}
+      activeMatchOrdinal={surface.activeMatchOrdinal}
+      matches={surface.matches}
+      focusSeq={surface.focusSeq}
+      padLeft={surface.padLeft}
+      padTop={surface.padTop}
+      width={surface.width}
+      onEvent={emit}
     />
   {:else if surface?.kind === "omnibox"}
     <OverlayOmnibox

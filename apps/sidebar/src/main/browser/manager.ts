@@ -29,6 +29,7 @@ import {
   attachHostWindowListeners,
   executeBrowserInputAction,
   historyUrlAtOffset,
+  savePageWithDialog,
 } from "./actions.js";
 import { runChromeImport } from "./chrome-import.js";
 import { discoverChromeProfiles, previewChromeProfile } from "./chrome-inspect.js";
@@ -367,9 +368,24 @@ export class BrowserManager {
     });
   }
 
-  stopFindInPage(): void {
-    this.pool.activeWebContents()?.stopFindInPage("clearSelection");
+  stopFindInPage(action: "clearSelection" | "keepSelection" | "activateSelection" = "activateSelection"): void {
+    this.pool.activeWebContents()?.stopFindInPage(action);
     this.push("browser:find-result", { activeMatchOrdinal: 0, matches: 0 });
+  }
+
+  toggleActivePinIfVisible(): void {
+    if (!this.pool.visible || this.pool.activeTabUid === null) return;
+    this.pool.togglePin(this.pool.activeTabUid);
+  }
+
+  saveActivePageIfVisible(): void {
+    if (!this.pool.visible) return;
+    void savePageWithDialog(this.ensureHost(), this.pool.activeWebContents());
+  }
+
+  printActivePageIfVisible(): void {
+    if (!this.pool.visible) return;
+    this.pool.activeWebContents()?.print();
   }
 
   async copyActiveUrl(): Promise<boolean> {

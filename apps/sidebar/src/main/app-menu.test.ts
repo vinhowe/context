@@ -41,4 +41,51 @@ describe("buildAppMenuTemplate", () => {
     (closeWin?.click as (() => void) | undefined)?.();
     expect(onCloseWindow).toHaveBeenCalledTimes(1);
   });
+
+  it("routes post-page Find, Print, Save Page, and Pin Tab shortcuts via Menu accelerators", () => {
+    const onFind = vi.fn();
+    const onFindNext = vi.fn();
+    const onFindPrev = vi.fn();
+    const onFindUseSelection = vi.fn();
+    const onTogglePinTab = vi.fn();
+    const onSavePage = vi.fn();
+    const onPrint = vi.fn();
+    const items = flattenItems(
+      buildAppMenuTemplate({
+        onCloseActive: vi.fn(),
+        onReopenTab: vi.fn(),
+        onCloseWindow: vi.fn(),
+        onFind,
+        onFindNext,
+        onFindPrev,
+        onFindUseSelection,
+        onTogglePinTab,
+        onSavePage,
+        onPrint,
+        platform: "darwin",
+      }),
+    );
+
+    const invoke = (accel: string) => {
+      const item = items.find((i) => i.accelerator === accel);
+      expect(item).toBeDefined();
+      (item?.click as (() => void) | undefined)?.();
+    };
+
+    invoke("CmdOrCtrl+F");
+    invoke("CmdOrCtrl+G");
+    invoke("CmdOrCtrl+Shift+G");
+    invoke("CmdOrCtrl+E");
+    invoke("CmdOrCtrl+D");
+    invoke("CmdOrCtrl+Shift+S");
+    invoke("CmdOrCtrl+P");
+
+    expect(onFind).toHaveBeenCalledTimes(1);
+    expect(onFindNext).toHaveBeenCalledTimes(1);
+    expect(onFindPrev).toHaveBeenCalledTimes(1);
+    expect(onFindUseSelection).toHaveBeenCalledTimes(1);
+    expect(onTogglePinTab).toHaveBeenCalledTimes(1);
+    expect(onSavePage).toHaveBeenCalledTimes(1);
+    expect(onPrint).toHaveBeenCalledTimes(1);
+  });
 });

@@ -454,6 +454,7 @@
 
   const hostCommands = createHostCommandRouter({
     browserStore,
+    isBrowserFocused: () => multiplexActive && timeline.focusedPane?.surface.kind === "browser",
     onOpenCommandBar: () => {
       ctrl.mru.closeWorkspace();
       ctrl.mru.closeTasks();

@@ -9,6 +9,7 @@ import { isTaskPrivate, type LiveTabRef } from "./types";
 
 export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
+  readonly isBrowserFocused?: () => boolean;
   readonly onOpenCommandBar: () => void;
   readonly onToggleSidebar: () => void;
   readonly onFocusSidebar?: () => void;
@@ -57,15 +58,19 @@ export function closeActiveWorkspaceItem(
 
 export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<BrowserHostCommand, () => void>> {
   const { browserStore, onPaneCommand } = deps;
+  const whenBrowser = (fn: () => void) => () => {
+    if (deps.isBrowserFocused && !deps.isBrowserFocused()) return;
+    fn();
+  };
   return {
     "open-command-bar": deps.onOpenCommandBar,
     "toggle-sidebar": deps.onToggleSidebar,
     "focus-sidebar": () => (deps.onFocusSidebar ? deps.onFocusSidebar() : onPaneCommand("focus-sidebar")),
     "focus-address": () => browserStore.focusAddress(),
-    "toggle-find": () => browserStore.toggleFind(true),
-    "find-next": () => browserStore.findStep(true),
-    "find-prev": () => browserStore.findStep(false),
-    "find-use-selection": () => void browserStore.useSelectionForFind(),
+    "toggle-find": whenBrowser(() => browserStore.toggleFind(true)),
+    "find-next": whenBrowser(() => browserStore.findStep(true)),
+    "find-prev": whenBrowser(() => browserStore.findStep(false)),
+    "find-use-selection": whenBrowser(() => void browserStore.useSelectionForFind()),
     "url-copied": () => browserStore.markUrlCopied(),
     "open-downloads": () =>
       browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),

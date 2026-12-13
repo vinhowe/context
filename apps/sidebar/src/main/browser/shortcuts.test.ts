@@ -15,7 +15,7 @@ function key(overrides: Partial<BrowserInputKey> & { key: string }): BrowserInpu
 }
 
 describe("matchBrowserInput", () => {
-  it("routes Arc shell chords (Cmd+T, Cmd+S, Cmd+L, Cmd+F, Cmd+J, Cmd+Shift+P, Ctrl+Tab) on macOS", () => {
+  it("routes Arc shell chords (Cmd+T, Cmd+S, Cmd+L, Cmd+J, Cmd+Shift+P, Ctrl+Tab) on macOS", () => {
     expect(matchBrowserInput(key({ key: "t", meta: true }), "darwin")).toEqual({
       kind: "host",
       command: "open-command-bar",
@@ -30,26 +30,6 @@ describe("matchBrowserInput", () => {
       kind: "host",
       command: "focus-address",
       focusHost: true,
-    });
-    expect(matchBrowserInput(key({ key: "f", meta: true }), "darwin")).toEqual({
-      kind: "host",
-      command: "toggle-find",
-      focusHost: true,
-    });
-    expect(matchBrowserInput(key({ key: "g", meta: true }), "darwin")).toEqual({
-      kind: "host",
-      command: "find-next",
-      focusHost: false,
-    });
-    expect(matchBrowserInput(key({ key: "G", code: "KeyG", meta: true, shift: true }), "darwin")).toEqual({
-      kind: "host",
-      command: "find-prev",
-      focusHost: false,
-    });
-    expect(matchBrowserInput(key({ key: "e", meta: true }), "darwin")).toEqual({
-      kind: "host",
-      command: "find-use-selection",
-      focusHost: false,
     });
     expect(matchBrowserInput(key({ key: "j", meta: true }), "darwin")).toEqual({
       kind: "host",
@@ -85,19 +65,23 @@ describe("matchBrowserInput", () => {
     expect(matchBrowserInput(key({ key: "b", control: true }), "linux")).toBeNull();
   });
 
-  it("leaves app-menu-owned Cmd+W, Cmd+Shift+W, and Cmd+Shift+T unmatched so they never double-fire", () => {
+  it("leaves post-page app-menu-owned shortcuts unmatched pre-page so web apps (Google Docs, Monaco, DevTools) get first crack", () => {
     expect(matchBrowserInput(key({ key: "w", meta: true }), "darwin")).toBeNull();
     expect(matchBrowserInput(key({ key: "W", code: "KeyW", meta: true, shift: true }), "darwin")).toBeNull();
     expect(matchBrowserInput(key({ key: "T", code: "KeyT", meta: true, shift: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "f", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "g", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "G", code: "KeyG", meta: true, shift: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "e", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "d", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "p", meta: true }), "darwin")).toBeNull();
+    expect(matchBrowserInput(key({ key: "S", code: "KeyS", meta: true, shift: true }), "darwin")).toBeNull();
     expect(matchBrowserInput(key({ key: "w", control: true }), "linux")).toBeNull();
+    expect(matchBrowserInput(key({ key: "f", control: true }), "linux")).toBeNull();
     expect(matchBrowserInput(key({ key: "T", code: "KeyT", control: true, shift: true }), "linux")).toBeNull();
   });
 
-  it("routes Arc tab, navigation, zoom, save, copy-url, print, and DevTools chords", () => {
-    expect(matchBrowserInput(key({ key: "d", meta: true }), "darwin")).toEqual({ kind: "toggle-pin-tab" });
-    expect(matchBrowserInput(key({ key: "S", code: "KeyS", meta: true, shift: true }), "darwin")).toEqual({
-      kind: "save-page",
-    });
+  it("routes Arc tab, navigation, zoom, copy-url, and DevTools chords", () => {
     expect(matchBrowserInput(key({ key: "C", code: "KeyC", meta: true, shift: true }), "darwin")).toEqual({
       kind: "copy-url",
     });
@@ -128,7 +112,6 @@ describe("matchBrowserInput", () => {
     });
     expect(matchBrowserInput(key({ key: "-", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "out" });
     expect(matchBrowserInput(key({ key: "0", meta: true }), "darwin")).toEqual({ kind: "zoom", delta: "reset" });
-    expect(matchBrowserInput(key({ key: "p", meta: true }), "darwin")).toEqual({ kind: "print" });
     expect(matchBrowserInput(key({ key: "ArrowLeft", meta: true }), "darwin")).toEqual({
       kind: "nav-if-not-editable",
       action: "back",

@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
-  import { copyPlain, draftPlaceholder } from "../copy";
+  import { OVERLAY_SHADOW_INSET } from "$shared/context-overlay";
+  import { copyPlain } from "../copy";
+  import { useContextOverlayClient } from "../overlay/client";
   import { onResize } from "../resize";
   import type { BrowserStore } from "./browser.svelte";
   import type { BrowserPaneSlotRegistry, PaneSlotEntry } from "./pane-slots";
@@ -48,15 +50,19 @@
     onNewTab: () => void;
   } = $props();
 
+  const overlayClient = useContextOverlayClient();
+
   let viewportEl = $state<HTMLDivElement | null>(null);
-  let findInputEl = $state<HTMLInputElement | null>(null);
   let viewportWidth = $state(0);
+  let viewportRect = $state<{ left: number; top: number; right: number; width: number } | null>(null);
   let devtoolsWidth = $state(readSavedDevToolsWidth());
   let draggingDivider = $state(false);
   let domOverlayOpen = $state(false);
   let shellHasFocus = $state(false);
   let lastSentLayoutKey = "";
-  let lastFocusFindSeq = 0;
+  let blurredAtFocusSeq = $state(0);
+  let ownsFindSlot = false;
+  const findHasFocus = $derived(blurredAtFocusSeq !== store.focusFindSeq);
 
   const HIDDEN_LAYOUT = {
     x: 0,
@@ -105,10 +111,26 @@
     };
   }
 
+  function recordViewportRect(r: DOMRect): void {
+    if (viewportWidth !== r.width) viewportWidth = r.width;
+    const left = Math.round(r.left);
+    const top = Math.round(r.top);
+    const right = Math.round(r.right);
+    const width = Math.round(r.width);
+    if (
+      viewportRect?.left !== left ||
+      viewportRect.top !== top ||
+      viewportRect.right !== right ||
+      viewportRect.width !== width
+    ) {
+      viewportRect = { left, top, right, width };
+    }
+  }
+
   function measureSlotEntry(): PaneSlotEntry | null {
     if (!paneVisible || !viewportEl?.isConnected || effectiveTabUid === null) return null;
     const r = viewportEl.getBoundingClientRect();
-    if (viewportWidth !== r.width) viewportWidth = r.width;
+    recordViewportRect(r);
     return r.width > 0 && r.height > 0 ? buildSlotEntry(r, effectiveTabUid) : null;
   }
 
@@ -162,7 +184,7 @@
       return;
     }
     const r = viewportEl.getBoundingClientRect();
-    if (viewportWidth !== r.width) viewportWidth = r.width;
+    recordViewportRect(r);
     sendLayout({
       x: r.left,
       y: r.top,
@@ -202,7 +224,7 @@
   }
 
   const layoutKey = $derived(
-    `${paneVisible}:${active}:${pagesHidden}:${shellHasFocus}:${active && store.findOpen}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
+    `${paneVisible}:${active}:${pagesHidden}:${shellHasFocus}:${Boolean(effectiveTab?.crashed)}:${devtoolsOpen}:${devtoolsWidth}:${effectiveTabUid ?? ""}`,
   );
 
   // invariant-ignore: no-unreasoned-effect -- watches DOM overlay attributes and shell text focus so native browser views yield z-order without stealing focus from shell inputs
@@ -252,17 +274,60 @@
     };
   });
 
-  // invariant-ignore: no-unreasoned-effect -- focuses and selects find input only when explicitly opened or re-triggered via Cmd+F
+  // invariant-ignore: no-unreasoned-effect -- projects the active browser pane's floating Find pill onto Layer 2 (#overlay) without resizing the browser WebContentsView
   $effect(() => {
-    const seq = store.focusFindSeq;
-    if (seq === lastFocusFindSeq) return;
-    lastFocusFindSeq = seq;
-    if (!active) return;
-    const raf = requestAnimationFrame(() => {
-      findInputEl?.focus();
-      findInputEl?.select();
+    if (!overlayClient) return;
+    const rect = viewportRect;
+    if (!active || !paneVisible || pagesHidden || !store.findOpen || !rect || rect.width <= 0) {
+      if (ownsFindSlot) {
+        ownsFindSlot = false;
+        overlayClient.setSlot("find", null);
+      }
+      return;
+    }
+    const pillWidth = Math.min(340, Math.max(200, rect.width - 24));
+    const cardX = Math.max(8, rect.right - 12 - pillWidth);
+    const cardY = Math.max(4, rect.top + 10);
+    const padLeft = Math.min(OVERLAY_SHADOW_INSET.left, cardX);
+    const padTop = Math.min(OVERLAY_SHADOW_INSET.top, cardY);
+    const x = cardX - padLeft;
+    const y = cardY - padTop;
+    const bounds = {
+      kind: "rect" as const,
+      x,
+      y,
+      width: Math.max(1, Math.min(window.innerWidth - x, pillWidth + padLeft + OVERLAY_SHADOW_INSET.right)),
+      height: Math.max(1, Math.min(window.innerHeight - y, 42 + padTop + OVERLAY_SHADOW_INSET.bottom)),
+    };
+    const surface = {
+      kind: "find" as const,
+      query: store.findQuery,
+      activeMatchOrdinal: store.findResult.activeMatchOrdinal,
+      matches: store.findResult.matches,
+      focusSeq: store.focusFindSeq,
+      padLeft,
+      padTop,
+      width: pillWidth,
+    };
+    ownsFindSlot = true;
+    overlayClient.setSlot("find", findHasFocus ? { focus: true, bounds, surface } : { focus: false, bounds, surface });
+  });
+
+  onMount(() => {
+    const stopFindEvents = overlayClient?.onEvent("find", (event) => {
+      if (!ownsFindSlot) return;
+      if (event.type === "query") store.runFind(event.text, true, false);
+      else if (event.type === "step") store.runFind(store.findQuery, event.forward, true);
+      else if (event.type === "close") store.toggleFind(false);
+      else blurredAtFocusSeq = store.focusFindSeq;
     });
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      stopFindEvents?.();
+      if (ownsFindSlot) {
+        ownsFindSlot = false;
+        overlayClient?.setSlot("find", null);
+      }
+    };
   });
 
   function handleShortcut(event: KeyboardEvent): void {
@@ -293,56 +358,6 @@
       >
         <Icon name="rotate-cw" />
         <Copy id="browser.tab.reload" />
-      </Button>
-    </div>
-  {/if}
-  {#if active && store.findOpen}
-    <div class="flex items-center gap-1.5 border-b border-border bg-surface px-3 py-1.5">
-      <input
-        bind:this={findInputEl}
-        value={store.findQuery}
-        type="text"
-        aria-label={copyPlain("browser.find.placeholder")}
-        placeholder={copyPlain("browser.find.placeholder")}
-        class={cn(
-          "h-7 w-64 rounded-control border border-border bg-muted/40 px-2.5 text-xs text-foreground transition-colors outline-none placeholder:text-muted-foreground focus:border-ring focus:bg-background focus:ring-2 focus:ring-ring/30 dark:bg-input/30",
-          draftPlaceholder("browser.find.placeholder"),
-        )}
-        oninput={(e) => store.runFind(e.currentTarget.value, true, false)}
-        onkeydown={(e) => {
-          if (e.key === "Escape") store.toggleFind(false);
-          if (e.key === "Enter") store.runFind(store.findQuery, !e.shiftKey, true);
-        }}
-      />
-      <span class="min-w-10 text-center text-2xs text-muted-foreground tabular-nums">
-        {store.findResult.activeMatchOrdinal} / {store.findResult.matches}
-      </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={copyPlain("browser.find.previous")}
-        class="text-muted-foreground"
-        onclick={() => store.runFind(store.findQuery, false, true)}
-      >
-        <Icon name="chevron-up" class="size-3.5" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={copyPlain("browser.find.next")}
-        class="text-muted-foreground"
-        onclick={() => store.runFind(store.findQuery, true, true)}
-      >
-        <Icon name="chevron-down" class="size-3.5" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={copyPlain("browser.find.close")}
-        class="ml-auto text-muted-foreground"
-        onclick={() => store.toggleFind(false)}
-      >
-        <Icon name="x" class="size-3.5" />
       </Button>
     </div>
   {/if}
