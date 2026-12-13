@@ -3,12 +3,27 @@
 import type { QuickSwitcherOverlayEvent, QuickSwitcherOverlaySnapshot } from "@context/agents";
 import type { OverlayRect } from "./browser-overlay";
 
-export const OVERLAY_SHADOW_INSET = {
+export interface OverlayShadowInset {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+const OVERLAY_SHADOW_INSET: OverlayShadowInset = {
   left: 24,
   right: 24,
   top: 12,
   bottom: 32,
-} as const;
+};
+
+/** Omnibox sits directly below the address input; cap top gutter to the 4px gap so clicks on the input are never intercepted. */
+export const OMNIBOX_SHADOW_INSET: OverlayShadowInset = {
+  left: 24,
+  right: 24,
+  top: 4,
+  bottom: 32,
+};
 
 export interface ContextOverlayRectBounds {
   readonly kind: "rect";
@@ -16,6 +31,30 @@ export interface ContextOverlayRectBounds {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+}
+
+/** Expand a popover card's window rect by transparent shadow gutter so Layer 2 OS bounds never clip FloatingSurface shadows. */
+export function computePaddedOverlayRect(
+  card: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  inset: OverlayShadowInset = OVERLAY_SHADOW_INSET,
+): { readonly bounds: ContextOverlayRectBounds; readonly padLeft: number; readonly padTop: number } {
+  const cardX = Math.max(0, Math.round(card.x));
+  const cardY = Math.max(0, Math.round(card.y));
+  const cardW = Math.max(1, Math.round(card.width));
+  const cardH = Math.max(1, Math.round(card.height));
+  const padLeft = Math.min(inset.left, cardX);
+  const padTop = Math.min(inset.top, cardY);
+  return {
+    bounds: {
+      kind: "rect",
+      x: cardX - padLeft,
+      y: cardY - padTop,
+      width: cardW + padLeft + inset.right,
+      height: cardH + padTop + inset.bottom,
+    },
+    padLeft,
+    padTop,
+  };
 }
 
 export type ContextOverlayBounds = { readonly kind: "full" } | ContextOverlayRectBounds;

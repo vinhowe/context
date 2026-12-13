@@ -3,7 +3,7 @@
   import { Copy } from "@context/dev-review";
   import { Button, Icon, cn } from "@context/ui";
   import { clampDevToolsWidth, DEVTOOLS_DIVIDER_PX } from "$shared/browser-ipc";
-  import { OVERLAY_SHADOW_INSET } from "$shared/context-overlay";
+  import { computePaddedOverlayRect } from "$shared/context-overlay";
   import { copyPlain } from "../copy";
   import { useContextOverlayClient } from "../overlay/client";
   import { onResize } from "../resize";
@@ -288,17 +288,12 @@
     const pillWidth = Math.min(340, Math.max(200, rect.width - 24));
     const cardX = Math.max(8, rect.right - 12 - pillWidth);
     const cardY = Math.max(4, rect.top + 10);
-    const padLeft = Math.min(OVERLAY_SHADOW_INSET.left, cardX);
-    const padTop = Math.min(OVERLAY_SHADOW_INSET.top, cardY);
-    const x = cardX - padLeft;
-    const y = cardY - padTop;
-    const bounds = {
-      kind: "rect" as const,
-      x,
-      y,
-      width: Math.max(1, Math.min(window.innerWidth - x, pillWidth + padLeft + OVERLAY_SHADOW_INSET.right)),
-      height: Math.max(1, Math.min(window.innerHeight - y, 42 + padTop + OVERLAY_SHADOW_INSET.bottom)),
-    };
+    const { bounds, padLeft, padTop } = computePaddedOverlayRect({
+      x: cardX,
+      y: cardY,
+      width: pillWidth,
+      height: 42,
+    });
     const surface = {
       kind: "find" as const,
       query: store.findQuery,

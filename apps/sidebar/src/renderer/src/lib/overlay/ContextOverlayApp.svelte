@@ -5,7 +5,13 @@
   import type { QuickSwitcherOverlayEvent } from "@context/agents";
   import { Copy, setCopyStore } from "@context/dev-review";
   import { FloatingSurface, Icon, Separator, cn } from "@context/ui";
-  import type { ContextOverlayBounds, ContextOverlayEvent, ContextOverlayUpdate } from "$shared/context-overlay";
+  import {
+    computePaddedOverlayRect,
+    OMNIBOX_SHADOW_INSET,
+    type ContextOverlayBounds,
+    type ContextOverlayEvent,
+    type ContextOverlayUpdate,
+  } from "$shared/context-overlay";
   import { flushSync, onMount } from "svelte";
   import { BrowserStore } from "../browser/browser.svelte";
   import BrowserOverlayLayer from "../browser/overlay/BrowserOverlayLayer.svelte";
@@ -27,15 +33,11 @@
   }
 
   function measureOmniboxBounds(anchor: { x: number; y: number; width: number }): ContextOverlayBounds {
-    const padLeft = Math.min(8, Math.max(0, Math.round(anchor.x)));
     const measuredH = omniboxEl ? Math.ceil(omniboxEl.offsetHeight) : 280;
-    return {
-      kind: "rect",
-      x: Math.max(0, Math.round(anchor.x) - padLeft),
-      y: Math.max(0, Math.round(anchor.y) - 4),
-      width: Math.round(anchor.width) + padLeft + 8,
-      height: Math.max(44, measuredH + 20),
-    };
+    return computePaddedOverlayRect(
+      { x: anchor.x, y: anchor.y, width: anchor.width, height: Math.max(44, measuredH) },
+      OMNIBOX_SHADOW_INSET,
+    ).bounds;
   }
 
   function acknowledge(update: ContextOverlayUpdate): void {

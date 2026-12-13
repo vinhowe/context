@@ -422,9 +422,26 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     ipcBus.emit("context-overlay:event", { sender: overlay.webContents }, pickEvent);
     expect(shell.webContents.sent).toContainEqual({ channel: "context-overlay:event", payload: pickEvent });
 
+    // In-place update to an already-visible rect surface waits for `#overlay`'s measured presented ack
+    // instead of snapping to the shell's estimated bounds and ping-ponging back 1ms later.
+    const omniboxHoverUpdate = {
+      ...omniboxUpdate,
+      seq: 2,
+      bounds: { kind: "rect", x: 100, y: 44, width: 420, height: 390 },
+      surface: { ...omniboxUpdate.surface, selectedIndex: 1 },
+    };
+    ipcBus.emit("context-overlay:update", { sender: shell.webContents }, omniboxHoverUpdate);
+    expect(overlay.bounds).toEqual({ x: 100, y: 44, width: 420, height: 240 });
+    ipcBus.emit(
+      "context-overlay:presented",
+      { sender: overlay.webContents },
+      { seq: 2, visible: true, bounds: { kind: "rect", x: 100, y: 44, width: 420, height: 240 } },
+    );
+    expect(overlay.bounds).toEqual({ x: 100, y: 44, width: 420, height: 240 });
+
     // Focusing MRU update expands to full window, focuses overlay, and restores focus on hide.
     const mruUpdate = {
-      seq: 2,
+      seq: 3,
       focus: true,
       bounds: { kind: "full" },
       surface: { kind: "mru-tasks", selectedIndex: 0, tasks: [] },
@@ -438,7 +455,7 @@ describe("ContextWindow pre-warm and readiness lifecycle", () => {
     ipcBus.emit(
       "context-overlay:update",
       { sender: shell.webContents },
-      { seq: 3, focus: false, bounds: { kind: "full" }, surface: { kind: "none" } },
+      { seq: 4, focus: false, bounds: { kind: "full" }, surface: { kind: "none" } },
     );
     expect(overlay.visible).toBe(false);
     expect(context.isOverlayFocused()).toBe(false);

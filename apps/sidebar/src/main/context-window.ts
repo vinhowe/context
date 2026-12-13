@@ -444,12 +444,17 @@ export class ContextWindow {
       if (!this.overlayBrowserActive) this.hideOverlayView();
       return;
     }
+    const prev = this.overlayShellUpdate;
     this.overlayShellUpdate = update;
     if (this.overlayReady) {
       this.overlayWebContents()?.send("context-overlay:update", update);
     }
     if (this.overlayBrowserActive) return;
-    if (this.overlayVisible) {
+    // Wait for `#overlay`'s post-render `presented` ack on initial reveal AND on in-place updates
+    // to a rect-bounded surface so estimated shell bounds never ping-pong against measured DOM bounds.
+    const sameRectSurface =
+      this.overlayVisible && prev?.surface.kind === update.surface.kind && update.bounds.kind === "rect";
+    if (this.overlayVisible && !sameRectSurface) {
       this.clearOverlayRevealTimer();
       this.showOverlayView(update.bounds, update.focus);
       return;

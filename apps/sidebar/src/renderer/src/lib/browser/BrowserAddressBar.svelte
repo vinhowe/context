@@ -4,7 +4,7 @@
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import type { OverlayRect } from "$shared/browser-overlay";
   import type { BrowserHistoryEntry } from "$shared/chrome-import";
-  import type { OmniboxOverlayItem } from "$shared/context-overlay";
+  import { computePaddedOverlayRect, OMNIBOX_SHADOW_INSET, type OmniboxOverlayItem } from "$shared/context-overlay";
   import { onMount } from "svelte";
   import { copyPlain, draftPlaceholder } from "../copy";
   import { useContextOverlayClient } from "../overlay/client";
@@ -285,17 +285,19 @@
       return;
     }
     const anchor = dropdownRect;
-    const padLeft = Math.min(8, Math.max(0, Math.round(anchor.x)));
+    const { bounds } = computePaddedOverlayRect(
+      {
+        x: anchor.x,
+        y: anchor.y,
+        width: anchor.width,
+        height: Math.min(384, Math.max(64, items.length * 32 + 36)),
+      },
+      OMNIBOX_SHADOW_INSET,
+    );
     ownsOmniboxSlot = true;
     overlayClient.setSlot("omnibox", {
       focus: false,
-      bounds: {
-        kind: "rect",
-        x: Math.max(0, Math.round(anchor.x) - padLeft),
-        y: Math.max(0, Math.round(anchor.y) - 4),
-        width: Math.round(anchor.width) + padLeft + 8,
-        height: Math.min(416, Math.max(64, items.length * 34 + 52)),
-      },
+      bounds,
       surface: {
         kind: "omnibox",
         anchor,

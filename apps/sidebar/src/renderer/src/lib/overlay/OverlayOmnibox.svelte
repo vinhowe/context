@@ -3,7 +3,7 @@
   // typing stays in shellView's address <input> while the popover floats cleanly over browser pages.
   import { Copy } from "@context/dev-review";
   import { Badge, FloatingSurface, Icon, cn } from "@context/ui";
-  import type { ContextOverlayEvent, OmniboxOverlayItem } from "$shared/context-overlay";
+  import { OMNIBOX_SHADOW_INSET, type ContextOverlayEvent, type OmniboxOverlayItem } from "$shared/context-overlay";
   import type { OverlayRect } from "$shared/browser-overlay";
   import { highlightText } from "../browser/omnibox";
 
@@ -23,7 +23,8 @@
     onEvent: (event: ContextOverlayEvent) => void;
   } = $props();
 
-  const padLeft = $derived(Math.min(8, Math.max(0, Math.round(anchor.x))));
+  const padLeft = $derived(Math.min(OMNIBOX_SHADOW_INSET.left, Math.max(0, Math.round(anchor.x))));
+  const padTop = $derived(Math.min(OMNIBOX_SHADOW_INSET.top, Math.max(0, Math.round(anchor.y))));
 
   function trackSurface(node: HTMLElement): { destroy: () => void } {
     onSurfaceEl(node);
@@ -35,7 +36,11 @@
   }
 </script>
 
-<div use:trackSurface class="fixed" style={`left: ${padLeft}px; top: 4px; width: ${Math.round(anchor.width)}px;`}>
+<div
+  use:trackSurface
+  class="fixed"
+  style={`left: ${padLeft}px; top: ${padTop}px; width: ${Math.round(anchor.width)}px;`}
+>
   <FloatingSurface
     kind="popover"
     id="ctx-omnibox-list"
