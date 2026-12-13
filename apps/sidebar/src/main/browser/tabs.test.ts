@@ -568,4 +568,47 @@ describe("BrowserTabPool state machine & async IPC races", () => {
     expect(h.pool.activeTabUid).toBe(a.uid);
     expect(h.tabEvents).toEqual([{ kind: "activated", uid: a.uid }]);
   });
+
+  it("emits activated when clicking the sole browser pane in a mixed split and resists stale Layer 0 blur layouts", () => {
+    const h = makeHarness();
+    const tab = h.pool.create(h.win, "https://docs.example/", true, false);
+    const slotRect = { x: 600, y: 40, rightInset: 0, bottomInset: 0, width: 520, height: 700 };
+
+    // Mixed split: Agent pane (Layer 0) is focused, so the lone browser slot has active: false.
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      pagesHidden: false,
+      shellHasFocus: true,
+      slots: [{ ...slotRect, tabUid: tab.uid, active: false }],
+    });
+    h.tabEvents.length = 0;
+
+    // User clicks into the browser webpage -> native WebContents receives focus.
+    (tab.wc as unknown as { isFocused: () => boolean }).isFocused = () => true;
+    (tab.wc as unknown as { emit: (ev: string) => void }).emit("focus");
+    expect(h.tabEvents).toEqual([{ kind: "activated", uid: tab.uid }]);
+
+    // In-flight blur layout from Layer 0 (shellHasFocus: false, slot.active: false) arrives before
+    // Layer 0 processes `activated` -> must NOT yank focus back to shellView.
+    const shellFocusBefore = h.shellView.webContents.focused;
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      pagesHidden: false,
+      shellHasFocus: false,
+      slots: [{ ...slotRect, tabUid: tab.uid, active: false }],
+    });
+    expect(h.shellView.webContents.focused).toBe(shellFocusBefore);
+
+    // Post-activation layout confirms slot.active: true cleanly.
+    h.pool.setLayout({
+      ...slotRect,
+      visible: true,
+      pagesHidden: false,
+      shellHasFocus: false,
+      slots: [{ ...slotRect, tabUid: tab.uid, active: true }],
+    });
+    expect(h.shellView.webContents.focused).toBe(shellFocusBefore);
+  });
 });

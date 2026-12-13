@@ -452,9 +452,25 @@
     }),
   );
 
+  const focusedBrowserTabUid = $derived(
+    multiplexActive && timeline.focusedPane?.surface.kind === "browser" ? timeline.focusedPane.surface.tabUid : null,
+  );
+
+  // Single authoritative Layer 0 -> Layer 1 sync: whenever the focused pane changes to any browser
+  // pane (click, keyboard pane nav, pane close fallback, unzoom, drag-drop), keep Chromium's
+  // activeTabUid in lockstep so Find, reload, pin, and nav commands always target the focused pane.
+  watch(
+    () => [focusedBrowserTabUid, browserStore.hydrated] as const,
+    ([uid, hydrated]) => {
+      if (uid && hydrated && browserStore.snapshot.activeTabUid !== uid) {
+        browserStore.selectTab(uid);
+      }
+    },
+  );
+
   const hostCommands = createHostCommandRouter({
     browserStore,
-    isBrowserFocused: () => multiplexActive && timeline.focusedPane?.surface.kind === "browser",
+    getFocusedBrowserTabUid: () => focusedBrowserTabUid,
     onOpenCommandBar: () => {
       ctrl.mru.closeWorkspace();
       ctrl.mru.closeTasks();

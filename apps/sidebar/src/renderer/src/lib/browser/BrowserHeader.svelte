@@ -14,6 +14,7 @@
     store,
     tab,
     visibleTabs,
+    focused = true,
     showExtensions = true,
     sessionScope = null,
     onSelectTab,
@@ -22,6 +23,7 @@
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
     visibleTabs?: readonly BrowserTabSummary[] | undefined;
+    focused?: boolean | undefined;
     showExtensions?: boolean | undefined;
     sessionScope?: {
       readonly taskName: string;
@@ -93,6 +95,7 @@
   });
 
   const active = $derived(tab !== undefined ? tab : store.activeTab);
+  const tabFindOpen = $derived(store.findStateFor(active?.uid).open);
   const activeWebContentsId = $derived(active?.webContentsId ?? null);
   const tabIsScoped = $derived(isScopedBrowserPartition(active?.partition));
   const activeDownloads = $derived(store.activeDownloadCount);
@@ -207,7 +210,7 @@
     </Button>
   </div>
 
-  <BrowserAddressBar {store} {tab} {visibleTabs} {onSelectTab} />
+  <BrowserAddressBar {store} {tab} {visibleTabs} {focused} {onSelectTab} />
 
   {#if sessionScope}
     <span bind:this={sessionAnchor} class="inline-flex shrink-0" data-no-drag>
@@ -309,13 +312,13 @@
 
   <div class="flex shrink-0 items-center gap-0.5" data-no-drag>
     <Button
-      variant={store.findOpen ? "secondary" : "ghost"}
+      variant={tabFindOpen ? "secondary" : "ghost"}
       size="icon"
       tabindex={-1}
-      aria-pressed={store.findOpen}
+      aria-pressed={tabFindOpen}
       aria-label={copyPlain("browser.header.find")}
-      class={cn("hidden @[28rem]:inline-flex", !store.findOpen && "text-muted-foreground")}
-      onclick={() => store.toggleFind()}
+      class={cn("hidden @[28rem]:inline-flex", !tabFindOpen && "text-muted-foreground")}
+      onclick={() => store.toggleFind(undefined, active?.uid)}
     >
       <Icon name="search" />
     </Button>

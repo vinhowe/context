@@ -244,6 +244,8 @@ export class BrowserTabPool {
   private notifyingExtensions = false;
   private pendingSingleSlotUid: string | null = null;
   private pendingSingleSlotAt = 0;
+  private pendingUserFocusUid: string | null = null;
+  private pendingUserFocusAt = 0;
   private suppressingFocusActivate = false;
 
   constructor(private readonly deps: TabPoolDeps) {
@@ -403,6 +405,9 @@ export class BrowserTabPool {
     this.materializeIfNeeded(tab);
     const changed = this.activeUid !== tab.uid;
     this.activeUid = tab.uid;
+    if (this.pendingUserFocusUid !== null && this.pendingUserFocusUid !== tab.uid) {
+      this.pendingUserFocusUid = null;
+    }
     if (!this.layout.slots || this.layout.slots.length <= 1) {
       this.pendingSingleSlotUid = tab.uid;
       this.pendingSingleSlotAt = Date.now();
@@ -643,6 +648,32 @@ export class BrowserTabPool {
         // Stale pre-switch geometry arrived before renderer flushed `selectTab`: keep bounds
         // without flashing the mounted WebContentsView back to the previous tab.
         effectiveNext = { ...next, slots: [{ ...only, tabUid: this.pendingSingleSlotUid }] };
+      }
+    }
+    if (this.pendingUserFocusUid !== null) {
+      const targetUid = this.pendingUserFocusUid;
+      const fresh = Date.now() - this.pendingUserFocusAt <= STALE_SINGLE_SLOT_GUARD_MS;
+      const targetSlot = effectiveNext.slots?.find((s) => s.tabUid === targetUid);
+      const targetWc = this.tabs.get(targetUid)?.wc;
+      const wcStillFocused = Boolean(
+        targetWc && !targetWc.isDestroyed() && (typeof targetWc.isFocused !== "function" || targetWc.isFocused()),
+      );
+      if (
+        !effectiveNext.visible ||
+        !fresh ||
+        !targetSlot ||
+        targetSlot.active ||
+        effectiveNext.shellHasFocus ||
+        !wcStillFocused
+      ) {
+        this.pendingUserFocusUid = null;
+      } else if (effectiveNext.slots) {
+        // Stale pre-activation layout (e.g. triggered by Layer 0 blur when clicking into a Layer 1
+        // browser pane): keep the clicked browser slot active until Layer 0 flushes `activated`.
+        effectiveNext = {
+          ...effectiveNext,
+          slots: effectiveNext.slots.map((s) => ({ ...s, active: s.tabUid === targetUid })),
+        };
       }
     }
     const becameVisible = !this.layout.visible && effectiveNext.visible;
@@ -890,15 +921,26 @@ export class BrowserTabPool {
       this.deps.onInputAction?.(action);
     });
     wc.on("focus", () => {
-      if (this.suppressingFocusActivate || tab.uid === this.activeUid) return;
-      // Only treat native WebContents focus as a tab switch when multiple browser tabs are
-      // simultaneously mounted in a split view and the user clicked a different mounted pane.
+      if (this.suppressingFocusActivate || !this.layout.visible) return;
+      // Treat native Layer 1 WebContents focus as pane activation whenever this tab is mounted in
+      // the active layout and either isn't the active tab (multi-browser split) or its slot wasn't
+      // active yet (mixed split: e.g. Agent/Outliner/Terminal + Browser).
       const slots = this.layout.slots;
-      if (!this.layout.visible || !slots || slots.length < 2) return;
-      if (!slots.some((s) => s.tabUid === tab.uid)) return;
+      const slot = slots?.find((s) => s.tabUid === tab.uid);
+      if (!slot) return;
+      const uidChanged = tab.uid !== this.activeUid;
+      if (!uidChanged && slot.active) return;
       this.activeUid = tab.uid;
-      this.notifyExtensionSelected(tab);
-      this.deps.onTabsChanged();
+      this.pendingUserFocusUid = tab.uid;
+      this.pendingUserFocusAt = Date.now();
+      this.layout = {
+        ...this.layout,
+        slots: slots?.map((s) => ({ ...s, active: s.tabUid === tab.uid })),
+      };
+      if (uidChanged) {
+        this.notifyExtensionSelected(tab);
+        this.deps.onTabsChanged();
+      }
       this.deps.onTabEvent?.({ kind: "activated", uid: tab.uid });
     });
     wc.once("destroyed", () => {

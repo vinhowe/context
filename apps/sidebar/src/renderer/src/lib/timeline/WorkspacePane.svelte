@@ -330,6 +330,7 @@
           store={ctrl.browserStore}
           tab={browserTab}
           visibleTabs={ctrl.liveTabs}
+          {focused}
           showExtensions={focused || !multiPane}
           sessionScope={browserSessionScope}
           onSelectTab={(uid: string) => {

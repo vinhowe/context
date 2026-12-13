@@ -15,11 +15,13 @@
     store,
     tab,
     visibleTabs,
+    focused = true,
     onSelectTab,
   }: {
     store: BrowserStore;
     tab?: BrowserTabSummary | null | undefined;
     visibleTabs?: readonly BrowserTabSummary[] | undefined;
+    focused?: boolean | undefined;
     onSelectTab?: ((uid: string) => void) | undefined;
   } = $props();
 
@@ -55,11 +57,12 @@
     }),
   );
 
-  // invariant-ignore: no-unreasoned-effect -- focuses and selects address bar input on Cmd+L signal
+  // invariant-ignore: no-unreasoned-effect -- focuses and selects this pane's address bar input on Cmd+L signal
   $effect(() => {
     const seq = store.focusAddressSeq;
     if (seq === lastFocusSeq) return;
     lastFocusSeq = seq;
+    if (!focused) return;
     addressEl?.focus();
     addressEl?.select();
   });

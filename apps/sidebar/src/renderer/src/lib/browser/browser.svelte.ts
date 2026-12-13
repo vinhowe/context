@@ -69,16 +69,24 @@ export class BrowserStore {
     return this.activeFindState().result;
   }
 
-  private activeFindState(): TabFindState {
-    const uid = this.snapshot.activeTabUid;
+  findStateFor(tabUid?: string | null): TabFindState {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
     return uid !== null ? (this.findByTab[uid] ?? EMPTY_FIND) : EMPTY_FIND;
   }
 
-  private patchActiveFind(patch: Partial<TabFindState>): void {
-    const uid = this.snapshot.activeTabUid;
+  private activeFindState(): TabFindState {
+    return this.findStateFor(this.snapshot.activeTabUid);
+  }
+
+  private patchFindFor(tabUid: string | null | undefined, patch: Partial<TabFindState>): void {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
     if (uid === null) return;
     const prev = this.findByTab[uid] ?? EMPTY_FIND;
     this.findByTab = { ...this.findByTab, [uid]: { ...prev, ...patch } };
+  }
+
+  private patchActiveFind(patch: Partial<TabFindState>): void {
+    this.patchFindFor(this.snapshot.activeTabUid, patch);
   }
 
   get activeDownloadCount(): number {
@@ -169,35 +177,49 @@ export class BrowserStore {
     this.focusAddressSeq += 1;
   }
 
-  toggleFind(open?: boolean): void {
-    const next = open ?? !this.findOpen;
+  toggleFind(open?: boolean, tabUid?: string | null): void {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
+    const state = this.findStateFor(uid);
+    const next = open ?? !state.open;
+    if (uid !== null && uid !== this.snapshot.activeTabUid) {
+      this.selectTab(uid);
+    }
     if (!next) {
-      this.patchActiveFind({ open: false, result: { activeMatchOrdinal: 0, matches: 0 } });
+      this.patchFindFor(uid, { open: false, result: { activeMatchOrdinal: 0, matches: 0 } });
       void this.api.stopFind();
       return;
     }
-    this.patchActiveFind({ open: true });
+    this.patchFindFor(uid, { open: true });
     this.focusFindSeq += 1;
-    if (this.findQuery) void this.api.find(this.findQuery, true, false);
+    if (state.query) void this.api.find(state.query, true, false);
   }
 
-  runFind(text: string, forward = true, findNext = false): void {
-    this.patchActiveFind({ open: true, query: text });
+  runFind(text: string, forward = true, findNext = false, tabUid?: string | null): void {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
+    if (uid !== null && uid !== this.snapshot.activeTabUid) {
+      this.selectTab(uid);
+    }
+    this.patchFindFor(uid, { open: true, query: text });
     void this.api.find(text, forward, findNext);
   }
 
-  findStep(forward: boolean): void {
-    const query = this.findQuery;
+  findStep(forward: boolean, tabUid?: string | null): void {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
+    const query = this.findStateFor(uid).query;
     if (!query) {
-      this.toggleFind(true);
+      this.toggleFind(true, uid);
       return;
     }
-    this.runFind(query, forward, true);
+    this.runFind(query, forward, true, uid);
   }
 
-  async useSelectionForFind(): Promise<void> {
+  async useSelectionForFind(tabUid?: string | null): Promise<void> {
+    const uid = tabUid ?? this.snapshot.activeTabUid;
+    if (uid !== null && uid !== this.snapshot.activeTabUid) {
+      this.selectTab(uid);
+    }
     const selected = await this.api.selectionText();
-    if (selected) this.runFind(selected, true, false);
+    if (selected) this.runFind(selected, true, false, uid);
   }
 
   markUrlCopied(): void {

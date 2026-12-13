@@ -274,11 +274,13 @@
     };
   });
 
+  const findState = $derived(store.findStateFor(effectiveTabUid));
+
   // invariant-ignore: no-unreasoned-effect -- projects the active browser pane's floating Find pill onto Layer 2 (#overlay) without resizing the browser WebContentsView
   $effect(() => {
     if (!overlayClient) return;
     const rect = viewportRect;
-    if (!active || !paneVisible || pagesHidden || !store.findOpen || !rect || rect.width <= 0) {
+    if (!active || !paneVisible || pagesHidden || !findState.open || !rect || rect.width <= 0) {
       if (ownsFindSlot) {
         ownsFindSlot = false;
         overlayClient.setSlot("find", null);
@@ -296,9 +298,9 @@
     });
     const surface = {
       kind: "find" as const,
-      query: store.findQuery,
-      activeMatchOrdinal: store.findResult.activeMatchOrdinal,
-      matches: store.findResult.matches,
+      query: findState.query,
+      activeMatchOrdinal: findState.result.activeMatchOrdinal,
+      matches: findState.result.matches,
       focusSeq: store.focusFindSeq,
       padLeft,
       padTop,
@@ -311,9 +313,9 @@
   onMount(() => {
     const stopFindEvents = overlayClient?.onEvent("find", (event) => {
       if (!ownsFindSlot) return;
-      if (event.type === "query") store.runFind(event.text, true, false);
-      else if (event.type === "step") store.runFind(store.findQuery, event.forward, true);
-      else if (event.type === "close") store.toggleFind(false);
+      if (event.type === "query") store.runFind(event.text, true, false, effectiveTabUid);
+      else if (event.type === "step") store.runFind(findState.query, event.forward, true, effectiveTabUid);
+      else if (event.type === "close") store.toggleFind(false, effectiveTabUid);
       else blurredAtFocusSeq = store.focusFindSeq;
     });
     return () => {

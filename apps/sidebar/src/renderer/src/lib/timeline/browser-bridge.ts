@@ -9,7 +9,8 @@ import { isTaskPrivate, type LiveTabRef } from "./types";
 
 export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
-  readonly isBrowserFocused?: () => boolean;
+  /** Returns the focused browser pane's tabUid when a browser pane is focused, else null. */
+  readonly getFocusedBrowserTabUid?: () => string | null;
   readonly onOpenCommandBar: () => void;
   readonly onToggleSidebar: () => void;
   readonly onFocusSidebar?: () => void;
@@ -58,19 +59,24 @@ export function closeActiveWorkspaceItem(
 
 export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<BrowserHostCommand, () => void>> {
   const { browserStore, onPaneCommand } = deps;
-  const whenBrowser = (fn: () => void) => () => {
-    if (deps.isBrowserFocused && !deps.isBrowserFocused()) return;
-    fn();
+  const withFocusedBrowser = (fn: (tabUid: string | null) => void) => () => {
+    if (deps.getFocusedBrowserTabUid) {
+      const tabUid = deps.getFocusedBrowserTabUid();
+      if (!tabUid) return;
+      fn(tabUid);
+      return;
+    }
+    fn(null);
   };
   return {
     "open-command-bar": deps.onOpenCommandBar,
     "toggle-sidebar": deps.onToggleSidebar,
     "focus-sidebar": () => (deps.onFocusSidebar ? deps.onFocusSidebar() : onPaneCommand("focus-sidebar")),
     "focus-address": () => browserStore.focusAddress(),
-    "toggle-find": whenBrowser(() => browserStore.toggleFind(true)),
-    "find-next": whenBrowser(() => browserStore.findStep(true)),
-    "find-prev": whenBrowser(() => browserStore.findStep(false)),
-    "find-use-selection": whenBrowser(() => void browserStore.useSelectionForFind()),
+    "toggle-find": withFocusedBrowser((uid) => browserStore.toggleFind(true, uid)),
+    "find-next": withFocusedBrowser((uid) => browserStore.findStep(true, uid)),
+    "find-prev": withFocusedBrowser((uid) => browserStore.findStep(false, uid)),
+    "find-use-selection": withFocusedBrowser((uid) => void browserStore.useSelectionForFind(uid)),
     "url-copied": () => browserStore.markUrlCopied(),
     "open-downloads": () =>
       browserStore.openOverlay("downloads", { x: window.innerWidth - 120, y: 12, width: 28, height: 28 }),

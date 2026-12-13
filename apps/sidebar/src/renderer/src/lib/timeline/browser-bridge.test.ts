@@ -173,4 +173,32 @@ describe("browser-bridge & workspace layout tab event handling", () => {
     expect(onCloseActive).toHaveBeenCalledTimes(1);
     expect(onReopenTab).toHaveBeenCalledTimes(1);
   });
+
+  it("gates Find host commands on the focused browser pane's tabUid", () => {
+    const toggleFind = vi.fn();
+    const findStep = vi.fn();
+    let focusedTab: string | null = null;
+    const router = createHostCommandRouter({
+      browserStore: { toggleFind, findStep, useSelectionForFind: vi.fn() } as unknown as BrowserStore,
+      getFocusedBrowserTabUid: () => focusedTab,
+      onOpenCommandBar: vi.fn(),
+      onToggleSidebar: vi.fn(),
+      onCloseActive: vi.fn(),
+      onReopenTab: vi.fn(),
+      onPaneCommand: vi.fn(),
+    });
+
+    router["toggle-find"]();
+    router["find-next"]();
+    expect(toggleFind).not.toHaveBeenCalled();
+    expect(findStep).not.toHaveBeenCalled();
+
+    focusedTab = "tab-b";
+    router["toggle-find"]();
+    router["find-next"]();
+    router["find-prev"]();
+    expect(toggleFind).toHaveBeenCalledWith(true, "tab-b");
+    expect(findStep).toHaveBeenNthCalledWith(1, true, "tab-b");
+    expect(findStep).toHaveBeenNthCalledWith(2, false, "tab-b");
+  });
 });
