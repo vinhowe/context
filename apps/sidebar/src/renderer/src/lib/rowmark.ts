@@ -2,6 +2,8 @@
 // being written in that pane, the new row holds the highlight instead of the line it opened from
 // (leaving it empty puts the highlight straight back on that line).
 
+import { connectedSelectionRadius } from "./tree-selection";
+
 export interface PaneSelection {
   selKey: string | undefined;
   writingNew: boolean;
@@ -20,25 +22,11 @@ export function bulletMark(selected: boolean, focused: boolean): "focused" | "se
   return focused ? "focused" : "selected";
 }
 
-const VISUAL_RADIUS = [
-  "rounded-control",
-  "rounded-t-control rounded-b-none",
-  "rounded-t-none rounded-b-control",
-  "rounded-none",
-] as const;
-
 /** Squircle corner classes for a row: Tier 0 `rounded-control` (6px), fused on contiguous VISUAL rows. */
 export function rowRadiusClass(
   rows: readonly { key: string }[],
   index: number,
   range: ReadonlySet<string> | undefined,
 ): string {
-  if (!range) return "rounded-control";
-  const inRange = (i: number): boolean => {
-    const row = rows[i];
-    return row !== undefined && range.has(row.key);
-  };
-  if (!inRange(index)) return "rounded-control";
-  const mask = (inRange(index - 1) ? 2 : 0) + (inRange(index + 1) ? 1 : 0);
-  return VISUAL_RADIUS[mask] ?? "rounded-control";
+  return connectedSelectionRadius(rows, index, range, (row) => row.key);
 }

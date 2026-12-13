@@ -8,26 +8,31 @@ import * as act from "./actions";
 import type { Row } from "./outline";
 import { firstWords } from "./threadname";
 import { outline } from "./selection.svelte";
+import { swapTreeAnchor } from "./tree-selection";
 import { flash } from "./ui.svelte";
 import { switchTo } from "./view.svelte";
 
 /** V: toggle VISUAL selection at the selected row (any nesting depth). */
 export function toggleRange(): void {
-  if (outline.anchor !== null) outline.anchor = null;
-  else if (outline.selRow) outline.anchor = outline.selRow.key;
+  if (outline.anchor !== null || outline.toggledKeys.length > 0) {
+    outline.anchor = null;
+    outline.toggledKeys = [];
+  } else if (outline.selRow) {
+    outline.anchor = outline.selRow.key;
+  }
 }
 
 export function endRange(): void {
   outline.anchor = null;
+  outline.toggledKeys = [];
 }
 
 /** o in VISUAL mode (exact Vim proper): swap cursor and anchor so either end can be extended. */
 export function swapRangeEnd(): void {
-  const anchor = outline.anchor;
-  const cur = outline.selectedKey;
-  if (!anchor || !cur) return;
-  outline.anchor = cur;
-  outline.selectedKey = anchor;
+  const swapped = swapTreeAnchor(outline.anchor, outline.selectedKey);
+  if (!swapped) return;
+  outline.anchor = swapped.anchor;
+  outline.selectedKey = swapped.selectedKey;
 }
 
 /** Where the new thread goes: the thread the rows are shown in, else the one they're all in. */

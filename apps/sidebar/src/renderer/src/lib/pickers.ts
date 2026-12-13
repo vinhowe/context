@@ -74,6 +74,7 @@ const allLinks = (rows: readonly Row[]): boolean => rows.length > 0 && rows.ever
 
 function landOnMoved(first: Id | undefined): void {
   outline.anchor = null;
+  outline.toggledKeys = [];
   if (first) selectEntry(first);
 }
 

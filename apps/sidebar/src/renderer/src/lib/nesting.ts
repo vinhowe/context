@@ -93,6 +93,9 @@ async function moveRowsTo(
   outline.moving = { from: curSel, to: nextSel, near };
   outline.selectedKey = nextSel;
   if (outline.anchor) outline.anchor = keyMap.get(outline.anchor) ?? outline.anchor;
+  if (outline.toggledKeys.length > 0) {
+    outline.toggledKeys = outline.toggledKeys.map((k) => keyMap.get(k) ?? k);
+  }
   await perform(label, drafts);
 }
 

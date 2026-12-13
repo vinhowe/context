@@ -16,7 +16,7 @@ export function followRef(e: MouseEvent): boolean {
   return true;
 }
 
-export function rowClick(e: MouseEvent, select: () => void): void {
+export function rowClick(e: MouseEvent, select: (e: MouseEvent) => void): void {
   const target = e.target as HTMLElement;
   if (target.closest(".cm-editor")) return;
   if (followRef(e)) return;
@@ -28,5 +28,5 @@ export function rowClick(e: MouseEvent, select: () => void): void {
     return;
   }
   used("click.row", "click");
-  select();
+  select(e);
 }

@@ -266,7 +266,7 @@ const VISUAL_BINDINGS: Bindings = {
  *  cleared, else how to go back to your app. */
 function escapeOutline(): void {
   const a = outline.applied;
-  if (outline.anchor) endRange();
+  if (outline.anchor || outline.toggledKeys.length > 0) endRange();
   else if (!ui.overlay && a) {
     clearFilter(a.place, "Esc");
     flash("Filter cleared");

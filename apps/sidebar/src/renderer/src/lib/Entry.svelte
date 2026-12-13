@@ -119,7 +119,7 @@
     visual?: boolean;
     radius?: string;
     editor?: Snippet;
-    onselect: () => void;
+    onselect: (e: MouseEvent) => void;
     ontoggle: () => void;
     onjump: (thread: Id, entry?: Id) => void;
   } = $props();

@@ -42,6 +42,7 @@ function seedThread(isDay = true): void {
   state.outline.shut = [];
   state.outline.selectedKey = null;
   state.outline.anchor = null;
+  state.outline.toggledKeys = [];
   state.outline.moving = null;
   Object.defineProperty(globalThis, "window", {
     value: { sidebar: { copy: (s: string) => (state.copied = s) } },

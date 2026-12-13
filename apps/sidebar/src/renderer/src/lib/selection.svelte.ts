@@ -22,7 +22,7 @@ import {
   type Line,
 } from "./outline";
 import { buildRootLayout } from "./rootlayout";
-import { computeVisualRange } from "./range";
+import { computeOutlineSelection } from "./range";
 import { filingsAt, matching, uniqueEntryCount } from "./scope";
 import { track } from "./track";
 import { focusRoot } from "./ui.svelte";
@@ -191,15 +191,24 @@ class Outline {
   rootLayout = $derived.by(() =>
     buildRootLayout(this.logged ? [] : this.rows, this.logged || this.view.pins ? {} : this.view.top.waiting),
   );
-  /** V: where a visual selection started (the selected row is its other end); null: not in VISUAL. */
+  /** V / Shift+Click: where a visual selection started (the selected row is its other end); null: not in VISUAL. */
   anchor = $state<string | null>(null);
-  /** Subtree-aware visual selection: minimal root rows + all highlighted keys (any depth). */
-  visual = $derived.by(() => computeVisualRange(this.rows, this.anchor, this.selIndex));
-  /** True while VISUAL mode is active with at least one selected row. */
-  inVisual = $derived(this.visual.roots.length > 0);
-  /** Highlighted keys of the visual selection (roots + their visible descendants). */
+  /** Cmd/Ctrl+Click: explicit multi-selected row keys outside a contiguous Visual anchor range. */
+  toggledKeys = $state<readonly string[]>([]);
+  /** Subtree-aware multi-selection: minimal root rows + all highlighted keys (any depth). */
+  visual = $derived.by(() =>
+    computeOutlineSelection(this.rows, this.selIndex, {
+      anchor: this.anchor,
+      toggledKeys: this.toggledKeys,
+    }),
+  );
+  /** True while VISUAL range mode (`anchor !== null`) is active with at least one selected row. */
+  inVisual = $derived(this.anchor !== null && this.visual.roots.length > 0);
+  /** True while either VISUAL range mode or Cmd/Ctrl+Click multi-select is active. */
+  hasMultiSelect = $derived(this.visual.roots.length > 0);
+  /** Highlighted keys of the visual/multi selection (roots + their visible descendants). */
   range = $derived(this.visual.keys);
-  /** Canonical batch targets: visual roots when in VISUAL mode, else `[selRow]` (or `[]`). */
+  /** Canonical batch targets: selected roots when in VISUAL or multi-select, else `[selRow]` (or `[]`). */
   selectedRoots = $derived.by(() => {
     if (this.visual.roots.length) return this.visual.roots;
     return this.selRow ? [this.selRow] : [];
@@ -253,7 +262,10 @@ export function focusOutline(o: Outline): void {
 export function moveTo(i: number): void {
   const { rows } = outline;
   const r = rows[Math.max(0, Math.min(rows.length - 1, i))];
-  if (r) outline.selectedKey = r.key;
+  if (r) {
+    if (outline.toggledKeys.length > 0 && outline.anchor === null) outline.toggledKeys = [];
+    outline.selectedKey = r.key;
+  }
 }
 
 export function move(delta: number): void {

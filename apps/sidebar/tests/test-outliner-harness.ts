@@ -5,7 +5,7 @@ import { groupOutline } from "$lib/crossposts";
 import { FOLDED_ON_ARRIVAL, GLANCE, glanceSaid, glanceTop } from "$lib/glance";
 import { withHeadings } from "$lib/headings";
 import { buildRows, isRow, type Line, type Row, type Section, type Seen, type TopSection } from "$lib/outline";
-import { computeVisualRange } from "$lib/range";
+import { computeOutlineSelection } from "$lib/range";
 import type { NewRow, Switch } from "$lib/ui.svelte";
 
 export type TestOverlay = ({ kind: "switcher"; back: "root" | "composer" } & Switch) | null;
@@ -106,6 +106,7 @@ export function createOutlinerHarness(opts: OutlinerHarnessOptions = {}) {
     shut: [] as string[],
     selectedKey: null as string | null,
     anchor: null as string | null,
+    toggledKeys: [] as readonly string[],
     moving: null as { from: string; to: string; near: string } | null,
     logged: true,
     found: undefined,
@@ -249,6 +250,7 @@ export function createOutlinerHarness(opts: OutlinerHarnessOptions = {}) {
     outlineState.shut = [];
     outlineState.selectedKey = overrides?.selectedKey ?? null;
     outlineState.anchor = null;
+    outlineState.toggledKeys = [];
     outlineState.moving = null;
     uiState.editing = null;
     uiState.vimMode = opts.vimMode ?? "insert";
@@ -257,7 +259,10 @@ export function createOutlinerHarness(opts: OutlinerHarnessOptions = {}) {
   const selLine = () => computeRows()[selIndexOf(computeRows())];
   const visualOf = () => {
     const rows = computeRows();
-    return computeVisualRange(rows, outlineState.anchor, selIndexOf(rows));
+    return computeOutlineSelection(rows, selIndexOf(rows), {
+      anchor: outlineState.anchor,
+      toggledKeys: outlineState.toggledKeys,
+    });
   };
 
   const outlineMock = Object.defineProperties(outlineState, {

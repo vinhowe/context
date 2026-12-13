@@ -32,6 +32,7 @@
   import { hasKeys, thisPane } from "./panes.svelte";
   import { termOf } from "./pinview";
   import type { RootMark } from "./rootlayout";
+  import { applyOutlinePointerClick } from "./range";
   import { isLineSelected, rowRadiusClass } from "./rowmark";
   import { keepShown } from "./selection.svelte";
   import { store } from "./store.svelte";
@@ -61,9 +62,18 @@
   const writingNew = $derived(here && ui.editing?.kind === "new");
   const lineSelected = (key: string, range?: ReadonlySet<string>): boolean =>
     isLineSelected(key, { selKey: outline.selLine?.key, writingNew, range });
-  function selectLine(key: string): void {
+  function selectLine(key: string, e?: MouseEvent): void {
     if (ui.editing) ui.editor?.commit(); // clicking away from an open editor saves it
-    outline.selectedKey = key;
+    const next = applyOutlinePointerClick(
+      outline.rows,
+      outline.selectedKey,
+      { anchor: outline.anchor, toggledKeys: outline.toggledKeys },
+      key,
+      { shiftKey: Boolean(e?.shiftKey), toggleKey: Boolean(e && (e.metaKey || e.ctrlKey)) },
+    );
+    outline.selectedKey = next.selectedKey;
+    outline.anchor = next.anchor;
+    outline.toggledKeys = next.toggledKeys;
     focusRoot();
   }
 
@@ -377,7 +387,7 @@
       visual={outline.range.has(row.key)}
       radius={rowRadiusClass(outline.rows, i, outline.range)}
       {focused}
-      onselect={() => selectLine(row.key)}
+      onselect={(e: MouseEvent) => selectLine(row.key, e)}
       ontoggle={() => setOpen(row.key, !row.expanded)}
       onjump={(thread: string, entry?: string) => (entry ? void into(thread, entry) : switchTo(thread))}
       editor={here && ui.editing?.kind === "entry" && ui.editing.key === row.key ? entryEditor : undefined}
