@@ -238,7 +238,9 @@ export interface LiveAgentThreadRef {
   readonly threadId: string;
   readonly title: string;
   readonly archived?: boolean;
+  readonly createdAt?: string;
   readonly updatedAt?: string;
+  readonly historyOrigin?: string;
   readonly parentThreadId?: string | null;
   readonly rootThreadId?: string | null;
   readonly delegatedFrom?: { readonly environmentId: string; readonly threadId: string } | null;
@@ -309,11 +311,13 @@ export function reconcileLiveAgentThreads(
       if (seen.has(thread.threadId)) continue;
       seen.add(thread.threadId);
       if (thread.archived) continue;
+      if (thread.historyOrigin === "v1_import") continue;
       if (opts.unlistedKeys?.has(agentLinkKey(envId, thread.threadId))) continue;
       if (tasksForAgent(next, envId, thread.threadId).length > 0) continue;
-      if (thread.updatedAt) {
-        const updatedMs = Date.parse(thread.updatedAt);
-        if (Number.isFinite(updatedMs) && opts.now - updatedMs > MAX_NEW_AGENT_THREAD_AGE_MS) continue;
+      const ageTimestamp = thread.createdAt ?? thread.updatedAt;
+      if (ageTimestamp) {
+        const createdMs = Date.parse(ageTimestamp);
+        if (Number.isFinite(createdMs) && opts.now - createdMs > MAX_NEW_AGENT_THREAD_AGE_MS) continue;
       }
       const ancestorOwners = ancestorTasksForAgentThread(next, thread);
       if (ancestorOwners.length > 0) {

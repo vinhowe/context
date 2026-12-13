@@ -35,7 +35,9 @@ export interface AgentThreadSummary {
   readonly questionPreview?: AgentQuestionPreview | null | undefined;
   readonly workingStartedAt?: string | null | undefined;
   readonly completedAt?: string | null | undefined;
+  readonly createdAt?: string | undefined;
   readonly updatedAt?: string | undefined;
+  readonly historyOrigin?: string | undefined;
   readonly lastVisitedAt?: string | null | undefined;
   readonly pendingRequestId?: string | null | undefined;
   readonly isBackgroundWake?: boolean | undefined;
@@ -198,7 +200,9 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           questionPreview,
           workingStartedAt,
           completedAt: presented.latestRun?.completedAt ?? null,
+          createdAt: new Date(entry.thread.createdAt.epochMilliseconds).toISOString(),
           updatedAt: presented.updatedAt,
+          ...(entry.thread.historyOrigin ? { historyOrigin: entry.thread.historyOrigin } : {}),
           lastVisitedAt: effectiveVisit,
           pendingRequestId: entry.thread.pendingRuntimeRequest?.id ?? null,
           isBackgroundWake: entry.thread.latestRunBackgroundWake === true,

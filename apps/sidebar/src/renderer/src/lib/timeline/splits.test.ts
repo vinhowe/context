@@ -347,10 +347,43 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     // Newly launched thread (e.g. via t3_thread_launch) on env1 and first thread on env2 both auto-capture.
     state = reconcileLiveAgentThreads(state, {
       liveThreads: [
-        { environmentId: "env1", threadId: "old-1", title: "Old thread", updatedAt: nowIso },
-        { environmentId: "env1", threadId: "mcp-new", title: "Spec: Error Reporting", updatedAt: nowIso },
-        { environmentId: "env2", threadId: "first-on-env2", title: "First on env2", updatedAt: nowIso },
-        { environmentId: "env1", threadId: "unarchived-old", title: "Ancient", updatedAt: staleIso },
+        { environmentId: "env1", threadId: "old-1", title: "Old thread", createdAt: staleIso, updatedAt: nowIso },
+        {
+          environmentId: "env1",
+          threadId: "mcp-new",
+          title: "Spec: Error Reporting",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        {
+          environmentId: "env2",
+          threadId: "first-on-env2",
+          title: "First on env2",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        {
+          environmentId: "env1",
+          threadId: "unarchived-old",
+          title: "Ancient",
+          createdAt: staleIso,
+          updatedAt: staleIso,
+        },
+        {
+          environmentId: "env1",
+          threadId: "unsettled-old",
+          title: "Unsettled October chat",
+          createdAt: staleIso,
+          updatedAt: nowIso,
+        },
+        {
+          environmentId: "env1",
+          threadId: "import:codex:abc",
+          title: "Imported history",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          historyOrigin: "v1_import",
+        },
       ],
       connectedEnvIds: ["env1", "env2"],
       seenByEnv,
