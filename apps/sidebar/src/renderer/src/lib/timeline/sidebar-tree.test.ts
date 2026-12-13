@@ -9,16 +9,20 @@ import {
   dismissClosedItem,
   EMPTY_TIMELINE,
   focusSplitGroupInState,
+  groupTaskItemsIntoSplitInState,
   joinTaskItemWithAboveInState,
   linkAgentThread,
   linkOutlinerThread,
   linkTab,
+  outdentTaskItemsInState,
   removeTaskItemFromSplitInState,
   removeTaskItemHard,
+  removeTaskItemsBatch,
   renameSplitGroupInState,
   reorderTasksInState,
   restoreClosedLink,
   stepTaskItemInState,
+  stepTaskItemsBlockInState,
   updateSurfaceTitleInState,
 } from "./model";
 import { parseTimelineState } from "./parse";
@@ -30,8 +34,9 @@ import {
   splitRowId,
   taskRowId,
 } from "./sidebar-tree";
-import { buildTaskSidebarEntries, listTaskClosedItems } from "./task-items";
+import { buildTaskSidebarEntries, listTaskClosedItems, resolveTaskItemOrder } from "./task-items";
 import { isSurfaceRenamable } from "./titles";
+import { taskAgentLinks, taskOutlinerLinks, taskTabUids } from "./types";
 
 const T0 = 1_700_000_000_000;
 
@@ -138,9 +143,9 @@ describe("sidebar tree & vim operations", () => {
     expect(crossed.nextTaskId).toBe(a.task.id);
     const taskA = crossed.state.tasks.find((t) => t.id === a.task.id)!;
     const taskB = crossed.state.tasks.find((t) => t.id === b.task.id)!;
-    expect(taskB.tabUids).toEqual(["t2"]);
-    expect(taskA.tabUids).toContain("t1");
-    expect(taskA.itemOrder?.[0]).toBe("tab:t1");
+    expect(taskTabUids(taskB)).toEqual(["t2"]);
+    expect(taskTabUids(taskA)).toContain("t1");
+    expect(resolveTaskItemOrder(taskA)[0]).toBe("tab:t1");
   });
 
   it("supports renaming/focusing split views, task reordering, and relative task creation", () => {
@@ -190,8 +195,8 @@ describe("sidebar tree & vim operations", () => {
     const parsed = parseTimelineState(JSON.parse(JSON.stringify(state)));
     const taskA = parsed.tasks.find((t) => t.id === a.task.id)!;
     const taskB = parsed.tasks.find((t) => t.id === b.task.id)!;
-    expect(taskA.agentThreads).toHaveLength(0);
-    expect(taskB.tabUids).toEqual(["t1"]);
+    expect(taskAgentLinks(taskA)).toHaveLength(0);
+    expect(taskTabUids(taskB)).toEqual(["t1"]);
     const closed = listTaskClosedItems(taskA);
     expect(closed.map((c) => c.kind)).toEqual(["tab", "agent"]);
 
@@ -199,7 +204,7 @@ describe("sidebar tree & vim operations", () => {
     const closedAgent = closed[1];
     if (closedAgent?.kind !== "agent") throw new Error("expected closed agent");
     state = restoreClosedLink(parsed, a.task.id, closedAgent);
-    expect(state.tasks.find((t) => t.id === a.task.id)?.agentThreads).toHaveLength(1);
+    expect(taskAgentLinks(state.tasks.find((t) => t.id === a.task.id)!)).toHaveLength(1);
     expect(listTaskClosedItems(state.tasks.find((t) => t.id === a.task.id)!)).toHaveLength(1);
 
     // Dismiss closed tab snapshot.
@@ -209,7 +214,7 @@ describe("sidebar tree & vim operations", () => {
 
     // Hard remove (D) strips outliner note cleanly without leaving a closed record.
     state = removeTaskItemHard(state, a.task.id, { kind: "outliner", threadId: "n1", title: "Note 1" }, true);
-    expect(state.tasks.find((t) => t.id === a.task.id)?.outlinerThreads).toHaveLength(0);
+    expect(taskOutlinerLinks(state.tasks.find((t) => t.id === a.task.id)!)).toHaveLength(0);
     expect(listTaskClosedItems(state.tasks.find((t) => t.id === a.task.id)!)).toHaveLength(0);
   });
 
@@ -290,7 +295,50 @@ describe("sidebar tree & vim operations", () => {
     let state = linkAgentThread(b.state, a.task.id, { environmentId: "local", threadId: "th1", title: "Old" });
     state = linkAgentThread(state, b.task.id, { environmentId: "local", threadId: "th1", title: "Old" });
     state = updateSurfaceTitleInState(state, { kind: "agent", environmentId: "local", threadId: "th1" }, "Renamed");
-    expect(state.tasks.find((t) => t.id === a.task.id)?.agentThreads[0]?.title).toBe("Renamed");
-    expect(state.tasks.find((t) => t.id === b.task.id)?.agentThreads[0]?.title).toBe("Renamed");
+    expect(taskAgentLinks(state.tasks.find((t) => t.id === a.task.id)!)[0]?.title).toBe("Renamed");
+    expect(taskAgentLinks(state.tasks.find((t) => t.id === b.task.id)!)[0]?.title).toBe("Renamed");
+  });
+
+  it("supports atomic batch group, outdent, block step, and batch removal on task.items", () => {
+    const a = createTask(EMPTY_TIMELINE, "Work", T0)!;
+    let state = linkTab(a.state, a.task.id, "t1");
+    state = linkTab(state, a.task.id, "t2");
+    state = linkTab(state, a.task.id, "t3");
+    state = linkAgentThread(state, a.task.id, { environmentId: "env", threadId: "a1", title: "Chat" });
+    const live = new Map([
+      ["t1", tab("t1")],
+      ["t2", tab("t2")],
+      ["t3", tab("t3")],
+    ]);
+
+    // Block step [t2, t3] up by 1 -> [t2, t3, t1, a1]
+    state = stepTaskItemsBlockInState(state, a.task.id, ["tab:t2", "tab:t3"], -1, live);
+    expect(resolveTaskItemOrder(state.tasks[0]!)).toEqual(["tab:t2", "tab:t3", "tab:t1", "agent:env/a1"]);
+
+    // Batch Tab groups [t2, t3] into one split view
+    state = groupTaskItemsIntoSplitInState(state, a.task.id, ["tab:t2", "tab:t3"], live);
+    let entries = buildTaskSidebarEntries(state.tasks[0]!, live);
+    expect(entries[0]?.kind).toBe("split-group");
+    if (entries[0]?.kind === "split-group") {
+      expect(entries[0].items.map((m) => m.key)).toEqual(["tab:t2", "tab:t3"]);
+    }
+
+    // Batch S-Tab outdents both back to flat depth-1 items
+    state = outdentTaskItemsInState(state, a.task.id, ["tab:t2", "tab:t3"]);
+    entries = buildTaskSidebarEntries(state.tasks[0]!, live);
+    expect(entries.every((e) => e.kind === "single")).toBe(true);
+
+    // Atomic batch soft removal of [t1, agent:env/a1]
+    state = removeTaskItemsBatch(
+      state,
+      [
+        { taskId: a.task.id, item: { kind: "browser", tabUid: "t1" }, sharedTab: tab("t1") },
+        { taskId: a.task.id, item: { kind: "agent", environmentId: "env", threadId: "a1", title: "Chat" } },
+      ],
+      "soft",
+      T0 + 5_000,
+    );
+    expect(resolveTaskItemOrder(state.tasks[0]!)).toEqual(["tab:t2", "tab:t3"]);
+    expect(listTaskClosedItems(state.tasks[0]!)).toHaveLength(2);
   });
 });

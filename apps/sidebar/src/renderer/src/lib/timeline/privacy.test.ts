@@ -34,11 +34,8 @@ function makeTask(id: string, name: string, patch: Partial<TimelineTask> = {}): 
     name,
     color: "blue",
     createdAt: 1000,
-    tabUids: [],
+    items: [],
     closedTabs: [],
-    outlinerThreads: [],
-    agentThreads: [],
-    canvasBoards: [],
     ...patch,
   };
 }
@@ -67,13 +64,15 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     );
 
     const state: TimelineState = {
-      version: 1,
+      version: 2,
       activeTaskId: "t-priv",
       tasks: [
-        makeTask("t-pub", "Work", { outlinerThreads: [{ threadId: "pub", title: "Work" }] }),
+        makeTask("t-pub", "Work", { items: [{ kind: "outliner", threadId: "pub", title: "Work" }] }),
         makeTask("t-priv", "Health", {
-          tabUids: ["tab-1"],
-          outlinerThreads: [{ threadId: "priv", title: "Health" }],
+          items: [
+            { kind: "browser", tabUid: "tab-1" },
+            { kind: "outliner", threadId: "priv", title: "Health" },
+          ],
         }),
       ],
       sessions: [],
@@ -111,7 +110,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
 
   it("synchronously pauses a private activeTaskId into Unassigned on cold launch", () => {
     const persisted: TimelineState = {
-      version: 1,
+      version: 2,
       activeTaskId: "t-priv",
       tasks: [makeTask("t-priv", "Health", { private: true, privateLabel: "Thread 2", browserSession: "scoped" })],
       sessions: [{ id: "s1", taskId: "t-priv", startAt: 1000, endAt: null }],
@@ -127,7 +126,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
 
     // Public tasks stay active on launch.
     const pubState: TimelineState = {
-      version: 1,
+      version: 2,
       activeTaskId: "t-pub",
       tasks: [makeTask("t-pub", "Work")],
       sessions: [{ id: "s2", taskId: "t-pub", startAt: 2000, endAt: null }],
@@ -145,21 +144,26 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
 
     const baseTasks: readonly TimelineTask[] = [
       makeTask("t-pub", "Work", {
-        tabUids: ["tab-shared"],
-        agentThreads: [{ environmentId: "e1", threadId: "a-pub", title: "Public Agent" }],
+        items: [
+          { kind: "browser", tabUid: "tab-shared" },
+          { kind: "agent", environmentId: "e1", threadId: "a-pub", title: "Public Agent" },
+        ],
       }),
       makeTask("t-priv", "Health", {
         private: true,
         privateLabel: "Thread 1",
-        tabUids: ["tab-priv", "tab-shared"],
-        outlinerThreads: [{ threadId: "priv", title: "Health" }],
-        agentThreads: [{ environmentId: "e1", threadId: "a-priv", title: "Private Agent" }],
-        canvasBoards: [{ boardId: "b-priv", title: "Private Board" }],
-        terminals: [{ environmentId: "e1", threadId: "a-priv", terminalId: "term-1", title: "sh" }],
+        items: [
+          { kind: "browser", tabUid: "tab-priv" },
+          { kind: "browser", tabUid: "tab-shared" },
+          { kind: "outliner", threadId: "priv", title: "Health" },
+          { kind: "agent", environmentId: "e1", threadId: "a-priv", title: "Private Agent" },
+          { kind: "canvas", boardId: "b-priv", title: "Private Board" },
+          { kind: "terminal", environmentId: "e1", threadId: "a-priv", terminalId: "term-1", title: "sh" },
+        ],
       }),
     ];
 
-    const inactiveState: TimelineState = { version: 1, activeTaskId: "t-pub", tasks: baseTasks, sessions: [] };
+    const inactiveState: TimelineState = { version: 2, activeTaskId: "t-pub", tasks: baseTasks, sessions: [] };
     const hidden = hiddenSurfacesForInactivePrivateTasks(inactiveState);
     expect(hidden.tabs.has("tab-priv")).toBe(true);
     expect(hidden.tabs.has("tab-shared")).toBe(false);
@@ -171,7 +175,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     expect(activeUnlockedPrivateRoots(inactiveState, m)).toEqual([]);
     expect(privateTabUidsInState(inactiveState)).toEqual(["tab-priv", "tab-shared"]);
 
-    const activeState: TimelineState = { version: 1, activeTaskId: "t-priv", tasks: baseTasks, sessions: [] };
+    const activeState: TimelineState = { version: 2, activeTaskId: "t-priv", tasks: baseTasks, sessions: [] };
     const unhidden = hiddenSurfacesForInactivePrivateTasks(activeState);
     expect(unhidden.tabs.size).toBe(0);
     expect(unhidden.agents.size).toBe(0);
@@ -184,7 +188,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     const priv = makeTask("t-priv", "Health", {
       private: true,
       privateLabel: "Thread 1",
-      tabUids: ["tab-1"],
+      items: [{ kind: "browser", tabUid: "tab-1" }],
     });
     const tabSummary: BrowserTabSummary = {
       uid: "tab-1",
@@ -240,14 +244,14 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
 
   it("never clears cached task privacy before hub catch-up or when linked threads are not yet loaded", () => {
     const cachedState: TimelineState = {
-      version: 1,
+      version: 2,
       activeTaskId: null,
       tasks: [
         makeTask("t-priv", "Health", {
           private: true,
           privateLabel: "Thread 78",
           browserSession: "scoped",
-          outlinerThreads: [{ threadId: "priv", title: "Health" }],
+          items: [{ kind: "outliner", threadId: "priv", title: "Health" }],
         }),
       ],
       sessions: [],
@@ -272,34 +276,34 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
   it("computes task agent rollups for attention/failed/done (ignoring working) and clamps counts on inactive private tasks", () => {
     const tasks: readonly TimelineTask[] = [
       makeTask("t-pub-mixed", "Work", {
-        agentThreads: [
-          { environmentId: "e1", threadId: "q1", title: "Q1" },
-          { environmentId: "e1", threadId: "q2", title: "Q2" },
-          { environmentId: "e1", threadId: "f1", title: "F1" },
-          { environmentId: "e1", threadId: "d1", title: "D1" },
+        items: [
+          { kind: "agent", environmentId: "e1", threadId: "q1", title: "Q1" },
+          { kind: "agent", environmentId: "e1", threadId: "q2", title: "Q2" },
+          { kind: "agent", environmentId: "e1", threadId: "f1", title: "F1" },
+          { kind: "agent", environmentId: "e1", threadId: "d1", title: "D1" },
         ],
       }),
       makeTask("t-pub-working", "Working Only", {
-        agentThreads: [{ environmentId: "e1", threadId: "w1", title: "W1" }],
+        items: [{ kind: "agent", environmentId: "e1", threadId: "w1", title: "W1" }],
       }),
       makeTask("t-priv-attn", "Private Attn", {
         private: true,
         privateLabel: "Thread 2",
-        agentThreads: [
-          { environmentId: "e1", threadId: "pq1", title: "PQ1" },
-          { environmentId: "e1", threadId: "pq2", title: "PQ2" },
-          { environmentId: "e1", threadId: "pf1", title: "PF1" },
+        items: [
+          { kind: "agent", environmentId: "e1", threadId: "pq1", title: "PQ1" },
+          { kind: "agent", environmentId: "e1", threadId: "pq2", title: "PQ2" },
+          { kind: "agent", environmentId: "e1", threadId: "pf1", title: "PF1" },
         ],
       }),
       makeTask("t-priv-done", "Private Done", {
         private: true,
         privateLabel: "Thread 3",
-        agentThreads: [{ environmentId: "e1", threadId: "pd1", title: "PD1" }],
+        items: [{ kind: "agent", environmentId: "e1", threadId: "pd1", title: "PD1" }],
       }),
       makeTask("t-priv-working", "Private Working", {
         private: true,
         privateLabel: "Thread 4",
-        agentThreads: [{ environmentId: "e1", threadId: "pw1", title: "PW1" }],
+        items: [{ kind: "agent", environmentId: "e1", threadId: "pw1", title: "PW1" }],
       }),
     ];
 
@@ -326,7 +330,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
       return null;
     };
 
-    const inactiveState: TimelineState = { version: 1, activeTaskId: "t-pub-mixed", tasks, sessions: [] };
+    const inactiveState: TimelineState = { version: 2, activeTaskId: "t-pub-mixed", tasks, sessions: [] };
     const rollups = buildTaskAgentRollups(inactiveState, statusByKey, testRollup);
     expect(rollups.get("t-pub-mixed")).toEqual({ kind: "attention", count: 2 });
     expect(rollups.get("t-pub-working")).toBeUndefined();
@@ -336,7 +340,7 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
     expect(rollups.get("t-priv-working")).toBeUndefined();
 
     // Once the private task is active, full count is preserved.
-    const activePrivState: TimelineState = { version: 1, activeTaskId: "t-priv-attn", tasks, sessions: [] };
+    const activePrivState: TimelineState = { version: 2, activeTaskId: "t-priv-attn", tasks, sessions: [] };
     expect(buildTaskAgentRollups(activePrivState, statusByKey, testRollup).get("t-priv-attn")).toEqual({
       kind: "attention",
       count: 2,
@@ -346,19 +350,23 @@ describe("timeline privacy boundary, fail-closed sessions, and cold-boot pause",
   it("filters every live surface through buildVisibleWorkspaceCatalog and applies custom terminal titles", () => {
     const priv = makeTask("t-priv", "Private", {
       private: true,
-      tabUids: ["tab-priv"],
-      agentThreads: [{ environmentId: "e1", threadId: "th-priv", title: "Secret" }],
-      canvasBoards: [{ boardId: "brd-priv", title: "Private board" }],
-      terminals: [{ environmentId: "e1", threadId: "th-priv", terminalId: "term-1", title: "zsh" }],
+      items: [
+        { kind: "browser", tabUid: "tab-priv" },
+        { kind: "agent", environmentId: "e1", threadId: "th-priv", title: "Secret" },
+        { kind: "canvas", boardId: "brd-priv", title: "Private board" },
+        { kind: "terminal", environmentId: "e1", threadId: "th-priv", terminalId: "term-1", title: "zsh" },
+      ],
     });
     const pub = makeTask("t-pub", "Public", {
-      tabUids: ["tab-pub"],
-      agentThreads: [{ environmentId: "e1", threadId: "th-pub", title: "Public" }],
-      canvasBoards: [{ boardId: "brd-pub", title: "Public board" }],
-      terminals: [{ environmentId: "e1", threadId: "th-pub", terminalId: "term-1", title: "zsh" }],
+      items: [
+        { kind: "browser", tabUid: "tab-pub" },
+        { kind: "agent", environmentId: "e1", threadId: "th-pub", title: "Public" },
+        { kind: "canvas", boardId: "brd-pub", title: "Public board" },
+        { kind: "terminal", environmentId: "e1", threadId: "th-pub", terminalId: "term-1", title: "zsh" },
+      ],
     });
     const state: TimelineState = {
-      version: 1,
+      version: 2,
       activeTaskId: "t-pub",
       tasks: [priv, pub],
       sessions: [],

@@ -1,9 +1,11 @@
-// Cohesive surface-link mutations and task ownership lookups (tabs, outliner, agents, canvas, terminals).
+// Cohesive surface-link mutations and task ownership lookups over the unified `TimelineTask.items` list.
 import { listLeaves, removeSurfaceFromLayout } from "./layout";
 import { fallbackLayoutForTask } from "./splits";
 import {
   agentLinkKey,
-  terminalLinkKey,
+  concreteSurfaceKey,
+  taskHasKey,
+  taskLinkKey,
   type MoveSurfaceRequest,
   type PaneSurface,
   type TaskAgentLink,
@@ -15,48 +17,6 @@ import {
   type TimelineTask,
   type WorkspaceLayout,
 } from "./types";
-
-interface SurfaceCollection<T> {
-  readonly prefix: string;
-  readonly keyOf: (item: T) => string;
-  readonly read: (task: TimelineTask) => readonly T[];
-  readonly write: (task: TimelineTask, items: readonly T[]) => TimelineTask;
-}
-
-const TABS: SurfaceCollection<string> = {
-  prefix: "tab",
-  keyOf: (uid) => uid,
-  read: (t) => t.tabUids,
-  write: (t, tabUids) => ({ ...t, tabUids }),
-};
-
-const OUTLINERS: SurfaceCollection<TaskOutlinerLink> = {
-  prefix: "outliner",
-  keyOf: (o) => o.threadId,
-  read: (t) => t.outlinerThreads,
-  write: (t, outlinerThreads) => ({ ...t, outlinerThreads }),
-};
-
-const AGENTS: SurfaceCollection<TaskAgentLink> = {
-  prefix: "agent",
-  keyOf: (a) => agentLinkKey(a.environmentId, a.threadId),
-  read: (t) => t.agentThreads,
-  write: (t, agentThreads) => ({ ...t, agentThreads }),
-};
-
-const CANVASES: SurfaceCollection<TaskCanvasLink> = {
-  prefix: "canvas",
-  keyOf: (c) => c.boardId,
-  read: (t) => t.canvasBoards,
-  write: (t, canvasBoards) => ({ ...t, canvasBoards }),
-};
-
-const TERMINALS: SurfaceCollection<TaskTerminalLink> = {
-  prefix: "terminal",
-  keyOf: (x) => terminalLinkKey(x.environmentId, x.threadId, x.terminalId),
-  read: (t) => t.terminals ?? [],
-  write: (t, terminals) => ({ ...t, terminals }),
-};
 
 export function updateTaskInState(
   state: TimelineState,
@@ -95,98 +55,60 @@ export function pruneLayoutField(task: TimelineTask, surfaceKey: string): Timeli
   return { ...base, ...(layout ? { layout } : {}) };
 }
 
-function linkIn<T>(col: SurfaceCollection<T>, state: TimelineState, taskId: string, item: T): TimelineState {
-  const target = col.keyOf(item);
-  return updateTaskInState(state, taskId, (t) => {
-    const list = col.read(t);
-    return list.some((x) => col.keyOf(x) === target) ? t : col.write(t, [...list, item]);
-  });
+export function linkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+  const targetKey = taskLinkKey(item);
+  return updateTaskInState(state, taskId, (task) =>
+    taskHasKey(task, targetKey) ? task : { ...task, items: [...task.items, item] },
+  );
 }
 
-function unlinkIn<T>(col: SurfaceCollection<T>, state: TimelineState, taskId: string, target: string): TimelineState {
-  return updateTaskInState(state, taskId, (t) => {
-    const list = col.read(t);
-    if (!list.some((x) => col.keyOf(x) === target)) return t;
+function unlinkSurfaceKey(state: TimelineState, taskId: string, surfaceKey: string): TimelineState {
+  return updateTaskInState(state, taskId, (task) => {
+    if (!taskHasKey(task, surfaceKey)) return task;
     return pruneLayoutField(
-      col.write(
-        t,
-        list.filter((x) => col.keyOf(x) !== target),
-      ),
-      `${col.prefix}:${target}`,
+      { ...task, items: task.items.filter((item) => taskLinkKey(item) !== surfaceKey) },
+      surfaceKey,
     );
   });
 }
 
-function toggleIn<T>(col: SurfaceCollection<T>, state: TimelineState, taskId: string, item: T): TimelineState {
-  const task = state.tasks.find((t) => t.id === taskId);
-  if (!task) return state;
-  const target = col.keyOf(item);
-  return col.read(task).some((x) => col.keyOf(x) === target)
-    ? unlinkIn(col, state, taskId, target)
-    : linkIn(col, state, taskId, item);
+export function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+  return unlinkSurfaceKey(state, taskId, taskLinkKey(item));
 }
 
-function tasksWithIn<T>(col: SurfaceCollection<T>, state: TimelineState, target: string): readonly TimelineTask[] {
-  return state.tasks.filter((t) => col.read(t).some((x) => col.keyOf(x) === target));
+export function toggleSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task) return state;
+  const targetKey = taskLinkKey(item);
+  return taskHasKey(task, targetKey) ? unlinkSurfaceKey(state, taskId, targetKey) : linkSurfaceRef(state, taskId, item);
+}
+
+function tasksWithKey(state: TimelineState, key: string): readonly TimelineTask[] {
+  return state.tasks.filter((task) => taskHasKey(task, key));
 }
 
 export const linkTab = (state: TimelineState, taskId: string, uid: string): TimelineState =>
-  linkIn(TABS, state, taskId, uid);
+  linkSurfaceRef(state, taskId, { kind: "browser", tabUid: uid });
 export const unlinkTab = (state: TimelineState, taskId: string, uid: string): TimelineState =>
-  unlinkIn(TABS, state, taskId, uid);
+  unlinkSurfaceKey(state, taskId, `tab:${uid}`);
 export const toggleTabTask = (state: TimelineState, taskId: string, uid: string): TimelineState =>
-  toggleIn(TABS, state, taskId, uid);
+  toggleSurfaceRef(state, taskId, { kind: "browser", tabUid: uid });
 
 export const linkOutlinerThread = (state: TimelineState, taskId: string, link: TaskOutlinerLink): TimelineState =>
-  linkIn(OUTLINERS, state, taskId, link);
+  linkSurfaceRef(state, taskId, { kind: "outliner", ...link });
 export const toggleOutlinerThread = (state: TimelineState, taskId: string, link: TaskOutlinerLink): TimelineState =>
-  toggleIn(OUTLINERS, state, taskId, link);
+  toggleSurfaceRef(state, taskId, { kind: "outliner", ...link });
 
 export const linkAgentThread = (state: TimelineState, taskId: string, link: TaskAgentLink): TimelineState =>
-  linkIn(AGENTS, state, taskId, link);
+  linkSurfaceRef(state, taskId, { kind: "agent", ...link });
 export const toggleAgentThread = (state: TimelineState, taskId: string, link: TaskAgentLink): TimelineState =>
-  toggleIn(AGENTS, state, taskId, link);
+  toggleSurfaceRef(state, taskId, { kind: "agent", ...link });
 
 export const linkCanvasBoard = (state: TimelineState, taskId: string, link: TaskCanvasLink): TimelineState =>
-  linkIn(CANVASES, state, taskId, link);
+  linkSurfaceRef(state, taskId, { kind: "canvas", ...link });
 
 export const linkTerminal = (state: TimelineState, taskId: string, link: TaskTerminalLink): TimelineState =>
-  linkIn(TERMINALS, state, taskId, link);
-
-function applyLinkRef(op: "link" | "toggle", state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
-  const fn = op === "link" ? linkIn : toggleIn;
-  if (item.kind === "browser") return fn(TABS, state, taskId, item.tabUid);
-  if (item.kind === "agent") {
-    return fn(AGENTS, state, taskId, { environmentId: item.environmentId, threadId: item.threadId, title: item.title });
-  }
-  if (item.kind === "canvas") return fn(CANVASES, state, taskId, { boardId: item.boardId, title: item.title });
-  if (item.kind === "terminal") {
-    return fn(TERMINALS, state, taskId, {
-      environmentId: item.environmentId,
-      threadId: item.threadId,
-      terminalId: item.terminalId,
-      ...(item.cwd ? { cwd: item.cwd } : {}),
-      title: item.title,
-    });
-  }
-  return fn(OUTLINERS, state, taskId, { threadId: item.threadId, title: item.title });
-}
-
-export const linkSurfaceRef = (state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState =>
-  applyLinkRef("link", state, taskId, item);
-
-export const toggleSurfaceRef = (state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState =>
-  applyLinkRef("toggle", state, taskId, item);
-
-export function unlinkSurfaceRef(state: TimelineState, taskId: string, item: TaskLinkRef): TimelineState {
-  if (item.kind === "browser") return unlinkIn(TABS, state, taskId, item.tabUid);
-  if (item.kind === "agent") return unlinkIn(AGENTS, state, taskId, agentLinkKey(item.environmentId, item.threadId));
-  if (item.kind === "canvas") return unlinkIn(CANVASES, state, taskId, item.boardId);
-  if (item.kind === "terminal") {
-    return unlinkIn(TERMINALS, state, taskId, terminalLinkKey(item.environmentId, item.threadId, item.terminalId));
-  }
-  return unlinkIn(OUTLINERS, state, taskId, item.threadId);
-}
+  linkSurfaceRef(state, taskId, { kind: "terminal", ...link });
 
 /** Move (or Option-copy) any task surface between tasks or Unassigned, pruning layout from the source workspace on move. */
 export function moveSurfaceBetweenTasks(state: TimelineState, req: MoveSurfaceRequest): TimelineState {
@@ -207,23 +129,42 @@ export function moveSurfaceBetweenTasks(state: TimelineState, req: MoveSurfaceRe
   return next;
 }
 
-export function tasksForSurface(state: TimelineState, surface: PaneSurface): readonly TimelineTask[] {
-  if (surface.kind === "browser") return tasksWithIn(TABS, state, surface.tabUid);
-  if (surface.kind === "outliner") return tasksWithIn(OUTLINERS, state, surface.threadId);
-  if (surface.kind === "agent")
-    return tasksWithIn(AGENTS, state, agentLinkKey(surface.environmentId, surface.threadId));
-  if (surface.kind === "canvas") return tasksWithIn(CANVASES, state, surface.boardId);
-  if (surface.kind === "terminal") {
-    return tasksWithIn(TERMINALS, state, terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId));
+/** Batch move/copy N surfaces across tasks in one pure state transition (single undo frame). */
+export function moveSurfacesBatch(state: TimelineState, reqs: readonly MoveSurfaceRequest[]): TimelineState {
+  let next = state;
+  for (const req of reqs) {
+    next = moveSurfaceBetweenTasks(next, req);
   }
-  return [];
+  return next;
+}
+
+/** Batch toggle/link a set of items on `taskId`: if all are linked, unlinks all; otherwise links any missing ones. */
+export function toggleSurfacesInTaskBatch(
+  state: TimelineState,
+  taskId: string,
+  items: readonly TaskLinkRef[],
+): TimelineState {
+  if (items.length === 0) return state;
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task) return state;
+  const allLinked = items.every((item) => taskHasKey(task, taskLinkKey(item)));
+  let next = state;
+  for (const item of items) {
+    next = allLinked ? unlinkSurfaceRef(next, taskId, item) : linkSurfaceRef(next, taskId, item);
+  }
+  return next;
+}
+
+export function tasksForSurface(state: TimelineState, surface: PaneSurface): readonly TimelineTask[] {
+  if (surface.kind === "picker") return [];
+  return tasksWithKey(state, concreteSurfaceKey(surface));
 }
 
 export const tasksForTab = (state: TimelineState, uid: string): readonly TimelineTask[] =>
-  tasksWithIn(TABS, state, uid);
+  tasksWithKey(state, `tab:${uid}`);
 export const tasksForOutliner = (state: TimelineState, threadId: string): readonly TimelineTask[] =>
-  tasksWithIn(OUTLINERS, state, threadId);
+  tasksWithKey(state, `outliner:${threadId}`);
 export const tasksForAgent = (state: TimelineState, environmentId: string, threadId: string): readonly TimelineTask[] =>
-  tasksWithIn(AGENTS, state, agentLinkKey(environmentId, threadId));
+  tasksWithKey(state, `agent:${agentLinkKey(environmentId, threadId)}`);
 export const tasksForCanvas = (state: TimelineState, boardId: string): readonly TimelineTask[] =>
-  tasksWithIn(CANVASES, state, boardId);
+  tasksWithKey(state, `canvas:${boardId}`);

@@ -26,6 +26,7 @@ import {
 } from "./splits";
 import { buildTaskSidebarEntries, placeItemInTask, reorderTaskItem, unsplitTaskGroup } from "./task-items";
 import { buildLiveTitleMap } from "./titles";
+import { taskAgentLinks } from "./types";
 
 const T0 = Date.UTC(2026, 11, 11, 19, 0, 0);
 
@@ -299,7 +300,7 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
     });
     const nextA = crossDropped.tasks.find((t) => t.id === a.task.id)!;
     const nextB = crossDropped.tasks.find((t) => t.id === b.task.id)!;
-    expect(nextB.agentThreads).toHaveLength(0);
+    expect(taskAgentLinks(nextB)).toHaveLength(0);
     expect(listLeaves(nextA.layout!.root).map((l) => paneSurfaceKey(l.surface))).toEqual([
       "agent:env/c3",
       "agent:env/c4",
@@ -342,7 +343,7 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
       seenByEnv,
       now: T0,
     });
-    expect(state.tasks[0]?.agentThreads).toHaveLength(0);
+    expect(taskAgentLinks(state.tasks[0]!)).toHaveLength(0);
 
     // Newly launched thread (e.g. via t3_thread_launch) on env1 and first thread on env2 both auto-capture.
     state = reconcileLiveAgentThreads(state, {
@@ -389,7 +390,7 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
       seenByEnv,
       now: T0 + 1000,
     });
-    expect(state.tasks[0]?.agentThreads.map((t) => `${t.environmentId}/${t.threadId}`)).toEqual([
+    expect(taskAgentLinks(state.tasks[0]!).map((t) => `${t.environmentId}/${t.threadId}`)).toEqual([
       "env1/mcp-new",
       "env2/first-on-env2",
     ]);
@@ -447,7 +448,7 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
 
     const privTask = state.tasks.find((t) => t.id === priv.task.id)!;
     const pubTask = state.tasks.find((t) => t.id === pub.task.id)!;
-    expect(privTask.agentThreads.map((a) => a.threadId)).toEqual(["priv-parent", "priv-fork"]);
-    expect(pubTask.agentThreads).toEqual([]);
+    expect(taskAgentLinks(privTask).map((a) => a.threadId)).toEqual(["priv-parent", "priv-fork"]);
+    expect(taskAgentLinks(pubTask)).toEqual([]);
   });
 });

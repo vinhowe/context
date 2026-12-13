@@ -16,6 +16,8 @@ import {
   nextTaskColor,
   taskDisplayLabel,
   taskDotClass,
+  taskOutlinerLinks,
+  taskTabUids,
   type OutlinerThreadOption,
   type TimelineTask,
 } from "./types";
@@ -128,11 +130,12 @@ function buildTaskItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) 
         run: () => deps.onSwitchTask(task.id),
       };
     }
-    const noteNames = task.outlinerThreads.map((o) =>
+    const noteNames = taskOutlinerLinks(task).map((o) =>
       resolveDisplayTitle(outlinerTitles.get(o.threadId), o.title, "Note"),
     );
     const parts: string[] = [];
-    if (task.tabUids.length > 0) parts.push(`${task.tabUids.length} tabs`);
+    const tabCount = taskTabUids(task).length;
+    if (tabCount > 0) parts.push(`${tabCount} tabs`);
     if (noteNames[0]) parts.push(noteNames[0]);
     return {
       kind: "surface_item",
@@ -208,7 +211,9 @@ function buildExactPrivateQueryItems(
       run: () => deps.onSwitchTask(task.id),
     });
   }
-  const linkedOutlinerIds = new Set(deps.timeline.state.tasks.flatMap((t) => t.outlinerThreads.map((o) => o.threadId)));
+  const linkedOutlinerIds = new Set(
+    deps.timeline.state.tasks.flatMap((t) => taskOutlinerLinks(t).map((o) => o.threadId)),
+  );
   for (const thread of deps.getHiddenOutlinerThreads?.() ?? []) {
     if (linkedOutlinerIds.has(thread.id) || !isExactNameMatch(trimmed, thread.title)) continue;
     out.push({
@@ -229,7 +234,7 @@ function buildExactPrivateQueryItems(
 }
 
 function buildNamedNodeItems(deps: TimelinePaletteDeps, lock: (target: LockedTarget) => void): SurfacePaletteItem[] {
-  const linkedOutlinerIds = deps.timeline.state.tasks.flatMap((t) => t.outlinerThreads.map((o) => o.threadId));
+  const linkedOutlinerIds = deps.timeline.state.tasks.flatMap((t) => taskOutlinerLinks(t).map((o) => o.threadId));
   const out: SurfacePaletteItem[] = [];
   for (const thread of deps.getOutlinerThreads()) {
     if (linkedOutlinerIds.includes(thread.id)) continue;

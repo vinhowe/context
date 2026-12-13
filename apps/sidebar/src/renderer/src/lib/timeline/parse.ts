@@ -3,12 +3,14 @@ import { parseWorkspaceLayout } from "./layout";
 import {
   nextTaskColor,
   TASK_COLORS,
+  taskLinkKey,
   type TaskAgentDefaults,
   type TaskAgentLink,
   type TaskAgentModelOption,
   type TaskCanvasLink,
   type TaskClosedLink,
   type TaskColorId,
+  type TaskLinkRef,
   type TaskOutlinerLink,
   type TaskTabSnapshot,
   type TaskTerminalLink,
@@ -18,7 +20,7 @@ import {
 } from "./types";
 
 export const EMPTY_TIMELINE: TimelineState = {
-  version: 1,
+  version: 2,
   tasks: [],
   sessions: [],
   activeTaskId: null,
@@ -91,6 +93,85 @@ function parseTerminalLink(raw: unknown): TaskTerminalLink | null {
     ...(cwd ? { cwd } : {}),
     title: nonEmptyStr(raw.title) ?? terminalId,
   };
+}
+
+function parseTaskLinkRef(raw: unknown): TaskLinkRef | null {
+  if (!isRecord(raw) || typeof raw.kind !== "string") return null;
+  if (raw.kind === "browser") {
+    const tabUid = nonEmptyStr(raw.tabUid);
+    return tabUid ? { kind: "browser", tabUid } : null;
+  }
+  if (raw.kind === "agent") {
+    const link = parseAgentLink(raw);
+    return link ? { kind: "agent", ...link } : null;
+  }
+  if (raw.kind === "outliner") {
+    const link = parseOutlinerLink(raw);
+    return link ? { kind: "outliner", ...link } : null;
+  }
+  if (raw.kind === "canvas") {
+    const link = parseCanvasLink(raw);
+    return link ? { kind: "canvas", ...link } : null;
+  }
+  if (raw.kind === "terminal") {
+    const link = parseTerminalLink(raw);
+    return link ? { kind: "terminal", ...link } : null;
+  }
+  return null;
+}
+
+function dedupeItems(items: readonly TaskLinkRef[]): readonly TaskLinkRef[] {
+  const seen = new Set<string>();
+  const out: TaskLinkRef[] = [];
+  for (const item of items) {
+    const key = taskLinkKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+/** Losslessly migrate a v1 task's 5 parallel surface arrays + `itemOrder` into canonical ordered `items`. */
+function migrateV1TaskItems(raw: Record<string, unknown>): readonly TaskLinkRef[] {
+  const outliners = parseArray(raw.outlinerThreads, parseOutlinerLink).map((link): TaskLinkRef => ({
+    kind: "outliner",
+    ...link,
+  }));
+  const agents = parseArray(raw.agentThreads, parseAgentLink).map((link): TaskLinkRef => ({ kind: "agent", ...link }));
+  const canvases = parseArray(raw.canvasBoards, parseCanvasLink).map((link): TaskLinkRef => ({
+    kind: "canvas",
+    ...link,
+  }));
+  const terminals = parseArray(raw.terminals, parseTerminalLink).map((link): TaskLinkRef => ({
+    kind: "terminal",
+    ...link,
+  }));
+  const tabs = parseArray(raw.tabUids, (u) => (typeof u === "string" && u ? u : null)).map((tabUid): TaskLinkRef => ({
+    kind: "browser",
+    tabUid,
+  }));
+  const defaults = dedupeItems([...outliners, ...agents, ...canvases, ...terminals, ...tabs]);
+  const legacyOrder = parseArray(raw.itemOrder, (k) => (typeof k === "string" ? k : null));
+  if (legacyOrder.length === 0) return defaults;
+
+  const byKey = new Map(defaults.map((item) => [taskLinkKey(item), item]));
+  const ordered: TaskLinkRef[] = [];
+  const seen = new Set<string>();
+  for (const key of legacyOrder) {
+    if (seen.has(key)) continue;
+    const item = byKey.get(key);
+    if (!item) continue;
+    seen.add(key);
+    ordered.push(item);
+  }
+  for (const item of defaults) {
+    const key = taskLinkKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ordered.push(item);
+  }
+  return ordered;
 }
 
 function parseClosedLink(raw: unknown): TaskClosedLink | null {
@@ -166,7 +247,6 @@ function parseTaskExtras(
   TimelineTask,
   | "closedLinks"
   | "itemMru"
-  | "itemOrder"
   | "lastOutlinerThreadId"
   | "layout"
   | "splitGroups"
@@ -177,7 +257,6 @@ function parseTaskExtras(
 > {
   const closedLinks = parseArray(raw.closedLinks, parseClosedLink);
   const itemMru = parseArray(raw.itemMru, (k) => (typeof k === "string" ? k : null));
-  const itemOrder = parseArray(raw.itemOrder, (k) => (typeof k === "string" ? k : null));
   const lastOutlinerThreadId =
     typeof raw.lastOutlinerThreadId === "string" && raw.lastOutlinerThreadId ? raw.lastOutlinerThreadId : undefined;
   const layout = parseWorkspaceLayout(raw.layout);
@@ -190,7 +269,6 @@ function parseTaskExtras(
   return {
     ...(closedLinks.length > 0 ? { closedLinks } : {}),
     ...(itemMru.length > 0 ? { itemMru } : {}),
-    ...(itemOrder.length > 0 ? { itemOrder } : {}),
     ...(lastOutlinerThreadId ? { lastOutlinerThreadId } : {}),
     ...(layout ? { layout } : {}),
     ...(splitGroups.length > 0 ? { splitGroups } : {}),
@@ -204,18 +282,16 @@ function parseTaskExtras(
 function parseTask(raw: unknown, index: number): TimelineTask | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
   if (!raw.id || !raw.name) return null;
-  const terminals = parseArray(raw.terminals, parseTerminalLink);
+  const items = Array.isArray(raw.items)
+    ? dedupeItems(parseArray(raw.items, parseTaskLinkRef))
+    : migrateV1TaskItems(raw);
   return {
     id: raw.id,
     name: raw.name,
     color: isTaskColor(raw.color) ? raw.color : nextTaskColor(index),
     createdAt: typeof raw.createdAt === "number" ? raw.createdAt : 0,
-    tabUids: parseArray(raw.tabUids, (u) => (typeof u === "string" ? u : null)),
+    items,
     closedTabs: parseArray(raw.closedTabs, parseSnapshot),
-    outlinerThreads: parseArray(raw.outlinerThreads, parseOutlinerLink),
-    agentThreads: parseArray(raw.agentThreads, parseAgentLink),
-    canvasBoards: parseArray(raw.canvasBoards, parseCanvasLink),
-    ...(terminals.length > 0 ? { terminals } : {}),
     ...parseTaskExtras(raw),
   };
 }
@@ -246,7 +322,7 @@ function parseTerminalTitles(raw: unknown): Readonly<Record<string, string>> | u
 }
 
 export function parseTimelineState(raw: unknown): TimelineState {
-  if (!isRecord(raw) || raw.version !== 1) return EMPTY_TIMELINE;
+  if (!isRecord(raw) || (raw.version !== 1 && raw.version !== 2)) return EMPTY_TIMELINE;
   const tasks = parseArray(raw.tasks, parseTask);
   const taskIds = new Set(tasks.map((t) => t.id));
   const sessions = parseArray(raw.sessions, (s) => parseSession(s, taskIds));
@@ -256,7 +332,7 @@ export function parseTimelineState(raw: unknown): TimelineState {
   const unassignedLayout = parseWorkspaceLayout(raw.unassignedLayout);
   const terminalTitles = parseTerminalTitles(raw.terminalTitles);
   return sanitizeTimelineState({
-    version: 1,
+    version: 2,
     tasks,
     sessions,
     activeTaskId,

@@ -1,5 +1,5 @@
 // Pure task sidebar item ordering, arbitrary drag-to-reorder within a task, unified closed items,
-// and linked split-group projection & tree mutations (Tab/S-Tab, J/K, rename, focus).
+// and linked split-group projection & tree mutations (Tab/S-Tab, J/K, batch reorder/group, rename, focus).
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import {
   findPaneById,
@@ -12,10 +12,12 @@ import {
   splitPane,
   swapAdjacentLeaves,
 } from "./layout";
-import { upsertSplitGroup } from "./splits";
+import { buildMultiSurfaceSplitLayout, upsertSplitGroup } from "./splits";
 import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
+  taskLinkKey,
+  type ConcretePaneSurface,
   type PaneSurface,
   type TaskAgentLink,
   type TaskCanvasLink,
@@ -27,13 +29,6 @@ import {
   type TimelineTask,
   type WorkspaceLayout,
 } from "./types";
-import {
-  agentWorkspaceKey,
-  canvasWorkspaceKey,
-  outlinerWorkspaceKey,
-  tabWorkspaceKey,
-  terminalWorkspaceKey,
-} from "./workspace";
 
 export type TaskSidebarItem =
   | { readonly kind: "outliner"; readonly key: string; readonly link: TaskOutlinerLink }
@@ -51,7 +46,7 @@ export type TaskSidebarEntry =
       readonly items: readonly TaskSidebarItem[];
     };
 
-export function sidebarItemSurface(item: TaskSidebarItem): PaneSurface {
+export function sidebarItemSurface(item: TaskSidebarItem): ConcretePaneSurface {
   if (item.kind === "tab") return { kind: "browser", tabUid: item.tab.uid };
   if (item.kind === "agent") {
     return { kind: "agent", environmentId: item.link.environmentId, threadId: item.link.threadId };
@@ -92,33 +87,33 @@ export function listTaskClosedItems(task: TimelineTask): readonly TaskClosedItem
   return [...tabs, ...links].sort((a, b) => b.closedAt - a.closedAt);
 }
 
-function defaultItemKeys(task: TimelineTask): string[] {
-  return [
-    ...task.outlinerThreads.map((o) => outlinerWorkspaceKey(o.threadId)),
-    ...task.agentThreads.map((a) => agentWorkspaceKey(a.environmentId, a.threadId)),
-    ...task.canvasBoards.map((b) => canvasWorkspaceKey(b.boardId)),
-    ...(task.terminals ?? []).map((t) => terminalWorkspaceKey(t.environmentId, t.threadId, t.terminalId)),
-    ...task.tabUids.map((uid) => tabWorkspaceKey(uid)),
-  ];
+/** Canonical ordered list of surface keys for `task` (derived directly from `task.items`). */
+export function resolveTaskItemOrder(task: TimelineTask): string[] {
+  return task.items.map(taskLinkKey);
 }
 
-/** Canonical ordered list of surface keys for `task` (persisted `itemOrder` + any newly linked items). */
-export function resolveTaskItemOrder(task: TimelineTask): string[] {
-  const defaults = defaultItemKeys(task);
-  const valid = new Set(defaults);
-  const out: string[] = [];
+/** Reorder `task.items` to match `nextOrder` (preserving any unseen items at the tail). */
+export function applyTaskItemOrder(task: TimelineTask, nextOrder: readonly string[]): TimelineTask {
+  const byKey = new Map(task.items.map((item) => [taskLinkKey(item), item]));
+  const reordered: TaskLinkRef[] = [];
   const seen = new Set<string>();
-  for (const key of task.itemOrder ?? []) {
-    if (!valid.has(key) || seen.has(key)) continue;
+  for (const key of nextOrder) {
+    if (seen.has(key)) continue;
+    const item = byKey.get(key);
+    if (!item) continue;
     seen.add(key);
-    out.push(key);
+    reordered.push(item);
   }
-  for (const key of defaults) {
+  for (const item of task.items) {
+    const key = taskLinkKey(item);
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(key);
+    reordered.push(item);
   }
-  return out;
+  if (reordered.length === task.items.length && reordered.every((item, i) => item === task.items[i])) {
+    return task;
+  }
+  return { ...task, items: reordered };
 }
 
 interface CollectedSplitGroup {
@@ -154,41 +149,42 @@ function withLiveTitle<T extends { readonly title: string }>(
   return title !== link.title ? { ...link, title } : link;
 }
 
-function addNonTabItems(
-  task: TimelineTask,
-  byKey: Map<string, TaskSidebarItem>,
-  liveTitlesByKey?: ReadonlyMap<string, string>,
-): void {
-  for (const link of task.outlinerThreads) {
-    const key = outlinerWorkspaceKey(link.threadId);
-    byKey.set(key, { kind: "outliner", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Note") });
-  }
-  for (const link of task.agentThreads) {
-    const key = agentWorkspaceKey(link.environmentId, link.threadId);
-    byKey.set(key, { kind: "agent", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "New thread") });
-  }
-  for (const link of task.canvasBoards) {
-    const key = canvasWorkspaceKey(link.boardId);
-    byKey.set(key, { kind: "canvas", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Board") });
-  }
-  for (const link of task.terminals ?? []) {
-    const key = terminalWorkspaceKey(link.environmentId, link.threadId, link.terminalId);
-    byKey.set(key, { kind: "terminal", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Terminal") });
-  }
-}
-
 function buildItemLookup(
   task: TimelineTask,
   liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
   liveTitlesByKey?: ReadonlyMap<string, string>,
 ): Map<string, TaskSidebarItem> {
   const byKey = new Map<string, TaskSidebarItem>();
-  addNonTabItems(task, byKey, liveTitlesByKey);
-  for (const uid of task.tabUids) {
-    const tab = liveTabsByUid.get(uid);
-    if (!tab) continue;
-    const key = tabWorkspaceKey(uid);
-    byKey.set(key, { kind: "tab", key, tab });
+  for (const item of task.items) {
+    const key = taskLinkKey(item);
+    if (item.kind === "browser") {
+      const tab = liveTabsByUid.get(item.tabUid);
+      if (tab) byKey.set(key, { kind: "tab", key, tab });
+      continue;
+    }
+    if (item.kind === "outliner") {
+      const link: TaskOutlinerLink = { threadId: item.threadId, title: item.title };
+      byKey.set(key, { kind: "outliner", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Note") });
+      continue;
+    }
+    if (item.kind === "agent") {
+      const link: TaskAgentLink = { environmentId: item.environmentId, threadId: item.threadId, title: item.title };
+      byKey.set(key, { kind: "agent", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "New thread") });
+      continue;
+    }
+    if (item.kind === "canvas") {
+      const link: TaskCanvasLink = { boardId: item.boardId, title: item.title };
+      byKey.set(key, { kind: "canvas", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Board") });
+      continue;
+    }
+    const link: TaskTerminalLink = {
+      environmentId: item.environmentId,
+      threadId: item.threadId,
+      terminalId: item.terminalId,
+      ...(item.cwd ? { cwd: item.cwd } : {}),
+      title: item.title,
+    };
+    byKey.set(key, { kind: "terminal", key, link: withLiveTitle(link, liveTitlesByKey?.get(key), "Terminal") });
   }
   return byKey;
 }
@@ -215,7 +211,7 @@ function resolvePresentMembers(
 }
 
 /**
- * Project `task`'s linked items in canonical `itemOrder`, grouping split-pair members contiguously
+ * Project `task`'s linked items in canonical `task.items` order, grouping split-pair members contiguously
  * inside a single `split-group` entry at the position of their earliest member.
  */
 export function buildTaskSidebarEntries(
@@ -267,15 +263,14 @@ function withLayouts(
   task: TimelineTask,
   layout: WorkspaceLayout | undefined,
   splitGroups: readonly WorkspaceLayout[] | undefined,
-  itemOrder?: readonly string[],
+  nextOrder?: readonly string[],
 ): TimelineTask {
-  const { layout: _l, splitGroups: _g, itemOrder: _o, ...rest } = task;
-  const nextOrder = itemOrder ?? task.itemOrder;
+  const ordered = nextOrder ? applyTaskItemOrder(task, nextOrder) : task;
+  const { layout: _l, splitGroups: _g, ...rest } = ordered;
   return {
     ...rest,
     ...(layout ? { layout } : {}),
     ...(splitGroups && splitGroups.length > 0 ? { splitGroups } : {}),
-    ...(nextOrder && nextOrder.length > 0 ? { itemOrder: nextOrder } : {}),
   };
 }
 
@@ -317,7 +312,7 @@ export function reorderTaskItem(
   const insertAt = computeInsertIndex(remaining, targetGroup ?? [targetKey], position);
   if (insertAt < 0) return task;
   const nextOrder = [...remaining.slice(0, insertAt), ...moving, ...remaining.slice(insertAt)];
-  return nextOrder.every((k, i) => k === order[i]) ? task : { ...task, itemOrder: nextOrder };
+  return applyTaskItemOrder(task, nextOrder);
 }
 
 /**
@@ -428,6 +423,51 @@ export function joinItemWithSiblingAbove(
 }
 
 /**
+ * Batch `Tab` / `>>` on 2+ selected items inside `task`: group them together into one split view
+ * positioned at their earliest member. Falls back to `joinItemWithSiblingAbove` for 1 item.
+ */
+export function groupItemsIntoSplitInTask(
+  task: TimelineTask,
+  itemKeys: readonly string[],
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): TimelineTask {
+  const uniqueKeys = [...new Set(itemKeys)];
+  if (uniqueKeys.length === 0) return task;
+  if (uniqueKeys.length === 1) {
+    const only = uniqueKeys[0];
+    return only ? joinItemWithSiblingAbove(task, only, liveTabsByUid).task : task;
+  }
+  const byKey = buildItemLookup(task, liveTabsByUid);
+  const surfaces: ConcretePaneSurface[] = [];
+  const validKeys: string[] = [];
+  for (const key of resolveTaskItemOrder(task)) {
+    if (!uniqueKeys.includes(key)) continue;
+    const item = byKey.get(key);
+    if (!item) continue;
+    validKeys.push(key);
+    surfaces.push(sidebarItemSurface(item));
+  }
+  if (surfaces.length < 2) return task;
+
+  // Remove any selected items from older split groups before combining them.
+  let base = task;
+  for (const key of validKeys) {
+    base = removeItemFromSplitGroup(base, key);
+  }
+  const built = buildMultiSurfaceSplitLayout(surfaces, base.splitGroups ?? []);
+  if (!built) return task;
+  const touchesActive = validKeys.some((k) => layoutContainsKey(task.layout, k));
+  const nextLayout = touchesActive ? built.layout : base.layout;
+  const firstKey = validKeys[0];
+  const origOrder = resolveTaskItemOrder(task);
+  const firstIdx = firstKey ? origOrder.indexOf(firstKey) : -1;
+  const remaining = origOrder.filter((k) => !validKeys.includes(k));
+  const insertAt = firstIdx >= 0 ? Math.min(firstIdx, remaining.length) : remaining.length;
+  const nextOrder = [...remaining.slice(0, insertAt), ...validKeys, ...remaining.slice(insertAt)];
+  return withLayouts(base, nextLayout, built.splitGroups, nextOrder);
+}
+
+/**
  * Outliner `S-Tab` / `<<` on a depth-2 split member (or `J`/`K` popping out of a split edge):
  * remove `itemKey` from its split view and place it right before or after the remaining members.
  * Automatically dissolves the split if only one member remains.
@@ -454,6 +494,16 @@ export function removeItemFromSplitGroup(
   const nextOrder =
     insertAt >= 0 ? [...order.slice(0, insertAt), itemKey, ...order.slice(insertAt)] : [...order, itemKey];
   return withLayouts(task, nextLayout, nextGroups, nextOrder);
+}
+
+/** Batch `S-Tab` / `<<`: pull multiple split members out of their splits in one atomic transform (preserving order). */
+export function outdentItemsInTask(task: TimelineTask, itemKeys: readonly string[]): TimelineTask {
+  let next = task;
+  for (let i = itemKeys.length - 1; i >= 0; i -= 1) {
+    const key = itemKeys[i];
+    if (key) next = removeItemFromSplitGroup(next, key, "after");
+  }
+  return next;
 }
 
 /** Rename a split view (`r`/`i` on a Split view header); empty string clears back to default "Split view". */
@@ -533,4 +583,46 @@ export function stepItemInTask(
     task: reorderTaskItem(task, targetKey, anchorKey, delta === -1 ? "before" : "after"),
     crossedTaskEdge: false,
   };
+}
+
+/**
+ * Batch `J`/`K` reorder of multiple top-level entries inside `task`:
+ * shifts all selected entries up (`-1`) or down (`+1`) by one slot while preserving their relative order.
+ */
+export function stepItemsBlockInTask(
+  task: TimelineTask,
+  targetKeys: readonly string[],
+  delta: -1 | 1,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): TimelineTask {
+  const entries = buildTaskSidebarEntries(task, liveTabsByUid);
+  if (entries.length < 2 || targetKeys.length === 0) return task;
+  const selectedSet = new Set(targetKeys);
+  const entryKey = (e: TaskSidebarEntry): string => (e.kind === "single" ? e.item.key : e.groupKey);
+  const isSelected = (e: TaskSidebarEntry): boolean =>
+    selectedSet.has(entryKey(e)) || (e.kind === "split-group" && e.items.some((m) => selectedSet.has(m.key)));
+
+  const nextEntries = [...entries];
+  if (delta === -1) {
+    for (let i = 1; i < nextEntries.length; i += 1) {
+      const cur = nextEntries[i];
+      const prev = nextEntries[i - 1];
+      if (cur && prev && isSelected(cur) && !isSelected(prev)) {
+        nextEntries[i - 1] = cur;
+        nextEntries[i] = prev;
+      }
+    }
+  } else {
+    for (let i = nextEntries.length - 2; i >= 0; i -= 1) {
+      const cur = nextEntries[i];
+      const after = nextEntries[i + 1];
+      if (cur && after && isSelected(cur) && !isSelected(after)) {
+        nextEntries[i + 1] = cur;
+        nextEntries[i] = after;
+      }
+    }
+  }
+
+  const nextOrder = nextEntries.flatMap((e) => (e.kind === "single" ? [e.item.key] : e.items.map((m) => m.key)));
+  return applyTaskItemOrder(task, nextOrder);
 }

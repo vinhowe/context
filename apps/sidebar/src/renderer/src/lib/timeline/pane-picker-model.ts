@@ -9,6 +9,11 @@ import { buildOmniboxItems, cleanDisplayUrl, computeInlineCompletion, type Inlin
 import type { TerminalLaunchTarget } from "./terminal-actions";
 import {
   agentLinkKey,
+  taskAgentLinks,
+  taskCanvasLinks,
+  taskOutlinerLinks,
+  taskTabUids,
+  taskTerminalLinks,
   terminalLinkKey,
   type CanvasBoardOption,
   type OutlinerThreadOption,
@@ -91,11 +96,11 @@ function collectLinkedSets(task: TimelineTask | null) {
     return { tabs: empty, agents: empty, boards: empty, outliner: empty, terminals: empty };
   }
   return {
-    tabs: new Set(task.tabUids),
-    agents: new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))),
-    boards: new Set(task.canvasBoards.map((c) => c.boardId)),
-    outliner: new Set(task.outlinerThreads.map((o) => o.threadId)),
-    terminals: new Set((task.terminals ?? []).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
+    tabs: new Set(taskTabUids(task)),
+    agents: new Set(taskAgentLinks(task).map((a) => agentLinkKey(a.environmentId, a.threadId))),
+    boards: new Set(taskCanvasLinks(task).map((c) => c.boardId)),
+    outliner: new Set(taskOutlinerLinks(task).map((o) => o.threadId)),
+    terminals: new Set(taskTerminalLinks(task).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
   };
 }
 
@@ -333,7 +338,7 @@ export function buildPanePickerModel(input: PanePickerInput): PanePickerModelRes
 
   const classified = classifyBrowserInput(trimmed);
   if (classified.kind === "url") {
-    const linkedTabs = new Set(input.activeTask?.tabUids ?? []);
+    const linkedTabs = new Set(input.activeTask ? taskTabUids(input.activeTask) : []);
     const lead = buildUrlLeadChoices(classified.url, input.liveTabs, linkedTabs);
     const restSurfaces = surfaces.filter(
       (s) =>

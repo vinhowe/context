@@ -5,7 +5,7 @@ import type { BrowserPaneSlotRegistry } from "../browser/pane-slots";
 import { visibleBrowserPaneIdsForLayout } from "./layout";
 import type { PaneCommand } from "./multiplex-keys";
 import type { TimelineStore } from "./store.svelte";
-import { isTaskPrivate, type LiveTabRef } from "./types";
+import { isTaskPrivate, taskHasTab, type LiveTabRef } from "./types";
 
 export interface HostCommandDeps {
   readonly browserStore: BrowserStore;
@@ -101,7 +101,7 @@ export function createHostCommandRouter(deps: HostCommandDeps): Readonly<Record<
 
 function shouldSeedUnassignedPicker(timeline: TimelineStore, hydratedUid: string | null): hydratedUid is string {
   if (!hydratedUid || timeline.state.activeTaskId) return false;
-  return !timeline.state.tasks.some((t) => t.tabUids.includes(hydratedUid));
+  return !timeline.state.tasks.some((t) => taskHasTab(t, hydratedUid));
 }
 
 /** Reconcile persisted workspace layout against the browser snapshot once on initial hydration. */
@@ -116,7 +116,7 @@ export function reconcileHydratedBrowserState(
   const surface = focused?.surface;
   if (surface?.kind === "browser") {
     const ownedByInactivePrivate = timeline.state.tasks.some(
-      (t) => isTaskPrivate(t) && t.id !== timeline.state.activeTaskId && t.tabUids.includes(surface.tabUid),
+      (t) => isTaskPrivate(t) && t.id !== timeline.state.activeTaskId && taskHasTab(t, surface.tabUid),
     );
     if (ownedByInactivePrivate && focused) {
       timeline.replacePaneSurface(focused.id, { kind: "picker" });

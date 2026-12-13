@@ -409,8 +409,10 @@ export function buildAllSidebarRows(input: AllSidebarProjectionInput): readonly 
   const taskCanvasIds = new Set<string>();
   const taskOutlinerIds = new Set<string>();
   for (const task of input.tasks) {
-    for (const c of task.canvasBoards) taskCanvasIds.add(c.boardId);
-    for (const o of task.outlinerThreads) taskOutlinerIds.add(o.threadId);
+    for (const item of task.items) {
+      if (item.kind === "canvas") taskCanvasIds.add(item.boardId);
+      else if (item.kind === "outliner") taskOutlinerIds.add(item.threadId);
+    }
   }
 
   const inPlayCanvas = selectInPlayItems(input.canvasBoards, {

@@ -65,7 +65,7 @@
   import { resolveTaskAgentDefaults } from "./timeline/task-defaults";
   import { getWorkspaceTerminalLaunchPlan } from "./timeline/terminal-actions";
   import { createTerminalPaletteProvider } from "./timeline/terminal-palette";
-  import { isTaskBrowserScoped, isTaskPrivate } from "./timeline/types";
+  import { isTaskBrowserScoped, isTaskPrivate, taskAgentLinks, taskTabUids } from "./timeline/types";
   import {
     applyContextOpenTarget,
     attachContextWindowListeners,
@@ -197,7 +197,8 @@
     const nextMode = isTaskBrowserScoped(task) ? "shared" : "scoped";
     timeline.setTaskBrowserSession(taskId, nextMode);
     const nextPartition = nextMode === "scoped" ? taskBrowserPartition(taskId) : BROWSER_PARTITION;
-    if (task.tabUids.length > 0) void browserStore.setTabPartition(task.tabUids, nextPartition);
+    const tabUids = taskTabUids(task);
+    if (tabUids.length > 0) void browserStore.setTabPartition(tabUids, nextPartition);
   }
 
   async function clearTaskBrowserData(taskId: string): Promise<boolean> {
@@ -238,7 +239,7 @@
   const currentTaskThreadKeys = $derived.by<ReadonlySet<string> | null>(() => {
     const task = timeline.activeTask;
     if (!task) return null;
-    return new Set(task.agentThreads.map((a) => `${a.environmentId}/${a.threadId}`));
+    return new Set(taskAgentLinks(task).map((a) => `${a.environmentId}/${a.threadId}`));
   });
   const focusedAgentKey = $derived.by<string | null>(() => {
     const paneSurface = multiplexActive ? timeline.focusedPane?.surface : null;

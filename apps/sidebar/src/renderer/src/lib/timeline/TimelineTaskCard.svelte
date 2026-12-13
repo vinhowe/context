@@ -89,14 +89,8 @@
   const dropOver = $derived(drag.isOver(entry.task.id));
   const sidebarEntries = $derived(buildTaskSidebarEntries(entry.task, liveTabsByUid, liveTitlesByKey));
   const closedItems = $derived(listTaskClosedItems(entry.task));
-  const liveTabCount = $derived(entry.task.tabUids.filter((uid) => liveTabsByUid.has(uid)).length);
-  const terminalCount = $derived((entry.task.terminals ?? []).length);
   const itemCount = $derived(
-    liveTabCount +
-      entry.task.outlinerThreads.length +
-      entry.task.agentThreads.length +
-      entry.task.canvasBoards.length +
-      terminalCount,
+    entry.task.items.filter((item) => item.kind !== "browser" || liveTabsByUid.has(item.tabUid)).length,
   );
   const hasItems = $derived(itemCount > 0 || closedItems.length > 0);
   const taskAgentRollup = $derived<AgentStatusRollup | null>(ctrl.taskAgentRollups.get(entry.task.id) ?? null);

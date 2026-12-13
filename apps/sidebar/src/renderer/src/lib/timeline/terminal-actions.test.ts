@@ -41,14 +41,12 @@ function makeTask(partial: Partial<TimelineTask> = {}): TimelineTask {
     name: "Workspace",
     color: "blue",
     createdAt: 1,
-    tabUids: ["tab-1"],
-    closedTabs: [],
-    outlinerThreads: [],
-    agentThreads: [
-      { environmentId: AGENT_A.environmentId, threadId: AGENT_A.threadId, title: AGENT_A.title },
-      { environmentId: AGENT_B.environmentId, threadId: AGENT_B.threadId, title: AGENT_B.title },
+    items: [
+      { kind: "browser", tabUid: "tab-1" },
+      { kind: "agent", environmentId: AGENT_A.environmentId, threadId: AGENT_A.threadId, title: AGENT_A.title },
+      { kind: "agent", environmentId: AGENT_B.environmentId, threadId: AGENT_B.threadId, title: AGENT_B.title },
     ],
-    canvasBoards: [],
+    closedTabs: [],
     ...partial,
   };
 }
@@ -141,7 +139,7 @@ describe("resolveTerminalLaunchPlan", () => {
       terminalId: term.terminalId,
       cwd: term.cwd,
     });
-    const task = makeTask({ layout, agentThreads: [] });
+    const task = makeTask({ layout, items: [{ kind: "browser", tabUid: "tab-1" }] });
 
     const plan = resolveTerminalLaunchPlan({
       task,
@@ -157,7 +155,7 @@ describe("resolveTerminalLaunchPlan", () => {
   });
 
   it("falls back to connected machines when the task has no agents or terminals", () => {
-    const task = makeTask({ agentThreads: [], terminals: [], itemMru: [] });
+    const task = makeTask({ items: [], itemMru: [] });
     const plan = resolveTerminalLaunchPlan({
       task,
       agentThreads: [],

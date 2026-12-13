@@ -32,7 +32,7 @@ import {
 import { closePaneAndSyncGroups, openSurfaceChromeStyle } from "./splits";
 import { buildTaskSidebarEntries } from "./task-items";
 import { buildLiveTitleMap, isOpaqueRawId, resolveDisplayTitle } from "./titles";
-import type { TimelineState } from "./types";
+import { taskHasTab, type TimelineState } from "./types";
 
 const TIMELINE_DIR = import.meta.dirname;
 const MAIN_DIR = resolve(TIMELINE_DIR, "../../../../main");
@@ -83,17 +83,20 @@ function assertWorkspaceInvariants(
   // 2. preferredBrowserTabForActiveWorkspace must never return a foreign task's tab even when activeTabUid is foreign.
   const liveUids = liveTabs.map((t) => t.uid);
   const foreignUid = liveUids.find((uid) => {
-    if (!state.activeTaskId) return state.tasks.some((t) => t.tabUids.includes(uid));
+    if (!state.activeTaskId) return state.tasks.some((t) => taskHasTab(t, uid));
     const active = state.tasks.find((t) => t.id === state.activeTaskId);
-    return active ? !active.tabUids.includes(uid) : true;
+    return active ? !taskHasTab(active, uid) : true;
   });
   const picked = preferredBrowserTabForActiveWorkspace(state, liveUids, foreignUid ?? null);
   if (picked !== null) {
     if (state.activeTaskId) {
       const active = state.tasks.find((t) => t.id === state.activeTaskId);
-      expect(active?.tabUids.includes(picked), `${label}: picked foreign tab "${picked}" for active task`).toBe(true);
+      expect(
+        active ? taskHasTab(active, picked) : false,
+        `${label}: picked foreign tab "${picked}" for active task`,
+      ).toBe(true);
     } else {
-      const owned = state.tasks.some((t) => t.tabUids.includes(picked));
+      const owned = state.tasks.some((t) => taskHasTab(t, picked));
       expect(owned, `${label}: picked task-owned tab "${picked}" for Unassigned`).toBe(false);
     }
   }
@@ -140,6 +143,8 @@ describe("workspace architecture audit: single-owner boundaries", () => {
       /\.agentThreads\.map\([^)]*=>\s*\w+\.title\b/,
       /\.canvasBoards\.map\([^)]*=>\s*\w+\.title\b/,
       /\.terminals\??\.map\([^)]*=>\s*\w+\.title\b/,
+      /\btask\.items\[\d+\]\??\.title\b/,
+      /\btask\.items\.map\([^)]*=>\s*\w+\.title\b/,
     ];
     const violations: string[] = [];
     for (const file of listTimelineSourceFiles()) {

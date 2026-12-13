@@ -4,6 +4,7 @@ import type {
   LiveTabRef,
   OutlinerThreadOption,
   PaneSurface,
+  TaskLinkRef,
   TaskTabSnapshot,
   TimelineState,
   TimelineTask,
@@ -26,12 +27,14 @@ function sampleLookups(
   agentThreads: readonly AgentThreadSummary[],
 ) {
   return {
-    tabAt: (idx: number): string[] => (liveTabs[idx] ? [liveTabs[idx].uid] : []),
-    outlinerAt: (idx: number) =>
-      outlinerThreads[idx] ? [{ threadId: outlinerThreads[idx].id, title: outlinerThreads[idx].title }] : [],
-    agentAt: (idx: number) => {
+    tabAt: (idx: number): TaskLinkRef[] => (liveTabs[idx] ? [{ kind: "browser", tabUid: liveTabs[idx].uid }] : []),
+    outlinerAt: (idx: number): TaskLinkRef[] =>
+      outlinerThreads[idx]
+        ? [{ kind: "outliner", threadId: outlinerThreads[idx].id, title: outlinerThreads[idx].title }]
+        : [],
+    agentAt: (idx: number): TaskLinkRef[] => {
       const a = agentThreads[idx];
-      return a ? [{ environmentId: a.environmentId, threadId: a.threadId, title: a.title }] : [];
+      return a ? [{ kind: "agent", environmentId: a.environmentId, threadId: a.threadId, title: a.title }] : [];
     },
     tabSurf: (idx: number): PaneSurface | null =>
       liveTabs[idx] ? { kind: "browser", tabUid: liveTabs[idx].uid } : null,
@@ -58,14 +61,11 @@ function sampleTasks(
       name: "Tax filing",
       color: "blue",
       createdAt: now - 280 * MIN,
-      tabUids: [...sharedTab, ...l.tabAt(1)],
+      items: [...l.outlinerAt(0), ...l.agentAt(0), ...sharedTab, ...l.tabAt(1)],
       closedTabs: [
         closedSnap("closed_irs", "https://www.irs.gov/forms-instructions", "IRS Forms & Instructions", now - 160 * MIN),
         closedSnap("closed_stripe", "https://dashboard.stripe.com/reports", "Stripe Billing & Payouts", now - 95 * MIN),
       ],
-      outlinerThreads: l.outlinerAt(0),
-      agentThreads: l.agentAt(0),
-      canvasBoards: [],
       layout: pickSampleLayout([l.tabSurf(0), l.outSurf(0), l.agSurf(0)]),
     },
     {
@@ -73,7 +73,7 @@ function sampleTasks(
       name: "PR review",
       color: "emerald",
       createdAt: now - 240 * MIN,
-      tabUids: [...sharedTab, ...l.tabAt(2)],
+      items: [...l.outlinerAt(0), ...l.outlinerAt(1), ...l.agentAt(0), ...l.agentAt(1), ...sharedTab, ...l.tabAt(2)],
       closedTabs: [
         closedSnap(
           "closed_mdn",
@@ -82,9 +82,6 @@ function sampleTasks(
           now - 120 * MIN,
         ),
       ],
-      outlinerThreads: [...l.outlinerAt(0), ...l.outlinerAt(1)],
-      agentThreads: [...l.agentAt(0), ...l.agentAt(1)],
-      canvasBoards: [],
       layout: pickSampleLayout([l.tabSurf(2), l.agSurf(1), l.outSurf(1), l.agSurf(0)]),
     },
     {
@@ -92,11 +89,8 @@ function sampleTasks(
       name: "Payroll & receipts",
       color: "amber",
       createdAt: now - 150 * MIN,
-      tabUids: [...l.tabAt(1)],
+      items: [...l.outlinerAt(2), ...l.tabAt(1)],
       closedTabs: [closedSnap("closed_gusto", "https://app.gusto.com/", "Gusto Payroll Dashboard", now - 110 * MIN)],
-      outlinerThreads: l.outlinerAt(2),
-      agentThreads: [],
-      canvasBoards: [],
       layout: pickSampleLayout([l.tabSurf(1), l.outSurf(2)]),
     },
   ];
@@ -124,7 +118,7 @@ export function buildSampleDay(
   agentThreads: readonly AgentThreadSummary[],
 ): TimelineState {
   return {
-    version: 1,
+    version: 2,
     tasks: sampleTasks(now, liveTabs, outlinerThreads, agentThreads),
     sessions: sampleSessions(now),
     activeTaskId: "sample_tax",

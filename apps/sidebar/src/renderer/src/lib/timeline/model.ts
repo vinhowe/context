@@ -13,10 +13,13 @@ import {
   updateTaskInState,
 } from "./surface-links";
 import {
+  applyTaskItemOrder,
   buildTaskSidebarEntries,
   closedItemKey,
   focusSplitGroupInTask,
+  groupItemsIntoSplitInTask,
   joinItemWithSiblingAbove,
+  outdentItemsInTask,
   placeItemInTask,
   removeItemFromSplitGroup,
   renameSplitGroupInTask,
@@ -24,13 +27,19 @@ import {
   resolveTaskItemOrder,
   sidebarItemLinkRef,
   stepItemInTask,
+  stepItemsBlockInTask,
   unsplitTaskGroup as unsplitGroupInTask,
 } from "./task-items";
 import { bumpKey } from "./workspace";
 import {
   agentLinkKey,
   nextTaskColor,
+  taskAgentLinks,
+  taskHasTab,
+  taskLinkKey,
   taskLinkSurface,
+  taskOutlinerLinks,
+  taskTabUids,
   terminalLinkKey,
   type LiveTabRef,
   type PaneSurface,
@@ -57,6 +66,7 @@ export {
   linkTab,
   linkTerminal,
   moveSurfaceBetweenTasks,
+  moveSurfacesBatch,
   tasksForAgent,
   tasksForCanvas,
   tasksForOutliner,
@@ -65,6 +75,7 @@ export {
   toggleAgentThread,
   toggleOutlinerThread,
   toggleSurfaceRef,
+  toggleSurfacesInTaskBatch,
   toggleTabTask,
   unlinkTab,
 } from "./surface-links";
@@ -122,11 +133,8 @@ export function createTask(
     name: trimmed,
     color: color ?? nextTaskColor(state.tasks.length),
     createdAt: now,
-    tabUids: [],
+    items: [],
     closedTabs: [],
-    outlinerThreads: [],
-    agentThreads: [],
-    canvasBoards: [],
     layout: singlePaneLayout({ kind: "picker" }),
   };
   const taskOrder = state.taskOrder ? [task.id, ...state.taskOrder] : undefined;
@@ -166,11 +174,15 @@ function removeClosedTab(state: TimelineState, taskId: string, url: string): Tim
   return updateTaskInState(state, taskId, (t) => ({ ...t, closedTabs: t.closedTabs.filter((c) => c.url !== url) }));
 }
 
+function removeTabFromItems(items: readonly TaskLinkRef[], tabUid: string): readonly TaskLinkRef[] {
+  return items.filter((item) => !(item.kind === "browser" && item.tabUid === tabUid));
+}
+
 function recordClosedSnapshot(task: TimelineTask, snapshot: TaskTabSnapshot): TimelineTask {
   const filtered = task.closedTabs.filter((c) => c.url !== snapshot.url);
   return {
     ...task,
-    tabUids: task.tabUids.filter((u) => u !== snapshot.uid),
+    items: removeTabFromItems(task.items, snapshot.uid),
     closedTabs: [snapshot, ...filtered].slice(0, MAX_CLOSED_TABS_PER_TASK),
   };
 }
@@ -187,9 +199,9 @@ function applyClosedTab(state: TimelineState, prevTab: LiveTabRef, now: number):
   return {
     ...state,
     tasks: state.tasks.map((task) => {
-      if (!task.tabUids.includes(prevTab.uid)) return task;
+      if (!taskHasTab(task, prevTab.uid)) return task;
       const nextTask = isBlank
-        ? { ...task, tabUids: task.tabUids.filter((u) => u !== prevTab.uid) }
+        ? { ...task, items: removeTabFromItems(task.items, prevTab.uid) }
         : recordClosedSnapshot(task, snapshot);
       return pruneLayoutField(nextTask, `tab:${prevTab.uid}`);
     }),
@@ -201,7 +213,7 @@ function captureNewTab(
   tab: LiveTabRef,
   pendingReopenByUrl?: ReadonlyMap<string, readonly string[]>,
 ): TimelineState {
-  if (state.tasks.some((t) => t.tabUids.includes(tab.uid))) return state;
+  if (state.tasks.some((t) => taskHasTab(t, tab.uid))) return state;
   const reopenTargets = pendingReopenByUrl?.get(tab.url);
   if (reopenTargets && reopenTargets.length > 0) {
     let next = state;
@@ -286,7 +298,7 @@ export function reconcileLiveAgentThreads(
   let next = state;
   if (opts.unlistedKeys && opts.unlistedKeys.size > 0) {
     for (const task of state.tasks) {
-      for (const link of task.agentThreads) {
+      for (const link of taskAgentLinks(task)) {
         if (!opts.unlistedKeys.has(agentLinkKey(link.environmentId, link.threadId))) continue;
         next = removeTaskItemHard(next, task.id, { kind: "agent", ...link });
       }
@@ -416,11 +428,9 @@ export function closeSharedTabInTask(
     closedAt: now,
   };
   return updateTaskInState(state, taskId, (t) => {
-    if (!t.tabUids.includes(tab.uid)) return t;
+    if (!taskHasTab(t, tab.uid)) return t;
     const isBlank = !tab.url || tab.url === "about:blank";
-    const next = isBlank
-      ? { ...t, tabUids: t.tabUids.filter((u) => u !== tab.uid) }
-      : recordClosedSnapshot(t, snapshot);
+    const next = isBlank ? { ...t, items: removeTabFromItems(t.items, tab.uid) } : recordClosedSnapshot(t, snapshot);
     return pruneLayoutField(next, `tab:${tab.uid}`);
   });
 }
@@ -460,6 +470,39 @@ export function removeTaskItemHard(
   return next;
 }
 
+export interface BatchRemoveTaskItemTarget {
+  readonly taskId: string;
+  readonly item: TaskLinkRef;
+  readonly sharedTab?: LiveTabRef;
+  readonly tabUrl?: string;
+  readonly allTasks?: boolean;
+}
+
+/** Batch soft (`dd`) or hard (`D`) item removal across 1+ tasks in one atomic state transition. */
+export function removeTaskItemsBatch(
+  state: TimelineState,
+  targets: readonly BatchRemoveTaskItemTarget[],
+  mode: "soft" | "hard",
+  now: number,
+): TimelineState {
+  let next = state;
+  for (const target of targets) {
+    if (mode === "hard") {
+      next = removeTaskItemHard(next, target.taskId, target.item, target.allTasks ?? true, target.tabUrl);
+      continue;
+    }
+    if (target.item.kind === "browser") {
+      if (target.sharedTab) next = closeSharedTabInTask(next, target.taskId, target.sharedTab, now);
+      else next = unlinkSurfaceRef(next, target.taskId, target.item);
+    } else if (target.item.kind === "terminal") {
+      next = unlinkSurfaceRef(next, target.taskId, target.item);
+    } else {
+      next = closeTaskLink(next, target.taskId, target.item, now);
+    }
+  }
+  return next;
+}
+
 export function joinTaskItemWithAboveInState(
   state: TimelineState,
   taskId: string,
@@ -469,6 +512,15 @@ export function joinTaskItemWithAboveInState(
   return updateTaskInState(state, taskId, (t) => joinItemWithSiblingAbove(t, itemKey, liveTabsByUid).task);
 }
 
+export function groupTaskItemsIntoSplitInState(
+  state: TimelineState,
+  taskId: string,
+  itemKeys: readonly string[],
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): TimelineState {
+  return updateTaskInState(state, taskId, (t) => groupItemsIntoSplitInTask(t, itemKeys, liveTabsByUid));
+}
+
 export function removeTaskItemFromSplitInState(
   state: TimelineState,
   taskId: string,
@@ -476,6 +528,24 @@ export function removeTaskItemFromSplitInState(
   place: "before" | "after" = "after",
 ): TimelineState {
   return updateTaskInState(state, taskId, (t) => removeItemFromSplitGroup(t, itemKey, place));
+}
+
+export function outdentTaskItemsInState(
+  state: TimelineState,
+  taskId: string,
+  itemKeys: readonly string[],
+): TimelineState {
+  return updateTaskInState(state, taskId, (t) => outdentItemsInTask(t, itemKeys));
+}
+
+export function stepTaskItemsBlockInState(
+  state: TimelineState,
+  taskId: string,
+  itemKeys: readonly string[],
+  delta: -1 | 1,
+  liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+): TimelineState {
+  return updateTaskInState(state, taskId, (t) => stepItemsBlockInTask(t, itemKeys, delta, liveTabsByUid));
 }
 
 export function renameSplitGroupInState(
@@ -522,13 +592,14 @@ function updateTerminalTitleInState(
   }
   const updatedTasks = trimmed
     ? mapWithChanged(state.tasks, (task) => {
-        if (!task.terminals || task.terminals.length === 0) return task;
-        const links = mapWithChanged(task.terminals, (t) =>
-          terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key && t.title !== trimmed
-            ? { ...t, title: trimmed }
-            : t,
+        const items = mapWithChanged(task.items, (item) =>
+          item.kind === "terminal" &&
+          terminalLinkKey(item.environmentId, item.threadId, item.terminalId) === key &&
+          item.title !== trimmed
+            ? { ...item, title: trimmed }
+            : item,
         );
-        return links.changed ? { ...task, terminals: links.items } : task;
+        return items.changed ? { ...task, items: items.items } : task;
       })
     : { items: state.tasks, changed: false };
   if (!titlesChanged && !updatedTasks.changed) return state;
@@ -560,23 +631,12 @@ export function updateSurfaceTitleInState(state: TimelineState, surface: PaneSur
   const updated = mapWithChanged(state.tasks, (task) => {
     const closed = updateClosedTitles(task.closedLinks, targetKey, trimmed);
     const closedPatch = closed?.changed ? { closedLinks: closed.items } : {};
-    if (surface.kind === "agent") {
-      const target = agentLinkKey(surface.environmentId, surface.threadId);
-      const links = mapWithChanged(task.agentThreads, (a) =>
-        agentLinkKey(a.environmentId, a.threadId) === target && a.title !== trimmed ? { ...a, title: trimmed } : a,
-      );
-      return links.changed || closed?.changed ? { ...task, agentThreads: links.items, ...closedPatch } : task;
-    }
-    if (surface.kind === "outliner") {
-      const links = mapWithChanged(task.outlinerThreads, (o) =>
-        o.threadId === surface.threadId && o.title !== trimmed ? { ...o, title: trimmed } : o,
-      );
-      return links.changed || closed?.changed ? { ...task, outlinerThreads: links.items, ...closedPatch } : task;
-    }
-    const links = mapWithChanged(task.canvasBoards, (c) =>
-      c.boardId === surface.boardId && c.title !== trimmed ? { ...c, title: trimmed } : c,
+    const items = mapWithChanged(task.items, (item) =>
+      item.kind !== "browser" && taskLinkKey(item) === targetKey && item.title !== trimmed
+        ? { ...item, title: trimmed }
+        : item,
     );
-    return links.changed || closed?.changed ? { ...task, canvasBoards: links.items, ...closedPatch } : task;
+    return items.changed || closed?.changed ? { ...task, items: items.items, ...closedPatch } : task;
   });
   return updated.changed ? { ...state, tasks: updated.items } : state;
 }
@@ -602,7 +662,7 @@ export function reorderTasksInState(state: TimelineState, taskId: string, delta:
 function prependKeysToTaskOrder(task: TimelineTask, keys: readonly string[], atEnd: boolean): TimelineTask {
   const existing = resolveTaskItemOrder(task).filter((k) => !keys.includes(k));
   const nextOrder = atEnd ? [...existing, ...keys] : [...keys, ...existing];
-  return { ...task, itemOrder: nextOrder };
+  return applyTaskItemOrder(task, nextOrder);
 }
 
 /**
@@ -733,7 +793,7 @@ export function recordTaskItemFocus(
 }
 
 function findTaskByOutlinerThread(state: TimelineState, threadId: string): TimelineTask | null {
-  return state.tasks.find((t) => t.outlinerThreads.some((o) => o.threadId === threadId)) ?? null;
+  return state.tasks.find((t) => taskOutlinerLinks(t).some((o) => o.threadId === threadId)) ?? null;
 }
 
 /**
@@ -755,11 +815,8 @@ export function promoteOutlinerToTask(
     name: link.title.trim() || link.threadId,
     color: nextTaskColor(state.tasks.length),
     createdAt: now,
-    tabUids: [],
+    items: [{ kind: "outliner", ...link }],
     closedTabs: [],
-    outlinerThreads: [link],
-    agentThreads: [],
-    canvasBoards: [],
     lastOutlinerThreadId: link.threadId,
     layout: singlePaneLayout({ kind: "outliner", threadId: link.threadId }),
   };
@@ -778,7 +835,7 @@ export function unassignedTabs<T extends { readonly uid: string }>(
 ): readonly T[] {
   const assigned = new Set<string>();
   for (const task of state.tasks) {
-    for (const uid of task.tabUids) assigned.add(uid);
+    for (const uid of taskTabUids(task)) assigned.add(uid);
   }
   return liveTabs.filter((tab) => !assigned.has(tab.uid));
 }

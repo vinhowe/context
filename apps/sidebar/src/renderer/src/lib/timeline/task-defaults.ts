@@ -11,7 +11,15 @@ import type {
   NewThreadChoice,
 } from "@context/agents";
 import { findPaneById, listLeaves } from "./layout";
-import { agentLinkKey, terminalLinkKey, type PaneSurface, type TimelineTask, type WorkspaceLayout } from "./types";
+import {
+  agentLinkKey,
+  taskAgentLinks,
+  taskTerminalLinks,
+  terminalLinkKey,
+  type PaneSurface,
+  type TimelineTask,
+  type WorkspaceLayout,
+} from "./types";
 
 export interface TaskAgentDefaultsContext {
   readonly task: TimelineTask | null;
@@ -162,12 +170,12 @@ export function resolveTaskAgentDefaults(ctx: TaskAgentDefaultsContext): Partial
     }
   }
 
-  for (const link of task.agentThreads) {
+  for (const link of taskAgentLinks(task)) {
     const summary = agentsByKey.get(agentLinkKey(link.environmentId, link.threadId));
     if (summary) return defaultsFromAgent(summary);
   }
 
-  for (const link of task.terminals ?? []) {
+  for (const link of taskTerminalLinks(task)) {
     const term = terminalsByKey.get(terminalLinkKey(link.environmentId, link.threadId, link.terminalId));
     return defaultsFromTerminal(ctx.agentSections, link.environmentId, term?.cwd ?? link.cwd);
   }

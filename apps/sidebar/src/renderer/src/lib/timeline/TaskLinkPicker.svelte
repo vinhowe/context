@@ -5,7 +5,18 @@
   import { copyPlain, draftPlaceholder } from "../copy";
   import { isExactNameMatch } from "./privacy";
   import { getWorkspaceTerminalLaunchPlan } from "./terminal-actions";
-  import { agentLinkKey, isTaskBrowserScoped, isTaskPrivate, terminalLinkKey, type TimelineTask } from "./types";
+  import {
+    agentLinkKey,
+    isTaskBrowserScoped,
+    isTaskPrivate,
+    taskAgentLinks,
+    taskCanvasLinks,
+    taskOutlinerLinks,
+    taskTabUids,
+    taskTerminalLinks,
+    terminalLinkKey,
+    type TimelineTask,
+  } from "./types";
   import { useWorkspaceController } from "./workspace-controller.svelte";
 
   type PickerTab = "tabs" | "outliner" | "agents" | "canvas" | "terminals";
@@ -44,12 +55,12 @@
   });
 
   const normalized = $derived(query.trim().toLowerCase());
-  const linkedTabUids = $derived(new Set(task.tabUids));
-  const linkedOutlinerIds = $derived(new Set(task.outlinerThreads.map((o) => o.threadId)));
-  const linkedAgentKeys = $derived(new Set(task.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))));
-  const linkedCanvasIds = $derived(new Set(task.canvasBoards.map((c) => c.boardId)));
+  const linkedTabUids = $derived(new Set(taskTabUids(task)));
+  const linkedOutlinerIds = $derived(new Set(taskOutlinerLinks(task).map((o) => o.threadId)));
+  const linkedAgentKeys = $derived(new Set(taskAgentLinks(task).map((a) => agentLinkKey(a.environmentId, a.threadId))));
+  const linkedCanvasIds = $derived(new Set(taskCanvasLinks(task).map((c) => c.boardId)));
   const linkedTerminalKeys = $derived(
-    new Set((task.terminals ?? []).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
+    new Set(taskTerminalLinks(task).map((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId))),
   );
 
   const filteredTabs = $derived(
@@ -106,16 +117,16 @@
       id: "outliner",
       icon: "list-tree",
       label: "browser.timeline.kind_outliner",
-      count: () => task.outlinerThreads.length,
+      count: () => linkedOutlinerIds.size,
     },
-    { id: "agents", icon: "bot", label: "browser.timeline.kind_agents", count: () => task.agentThreads.length },
-    { id: "canvas", icon: "pen", label: "browser.timeline.kind_canvas", count: () => task.canvasBoards.length },
-    { id: "tabs", icon: "globe", label: "browser.timeline.kind_tabs", count: () => task.tabUids.length },
+    { id: "agents", icon: "bot", label: "browser.timeline.kind_agents", count: () => linkedAgentKeys.size },
+    { id: "canvas", icon: "pen", label: "browser.timeline.kind_canvas", count: () => linkedCanvasIds.size },
+    { id: "tabs", icon: "globe", label: "browser.timeline.kind_tabs", count: () => linkedTabUids.size },
     {
       id: "terminals",
       icon: "terminal",
       label: "browser.timeline.kind_terminals",
-      count: () => (task.terminals ?? []).length,
+      count: () => linkedTerminalKeys.size,
     },
   ];
 

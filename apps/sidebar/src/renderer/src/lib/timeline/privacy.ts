@@ -6,6 +6,9 @@ import {
   agentLinkKey,
   isTaskBrowserScoped,
   isTaskPrivate,
+  taskAgentLinks,
+  taskOutlinerLinks,
+  taskTabUids,
   terminalLinkKey,
   type TaskBrowserSessionMode,
   type TimelineState,
@@ -51,11 +54,12 @@ export function syncTaskPrivacyFromModel(
 
   const nextTasks: TimelineTask[] = [];
   for (const task of state.tasks) {
-    const privateThread = task.outlinerThreads.find((o) => scope.has(o.threadId));
+    const outliners = taskOutlinerLinks(task);
+    const privateThread = outliners.find((o) => scope.has(o.threadId));
     const derivedPrivate = privateThread !== undefined;
     if (!derivedPrivate && isTaskPrivate(task)) {
       const canClear =
-        allowClear && model.entries.size > 0 && task.outlinerThreads.every((o) => model.get(o.threadId) !== undefined);
+        allowClear && model.entries.size > 0 && outliners.every((o) => model.get(o.threadId) !== undefined);
       if (!canClear) {
         nextTasks.push(task);
         continue;
@@ -72,10 +76,11 @@ export function syncTaskPrivacyFromModel(
       continue;
     }
     changed = true;
-    if (transitionedPrivate && nextSession === "scoped" && task.tabUids.length > 0) {
+    const tabUids = taskTabUids(task);
+    if (transitionedPrivate && nextSession === "scoped" && tabUids.length > 0) {
       partitionUpdates.push({
         taskId: task.id,
-        tabUids: task.tabUids,
+        tabUids,
         partition: taskBrowserPartition(task.id),
       });
     }
@@ -97,7 +102,7 @@ export function privateTabUidsInState(state: TimelineState): readonly string[] {
   const out = new Set<string>();
   for (const task of state.tasks) {
     if (!isTaskPrivate(task)) continue;
-    for (const uid of task.tabUids) out.add(uid);
+    for (const uid of taskTabUids(task)) out.add(uid);
   }
   return [...out];
 }
@@ -109,7 +114,7 @@ export function activeUnlockedPrivateRoots(state: TimelineState, model: Model): 
   if (!active || !isTaskPrivate(active)) return [];
   const scope = model.privacy.scope(model);
   const roots = new Set<Id>();
-  for (const link of active.outlinerThreads) {
+  for (const link of taskOutlinerLinks(active)) {
     if (!scope.has(link.threadId)) continue;
     roots.add(model.privacy.rootOf(model, link.threadId) ?? link.threadId);
   }
@@ -149,11 +154,13 @@ export function hiddenSurfacesForInactivePrivateTasks(
     const bSet = inactivePrivate ? hiddenBoards : visibleBoards;
     const termSet = inactivePrivate ? hiddenTerminals : visibleTerminals;
 
-    for (const uid of task.tabUids) tSet.add(uid);
-    for (const o of task.outlinerThreads) oSet.add(o.threadId);
-    for (const a of task.agentThreads) aSet.add(agentLinkKey(a.environmentId, a.threadId));
-    for (const b of task.canvasBoards) bSet.add(b.boardId);
-    for (const tm of task.terminals ?? []) termSet.add(terminalLinkKey(tm.environmentId, tm.threadId, tm.terminalId));
+    for (const item of task.items) {
+      if (item.kind === "browser") tSet.add(item.tabUid);
+      else if (item.kind === "outliner") oSet.add(item.threadId);
+      else if (item.kind === "agent") aSet.add(agentLinkKey(item.environmentId, item.threadId));
+      else if (item.kind === "canvas") bSet.add(item.boardId);
+      else termSet.add(terminalLinkKey(item.environmentId, item.threadId, item.terminalId));
+    }
   }
 
   for (const k of visibleTabs) hiddenTabs.delete(k);
@@ -325,9 +332,10 @@ export function buildTaskAgentRollups(
 ): ReadonlyMap<string, AgentStatusRollup> {
   const out = new Map<string, AgentStatusRollup>();
   for (const task of state.tasks) {
-    if (task.agentThreads.length === 0) continue;
+    const agents = taskAgentLinks(task);
+    if (agents.length === 0) continue;
     const rollup = rollupStatuses(
-      task.agentThreads.map((a) => statusByKey.get(agentLinkKey(a.environmentId, a.threadId)) ?? "idle"),
+      agents.map((a) => statusByKey.get(agentLinkKey(a.environmentId, a.threadId)) ?? "idle"),
     );
     if (!rollup) continue;
     const hiddenPrivate = isTaskPrivate(task) && task.id !== state.activeTaskId;

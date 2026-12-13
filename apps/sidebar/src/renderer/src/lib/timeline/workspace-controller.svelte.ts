@@ -40,18 +40,31 @@ import { createTimelinePaletteBridge, type TimelinePaletteBridge } from "./palet
 import { PaneFocusRegistry } from "./pane-focus";
 import { partitionForTask } from "./privacy";
 import type { TimelineStore } from "./store.svelte";
+import {
+  closeSurfacesBatch,
+  concreteSurfaceToLinkRef,
+  describeConcreteSurface,
+  openSurfacesBatch,
+  type SurfaceAdapterHost,
+  type SurfaceCloseTarget,
+  type SurfaceLookupContext,
+  type SurfaceOpenOptions,
+} from "./surface-adapters";
 import { createWorkspaceTerminal, type TerminalLaunchTarget } from "./terminal-actions";
 import { buildLiveTitleMap, resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
+  taskHasSurface,
   terminalLinkKey,
   type CanvasBoardOption,
+  type ConcretePaneSurface,
   type MoveSurfaceRequest,
   type OutlinerThreadOption,
   type PaneSurface,
   type PlaceTaskItemRequest,
   type StageDropRequest,
   type TaskClosedLink,
+  type TaskLinkRef,
   type TaskTabSnapshot,
   type TimelineTask,
   type WorkspaceLayout,
@@ -135,18 +148,7 @@ export function describePaneSurface(surface: PaneSurface, info: PaneInfoLookup):
 }
 
 export function isSurfaceLinkedToTask(task: TimelineTask, surface: PaneSurface): boolean {
-  if (surface.kind === "browser") return task.tabUids.includes(surface.tabUid);
-  if (surface.kind === "agent") {
-    const key = agentLinkKey(surface.environmentId, surface.threadId);
-    return task.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key);
-  }
-  if (surface.kind === "canvas") return task.canvasBoards.some((c) => c.boardId === surface.boardId);
-  if (surface.kind === "outliner") return task.outlinerThreads.some((o) => o.threadId === surface.threadId);
-  if (surface.kind === "terminal") {
-    const key = terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId);
-    return (task.terminals ?? []).some((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key);
-  }
-  return true;
+  return taskHasSurface(task, surface);
 }
 
 export interface RouteFallbackDeps {
@@ -722,30 +724,90 @@ export class WorkspaceController {
 
   // ── Surface resolution & linking ───────────────────────────────────────────
 
-  resolveSurfaceTitle(surface: PaneSurface): string {
-    if (surface.kind === "browser") {
-      return describeBrowser(this.liveTabs.find((t) => t.uid === surface.tabUid) ?? null).title;
-    }
-    if (surface.kind === "agent") {
-      const info =
-        this.agentThreads.find((a) => a.environmentId === surface.environmentId && a.threadId === surface.threadId) ??
-        null;
-      return describeAgent(info).title;
-    }
-    if (surface.kind === "canvas") {
-      return resolveDisplayTitle(this.canvasBoards.find((b) => b.id === surface.boardId)?.title, undefined, "Board");
-    }
-    if (surface.kind === "outliner") {
-      return resolveDisplayTitle(this.outlinerThreads.find((o) => o.id === surface.threadId)?.title, undefined, "Note");
-    }
-    if (surface.kind === "terminal") {
-      const key = terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId);
-      const info =
-        this.terminals.find((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key) ?? null;
-      return describeTerminal(surface, info).title;
-    }
-    return "";
+  get surfaceLookup(): SurfaceLookupContext {
+    return {
+      liveTabs: this.liveTabs,
+      agentThreads: this.agentThreads,
+      canvasBoards: this.canvasBoards,
+      outlinerThreads: this.outlinerThreads,
+      terminals: this.terminals,
+    };
   }
+
+  private surfaceHost(): SurfaceAdapterHost {
+    return {
+      lookup: this.surfaceLookup,
+      activeTaskId: this.timeline.state.activeTaskId,
+      countTasksForSurface: (surface) => this.timeline.tasksForSurface(surface).length,
+      openBrowserTab: this.openBrowserTab,
+      openAgentThread: this.openAgentThread,
+      openCanvasBoard: this.openCanvasBoard,
+      openOutlinerThread: this.openOutlinerThread,
+      openTerminal: this.openTerminal,
+      openSurfacesAsSplit: this.openSurfacesAsSplit,
+      removeTaskItemsBatch: (targets, mode) => this.timeline.removeTaskItemsBatch(targets, mode),
+      closeBrowserTab: this.closeTab,
+      archiveAgent: this.archiveAgent,
+      unarchiveAgent: this.unarchiveAgent,
+      closeTerminal: (ref) => {
+        void closeTerminalSession(ref.environmentId, {
+          threadId: ref.threadId,
+          terminalId: ref.terminalId,
+        }).catch(() => undefined);
+      },
+      renameSurface: this.renameSurface,
+      pruneSlots: this.pruneSlots,
+    };
+  }
+
+  resolveSurfaceTitle(surface: PaneSurface): string {
+    if (surface.kind === "picker") return "";
+    return describeConcreteSurface(surface, this.surfaceLookup).title;
+  }
+
+  surfaceToLinkRef(surface: ConcretePaneSurface): TaskLinkRef {
+    return concreteSurfaceToLinkRef(surface, this.surfaceLookup);
+  }
+
+  openSurfacesAsSplit = (surfaces: readonly ConcretePaneSurface[], workspaceId?: string | null): void => {
+    if (surfaces.length === 0) return;
+    this.deps.ensureStage();
+    if (workspaceId !== undefined && workspaceId !== this.timeline.state.activeTaskId) {
+      if (workspaceId) this.timeline.switchTask(workspaceId);
+      else this.timeline.pauseTask();
+    }
+    const activeTaskId = this.timeline.state.activeTaskId;
+    const ctx = this.surfaceLookup;
+    for (const surface of surfaces) {
+      if (activeTaskId) this.timeline.linkSurface(activeTaskId, concreteSurfaceToLinkRef(surface, ctx));
+      if (surface.kind === "agent")
+        this.deps.onDismissAgentNotification(`${surface.environmentId}/${surface.threadId}`);
+      else if (surface.kind === "canvas") {
+        this.deps.onSelectCanvasBoard(surface.boardId);
+        this.canvasPalette.selectBoard(surface.boardId);
+      } else if (surface.kind === "outliner") {
+        void outlinerStore.init().catch(() => undefined);
+      }
+    }
+    this.timeline.openSurfacesInSplit(surfaces);
+    this.pruneSlots();
+    const focused = this.timeline.focusedPane?.surface;
+    if (focused?.kind === "browser") this.browserStore.selectTab(focused.tabUid);
+    this.focusActivePane({ defer: true });
+  };
+
+  openSurfaces = (surfaces: readonly ConcretePaneSurface[], opts: SurfaceOpenOptions = {}): void => {
+    openSurfacesBatch(surfaces, opts, this.surfaceHost());
+  };
+
+  closeSurfaces = (targets: readonly SurfaceCloseTarget[], mode: "soft" | "hard"): void => {
+    closeSurfacesBatch(targets, mode, this.surfaceHost());
+  };
+
+  moveSurfacesBatchAndSync = (reqs: readonly MoveSurfaceRequest[]): void => {
+    this.timeline.moveSurfacesBatch(reqs);
+    this.pruneSlots();
+  };
 
   linkSurfaceToActiveTask(surface: PaneSurface, title: string): void {
     const taskId = this.timeline.state.activeTaskId;

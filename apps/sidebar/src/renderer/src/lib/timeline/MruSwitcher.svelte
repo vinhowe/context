@@ -9,7 +9,16 @@
   import type { ContextOverlaySurface, MruTaskOverlayRow, MruWorkspaceOverlayRow } from "$shared/context-overlay";
   import { useContextOverlayClient } from "../overlay/client";
   import { resolveDisplayTitle } from "./titles";
-  import { isTaskPrivate, taskDisplayLabel, type TimelineTask } from "./types";
+  import {
+    isTaskPrivate,
+    taskAgentLinks,
+    taskCanvasLinks,
+    taskDisplayLabel,
+    taskOutlinerLinks,
+    taskTabUids,
+    taskTerminalLinks,
+    type TimelineTask,
+  } from "./types";
   import { outlinerWorkspaceKey, type WorkspaceItem } from "./workspace";
   import { useWorkspaceController } from "./workspace-controller.svelte";
 
@@ -21,7 +30,9 @@
   const liveTitlesByKey = $derived(ctrl.liveTitlesByKey);
 
   function previewTabs(task: TimelineTask): BrowserTabSummary[] {
-    return task.tabUids.map((uid) => liveTabsByUid.get(uid)).filter((t): t is BrowserTabSummary => t !== undefined);
+    return taskTabUids(task)
+      .map((uid) => liveTabsByUid.get(uid))
+      .filter((t): t is BrowserTabSummary => t !== undefined);
   }
 
   function runAtomicCommit(fn: () => void): void {
@@ -45,7 +56,7 @@
         const isCurrent = task.id === activeId;
         const isPrivate = isTaskPrivate(task);
         const hiddenPrivate = isPrivate && !isCurrent;
-        const firstNote = task.outlinerThreads[0];
+        const firstNote = taskOutlinerLinks(task)[0];
         return {
           id: task.id,
           displayName: taskDisplayLabel(task, isCurrent),
@@ -65,9 +76,9 @@
                 "Note",
               )
             : null,
-          agentCount: task.agentThreads.length,
-          canvasCount: task.canvasBoards.length,
-          terminalCount: (task.terminals ?? []).length,
+          agentCount: taskAgentLinks(task).length,
+          canvasCount: taskCanvasLinks(task).length,
+          terminalCount: taskTerminalLinks(task).length,
         };
       });
       return { kind: "mru-tasks", selectedIndex: mru.taskIndex, tasks };

@@ -6,6 +6,8 @@ import { normalizedUrlMatchKey } from "$shared/browser-url";
 import { resolveDisplayTitle } from "./titles";
 import {
   agentLinkKey,
+  taskAgentLinks,
+  taskTabUids,
   terminalLinkKey,
   type CanvasBoardOption,
   type OutlinerThreadOption,
@@ -110,87 +112,69 @@ export interface WorkspaceLookup {
   readonly terminalsByKey?: ReadonlyMap<string, AgentTerminalSummary>;
 }
 
-function addLiveTabs(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
-  for (const uid of task.tabUids) {
-    const tab = lookup.liveTabsByUid.get(uid);
-    if (!tab) continue;
-    const key = tabWorkspaceKey(uid);
-    byKey.set(key, {
-      kind: "tab",
-      key,
-      uid,
-      title: tab.title || tab.url,
-      subtitle: tab.url,
-      favicon: tab.favicon,
-    });
-  }
-}
-
-function addLinkedCanvasBoards(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
-  for (const link of task.canvasBoards) {
-    const live = lookup.canvasById.get(link.boardId);
-    const key = canvasWorkspaceKey(link.boardId);
-    byKey.set(key, {
-      kind: "canvas",
-      key,
-      boardId: link.boardId,
-      title: resolveDisplayTitle(live?.title, link.title, "Board"),
-      subtitle: "Canvas board",
-    });
-  }
-}
-
-function addLinkedThreads(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
-  for (const link of task.agentThreads) {
-    const live = lookup.agentsByKey.get(agentLinkKey(link.environmentId, link.threadId));
-    const key = agentWorkspaceKey(link.environmentId, link.threadId);
-    byKey.set(key, {
-      kind: "agent",
-      key,
-      environmentId: link.environmentId,
-      threadId: link.threadId,
-      title: resolveDisplayTitle(live?.title, link.title, "New thread"),
-      subtitle: live ? `${live.projectName}, ${live.machineLabel}` : "Agent thread",
-    });
-  }
-  for (const link of task.outlinerThreads) {
-    const live = lookup.outlinerById.get(link.threadId);
-    const key = outlinerWorkspaceKey(link.threadId);
-    byKey.set(key, {
-      kind: "outliner",
-      key,
-      threadId: link.threadId,
-      title: resolveDisplayTitle(live?.title, link.title, "Note"),
-      subtitle: "Outliner thread",
-    });
-  }
-}
-
-function addLinkedTerminals(task: TimelineTask, lookup: WorkspaceLookup, byKey: Map<string, WorkspaceItem>): void {
-  for (const link of task.terminals ?? []) {
-    const lk = terminalLinkKey(link.environmentId, link.threadId, link.terminalId);
-    const live = lookup.terminalsByKey?.get(lk);
-    const key = terminalWorkspaceKey(link.environmentId, link.threadId, link.terminalId);
-    const cwd = live?.cwd ?? link.cwd;
-    byKey.set(key, {
-      kind: "terminal",
-      key,
-      environmentId: link.environmentId,
-      threadId: link.threadId,
-      terminalId: link.terminalId,
-      ...(cwd ? { cwd } : {}),
-      title: resolveDisplayTitle(live?.title, link.title, "Terminal"),
-      subtitle: live ? `${live.machineLabel}, ${live.cwd}` : (cwd ?? "Terminal"),
-    });
-  }
-}
-
 function collectTaskItems(task: TimelineTask, lookup: WorkspaceLookup): Map<string, WorkspaceItem> {
   const byKey = new Map<string, WorkspaceItem>();
-  addLiveTabs(task, lookup, byKey);
-  addLinkedThreads(task, lookup, byKey);
-  addLinkedCanvasBoards(task, lookup, byKey);
-  addLinkedTerminals(task, lookup, byKey);
+  for (const link of task.items) {
+    if (link.kind === "browser") {
+      const tab = lookup.liveTabsByUid.get(link.tabUid);
+      if (!tab) continue;
+      const key = tabWorkspaceKey(link.tabUid);
+      byKey.set(key, {
+        kind: "tab",
+        key,
+        uid: link.tabUid,
+        title: tab.title || tab.url,
+        subtitle: tab.url,
+        favicon: tab.favicon,
+      });
+    } else if (link.kind === "agent") {
+      const live = lookup.agentsByKey.get(agentLinkKey(link.environmentId, link.threadId));
+      const key = agentWorkspaceKey(link.environmentId, link.threadId);
+      byKey.set(key, {
+        kind: "agent",
+        key,
+        environmentId: link.environmentId,
+        threadId: link.threadId,
+        title: resolveDisplayTitle(live?.title, link.title, "New thread"),
+        subtitle: live ? `${live.projectName}, ${live.machineLabel}` : "Agent thread",
+      });
+    } else if (link.kind === "outliner") {
+      const live = lookup.outlinerById.get(link.threadId);
+      const key = outlinerWorkspaceKey(link.threadId);
+      byKey.set(key, {
+        kind: "outliner",
+        key,
+        threadId: link.threadId,
+        title: resolveDisplayTitle(live?.title, link.title, "Note"),
+        subtitle: "Outliner thread",
+      });
+    } else if (link.kind === "canvas") {
+      const live = lookup.canvasById.get(link.boardId);
+      const key = canvasWorkspaceKey(link.boardId);
+      byKey.set(key, {
+        kind: "canvas",
+        key,
+        boardId: link.boardId,
+        title: resolveDisplayTitle(live?.title, link.title, "Board"),
+        subtitle: "Canvas board",
+      });
+    } else {
+      const lk = terminalLinkKey(link.environmentId, link.threadId, link.terminalId);
+      const live = lookup.terminalsByKey?.get(lk);
+      const key = terminalWorkspaceKey(link.environmentId, link.threadId, link.terminalId);
+      const cwd = live?.cwd ?? link.cwd;
+      byKey.set(key, {
+        kind: "terminal",
+        key,
+        environmentId: link.environmentId,
+        threadId: link.threadId,
+        terminalId: link.terminalId,
+        ...(cwd ? { cwd } : {}),
+        title: resolveDisplayTitle(live?.title, link.title, "Terminal"),
+        subtitle: live ? `${live.machineLabel}, ${live.cwd}` : (cwd ?? "Terminal"),
+      });
+    }
+  }
   return byKey;
 }
 
@@ -288,9 +272,9 @@ export function orderUnassignedWorkspaceItems(
   agentThreads: readonly AgentThreadSummary[],
   currentKey: string | null,
 ): readonly WorkspaceItem[] {
-  const assignedTabs = new Set(state.tasks.flatMap((t) => t.tabUids));
+  const assignedTabs = new Set(state.tasks.flatMap((t) => taskTabUids(t)));
   const assignedAgents = new Set(
-    state.tasks.flatMap((t) => t.agentThreads.map((a) => agentLinkKey(a.environmentId, a.threadId))),
+    state.tasks.flatMap((t) => taskAgentLinks(t).map((a) => agentLinkKey(a.environmentId, a.threadId))),
   );
   const byKey = new Map<string, WorkspaceItem>();
   addUnassignedTabs(liveTabs, assignedTabs, byKey);

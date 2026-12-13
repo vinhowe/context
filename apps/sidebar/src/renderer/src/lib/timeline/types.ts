@@ -161,7 +161,18 @@ export interface StageDropRequest {
   readonly zone: StageDropZone;
 }
 
-export function taskLinkSurface(item: TaskLinkRef): PaneSurface {
+export type ConcretePaneSurface = Exclude<PaneSurface, { kind: "picker" }>;
+export type ConcreteSurfaceKind = ConcretePaneSurface["kind"];
+
+export function concreteSurfaceKey(surface: ConcretePaneSurface): string {
+  if (surface.kind === "browser") return `tab:${surface.tabUid}`;
+  if (surface.kind === "agent") return `agent:${agentLinkKey(surface.environmentId, surface.threadId)}`;
+  if (surface.kind === "canvas") return `canvas:${surface.boardId}`;
+  if (surface.kind === "outliner") return `outliner:${surface.threadId}`;
+  return `terminal:${terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId)}`;
+}
+
+export function taskLinkSurface(item: TaskLinkRef): ConcretePaneSurface {
   if (item.kind === "browser") return { kind: "browser", tabUid: item.tabUid };
   if (item.kind === "agent") return { kind: "agent", environmentId: item.environmentId, threadId: item.threadId };
   if (item.kind === "canvas") return { kind: "canvas", boardId: item.boardId };
@@ -175,20 +186,20 @@ export function taskLinkSurface(item: TaskLinkRef): PaneSurface {
   };
 }
 
+export function taskLinkKey(item: TaskLinkRef): string {
+  return concreteSurfaceKey(taskLinkSurface(item));
+}
+
 export interface TimelineTask {
   readonly id: string;
   readonly name: string;
   readonly color: TaskColorId;
   readonly createdAt: number;
-  readonly tabUids: readonly string[];
+  /** Single canonical ordered list of all linked surfaces (browser tabs, outliner, agents, canvas, terminals). */
+  readonly items: readonly TaskLinkRef[];
   readonly closedTabs: readonly TaskTabSnapshot[];
   readonly closedLinks?: readonly TaskClosedLink[];
-  readonly outlinerThreads: readonly TaskOutlinerLink[];
-  readonly agentThreads: readonly TaskAgentLink[];
-  readonly canvasBoards: readonly TaskCanvasLink[];
-  readonly terminals?: readonly TaskTerminalLink[];
   readonly itemMru?: readonly string[];
-  readonly itemOrder?: readonly string[];
   readonly lastOutlinerThreadId?: string;
   readonly layout?: WorkspaceLayout;
   readonly splitGroups?: readonly WorkspaceLayout[];
@@ -202,6 +213,69 @@ export interface TimelineTask {
   readonly agentDefaults?: TaskAgentDefaults;
 }
 
+export function taskTabUids(task: TimelineTask): readonly string[] {
+  const out: string[] = [];
+  for (const item of task.items) {
+    if (item.kind === "browser") out.push(item.tabUid);
+  }
+  return out;
+}
+
+export function taskOutlinerLinks(task: TimelineTask): readonly TaskOutlinerLink[] {
+  const out: TaskOutlinerLink[] = [];
+  for (const item of task.items) {
+    if (item.kind === "outliner") out.push({ threadId: item.threadId, title: item.title });
+  }
+  return out;
+}
+
+export function taskAgentLinks(task: TimelineTask): readonly TaskAgentLink[] {
+  const out: TaskAgentLink[] = [];
+  for (const item of task.items) {
+    if (item.kind === "agent") {
+      out.push({ environmentId: item.environmentId, threadId: item.threadId, title: item.title });
+    }
+  }
+  return out;
+}
+
+export function taskCanvasLinks(task: TimelineTask): readonly TaskCanvasLink[] {
+  const out: TaskCanvasLink[] = [];
+  for (const item of task.items) {
+    if (item.kind === "canvas") out.push({ boardId: item.boardId, title: item.title });
+  }
+  return out;
+}
+
+export function taskTerminalLinks(task: TimelineTask): readonly TaskTerminalLink[] {
+  const out: TaskTerminalLink[] = [];
+  for (const item of task.items) {
+    if (item.kind === "terminal") {
+      out.push({
+        environmentId: item.environmentId,
+        threadId: item.threadId,
+        terminalId: item.terminalId,
+        ...(item.cwd ? { cwd: item.cwd } : {}),
+        title: item.title,
+      });
+    }
+  }
+  return out;
+}
+
+export function taskHasKey(task: TimelineTask, key: string): boolean {
+  return task.items.some((item) => taskLinkKey(item) === key);
+}
+
+export function taskHasTab(task: TimelineTask, tabUid: string): boolean {
+  return task.items.some((item) => item.kind === "browser" && item.tabUid === tabUid);
+}
+
+export function taskHasSurface(task: TimelineTask, surface: PaneSurface): boolean {
+  if (surface.kind === "picker") return true;
+  return taskHasKey(task, concreteSurfaceKey(surface));
+}
+
 export interface WorkSession {
   readonly id: string;
   readonly taskId: string;
@@ -210,7 +284,7 @@ export interface WorkSession {
 }
 
 export interface TimelineState {
-  readonly version: 1;
+  readonly version: 2;
   readonly tasks: readonly TimelineTask[];
   readonly sessions: readonly WorkSession[];
   readonly activeTaskId: string | null;

@@ -4,8 +4,9 @@
 // and opening an item owned by another workspace switches there unless explicitly split.
 import { closePane, listLeaves } from "./layout";
 import {
-  agentLinkKey,
-  terminalLinkKey,
+  taskHasSurface,
+  taskHasTab,
+  taskTabUids,
   type PaneSurface,
   type TaskCardEntry,
   type TimelineState,
@@ -22,18 +23,7 @@ export function isBarePickerLayout(layout: WorkspaceLayout | undefined): boolean
 }
 
 export function isSurfaceAllowedInTask(task: TimelineTask, surface: PaneSurface): boolean {
-  if (surface.kind === "picker") return true;
-  if (surface.kind === "browser") return task.tabUids.includes(surface.tabUid);
-  if (surface.kind === "agent") {
-    const key = agentLinkKey(surface.environmentId, surface.threadId);
-    return task.agentThreads.some((a) => agentLinkKey(a.environmentId, a.threadId) === key);
-  }
-  if (surface.kind === "canvas") return task.canvasBoards.some((c) => c.boardId === surface.boardId);
-  if (surface.kind === "terminal") {
-    const key = terminalLinkKey(surface.environmentId, surface.threadId, surface.terminalId);
-    return (task.terminals ?? []).some((t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === key);
-  }
-  return task.outlinerThreads.some((o) => o.threadId === surface.threadId);
+  return taskHasSurface(task, surface);
 }
 
 function preferredOwnerTaskId(state: TimelineState, owners: readonly TimelineTask[]): string | null {
@@ -105,13 +95,13 @@ export function buildTaskCardEntries(state: TimelineState, now: number): readonl
 }
 
 function isTabOwnedByAnyTask(state: TimelineState, tabUid: string): boolean {
-  return state.tasks.some((t) => t.tabUids.includes(tabUid));
+  return state.tasks.some((t) => taskHasTab(t, tabUid));
 }
 
 export function isTabAllowedInActiveWorkspace(state: TimelineState, tabUid: string): boolean {
   if (state.activeTaskId) {
     const task = state.tasks.find((t) => t.id === state.activeTaskId);
-    return task ? task.tabUids.includes(tabUid) : false;
+    return task ? taskHasTab(task, tabUid) : false;
   }
   return !isTabOwnedByAnyTask(state, tabUid);
 }
@@ -185,9 +175,9 @@ function preferredTabForTask(task: TimelineTask, liveSet: ReadonlySet<string>): 
   for (const key of task.itemMru ?? []) {
     if (!key.startsWith("tab:")) continue;
     const uid = key.slice(4);
-    if (liveSet.has(uid) && task.tabUids.includes(uid)) return uid;
+    if (liveSet.has(uid) && taskHasTab(task, uid)) return uid;
   }
-  return task.tabUids.find((uid) => liveSet.has(uid)) ?? null;
+  return taskTabUids(task).find((uid) => liveSet.has(uid)) ?? null;
 }
 
 /** Pick the best live browser tab owned by the active workspace (never a foreign task's tab). */

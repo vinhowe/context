@@ -10,8 +10,16 @@ import {
   paneSurfaceKey,
   setPaneSurface,
   singlePaneLayout,
+  splitPane,
 } from "./layout";
-import { agentLinkKey, terminalLinkKey, type PaneSurface, type TimelineTask, type WorkspaceLayout } from "./types";
+import {
+  taskLinkKey,
+  taskLinkSurface,
+  type ConcretePaneSurface,
+  type PaneSurface,
+  type TimelineTask,
+  type WorkspaceLayout,
+} from "./types";
 
 export interface SplitTransitionResult {
   readonly layout: WorkspaceLayout;
@@ -129,36 +137,6 @@ export function closePaneAndSyncGroups(
   return { layout: next, splitGroups: upsertSplitGroup(pruned, next) };
 }
 
-function terminalSurfaceOf(match: NonNullable<TimelineTask["terminals"]>[number]): PaneSurface {
-  return {
-    kind: "terminal",
-    environmentId: match.environmentId,
-    threadId: match.threadId,
-    terminalId: match.terminalId,
-    ...(match.cwd ? { cwd: match.cwd } : {}),
-  };
-}
-
-type MruKeyResolver = (task: TimelineTask, rest: string, liveTabUids?: ReadonlySet<string>) => PaneSurface | null;
-
-const MRU_KEY_RESOLVERS: Readonly<Record<string, MruKeyResolver>> = {
-  tab: (task, uid, liveTabUids) =>
-    task.tabUids.includes(uid) && (!liveTabUids || liveTabUids.has(uid)) ? { kind: "browser", tabUid: uid } : null,
-  agent: (task, ref) => {
-    const match = task.agentThreads.find((a) => agentLinkKey(a.environmentId, a.threadId) === ref);
-    return match ? { kind: "agent", environmentId: match.environmentId, threadId: match.threadId } : null;
-  },
-  outliner: (task, id) =>
-    task.outlinerThreads.some((o) => o.threadId === id) ? { kind: "outliner", threadId: id } : null,
-  canvas: (task, id) => (task.canvasBoards.some((c) => c.boardId === id) ? { kind: "canvas", boardId: id } : null),
-  terminal: (task, ref) => {
-    const match = (task.terminals ?? []).find(
-      (t) => terminalLinkKey(t.environmentId, t.threadId, t.terminalId) === ref,
-    );
-    return match ? terminalSurfaceOf(match) : null;
-  },
-};
-
 function surfaceFromMruKey(
   task: TimelineTask,
   key: string,
@@ -166,9 +144,37 @@ function surfaceFromMruKey(
   liveTabUids?: ReadonlySet<string>,
 ): PaneSurface | null {
   if (excludedKey && key === excludedKey) return null;
-  const sep = key.indexOf(":");
-  if (sep < 0) return null;
-  return MRU_KEY_RESOLVERS[key.slice(0, sep)]?.(task, key.slice(sep + 1), liveTabUids) ?? null;
+  const match = task.items.find((item) => taskLinkKey(item) === key);
+  if (!match) return null;
+  if (match.kind === "browser" && liveTabUids && !liveTabUids.has(match.tabUid)) return null;
+  return taskLinkSurface(match);
+}
+
+/** Build a row split layout from 1+ surfaces (deduplicated by key) and record it as a split group when >= 2. */
+export function buildMultiSurfaceSplitLayout(
+  surfaces: readonly ConcretePaneSurface[],
+  existingGroups: readonly WorkspaceLayout[],
+): SplitTransitionResult | null {
+  const unique: ConcretePaneSurface[] = [];
+  const seen = new Set<string>();
+  for (const s of surfaces) {
+    const key = paneSurfaceKey(s);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(s);
+  }
+  const first = unique[0];
+  if (!first) return null;
+  let layout = singlePaneLayout(first);
+  for (let i = 1; i < unique.length; i += 1) {
+    const nextSurf = unique[i];
+    if (!nextSurf) continue;
+    const leaves = listLeaves(layout.root);
+    const tail = leaves.at(-1);
+    if (!tail) break;
+    layout = splitPane(layout, tail.id, "row", nextSurf);
+  }
+  return { layout, splitGroups: upsertSplitGroup(existingGroups, layout) };
 }
 
 /** Collapse or replace any dead browser panes in `layout` when tabs close, returning the updated layout. */
@@ -192,18 +198,14 @@ function firstLinkedFallbackSurface(
   excludedKey?: string,
   liveTabUids?: ReadonlySet<string>,
 ): PaneSurface {
-  const nextTab = task.tabUids.find((u) => `tab:${u}` !== excludedKey && (!liveTabUids || liveTabUids.has(u)));
-  if (nextTab) return { kind: "browser", tabUid: nextTab };
-  const agent = task.agentThreads.find((a) => `agent:${agentLinkKey(a.environmentId, a.threadId)}` !== excludedKey);
-  if (agent) return { kind: "agent", environmentId: agent.environmentId, threadId: agent.threadId };
-  const outliner = task.outlinerThreads.find((o) => `outliner:${o.threadId}` !== excludedKey);
-  if (outliner) return { kind: "outliner", threadId: outliner.threadId };
-  const canvas = task.canvasBoards.find((c) => `canvas:${c.boardId}` !== excludedKey);
-  if (canvas) return { kind: "canvas", boardId: canvas.boardId };
-  const terminal = (task.terminals ?? []).find(
-    (t) => `terminal:${terminalLinkKey(t.environmentId, t.threadId, t.terminalId)}` !== excludedKey,
+  // Prefer a live browser tab first when falling back without MRU, then any other linked item.
+  const tabItem = task.items.find(
+    (item) =>
+      item.kind === "browser" && `tab:${item.tabUid}` !== excludedKey && (!liveTabUids || liveTabUids.has(item.tabUid)),
   );
-  return terminal ? terminalSurfaceOf(terminal) : { kind: "picker" };
+  if (tabItem) return taskLinkSurface(tabItem);
+  const other = task.items.find((item) => item.kind !== "browser" && taskLinkKey(item) !== excludedKey);
+  return other ? taskLinkSurface(other) : { kind: "picker" };
 }
 
 /** Pick the best remaining live surface in `task` after closing `excludedKey` (MRU first, then any linked item). */

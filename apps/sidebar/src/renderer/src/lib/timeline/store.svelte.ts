@@ -27,6 +27,7 @@ import {
   toggleZoom,
 } from "./layout";
 import {
+  buildMultiSurfaceSplitLayout,
   closePaneAndSyncGroups,
   fallbackLayoutForTask,
   openSurfaceChromeStyle,
@@ -47,6 +48,8 @@ import { buildSampleDay } from "./seed";
 import { orderTasksMru } from "./workspace";
 import {
   taskLinkSurface,
+  taskOutlinerLinks,
+  type ConcretePaneSurface,
   type LeafPaneNode,
   type LiveTabRef,
   type MoveSurfaceRequest,
@@ -325,7 +328,7 @@ export class TimelineStore {
 
   preferredOutlinerThreadId(fallback: string | null): string | null {
     const task = this.activeTask;
-    return task ? (task.lastOutlinerThreadId ?? task.outlinerThreads[0]?.threadId ?? fallback) : fallback;
+    return task ? (task.lastOutlinerThreadId ?? taskOutlinerLinks(task)[0]?.threadId ?? fallback) : fallback;
   }
 
   createTask(name: string): TimelineTask | null {
@@ -408,6 +411,24 @@ export class TimelineStore {
     this.commit(model.moveSurfaceBetweenTasks(this.state, req), true);
   }
 
+  moveSurfacesBatch(reqs: readonly MoveSurfaceRequest[]): void {
+    if (reqs.length === 0) return;
+    this.commit(model.moveSurfacesBatch(this.state, reqs), true);
+  }
+
+  toggleSurfacesInTaskBatch(taskId: string, items: readonly TaskLinkRef[]): void {
+    if (items.length === 0) return;
+    this.commit(model.toggleSurfacesInTaskBatch(this.state, taskId, items), true);
+  }
+
+  openSurfacesInSplit(surfaces: readonly ConcretePaneSurface[]): void {
+    const built = buildMultiSurfaceSplitLayout(surfaces, this.activeTask?.splitGroups ?? []);
+    if (!built) return;
+    this.commitActiveLayout(built.layout, this.activeTask ? built.splitGroups : undefined);
+    const focused = findPaneById(built.layout.root, built.layout.focusedPaneId);
+    if (focused) this.recordFocusedSurface(focused.surface);
+  }
+
   unsplitGroup(taskId: string, memberKey: string): void {
     this.commit(model.unsplitTaskGroupInState(this.state, taskId, memberKey), true);
   }
@@ -447,8 +468,32 @@ export class TimelineStore {
     this.commit(model.joinTaskItemWithAboveInState(this.state, taskId, itemKey, liveTabsByUid), true);
   }
 
+  groupTaskItemsIntoSplit(
+    taskId: string,
+    itemKeys: readonly string[],
+    liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  ): void {
+    if (itemKeys.length === 0) return;
+    this.commit(model.groupTaskItemsIntoSplitInState(this.state, taskId, itemKeys, liveTabsByUid), true);
+  }
+
   removeTaskItemFromSplit(taskId: string, itemKey: string, place: "before" | "after" = "after"): void {
     this.commit(model.removeTaskItemFromSplitInState(this.state, taskId, itemKey, place), true);
+  }
+
+  outdentTaskItems(taskId: string, itemKeys: readonly string[]): void {
+    if (itemKeys.length === 0) return;
+    this.commit(model.outdentTaskItemsInState(this.state, taskId, itemKeys), true);
+  }
+
+  stepTaskItemsBlock(
+    taskId: string,
+    itemKeys: readonly string[],
+    delta: -1 | 1,
+    liveTabsByUid: ReadonlyMap<string, BrowserTabSummary>,
+  ): void {
+    if (itemKeys.length === 0) return;
+    this.commit(model.stepTaskItemsBlockInState(this.state, taskId, itemKeys, delta, liveTabsByUid), true);
   }
 
   renameSplitGroup(taskId: string, groupKey: string, label: string): void {
@@ -497,6 +542,11 @@ export class TimelineStore {
 
   removeTaskItemHard(taskId: string, item: TaskLinkRef, allTasks = false, tabUrl?: string): void {
     this.commit(model.removeTaskItemHard(this.state, taskId, item, allTasks, tabUrl), true);
+  }
+
+  removeTaskItemsBatch(targets: readonly model.BatchRemoveTaskItemTarget[], mode: "soft" | "hard"): void {
+    if (targets.length === 0) return;
+    this.commit(model.removeTaskItemsBatch(this.state, targets, mode, Date.now()), true);
   }
 
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal per-machine thread-diff snapshot mutated inside syncLiveAgentThreads; reactive would loop

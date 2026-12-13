@@ -10,11 +10,8 @@ function makeTask(overrides: Partial<TimelineTask> = {}): TimelineTask {
     name: "Note Agent",
     color: "blue",
     createdAt: 1000,
-    tabUids: [],
+    items: [],
     closedTabs: [],
-    outlinerThreads: [],
-    agentThreads: [],
-    canvasBoards: [],
     ...overrides,
   };
 }
@@ -90,7 +87,7 @@ describe("resolveTaskAgentDefaults", () => {
         runtimeMode: "auto",
         workspaceMode: "local",
       },
-      agentThreads: [{ environmentId: "neutron", threadId: "t-1", title: "Refactor" }],
+      items: [{ kind: "agent", environmentId: "neutron", threadId: "t-1", title: "Refactor" }],
     });
     expect(
       resolveTaskAgentDefaults({
@@ -112,9 +109,9 @@ describe("resolveTaskAgentDefaults", () => {
       worktreePath: null,
     });
     const task = makeTask({
-      agentThreads: [
-        { environmentId: "neutron", threadId: "t-1", title: "A" },
-        { environmentId: "neutron", threadId: "t-2", title: "B" },
+      items: [
+        { kind: "agent", environmentId: "neutron", threadId: "t-1", title: "A" },
+        { kind: "agent", environmentId: "neutron", threadId: "t-2", title: "B" },
       ],
       itemMru: ["agent:neutron/t-2", "agent:neutron/t-1"],
     });
@@ -172,7 +169,9 @@ describe("resolveTaskAgentDefaults", () => {
       hasRunningSubprocess: false,
     };
     const task = makeTask({
-      terminals: [{ environmentId: "neutron", threadId: "task:task-1", terminalId: "term-1", title: "zsh" }],
+      items: [
+        { kind: "terminal", environmentId: "neutron", threadId: "task:task-1", terminalId: "term-1", title: "zsh" },
+      ],
     });
     expect(
       resolveTaskAgentDefaults({

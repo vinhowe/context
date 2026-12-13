@@ -33,7 +33,14 @@ import { listLeaves, singlePaneLayout, splitPane } from "./layout";
 import { buildSampleDay } from "./seed";
 import type { BrowserTabSummary } from "$shared/browser-ipc";
 import { isSurfaceRenamable } from "./titles";
-import { terminalLinkKey, type LiveTabRef } from "./types";
+import {
+  taskLinkKey,
+  taskOutlinerLinks,
+  taskTabUids,
+  taskTerminalLinks,
+  terminalLinkKey,
+  type LiveTabRef,
+} from "./types";
 import { orderTasksMru, orderUnassignedWorkspaceItems, orderWorkspaceItems, tabWorkspaceKey } from "./workspace";
 
 const T0 = Date.UTC(2026, 11, 2, 16, 0, 0);
@@ -106,7 +113,7 @@ describe("task timeline model", () => {
       previousByUid: new Map([["u1", tab1]]),
       now: T0 + 15 * MIN,
     });
-    expect(s.tasks[0]?.tabUids).toEqual([]);
+    expect(taskTabUids(s.tasks[0]!)).toEqual([]);
     expect(s.tasks[0]?.closedTabs[0]?.url).toBe("https://stripe.com/reports");
     expect(s.tasks[1]?.closedTabs[0]?.url).toBe("https://stripe.com/reports");
 
@@ -118,7 +125,7 @@ describe("task timeline model", () => {
       now: T0 + 20 * MIN,
       pendingReopenByUrl: new Map([["https://stripe.com/reports", [a.task.id]]]),
     });
-    expect(s.tasks[0]?.tabUids).toEqual(["u3"]);
+    expect(taskTabUids(s.tasks[0]!)).toEqual(["u3"]);
     expect(s.tasks[0]?.closedTabs).toEqual([]);
   });
 
@@ -158,9 +165,40 @@ describe("task timeline model", () => {
     expect(formatDuration(90 * MIN)).toBe("1h 30m");
   });
 
-  it("parses persisted snapshots defensively and builds a valid sample day", () => {
+  it("parses persisted snapshots defensively, migrates v1 to v2 losslessly, and builds a valid sample day", () => {
     expect(parseTimelineState(null)).toEqual(EMPTY_TIMELINE);
-    expect(parseTimelineState({ version: 2 })).toEqual(EMPTY_TIMELINE);
+    expect(parseTimelineState({ version: 3 })).toEqual(EMPTY_TIMELINE);
+
+    const legacyV1 = {
+      version: 1,
+      activeTaskId: "t1",
+      tasks: [
+        {
+          id: "t1",
+          name: "Legacy Task",
+          color: "amber",
+          createdAt: T0,
+          tabUids: ["u1", "u2"],
+          closedTabs: [],
+          outlinerThreads: [{ threadId: "o1", title: "Note 1" }],
+          agentThreads: [{ environmentId: "env", threadId: "a1", title: "Agent 1" }],
+          canvasBoards: [{ boardId: "b1", title: "Board 1" }],
+          terminals: [{ environmentId: "env", threadId: "a1", terminalId: "term1", cwd: "/repo", title: "zsh" }],
+          itemOrder: ["tab:u2", "agent:env/a1", "terminal:env/a1/term1", "outliner:o1"],
+        },
+      ],
+      sessions: [{ id: "s1", taskId: "t1", startAt: T0, endAt: null }],
+    };
+    const migrated = parseTimelineState(legacyV1);
+    expect(migrated.version).toBe(2);
+    expect(migrated.tasks[0]?.items.map(taskLinkKey)).toEqual([
+      "tab:u2",
+      "agent:env/a1",
+      "terminal:env/a1/term1",
+      "outliner:o1",
+      "canvas:b1",
+      "tab:u1",
+    ]);
 
     const sample = buildSampleDay(
       T0,
@@ -169,6 +207,7 @@ describe("task timeline model", () => {
       [],
     );
     const roundtripped = parseTimelineState(JSON.parse(JSON.stringify(sample)) as unknown);
+    expect(roundtripped.version).toBe(2);
     expect(roundtripped.tasks).toHaveLength(3);
     expect(roundtripped.sessions).toHaveLength(5);
     expect(roundtripped.activeTaskId).toBe("sample_tax");
@@ -177,7 +216,7 @@ describe("task timeline model", () => {
   it("promotes named outliner nodes without duplicating and maintains MRU order", () => {
     const first = promoteOutlinerToTask(EMPTY_TIMELINE, { threadId: "node_res", title: "Research" }, T0);
     expect(first.state.tasks).toHaveLength(1);
-    expect(first.task.outlinerThreads[0]?.threadId).toBe("node_res");
+    expect(taskOutlinerLinks(first.task)[0]?.threadId).toBe("node_res");
 
     const second = createTask(first.state, "Tax filing", T0 + 10 * MIN);
     if (!second) throw new Error("expected second task");
@@ -371,7 +410,7 @@ describe("task timeline model", () => {
 
     state = updateSurfaceTitleInState(state, surface, "  dev server  ");
     expect(state.terminalTitles?.[key]).toBe("dev server");
-    expect(state.tasks[0]?.terminals?.[0]?.title).toBe("dev server");
+    expect(taskTerminalLinks(state.tasks[0]!)[0]?.title).toBe("dev server");
 
     // Round-trips cleanly through persisted JSON parsing.
     const roundTripped = parseTimelineState(JSON.parse(JSON.stringify(state)) as unknown);

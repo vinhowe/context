@@ -4,6 +4,8 @@ import type { AgentMachineSummary, AgentTerminalSummary, AgentThreadSummary } fr
 import { findPaneById, listLeaves } from "./layout";
 import {
   agentLinkKey,
+  taskAgentLinks,
+  taskTerminalLinks,
   terminalLinkKey,
   type PaneNode,
   type PaneSurface,
@@ -105,11 +107,11 @@ function buildLookupTables(ctx: TerminalLaunchContext): LookupTables {
     machinesById.set(machine.id, machine);
   }
   const taskAgentsByKey = new Map<string, { readonly title: string }>();
-  for (const link of ctx.task?.agentThreads ?? []) {
+  for (const link of ctx.task ? taskAgentLinks(ctx.task) : []) {
     taskAgentsByKey.set(agentLinkKey(link.environmentId, link.threadId), link);
   }
   const taskTerminalsByKey = new Map<string, { readonly title: string; readonly cwd?: string }>();
-  for (const link of ctx.task?.terminals ?? []) {
+  for (const link of ctx.task ? taskTerminalLinks(ctx.task) : []) {
     taskTerminalsByKey.set(terminalLinkKey(link.environmentId, link.threadId, link.terminalId), link);
   }
   return {
@@ -273,11 +275,11 @@ export function resolveTerminalLaunchPlan(ctx: TerminalLaunchContext): TerminalL
     }
   }
 
-  for (const agent of ctx.task?.agentThreads ?? []) {
+  for (const agent of ctx.task ? taskAgentLinks(ctx.task) : []) {
     pushUnique(targets, seen, buildAgentTarget(tables, agent.environmentId, agent.threadId));
   }
 
-  for (const term of ctx.task?.terminals ?? []) {
+  for (const term of ctx.task ? taskTerminalLinks(ctx.task) : []) {
     pushUnique(
       targets,
       seen,

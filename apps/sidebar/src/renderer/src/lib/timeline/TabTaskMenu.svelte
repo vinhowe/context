@@ -3,7 +3,7 @@
   import { Button, FloatingSurface, Icon, Separator, cn } from "@context/ui";
   import type { BrowserTabSummary } from "$shared/browser-ipc";
   import { copyPlain } from "../copy";
-  import { isTaskPrivate, taskDisplayLabel, taskDotClass, type TimelineTask } from "./types";
+  import { isTaskPrivate, taskDisplayLabel, taskDotClass, taskHasTab, type TimelineTask } from "./types";
 
   const {
     tab,
@@ -49,7 +49,7 @@
     </p>
     <div class="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
       {#each tasks as task (task.id)}
-        {@const linked = task.tabUids.includes(tab.uid)}
+        {@const linked = taskHasTab(task, tab.uid)}
         {@const isPrivate = isTaskPrivate(task)}
         {@const isCurrent = task.id === activeTaskId}
         <button
