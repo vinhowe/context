@@ -46,26 +46,26 @@
 
   let treeEl = $state<HTMLDivElement | null>(null);
 
-  // invariant-ignore: no-unreasoned-effect -- projects sidebar drag ghost & cursor pill onto Layer 2 (#overlay) so stage drop zones float directly above live browser pages
+  // invariant-ignore: no-unreasoned-effect -- projects stage drop ghost tightly onto Layer 2 (#overlay) only when hovering a stage pane, never covering the sidebar during sidebar drags
   $effect(() => {
     if (!overlayClient) return;
-    if (!drag.dragging || !drag.active) {
+    if (!drag.dragging || !drag.active || !drag.stageDrop) {
       overlayClient.setSlot("stage-drop", null);
       return;
     }
+    const { zone, ghostRect } = drag.stageDrop;
     overlayClient.setSlot("stage-drop", {
       focus: false,
-      bounds: { kind: "full" },
+      bounds: {
+        kind: "rect",
+        x: Math.round(ghostRect.x),
+        y: Math.round(ghostRect.y),
+        width: Math.max(24, Math.round(ghostRect.width)),
+        height: Math.max(24, Math.round(ghostRect.height)),
+      },
       surface: {
         kind: "stage-drop",
-        state: {
-          label: drag.active.label,
-          x: drag.x,
-          y: drag.y,
-          overLabel: drag.overLabel || null,
-          copyMode: drag.copyMode,
-          stageDrop: drag.stageDrop ? { zone: drag.stageDrop.zone, ghostRect: drag.stageDrop.ghostRect } : null,
-        },
+        state: { label: drag.active.label, zone },
       },
     });
   });
@@ -921,6 +921,23 @@
     </Button>
   </div>
 </div>
+
+{#if drag.dragging && drag.active && !drag.stageDrop}
+  <div
+    class="pointer-events-none fixed z-50 flex max-w-56 items-center gap-1.5 rounded-control border border-ring bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+    style={`left: ${drag.x + 12}px; top: ${drag.y + 12}px;`}
+  >
+    <span class="min-w-0 flex-1 truncate font-medium">{drag.active.label}</span>
+    {#if drag.overLabel}
+      <span
+        class="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-secondary px-1 py-0.5 text-2xs text-secondary-foreground"
+      >
+        <Icon name={drag.copyMode ? "plus" : "arrow-right"} class="size-2.5 shrink-0" />
+        <span>{drag.overLabel}</span>
+      </span>
+    {/if}
+  </div>
+{/if}
 
 {#if linkPickerTask && linkPickerTarget}
   <TaskLinkPicker

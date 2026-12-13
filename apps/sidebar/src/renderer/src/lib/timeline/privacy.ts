@@ -116,8 +116,19 @@ export function activeUnlockedPrivateRoots(state: TimelineState, model: Model): 
   return [...roots];
 }
 
+export interface AgentThreadLineageRef {
+  readonly environmentId: string;
+  readonly threadId: string;
+  readonly parentThreadId?: string | null;
+  readonly rootThreadId?: string | null;
+  readonly delegatedFrom?: { readonly environmentId: string; readonly threadId: string } | null;
+}
+
 /** Surfaces owned exclusively by inactive private tasks (hidden from public palettes, pickers, and omniboxes). */
-export function hiddenSurfacesForInactivePrivateTasks(state: TimelineState): HiddenPrivateSurfaces {
+export function hiddenSurfacesForInactivePrivateTasks(
+  state: TimelineState,
+  liveThreads?: readonly AgentThreadLineageRef[],
+): HiddenPrivateSurfaces {
   const visibleTabs = new Set<string>();
   const visibleOutliner = new Set<string>();
   const visibleAgents = new Set<string>();
@@ -150,6 +161,27 @@ export function hiddenSurfacesForInactivePrivateTasks(state: TimelineState): Hid
   for (const k of visibleAgents) hiddenAgents.delete(k);
   for (const k of visibleBoards) hiddenBoards.delete(k);
   for (const k of visibleTerminals) hiddenTerminals.delete(k);
+
+  // Fail-closed lineage closure: any child thread whose ancestor belongs to an inactive private task
+  // stays hidden unless explicitly shared with a visible task.
+  if (liveThreads && hiddenAgents.size > 0) {
+    for (const thread of liveThreads) {
+      const key = agentLinkKey(thread.environmentId, thread.threadId);
+      if (visibleAgents.has(key) || hiddenAgents.has(key)) continue;
+      const delegatedKey = thread.delegatedFrom
+        ? agentLinkKey(thread.delegatedFrom.environmentId, thread.delegatedFrom.threadId)
+        : null;
+      const parentKey = thread.parentThreadId ? agentLinkKey(thread.environmentId, thread.parentThreadId) : null;
+      const rootKey = thread.rootThreadId ? agentLinkKey(thread.environmentId, thread.rootThreadId) : null;
+      if (
+        (delegatedKey && hiddenAgents.has(delegatedKey)) ||
+        (parentKey && hiddenAgents.has(parentKey)) ||
+        (rootKey && hiddenAgents.has(rootKey))
+      ) {
+        hiddenAgents.add(key);
+      }
+    }
+  }
 
   return {
     tabs: hiddenTabs,

@@ -502,10 +502,15 @@ export class TimelineStore {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- internal per-machine thread-diff snapshot mutated inside syncLiveAgentThreads; reactive would loop
   private seenAgentThreadsByEnv = new Map<string, Set<string>>();
 
-  syncLiveAgentThreads(threads: readonly AgentThreadSummary[], connectedEnvIds?: readonly string[]): void {
+  syncLiveAgentThreads(
+    threads: readonly AgentThreadSummary[],
+    connectedEnvIds?: readonly string[],
+    unlistedKeys?: ReadonlySet<string>,
+  ): void {
     const next = model.reconcileLiveAgentThreads(this.state, {
       liveThreads: threads,
       connectedEnvIds,
+      unlistedKeys,
       seenByEnv: this.seenAgentThreadsByEnv,
       now: Date.now(),
     });

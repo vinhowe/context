@@ -42,6 +42,7 @@ export {
 export {
   agentSidebarSections,
   agentThreadSummaries,
+  agentUnlistedThreadKeys,
   type AgentSidebarMachineSummary,
   type AgentSidebarProjectSummary,
   type AgentSidebarThreadSummary,

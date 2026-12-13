@@ -132,4 +132,50 @@ describe("sidebarSections", () => {
     ];
     expect(sortMachineSections(sections).map((s) => s.machine.label)).toEqual(["neutron", "photon"]);
   });
+
+  it("excludes subagents, side chats, workflow steps, and delegated children whose parent is listed", () => {
+    const parent = makeThread("parent", "p1", { userAuthoredMs: 100 });
+    const subagent = makeThread("sub-1", "p1", {
+      userAuthoredMs: 500,
+      lineage: {
+        rootThreadId: threadId("parent"),
+        parentThreadId: threadId("parent"),
+        relationshipToParent: "subagent",
+      },
+    });
+    const sideChat = makeThread("side-1", "p1", {
+      userAuthoredMs: 400,
+      lineage: {
+        rootThreadId: threadId("parent"),
+        parentThreadId: threadId("parent"),
+        relationshipToParent: "fork",
+        sideChat: true,
+      },
+    });
+    const workflowStep = makeThread("wf-1", "p1", {
+      userAuthoredMs: 450,
+      lineage: {
+        rootThreadId: threadId("parent"),
+        parentThreadId: threadId("parent"),
+        relationshipToParent: null,
+        workflowStep: true,
+      },
+    });
+    const delegated = makeThread("del-1", "p1", {
+      userAuthoredMs: 480,
+      delegatedFrom: { environmentId: ENV, threadId: threadId("parent"), title: "Parent" },
+    });
+    const listedFork = makeThread("fork-1", "p1", {
+      userAuthoredMs: 300,
+      lineage: { rootThreadId: threadId("parent"), parentThreadId: threadId("parent"), relationshipToParent: "fork" },
+    });
+
+    const groups = buildProjectGroups(
+      ENV,
+      [makeProject("p1")],
+      [parent, subagent, sideChat, workflowStep, delegated, listedFork],
+      [],
+    );
+    expect(groups[0]?.entries.map((e) => e.thread.id)).toEqual(["fork-1", "parent"]);
+  });
 });

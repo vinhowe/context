@@ -120,6 +120,9 @@ export interface AgentThreadSummary {
     | undefined;
   readonly runtimeMode?: string | undefined;
   readonly interactionMode?: string | undefined;
+  readonly parentThreadId?: string | null | undefined;
+  readonly rootThreadId?: string | null | undefined;
+  readonly delegatedFrom?: { readonly environmentId: string; readonly threadId: string } | null | undefined;
 }
 
 export interface AgentSidebarThreadSummary {
@@ -381,6 +384,7 @@ export function agentsEnvironmentId(): string | null;
 export function agentsMachines(): readonly AgentMachineSummary[];
 export function agentSidebarSections(): readonly AgentSidebarMachineSummary[];
 export function agentThreadSummaries(): readonly AgentThreadSummary[];
+export function agentUnlistedThreadKeys(): ReadonlySet<string>;
 export function archiveAgentThread(environmentId: string, threadId: string): Promise<void>;
 export function unarchiveAgentThread(environmentId: string, threadId: string): Promise<void>;
 export function renameAgentThread(environmentId: string, threadId: string, title: string): Promise<void>;

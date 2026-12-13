@@ -2,6 +2,7 @@ import { machineNote } from "./formItems";
 import { connectionPhase, machines } from "./machines";
 import {
   buildProjectGroups,
+  isListedTopLevelThread,
   machineActivityMs,
   projectActivityMs,
   sortMachineSections,
@@ -53,6 +54,9 @@ export interface AgentThreadSummary {
     | undefined;
   readonly runtimeMode?: string | undefined;
   readonly interactionMode?: string | undefined;
+  readonly parentThreadId?: ThreadId | null | undefined;
+  readonly rootThreadId?: ThreadId | null | undefined;
+  readonly delegatedFrom?: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null | undefined;
 }
 
 export interface AgentSidebarThreadSummary {
@@ -88,7 +92,35 @@ export interface AgentSidebarMachineSummary {
   readonly projects: readonly AgentSidebarProjectSummary[];
 }
 
+function collectActiveThreadKeys(): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const machine of machines()) {
+    const shell = shellView(machine.id);
+    for (const thread of shell.threads) {
+      if (!thread.archivedAt) keys.add(threadNavKey(machine.id, thread.id));
+    }
+  }
+  return keys;
+}
+
+/** Keys (`envId/threadId`) of non-listed child threads (subagents, side chats, workflow steps, delegated children). */
+export function agentUnlistedThreadKeys(): ReadonlySet<string> {
+  const knownActiveKeys = collectActiveThreadKeys();
+  const out = new Set<string>();
+  for (const machine of machines()) {
+    const shell = shellView(machine.id);
+    for (const thread of shell.threads) {
+      if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(machine.id, thread.id));
+    }
+    for (const thread of shell.archivedThreads) {
+      if (!isListedTopLevelThread(thread, knownActiveKeys)) out.add(threadNavKey(machine.id, thread.id));
+    }
+  }
+  return out;
+}
+
 function buildSortedMachineSections(): readonly SidebarMachineSection[] {
+  const allActiveThreadKeys = collectActiveThreadKeys();
   return sortMachineSections(
     machines().map((machine) => {
       const shell = shellView(machine.id);
@@ -99,6 +131,7 @@ function buildSortedMachineSections(): readonly SidebarMachineSection[] {
         status: shell.status,
         groups: buildProjectGroups(machine.id, shell.projects, shell.threads, shell.archivedThreads, {
           connectionPhase: phase,
+          allActiveThreadKeys,
           localVisitedAt,
           questionPreview: threadQuestionPreview,
         }),
@@ -201,6 +234,14 @@ export function agentThreadSummaries(): readonly AgentThreadSummary[] {
           },
           runtimeMode: entry.thread.runtimeMode,
           interactionMode: entry.thread.interactionMode,
+          parentThreadId: entry.thread.lineage.parentThreadId,
+          rootThreadId: entry.thread.lineage.rootThreadId,
+          delegatedFrom: entry.thread.delegatedFrom
+            ? {
+                environmentId: entry.thread.delegatedFrom.environmentId,
+                threadId: entry.thread.delegatedFrom.threadId,
+              }
+            : null,
         });
       }
     }

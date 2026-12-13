@@ -13,6 +13,7 @@
     agentSidebarSections,
     agentTerminalSummaries,
     agentThreadSummaries,
+    agentUnlistedThreadKeys,
     agentUsageLimits,
     AgentsView,
     createAgentNotificationTracker,
@@ -123,8 +124,6 @@
   let lastDismissedAgentKey: string | null = null;
   let windowFocused = $state(typeof document === "undefined" ? true : document.hasFocus());
 
-  const hiddenSurfaces = $derived(hiddenSurfacesForInactivePrivateTasks(timeline.state));
-
   function dismissAgentNotification(key: string, title?: string): void {
     activeNotifiedKeys.delete(key);
     const resolvedTitle = title ?? agentThreads.find((t) => t.key === key)?.title;
@@ -152,8 +151,10 @@
   const extensionsRouteActive = $derived(agentsRoute.current.view === "extensions");
   const rawAgentSections = $derived(agentSidebarSections());
   const rawAgentThreads = $derived(agentThreadSummaries());
+  const unlistedAgentKeys = $derived(agentUnlistedThreadKeys());
   const rawTerminals = $derived(agentTerminalSummaries());
   const rawLiveTabs = $derived(browserStore.snapshot.tabs);
+  const hiddenSurfaces = $derived(hiddenSurfacesForInactivePrivateTasks(timeline.state, rawAgentThreads));
 
   const unlockedPrivateRoots = $derived(
     outlinerStore.ready ? activeUnlockedPrivateRoots(timeline.state, outlinerStore.model) : [],
@@ -276,6 +277,7 @@
   // invariant-ignore: no-unreasoned-effect -- seeds local visit watermarks, auto-captures newly launched top-level threads into the active task, and forwards visible agent status transitions to native OS notifications
   $effect(() => {
     const allThreads = rawAgentThreads;
+    const unlisted = unlistedAgentKeys;
     const visibleThreads = agentThreads;
     const connectedEnvIds = agentSections.filter((s) => s.phase === "connected").map((s) => s.environmentId);
     const scope = notificationPrefs.scope;
@@ -283,7 +285,7 @@
     const focusedKey = focusedAgentKey;
     const focused = windowFocused;
     untrack(() => {
-      timeline.syncLiveAgentThreads(allThreads, connectedEnvIds);
+      timeline.syncLiveAgentThreads(allThreads, connectedEnvIds, unlisted);
       seedLocalVisitBaselines(allThreads);
       const alerts = agentNotificationTracker.observe(visibleThreads, {
         scope,

@@ -109,15 +109,36 @@ export interface TestThreadOpts {
   readonly pinOrderKey?: string;
   readonly archivedMs?: number | null;
   readonly updatedMs?: number;
+  readonly lineage?: {
+    readonly rootThreadId?: ThreadId;
+    readonly parentThreadId?: ThreadId | null;
+    readonly relationshipToParent?: "fork" | "subagent" | null;
+    readonly sideChat?: boolean;
+    readonly workflowStep?: boolean;
+  };
+  readonly delegatedFrom?: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly title: string;
+  } | null;
 }
 
 export function makeThread(id: string, projId: string, opts: TestThreadOpts = {}): ThreadShell {
+  const tid = threadId(id);
   return {
-    id: threadId(id),
+    id: tid,
     projectId: projectId(projId),
     title: opts.title ?? `Thread ${id}`,
     status: opts.status ?? "idle",
     branch: opts.branch ?? null,
+    lineage: {
+      rootThreadId: opts.lineage?.rootThreadId ?? tid,
+      parentThreadId: opts.lineage?.parentThreadId ?? null,
+      relationshipToParent: opts.lineage?.relationshipToParent ?? null,
+      ...(opts.lineage?.sideChat !== undefined ? { sideChat: opts.lineage.sideChat } : {}),
+      ...(opts.lineage?.workflowStep !== undefined ? { workflowStep: opts.lineage.workflowStep } : {}),
+    },
+    delegatedFrom: opts.delegatedFrom ?? null,
     latestUserAuthoredMessageAt: optTs(opts.userAuthoredMs),
     latestUserMessageAt: optTs(opts.userMs),
     latestRunRequestedAt: optTs(opts.activeMs),

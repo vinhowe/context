@@ -239,25 +239,57 @@ export interface LiveAgentThreadRef {
   readonly title: string;
   readonly archived?: boolean;
   readonly updatedAt?: string;
+  readonly parentThreadId?: string | null;
+  readonly rootThreadId?: string | null;
+  readonly delegatedFrom?: { readonly environmentId: string; readonly threadId: string } | null;
 }
 
 const MAX_NEW_AGENT_THREAD_AGE_MS = 5 * 60_000;
 
+function ancestorTasksForAgentThread(state: TimelineState, thread: LiveAgentThreadRef): readonly TimelineTask[] {
+  const candidates: { readonly environmentId: string; readonly threadId: string }[] = [];
+  if (thread.delegatedFrom) candidates.push(thread.delegatedFrom);
+  if (thread.parentThreadId && thread.parentThreadId !== thread.threadId) {
+    candidates.push({ environmentId: thread.environmentId, threadId: thread.parentThreadId });
+  }
+  if (thread.rootThreadId && thread.rootThreadId !== thread.threadId && thread.rootThreadId !== thread.parentThreadId) {
+    candidates.push({ environmentId: thread.environmentId, threadId: thread.rootThreadId });
+  }
+  for (const ref of candidates) {
+    const owners = tasksForAgent(state, ref.environmentId, ref.threadId);
+    if (owners.length > 0) return owners;
+  }
+  return [];
+}
+
 /**
  * Reconcile live top-level agent threads across connected machines against per-machine seen sets:
+ * - Purges any non-listed child threads (subagents, side chats, workflow steps, delegated children)
+ *   that may have previously leaked into task lists.
  * - First hydration per machine seeds its seen set without capturing historical threads.
- * - Any freshly created, non-archived, unlinked thread appearing after hydration is automatically
- *   captured into the active task (covers `t3_thread_launch`, forks, CLI/other clients, and `NewThread`).
+ * - Freshly created listed threads with an ancestor owned by a task inherit that ancestor's task(s)
+ *   rather than being captured into whatever task happens to be active (preventing cross-task and
+ *   private-task leakage). Independent root threads auto-capture into the active task.
  */
 export function reconcileLiveAgentThreads(
   state: TimelineState,
   opts: {
     readonly liveThreads: readonly LiveAgentThreadRef[];
     readonly connectedEnvIds?: readonly string[];
+    readonly unlistedKeys?: ReadonlySet<string>;
     readonly seenByEnv: Map<string, Set<string>>;
     readonly now: number;
   },
 ): TimelineState {
+  let next = state;
+  if (opts.unlistedKeys && opts.unlistedKeys.size > 0) {
+    for (const task of state.tasks) {
+      for (const link of task.agentThreads) {
+        if (!opts.unlistedKeys.has(agentLinkKey(link.environmentId, link.threadId))) continue;
+        next = removeTaskItemHard(next, task.id, { kind: "agent", ...link });
+      }
+    }
+  }
   const byEnv = new Map<string, LiveAgentThreadRef[]>();
   for (const envId of opts.connectedEnvIds ?? []) {
     if (!byEnv.has(envId)) byEnv.set(envId, []);
@@ -267,7 +299,6 @@ export function reconcileLiveAgentThreads(
     if (list) list.push(thread);
     else byEnv.set(thread.environmentId, [thread]);
   }
-  let next = state;
   for (const [envId, envThreads] of byEnv) {
     const seen = opts.seenByEnv.get(envId);
     if (!seen) {
@@ -277,12 +308,25 @@ export function reconcileLiveAgentThreads(
     for (const thread of envThreads) {
       if (seen.has(thread.threadId)) continue;
       seen.add(thread.threadId);
-      if (thread.archived || !next.activeTaskId) continue;
+      if (thread.archived) continue;
+      if (opts.unlistedKeys?.has(agentLinkKey(envId, thread.threadId))) continue;
       if (tasksForAgent(next, envId, thread.threadId).length > 0) continue;
       if (thread.updatedAt) {
         const updatedMs = Date.parse(thread.updatedAt);
         if (Number.isFinite(updatedMs) && opts.now - updatedMs > MAX_NEW_AGENT_THREAD_AGE_MS) continue;
       }
+      const ancestorOwners = ancestorTasksForAgentThread(next, thread);
+      if (ancestorOwners.length > 0) {
+        for (const owner of ancestorOwners) {
+          next = linkAgentThread(next, owner.id, {
+            environmentId: envId,
+            threadId: thread.threadId,
+            title: thread.title,
+          });
+        }
+        continue;
+      }
+      if (!next.activeTaskId) continue;
       next = linkAgentThread(next, next.activeTaskId, {
         environmentId: envId,
         threadId: thread.threadId,

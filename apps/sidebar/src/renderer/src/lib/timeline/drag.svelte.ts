@@ -219,6 +219,8 @@ export class TaskDragController {
 
   private startX = 0;
   private startY = 0;
+  private captureEl: HTMLElement | null = null;
+  private capturePointerId: number | null = null;
   private callbacks: TaskDragCallbacks | null = null;
   private cleanupListeners: (() => void) | null = null;
 
@@ -252,6 +254,8 @@ export class TaskDragController {
     this.clear();
     this.active = payload;
     this.callbacks = callbacks;
+    this.captureEl = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.capturePointerId = event.pointerId;
     this.startX = event.clientX;
     this.startY = event.clientY;
     this.x = event.clientX;
@@ -290,6 +294,13 @@ export class TaskDragController {
       if (Math.hypot(event.clientX - this.startX, event.clientY - this.startY) < DRAG_THRESHOLD_PX) return;
       this.dragging = true;
       document.body.style.userSelect = "none";
+      if (this.captureEl && this.capturePointerId !== null) {
+        try {
+          this.captureEl.setPointerCapture(this.capturePointerId);
+        } catch {
+          // Element detached or synthetic pointer event in tests.
+        }
+      }
     }
     this.x = event.clientX;
     this.y = event.clientY;
@@ -363,6 +374,17 @@ export class TaskDragController {
 
   clear(): void {
     if (this.dragging) document.body.style.userSelect = "";
+    if (this.captureEl && this.capturePointerId !== null) {
+      try {
+        if (this.captureEl.hasPointerCapture(this.capturePointerId)) {
+          this.captureEl.releasePointerCapture(this.capturePointerId);
+        }
+      } catch {
+        // Ignore capture release errors on detached nodes.
+      }
+    }
+    this.captureEl = null;
+    this.capturePointerId = null;
     this.cleanupListeners?.();
     this.cleanupListeners = null;
     this.active = null;

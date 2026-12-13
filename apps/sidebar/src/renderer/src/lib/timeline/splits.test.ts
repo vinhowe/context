@@ -8,12 +8,15 @@ import {
   EMPTY_TIMELINE,
   linkAgentThread,
   linkOutlinerThread,
+  linkSurfaceRef,
   linkTab,
   placeTaskItemInState,
   reconcileLiveAgentThreads,
   recordTaskItemFocus,
   setTaskLayout,
+  switchTask,
 } from "./model";
+import { hiddenSurfacesForInactivePrivateTasks } from "./privacy";
 import {
   closePaneAndSyncGroups,
   fallbackLayoutForTask,
@@ -357,5 +360,61 @@ describe("Chrome-style split groups & closed-tab fallbacks", () => {
       "env1/mcp-new",
       "env2/first-on-env2",
     ]);
+  });
+
+  it("attributes child threads to their ancestor's task (never activeTaskId) and purges leaked subagents", () => {
+    const priv = createTask(EMPTY_TIMELINE, "Secret", T0)!;
+    const withPrivFlag = {
+      ...priv.state,
+      tasks: priv.state.tasks.map((t) => (t.id === priv.task.id ? { ...t, private: true as const } : t)),
+    };
+    const withParent = linkSurfaceRef(withPrivFlag, priv.task.id, {
+      kind: "agent",
+      environmentId: "env1",
+      threadId: "priv-parent",
+      title: "Private parent",
+    });
+    const pub = createTask(withParent, "Public Work", T0 + 1000)!;
+    // Simulate a previously leaked subagent link stuck in the public task.
+    let state = linkSurfaceRef(pub.state, pub.task.id, {
+      kind: "agent",
+      environmentId: "env1",
+      threadId: "priv-subagent",
+      title: "Leaked subagent",
+    });
+    state = switchTask(state, pub.task.id, T0 + 2000);
+
+    const seenByEnv = new Map<string, Set<string>>([["env1", new Set(["priv-parent"])]]);
+    const nowIso = new Date(T0 + 3000).toISOString();
+    const forkFromPrivate = {
+      environmentId: "env1",
+      threadId: "priv-fork",
+      title: "Forked from private",
+      updatedAt: nowIso,
+      parentThreadId: "priv-parent",
+      rootThreadId: "priv-parent",
+    };
+
+    // Fail-closed privacy closure hides the child even before reconciliation links it.
+    const preHidden = hiddenSurfacesForInactivePrivateTasks(state, [forkFromPrivate]);
+    expect(preHidden.agents.has("env1/priv-fork")).toBe(true);
+
+    // Reconciliation links the forked child into the private task (not active public task)
+    // and purges the leaked unlisted subagent from the public task.
+    state = reconcileLiveAgentThreads(state, {
+      liveThreads: [
+        { environmentId: "env1", threadId: "priv-parent", title: "Private parent", updatedAt: nowIso },
+        forkFromPrivate,
+      ],
+      connectedEnvIds: ["env1"],
+      unlistedKeys: new Set(["env1/priv-subagent"]),
+      seenByEnv,
+      now: T0 + 3000,
+    });
+
+    const privTask = state.tasks.find((t) => t.id === priv.task.id)!;
+    const pubTask = state.tasks.find((t) => t.id === pub.task.id)!;
+    expect(privTask.agentThreads.map((a) => a.threadId)).toEqual(["priv-parent", "priv-fork"]);
+    expect(pubTask.agentThreads).toEqual([]);
   });
 });

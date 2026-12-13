@@ -43,14 +43,7 @@ export interface OmniboxOverlayItem {
 
 interface StageDropOverlayState {
   readonly label: string;
-  readonly x: number;
-  readonly y: number;
-  readonly overLabel: string | null;
-  readonly copyMode: boolean;
-  readonly stageDrop: {
-    readonly zone: "left" | "right" | "top" | "bottom" | "center";
-    readonly ghostRect: OverlayRect;
-  } | null;
+  readonly zone: "left" | "right" | "top" | "bottom" | "center";
 }
 
 export type ContextOverlaySurface =

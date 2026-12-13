@@ -1,3 +1,4 @@
+import { isListedThreadLineage } from "@t3tools/contracts";
 import type { Machine } from "./machines";
 import type { EnvironmentId, Project, ThreadId, ThreadShell } from "./t3";
 import {
@@ -11,6 +12,23 @@ import {
 /** A thread's cursor id: thread ids are only unique on their machine. */
 export const threadNavKey = (environmentId: EnvironmentId, threadId: ThreadId): string =>
   `${environmentId}/${threadId}`;
+
+/**
+ * Matches upstream T3 Code's `isShownUnderParent`: subagents, side chats, workflow steps, and
+ * delegated tasks whose delegating parent is listed live inside their parent's view — never in
+ * top-level thread lists, switchers, or task sidebars.
+ */
+export function isListedTopLevelThread(
+  thread: Pick<ThreadShell, "delegatedFrom"> & { readonly lineage?: ThreadShell["lineage"] | undefined },
+  knownActiveThreadKeys?: ReadonlySet<string>,
+): boolean {
+  if (thread.lineage && !isListedThreadLineage(thread.lineage)) return false;
+  if (thread.delegatedFrom != null && knownActiveThreadKeys) {
+    const parentKey = `${thread.delegatedFrom.environmentId}/${thread.delegatedFrom.threadId}`;
+    if (knownActiveThreadKeys.has(parentKey)) return false;
+  }
+  return true;
+}
 
 /** A project's collapsible Archived section cursor id. */
 export const archiveSectionKey = (environmentId: EnvironmentId, projectId: Project["id"]): string =>
@@ -29,6 +47,7 @@ export interface SidebarThreadEntry {
 
 export interface ProjectGroupsStatusOptions {
   readonly connectionPhase?: string | undefined;
+  readonly allActiveThreadKeys?: ReadonlySet<string> | undefined;
   readonly localVisitedAt?: (environmentId: EnvironmentId, threadId: ThreadId) => string | undefined;
   readonly questionPreview?: (
     environmentId: EnvironmentId,
@@ -170,12 +189,18 @@ export function buildProjectGroups(
   statusOptions?: ProjectGroupsStatusOptions,
 ): readonly SidebarProjectGroup[] {
   const activeIds = new Set(activeThreads.map((thread) => thread.id));
+  const knownActiveKeys =
+    statusOptions?.allActiveThreadKeys ??
+    new Set(activeThreads.filter((t) => !t.archivedAt).map((t) => threadNavKey(environmentId, t.id)));
   const subagentRequests = statusOptions ? deriveSubagentPendingRequests(activeThreads) : null;
   return projects
     .filter((project) => !project.archivedAt)
     .map((project) => {
       const entries = activeThreads
-        .filter((thread) => thread.projectId === project.id && !thread.archivedAt)
+        .filter(
+          (thread) =>
+            thread.projectId === project.id && !thread.archivedAt && isListedTopLevelThread(thread, knownActiveKeys),
+        )
         .toSorted(compareActiveThreads)
         .map((thread): SidebarThreadEntry => {
           const base = toEntry(environmentId, thread, false);
@@ -194,7 +219,12 @@ export function buildProjectGroups(
           return { ...base, status, questionPreview };
         });
       const archivedEntries = archivedThreads
-        .filter((thread) => thread.projectId === project.id && !activeIds.has(thread.id))
+        .filter(
+          (thread) =>
+            thread.projectId === project.id &&
+            !activeIds.has(thread.id) &&
+            isListedTopLevelThread(thread, knownActiveKeys),
+        )
         .toSorted((a, b) => archivedActivity(b) - archivedActivity(a) || a.id.localeCompare(b.id))
         .map((thread) => toEntry(environmentId, thread, true));
       return {

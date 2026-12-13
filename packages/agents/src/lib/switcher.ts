@@ -16,7 +16,7 @@ import {
 
 export { highlightRuns, issueStatusTone };
 import type { Route } from "./route.svelte";
-import { compareActiveThreads, threadActivityMs } from "./sidebarSections";
+import { compareActiveThreads, isListedTopLevelThread, threadActivityMs, threadNavKey } from "./sidebarSections";
 import type { ShellView, ThreadShell } from "./t3";
 
 export interface ThreadTarget {
@@ -109,12 +109,21 @@ export function buildThreadTargets(
   shells: ReadonlyMap<EnvironmentId, ShellView>,
 ): ThreadTarget[] {
   const multiMachine = machines.length > 1;
+  const knownActiveKeys = new Set<string>();
+  for (const machine of machines) {
+    const shell = shells.get(machine.id);
+    if (!shell) continue;
+    for (const thread of shell.threads) {
+      if (!thread.archivedAt) knownActiveKeys.add(threadNavKey(machine.id, thread.id));
+    }
+  }
   const ranked: { readonly thread: ThreadShell; readonly target: ThreadTarget }[] = [];
   for (const machine of machines) {
     const shell = shells.get(machine.id);
     if (!shell) continue;
     const projects = new Map(shell.projects.filter((p) => !p.archivedAt).map((p) => [p.id, p]));
     for (const thread of shell.threads) {
+      if (thread.archivedAt || !isListedTopLevelThread(thread, knownActiveKeys)) continue;
       const project = projects.get(thread.projectId);
       if (!project) continue;
       ranked.push({

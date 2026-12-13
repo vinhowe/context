@@ -140,6 +140,13 @@ describe("switcher catalog", () => {
           ] as unknown as ShellView["projects"],
           threads: [
             { id: tid("t1"), projectId: pid("p1"), title: "Solo", status: "idle" },
+            {
+              id: tid("sub-1"),
+              projectId: pid("p1"),
+              title: "Hidden subagent",
+              status: "running",
+              lineage: { rootThreadId: tid("t1"), parentThreadId: tid("t1"), relationshipToParent: "subagent" },
+            },
           ] as unknown as ShellView["threads"],
           archivedThreads: [],
         },
