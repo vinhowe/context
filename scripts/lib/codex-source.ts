@@ -19,6 +19,7 @@ const DEFAULT_CODEX_MODEL = "gpt-6-astra";
 
 interface CodexThreadRow {
   readonly id: string;
+  readonly source: string;
   readonly rollout_path: string | null;
   readonly created_at: number;
   readonly updated_at: number;
@@ -66,6 +67,46 @@ export function readCodexGlobalPinnedIds(codexHome: string): string[] {
   } finally {
     db.close();
   }
+}
+
+const TAB_ROUTE_PREFIX = "thread-tab-routes-v1:";
+
+function addTabRouteIds(db: DatabaseSync, ids: Set<string>): void {
+  const rows = db.prepare("SELECT key FROM settings WHERE key LIKE 'thread-tab-routes-v1:%'").all() as {
+    key?: string;
+  }[];
+  for (const row of rows) {
+    const id = row.key?.slice(TAB_ROUTE_PREFIX.length).trim();
+    if (id) ids.add(id);
+  }
+}
+
+function addProjectAssignmentIds(db: DatabaseSync, ids: Set<string>): void {
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'thread-project-assignments'").get() as
+    { value?: string } | undefined;
+  const parsed = row?.value ? asRecord(JSON.parse(row.value)) : null;
+  if (!parsed) return;
+  for (const id of Object.keys(parsed)) ids.add(id);
+}
+
+/**
+ * Reads thread IDs explicitly opened, assigned, or pinned in macOS Codex Desktop's
+ * `.codex-global-state.sqlite`, so CLI-started threads continued in Codex Desktop are included.
+ */
+export function readCodexDesktopReferencedIds(codexHome: string): string[] {
+  const dbPath = join(codexHome, ".codex-global-state.sqlite");
+  if (!existsSync(dbPath)) return [];
+  const ids = new Set<string>(readCodexGlobalPinnedIds(codexHome));
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    addTabRouteIds(db, ids);
+    addProjectAssignmentIds(db, ids);
+  } catch {
+    // Ignore malformed optional settings entries.
+  } finally {
+    db.close();
+  }
+  return [...ids];
 }
 
 function extractCodexContentText(content: unknown): string {
@@ -195,6 +236,7 @@ export interface CodexBuildOptions {
   readonly codexHome?: string | undefined;
   readonly only: readonly string[];
   readonly pinnedThreadIds?: ReadonlySet<string> | undefined;
+  readonly desktopReferencedIds?: ReadonlySet<string> | undefined;
 }
 
 function matchesCodexOnly(row: CodexThreadRow, title: string, only: readonly string[]): boolean {
@@ -207,9 +249,13 @@ function matchesCodexOnly(row: CodexThreadRow, title: string, only: readonly str
   });
 }
 
-function isCodexDesktopRow(row: CodexThreadRow): boolean {
-  if (row.originator !== null && row.originator !== "Codex Desktop") return false;
-  return !isScratchpadPath(row.cwd);
+export function isCodexDesktopCandidate(
+  row: Pick<CodexThreadRow, "id" | "source" | "originator" | "cwd">,
+  desktopReferencedIds: ReadonlySet<string>,
+): boolean {
+  if (row.originator === "T3 Code" || isScratchpadPath(row.cwd)) return false;
+  if (row.source === "vscode") return true;
+  return row.source === "cli" && desktopReferencedIds.has(row.id);
 }
 
 function selectActiveCodexRows(stateDb: DatabaseSync): CodexThreadRow[] {
@@ -217,10 +263,10 @@ function selectActiveCodexRows(stateDb: DatabaseSync): CodexThreadRow[] {
     (stateDb.prepare("PRAGMA table_info(threads)").all() as { name?: string }[]).map((c) => c.name ?? ""),
   );
   const opt = (col: string): string => (cols.has(col) ? col : `NULL AS ${col}`);
-  const sql = `SELECT id, rollout_path, created_at, updated_at, ${opt("created_at_ms")}, ${opt("updated_at_ms")},
+  const sql = `SELECT id, source, rollout_path, created_at, updated_at, ${opt("created_at_ms")}, ${opt("updated_at_ms")},
                       cwd, title, ${opt("name")}, git_branch, ${opt("model")}, ${opt("is_pinned")}, ${opt("originator")}
                FROM threads
-               WHERE source = 'vscode' AND archived = 0
+               WHERE archived = 0 AND source IN ('vscode', 'cli')
                ORDER BY updated_at DESC`;
   return stateDb.prepare(sql).all() as unknown as CodexThreadRow[];
 }
@@ -229,6 +275,7 @@ interface CodexSpecContext {
   readonly historyDb: DatabaseSync | null;
   readonly only: readonly string[];
   readonly pinnedIds: ReadonlySet<string>;
+  readonly desktopReferencedIds: ReadonlySet<string>;
 }
 
 function nonEmpty(value: string | null | undefined): string | null {
@@ -267,7 +314,7 @@ async function buildSingleCodexSpec(
   row: CodexThreadRow,
   ctx: CodexSpecContext,
 ): Promise<NativeImportThreadSpec | null> {
-  if (!isCodexDesktopRow(row) || !existsSync(row.cwd)) return null;
+  if (!isCodexDesktopCandidate(row, ctx.desktopReferencedIds) || !existsSync(row.cwd)) return null;
   const title = sanitizeThreadTitle(
     nonEmpty(row.name) ?? nonEmpty(row.title) ?? "Untitled Codex chat",
     "Untitled Codex chat",
@@ -295,6 +342,7 @@ export async function buildCodexMigrationSpecs(options: CodexBuildOptions): Prom
     historyDb,
     only: options.only,
     pinnedIds: options.pinnedThreadIds ?? new Set(readCodexGlobalPinnedIds(codexHome)),
+    desktopReferencedIds: options.desktopReferencedIds ?? new Set(readCodexDesktopReferencedIds(codexHome)),
   };
 
   try {

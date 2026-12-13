@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 
 import { encodeClaudeProjectDir, parseClaudeJsonlLine } from "./claude-source.ts";
-import { parseCodexHistoryItem } from "./codex-source.ts";
+import { isCodexDesktopCandidate, parseCodexHistoryItem } from "./codex-source.ts";
 import {
   boundImportedMessages,
   deriveNativeProviderThreadId,
@@ -234,6 +234,27 @@ void describe("claude and codex parsers", () => {
       "2026-12-01T00:00:00.000Z",
     );
     assert.deepEqual(agent, { role: "assistant", text: "Hi back", createdAt: "2026-12-01T00:00:00.000Z" });
+
+    const refs = new Set(["cli-opened-in-desktop"]);
+    assert.equal(
+      isCodexDesktopCandidate({ id: "v1", source: "vscode", originator: "codex_cli_rs", cwd: "/mnt/rag" }, refs),
+      true,
+    );
+    assert.equal(
+      isCodexDesktopCandidate({ id: "t3", source: "vscode", originator: "T3 Code", cwd: "/mnt/rag" }, refs),
+      false,
+    );
+    assert.equal(
+      isCodexDesktopCandidate(
+        { id: "cli-opened-in-desktop", source: "cli", originator: "codex_cli_rs", cwd: "/mnt/rag" },
+        refs,
+      ),
+      true,
+    );
+    assert.equal(
+      isCodexDesktopCandidate({ id: "cli-only", source: "cli", originator: "codex_cli_rs", cwd: "/mnt/rag" }, refs),
+      false,
+    );
   });
 });
 
