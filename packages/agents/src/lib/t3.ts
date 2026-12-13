@@ -36,6 +36,8 @@ import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/threa
 import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   createEnvironmentThreadStateAtoms,
+  createOlderSettledThreadAtoms,
+  createThreadFamilyAtoms,
   EMPTY_ENVIRONMENT_THREAD_STATE,
   ThreadHistoryController,
   type EnvironmentThreadState,
@@ -90,6 +92,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { read, registry } from "./atoms.svelte";
 import { itemNeedsDetailFetch } from "./itemDetail";
+import { createOlderSettledLoader } from "./olderSettledLoader";
 import { runtime } from "./runtime";
 import { isListedTopLevelThread, threadNavKey } from "./sidebarSections";
 import { deriveSubagentPendingRequests, formatQuestionPreview, type AgentQuestionPreview } from "./threadStatus";
@@ -153,6 +156,9 @@ export const newCommandId = () => CommandId.make(crypto.randomUUID());
 
 const catalog = createEnvironmentCatalogAtoms(runtime);
 const shell = createEnvironmentShellAtoms(runtime);
+const threadFamilies = createThreadFamilyAtoms(runtime, shell.stateAtom);
+const olderSettled = createOlderSettledThreadAtoms(runtime, shell.stateAtom);
+const olderSettledLoader = createOlderSettledLoader({ registry, olderSettled, threadFamilies });
 const threads = createEnvironmentThreadStateAtoms(runtime);
 const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
 const session = createEnvironmentSessionAtoms(runtime);
@@ -279,8 +285,9 @@ function readRawShellSnapshot(id: EnvironmentId): {
   readonly active: readonly OrchestrationV2ThreadShell[];
   readonly archived: readonly OrchestrationV2ThreadShell[];
 } {
+  olderSettledLoader.ensureMounted(id);
   const state = read(shell.stateValueAtom(id));
-  const snapshot = Option.getOrUndefined(state.snapshot);
+  const snapshot = read(threadFamilies.snapshotAtom(id)) ?? Option.getOrUndefined(state.snapshot);
   const active = snapshot?.threads ?? [];
   const archivedSnapshot = AsyncResult.getOrElse(
     read(orchestration.archivedShellSnapshot({ environmentId: id, input: {} })),
@@ -299,7 +306,8 @@ function knownActiveThreadKeysAcrossEnvironments(primaryId: EnvironmentId): Read
   envIds.add(primaryId);
   const keys = new Set<string>();
   for (const envId of envIds) {
-    const snapshot = Option.getOrUndefined(read(shell.stateValueAtom(envId)).snapshot);
+    const snapshot =
+      read(threadFamilies.snapshotAtom(envId)) ?? Option.getOrUndefined(read(shell.stateValueAtom(envId)).snapshot);
     for (const thread of snapshot?.threads ?? []) {
       if (!thread.archivedAt) keys.add(threadNavKey(envId, thread.id));
     }
