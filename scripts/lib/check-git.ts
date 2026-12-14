@@ -33,6 +33,30 @@ export function tryGit(root: string, ...args: string[]): string | null {
 
 export const readGitRef = (root: string, spec: string): string | null => tryGit(root, "show", spec);
 
+/** One Git process for the repo-wide copy scan. Honor GIT_INDEX_FILE and
+ * read each blob by byte length so embedded delimiters cannot shift paths. */
+export function readIndexFiles(root: string, paths: readonly string[]): Map<string, string> {
+  const files = new Map<string, string>();
+  if (!paths.length) return files;
+  const data = execFileSync("git", ["cat-file", "--batch=%(objecttype) %(objectsize)", "-Z"], {
+    cwd: root,
+    input: paths.map((path) => `:${path}\0`).join(""),
+    maxBuffer: 64 << 20,
+  });
+  let offset = 0;
+  for (const path of paths) {
+    const headerEnd = data.indexOf(0, offset);
+    const match = /^blob (\d+)$/.exec(data.toString("ascii", offset, headerEnd));
+    if (!match) throw new Error(`Cannot read staged blob for ${path}`);
+    const start = headerEnd + 1;
+    const end = start + Number(match[1]);
+    if (data[end] !== 0) throw new Error(`Incomplete staged blob for ${path}`);
+    files.set(path, data.toString("utf8", start, end));
+    offset = end + 1;
+  }
+  return files;
+}
+
 export const readDisk = (root: string, path: string): string | null =>
   existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null;
 

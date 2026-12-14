@@ -27,6 +27,7 @@ import {
   ratchetFindings,
   readDisk,
   readGitRef,
+  readIndexFiles,
   runFindingCli,
   runRatchetedCheck,
 } from "./lib/check-git.ts";
@@ -158,7 +159,7 @@ function runT3SyncChecks(mode: CheckMode): InvariantProblem[] {
 }
 
 function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
-  const tracked = git(ROOT, "ls-files").split("\n").filter(Boolean);
+  const tracked = git(ROOT, "ls-files", "-z").split("\0").filter(Boolean);
   const out: InvariantProblem[] = [
     ...checkCaseCollisions(tracked),
     ...runDocPathChecks(tracked, mode),
@@ -185,9 +186,10 @@ function runRepoWideChecks(mode: CheckMode): InvariantProblem[] {
       ((p.startsWith("apps/") || p.startsWith("packages/")) && (p.endsWith(".svelte") || p.endsWith(".ts"))) ||
       (p.startsWith("apps/canvas-ipad/Sources/") && p.endsWith(".swift")),
   );
+  const staged = mode === "staged" ? readIndexFiles(ROOT, copyCandidates) : null;
   for (const path of copyCandidates) {
-    const text = readFileForMode(path, mode);
-    if (text !== null) out.push(...checkCopyCatalogRefs(path, text, catalogKeys));
+    const text = staged ? staged.get(path) : readDisk(ROOT, path);
+    if (text != null) out.push(...checkCopyCatalogRefs(path, text, catalogKeys));
   }
   return out;
 }

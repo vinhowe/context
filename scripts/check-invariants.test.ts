@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { mkDiskTempDir } from "./disk-tmp.ts";
+import { readIndexFiles } from "./lib/check-git.ts";
 import { ratchetInvariants } from "./check-invariants.ts";
 import {
   checkAgentContextBudget,
@@ -484,4 +489,21 @@ void describe("test-hygiene and suppression invariants", () => {
     `;
     assert.deepEqual(lintInvariantFile("packages/agents/src/components/Foo.svelte", good), []);
   });
+});
+
+void it("reads only staged bytes across multibyte content, unusual paths and partial edits", (t) => {
+  const { dir, cleanup } = mkDiskTempDir("index-files-");
+  t.after(cleanup);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
+  git("init", "-q");
+  const staged = new Map([
+    ["a file.ts", "café\0line\n"],
+    ["other\nname.swift", ""],
+    ["last.svelte", "<Text />"],
+  ]);
+  for (const [path, text] of staged) writeFileSync(join(dir, path), text);
+  git("add", ".");
+  writeFileSync(join(dir, "a file.ts"), "unstaged");
+  assert.deepEqual(readIndexFiles(dir, [...staged.keys()]), staged);
+  assert.throws(() => readIndexFiles(dir, ["untracked.ts"]), /untracked.ts/);
 });
