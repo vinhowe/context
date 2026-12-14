@@ -23,6 +23,7 @@ const config: KnipConfig = {
         "scripts/migrate-antigravity-chats.ts",
         "scripts/migrate-desktop-sessions.ts",
         "scripts/perf-report.ts",
+        "scripts/setup-worktree.ts",
         "scripts/verify-{canvas-web,html-in-canvas,render-parity}.ts",
         "scripts/**/*.test.ts",
       ],
