@@ -17,6 +17,7 @@ import {
   syncKnipCache,
   writeCheckCache,
 } from "./check-scope.ts";
+import { clearLegacyPrettierCache } from "./prepare-worktree.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const CACHE_ROOT = join(ROOT, "node_modules/.cache");
@@ -121,17 +122,7 @@ function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
     tasks.push([
       "format",
       "pnpm",
-      [
-        "exec",
-        "prettier",
-        "--check",
-        "--log-level",
-        "warn",
-        "--cache",
-        "--cache-location",
-        "node_modules/.cache/prettier",
-        ...plan.formatFiles,
-      ],
+      ["exec", "prettier", "--check", "--log-level", "warn", "--cache", ...plan.formatFiles],
     ]);
   }
 }
@@ -244,6 +235,7 @@ async function main(): Promise<number> {
     return 0;
   }
 
+  clearLegacyPrettierCache();
   const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts, base).map(runTask)));
   if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: opts.all, summary });
   return ok ? 0 : 1;

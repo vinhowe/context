@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { mkDiskTempDir } from "./disk-tmp.ts";
 
-void test("worktree setup isolates WASM writes, migrates the old link and retains local builds", (t) => {
+void test("worktree setup migrates legacy Prettier and WASM paths and preserves current caches and builds", (t) => {
   const { dir, cleanup } = mkDiskTempDir("prepare-worktree-");
   t.after(cleanup);
   const main = join(dir, "main");
@@ -17,7 +17,7 @@ void test("worktree setup isolates WASM writes, migrates the old link and retain
   mkdirSync(src, { recursive: true });
   writeFileSync(join(src, binary), "main");
   writeFileSync(join(main, "crates/canvas-wasm/Cargo.toml"), "");
-  writeFileSync(join(main, ".gitignore"), pkg + "/\ntarget\n");
+  writeFileSync(join(main, ".gitignore"), pkg + "/\ntarget\nnode_modules/\n");
   mkdirSync(join(main, "scripts"));
   copyFileSync(join(import.meta.dirname, "prepare-worktree.ts"), join(main, "scripts/prepare-worktree.ts"));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: main, encoding: "utf8" });
@@ -40,7 +40,13 @@ void test("worktree setup isolates WASM writes, migrates the old link and retain
       cwd: linked,
       env: { ...process.env, CARGO_TARGET_DIR: join(dir, "target") },
     });
+  const oldCache = join(linked, "node_modules/.cache/prettier");
+  mkdirSync(join(linked, "node_modules/.cache"), { recursive: true });
+  writeFileSync(oldCache, "old cache");
   prepare();
+  assert.equal(lstatSync(oldCache, { throwIfNoEntry: false }), undefined);
+  mkdirSync(oldCache);
+  writeFileSync(join(oldCache, ".prettier-cache"), "current cache");
   assert.equal(lstatSync(dst).isDirectory(), true);
   assert.equal(git("-C", linked, "status", "--porcelain"), "");
   rmSync(dst, { recursive: true });
@@ -49,6 +55,7 @@ void test("worktree setup isolates WASM writes, migrates the old link and retain
   assert.equal(readFileSync(join(dst, binary), "utf8"), "main");
   writeFileSync(join(dst, binary), "linked");
   prepare();
+  assert.equal(readFileSync(join(oldCache, ".prettier-cache"), "utf8"), "current cache");
   assert.equal(readFileSync(join(src, binary), "utf8"), "main");
   assert.equal(readFileSync(join(dst, binary), "utf8"), "linked");
 });

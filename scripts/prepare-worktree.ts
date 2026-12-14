@@ -29,6 +29,13 @@ function git(cwd: string, args: readonly string[]): string | null {
   }
 }
 
+// Older checks used a file where the Prettier CLI needs a directory.
+// Existing worktrees can run a check before their next install.
+export function clearLegacyPrettierCache(): void {
+  const cache = join(ROOT, "node_modules/.cache/prettier");
+  if (lstatSync(cache, { throwIfNoEntry: false })?.isFile()) rmSync(cache, { force: true });
+}
+
 function configureHooks(): void {
   if (git(ROOT, ["rev-parse", "--git-dir"])) {
     git(ROOT, ["config", "core.hooksPath", ".githooks"]);
@@ -149,6 +156,7 @@ function linkCargoTargetInWorktree(): void {
 }
 
 if (process.argv[1] === import.meta.filename) {
+  clearLegacyPrettierCache();
   configureHooks();
   hydrateSubmoduleInWorktree();
   seedWasmPkgInWorktree();
