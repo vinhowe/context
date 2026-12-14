@@ -37,11 +37,14 @@ jobs:
           retention-days: 1
 
   static:
-    name: Lint, Format, Design & Invariants
+    name: Lint, Format, Design, Invariants & Knip
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Compare the entire PR or push, including multi-commit pushes.
+          fetch-depth: 0
 
       - name: Checkout vendor/t3code submodule (non-recursive)
         run: git submodule update --init --depth=1 vendor/t3code
@@ -60,20 +63,28 @@ jobs:
 
       - run: pnpm lint
       - run: pnpm format:check
-      - run: pnpm check:design:all
-      - run: pnpm check:invariants
       - run: pnpm knip
       - run: pnpm knip:prod
 
+      - name: Design & invariant checks against event base
+        env:
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pnpm check:design:all
+          if [[ -n "$CHECK_BASE" && "$CHECK_BASE" != "0000000000000000000000000000000000000000" ]]; then
+            node scripts/check-invariants.ts --base="$CHECK_BASE"
+          else
+            node scripts/check-invariants.ts
+          fi
+
   typescript:
-    name: TypeScript & Svelte (Full Check)
+    name: TypeScript & Tests
     needs: wasm
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          # Compare the entire PR or push, including multi-commit pushes.
           fetch-depth: 0
 
       - name: Checkout vendor/t3code submodule (non-recursive)
@@ -96,10 +107,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Full checks and ratchets against the event base
-        env:
-          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: pnpm check --all --no-cache --since "$CHECK_BASE"
+      - run: pnpm typecheck
+      - run: pnpm test:all
+      - name: Script unit tests
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          node --test scripts/**/*.test.ts
 
   rust:
     name: Rust Workspace
