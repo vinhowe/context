@@ -200,6 +200,9 @@ void it("checks committed violations on a clean branch and rejects invalid basel
   assert.match(result.stdout, /design\/no-hardcoded-copy/);
   assert.match(result.stdout, /invariant\/no-main-thread-metal-wait/);
   assert.equal(result.status, 1);
+  assert.equal(result.stdout.match(/---- design ----/g)?.length, 1);
+  assert.equal(result.stdout.match(/---- invariants ----/g)?.length, 1);
+  assert.match(result.stdout, /FAIL +design .*\nFAIL +invariants /);
   assert.equal(check().status, 1);
   writeFileSync(file, "// fixed locally\n");
   assert.equal(check("--since", "HEAD~1").status, 0);

@@ -41,7 +41,6 @@ interface Result {
   readonly name: string;
   readonly ok: boolean;
   readonly ms: number;
-  readonly output: string;
 }
 
 function parseArgs(argv: readonly string[]): CliOpts {
@@ -186,8 +185,13 @@ function runTask([name, command, args]: Task): Promise<Result> {
     let output = "";
     child.stdout.on("data", (d: Buffer) => (output += d.toString()));
     child.stderr.on("data", (d: Buffer) => (output += d.toString()));
-    child.on("close", (code) => {
-      resolve({ name, ok: code === 0, ms: performance.now() - start, output });
+    child.on("error", (error) => (output += error.message));
+    child.on("close", (code, signal) => {
+      if (code !== 0) {
+        const reason = signal ? `Stopped by ${signal}` : `Exited with code ${String(code)}`;
+        console.log(`\n---- ${name} ----\n${output.trim() || reason}`);
+      }
+      resolve({ name, ok: code === 0, ms: performance.now() - start });
     });
   });
 }
@@ -228,7 +232,6 @@ function printPlan(plan: ScopePlan, tasks: readonly Task[], cacheHit: boolean): 
 }
 
 function reportResults(results: readonly Result[]): { ok: boolean; summary: string[] } {
-  for (const r of results.filter((x) => !x.ok)) console.log(`\n---- ${r.name} ----\n${r.output.trim()}`);
   const summary = results.map((r) => `${r.ok ? "ok  " : "FAIL"}  ${r.name.padEnd(13)} ${(r.ms / 1000).toFixed(1)}s`);
   console.log("");
   for (const line of summary) console.log(line);
