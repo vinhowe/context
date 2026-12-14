@@ -22,7 +22,7 @@ Two systems share this repo (`note-agent`, workspace scope `@context/*`):
 - **Delete rather than keep "just in case".** `pnpm knip` stays clean; event logs keep the facts, anything derived can return later.
 - **Behaviour changes are deliberate.** Changing what the sidebar shows or does means updating its behavior record in the same commit (`pnpm test:behavior --update`), and saying so.
 - **Done means seen working where it runs.** Verify on `photon` (Mac) or physical iPad before calling it done, without driving the user's screen while they're using it.
-- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. Edit hooks stay under a second; `pre-commit` and agent `Stop` hooks run changed-scoped, cached `pnpm check` (~4–6s warm, instant when cached) plus `just check-rust` when Rust changes. Anything slower (`pnpm test:behavior`, `pnpm check --all`) stays opt-in.
+- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. Edit hooks stay under a second; `pre-commit` and agent `Stop` hooks run changed-scoped, cached `pnpm check` (~4–6s warm, instant when cached) and pre-commit adds `just check-rust` for staged Rust changes. Anything slower (`pnpm test:behavior`, `pnpm check --all`) stays opt-in.
 - **`/tmp` on `neutron` is RAM+swap `tmpfs` (7.8 GiB).** Never put Cargo builds, git worktrees, Chromium profiles, or large caches in `/tmp` — pass `TMPDIR=$HOME/.cache/tmp` (and use `scripts/disk-tmp.ts` in Node scripts).
 
 ## Taste & UI Guardrails
@@ -33,7 +33,7 @@ Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome
 
 ## Commands
 
-- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped and cached `types`, `lint`, `format`, `knip`, `knip:prod`, `design`, `invariants`, and `tests` (`--all` runs the full monorepo + Vitest suites; `--no-cache` bypasses the cache).
+- `pnpm check` (note: in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped and cached `types`, `lint`, `format`, `knip`, `knip:prod`, `design`, `invariants`, and `tests` (`--all` runs the full workspace suites, `--no-cache` bypasses the passing-run cache). Use `pnpm check --since main` to cover committed changes alongside local edits. On a fresh clone, follow [setup](README.md#install--verify) first.
 - `just check-rust` / `just build-wasm` / `just check-pr` / `just verify-render-parity`: Rust fmt + panic-free/Sans-IO clippy + tests, WASM build, full Canvas PR gate, and Tier 2 render parity.
 - `scripts/build-ipad.sh [sim|device]`, `scripts/shot-ipad.sh --help`, `scripts/test-ipad.sh --help`: build, headless screenshot, and test the iPad app on `photon` via strictly headless `xcrun simctl` (**never `open -a Simulator`**; scripts disable audio/media LaunchDaemons and live sync automatically). Run interactive remote-Mac (`photon`/`muon`) debug loops flat (top-level or 1-hop) rather than behind nested subagents.
 - `pnpm test:behavior` (~600-step sidebar record, ~15s; `--update`, `--against <ref>`); `pnpm -C apps/sidebar test:perf` (~2 min); `pnpm usage` (opt-in read-only feature usage from photon).
