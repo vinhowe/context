@@ -58,6 +58,10 @@ pnpm install --frozen-lockfile
 # Required by the Canvas web tests. Rebuild after engine or binding changes.
 just build-wasm
 
+# Preview changed files, selected checks and optional follow-ups without running them
+pnpm check --plan
+pnpm check --plan --since main
+
 # Fast check of local edits, or committed changes when clean
 pnpm check
 

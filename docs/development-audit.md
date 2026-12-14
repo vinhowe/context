@@ -41,7 +41,7 @@ Two runs of `pnpm test:behavior` on the assigned renderer produced identical fai
 
 [The planner](../scripts/check-scope.ts) already follows transitive workspace dependencies. A UI primitive selected five workspaces in a dry inspection. A T3 gitlink, Canvas bindings manifest or copy catalog selected zero workspace suites and zero script suites. Repo-wide invariants still run. Some of the most important dependencies sit outside package manifests.
 
-Add a read-only `pnpm check --plan` using the same planner that executes the work. Share its decisions with CI as T3 does in its [changed checker](../vendor/t3code/scripts/check-changed.ts) and [CI mapping](../vendor/t3code/.github/scripts/ci-changes.cjs). Exercise these examples as table-driven tests before skipping any CI job.
+The read-only `pnpm check --plan` now uses the same planner that executes the work. Its separate verification suggestions are advisory. Next, share its decisions with CI as T3 does in its [changed checker](../vendor/t3code/scripts/check-changed.ts) and [CI mapping](../vendor/t3code/.github/scripts/ci-changes.cjs). Exercise these examples as table-driven tests before skipping any CI job.
 
 | Input | Additional evidence the plan should select or recommend |
 | --- | --- |
