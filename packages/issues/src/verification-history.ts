@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { cleanGitEnv } from "./store.ts";
 import type { Issue } from "./types.ts";
 
-type HistoryRow =
+export type HistoryRow =
   | { id: string; recorded: null; status: "unrecorded" }
   | { id: string; recorded: string; status: "unresolved" | "unmatched" }
   | { id: string; recorded: string; status: "ancestor" | "patch-match"; matched: string };

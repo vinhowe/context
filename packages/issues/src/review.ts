@@ -1,17 +1,17 @@
-// Batched verification review surface (`pnpm issue review [--app X] [--tag T] [--html [path]] [--json]`).
-// Groups awaiting-verification issues by runtime surface, checks main reachability, and optionally
-// renders a self-contained vim-navigable HTML dashboard with inline before/after screenshots and
-// one-click batch close/reject command generation.
+// Batched verification review surface (`pnpm issue review [--app X] [--tag T] [--against <ref>] [--html [path]] [--json]`).
+// Groups awaiting-verification issues by runtime surface, reuses `compareVerificationHistory` to
+// detect both direct ancestors and rewritten patch matches against a target ref (default `main`),
+// and optionally renders a self-contained vim-navigable HTML dashboard with inline screenshots.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { flagOne, hasFlag, type ParsedArgs } from "./cli.ts";
 import type { CliEnv } from "./cli-commands.ts";
 import { upstreamProblems, verifyQueue, type IssueFilter } from "./graph.ts";
-import { isGitCommitOnMain } from "./store.ts";
 import { assetMimeType, attachmentName, isVideoAssetExt, type Issue, type IssueAttachment } from "./types.ts";
+import { compareVerificationHistory, type HistoryRow } from "./verification-history.ts";
 
-type CommitReachability = "on-main" | "unmerged" | "none" | "unknown";
+type HistoryStatus = HistoryRow["status"] | "unknown";
 
 interface ReviewItem {
   readonly id: string;
@@ -20,7 +20,8 @@ interface ReviewItem {
   readonly tags: readonly string[];
   readonly verifiedAt?: string | undefined;
   readonly verifiedCommit?: string | undefined;
-  readonly reachability: CommitReachability;
+  readonly historyStatus: HistoryStatus;
+  readonly matchedCommit?: string | undefined;
   readonly note?: string | undefined;
   readonly proof?: string | undefined;
   readonly attachments: readonly (IssueAttachment & { readonly path: string })[];
@@ -30,6 +31,11 @@ interface ReviewItem {
 interface ReviewGroup {
   readonly surface: string;
   readonly items: readonly ReviewItem[];
+}
+
+interface ReviewMeta {
+  readonly againstRef?: string | undefined;
+  readonly targetCommit?: string | undefined;
 }
 
 const SURFACE_ORDER = ["sidebar", "agents", "canvas", "canvas-ipad", "issues", "repo"] as const;
@@ -54,21 +60,21 @@ export function buildReviewGroups(
   opts: {
     readonly filter?: IssueFilter | undefined;
     readonly assetPath: (name: string) => string;
-    readonly checkOnMain: (commit: string) => boolean | null;
+    readonly historyRows?: readonly HistoryRow[] | undefined;
   },
 ): ReviewGroup[] {
   const queue = verifyQueue(issues, opts.filter);
+  const historyById = new Map((opts.historyRows ?? []).map((row) => [row.id, row]));
   const bySurface = new Map<string, ReviewItem[]>();
 
   for (const issue of queue) {
     const surface = surfaceForIssue(issue);
     const latest = issue.verifications?.at(-1);
     const commit = issue.verifiedCommit ?? latest?.commit;
-    let reachability: CommitReachability = "none";
-    if (commit) {
-      const onMain = opts.checkOnMain(commit);
-      reachability = onMain === true ? "on-main" : onMain === false ? "unmerged" : "unknown";
-    }
+    const history = historyById.get(issue.id);
+    const historyStatus: HistoryStatus = history ? history.status : commit ? "unknown" : "unrecorded";
+    const matchedCommit =
+      history && (history.status === "ancestor" || history.status === "patch-match") ? history.matched : undefined;
     const attachments = issue.attachments.map((a) => ({ ...a, path: opts.assetPath(attachmentName(a)) }));
     const warnings = upstreamProblems(issue, issues).map(
       (p) => `upstream ${p.blockerId} is ${p.status}${p.reopenNote ? `: ${p.reopenNote}` : ""}`,
@@ -80,7 +86,8 @@ export function buildReviewGroups(
       tags: issue.tags,
       ...(issue.verifiedAt ? { verifiedAt: issue.verifiedAt } : {}),
       ...(commit ? { verifiedCommit: commit } : {}),
-      reachability,
+      historyStatus,
+      ...(matchedCommit ? { matchedCommit } : {}),
       ...(latest?.note ? { note: latest.note } : {}),
       ...(latest?.proof ? { proof: latest.proof } : {}),
       attachments,
@@ -96,11 +103,21 @@ export function buildReviewGroups(
     .map(([surface, items]) => ({ surface, items }));
 }
 
-export function formatReviewText(groups: readonly ReviewGroup[]): string {
+function formatHistoryLabel(item: Pick<ReviewItem, "historyStatus" | "matchedCommit">): string {
+  if (item.historyStatus === "patch-match" && item.matchedCommit) {
+    return `patch-match ${item.matchedCommit.slice(0, 8)}`;
+  }
+  return item.historyStatus;
+}
+
+export function formatReviewText(groups: readonly ReviewGroup[], meta: ReviewMeta = {}): string {
   const total = groups.reduce((sum, g) => sum + g.items.length, 0);
   if (total === 0) return "No issues awaiting verification.";
+  const targetSuffix = meta.againstRef
+    ? ` against ${meta.againstRef}${meta.targetCommit ? ` (${meta.targetCommit.slice(0, 8)})` : ""}`
+    : "";
   const lines: string[] = [
-    `Verification review queue (${String(total)} issues across ${String(groups.length)} surfaces)`,
+    `Verification review queue (${String(total)} issues across ${String(groups.length)} surfaces${targetSuffix})`,
     "",
   ];
   for (const group of groups) {
@@ -108,11 +125,11 @@ export function formatReviewText(groups: readonly ReviewGroup[]): string {
     for (const item of group.items) {
       const sha = item.verifiedCommit ? item.verifiedCommit.slice(0, 8) : "no-commit";
       const imgCount = item.attachments.length;
-      const meta = [sha, item.reachability, imgCount > 0 ? `${String(imgCount)} attachment(s)` : null]
+      const metaParts = [sha, formatHistoryLabel(item), imgCount > 0 ? `${String(imgCount)} attachment(s)` : null]
         .filter((v): v is string => v !== null)
         .join(", ");
       const firstTitle = item.title.split("\n")[0] ?? item.title;
-      lines.push(`  ${item.id}  ${firstTitle} [${meta}]`);
+      lines.push(`  ${item.id}  ${firstTitle} [${metaParts}]`);
       if (item.note) {
         const firstLine = item.note.split("\n")[0] ?? "";
         lines.push(`    note: ${firstLine}`);
@@ -155,8 +172,11 @@ function renderAttachmentHtml(att: IssueAttachment & { readonly path: string }):
   return `<figure class="shot"><img src="${escapeHtml(src)}" alt="${caption}" loading="lazy" /><figcaption>${caption}</figcaption></figure>`;
 }
 
-export function renderReviewHtml(groups: readonly ReviewGroup[]): string {
+export function renderReviewHtml(groups: readonly ReviewGroup[], meta: ReviewMeta = {}): string {
   const total = groups.reduce((sum, g) => sum + g.items.length, 0);
+  const headingSuffix = meta.againstRef
+    ? ` against ${escapeHtml(meta.againstRef)}${meta.targetCommit ? ` (${escapeHtml(meta.targetCommit.slice(0, 8))})` : ""}`
+    : "";
   const pills = [
     `<button type="button" class="pill active" data-surface="all">All (${String(total)})</button>`,
     ...groups.map(
@@ -169,7 +189,13 @@ export function renderReviewHtml(groups: readonly ReviewGroup[]): string {
     .flatMap((g) =>
       g.items.map((item) => {
         const sha = item.verifiedCommit ? item.verifiedCommit.slice(0, 8) : "no commit";
-        const badgeClass = item.reachability === "on-main" ? "ok" : item.reachability === "unmerged" ? "warn" : "muted";
+        const badgeClass =
+          item.historyStatus === "ancestor" || item.historyStatus === "patch-match"
+            ? "ok"
+            : item.historyStatus === "unmatched" || item.historyStatus === "unresolved"
+              ? "warn"
+              : "muted";
+        const badgeLabel = formatHistoryLabel(item);
         const shots = item.attachments.length
           ? `<div class="shots">${item.attachments.map(renderAttachmentHtml).join("")}</div>`
           : "";
@@ -180,7 +206,7 @@ export function renderReviewHtml(groups: readonly ReviewGroup[]): string {
   <header class="card-head">
     <div class="meta-row">
       <span class="chip">${escapeHtml(item.surface)}</span>
-      <span class="chip ${badgeClass}">${escapeHtml(item.reachability)}</span>
+      <span class="chip ${badgeClass}">${escapeHtml(badgeLabel)}</span>
       <span class="id">${escapeHtml(item.id)}</span>
       <span class="sha">${escapeHtml(sha)}</span>
     </div>
@@ -235,7 +261,7 @@ export function renderReviewHtml(groups: readonly ReviewGroup[]): string {
 <body>
 <div class="wrap">
   <div class="top">
-    <h1>Verification Review (${String(total)})</h1>
+    <h1>Verification Review (${String(total)})${headingSuffix}</h1>
     <div class="pills">${pills}</div>
   </div>
   <main id="list">${cards || "<p>No issues awaiting verification.</p>"}</main>
@@ -325,27 +351,49 @@ function defaultReviewHtmlPath(): string {
 export function cmdReview(env: CliEnv, args: ParsedArgs): number {
   const app = flagOne(args, "app");
   const tag = flagOne(args, "tag");
+  const explicitAgainst = flagOne(args, "against");
+  if (hasFlag(args, "against") && !explicitAgainst) {
+    env.err("--against requires a local Git revision");
+    return 1;
+  }
+  const againstRef = explicitAgainst ?? "main";
   const filter: IssueFilter = {
     ...(app ? { app } : {}),
     ...(tag ? { tag } : {}),
   };
   const issues = env.store.project();
+  const queue = verifyQueue(issues, filter);
+
+  let historyRows: readonly HistoryRow[] | undefined;
+  let targetCommit: string | undefined;
+  try {
+    const report = compareVerificationHistory(env.cwd, queue, againstRef);
+    historyRows = report.rows;
+    targetCommit = report.target;
+  } catch (err) {
+    if (explicitAgainst) {
+      env.err(err instanceof Error ? err.message : String(err));
+      return 1;
+    }
+  }
+
+  const meta: ReviewMeta = targetCommit ? { againstRef, targetCommit } : {};
   const groups = buildReviewGroups(issues, {
     filter,
     assetPath: (name) => env.store.assets.path(name),
-    checkOnMain: (commit) => isGitCommitOnMain(commit, env.cwd),
+    historyRows,
   });
 
   if (hasFlag(args, "html")) {
     const rawOut = flagOne(args, "html") ?? args.positional[0];
     const outPath = rawOut ? resolve(env.cwd, rawOut) : defaultReviewHtmlPath();
     mkdirSync(dirname(outPath), { recursive: true });
-    writeFileSync(outPath, renderReviewHtml(groups), "utf8");
+    writeFileSync(outPath, renderReviewHtml(groups, meta), "utf8");
     const total = groups.reduce((sum, g) => sum + g.items.length, 0);
     env.out(`wrote verification review (${String(total)} issues) to ${outPath}`);
     return 0;
   }
 
-  env.out(hasFlag(args, "json") ? JSON.stringify(groups, null, 2) : formatReviewText(groups));
+  env.out(hasFlag(args, "json") ? JSON.stringify({ ...meta, groups }, null, 2) : formatReviewText(groups, meta));
   return 0;
 }

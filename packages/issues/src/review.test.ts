@@ -13,7 +13,7 @@ function makeTempDir(prefix: string): string {
 }
 
 describe("issue review", () => {
-  it("groups verify items by surface, reports commit reachability, and renders HTML review pack", () => {
+  it("groups verify items by surface, reports verification-history status including patch-match, and renders HTML", () => {
     const dir = makeTempDir("issues-review-");
     try {
       const store = new IssueStore(dir);
@@ -78,20 +78,37 @@ describe("issue review", () => {
 
       const groups = buildReviewGroups(store.project(), {
         assetPath: (name) => store.assets.path(name),
-        checkOnMain: (sha) => sha.startsWith("aaaa"),
+        historyRows: [
+          {
+            id: "ctx-111111",
+            recorded: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            status: "ancestor",
+            matched: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          },
+          {
+            id: "ctx-222222",
+            recorded: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            status: "patch-match",
+            matched: "cccccccccccccccccccccccccccccccccccccccc",
+          },
+        ],
       });
 
       expect(groups.map((g) => g.surface)).toEqual(["sidebar", "canvas-ipad"]);
-      expect(groups[0]?.items[0]?.reachability).toBe("on-main");
-      expect(groups[1]?.items[0]?.reachability).toBe("unmerged");
+      expect(groups[0]?.items[0]?.historyStatus).toBe("ancestor");
+      expect(groups[1]?.items[0]?.historyStatus).toBe("patch-match");
+      expect(groups[1]?.items[0]?.matchedCommit).toBe("cccccccccccccccccccccccccccccccccccccccc");
 
-      const text = formatReviewText(groups);
+      const meta = { againstRef: "main", targetCommit: "dddddddddddddddddddddddddddddddddddddddd" };
+      const text = formatReviewText(groups, meta);
+      expect(text).toMatch(/against main \(dddddddd\)/);
       expect(text).toMatch(/## sidebar \(1\)/);
-      expect(text).toMatch(/ctx-111111  Fix sidebar focus sync \[aaaaaaaa, on-main, 1 attachment\(s\)\]/);
-      expect(text).toMatch(/ctx-222222.*unmerged/);
+      expect(text).toMatch(/ctx-111111  Fix sidebar focus sync \[aaaaaaaa, ancestor, 1 attachment\(s\)\]/);
+      expect(text).toMatch(/ctx-222222.*patch-match cccccccc/);
 
-      const html = renderReviewHtml(groups);
-      expect(html).toMatch(/Verification Review \(2\)/);
+      const html = renderReviewHtml(groups, meta);
+      expect(html).toMatch(/Verification Review \(2\) against main \(dddddddd\)/);
+      expect(html).toMatch(/patch-match cccccccc/);
       expect(html).toMatch(/data:image\/png;base64,/);
       expect(html).toMatch(/Approve \(c\)/);
 
@@ -106,6 +123,16 @@ describe("issue review", () => {
       expect(code).toBe(0);
       expect(existsSync(htmlOut)).toBe(true);
       expect(readFileSync(htmlOut, "utf8")).toMatch(/ctx-111111/);
+
+      const badErrors: string[] = [];
+      const badCode = runCli(["review", "--against", "nonexistent-ref"], {
+        dir,
+        cwd: dir,
+        out: () => undefined,
+        err: (s) => badErrors.push(s),
+      });
+      expect(badCode).toBe(1);
+      expect(badErrors[0]).toMatch(/Cannot resolve verification target/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -76,7 +76,8 @@ const HELP = `Usage: pnpm issue <command> [args]
   list [--status S] [--app X] [--tag T] [--all] [--json] List issues (default: active)
   vq | verify-queue [--app X] [--tag T] [--json]         Topologically ordered verify queue
     [--against <ref>]                                    Compare recorded commits with local history (read only)
-  review [--app X] [--tag T] [--html [path]] [--json]    Batched surface-grouped verification review pack
+  review [--app X] [--tag T] [--against <ref>] [--html [path]] [--json]
+                                                         Batched surface-grouped verification review pack
   show <id> [--json]                                     Full issue detail & image paths
   add "<title>" [--body <text|->] [--body-file <path>] [--app X] [--tag T]...
                                                          Create an issue (--later parks ideas)
