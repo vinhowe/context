@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Quiet issue-queue context hook for Claude Code (UserPromptSubmit -> stdout line)
 // and Antigravity (PreInvocation/SessionStart -> JSON injectSteps).
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { IssueStore, listIssues, readyIssues, resolveIssuesDir, verifyQueue } from "../packages/issues/src/index.ts";
 
@@ -45,24 +47,29 @@ function formatSummary(cwd: string): string {
   if (ready.length) parts.push(`${String(ready.length)} ready (${readyBreakdown(ready)})`);
   if (active.length) parts.push(`${String(active.length)} in progress`);
   if (verify.length) parts.push(`${String(verify.length)} awaiting verify`);
-  return parts.length ? `[issues] ${parts.join(", ")} — run: pnpm issue ready` : "";
+  const command = ready.length ? "ready" : active.length ? "list --status in_progress" : "vq";
+  return parts.length ? `[issues] ${parts.join(", ")} (pnpm issue ${command})` : "";
 }
 
 function dedupeAgyTurn(payload: Record<string, unknown>, msg: string): boolean {
   if (payload.hookEventName !== "PreInvocation") return false;
-  const rawConv =
-    typeof payload.conversationId === "string" && payload.conversationId ? payload.conversationId : "default";
-  const conv = rawConv.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const cachePath = `/tmp/agy-issues-hook-${conv}.json`;
+  if (typeof payload.conversationId !== "string" || !payload.conversationId) return false;
+  const cache = join(homedir(), ".cache/note-agent/issue-hooks");
+  const key = createHash("sha256").update(payload.conversationId).digest("hex");
+  const cachePath = join(cache, key);
   const turn = typeof payload.lastUserInput === "string" ? payload.lastUserInput : "";
+  // A repeated prompt with a new queue state still needs fresh context.
+  const digest = createHash("sha256")
+    .update(JSON.stringify([turn, msg]))
+    .digest("hex");
   try {
-    const prev = JSON.parse(readFileSync(cachePath, "utf8")) as { turn?: unknown; msg?: unknown };
-    if (prev.turn === turn && prev.msg === msg) return true;
+    if (readFileSync(cachePath, "utf8") === digest) return true;
   } catch {
     // Missing or unreadable cache.
   }
   try {
-    writeFileSync(cachePath, JSON.stringify({ turn, msg }), "utf8");
+    mkdirSync(cache, { recursive: true, mode: 0o700 });
+    writeFileSync(cachePath, digest, { mode: 0o600 });
   } catch {
     // Ignore cache write errors.
   }
