@@ -37,6 +37,7 @@ import {
 } from "./store.ts";
 import { ISSUE_STATUSES, type Issue, type IssueContext, type IssueStatus } from "./types.ts";
 import { buildCreateIssueOp, compact } from "./validate.ts";
+import { compareVerificationHistory, formatVerificationHistory } from "./verification-history.ts";
 
 export interface CliEnv extends TextSourceEnv {
   store: IssueStore;
@@ -101,6 +102,21 @@ export function cmdList(env: CliEnv, args: ParsedArgs, mode: "ready" | "list" | 
       : mode === "vq"
         ? verifyQueue(issues, filter)
         : listIssues(issues, filter, hasFlag(args, "all"));
+  if (hasFlag(args, "against")) {
+    const ref = flagOne(args, "against")?.trim();
+    if (mode !== "vq" || !ref) {
+      env.err("usage: pnpm issue vq --against <ref>");
+      return 1;
+    }
+    try {
+      const report = compareVerificationHistory(env.cwd, rows, ref);
+      env.out(hasFlag(args, "json") ? JSON.stringify(report, null, 2) : formatVerificationHistory(report));
+      return 0;
+    } catch (error) {
+      env.err(error instanceof Error ? error.message : String(error));
+      return 1;
+    }
+  }
   env.out(
     hasFlag(args, "json")
       ? JSON.stringify(rows, null, 2)
