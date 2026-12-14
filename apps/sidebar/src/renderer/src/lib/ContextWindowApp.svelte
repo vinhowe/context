@@ -805,7 +805,12 @@
       {/snippet}
       {#snippet canvas({ active })}
         {#if storeReady}
-          <EmbeddedCanvas {active} hostConfig={canvasHostConfig} onActiveChange={canvasPalette.setActive} />
+          <EmbeddedCanvas
+            {active}
+            visible={active}
+            hostConfig={canvasHostConfig}
+            onActiveChange={canvasPalette.setActive}
+          />
         {/if}
       {/snippet}
       {#snippet browserHeader()}

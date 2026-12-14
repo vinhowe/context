@@ -5,16 +5,33 @@
   import CanvasViewportLayers from "#lib/components/CanvasViewportLayers.svelte";
   import { type CanvasHostConfig, setCanvasHostConfig } from "#lib/host-config";
 
-  const { active = true, hostConfig }: { active?: boolean | undefined; hostConfig?: CanvasHostConfig | undefined } =
-    $props();
+  const {
+    active = true,
+    visible = true,
+    hostConfig,
+  }: {
+    active?: boolean | undefined;
+    visible?: boolean | undefined;
+    hostConfig?: CanvasHostConfig | undefined;
+  } = $props();
   setCanvasHostConfig(untrack(() => hostConfig));
 
-  const session = new CanvasSessionController(untrack(() => active));
+  const session = new CanvasSessionController(
+    untrack(() => active),
+    untrack(() => visible),
+  );
   let canvasEl: HTMLCanvasElement | undefined = $state();
 
+  // invariant-ignore: no-unreasoned-effect -- syncs host focus state into external input/runtime controller
   $effect(() => {
     const isActive = active;
     untrack(() => session.setActive(isActive));
+  });
+
+  // invariant-ignore: no-unreasoned-effect -- syncs host visibility state into external WebGPU RAF loop and live-frame coordinator
+  $effect(() => {
+    const isVisible = visible;
+    untrack(() => session.setVisible(isVisible));
   });
 
   onMount(() => (canvasEl ? session.mount(canvasEl) : undefined));

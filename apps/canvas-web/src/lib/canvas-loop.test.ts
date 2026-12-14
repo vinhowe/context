@@ -325,4 +325,59 @@ void describe("createCanvasRafLoop", () => {
     assert.equal(clock, 530);
     loop.stop();
   });
+
+  void it("renders and flushes frames when visible is true even if keyboard focus is false, and pauses when hidden", () => {
+    const dom = installFakeDom();
+    cleanup = dom.restore;
+    const abort = new AbortController();
+    let visible = true;
+    let stepCalls = 0;
+    let flushCalls = 0;
+
+    const loop = createCanvasRafLoop({
+      signal: abort.signal,
+      isVisible: () => visible,
+      isActive: () => false,
+      input: {
+        flushFrame: () => {
+          flushCalls += 1;
+          return false;
+        },
+        hasPendingFrame: () => false,
+      },
+      onDirty: () => undefined,
+      onStep: () => {
+        stepCalls += 1;
+        return false;
+      },
+    });
+
+    // Unfocused but visible split pane must render initial frame and flush scheduled wheel/pan frames.
+    loop.start();
+    assert.equal(dom.pendingCount(), 1);
+    assert.equal(dom.flushNext(100), true);
+    assert.equal(stepCalls, 1);
+    assert.equal(flushCalls, 1);
+
+    // Wheel/pan on unfocused visible pane schedules and flushes immediately.
+    loop.schedule();
+    assert.equal(dom.pendingCount(), 1);
+    assert.equal(dom.flushNext(116), true);
+    assert.equal(stepCalls, 2);
+    assert.equal(flushCalls, 2);
+
+    // Genuinely hidden keep-alive tab (visible = false) must not arm RAF.
+    visible = false;
+    loop.schedule();
+    assert.equal(dom.pendingCount(), 0);
+    assert.equal(stepCalls, 2);
+
+    // Returning to visible resumes cleanly.
+    visible = true;
+    loop.schedule();
+    assert.equal(dom.pendingCount(), 1);
+    assert.equal(dom.flushNext(132), true);
+    assert.equal(stepCalls, 3);
+    loop.stop();
+  });
 });

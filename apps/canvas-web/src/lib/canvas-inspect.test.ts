@@ -224,6 +224,7 @@ void describe("window.__canvasInspect, setDpr, and inline-edit sync", () => {
           vim_mode: false,
         },
         active: true,
+        visible: true,
         hideReticle: false,
         editState: { isEditingAny: false, editingSectionId: null, editingConnectorId: null, hasActiveWidget: false },
         spacePanning: false,

@@ -25,6 +25,14 @@ void describe("canvas shell key coordination", () => {
     assert.match(chrome, /<PerfHud[\s\S]*active=\{session\.active\}/);
   });
 
+  void it("separates RAF visibility from keyboard focus so unfocused split panes still render and hover-pan", () => {
+    const runtime = readFileSync(resolve(import.meta.dirname, "./canvas-runtime.ts"), "utf8");
+    const session = readFileSync(resolve(import.meta.dirname, "./canvas-session.svelte.ts"), "utf8");
+    assert.match(runtime, /createCanvasRafLoop\(\{[\s\S]*isVisible:\s*\(\)\s*=>\s*session\.visible/);
+    assert.match(runtime, /buildInputController[\s\S]*isActive:\s*\(\)\s*=>\s*s\.active/);
+    assert.match(session, /liveWidgetsYielded\s*=\s*\$derived\(\s*!this\.visible/);
+  });
+
   void it("keeps Mod+G, Mod+Shift+G, and bare tool keys eligible for canvas input outside typing targets", () => {
     const makeKey = (init: Partial<KeyboardEvent>): KeyboardEvent =>
       ({

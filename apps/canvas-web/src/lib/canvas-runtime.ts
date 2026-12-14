@@ -64,6 +64,7 @@ export interface CanvasRuntimeSession {
   readonly toolMode: ToolMode;
   readonly toolPrefs: ToolPrefsSnapshot;
   readonly active: boolean;
+  readonly visible: boolean;
   readonly hideReticle: boolean;
   readonly editState: CanvasEditState;
   spacePanning: boolean;
@@ -420,7 +421,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
 
   const presenceTracker = attachViewportPresenceTracker(el, {
     getSync: () => session.syncTransport,
-    isActive: () => session.active,
+    isActive: () => session.visible,
   });
   session.reportEmbeddedPresence = (x, y) => presenceTracker.reportEmbeddedPoint(x, y);
 
@@ -520,7 +521,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
   loop = createCanvasRafLoop({
     signal: abort.signal,
     targetEl: el,
-    isActive: () => session.active,
+    isVisible: () => session.visible,
     input,
     onDirty: markDirty,
     onWake: (scheduledAtMs, idleSleepMs) => profiler.noteWakeFromIdle(scheduledAtMs, idleSleepMs),

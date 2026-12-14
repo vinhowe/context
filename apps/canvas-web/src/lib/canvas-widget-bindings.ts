@@ -196,7 +196,7 @@ function buildBoundWidgetController(
     },
     updateWidgetState: (id, json, summary) => commitWidgetState(s, id, json, summary),
     updateWidgetRuntime: (commit) => s.bridge?.updateWidgetRuntime(commit) ?? false,
-    isReadOnly: () => s.bootSession.readOnly || !s.active,
+    isReadOnly: () => s.bootSession.readOnly || !s.visible,
     captureLiveSnapshot: (nodeId) => s.renderer?.captureLiveWidgetSnapshot?.(nodeId) ?? null,
     captureRasterSnapshot: (req) =>
       s.renderer?.supportsHtmlInCanvas
@@ -269,7 +269,7 @@ export function createCanvasWidgetBindings(s: CanvasSessionController): CanvasWi
   const widgetCtrl = buildBoundWidgetController(s, (next) => {
     latestView = next;
     s.widgetView = next;
-    s.liveFrameCoord?.syncWidgets(next.widgets, next.active?.node_id ?? null, s.active, s.cameraMoving);
+    s.liveFrameCoord?.syncWidgets(next.widgets, next.active?.node_id ?? null, s.visible, s.cameraMoving);
   });
   const handleWidgetInteracted = (nodeId: string): void => {
     blurActiveWidgetElement(nodeId);

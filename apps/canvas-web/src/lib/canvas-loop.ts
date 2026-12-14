@@ -3,6 +3,7 @@ import { observeDarkTheme } from "./dom-observers.ts";
 interface LoopHooks {
   signal: AbortSignal;
   targetEl?: Element | undefined;
+  isVisible?: (() => boolean) | undefined;
   isActive?: (() => boolean) | undefined;
   now?: (() => number) | undefined;
   input: {
@@ -14,16 +15,29 @@ interface LoopHooks {
   onStep: (dtSecs: number, isDark: boolean, frameStartMs?: number) => boolean;
 }
 
+function isDocumentHidden(): boolean {
+  return typeof document !== "undefined" && Boolean(document.hidden);
+}
+
 function attachWakeListeners(targetEl: Element | undefined, wake: () => void): () => void {
   const visualViewport = window.visualViewport;
   const resizeObserver = targetEl && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => wake()) : null;
   if (resizeObserver && targetEl) resizeObserver.observe(targetEl);
+  const onVisibility = (): void => {
+    if (!isDocumentHidden()) wake();
+  };
   window.addEventListener("resize", wake);
   visualViewport?.addEventListener("resize", wake);
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", onVisibility);
+  }
   return () => {
     resizeObserver?.disconnect();
     window.removeEventListener("resize", wake);
     visualViewport?.removeEventListener("resize", wake);
+    if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+      document.removeEventListener("visibilitychange", onVisibility);
+    }
   };
 }
 
@@ -35,8 +49,12 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   let inTick = false;
   let lastTickMs = 0;
   let lastActivityMs = 0;
-  const active = (): boolean => (hooks.isActive ? hooks.isActive() : true);
-  const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0 && !inTick && active();
+  const visible = (): boolean => {
+    if (isDocumentHidden()) return false;
+    if (hooks.isVisible) return hooks.isVisible();
+    return hooks.isActive ? hooks.isActive() : true;
+  };
+  const canArm = (): boolean => started && !hooks.signal.aborted && rafId === 0 && !inTick && visible();
   const wake = (): void => {
     hooks.onDirty();
     schedule();
@@ -44,7 +62,7 @@ export function createCanvasRafLoop(hooks: LoopHooks): { start: () => void; stop
   const darkTheme = observeDarkTheme(wake);
   const tick = (nowMs: number): void => {
     rafId = 0;
-    if (!started || hooks.signal.aborted || !active()) return;
+    if (!started || hooks.signal.aborted || !visible()) return;
     inTick = true;
     const tickStartMs = getNow();
     const dtSecs = lastTickMs > 0 ? Math.min(Math.max((nowMs - lastTickMs) / 1000, 0), 0.1) : 0;

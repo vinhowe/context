@@ -421,6 +421,7 @@
         <EmbeddedCanvas
           bind:this={canvasRef}
           active={focused}
+          visible={true}
           hostConfig={ctrl.canvasHostConfig(canvasBoardId)}
           onActiveChange={ctrl.canvasPalette.setActive}
         />

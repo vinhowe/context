@@ -95,6 +95,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   bootSession = $state<ResolvedBootSession>(DEFAULT_BOOT_SESSION);
   meta = $state<BoardMetaState>(EMPTY_BOARD_META);
   active = $state(true);
+  visible = $state(true);
   editingSectionId = $state<string | null>(null);
   editingConnectorId = $state<string | null>(null);
   editingWidgetId = $state<string | null>(null);
@@ -133,8 +134,9 @@ export class CanvasSessionController implements CanvasRuntimeSession {
 
   private readonly widgetCtrl: CanvasWidgetBindings["widgetCtrl"];
 
-  constructor(initialActive = true) {
+  constructor(initialActive = true, initialVisible = true) {
     this.active = initialActive;
+    this.visible = initialVisible;
     const widgetBindings = createCanvasWidgetBindings(this);
     this.widgetBindings = widgetBindings;
     this.widgetCtrl = widgetBindings.widgetCtrl;
@@ -236,7 +238,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       !hasNonSameOriginWsOverride(),
   );
   readonly liveWidgetsYielded = $derived(
-    !this.active || this.cameraMoving || this.canvasPointerDown || this.isDrawingInk || this.spacePanning,
+    !this.visible || this.cameraMoving || this.canvasPointerDown || this.isDrawingInk || this.spacePanning,
   );
 
   readonly isEditingAny = $derived(
@@ -289,6 +291,16 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   setActive(isActive: boolean): void {
     this.active = isActive;
     if (isActive) {
+      this.markDirty();
+    } else {
+      this.contextMenu = null;
+      this.spacePanning = false;
+    }
+  }
+
+  setVisible(isVisible: boolean): void {
+    this.visible = isVisible;
+    if (isVisible) {
       this.refreshOverlayProjection();
       this.markDirty();
     } else {
@@ -300,7 +312,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.liveFrameCoord?.syncWidgets(
       this.widgetView.widgets,
       this.widgetView.active?.node_id ?? null,
-      isActive,
+      isVisible,
       this.cameraMoving,
     );
   }

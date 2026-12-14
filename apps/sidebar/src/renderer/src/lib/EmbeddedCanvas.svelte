@@ -9,10 +9,12 @@
 
   const {
     active,
+    visible = true,
     hostConfig,
     onActiveChange,
   }: {
     active: boolean;
+    visible?: boolean | undefined;
     hostConfig: CanvasHostConfig;
     onActiveChange?: ((active: boolean) => void) | undefined;
   } = $props();
@@ -22,7 +24,11 @@
     return () => onActiveChange?.(false);
   });
 
-  type CanvasAppComponent = Component<{ active?: boolean | undefined; hostConfig?: CanvasHostConfig | undefined }>;
+  type CanvasAppComponent = Component<{
+    active?: boolean | undefined;
+    visible?: boolean | undefined;
+    hostConfig?: CanvasHostConfig | undefined;
+  }>;
 
   let hostEl: HTMLDivElement | undefined = $state();
   let CanvasApp = $state<CanvasAppComponent | null>(null);
@@ -92,7 +98,7 @@
   onfocusout={handleFocusOut}
 >
   {#if CanvasApp}
-    <CanvasApp {active} {hostConfig} />
+    <CanvasApp {active} {visible} {hostConfig} />
   {:else if loadError}
     <div class="grid flex-1 place-items-center p-6 text-xs text-destructive">
       <Copy id="sidebar.embedded.canvas_load_error" params={{ error: loadError }} />
