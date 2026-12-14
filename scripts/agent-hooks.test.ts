@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { IssueStore } from "../packages/issues/src/index.ts";
 import { mkDiskTempDir } from "./disk-tmp.ts";
-import { shouldSkipStopCheck } from "./agent-stop-check.ts";
+import { shouldSkipStopCheck, trimFailureOutput } from "./agent-stop-check.ts";
 
 void describe("shouldSkipStopCheck", () => {
   void it("guards Antigravity against continuation loops and non-normal terminations", () => {
@@ -26,6 +26,23 @@ void describe("shouldSkipStopCheck", () => {
     assert.equal(shouldSkipStopCheck({}, false), false);
     assert.equal(shouldSkipStopCheck({ stop_hook_active: false }, false), false);
     assert.equal(shouldSkipStopCheck({ stop_hook_active: true }, false), true);
+  });
+});
+
+void describe("trimFailureOutput", () => {
+  void it("keeps the failing assertion after verbose output from passing workspaces", () => {
+    const failure = "apps/sidebar test:all: FAIL src/example.test.ts\nAssertionError: missing input";
+    assert.equal(trimFailureOutput(failure), failure);
+    const excerpt = trimFailureOutput("passed\n".repeat(900) + failure + "\ndetails".repeat(900));
+    assert.ok(excerpt.includes(failure));
+    assert.ok(excerpt.length < 3600);
+  });
+
+  void it("surfaces TypeScript errors and keeps the beginning of unfamiliar diagnostics", () => {
+    const output = "package passed\n".repeat(800);
+    const diagnostic = "packages/issues typecheck: src/example.ts(2,1): error TS2304: Cannot find name";
+    assert.ok(trimFailureOutput(output + diagnostic).includes(diagnostic));
+    assert.ok(trimFailureOutput("Unexpected exit\n" + output).startsWith("Unexpected exit"));
   });
 });
 

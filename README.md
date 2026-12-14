@@ -26,8 +26,6 @@ A local-first workspace combining two systems in one monorepo:
 - **Sidebar & Threads design:** [apps/sidebar/DESIGN.md](apps/sidebar/DESIGN.md)
 - **Agents client & adapter:** [packages/agents/README.md](packages/agents/README.md)
 
-For a prioritized review of verification, worktree isolation and agent workflows, see the [development practice audit](docs/development-audit.md).
-
 ## Quick Start
 
 ### Prerequisites
