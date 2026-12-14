@@ -45,6 +45,8 @@ interface Result {
 function parseArgs(argv: readonly string[]): CliOpts {
   const sinceIdx = argv.indexOf("--since");
   const since = sinceIdx >= 0 ? (argv[sinceIdx + 1] ?? null) : null;
+  if (sinceIdx >= 0 && (!since || since.startsWith("-"))) throw new Error("--since needs a Git ref");
+  if (since && argv.includes("--staged")) throw new Error("--since and --staged select different baselines");
   return {
     all: argv.includes("--all"),
     noCache: argv.includes("--no-cache"),
@@ -157,13 +159,13 @@ function addWorkspaceTask(
   }
 }
 
-function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
+function buildTasks(plan: ScopePlan, opts: CliOpts, base: string | null): Task[] {
   const tasks: Task[] = [];
   addWorkspaceTask(tasks, plan, { name: "types", script: "typecheck", workspaces: plan.typecheckWorkspaces });
   if (plan.runScriptsTypecheck) tasks.push(["types/scripts", "pnpm", ["exec", "tsgo", "-p", "."]]);
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
-  const ratchetArgs = opts.staged ? ["--staged"] : [];
+  const ratchetArgs = opts.staged ? ["--staged"] : base ? [`--base=${base}`] : [];
   tasks.push(["design", "node", ["scripts/check-design.ts", ...ratchetArgs]]);
   tasks.push(["invariants", "node", ["scripts/check-invariants.ts", ...ratchetArgs]]);
   addWorkspaceTask(tasks, plan, {
@@ -219,7 +221,7 @@ function reportResults(results: readonly Result[]): { ok: boolean; summary: stri
 async function main(): Promise<number> {
   const opts = parseArgs(process.argv.slice(2));
   const workspaces = loadWorkspaces(ROOT);
-  const { files, reason } = detectChangedFiles(ROOT, opts.since, opts.staged);
+  const { files, reason, base } = detectChangedFiles(ROOT, opts.since, opts.staged);
   if (opts.staged && files.length === 0) {
     console.log("scope: 0 staged files");
     return 0;
@@ -232,17 +234,18 @@ async function main(): Promise<number> {
     reason,
   });
 
-  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles, opts.staged);
+  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles, opts.staged, base);
   const cached = opts.noCache ? null : readCheckCache(CHECK_CACHE);
-  if (cached && isCacheSatisfied(cached, fingerprint, plan.fullScope)) {
-    console.log(`${formatScopeHeader(plan)}\ncached (unchanged since last passing check)`);
+  console.log(formatScopeHeader(plan));
+  if (base) console.log(`design and invariant baseline: ${base}`);
+  if (cached && isCacheSatisfied(cached, fingerprint, opts.all)) {
+    console.log("cached (unchanged since last passing check)");
     for (const line of cached.summary) console.log(line);
     return 0;
   }
 
-  console.log(formatScopeHeader(plan));
-  const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts).map(runTask)));
-  if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: plan.fullScope, summary });
+  const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts, base).map(runTask)));
+  if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: opts.all, summary });
   return ok ? 0 : 1;
 }
 

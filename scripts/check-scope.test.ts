@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { mkDiskTempDir } from "./disk-tmp.ts";
 import { expandAffectedWorkspaces, isCacheSatisfied, planCheckScope, type WorkspaceInfo } from "./check-scope.ts";
 
 const WORKSPACES: WorkspaceInfo[] = [
@@ -155,4 +159,47 @@ void describe("isCacheSatisfied", () => {
     assert.equal(isCacheSatisfied(scopedPass, "abc", true), false);
     assert.equal(isCacheSatisfied(fullPass, "def", false), false);
   });
+});
+
+void it("checks committed violations on a clean branch and rejects invalid baselines", (t) => {
+  const { dir, cleanup } = mkDiskTempDir("check-branch-");
+  t.after(cleanup);
+  cpSync(import.meta.dirname, join(dir, "scripts"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  const commit = () => {
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "-c",
+      "commit.gpgSign=false",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+  };
+  const check = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/check.ts", ...args], { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(dir, ".gitignore"), "node_modules/\n");
+  commit();
+  const sources = join(dir, "apps/canvas-ipad/Sources");
+  mkdirSync(sources, { recursive: true });
+  const file = join(sources, "Example.swift");
+  writeFileSync(file, 'Text("Save changes")\ncmdBuf.waitUntilCompleted()\n');
+  commit();
+  assert.equal(git("status", "--porcelain"), "");
+  const result = check("--since", "HEAD~1");
+  assert.match(result.stdout, /design\/no-hardcoded-copy/);
+  assert.match(result.stdout, /invariant\/no-main-thread-metal-wait/);
+  assert.equal(result.status, 1);
+  assert.equal(check().status, 1);
+  writeFileSync(file, "// fixed locally\n");
+  assert.equal(check("--since", "HEAD~1").status, 0);
+  assert.match(check("--since", "HEAD~1").stdout, /cached/);
+  assert.doesNotMatch(check("--since", "HEAD").stdout, /cached/);
+  assert.equal(check("--since", "missing-ref").status, 1);
+  assert.equal(check("--since").status, 1);
 });

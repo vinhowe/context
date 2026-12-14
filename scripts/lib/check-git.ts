@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-export type CheckMode = "all" | "staged" | "files";
+export type CheckMode = "all" | "staged" | "files" | { readonly base: string };
 
 export interface RatchetFinding {
   readonly file: string;
@@ -40,14 +40,10 @@ const hasMergeHead = (root: string): boolean => tryGit(root, "rev-parse", "--ver
 
 const baselineRefs = (root: string): string[] => (hasMergeHead(root) ? ["HEAD", "MERGE_HEAD"] : ["HEAD"]);
 
-export function nonEmptyLines(text: string): string[] {
-  return [...new Set(text.split("\n").filter(Boolean))].sort();
-}
-
-export function changedFiles(root: string): string[] {
-  const tracked = tryGit(root, "diff", "--name-only", "HEAD") ?? "";
-  const untracked = tryGit(root, "ls-files", "--others", "--exclude-standard") ?? "";
-  return nonEmptyLines(`${tracked}\n${untracked}`);
+export function changedFiles(root: string, base = "HEAD"): string[] {
+  const tracked = git(root, "diff", "--name-only", "--no-renames", "-z", base, "--");
+  const untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z");
+  return [...new Set((tracked + untracked).split("\0").filter(Boolean))].sort();
 }
 
 export function pathsFor(
@@ -58,16 +54,21 @@ export function pathsFor(
 ): string[] {
   const raw =
     mode === "all"
-      ? git(root, "ls-files").split("\n")
+      ? git(root, "ls-files", "-z").split("\0")
       : mode === "staged"
-        ? git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR").split("\n")
+        ? git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0")
         : args.length
           ? args.map((a) => relative(root, resolve(a)))
-          : changedFiles(root);
+          : changedFiles(root, typeof mode === "object" ? mode.base : "HEAD");
   return raw.filter((p) => p && !p.startsWith("..") && wanted(p));
 }
 
 function parseCheckMode(argv: readonly string[]): CheckMode {
+  const base = argv.find((arg) => arg.startsWith("--base="))?.slice("--base=".length);
+  if (base) {
+    if (!/^[0-9a-f]{40}$/.test(base)) throw new Error("Expected a resolved commit for --base");
+    return { base };
+  }
   return argv.includes("--all") ? "all" : argv.includes("--staged") ? "staged" : "files";
 }
 
@@ -99,12 +100,13 @@ export function runRatchetedCheck<T extends RatchetFinding>(opts: {
 }): T[] {
   const readNow =
     opts.mode === "staged" ? (p: string) => readGitRef(opts.root, `:${p}`) : (p: string) => readDisk(opts.root, p);
-  const refs = opts.mode === "all" ? [] : baselineRefs(opts.root);
+  const refs = typeof opts.mode === "object" ? [opts.mode.base] : opts.mode === "all" ? [] : baselineRefs(opts.root);
   const found: T[] = [];
   for (const path of opts.paths) {
     const afterText = readNow(path);
     if (afterText === null) continue;
     const after = opts.lint(path, afterText);
+    if (after.length === 0) continue;
     if (opts.mode === "all") {
       found.push(...after);
       continue;
