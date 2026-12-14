@@ -303,7 +303,12 @@ export class ContextWindow {
       const wc = this.overlayWebContents();
       if (wc && e.sender === wc) {
         this.overlayReady = true;
-        if (this.overlayShellUpdate) wc.send("context-overlay:update", this.overlayShellUpdate);
+        if (this.overlayShellUpdate) {
+          wc.setBackgroundThrottling(false);
+          wc.send("context-overlay:update", this.overlayShellUpdate);
+        } else if (!this.overlayVisible && !this.overlayBrowserActive) {
+          wc.setBackgroundThrottling(true);
+        }
       }
     });
     ipcMain.on("context-overlay:update", (e, payload: unknown) => {
@@ -427,7 +432,9 @@ export class ContextWindow {
 
   private setThrottling(throttled: boolean): void {
     this.shellWebContents()?.setBackgroundThrottling(throttled);
-    this.overlayWebContents()?.setBackgroundThrottling(throttled);
+    const keepOverlayAwake =
+      !throttled && (this.overlayVisible || this.overlayBrowserActive || this.overlayShellUpdate !== null);
+    this.overlayWebContents()?.setBackgroundThrottling(!keepOverlayAwake);
   }
 
   private clearOverlayRevealTimer(): void {
@@ -447,7 +454,9 @@ export class ContextWindow {
     const prev = this.overlayShellUpdate;
     this.overlayShellUpdate = update;
     if (this.overlayReady) {
-      this.overlayWebContents()?.send("context-overlay:update", update);
+      const wc = this.overlayWebContents();
+      wc?.setBackgroundThrottling(false);
+      wc?.send("context-overlay:update", update);
     }
     if (this.overlayBrowserActive) return;
     // Wait for `#overlay`'s post-render `presented` ack on initial reveal AND on in-place updates
@@ -489,6 +498,7 @@ export class ContextWindow {
     const win = this.baseWindow();
     const overlay = this.overlayView();
     if (!win || !overlay) return;
+    overlay.webContents.setBackgroundThrottling(false);
     this.overlayBounds = bounds;
     const rect = computeOverlayRect(win, bounds);
     if (!sameRect(this.lastOverlayRect, rect)) {
@@ -515,6 +525,7 @@ export class ContextWindow {
     if (overlay && this.overlayVisible) {
       overlay.setVisible(false);
     }
+    overlay?.webContents.setBackgroundThrottling(true);
     this.overlayVisible = false;
     const wasFocused = this.overlayFocused || Boolean(overlay?.webContents.isFocused());
     this.overlayFocused = false;

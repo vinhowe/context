@@ -66,6 +66,17 @@ describe("task-manager shared helpers", () => {
     expect(res.leakReason).toBe("Listeners +90");
   });
 
+  it("ignores single step jumps followed by flat plateaus", () => {
+    const stepSamples: ProcessSample[] = Array.from({ length: 12 }, (_, i) => ({
+      at: i * 3_000,
+      footprintKb: i < 6 ? 180_000 : 240_000,
+      domNodes: i < 6 ? 450 : 2_550,
+      jsEventListeners: i < 6 ? 100 : 350,
+    }));
+    const res = analyzeProcessTrend(stepSamples);
+    expect(res.leakLevel).toBe("none");
+  });
+
   it("flags monotonic footprint leaks", () => {
     const samples: ProcessSample[] = Array.from({ length: 10 }, (_, i) => ({
       at: i * 3_000,

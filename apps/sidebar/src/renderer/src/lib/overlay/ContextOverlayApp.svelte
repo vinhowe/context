@@ -22,6 +22,7 @@
   import OverlayQuickSwitcher from "./OverlayQuickSwitcher.svelte";
 
   setCopyStore(copyStore);
+  document.title = "Context Overlay";
   document.documentElement.dataset.overlay = "true";
 
   const browserStore = new BrowserStore();

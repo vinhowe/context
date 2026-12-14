@@ -117,14 +117,17 @@ export function rowCapabilities(r: ProcessRow) {
 
 function jumpOf(vals: readonly number[], tol: number) {
   if (vals.length < 8) return null;
-  let up = 0;
+  const steps = vals.length - 1;
+  let nonDrop = 0;
   let strict = 0;
   for (let i = 1; i < vals.length; i++) {
     const d = (vals[i] ?? 0) - (vals[i - 1] ?? 0);
-    if (d >= -tol) up += 1;
+    if (d >= -tol) nonDrop += 1;
     if (d > tol) strict += 1;
   }
-  return { delta: (vals[vals.length - 1] ?? 0) - (vals[0] ?? 0), mono: strict > 0 ? up / (vals.length - 1) : 0 };
+  // Require sustained multi-step growth so a single step jump followed by a flat plateau isn't flagged as a leak.
+  const sustained = strict >= 3 && strict / steps >= 0.3;
+  return { delta: (vals[vals.length - 1] ?? 0) - (vals[0] ?? 0), mono: sustained ? nonDrop / steps : 0 };
 }
 
 export function analyzeProcessTrend(samples: readonly ProcessSample[]): {

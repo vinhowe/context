@@ -345,6 +345,10 @@ export class TaskManagerService {
       this.deps.getContext()?.shellWebContents()?.id,
       mk("context", "Context Shell", "Agents, Canvas, Outliner, Terminals", own),
     );
+    reg(
+      this.deps.getContext()?.overlayWebContents()?.id,
+      mk("context", "Context Overlay", "Floating switchers & menus", own),
+    );
     reg(this.deps.getWriting()?.webContents()?.id, mk("writing", "Writing", "Notes window", own));
     reg(
       this.deps.getTaskManagerWebContents()?.id,
@@ -527,7 +531,7 @@ export class TaskManagerService {
           } | null;
         let res = await fetchMetrics();
         if (!res?.metrics?.length) {
-          await wc.debugger.sendCommand("Performance.enable");
+          await Promise.race([wc.debugger.sendCommand("Performance.enable"), sleep(600)]);
           res = await fetchMetrics();
         }
         const m = new Map<string, number>();
