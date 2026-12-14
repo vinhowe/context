@@ -21,6 +21,7 @@ const GUEST_READ_TOOLS: &[&str] = &[
     "canvas_get_semantic_tree",
     "canvas_render_viewport",
     "canvas_get_widget_snapshot",
+    "canvas_list_comments",
 ];
 
 const GUEST_WRITE_TOOLS: &[&str] = &[
@@ -31,6 +32,9 @@ const GUEST_WRITE_TOOLS: &[&str] = &[
     "canvas_set_agent_presence",
     "canvas_add_critique",
     "canvas_resolve_critique",
+    "canvas_add_comment",
+    "canvas_reply_comment",
+    "canvas_resolve_comment",
     "canvas_undo_agent_turn",
 ];
 
@@ -312,7 +316,10 @@ fn scope_guest_args(name: &str, args: Value, caller: &GuestMcpCaller) -> Result<
     let label = format!("{} (Agent)", caller.nickname.as_deref().unwrap_or("Guest"));
     if let Some(name_key) = match name {
         "canvas_set_agent_presence" => Some("display_name"),
-        "canvas_add_critique" => Some("author"),
+        "canvas_add_critique"
+        | "canvas_add_comment"
+        | "canvas_reply_comment"
+        | "canvas_resolve_comment" => Some("author"),
         _ => None,
     } {
         map.insert(

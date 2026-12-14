@@ -181,6 +181,8 @@ fn read_only_action_context_filters_palette_and_allows_view_actions() {
             "view.zoom_in",
             "view.zoom_out",
             "view.toggle_ui",
+            "view.toggle_comments",
+            "view.comments_panel",
             "ui.command_palette",
             "view.zoom_selection",
         ]

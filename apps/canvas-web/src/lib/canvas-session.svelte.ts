@@ -33,6 +33,8 @@ import {
 } from "#lib/canvas-runtime";
 import type { InvocationSource } from "#lib/canvas-toast-state";
 import { type CanvasWidgetBindings, createCanvasWidgetBindings } from "#lib/canvas-widget-bindings";
+import { buildCommentCursorCss } from "#lib/comments";
+import { CommentsSessionController } from "#lib/comments-session.svelte";
 import { supportsLiveHtmlInCanvas } from "#lib/gpu/html-in-canvas-live";
 import type { SurfaceRenderer } from "#lib/gpu/types";
 import { DEFAULT_BOOT_SESSION, type ResolvedBootSession } from "#lib/guest";
@@ -69,6 +71,7 @@ const VALID_TOOL_MODES = new Set<ToolMode>([
   "lasso",
   "section",
   "connector",
+  "comment",
 ]);
 
 /** Cohesive Svelte 5 state + action controller for an active `CanvasApp` session. */
@@ -119,6 +122,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly prefsActions: PrefsActions;
   readonly styleActions: SelectionStyleActions;
   readonly archiveCtrl: BoardArchiveController;
+  readonly commentsCtrl: CommentsSessionController;
   readonly widgetBindings: CanvasWidgetBindings;
   readonly widgetActions: WidgetLayerActions;
   readonly widgetTap: CanvasWidgetBindings["widgetTap"];
@@ -168,6 +172,18 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     const keyHandlers = createKeyHandlers(this);
     this.onKeyDown = keyHandlers.onKeyDown;
     this.onKeyUp = keyHandlers.onKeyUp;
+
+    this.commentsCtrl = new CommentsSessionController({
+      getBridge: () => this.bridge,
+      getViewport: () => ({
+        width: this.viewportSize?.width ?? this.canvasEl?.clientWidth ?? 1280,
+        height: this.viewportSize?.height ?? this.canvasEl?.clientHeight ?? 800,
+      }),
+      isReadOnly: () => this.bootSession.readOnly,
+      onMutated: () => this.commitAndDirty(),
+      onSelectCommentTool: () => this.runAction("tool.comment"),
+      onReturnToSelectTool: () => this.runAction("tool.select"),
+    });
   }
 
   readonly onCanvasPointerActive = (down: boolean): void => {
@@ -234,7 +250,9 @@ export class CanvasSessionController implements CanvasRuntimeSession {
   readonly canvasCursor = $derived(
     !this.spacePanning && (this.toolMode === "ink" || this.toolMode === "highlighter" || this.toolMode === "eraser")
       ? "none"
-      : formatCanvasCursor(this.view.selectionOverlay.hover_cursor),
+      : !this.spacePanning && this.toolMode === "comment"
+        ? buildCommentCursorCss()
+        : formatCanvasCursor(this.view.selectionOverlay.hover_cursor),
   );
 
   get hideReticle(): boolean {
@@ -306,6 +324,20 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     this.widgetCtrl.refresh();
   };
 
+  readonly refreshComments = (): void => {
+    this.commentsCtrl.refreshPins();
+  };
+
+  readonly openDraftCommentAt = (screenX: number, screenY: number): void => {
+    this.commentsCtrl.openDraftAt(screenX, screenY);
+  };
+
+  readonly closeCommentPopover = (): void => {
+    if (this.commentsCtrl.hasOpenComposerOrPopover) {
+      this.commentsCtrl.closePopover();
+    }
+  };
+
   readonly setCameraMoving = (moving: boolean): void => {
     this.cameraMoving = moving;
     if (moving) {
@@ -318,6 +350,7 @@ export class CanvasSessionController implements CanvasRuntimeSession {
     if (!this.bridge || !this.canvasEl) return;
     this.view = readOverlaySnapshot(this.bridge, this.canvasEl, this.view.semanticNodes, this.viewportSize);
     this.widgetCtrl.refresh();
+    this.commentsCtrl.refreshPins();
   };
 
   readonly syncUiSlice = (): void => {
@@ -341,12 +374,14 @@ export class CanvasSessionController implements CanvasRuntimeSession {
       this.viewportSize,
     );
     this.widgetCtrl.refresh();
+    this.commentsCtrl.refreshAll();
     this.syncTransport?.flushOutbox();
   };
 
   readonly resetOverlays = (): void => {
     this.widgetBindings.resetGestures();
     this.widgetCtrl.reset();
+    this.commentsCtrl.reset();
     this.widgetView = EMPTY_WIDGET_VIEW;
     this.setInlineEdit("section", null, false);
     this.setInlineEdit("connector", null, false);

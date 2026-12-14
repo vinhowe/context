@@ -17,7 +17,9 @@ mod undo;
 use canvas_math::{Rect, Vec2};
 #[cfg(test)]
 use canvas_schema::NodeOp;
-use canvas_schema::{AtomicPatch, BoardId, ConnectorEndpoint, Node, NodeId, NodeKind};
+use canvas_schema::{
+    AtomicPatch, BoardId, CommentAnchor, ConnectorEndpoint, Node, NodeId, NodeKind,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -78,6 +80,12 @@ pub enum InvariantViolation {
         missing_target: NodeId,
     },
     SelfBoundConnector(NodeId),
+    InvalidComment(NodeId),
+    DanglingCommentAnchor {
+        comment: NodeId,
+        missing_target: NodeId,
+    },
+    SelfBoundComment(NodeId),
 }
 
 impl BoardDoc {
@@ -165,10 +173,35 @@ impl BoardDoc {
                 } if !canvas_schema::is_safe_widget_snapshot_url(url) => {
                     return Err(InvariantViolation::InvalidWidgetSnapshot(id.clone()));
                 }
+                NodeKind::Comment(_) if !node.has_valid_geometry() => {
+                    return Err(InvariantViolation::InvalidComment(id.clone()));
+                }
                 _ => {}
             }
             self.check_parent_chain(id)?;
             self.check_connector_endpoints(id, node)?;
+            self.check_comment_anchor(id, node)?;
+        }
+        Ok(())
+    }
+
+    fn check_comment_anchor(&self, id: &NodeId, node: &Node) -> Result<(), InvariantViolation> {
+        let NodeKind::Comment(thread) = &node.kind else {
+            return Ok(());
+        };
+        if let CommentAnchor::Node { node_id, .. } = &thread.anchor {
+            if node_id == id {
+                return Err(InvariantViolation::SelfBoundComment(id.clone()));
+            }
+            match self.nodes.get(node_id) {
+                Some(target) if !target.is_comment() => {}
+                _ => {
+                    return Err(InvariantViolation::DanglingCommentAnchor {
+                        comment: id.clone(),
+                        missing_target: node_id.clone(),
+                    });
+                }
+            }
         }
         Ok(())
     }

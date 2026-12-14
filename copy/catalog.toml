@@ -6900,3 +6900,162 @@ template = "Click to open Providers"
 [entries."sidebar.stats.usage_accounts"]
 status = "draft"
 template = "{count} accounts"
+
+
+[entries."action.tool_comment"]
+status = "draft"
+template = "Comment"
+
+[entries."action.toggle_comments"]
+status = "draft"
+template = "Show or hide comments"
+
+[entries."action.comments_panel"]
+status = "draft"
+template = "Comments sidebar"
+
+[entries."toast.comments_visibility"]
+status = "draft"
+[entries."toast.comments_visibility".variants]
+on = "Comments shown"
+off = "Comments hidden"
+
+[entries."comments.title"]
+status = "draft"
+template = "Comments"
+
+[entries."comments.add_placeholder"]
+status = "draft"
+template = "Add a comment..."
+
+[entries."comments.reply_placeholder"]
+status = "draft"
+template = "Reply..."
+
+[entries."comments.post"]
+status = "draft"
+template = "Post"
+
+[entries."comments.reply"]
+status = "draft"
+template = "Reply"
+
+[entries."comments.save"]
+status = "draft"
+template = "Save"
+
+[entries."comments.cancel"]
+status = "draft"
+template = "Cancel"
+
+[entries."comments.edit"]
+status = "draft"
+template = "Edit"
+
+[entries."comments.delete"]
+status = "draft"
+template = "Delete"
+
+[entries."comments.delete_thread"]
+status = "draft"
+template = "Delete thread"
+
+[entries."comments.resolve"]
+status = "draft"
+template = "Resolve"
+
+[entries."comments.reopen"]
+status = "draft"
+template = "Reopen"
+
+[entries."comments.resolved_badge"]
+status = "draft"
+template = "Resolved"
+
+[entries."comments.edited_badge"]
+status = "draft"
+template = "Edited"
+
+[entries."comments.filter_open"]
+status = "draft"
+template = "Open"
+
+[entries."comments.filter_resolved"]
+status = "draft"
+template = "Resolved"
+
+[entries."comments.filter_all"]
+status = "draft"
+template = "All"
+
+[entries."comments.search_placeholder"]
+status = "draft"
+template = "Search comments"
+
+[entries."comments.empty_open"]
+status = "draft"
+template = "No open comments"
+
+[entries."comments.empty_resolved"]
+status = "draft"
+template = "No resolved comments"
+
+[entries."comments.empty_all"]
+status = "draft"
+template = "No comments yet"
+
+[entries."comments.empty_hint"]
+status = "draft"
+template = "Press C and click anywhere on the canvas to pin a comment."
+
+[entries."comments.hidden_notice"]
+status = "draft"
+template = "Pins are hidden on the canvas"
+
+[entries."comments.show_pins"]
+status = "draft"
+template = "Show pins"
+
+[entries."comments.hide_pins"]
+status = "draft"
+template = "Hide pins"
+
+[entries."comments.prev_thread"]
+status = "draft"
+template = "Previous comment"
+
+[entries."comments.next_thread"]
+status = "draft"
+template = "Next comment"
+
+[entries."comments.add_reaction"]
+status = "draft"
+template = "Add reaction"
+
+[entries."comments.replies_one"]
+status = "draft"
+template = "1 reply"
+
+[entries."comments.replies_many"]
+status = "draft"
+template = "{count} replies"
+
+[entries."comments.cluster_count"]
+status = "draft"
+template = "{count} comments"
+
+[entries."comments.anchored_to_node"]
+status = "draft"
+template = "Pinned to item"
+
+[entries."comments.just_now"]
+status = "draft"
+template = "Just now"
+
+[entries."comments.view_only_hint"]
+status = "draft"
+template = "View-only board"
+
+[entries."comments.click_to_place"]
+status = "draft"
+template = "Click anywhere to add a comment"

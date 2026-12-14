@@ -258,7 +258,7 @@
     },
     {
       "name": "frame_overlay_flags",
-      "ffi": { "args": [], "ret": "u32", "body": "c.engine.frame_overlay_flags()" }
+      "shared": { "js": "frameOverlayFlags", "mut": false, "args": [], "ret": "u32", "body": "c.engine.frame_overlay_flags()" }
     },
     {
       "name": "needs_redraw",

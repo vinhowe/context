@@ -1,5 +1,15 @@
 export type ToolMode =
-  "select" | "hand" | "text" | "card" | "ink" | "highlighter" | "eraser" | "lasso" | "section" | "connector";
+  | "select"
+  | "hand"
+  | "text"
+  | "card"
+  | "ink"
+  | "highlighter"
+  | "eraser"
+  | "lasso"
+  | "section"
+  | "connector"
+  | "comment";
 
 export interface RawKeyEvent {
   key: string;

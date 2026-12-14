@@ -13,6 +13,7 @@
   import CanvasTooltip from "#lib/components/CanvasTooltip.svelte";
   import CanvasZoomControls from "#lib/components/CanvasZoomControls.svelte";
   import CommandPalette from "#lib/components/CommandPalette.svelte";
+  import CommentsDrawer from "#lib/components/CommentsDrawer.svelte";
   import GuestAgentDialog from "#lib/components/GuestAgentDialog.svelte";
   import PdfRangeDialog from "#lib/components/PdfRangeDialog.svelte";
   import PerfHud from "#lib/components/PerfHud.svelte";
@@ -73,6 +74,9 @@
       isApple={session.isApple}
       canUndo={session.hud.canUndo}
       canRedo={session.hud.canRedo}
+      toolMode={session.toolMode}
+      openCommentCount={session.commentsCtrl.overlay.open_count}
+      commentsDrawerOpen={session.commentsCtrl.drawerOpen}
       syncStatus={session.hud.syncStatus}
       syncPending={session.hud.syncPending}
       remotePeers={session.view.remotePeers}
@@ -83,6 +87,7 @@
       onOpenBoardSwitcher={() => (session.switcherOpen = true)}
       onOpenPalette={() => session.togglePalette(true)}
       onOpenShare={() => (session.shareOpen = true)}
+      onToggleCommentsDrawer={() => session.commentsCtrl.toggleDrawer()}
       onOpenAgentConnect={() => (agentConnectOpen = true)}
       onRunAction={session.runAction}
     />
@@ -207,6 +212,21 @@
   onClose={() => session.togglePalette(false)}
 />
 
+<CommentsDrawer
+  open={session.commentsCtrl.drawerOpen}
+  threads={session.commentsCtrl.threads}
+  activeThreadId={session.commentsCtrl.activeThreadId}
+  filter={session.commentsCtrl.filter}
+  commentsVisible={session.commentsCtrl.overlay.comments_visible}
+  readOnly={session.bootSession.readOnly}
+  onFilterChange={session.commentsCtrl.setFilter}
+  onSelectThread={(id: string) => session.commentsCtrl.openThread(id, true)}
+  onSetResolved={session.commentsCtrl.actions.setResolved}
+  onToggleVisibility={() => session.runAction("view.toggle_comments")}
+  onEnterCommentTool={session.commentsCtrl.enterCommentTool}
+  onClose={() => session.commentsCtrl.toggleDrawer(false)}
+/>
+
 {#if !session.bootSession.isGuest}
   <BoardSwitcher
     open={session.switcherOpen}
@@ -284,6 +304,8 @@
       </div>
     {:else if node.role === "card"}
       <p data-semantic-node data-semantic-role="card" aria-label={node.label}>{node.label}</p>
+    {:else if node.role === "comment"}
+      <div data-semantic-node data-semantic-role="comment" role="note" aria-label={node.label}>{node.label}</div>
     {:else}
       <div data-semantic-node data-semantic-role={node.role} aria-label={node.label}>{node.label}</div>
     {/if}

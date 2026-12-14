@@ -279,11 +279,12 @@ impl<T: TextCrdt> ViewportPacker<'_, T> {
             NodeKind::LinkUnfurl { .. } => {
                 self.pack_link_unfurl_kind((raw_bounds, rot), &node.kind);
             }
-            // Cards, Connectors, Sections, and Groups are handled by `pack_batched_visible_node`.
+            // Cards, Connectors, Sections, Groups, and Comments (native overlay chrome) emit no direct GPU ops here.
             NodeKind::Card { .. }
             | NodeKind::Connector { .. }
             | NodeKind::Section { .. }
-            | NodeKind::Group => {}
+            | NodeKind::Group
+            | NodeKind::Comment(_) => {}
         }
     }
 

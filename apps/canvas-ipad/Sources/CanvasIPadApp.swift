@@ -152,12 +152,18 @@ struct CanvasIPadApp: App {
                 }
               }
 
+              CommentPinOverlayView(bridge: bridge, viewportSize: geo.size)
+
               CanvasChromeOverlay(
                 bridge: bridge,
                 session: session,
                 viewportSize: geo.size,
                 mediaImport: mediaImport
               )
+
+              if bridge.isCommentsDrawerOpen && !bridge.isUiHidden {
+                CommentsDrawerView(bridge: bridge, viewportSize: geo.size)
+              }
             }
             .background(WindowHoverPresenceView(bridge: bridge).ignoresSafeArea())
             .id("\(bridge.boardId)-\(session.boardEpoch)")

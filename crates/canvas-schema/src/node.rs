@@ -199,6 +199,7 @@ impl MediaSource {
     }
 }
 
+use crate::comment::CommentThread;
 use crate::connector::{ConnectorCap, ConnectorEndpoint, ConnectorRouting};
 use crate::text_style::CardStyle;
 
@@ -290,6 +291,8 @@ pub enum NodeKind {
         #[serde(default)]
         size: LinkUnfurlSize,
     },
+    /// `FigJam`-style spatial comment thread anchored to a world coordinate or another node.
+    Comment(CommentThread),
 }
 
 impl NodeKind {
@@ -368,6 +371,12 @@ impl Node {
         self
     }
 
+    /// Return `true` if this node is a spatial comment thread (excluded from canvas geometry selection & GPU draw ops).
+    #[must_use]
+    pub const fn is_comment(&self) -> bool {
+        matches!(self.kind, NodeKind::Comment(_))
+    }
+
     /// Return `true` if this node is locked against interactive selection, transforms, and deletion.
     #[must_use]
     pub const fn is_locked(&self) -> bool {
@@ -383,7 +392,11 @@ impl Node {
     /// Return `true` if this node supports arbitrary manual resize handles.
     #[must_use]
     pub const fn is_resizable(&self) -> bool {
-        !self.is_locked() && !matches!(self.kind, NodeKind::LinkUnfurl { .. })
+        !self.is_locked()
+            && !matches!(
+                self.kind,
+                NodeKind::LinkUnfurl { .. } | NodeKind::Comment(_)
+            )
     }
 
     /// Return `true` if this node kind supports aspect-ratio locking during resize.
@@ -502,6 +515,7 @@ impl Node {
             NodeKind::Connector {
                 start, end, width, ..
             } => start.is_finite() && end.is_finite() && width.is_finite() && *width > 0.0,
+            NodeKind::Comment(thread) => thread.is_valid(),
         }
     }
 }

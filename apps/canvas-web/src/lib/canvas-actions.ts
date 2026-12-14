@@ -65,6 +65,10 @@ function applyBridgeEffect(
     host.toggleUi();
     return true;
   }
+  if (effect === "toggle_comments_panel") {
+    host.commentsCtrl.toggleDrawer();
+    return true;
+  }
   if (effect === "export_trace") {
     downloadFlightTrace(bridge);
     return true;
@@ -85,6 +89,9 @@ export function createKeyHandlers(host: CanvasSessionController): {
 } {
   return {
     onKeyDown: (ev) => {
+      if (ev.key === "Escape" && ev.mods === 0 && host.commentsCtrl.handleEscape(host.toolMode === "comment")) {
+        return true;
+      }
       const bridge = host.bridge;
       if (!bridge) return false;
       const out = bridge.handleKeyDown(ev);

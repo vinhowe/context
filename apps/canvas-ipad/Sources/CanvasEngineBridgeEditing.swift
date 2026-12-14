@@ -305,6 +305,14 @@ extension CanvasEngineBridge {
     forcePan: Bool = false
   ) {
     guard let ffi else { return }
+    let idlePointer = !forcePan && !isSpacePanning
+    if toolMode == .comment && idlePointer && !isReadOnly {
+      openDraftComment(atX: x, y: y)
+      return
+    }
+    if idlePointer && hasOpenCommentPopover {
+      closeCommentPopover()
+    }
     recordPointerDownForLinkTap(x: x, y: y, mods: mods, forcePan: forcePan)
     ffi.pointerDownUnified(x: x, y: y, tsMs: tsMs, pressure: pressure, mods: mods, forcePan: forcePan)
     emitPresence(x: x, y: y, visible: true, force: true)

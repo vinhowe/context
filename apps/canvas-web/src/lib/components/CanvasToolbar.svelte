@@ -5,6 +5,7 @@
   import PresenceAvatars from "#lib/components/PresenceAvatars.svelte";
   import ToolbarIconButton from "#lib/components/ToolbarIconButton.svelte";
   import { Button, FloatingBar, Icon } from "@context/ui";
+  import type { ToolMode } from "#lib/input";
   import type { SyncStatus } from "#lib/sync";
   import type { PeerCursor } from "#lib/wasm/bridge";
 
@@ -12,6 +13,9 @@
     isApple: boolean;
     canUndo: boolean;
     canRedo: boolean;
+    toolMode: ToolMode;
+    openCommentCount: number;
+    commentsDrawerOpen: boolean;
     syncStatus: SyncStatus;
     syncPending: number;
     remotePeers: PeerCursor[];
@@ -22,6 +26,7 @@
     onOpenBoardSwitcher: () => void;
     onOpenPalette: () => void;
     onOpenShare: () => void;
+    onToggleCommentsDrawer: () => void;
     onOpenAgentConnect?: (() => void) | undefined;
     onRunAction: (actionId: string) => void;
   }
@@ -30,6 +35,9 @@
     isApple,
     canUndo,
     canRedo,
+    toolMode,
+    openCommentCount,
+    commentsDrawerOpen,
     syncStatus,
     syncPending,
     remotePeers,
@@ -40,6 +48,7 @@
     onOpenBoardSwitcher,
     onOpenPalette,
     onOpenShare,
+    onToggleCommentsDrawer,
     onOpenAgentConnect,
     onRunAction,
   }: Props = $props();
@@ -120,6 +129,41 @@
         <PresenceAvatars peers={remotePeers} />
       </FloatingBar>
     {/if}
+
+    <FloatingBar class="min-w-0 shrink-0 gap-0.5">
+      {#if !readOnly}
+        <ToolbarIconButton
+          icon="message-square"
+          size="icon"
+          copyId="action.tool_comment"
+          shortcut="C"
+          side="bottom"
+          active={toolMode === "comment"}
+          data-comment-tool-button
+          onclick={() => onRunAction(toolMode === "comment" ? "tool.select" : "tool.comment")}
+        />
+      {/if}
+      <CanvasTooltip copyId="comments.title" side="bottom">
+        <Button
+          variant="ghost"
+          size={openCommentCount > 0 ? "sm" : "icon"}
+          data-comments-drawer-toggle
+          aria-label={copyText(copyStore, "comments.title").text}
+          aria-pressed={commentsDrawerOpen}
+          class="gap-1.5 {commentsDrawerOpen ? 'bg-secondary text-foreground' : 'text-foreground'}"
+          onclick={onToggleCommentsDrawer}
+        >
+          {#if readOnly}
+            <Icon name="message-square" class="size-3.5" />
+          {:else}
+            <Icon name="inbox" class="size-3.5" />
+          {/if}
+          {#if openCommentCount > 0}
+            <span class="text-xs font-medium tabular-nums">{openCommentCount}</span>
+          {/if}
+        </Button>
+      </CanvasTooltip>
+    </FloatingBar>
 
     <FloatingBar class="min-w-0 shrink-0 gap-0.5">
       {#if readOnly}

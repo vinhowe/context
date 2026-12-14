@@ -213,6 +213,50 @@ pub(crate) fn tool_definitions() -> Value {
             props! { "node_id": str },
         ),
         board_tool_def(
+            "canvas_list_comments",
+            "List FigJam-style spatial comment threads on a board with resolved coordinates, replies, and reactions.",
+            (true, false, true),
+            &[],
+            false,
+            props! {
+                "status": { "type": "string", "enum": ["open", "resolved", "all"], "default": "all" },
+            },
+        ),
+        board_tool_def(
+            "canvas_add_comment",
+            "Pin a new spatial comment thread to a target node or world coordinate.",
+            (false, false, false),
+            &["body"],
+            true,
+            props! {
+                "body": str, "target_node_id": str, "x": num, "y": num, "u": num, "v": num,
+                "author": { "type": "string", "default": "AI Agent" }, "agent_id": str,
+            },
+        ),
+        board_tool_def(
+            "canvas_reply_comment",
+            "Append a reply to an existing spatial comment thread.",
+            (false, false, false),
+            &["node_id", "body"],
+            true,
+            props! {
+                "node_id": str, "body": str,
+                "author": { "type": "string", "default": "AI Agent" }, "agent_id": str,
+            },
+        ),
+        board_tool_def(
+            "canvas_resolve_comment",
+            "Mark an existing spatial comment thread as resolved or reopened.",
+            (false, false, true),
+            &["node_id"],
+            true,
+            props! {
+                "node_id": str,
+                "resolved": { "type": "boolean", "default": true },
+                "author": { "type": "string", "default": "AI Agent" },
+            },
+        ),
+        board_tool_def(
             "canvas_upsert_live_frame",
             "Create or update an Electron Live App Frame (bundle_id=app.frame) pointing at a local dev server (http://localhost|127.0.0.1) or https:// URL with optional phone/ipad/desktop preset.",
             (false, false, true),

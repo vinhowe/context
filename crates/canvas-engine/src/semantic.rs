@@ -282,6 +282,18 @@ fn hash_node_kind(
             )
                 .hash(h);
         }
+        NodeKind::Comment(thread) => {
+            (
+                9_u8,
+                thread.resolved,
+                thread.anchor.bound_node_id().map(|id| id.0.as_str()),
+                thread.messages.len(),
+            )
+                .hash(h);
+            for msg in &thread.messages {
+                (&msg.id, &msg.author_name, &msg.body, msg.edited_at_ms).hash(h);
+            }
+        }
     }
 }
 
@@ -405,6 +417,10 @@ fn describe_node(
             ),
             None,
         ),
+        NodeKind::Comment(thread) => NodeMeta {
+            target_id: thread.anchor.bound_node_id().cloned(),
+            ..simple_meta(SemanticRole::Comment, thread.describe_label(), None)
+        },
     }
 }
 

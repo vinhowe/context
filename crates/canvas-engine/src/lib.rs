@@ -12,6 +12,7 @@ pub mod camera_nav;
 mod canvas_icons;
 mod card_links;
 mod clipboard;
+mod comments;
 mod connector;
 mod double_click;
 mod editing;
@@ -81,6 +82,11 @@ use std::sync::{Arc, Mutex};
 pub use action_policy::ActionContext;
 pub use action_toast::{ActionOutcome, ActionToast, InvocationSource, ToastTone};
 pub use actions::{ActionCheckKind, ActionCheckState, ActionDescriptor, ActionEffect, ActionId};
+pub use comments::{
+    COMMENT_CLUSTER_RADIUS_PX, CommentAnchorView, CommentMessageView, CommentOverlayView,
+    CommentPinCluster, CommentReactionView, CommentThreadView, resolve_anchor_for_world,
+    resolve_comment_world_pos, resolve_comment_world_pos_doc,
+};
 pub use double_click::DoubleClickOutcome;
 pub use editing::{EditSessionView, VisibleConnector, VisibleSection};
 pub use fonts::FontRegistry;
@@ -176,6 +182,7 @@ pub struct CanvasEngine {
     active_gesture_id: Option<u64>,
     flight_recorder: VecDeque<InputEvent>,
     pub is_dark: bool,
+    pub(crate) comment_visibility: comments::CommentVisibility,
     viewport: Vec2,
     dpr: f64,
     pub(crate) inline_edit: state::InlineEditState,
@@ -235,6 +242,7 @@ impl CanvasEngine {
             active_gesture_id: None,
             flight_recorder: VecDeque::with_capacity(MAX_FLIGHT_RECORDER_EVENTS),
             is_dark: true,
+            comment_visibility: comments::CommentVisibility::Visible,
             viewport: Vec2::new(1280.0, 800.0),
             dpr: 1.0,
             inline_edit: state::InlineEditState::default(),
@@ -628,10 +636,11 @@ impl CanvasEngine {
     }
 
     /// Lightweight per-frame overlay presence bitmask so shells skip JSON FFI roundtrips
-    /// when no widgets, selection chrome, or card editor are active:
+    /// when no widgets, selection chrome, card editor, or comments are active:
     /// - bit 0 (`1`): document contains at least one widget or an active widget interaction
     /// - bit 1 (`2`): active selection, hover, or interactive selection/creation gesture
     /// - bit 2 (`4`): active Focus-Swap card editor session
+    /// - bit 3 (`8`): document contains at least one spatial comment thread
     #[must_use]
     pub fn frame_overlay_flags(&self) -> u32 {
         let mut flags = 0_u32;
@@ -659,6 +668,9 @@ impl CanvasEngine {
         }
         if matches!(self.tool, ToolState::EditingText { .. }) {
             flags |= 4;
+        }
+        if self.scratch.spatial_index.has_comments(&self.sync.view_doc) {
+            flags |= 8;
         }
         flags
     }
@@ -740,7 +752,7 @@ impl CanvasEngine {
                     wet.is_stylus = (mods & MOD_STYLUS) != 0;
                 }
             }
-            ToolMode::Hand => {}
+            ToolMode::Hand | ToolMode::Comment => {}
         }
     }
 
@@ -942,6 +954,17 @@ impl CanvasEngine {
     pub fn dispatch(&mut self, cmd: &Command) -> Result<(), Rejection> {
         let patch = resolve_command(&self.sync.view_doc, cmd)?;
         self.undo.record(&patch);
+        let _ = self.sync.queue_local_patch(patch);
+        Ok(())
+    }
+
+    /// Mutation choke point for out-of-band collaborative metadata (comments) that syncs
+    /// deterministically without polluting the user's drawing undo/redo stack.
+    ///
+    /// # Errors
+    /// Returns [`Rejection`] without mutating the document if validation fails.
+    pub fn dispatch_sync_only(&mut self, cmd: &Command) -> Result<(), Rejection> {
+        let patch = resolve_command(&self.sync.view_doc, cmd)?;
         let _ = self.sync.queue_local_patch(patch);
         Ok(())
     }
@@ -1174,7 +1197,8 @@ impl CanvasEngine {
             | ToolMode::Card
             | ToolMode::Lasso
             | ToolMode::Section
-            | ToolMode::Connector => {}
+            | ToolMode::Connector
+            | ToolMode::Comment => {}
         }
     }
 

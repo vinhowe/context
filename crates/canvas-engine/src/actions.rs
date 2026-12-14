@@ -102,6 +102,8 @@ action_registry! {
         ["section", "frame", "region", "container", "figjam"], chord = "Shift+S";
     ToolConnector => "tool.connector", "action.tool_connector", "Elbow Connector Tool", "Tools",
         ["connector", "arrow", "elbow", "line", "link", "edge"], chord = "A";
+    ToolComment => "tool.comment", "action.tool_comment", "Comment Tool", "Tools",
+        ["comment", "pin", "thread", "note", "feedback", "discuss", "review"], chord = "C";
     ToggleEraserMode => "eraser.toggle_mode", "action.toggle_eraser_mode", "Switch Eraser Mode", "Eraser",
         ["toggle", "switch", "eraser", "pixel", "vector", "split", "whole", "object", "stroke"],
         chord = "Shift+E", toast = AmbientToggle;
@@ -202,6 +204,12 @@ action_registry! {
     ToggleUi => "view.toggle_ui", "action.toggle_ui", "Show/Hide UI", "View",
         ["ui", "chrome", "hide", "show", "toolbar", "zen", "focus", "clean"],
         chord = "Mod+\\", ui = ("\\", 1), read_only = true;
+    ToggleCommentsVisibility => "view.toggle_comments", "action.toggle_comments", "Show/Hide Comments", "View",
+        ["comments", "pins", "hide", "show", "toggle", "annotations"],
+        chord = "Shift+C", ui = ("c", 2), read_only = true, toast = AmbientToggle;
+    ToggleCommentsPanel => "view.comments_panel", "action.comments_panel", "Comments Sidebar", "View",
+        ["comments", "sidebar", "drawer", "panel", "threads", "list"],
+        read_only = true;
     OpenCommandPalette => "ui.command_palette", "action.command_palette", "Command Palette", "View",
         ["search", "quick", "actions", "commands", "find", "menu"],
         chord = "Mod+K", ui = ("k", 1), read_only = true;
@@ -272,6 +280,11 @@ pub fn action_check(engine: &CanvasEngine, id: ActionId) -> Option<ActionCheckSt
         ActionId::ToggleVimMode => Some(ActionCheckState {
             kind: ActionCheckKind::Checkbox,
             checked: engine.prefs.vim_mode,
+            mixed: false,
+        }),
+        ActionId::ToggleCommentsVisibility => Some(ActionCheckState {
+            kind: ActionCheckKind::Checkbox,
+            checked: engine.comments_visible(),
             mixed: false,
         }),
         ActionId::SetEraserModePixel => Some(ActionCheckState {
@@ -471,6 +484,10 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
         ActionId::ToolLasso => engine.set_tool_mode(ToolMode::Lasso),
         ActionId::ToolSection => engine.set_tool_mode(ToolMode::Section),
         ActionId::ToolConnector => engine.set_tool_mode(ToolMode::Connector),
+        ActionId::ToolComment => {
+            engine.set_tool_mode(ToolMode::Comment);
+            engine.set_comments_visible(true);
+        }
         ActionId::InsertWidget => insert_starter_widget(engine, viewport),
         ActionId::InsertLiveFrame => insert_live_app_frame(engine, viewport),
         ActionId::ToggleEraserMode => {
@@ -513,6 +530,10 @@ fn apply_action(engine: &mut CanvasEngine, id: ActionId, viewport: Vec2) -> Acti
             engine.prefs.vim_mode = !engine.prefs.vim_mode;
         }
         ActionId::ToggleUi => return ActionEffect::ToggleUi,
+        ActionId::ToggleCommentsVisibility => {
+            engine.comment_visibility = engine.comment_visibility.toggled();
+        }
+        ActionId::ToggleCommentsPanel => return ActionEffect::ToggleCommentsPanel,
         ActionId::OpenCommandPalette => return ActionEffect::OpenPalette,
         ActionId::ExportFlightTrace => return ActionEffect::ExportTrace,
         other => return apply_selection_action(engine, other),
@@ -528,7 +549,7 @@ fn apply_selection_action(engine: &mut CanvasEngine, id: ActionId) -> ActionEffe
                 .view_doc
                 .nodes
                 .values()
-                .filter(|n| !n.is_locked())
+                .filter(|n| !n.is_locked() && !n.is_comment())
                 .map(|n| n.id.clone())
                 .collect();
         }

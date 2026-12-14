@@ -296,6 +296,7 @@ fn resolve_shift_key(key: &str) -> Option<ActionId> {
         "ArrowUp" => Some(ActionId::NudgeUpFast),
         "ArrowDown" => Some(ActionId::NudgeDownFast),
         "e" | "E" => Some(ActionId::ToggleEraserMode),
+        "c" | "C" => Some(ActionId::ToggleCommentsVisibility),
         "p" | "P" => Some(ActionId::ToolHighlighter),
         "s" | "S" => Some(ActionId::ToolSection),
         "0" | ")" => Some(ActionId::ZoomReset),
@@ -356,6 +357,7 @@ fn resolve_single_key(mode: ToolMode, key: &str) -> Option<ActionId> {
         "e" => Some(ActionId::ToolEraser),
         "l" => Some(ActionId::ToolLasso),
         "a" | "x" => Some(ActionId::ToolConnector),
+        "c" => Some(ActionId::ToolComment),
         "s" => Some(ActionId::ToolCard),
         "=" | "+" => Some(ActionId::ZoomIn),
         "-" => Some(ActionId::ZoomOut),
@@ -378,6 +380,7 @@ const fn preset_for_tool(mode: ToolMode, slot: u8) -> Option<ActionId> {
         | ToolMode::Card
         | ToolMode::Lasso
         | ToolMode::Section
-        | ToolMode::Connector => None,
+        | ToolMode::Connector
+        | ToolMode::Comment => None,
     }
 }

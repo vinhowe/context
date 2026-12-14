@@ -213,7 +213,8 @@ pub const fn effective_node_rotation(node: &Node) -> f64 {
         NodeKind::Ink(_)
         | NodeKind::Group
         | NodeKind::Section { .. }
-        | NodeKind::Connector { .. } => 0.0,
+        | NodeKind::Connector { .. }
+        | NodeKind::Comment(_) => 0.0,
         NodeKind::Card { .. }
         | NodeKind::Media { .. }
         | NodeKind::Widget { .. }
@@ -412,7 +413,8 @@ pub(crate) fn rotate_node_with_eff(node: &mut Node, orig: &Node, eff: Rect, rot:
         | NodeKind::Card { .. }
         | NodeKind::Media { .. }
         | NodeKind::Widget { .. }
-        | NodeKind::LinkUnfurl { .. } => {
+        | NodeKind::LinkUnfurl { .. }
+        | NodeKind::Comment(_) => {
             let center = rect_center(eff);
             let next_center = pivot + rotate_vec(center - pivot, delta_rad);
             node.bounds = Rect::new(

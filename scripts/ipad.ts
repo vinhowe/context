@@ -8,8 +8,10 @@ import * as r from "./lib/ipad-remote.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const VALID_SCENES =
-  "default empty peers selection palette review editing slug-math media-lock media-pdf stress widget-zoom".split(" ");
-const VALID_TOOLS = "select ink highlighter eraser hand text lasso section connector card".split(" ");
+  "default empty peers selection palette review editing slug-math media-lock media-pdf stress widget-zoom comments".split(
+    " ",
+  );
+const VALID_TOOLS = "select ink highlighter eraser hand text lasso section connector card comment".split(" ");
 const USAGE = {
   build: `Syncs the minimal Rust + iPad workspace to photon (Mac) and builds CanvasIPad.\n\nUsage:\n  scripts/build-ipad.sh [sim|device]\n\nModes:\n  sim     Build single-slice aarch64-apple-ios-sim staticlib + Simulator app (default)\n  device  Build aarch64-apple-ios staticlib, sign via context-signing keychain, install onto muon`,
   shot: `Deterministic headless iPad Simulator screenshot capture on photon (Mac).\nSTRICTLY HEADLESS: uses \`xcrun simctl\` only -- NEVER opens Simulator.app GUI,\nand always shuts the simulator down cleanly via an EXIT/INT/TERM trap.\n\nUsage:\n  scripts/shot-ipad.sh [options] <out.png>\n  scripts/shot-ipad.sh [options] --batch <scene>:<out.png> [--batch <scene>:<out.png> ...]\n\nOptions:\n  --scene <name>        ${VALID_SCENES.join(" | ")} (default: default)\n  --batch <s:out.png>   capture multiple scenes in a single simulator boot (repeatable)\n  --query <text>        prefill Command Palette search query (used with --scene palette)\n  --appearance <mode>   light | dark (default: light)\n  --dock <edge>         bottom | top | left | right (overrides canvas.toolbarDockEdge)\n  --tool <mode>         ${VALID_TOOLS.join(" | ")} (overrides active tool mode)\n  --wait <secs>         post-launch settle sleep in seconds (default: $SHOT_SETTLE_SECS or 4.0)\n  --skip-build          reuse existing Debug-Dev Simulator build on photon\n  --device <udid>       explicit iPad simulator UDID on photon\n  -h, --help            show this help message`,

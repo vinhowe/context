@@ -22,6 +22,7 @@ pub(super) const FLAG_ALWAYS_CHECK: u8 = 1 << 3;
 const FLAG_HAS_PARENT: u8 = 1 << 4;
 const FLAG_INK: u8 = 1 << 5;
 const FLAG_DYNAMIC: u8 = 1 << 6;
+const FLAG_COMMENT: u8 = 1 << 7;
 
 #[derive(Debug, Clone)]
 pub(super) struct IndexedNode {
@@ -39,7 +40,8 @@ impl IndexedNode {
             | (u8::from(in_always_check) * FLAG_ALWAYS_CHECK)
             | (u8::from(node.parent.is_some()) * FLAG_HAS_PARENT)
             | (u8::from(matches!(node.kind, NodeKind::Ink(_))) * FLAG_INK)
-            | (u8::from(is_dynamic) * FLAG_DYNAMIC);
+            | (u8::from(is_dynamic) * FLAG_DYNAMIC)
+            | (u8::from(node.is_comment()) * FLAG_COMMENT);
         Self {
             id: node.id.clone(),
             z_order: node.z_order.clone(),
@@ -72,6 +74,7 @@ pub(crate) struct SpatialIndex {
     layout_epoch: u64,
     tombstones: usize,
     widget_count: usize,
+    comment_count: usize,
     pub(super) ordered: Vec<IndexedNode>,
     pub(super) rank_by_id: FastMap<NodeId, u32>,
     pub(super) cells: FastMap<(i32, i32), Vec<u32>>,
@@ -97,6 +100,15 @@ impl SpatialIndex {
         doc.nodes
             .values()
             .any(|n| matches!(n.kind, NodeKind::Widget { .. }))
+    }
+
+    /// Return whether `doc` contains any comment threads (`O(1)` when synced, falling back to scan once).
+    #[must_use]
+    pub(crate) fn has_comments(&self, doc: &BoardDoc) -> bool {
+        if self.is_synced(doc) {
+            return self.comment_count > 0;
+        }
+        doc.nodes.values().any(Node::is_comment)
     }
 
     fn is_synced(&self, doc: &BoardDoc) -> bool {
@@ -168,6 +180,7 @@ impl SpatialIndex {
         let old_aabb = entry.static_aabb;
         let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
         let was_widget = entry.has_flag(FLAG_WIDGET);
+        let was_comment = entry.has_flag(FLAG_COMMENT);
         let was_ink = entry.has_flag(FLAG_INK);
         let was_dynamic = entry.has_flag(FLAG_DYNAMIC);
         entry.set_flag(FLAG_ALIVE, false);
@@ -175,6 +188,9 @@ impl SpatialIndex {
         self.tombstones = self.tombstones.saturating_add(1);
         if was_widget {
             self.widget_count = self.widget_count.saturating_sub(1);
+        }
+        if was_comment {
+            self.comment_count = self.comment_count.saturating_sub(1);
         }
         if !was_ink {
             self.connectors_dirty = true;
@@ -232,6 +248,9 @@ impl SpatialIndex {
         if matches!(node.kind, NodeKind::Widget { .. }) {
             self.widget_count = self.widget_count.saturating_add(1);
         }
+        if node.is_comment() {
+            self.comment_count = self.comment_count.saturating_add(1);
+        }
         self.rank_by_id.insert(node.id.clone(), rank);
         self.ordered.push(IndexedNode::from_node(
             node,
@@ -261,7 +280,9 @@ impl SpatialIndex {
         let old_aabb = entry.static_aabb;
         let was_always = entry.has_flag(FLAG_ALWAYS_CHECK);
         let was_widget = entry.has_flag(FLAG_WIDGET);
+        let was_comment = entry.has_flag(FLAG_COMMENT);
         let was_dynamic = entry.has_flag(FLAG_DYNAMIC);
+        let is_comment = node.is_comment();
 
         if was_always {
             self.always_check.retain(|&r| r != rank);
@@ -286,9 +307,15 @@ impl SpatialIndex {
                 self.widget_count
                     .saturating_add_signed(if is_widget { 1 } else { -1 });
         }
+        if was_comment != is_comment {
+            self.comment_count =
+                self.comment_count
+                    .saturating_add_signed(if is_comment { 1 } else { -1 });
+        }
         if let Some(slot) = self.ordered.get_mut(rank as usize) {
             slot.static_aabb = aabb;
             slot.set_flag(FLAG_WIDGET, is_widget);
+            slot.set_flag(FLAG_COMMENT, is_comment);
             slot.set_flag(FLAG_ALWAYS_CHECK, in_always_check);
             slot.set_flag(FLAG_HAS_PARENT, node.parent.is_some());
             slot.set_flag(FLAG_INK, matches!(node.kind, NodeKind::Ink(_)));
@@ -311,6 +338,7 @@ impl SpatialIndex {
         self.media_ranks.clear();
         self.tombstones = 0;
         self.widget_count = 0;
+        self.comment_count = 0;
 
         let mut refs: Vec<&Node> = doc.nodes.values().collect();
         refs.sort_by_key(|n| {

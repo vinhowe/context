@@ -1,3 +1,5 @@
+#[path = "mcp_comments.rs"]
+mod comments;
 #[path = "mcp_critique.rs"]
 mod critique;
 #[path = "mcp_live_frame.rs"]
@@ -291,6 +293,10 @@ async fn dispatch_json_tool(
         "canvas_set_agent_presence" => presence::call_set_agent_presence(args, state).await,
         "canvas_add_critique" => critique::call_add_critique(args, state).await,
         "canvas_resolve_critique" => critique::call_resolve_critique(args, state).await,
+        "canvas_list_comments" => comments::call_list_comments(args, state).await,
+        "canvas_add_comment" => comments::call_add_comment(args, state).await,
+        "canvas_reply_comment" => comments::call_reply_comment(args, state).await,
+        "canvas_resolve_comment" => comments::call_resolve_comment(args, state).await,
         "canvas_upsert_live_frame" => live_frame::call_upsert_live_frame(args, state).await,
         _ => Err(format!("unknown tool: {name}")),
     }

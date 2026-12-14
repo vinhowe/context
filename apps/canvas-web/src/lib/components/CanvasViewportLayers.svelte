@@ -2,6 +2,8 @@
   import { CANVAS_Z } from "#lib/canvas-layers";
   import type { CanvasSessionController } from "#lib/canvas-session.svelte";
   import CardEditorOverlay from "#lib/components/CardEditorOverlay.svelte";
+  import CommentPinLayer from "#lib/components/CommentPinLayer.svelte";
+  import CommentThreadPopover from "#lib/components/CommentThreadPopover.svelte";
   import InlineTitleLayer from "#lib/components/InlineTitleLayer.svelte";
   import WidgetLayer from "#lib/components/WidgetLayer.svelte";
 
@@ -60,3 +62,28 @@
     onClose={session.closeEditor}
   />
 {/if}
+<CommentPinLayer
+  clusters={session.commentsCtrl.overlay.clusters}
+  activeThreadId={session.commentsCtrl.activeThreadId}
+  draftPin={session.commentsCtrl.draftPin}
+  readOnly={session.bootSession.readOnly}
+  commentsVisible={session.commentsCtrl.overlay.comments_visible}
+  onSelectCluster={session.commentsCtrl.selectCluster}
+  onMoveAnchor={session.commentsCtrl.actions.moveAnchor}
+/>
+<CommentThreadPopover
+  thread={session.commentsCtrl.activeThread}
+  draftPin={session.commentsCtrl.draftPin}
+  viewport={session.viewportSize ?? { width: 1280, height: 800 }}
+  readOnly={session.bootSession.readOnly}
+  canNavigate={session.commentsCtrl.overlay.open_count + session.commentsCtrl.overlay.resolved_count > 1}
+  onCreateComment={session.commentsCtrl.createFromDraft}
+  onReply={session.commentsCtrl.actions.reply}
+  onEditMessage={session.commentsCtrl.actions.editMessage}
+  onDeleteMessage={session.commentsCtrl.actions.deleteMessage}
+  onDeleteThread={session.commentsCtrl.deleteThread}
+  onToggleReaction={session.commentsCtrl.actions.toggleReaction}
+  onSetResolved={session.commentsCtrl.actions.setResolved}
+  onNavigate={session.commentsCtrl.navigate}
+  onClose={session.commentsCtrl.closePopover}
+/>

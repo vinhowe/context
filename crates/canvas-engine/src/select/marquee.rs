@@ -22,7 +22,7 @@ fn marquee_hits_node(
         return false;
     }
     match node.kind {
-        NodeKind::Group => false,
+        NodeKind::Group | NodeKind::Comment(_) => false,
         NodeKind::Section { .. } => {
             if section_header_rect(node).intersects(rect) {
                 return true;

@@ -31,7 +31,10 @@ fn hit_unlocked_content(
         .rev()
         .find(|n| {
             !n.is_locked()
-                && !matches!(n.kind, NodeKind::Group | NodeKind::Section { .. })
+                && !matches!(
+                    n.kind,
+                    NodeKind::Group | NodeKind::Section { .. } | NodeKind::Comment(_)
+                )
                 && node_contains_world(doc, n, text_and_layout, world, tol)
                 && !crate::selection_style::section_nested::is_node_masked(doc, n)
         })
@@ -275,7 +278,7 @@ fn node_contains_world(
             point_in_expanded_rect(node.bounds, world, pad) && ink_near_point(stroke, world, tol)
         }
         NodeKind::Connector { .. } => connector_near_point(&scene, text, node, world, tol),
-        NodeKind::Group => false,
+        NodeKind::Group | NodeKind::Comment(_) => false,
         NodeKind::Card { .. }
         | NodeKind::Section { .. }
         | NodeKind::Media { .. }
@@ -331,7 +334,7 @@ pub(crate) fn polygon_intersects_node_with_layout(
     };
     let scene = EffectiveScene::durable_with_layout(doc, layout);
     match &node.kind {
-        NodeKind::Group => false,
+        NodeKind::Group | NodeKind::Comment(_) => false,
         NodeKind::Ink(stroke) => node.bounds.intersects(paabb) && polygon_hits_ink(stroke, poly),
         NodeKind::Connector { .. } => route_connector_in_scene(&scene, text, node)
             .is_some_and(|route| polygon_hits_polyline(&route.points, poly)),

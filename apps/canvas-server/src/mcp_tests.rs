@@ -257,3 +257,97 @@ async fn mcp_render_viewport_returns_valid_png_with_cards_and_ink() {
     assert_eq!(res["structuredContent"]["node_count"], json!(2));
     assert!(res["structuredContent"]["draw_ops"].as_u64().unwrap() >= 2);
 }
+
+#[tokio::test]
+async fn mcp_comment_tools_create_reply_resolve_list_and_index_fts() {
+    let app = test_app();
+    let card = sample_card_node(
+        "card-c1",
+        "text-c1",
+        Rect::new(100.0, 200.0, 240.0, 140.0),
+        "a0",
+    );
+    app.state
+        .hub
+        .dispatch_agent_command(&BoardId("home".to_owned()), &Command::create(card))
+        .await
+        .unwrap();
+
+    let added = app
+        .call_mcp_owner(
+            "canvas_add_comment",
+            json!({
+                "board_id": "home",
+                "target_node_id": "card-c1",
+                "body": "Review concentric corner radius for xylophone card",
+                "author": "Reviewer"
+            }),
+        )
+        .await;
+    assert!(added.get("isError").is_none());
+    let comment_id = added["structuredContent"]["node_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let replied = app
+        .call_mcp_owner(
+            "canvas_reply_comment",
+            json!({
+                "board_id": "home",
+                "node_id": comment_id,
+                "body": "Looks crisp after tightening padding"
+            }),
+        )
+        .await;
+    assert!(replied.get("isError").is_none());
+    assert!(
+        replied["structuredContent"]["message_id"]
+            .as_str()
+            .is_some()
+    );
+
+    let hits = search_api_board_ids(&app.state, "xylophone").await;
+    assert_eq!(hits, vec!["home".to_owned()]);
+
+    let open_list = app
+        .call_mcp_owner(
+            "canvas_list_comments",
+            json!({ "board_id": "home", "status": "open" }),
+        )
+        .await;
+    assert_eq!(open_list["structuredContent"]["open_count"], json!(1));
+    assert_eq!(open_list["structuredContent"]["resolved_count"], json!(0));
+    assert_eq!(
+        open_list["structuredContent"]["comments"][0]["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    let resolved = app
+        .call_mcp_owner(
+            "canvas_resolve_comment",
+            json!({ "board_id": "home", "node_id": comment_id, "resolved": true }),
+        )
+        .await;
+    assert!(resolved.get("isError").is_none());
+    assert_eq!(resolved["structuredContent"]["resolved"], json!(true));
+
+    let after = app
+        .call_mcp_owner(
+            "canvas_list_comments",
+            json!({ "board_id": "home", "status": "resolved" }),
+        )
+        .await;
+    assert_eq!(after["structuredContent"]["open_count"], json!(0));
+    assert_eq!(after["structuredContent"]["resolved_count"], json!(1));
+    assert_eq!(
+        after["structuredContent"]["comments"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}

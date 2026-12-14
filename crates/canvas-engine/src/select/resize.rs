@@ -199,7 +199,7 @@ fn apply_single_resize(
             *crop = next_crop;
             b
         }
-        NodeKind::LinkUnfurl { .. } => orig.bounds,
+        NodeKind::LinkUnfurl { .. } | NodeKind::Comment(_) => orig.bounds,
         NodeKind::Media { .. }
         | NodeKind::Widget { .. }
         | NodeKind::Group
@@ -288,7 +288,8 @@ fn apply_multi_resize(
             NodeKind::Section { .. }
             | NodeKind::Group
             | NodeKind::Media { .. }
-            | NodeKind::Widget { .. } => {}
+            | NodeKind::Widget { .. }
+            | NodeKind::Comment(_) => {}
         }
         next.bounds = b;
         doc.nodes.insert(id.clone(), next);

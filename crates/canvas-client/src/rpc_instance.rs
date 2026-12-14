@@ -384,5 +384,74 @@ define_rpc! {
         } => to_json(&create_link_unfurl_rpc(e, &url, (screen_x, screen_y), meta)),
         UpdateLinkUnfurl { node_id: String, #[serde(flatten)] meta: LinkUnfurlMetaArgs } =>
             to_json(&update_link_unfurl_rpc(e, node_id, meta)),
+
+        // --- Spatial Comments ---
+        VisibleComments {
+            #[serde(flatten)] vp: ViewportArgs,
+            #[serde(default)] show_resolved: bool,
+            #[serde(default)] active_node_id: Option<String>,
+        } => {
+            let active = non_empty_node_id(active_node_id);
+            to_json_or(
+                &e.visible_comments(vp.vec2(), show_resolved, active.as_ref()),
+                r#"{"comments_visible":true,"open_count":0,"resolved_count":0,"clusters":[]}"#,
+            )
+        },
+        ListComments { #[serde(default)] filter: Option<String> } =>
+            to_json_or(&e.list_comments(filter.as_deref()), "[]"),
+        CommentThread { node_id: String } =>
+            to_json(&e.comment_thread(&NodeId(node_id))),
+        PreviewCommentAnchor(pos: ScreenPosArgs) =>
+            to_json(&e.preview_comment_anchor(pos.vec2())),
+        CreateCommentAt {
+            #[serde(flatten)] pos: ScreenPosArgs,
+            body: String,
+            #[serde(default)] now_ms: Option<f64>,
+        } => to_json(&e.create_comment_at(
+            pos.vec2(),
+            &body,
+            finite_ms(now_ms.unwrap_or(0.0)),
+        )),
+        ReplyComment {
+            node_id: String,
+            body: String,
+            #[serde(default)] now_ms: Option<f64>,
+        } => to_json(&e.reply_comment(
+            &NodeId(node_id),
+            &body,
+            finite_ms(now_ms.unwrap_or(0.0)),
+        )),
+        EditCommentMessage {
+            node_id: String,
+            message_id: String,
+            body: String,
+            #[serde(default)] now_ms: Option<f64>,
+        } => to_json(&e.edit_comment_message(
+            &NodeId(node_id),
+            &message_id,
+            &body,
+            finite_ms(now_ms.unwrap_or(0.0)),
+        )),
+        DeleteCommentMessage { node_id: String, message_id: String } =>
+            to_json(&e.delete_comment_message(&NodeId(node_id), &message_id)),
+        DeleteCommentThread { node_id: String } =>
+            to_json(&e.delete_comment_thread(&NodeId(node_id))),
+        ToggleCommentReaction { node_id: String, message_id: String, emoji: String } =>
+            to_json(&e.toggle_comment_reaction(&NodeId(node_id), &message_id, &emoji)),
+        SetCommentResolved {
+            node_id: String,
+            resolved: bool,
+            #[serde(default)] now_ms: Option<f64>,
+        } => to_json(&e.set_comment_resolved(
+            &NodeId(node_id),
+            resolved,
+            finite_ms(now_ms.unwrap_or(0.0)),
+        )),
+        MoveCommentAnchor { node_id: String, #[serde(flatten)] pos: ScreenPosArgs } =>
+            to_json(&e.move_comment_anchor(&NodeId(node_id), pos.vec2())),
+        FocusComment { node_id: String, #[serde(flatten)] vp: ViewportArgs } =>
+            to_json(&e.focus_comment(&NodeId(node_id), vp.vec2())),
+        SetCommentsVisible { visible: bool } => void!(e.set_comments_visible(visible)),
+        CommentsVisible => to_json(&e.comments_visible()),
     }
 }

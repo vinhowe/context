@@ -137,6 +137,46 @@ struct CanvasTopBarView: View {
         }
 
         FloatingBar {
+          if !bridge.isReadOnly {
+            ChromeIconButton(
+              icon: .messageSquare, iconSize: 16, active: bridge.toolMode == .comment, horizontalPadding: 0,
+              minWidth: 36,
+              label: "Comment", identifier: "topbar-comment-tool",
+              tooltipId: "topbar.comment", tooltipPlacement: .bottom, shortcut: "C"
+            ) {
+              bridge.setToolMode(bridge.toolMode == .comment ? .select : .comment)
+            }
+          }
+
+          Button {
+            tooltipCoordinator?.dismiss()
+            bridge.toggleCommentsDrawer()
+          } label: {
+            HStack(spacing: 5) {
+              ContextIcon(bridge.isReadOnly ? .messageSquare : .inbox, size: 16)
+              if bridge.commentOverlay.open_count > 0 {
+                Text("\(bridge.commentOverlay.open_count)")
+                  .font(.caption.weight(.semibold).monospacedDigit())
+              }
+            }
+          }
+          .buttonStyle(
+            ConcentricBarButtonStyle(
+              active: bridge.isCommentsDrawerOpen,
+              horizontalPadding: bridge.commentOverlay.open_count > 0 ? 8 : 0,
+              minWidth: 36
+            )
+          )
+          .accessibilityLabel("Comments")
+          .accessibilityIdentifier("topbar-comments-drawer")
+          .canvasHoverTooltip(
+            id: "topbar.comments_drawer",
+            label: "Comments",
+            placement: .bottom
+          )
+        }
+
+        FloatingBar {
           ChromeIconButton(
             icon: .undo, iconSize: 16, enabled: bridge.canUndo, horizontalPadding: 0, minWidth: 36,
             label: "Undo", identifier: "topbar-undo",

@@ -16,6 +16,7 @@ pub enum ActionId {
     ToolLasso,
     ToolSection,
     ToolConnector,
+    ToolComment,
     InsertWidget,
     InsertLiveFrame,
     ToggleEraserMode,
@@ -70,6 +71,8 @@ pub enum ActionId {
     ZoomIn,
     ZoomOut,
     ToggleUi,
+    ToggleCommentsVisibility,
+    ToggleCommentsPanel,
     ToggleVimMode,
     OpenCommandPalette,
     ExportFlightTrace,
@@ -84,6 +87,7 @@ pub enum ActionEffect {
     ExportTrace,
     EditConnectorLabel,
     ToggleUi,
+    ToggleCommentsPanel,
 }
 
 impl ActionEffect {
@@ -96,6 +100,7 @@ impl ActionEffect {
             Self::ExportTrace => 3,
             Self::EditConnectorLabel => 4,
             Self::ToggleUi => 5,
+            Self::ToggleCommentsPanel => 6,
         }
     }
 
@@ -108,6 +113,7 @@ impl ActionEffect {
             Self::ExportTrace => "export_trace",
             Self::EditConnectorLabel => "edit_connector_label",
             Self::ToggleUi => "toggle_ui",
+            Self::ToggleCommentsPanel => "toggle_comments_panel",
         }
     }
 }

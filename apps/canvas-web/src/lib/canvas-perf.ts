@@ -100,6 +100,7 @@ export interface CameraHudSchedulerDeps {
   setZoomPercent: (pct: number) => void;
   getEditState: () => CanvasEditState;
   refreshWidgets: () => void;
+  refreshComments?: (() => void) | undefined;
   refreshFullOverlay: () => void;
   onCameraMovingChange?: ((moving: boolean) => void) | undefined;
   onCameraSettled?: (() => void) | undefined;
@@ -123,6 +124,9 @@ function syncDragOverlaySnapshot(deps: CameraHudSchedulerDeps): void {
   }
   if (next !== deps.getView()) deps.setView(next);
   if (edit.hasActiveWidget) deps.refreshWidgets();
+  if (typeof bridge.canvas.frameOverlayFlags === "function" && (bridge.canvas.frameOverlayFlags() & 8) !== 0) {
+    deps.refreshComments?.();
+  }
 }
 
 function selectionOverlayUnchanged(
@@ -150,6 +154,14 @@ function syncCameraActiveOverlays(deps: CameraHudSchedulerDeps): void {
     }
   }
   if (edit.hasActiveWidget) deps.refreshWidgets();
+  const bridge = deps.getBridge();
+  if (
+    bridge &&
+    typeof bridge.canvas.frameOverlayFlags === "function" &&
+    (bridge.canvas.frameOverlayFlags() & 8) !== 0
+  ) {
+    deps.refreshComments?.();
+  }
 }
 
 function createZoomEmitter(deps: Pick<CameraHudSchedulerDeps, "getBridge" | "setZoomPercent">) {

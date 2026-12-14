@@ -16,6 +16,7 @@ pub enum SemanticRole {
     Media,
     Widget,
     LinkUnfurl,
+    Comment,
 }
 
 /// Single node in the canonical Semantic Tree projected by Rust.

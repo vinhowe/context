@@ -35,6 +35,7 @@ mod inner {
       mut #[wasm_bindgen(js_name = clearHover)] clear_hover() -> void |c| { c.engine.clear_hover() };
       mut #[wasm_bindgen(js_name = setDpr)] set_dpr(f64 dpr) -> void |c| { c.engine.set_dpr(dpr) };
       ref #[wasm_bindgen(js_name = semanticHash)] semantic_hash() -> u64 |c| { c.engine.semantic_tree_hash() };
+      ref #[wasm_bindgen(js_name = frameOverlayFlags)] frame_overlay_flags() -> u32 |c| { c.engine.frame_overlay_flags() };
       ref #[wasm_bindgen(js_name = needsRedraw)] needs_redraw() -> bool |c| { c.engine.needs_redraw() };
       ref #[wasm_bindgen(js_name = fontGeneration)] font_generation() -> u64 |c| { c.engine().fonts().generation() };
       ref #[wasm_bindgen(js_name = neededFallbackScripts)] needed_fallback_scripts() -> u32 |c| { c.engine().needed_fallback_scripts() };

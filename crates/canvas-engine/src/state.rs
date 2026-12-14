@@ -31,6 +31,7 @@ pub enum ToolMode {
     Connector,
     Card,
     Highlighter,
+    Comment,
 }
 
 impl ToolMode {
@@ -47,6 +48,7 @@ impl ToolMode {
             Self::Connector => 7,
             Self::Card => 8,
             Self::Highlighter => 9,
+            Self::Comment => 10,
         }
     }
 
@@ -62,6 +64,7 @@ impl ToolMode {
             7 => Self::Connector,
             8 => Self::Card,
             9 => Self::Highlighter,
+            10 => Self::Comment,
             _ => Self::Select,
         }
     }
@@ -84,6 +87,7 @@ impl ToolMode {
             Self::Connector => "connector",
             Self::Card => "card",
             Self::Highlighter => "highlighter",
+            Self::Comment => "comment",
         }
     }
 }

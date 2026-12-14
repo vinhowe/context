@@ -140,7 +140,11 @@ pub fn pointer_down(engine: &mut CanvasEngine, screen: Vec2, mods: u8) {
         ToolMode::Lasso => pointer_down_lasso(engine, world, shift, deep),
         ToolMode::Connector => pointer_down_connector(engine, world),
         ToolMode::Select => pointer_down_select(engine, screen, world, mods),
-        ToolMode::Ink | ToolMode::Highlighter | ToolMode::Eraser | ToolMode::Hand => {}
+        ToolMode::Ink
+        | ToolMode::Highlighter
+        | ToolMode::Eraser
+        | ToolMode::Hand
+        | ToolMode::Comment => {}
     }
 }
 

@@ -192,6 +192,11 @@ const fn ambient_toggle_toast(engine: &CanvasEngine, id: ActionId) -> Option<Act
         } else {
             ActionToast::neutral("toast.vim_mode", Some("off"), "Vim mode off")
         }),
+        ActionId::ToggleCommentsVisibility => Some(if engine.comments_visible() {
+            ActionToast::neutral("toast.comments_visibility", Some("on"), "Comments shown")
+        } else {
+            ActionToast::neutral("toast.comments_visibility", Some("off"), "Comments hidden")
+        }),
         ActionId::ToggleEraserMode
         | ActionId::SetEraserModePixel
         | ActionId::SetEraserModeStroke => Some(match engine.prefs.eraser_mode {

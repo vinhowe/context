@@ -54,6 +54,7 @@ enum CanvasToolMode: UInt8, Sendable {
   case connector = 7
   case card = 8
   case highlighter = 9
+  case comment = 10
 
   var isInkLike: Bool {
     self == .ink || self == .highlighter
@@ -75,6 +76,7 @@ enum CanvasToolMode: UInt8, Sendable {
     case "section": self = .section
     case "connector": self = .connector
     case "card": self = .card
+    case "comment": self = .comment
     default: return nil
     }
   }

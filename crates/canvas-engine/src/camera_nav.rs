@@ -123,14 +123,26 @@ pub fn compute_bounds_fit_camera(
     }
 }
 
-/// Compute an interactive fit-to-content camera for all valid nodes in `doc`.
+/// Compute an interactive fit-to-content camera for all valid nodes in `doc`
+/// (excluding comment pins unless the board contains only comments).
 #[must_use]
 pub fn compute_doc_fit_camera(doc: &BoardDoc, viewport: Vec2) -> Option<Camera> {
     let mut accum = BoundsAccum::new();
     for node in doc.nodes.values() {
-        accum.push_node(node);
+        if !node.is_comment() {
+            accum.push_node(node);
+        }
     }
-    let (rect, centroid) = accum.finish()?;
+    let result = accum.finish().or_else(|| {
+        let mut comment_accum = BoundsAccum::new();
+        for node in doc.nodes.values() {
+            if node.is_comment() {
+                comment_accum.push_node(node);
+            }
+        }
+        comment_accum.finish()
+    });
+    let (rect, centroid) = result?;
     Some(compute_bounds_fit_camera(
         rect,
         viewport,

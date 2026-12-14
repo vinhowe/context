@@ -46,6 +46,7 @@
       case mediaPdf = "media-pdf"
       case stress
       case widgetZoom = "widget-zoom"
+      case comments
     }
 
     nonisolated private static let dockDefaultsKey = "canvas.toolbarDockEdge"
@@ -122,6 +123,7 @@
       case .mediaPdf: await populateMediaPdfBoard(bridge: bridge, viewport: viewport)
       case .stress: await populateStressBoard(bridge: bridge, viewport: viewport)
       case .widgetZoom: await populateWidgetZoomBoard(bridge: bridge, viewport: viewport)
+      case .comments: populateCommentsBoard(bridge: bridge, viewport: viewport)
       }
 
       if let raw = argumentValue(for: "-shot-tool"), let tool = CanvasToolMode(cliName: raw) {
@@ -130,6 +132,41 @@
 
       _ = bridge.prepareFrame(viewportW: Double(viewport.width), viewportH: Double(viewport.height))
       bridge.onNeedsRedraw?()
+    }
+
+    private static func populateCommentsBoard(
+      bridge: CanvasEngineBridge,
+      viewport: CGSize
+    ) {
+      populateSampleBoard(bridge: bridge, viewport: viewport, selectCard: false)
+      let w = Double(viewport.width)
+      let h = Double(viewport.height)
+      let card = bridge.inspectViewport()?.cards.first
+      let pinX = card.map { $0.left + $0.width * 0.85 } ?? (w * 0.36)
+      let pinY = card.map { $0.top + $0.height * 0.25 } ?? (h * 0.36)
+
+      let firstId = bridge.createComment(
+        atX: pinX,
+        y: pinY,
+        body: "Love the concentric radius here. Should we tighten the header spacing?"
+      )
+      if let firstId {
+        _ = bridge.replyComment(nodeId: firstId, body: "Yes, let us bring it down by 4pt and test on iPad.")
+        if let rootMsgId = bridge.activeCommentThread?.messages.first?.id
+          ?? bridge.ffi?.call("comment_thread", ["node_id": firstId], as: CanvasCommentThread.self)?.messages.first?.id
+        {
+          _ = bridge.toggleCommentReaction(nodeId: firstId, messageId: rootMsgId, emoji: "👍")
+        }
+      }
+      _ = bridge.createComment(
+        atX: max(120, pinX - 210),
+        y: min(h - 180, pinY + 210),
+        body: "Double-check dark mode contrast on this stroke."
+      )
+      if let firstId {
+        bridge.openCommentThread(nodeId: firstId, focusCamera: false)
+      }
+      bridge.setToolMode(.comment)
     }
 
     // MARK: - Sample Board Builders

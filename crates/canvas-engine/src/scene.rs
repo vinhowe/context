@@ -117,7 +117,8 @@ impl<'a> EffectiveScene<'a> {
             NodeKind::Ink(_)
             | NodeKind::Group
             | NodeKind::Section { .. }
-            | NodeKind::Connector { .. } => 0.0,
+            | NodeKind::Connector { .. }
+            | NodeKind::Comment(_) => 0.0,
             NodeKind::Card { .. }
             | NodeKind::Media { .. }
             | NodeKind::Widget { .. }
@@ -276,6 +277,10 @@ impl<'a> EffectiveScene<'a> {
             }
             NodeKind::Group => self.group_bounds(text, node, raw, depth),
             NodeKind::Connector { .. } => connector_bounds_in_scene(self, text, node),
+            NodeKind::Comment(thread) => {
+                let pos = crate::comments::resolve_comment_world_pos(self, text, node, thread);
+                Rect::new(pos.x, pos.y, 0.0, 0.0)
+            }
             NodeKind::Ink(_)
             | NodeKind::Section { .. }
             | NodeKind::Media { .. }

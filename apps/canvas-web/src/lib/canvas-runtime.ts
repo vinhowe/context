@@ -93,6 +93,9 @@ export interface CanvasRuntimeSession {
   readonly onKeyDown: (ev: RawKeyEvent) => boolean;
   readonly onKeyUp: (code: string, nowMs: number) => void;
   readonly refreshWidgets: () => void;
+  readonly refreshComments?: (() => void) | undefined;
+  readonly openDraftCommentAt?: ((screenX: number, screenY: number) => void) | undefined;
+  readonly closeCommentPopover?: (() => void) | undefined;
   readonly refreshOverlayProjection: () => void;
   readonly commitAndDirty: () => void;
   readonly setCameraMoving?: ((moving: boolean) => void) | undefined;
@@ -132,6 +135,11 @@ function buildInputController(
       s.closeContextMenu();
       const mode = s.toolMode;
       const idlePointer = !ev.forcePan && !s.spacePanning;
+      if (mode === "comment" && idlePointer && !s.bootSession.readOnly) {
+        s.openDraftCommentAt?.(ev.x, ev.y);
+        return;
+      }
+      if (idlePointer) s.closeCommentPopover?.();
       pendingLinkDown = mode === "select" && idlePointer && ev.mods === 0 ? { x: ev.x, y: ev.y } : null;
       s.isDrawingInk = idlePointer && isDrawTool(mode);
       if (mode === "eraser") s.hoverPos = { x: ev.x, y: ev.y };
@@ -371,6 +379,7 @@ export function mountCanvasRuntime(el: HTMLCanvasElement, session: CanvasRuntime
     setZoomPercent: (pct) => session.setZoomPercent(pct),
     getEditState: () => session.editState,
     refreshWidgets: session.refreshWidgets,
+    refreshComments: session.refreshComments,
     refreshFullOverlay: session.refreshOverlayProjection,
     onCameraMovingChange: session.setCameraMoving,
     onCameraSettled: () => camNav.persistCurrentCamera(),

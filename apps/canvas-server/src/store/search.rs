@@ -147,6 +147,14 @@ pub(super) fn extract_searchable_content_from_doc(doc: &BoardDoc, text: &impl Te
                     error_message.as_deref(),
                 ));
             }
+            NodeKind::Comment(thread) => {
+                for msg in &thread.messages {
+                    let trimmed = msg.body.trim();
+                    if !trimmed.is_empty() {
+                        parts.push(trimmed.to_owned());
+                    }
+                }
+            }
             NodeKind::Group => {}
         }
     }

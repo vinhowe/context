@@ -68,6 +68,7 @@ declare module "$canvas-wasm" {
     clearHover(): void;
     setDpr(dpr: number): void;
     semanticHash(): bigint;
+    frameOverlayFlags(): number;
     needsRedraw(): boolean;
     fontGeneration(): bigint;
     neededFallbackScripts(): number;

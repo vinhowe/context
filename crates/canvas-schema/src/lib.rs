@@ -3,6 +3,7 @@
 //! commands, input events (Flight Recorder), and the unified Semantic A11y/AI tree.
 
 mod command;
+mod comment;
 mod connector;
 mod input;
 #[cfg(kani)]
@@ -16,6 +17,10 @@ mod sync;
 mod text_style;
 
 pub use command::{AtomicPatch, Command, NodeOp, NodeTransform, Rejection};
+pub use comment::{
+    CommentAnchor, CommentMessage, CommentThread, MAX_COMMENT_AUTHOR_BYTES, MAX_COMMENT_BODY_BYTES,
+    MAX_COMMENT_MESSAGES, MAX_COMMENT_REACTION_KEY_BYTES, MAX_COMMENT_REACTION_KEYS,
+};
 pub use connector::{
     AUTO_ANCHOR, AnchorMode, ConnectorCap, ConnectorEndpoint, ConnectorRouting,
     is_legacy_auto_anchor,

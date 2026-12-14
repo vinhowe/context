@@ -95,6 +95,13 @@ final class CanvasEngineBridge {
   var aspectLockState: CanvasMediaLockState = .none
   var editSession: CanvasEditSession? = nil
   var activeAgentTurn: ActiveAgentTurnState? = nil
+  var commentOverlay: CanvasCommentOverlay = .empty
+  var isCommentsDrawerOpen: Bool = false
+  var commentsFilter: CanvasCommentFilterMode = .open
+  var activeCommentId: String? = nil
+  var activeCommentThread: CanvasCommentThread? = nil
+  var draftCommentPin: DraftCommentPinState? = nil
+  var commentThreads: [CanvasCommentThread] = []
 
   var isInlineTextEditing: Bool {
     editSession != nil || editingSectionId != nil || editingConnectorId != nil || editingWidgetTitleId != nil
@@ -305,6 +312,12 @@ final class CanvasEngineBridge {
     isPaletteOpen = false
     isUiHidden = false
     isSpacePanning = false
+    commentOverlay = .empty
+    isCommentsDrawerOpen = false
+    activeCommentId = nil
+    activeCommentThread = nil
+    draftCommentPin = nil
+    commentThreads = []
     toastController.dismiss()
     selectionOverlay = .empty
     mediaLockState = .none
@@ -462,6 +475,7 @@ final class CanvasEngineBridge {
       refreshEditSession()
     }
     refreshRenderedWidgetsIfNeeded(frame: view, overlayFlags: overlayFlags, viewportW: viewportW, viewportH: viewportH)
+    refreshCommentsIfNeeded(overlayFlags: overlayFlags, viewportW: viewportW, viewportH: viewportH)
     if (step & 1) != 0 {
       refreshRemotePeers()
     }
@@ -565,6 +579,9 @@ final class CanvasEngineBridge {
       return true
     case "toggle_ui":
       isUiHidden.toggle()
+      return true
+    case "toggle_comments_panel":
+      toggleCommentsDrawer()
       return true
     case "edit_connector_label":
       refreshSelectionOverlay()
