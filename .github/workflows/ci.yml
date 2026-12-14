@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -13,12 +16,11 @@ jobs:
   wasm:
     name: Canvas WASM Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
+      - uses: dtolnay/rust-toolchain@master
 
       - uses: Swatinem/rust-cache@v2
 
@@ -26,9 +28,7 @@ jobs:
         with:
           tool: wasm-bindgen-cli@0.2.130
 
-      - run: RUSTFLAGS="" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
-
-      - run: wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg target/wasm32-unknown-unknown/release/canvas_wasm.wasm
+      - run: bash scripts/build-wasm.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -36,10 +36,40 @@ jobs:
           path: crates/canvas-wasm/pkg
           retention-days: 1
 
+  static:
+    name: Lint, Format, Design & Invariants
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout vendor/t3code submodule (non-recursive)
+        run: git submodule update --init --depth=1 vendor/t3code
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install vendor/t3code workspace dependencies
+        run: pnpm_config_manage_package_manager_versions=false pnpm -C vendor/t3code install --frozen-lockfile --filter @t3tools/client-runtime... --filter @t3tools/ssh...
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm check:design:all
+      - run: pnpm check:invariants
+      - run: pnpm knip
+      - run: pnpm knip:prod
+
   typescript:
-    name: TypeScript & Svelte
+    name: TypeScript & Svelte (Full Check)
     needs: wasm
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -68,12 +98,11 @@ jobs:
   rust:
     name: Rust Workspace
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - uses: dtolnay/rust-toolchain@master
 
       - uses: Swatinem/rust-cache@v2
 

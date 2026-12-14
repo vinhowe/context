@@ -14,9 +14,11 @@ check-rust:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
-# Full PR quality gate (TS/Svelte check + Rust + WASM + Canvas web build)
-check-pr: check-fast
+# Full PR quality gate (Rust + fresh WASM + TS/Svelte check + Canvas web build)
+check-pr:
+    just check-rust
     just build-wasm
+    pnpm check
     pnpm --filter @context/canvas-web build
 
 # Real-browser visual, DOM-overlap, Live Preview, and reload-persistence verification
@@ -56,9 +58,7 @@ dev-canvas-server:
 build-wasm: build-wasm-release
 
 build-wasm-release:
-    RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
-    wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/canvas_wasm.wasm"
-    if command -v wasm-opt >/dev/null 2>&1; then wasm-opt -O3 --enable-simd --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals crates/canvas-wasm/pkg/canvas_wasm_bg.wasm -o crates/canvas-wasm/pkg/canvas_wasm_bg.wasm.opt && mv crates/canvas-wasm/pkg/canvas_wasm_bg.wasm.opt crates/canvas-wasm/pkg/canvas_wasm_bg.wasm; fi
+    bash scripts/build-wasm.sh
 
 build-ipad-sim:
     bash scripts/build-ipad.sh sim
