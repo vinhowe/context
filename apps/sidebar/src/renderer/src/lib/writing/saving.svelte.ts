@@ -39,6 +39,14 @@ export class Saving {
     this.saved = text;
   }
 
+  /** Cancel pending autosave and release editor/history references on tab unmount. */
+  dispose(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.view = undefined;
+    this.sent.length = 0;
+  }
+
   /** The text changed here: save it after a pause (and keep it on this device meanwhile, so
    *  quitting before the pause loses nothing). */
   typed(text: string): void {
@@ -56,6 +64,7 @@ export class Saving {
     this.saved = text;
     this.dirty = false;
     this.sent.push(text);
+    if (this.sent.length > 32) this.sent.splice(0, this.sent.length - 32);
     await act.editText(this.entry, text);
     keep(this.entry, null);
   }

@@ -15,7 +15,7 @@
   import { attachEditorPickers, createEditor, isPlainKey, type VimMode } from "./editor";
   import { mention, watchMention } from "./mention.svelte";
   import MentionPicker from "./MentionPicker.svelte";
-  import { watchLink } from "./linkpick.svelte";
+  import { linkPick, watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
   import { used } from "./usage";
@@ -180,7 +180,19 @@
     onmode?.(insert ? "insert" : "normal");
     view.focus();
   });
-  onDestroy(() => view?.destroy());
+  onDestroy(() => {
+    if (!view) return;
+    if (mention.target?.editor === view) {
+      mention.at = null;
+      mention.target = null;
+    }
+    if (linkPick.editor === view) {
+      linkPick.at = null;
+      linkPick.editor = null;
+    }
+    view.destroy();
+    view = undefined;
+  });
 </script>
 
 <div class="relative">

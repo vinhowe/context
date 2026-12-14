@@ -23,7 +23,8 @@
   /** Which tabs have typing not saved yet. */
   let dirty = $state<Record<string, boolean>>({});
   /** How each tab closes (it saves first; not state: nothing's drawn from it). */
-  const closers: Record<string, () => Promise<void>> = {};
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- non-reactive handler registry
+  const closers = new Map<string, () => Promise<void>>();
 
   const rows = $derived.by(() => {
     track(store.rev);
@@ -47,14 +48,18 @@
   /** ⌘W from main, or a tab's ×: that tab saves and goes. */
   function close(id: string, via: string): void {
     used("write.tab-close", via);
-    void closers[id]?.();
+    void closers.get(id)?.();
   }
 
   onMount(() => {
     void store.init();
     const stopTabs = sidebar.onWritingTabs((t) => {
       shown = t;
-      dirty = Object.fromEntries(Object.entries(dirty).filter(([id]) => t.tabs.includes(id)));
+      const open = new Set(t.tabs);
+      dirty = Object.fromEntries(Object.entries(dirty).filter(([id]) => open.has(id)));
+      for (const id of closers.keys()) {
+        if (!open.has(id)) closers.delete(id);
+      }
     });
     const stopCloseTab = sidebar.onWritingCloseTab((id) => {
       close(id, "⌘W");
@@ -62,6 +67,7 @@
     return () => {
       stopTabs();
       stopCloseTab();
+      closers.clear();
     };
   });
 </script>
@@ -125,8 +131,9 @@
         ondirty={(d: boolean) => {
           if (dirty[id] !== d) dirty = { ...dirty, [id]: d };
         }}
-        onclose={(fn: () => Promise<void>) => {
-          closers[id] = fn;
+        onclose={(fn: (() => Promise<void>) | null) => {
+          if (fn) closers.set(id, fn);
+          else closers.delete(id);
         }}
       />
     {/each}

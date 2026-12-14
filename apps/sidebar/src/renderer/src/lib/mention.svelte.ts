@@ -236,6 +236,7 @@ export function watchMention(editor: EditorView, entry?: Id | null): void {
   const hit = matchAt(editor, head);
   if (!hit || !editor.hasFocus) {
     mention.at = null;
+    if (!editor.hasFocus && mention.target?.editor === editor) mention.target = null;
     if (!hit) dismissed = -1; // that trigger is gone (or you've moved off it): forget the Esc
     return;
   }

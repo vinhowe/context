@@ -29,7 +29,7 @@
   import { view } from "./view.svelte";
   import { editing } from "./mdmode.svelte";
   import MentionPicker from "./MentionPicker.svelte";
-  import { watchLink } from "./linkpick.svelte";
+  import { linkPick, watchLink } from "./linkpick.svelte";
   import LinkPicker from "./LinkPicker.svelte";
   import { goToEntry } from "./goto";
   import StancePreview from "./StancePreview.svelte";
@@ -174,7 +174,16 @@
       extra: (e) => leaveIfEmpty(e) || filterToPreview(e),
     });
   });
-  onDestroy(() => ui.composer?.destroy());
+  onDestroy(() => {
+    const current = ui.composer;
+    if (!current) return;
+    if (linkPick.editor === current) {
+      linkPick.at = null;
+      linkPick.editor = null;
+    }
+    current.destroy();
+    ui.composer = undefined;
+  });
 </script>
 
 {#snippet modeBadge(padClass: string)}

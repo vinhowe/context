@@ -30,8 +30,8 @@
     active: boolean;
     /** Typed and not saved yet, or saved (for its row's dot). */
     ondirty: (dirty: boolean) => void;
-    /** How to close it (save, drop it if empty, and say it may go), for the window to call. */
-    onclose: (close: () => Promise<void>) => void;
+    /** How to close it (save, drop it if empty, and say it may go), or null on unmount. */
+    onclose: (close: (() => Promise<void>) | null) => void;
   } = $props();
 
   const saving = new Saving();
@@ -78,8 +78,10 @@
   }
 
   onMount(() => {
+    let disposed = false;
     onclose(close);
     void store.init().then(() => {
+      if (disposed) return;
       const saved = store.model.get(entry)?.text ?? "";
       // What was typed here and not saved yet when the app last quit (saving.svelte.ts).
       const text = saving.unsaved(entry) ?? saved;
@@ -115,9 +117,13 @@
     window.addEventListener("blur", save);
     window.addEventListener("beforeunload", save);
     return () => {
+      disposed = true;
+      onclose(null);
       window.removeEventListener("blur", save);
       window.removeEventListener("beforeunload", save);
+      saving.dispose();
       view?.destroy();
+      view = undefined;
     };
   });
 </script>

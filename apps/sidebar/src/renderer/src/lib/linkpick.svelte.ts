@@ -43,7 +43,10 @@ function openAt(v: EditorView): { from: number; to: number; query: string } | nu
 export function watchLink(v: EditorView): void {
   const at = openAt(v);
   if (!at) {
-    if (linkPick.editor === v) linkPick.at = null;
+    if (linkPick.editor === v) {
+      linkPick.at = null;
+      linkPick.editor = null;
+    }
     return;
   }
   if (linkPick.editor !== v || linkPick.at?.query !== at.query) linkPick.sel = 0;
