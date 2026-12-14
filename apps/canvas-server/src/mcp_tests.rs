@@ -1,6 +1,8 @@
 use super::*;
 use crate::api::{SearchQuery, search_handler};
-use crate::test_support::{TestApp, TestStateBuilder, sample_card_node, seed_ink_stroke};
+use crate::test_support::{
+    TempDirGuard, TestApp, TestStateBuilder, sample_card_node, seed_ink_stroke,
+};
 use axum::extract::Query;
 use canvas_math::Rect;
 
@@ -350,4 +352,78 @@ async fn mcp_comment_tools_create_reply_resolve_list_and_index_fts() {
             .len(),
         1
     );
+}
+
+#[tokio::test]
+async fn mcp_writes_persist_across_server_restart_without_op_id_collision() {
+    let dir = TempDirGuard::new("mcp-restart");
+
+    let first_seq = {
+        let app1 = TestApp::new(
+            TestStateBuilder::new()
+                .disk(&dir.0)
+                .origin_secret(None)
+                .build_bootstrapped()
+                .await,
+        );
+        let added = app1
+            .call_mcp_owner(
+                "canvas_add_comment",
+                json!({ "board_id": "home", "x": 100.0, "y": 100.0, "body": "Before restart" }),
+            )
+            .await;
+        assert!(added.get("isError").is_none(), "first add failed: {added}");
+        added["structuredContent"]["server_seq"].as_u64().unwrap()
+    };
+
+    // Simulate a server restart: fresh BoardHub against the same persisted SQLite DB.
+    let second_seq = {
+        let app2 = TestApp::new(
+            TestStateBuilder::new()
+                .disk(&dir.0)
+                .origin_secret(None)
+                .build_bootstrapped()
+                .await,
+        );
+        let added2 = app2
+            .call_mcp_owner(
+                "canvas_add_comment",
+                json!({ "board_id": "home", "x": 200.0, "y": 200.0, "body": "After restart" }),
+            )
+            .await;
+        assert!(
+            added2.get("isError").is_none(),
+            "post-restart add failed: {added2}"
+        );
+        let seq2 = added2["structuredContent"]["server_seq"].as_u64().unwrap();
+        assert!(
+            seq2 > first_seq,
+            "post-restart MCP write must advance server_seq ({seq2} <= {first_seq})"
+        );
+        let listed = app2
+            .call_mcp_owner(
+                "canvas_list_comments",
+                json!({ "board_id": "home", "status": "open" }),
+            )
+            .await;
+        assert_eq!(listed["structuredContent"]["open_count"], json!(2));
+        seq2
+    };
+
+    // Reopen a third time to verify both pre- and post-restart writes persisted to SQLite.
+    let app3 = TestApp::new(
+        TestStateBuilder::new()
+            .disk(&dir.0)
+            .origin_secret(None)
+            .build_bootstrapped()
+            .await,
+    );
+    let listed = app3
+        .call_mcp_owner(
+            "canvas_list_comments",
+            json!({ "board_id": "home", "status": "open" }),
+        )
+        .await;
+    assert_eq!(listed["structuredContent"]["server_seq"], json!(second_seq));
+    assert_eq!(listed["structuredContent"]["open_count"], json!(2));
 }

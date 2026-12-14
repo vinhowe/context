@@ -20,6 +20,7 @@ pub use widgets::{InkOcrWriteback, WidgetUpdateSpec};
 
 const ROOM_BROADCAST_CAPACITY: usize = 256;
 const REVOKE_BROADCAST_CAPACITY: usize = 64;
+static HUB_INSTANCE_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Resolved identity metadata recorded when a WebSocket peer sends `Hello`.
 #[derive(Debug, Clone)]
@@ -79,6 +80,7 @@ pub struct BoardHub {
     pub(crate) store: Arc<BoardStore>,
     pub(crate) rooms: Mutex<BTreeMap<BoardId, Arc<BoardRoom>>>,
     pub(super) deleted_boards: Mutex<BTreeSet<BoardId>>,
+    agent_client_id: ClientId,
     agent_op_seq: AtomicU64,
     revoke_tx: broadcast::Sender<RevokeEvent>,
 }
@@ -87,10 +89,17 @@ impl BoardHub {
     #[must_use]
     pub fn new(store: Arc<BoardStore>) -> Self {
         let (revoke_tx, _rx) = broadcast::channel(REVOKE_BROADCAST_CAPACITY);
+        let boot_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis());
+        let inst = HUB_INSTANCE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let agent_client_id =
+            ClientId(format!("mcp-agent-{boot_ms}-{}-{inst}", std::process::id()));
         Self {
             store,
             rooms: Mutex::new(BTreeMap::new()),
             deleted_boards: Mutex::new(BTreeSet::new()),
+            agent_client_id,
             agent_op_seq: AtomicU64::new(1),
             revoke_tx,
         }
@@ -368,7 +377,7 @@ impl BoardHub {
     fn next_agent_op_id(&self) -> OpId {
         let seq = self.agent_op_seq.fetch_add(1, Ordering::Relaxed);
         OpId {
-            client: ClientId("mcp-agent".to_owned()),
+            client: self.agent_client_id.clone(),
             seq,
         }
     }
@@ -380,7 +389,7 @@ fn finish_agent_outcome(room: &BoardRoom, outcome: PushOutcome, seq: u64) -> Res
             room.broadcast(&msg);
             Ok(seq)
         }
-        PushOutcome::IdempotentAck(_) => Ok(seq),
+        PushOutcome::IdempotentAck(_) => Err("internal mcp op_id collision".to_owned()),
         PushOutcome::Rejected(SyncServerMsg::Rejected { reason, .. }) => Err(reason),
         PushOutcome::Rejected(_) => Err("rejected".to_owned()),
     }
