@@ -61,6 +61,7 @@ async function bakeActiveShot(
   rawText: string,
   pending: readonly TrackedPendingAttachment[],
   activeShot: ActiveShotState | null,
+  createPreview = true,
 ): Promise<{ readonly text: string; readonly pending: readonly TrackedPendingAttachment[] }> {
   if (!activeShot || activeShot.boxes.length === 0) return { text: rawText, pending };
   const baked = await renderAnnotatedShot(activeShot.image, activeShot.boxes, activeShot.shotMode);
@@ -69,12 +70,14 @@ async function bakeActiveShot(
   const oldName = `${activeShot.sha}.${activeShot.ext}`;
   const newName = `${uploaded.sha}.${uploaded.ext}`;
   const nextText = replaceAssetUri(rawText, oldName, newName);
-  const previewUrl = createObjectPreviewUrl(baked.bytes, uploaded.ext);
-  const nextPending = pending.map((item) =>
-    `${item.sha}.${item.ext}` === oldName
-      ? { ...item, sha: uploaded.sha, ext: uploaded.ext, bytes: baked.bytes, previewUrl, uploaded: true }
-      : item,
-  );
+  const previewUrl = createPreview ? createObjectPreviewUrl(baked.bytes, uploaded.ext) : undefined;
+  const nextPending = pending.map((item) => {
+    if (`${item.sha}.${item.ext}` !== oldName) return item;
+    if (createPreview && item.previewUrl?.startsWith("blob:") && typeof URL !== "undefined") {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+    return { ...item, sha: uploaded.sha, ext: uploaded.ext, bytes: baked.bytes, previewUrl, uploaded: true };
+  });
   return { text: nextText, pending: nextPending };
 }
 
@@ -84,7 +87,7 @@ async function finalizePromptAttachments(
   pending: readonly TrackedPendingAttachment[],
   activeShot: ActiveShotState | null,
 ): Promise<{ readonly text: string; readonly attachments: readonly IssueAttachment[] }> {
-  const baked = await bakeActiveShot(rawText, pending, activeShot);
+  const baked = await bakeActiveShot(rawText, pending, activeShot, false);
   const raw: IssueAttachment[] = [];
   for (const item of baked.pending) {
     let sha = item.sha;

@@ -95,6 +95,10 @@
   function answer(requestId: Approval["requestId"], decision: Decision) {
     if (answering.has(requestId)) return;
     answering.add(requestId);
+    if (answering.size > 128) {
+      const oldest = answering.values().next().value;
+      if (oldest !== undefined) answering.delete(oldest);
+    }
     answerApproval(environmentId, threadId, requestId, decision).catch((cause: unknown) => {
       answering.delete(requestId);
       fail(cause);

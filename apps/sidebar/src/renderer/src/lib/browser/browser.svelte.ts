@@ -78,6 +78,14 @@ export class BrowserStore {
     return this.findStateFor(this.snapshot.activeTabUid);
   }
 
+  private pruneFindByTab(tabs: readonly BrowserTabSummary[]): void {
+    const keys = Object.keys(this.findByTab);
+    if (keys.length === 0) return;
+    const isLive = (uid: string) => tabs.some((t) => t.uid === uid);
+    if (keys.every(isLive)) return;
+    this.findByTab = Object.fromEntries(Object.entries(this.findByTab).filter(([k]) => isLive(k)));
+  }
+
   private patchFindFor(tabUid: string | null | undefined, patch: Partial<TabFindState>): void {
     const uid = tabUid ?? this.snapshot.activeTabUid;
     if (uid === null) return;
@@ -108,6 +116,7 @@ export class BrowserStore {
     };
     void api.getState().then((next) => {
       this.snapshot = next;
+      this.pruneFindByTab(next.tabs);
       markHydrated();
     });
     void api.getOverlayState().then((spec) => (this.overlay = spec));
@@ -119,6 +128,7 @@ export class BrowserStore {
           activeTabUid: payload.activeTabUid,
           canReopenClosed: payload.canReopenClosed,
         };
+        this.pruneFindByTab(payload.tabs);
         markHydrated();
       }),
       ...(opts?.onTabEvent ? [api.onTabEvent(opts.onTabEvent)] : []),

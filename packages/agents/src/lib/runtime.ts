@@ -124,82 +124,91 @@ interface NetworkInformationLike extends EventTarget {
   readonly type?: string;
 }
 
-const networkPathChanges = Stream.callback<"network-changed">((queue) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
+/**
+ * Fan out a single underlying DOM/IPC listener across all concurrent Effect `Stream` subscribers.
+ * Prevents per-environment / per-thread stream subscriptions from multiplying `ipcRenderer` or
+ * `window`/`document` listeners (which otherwise trips EventEmitter MaxListenersExceededWarning).
+ */
+function createSharedEventStream<T>(attach: (emit: (value: T) => void) => () => void): Stream.Stream<T> {
+  const listeners = new Set<(value: T) => void>();
+  let detach: (() => void) | null = null;
+  const emit = (value: T) => {
+    for (const listener of listeners) listener(value);
+  };
+  return Stream.callback<T>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listener = (value: T) => {
+          Queue.offerUnsafe(queue, value);
+        };
+        listeners.add(listener);
+        if (listeners.size === 1) detach = attach(emit);
+        return listener;
+      }),
+      (listener) =>
+        Effect.sync(() => {
+          listeners.delete(listener);
+          if (listeners.size === 0 && detach) {
+            const stop = detach;
+            detach = null;
+            stop();
+          }
+        }),
+    ).pipe(Effect.asVoid),
+  );
+}
+
+const sharedConnectivityChanges = hasBrowserGlobals
+  ? createSharedEventStream<"online" | "offline">((emit) => {
+      const onOnline = () => emit("online");
+      const onOffline = () => emit("offline");
+      window.addEventListener("online", onOnline);
+      window.addEventListener("offline", onOffline);
+      const stopDesktop = onDesktopConnectionWakeup((event) => emit(event.online ? "online" : "offline"));
+      return () => {
+        window.removeEventListener("online", onOnline);
+        window.removeEventListener("offline", onOffline);
+        stopDesktop();
+      };
+    })
+  : Stream.empty;
+
+const sharedWakeupChanges = hasBrowserGlobals
+  ? createSharedEventStream<"application-active" | "application-active-long" | "network-changed">((emit) => {
+      const onVisibility = () => {
+        if (document.visibilityState === "visible") emit("application-active");
+      };
+      document.addEventListener("visibilitychange", onVisibility);
+
       const connection =
         typeof navigator === "undefined"
           ? undefined
           : (navigator as Navigator & { readonly connection?: NetworkInformationLike }).connection;
-      if (connection?.type === undefined) return undefined;
-      let previous = connection.type;
-      const listener = () => {
-        const type = connection.type;
-        if (type === undefined || type === previous) return;
-        previous = type;
-        Queue.offerUnsafe(queue, "network-changed");
+      let previousType = connection?.type;
+      const onNetworkChange = () => {
+        const type = connection?.type;
+        if (type === undefined || type === previousType) return;
+        previousType = type;
+        emit("network-changed");
       };
-      connection.addEventListener("change", listener);
-      return { connection, listener };
-    }),
-    (subscription) =>
-      Effect.sync(() => {
-        subscription?.connection.removeEventListener("change", subscription.listener);
-      }),
-  ).pipe(Effect.asVoid),
-);
+      if (connection?.type !== undefined) connection.addEventListener("change", onNetworkChange);
 
-const desktopConnectivityChanges = Stream.callback<"online" | "offline">((queue) =>
-  Effect.acquireRelease(
-    Effect.sync(() =>
-      onDesktopConnectionWakeup((event) => {
-        Queue.offerUnsafe(queue, event.online ? "online" : "offline");
-      }),
-    ),
-    (stop) => Effect.sync(stop),
-  ).pipe(Effect.asVoid),
-);
-
-const desktopWakeupChanges = Stream.callback<"application-active" | "application-active-long" | "network-changed">(
-  (queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() =>
-        onDesktopConnectionWakeup((event) => {
-          Queue.offerUnsafe(queue, event.reason);
-        }),
-      ),
-      (stop) => Effect.sync(stop),
-    ).pipe(Effect.asVoid),
-);
+      const stopDesktop = onDesktopConnectionWakeup((event) => emit(event.reason));
+      return () => {
+        document.removeEventListener("visibilitychange", onVisibility);
+        if (connection?.type !== undefined) connection.removeEventListener("change", onNetworkChange);
+        stopDesktop();
+      };
+    })
+  : Stream.empty;
 
 const layerBrowser = Layer.mergeAll(
   Connectivity.layer({
     status: Effect.sync(() => (typeof navigator === "undefined" || navigator.onLine ? "online" : "offline")),
-    changes: hasBrowserGlobals
-      ? Stream.mergeAll(
-          [
-            Stream.fromEventListener(window, "online").pipe(Stream.map(() => "online" as const)),
-            Stream.fromEventListener(window, "offline").pipe(Stream.map(() => "offline" as const)),
-            desktopConnectivityChanges,
-          ],
-          { concurrency: "unbounded" },
-        )
-      : Stream.empty,
+    changes: sharedConnectivityChanges,
   }),
   Wakeups.layer({
-    changes: hasBrowserGlobals
-      ? Stream.mergeAll(
-          [
-            Stream.fromEventListener(document, "visibilitychange").pipe(
-              Stream.filter(() => document.visibilityState === "visible"),
-              Stream.map(() => "application-active" as const),
-            ),
-            networkPathChanges,
-            desktopWakeupChanges,
-          ],
-          { concurrency: "unbounded" },
-        )
-      : Stream.empty,
+    changes: sharedWakeupChanges,
   }),
   Socket.layerWebSocketConstructorGlobal,
 );

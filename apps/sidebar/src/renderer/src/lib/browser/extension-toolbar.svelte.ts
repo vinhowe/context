@@ -38,7 +38,7 @@ class ExtensionToolbarStore {
   actions = $state<readonly ElectronBrowserActionEntry[]>([]);
   activeTabId = $state<number>(-1);
   private refCount = 0;
-  private boundUpdate: ((state: ElectronBrowserActionState) => void) | null = null;
+  private bridgeSubscribed = false;
   private boundStorage: ((event: StorageEvent) => void) | null = null;
 
   /** Reference-counted subscription to `window.browserAction` updates for `BROWSER_PARTITION`. */
@@ -51,19 +51,25 @@ class ExtensionToolbarStore {
     };
   }
 
+  private readonly handleBridgeUpdate = (state: ElectronBrowserActionState): void => {
+    if (this.refCount <= 0) return;
+    this.actions = Array.isArray(state.actions) ? state.actions : [];
+    if (typeof state.activeTabId === "number") this.activeTabId = state.activeTabId;
+  };
+
   private startObserving(): void {
     const bridge = typeof window !== "undefined" ? window.browserAction : undefined;
     if (!bridge) return;
-    const onUpdate = (state: ElectronBrowserActionState) => {
-      this.actions = Array.isArray(state.actions) ? state.actions : [];
-      if (typeof state.activeTabId === "number") this.activeTabId = state.activeTabId;
-    };
-    this.boundUpdate = onUpdate;
-    bridge.addEventListener("update", onUpdate);
+    // Register the `contextBridge` listener once for the renderer lifetime: Electron wraps callbacks
+    // in a fresh proxy per call, so `removeEventListener` across `contextBridge` is a no-op.
+    if (!this.bridgeSubscribed) {
+      this.bridgeSubscribed = true;
+      bridge.addEventListener("update", this.handleBridgeUpdate);
+    }
     bridge.addObserver(BROWSER_PARTITION);
     void bridge
       .getState(BROWSER_PARTITION)
-      .then(onUpdate)
+      .then(this.handleBridgeUpdate)
       .catch(() => undefined);
     if (typeof window !== "undefined") {
       const onStorage = (event: StorageEvent): void => {
@@ -76,11 +82,9 @@ class ExtensionToolbarStore {
 
   private stopObserving(): void {
     const bridge = typeof window !== "undefined" ? window.browserAction : undefined;
-    if (bridge && this.boundUpdate) {
-      bridge.removeEventListener("update", this.boundUpdate);
+    if (bridge) {
       bridge.removeObserver(BROWSER_PARTITION);
     }
-    this.boundUpdate = null;
     if (typeof window !== "undefined" && this.boundStorage) {
       window.removeEventListener("storage", this.boundStorage);
     }

@@ -41,5 +41,7 @@
     <Icon name={icon} class="size-3.5 shrink-0 text-muted-foreground" />
     {@render header()}
   </summary>
-  {@render children()}
+  {#if expanded}
+    {@render children()}
+  {/if}
 </details>

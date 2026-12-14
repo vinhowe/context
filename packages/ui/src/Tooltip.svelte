@@ -147,19 +147,23 @@
     node: HTMLElement,
     enabled: boolean,
   ): { update: (next: boolean) => void; destroy: () => void } {
-    let active = enabled;
+    let attached = false;
     const onClick = (): void => {
-      if (!active || disabled) return;
+      if (disabled) return;
       if (isOpen) tooltipGroup.dismiss(tooltipId);
       else tooltipGroup.openImmediate(tooltipId);
     };
-    node.addEventListener("click", onClick);
+    const sync = (next: boolean): void => {
+      if (next === attached) return;
+      attached = next;
+      if (next) node.addEventListener("click", onClick);
+      else node.removeEventListener("click", onClick);
+    };
+    sync(enabled);
     return {
-      update(next: boolean) {
-        active = next;
-      },
+      update: sync,
       destroy() {
-        node.removeEventListener("click", onClick);
+        sync(false);
       },
     };
   }
@@ -172,6 +176,16 @@
   const keys = $derived(shortcut ? parseShortcutKeys(shortcut) : []);
   const resolvedSide = $derived(placement?.side ?? side);
   const caretVerticalClass = $derived(resolvedSide === "top" ? "-bottom-[3px]" : "-top-[3px]");
+
+  function handlePointerOver(e: PointerEvent): void {
+    if (e.relatedTarget instanceof Node && triggerEl?.contains(e.relatedTarget)) return;
+    handlePointerEnter(e);
+  }
+
+  function handlePointerOut(e: PointerEvent): void {
+    if (e.relatedTarget instanceof Node && triggerEl?.contains(e.relatedTarget)) return;
+    handlePointerLeave();
+  }
 
   function handlePointerEnter(e: PointerEvent): void {
     if (disabled || e.pointerType === "touch") return;
@@ -216,9 +230,9 @@
   bind:this={triggerEl}
   use:observeTriggerClick={toggleOnClick}
   class={cn("relative inline-flex shrink-0", className)}
-  onpointerenter={handlePointerEnter}
+  onpointerover={handlePointerOver}
   onpointermove={handlePointerMove}
-  onpointerleave={handlePointerLeave}
+  onpointerout={handlePointerOut}
   onpointerdown={handlePointerDown}
   onfocusin={handleFocusIn}
   onfocusout={handleFocusOut}

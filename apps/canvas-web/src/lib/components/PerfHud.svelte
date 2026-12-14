@@ -94,7 +94,7 @@
   });
 
   $effect(() => {
-    if (!visible) return;
+    if (!visible || !active) return;
     const sampleAndDraw = (): void => {
       if (!hasCanvasClientDelegates()) return;
       const snap = window.__canvasPerf?.snapshot();
