@@ -60,9 +60,13 @@ function scriptTestFiles(): string[] {
     .map((f) => `scripts/${f}`);
 }
 
+// Silent recursive pnpm hides the failed assertion along with passing output.
+// runTask already captures output and only failing tasks are printed.
+const WORKSPACE_ARGS = ["--reporter=append-only", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`];
+
 function buildFilterArgs(names: readonly string[], script: string): string[] {
   const filters = names.flatMap((n) => ["--filter", n]);
-  return ["--loglevel=silent", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`, ...filters, "run", script];
+  return [...WORKSPACE_ARGS, ...filters, "run", script];
 }
 
 function addKnipTasks(tasks: Task[]): void {
@@ -140,11 +144,7 @@ function addWorkspaceTask(
   spec: { readonly name: string; readonly script: string; readonly workspaces: readonly { readonly name: string }[] },
 ): void {
   if (plan.fullScope) {
-    tasks.push([
-      spec.name,
-      "pnpm",
-      ["--loglevel=silent", "-r", `--workspace-concurrency=${WORKSPACE_CONCURRENCY}`, spec.script],
-    ]);
+    tasks.push([spec.name, "pnpm", [...WORKSPACE_ARGS, "-r", spec.script]]);
   } else if (spec.workspaces.length > 0) {
     tasks.push([
       spec.name,
