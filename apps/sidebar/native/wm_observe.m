@@ -11,8 +11,10 @@
 
 static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
   (void)observer;
-  WM *wm = (__bridge WM *)refcon;
-  [wm handle:element notification:(__bridge NSString *)notification];
+  @autoreleasepool {
+    WM *wm = (__bridge WM *)refcon;
+    [wm handle:element notification:(__bridge NSString *)notification];
+  }
 }
 
 @implementation WM (Observe)
@@ -152,8 +154,24 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 - (void)handle:(AXUIElementRef)el notification:(NSString *)note {
   if (!self.pinned) return;
   if ([note isEqualToString:(__bridge NSString *)kAXUIElementDestroyedNotification]) {
+    pid_t pid = 0;
+    if (AXUIElementGetPid(el, &pid) == kAXErrorSuccess) {
+      AppObs *obs = self.apps[@(pid)];
+      if (obs) {
+        AXObserverRemoveNotification(obs.observer, el, kAXWindowMovedNotification);
+        AXObserverRemoveNotification(obs.observer, el, kAXWindowResizedNotification);
+        AXObserverRemoveNotification(obs.observer, el, kAXWindowDeminiaturizedNotification);
+        AXObserverRemoveNotification(obs.observer, el, kAXUIElementDestroyedNotification);
+        CGWindowID wid = axWindowId(el);
+        if (wid) [obs.windows removeObject:@(wid)];
+      }
+    }
     for (NSNumber *wid in self.tracked.allKeys) {
-      if (CFEqual(self.tracked[wid].window.ref, el)) [self.tracked removeObjectForKey:wid];
+      if (CFEqual(self.tracked[wid].window.ref, el)) {
+        pid_t tpid = self.tracked[wid].pid;
+        [self.apps[@(tpid)].windows removeObject:wid];
+        [self.tracked removeObjectForKey:wid];
+      }
     }
     return;
   }

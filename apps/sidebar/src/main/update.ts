@@ -181,6 +181,7 @@ async function postDeployment(hub: string, payload: DeploymentReport): Promise<b
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
+    await res.body?.cancel().catch(() => undefined);
     return res.ok;
   } catch {
     return false;

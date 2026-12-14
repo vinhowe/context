@@ -116,6 +116,7 @@ interface ManagedFrame extends SliceableFrameState {
   owner: WebContents;
   seq: number;
   lastPaintMs: number;
+  inFlightSends: number;
   slot: FrameSlotState;
   consoleErrors: string[];
 }
@@ -519,6 +520,7 @@ export class LiveFrameManager {
       owner,
       seq: 0,
       lastPaintMs: 0,
+      inFlightSends: 0,
       slot: { kind: "launching", loadGen: 0 },
       consoleErrors: [],
     };
@@ -611,7 +613,13 @@ export class LiveFrameManager {
     const mainFrame = entry.owner.mainFrame as WebContents["mainFrame"] | null;
     const now = Date.now();
     const minInterval = entry.active ? ACTIVE_PAINT_INTERVAL_MS : RESTING_PAINT_INTERVAL_MS;
-    if (entry.slot.kind === "failed" || entry.applyingSlice || !mainFrame || now - entry.lastPaintMs < minInterval) {
+    if (
+      entry.slot.kind === "failed" ||
+      entry.applyingSlice ||
+      entry.inFlightSends >= 2 ||
+      !mainFrame ||
+      now - entry.lastPaintMs < minInterval
+    ) {
       shared.release();
       return;
     }
@@ -630,13 +638,17 @@ export class LiveFrameManager {
         allReferencesReleased: releaseSource,
       });
       const handle = imported;
+      entry.inFlightSends += 1;
       void sharedTexture
         .sendSharedTexture(
           { frame: mainFrame, importedSharedTexture: handle },
           { frameId: entry.frameId, seq: entry.seq, uvRect: entry.committedUvRect },
         )
         .catch(() => undefined)
-        .finally(() => handle.release());
+        .finally(() => {
+          entry.inFlightSends = Math.max(0, entry.inFlightSends - 1);
+          handle.release();
+        });
     } catch {
       imported?.release();
       releaseSource();

@@ -177,33 +177,37 @@ static napi_value PanelBehavior(napi_env env, napi_callback_info info) {
 
 /** fullscreenSpace(displayId) — is that display showing an app's fullscreen Space right now? */
 static napi_value FullscreenSpace(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1];
-  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  uint32_t display = CGMainDisplayID();
-  double d = 0;
-  if (argc >= 1 && napi_get_value_double(env, argv[0], &d) == napi_ok && d > 0) display = (uint32_t)d;
-  NSString *how = nil;
-  int fs = sidebarFullscreen(display, &how);
-  return toJs(env, @{@"fullscreen" : fs == 1 ? @YES : @NO, @"how" : how});
+  @autoreleasepool {
+    size_t argc = 1;
+    napi_value argv[1];
+    napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+    uint32_t display = CGMainDisplayID();
+    double d = 0;
+    if (argc >= 1 && napi_get_value_double(env, argv[0], &d) == napi_ok && d > 0) display = (uint32_t)d;
+    NSString *how = nil;
+    int fs = sidebarFullscreen(display, &how);
+    return toJs(env, @{@"fullscreen" : fs == 1 ? @YES : @NO, @"how" : how});
+  }
 }
 
 /** keyState() — debug: is our app active, and which of our windows is key. */
 static napi_value KeyState(napi_env env, napi_callback_info info) {
   (void)info;
-  NSMutableArray *wins = [NSMutableArray new];
-  for (NSWindow *w in NSApp.windows)
-    if (w.isVisible)
-      [wins addObject:@{
-        @"key" : @(w.isKeyWindow),
-        @"class" : NSStringFromClass(w.class),
-        @"canKey" : @(w.canBecomeKeyWindow),
-        @"collectionBehavior" : @(w.collectionBehavior),
-        @"level" : @(w.level),
-        @"onScreen" : @((w.occlusionState & NSWindowOcclusionStateVisible) != 0),
-        @"onActiveSpace" : @(w.isOnActiveSpace),
-      }];
-  return toJs(env, @{@"active" : @(NSApp.isActive), @"front" : [NSWorkspace sharedWorkspace].frontmostApplication.localizedName ?: @"?", @"windows" : wins});
+  @autoreleasepool {
+    NSMutableArray *wins = [NSMutableArray new];
+    for (NSWindow *w in NSApp.windows)
+      if (w.isVisible)
+        [wins addObject:@{
+          @"key" : @(w.isKeyWindow),
+          @"class" : NSStringFromClass(w.class),
+          @"canKey" : @(w.canBecomeKeyWindow),
+          @"collectionBehavior" : @(w.collectionBehavior),
+          @"level" : @(w.level),
+          @"onScreen" : @((w.occlusionState & NSWindowOcclusionStateVisible) != 0),
+          @"onActiveSpace" : @(w.isOnActiveSpace),
+        }];
+    return toJs(env, @{@"active" : @(NSApp.isActive), @"front" : [NSWorkspace sharedWorkspace].frontmostApplication.localizedName ?: @"?", @"windows" : wins});
+  }
 }
 
 /** Waiting for the Accessibility thread to answer a debugging question, at most (seconds). */
@@ -212,35 +216,41 @@ static const double kAskSecs = 0.5;
 /** status() — debug: the window manager's counts, read on its thread (null if it's busy). */
 static napi_value Status(napi_env env, napi_callback_info info) {
   (void)info;
-  WM *m = wm();
-  __block NSDictionary *out = nil;
-  axSync(kAskSecs, ^{
-    out = @{
-      @"pinned" : @(m.pinned),
-      @"apps" : @(m.apps.count),
-      @"tracked" : @(m.tracked.count),
-      @"pending" : @(m.pending.count),
-      @"adjustments" : @(m.adjustments),
-      @"trusted" : @((BOOL)AXIsProcessTrusted()),
-    };
-  });
-  return toJs(env, out);
+  @autoreleasepool {
+    WM *m = wm();
+    __block NSDictionary *out = nil;
+    axSync(kAskSecs, ^{
+      out = @{
+        @"pinned" : @(m.pinned),
+        @"apps" : @(m.apps.count),
+        @"tracked" : @(m.tracked.count),
+        @"pending" : @(m.pending.count),
+        @"adjustments" : @(m.adjustments),
+        @"trusted" : @((BOOL)AXIsProcessTrusted()),
+      };
+    });
+    return toJs(env, out);
+  }
 }
 
 /** windows() — debug: every app's windows, read on the Accessibility thread (empty if busy). */
 static napi_value Windows(napi_env env, napi_callback_info info) {
   (void)info;
-  WM *m = wm();
-  __block NSArray *out = @[];
-  axSync(kAskSecs * 4, ^{
-    out = [m windowsSnapshot];
-  });
-  return toJs(env, out);
+  @autoreleasepool {
+    WM *m = wm();
+    __block NSArray *out = @[];
+    axSync(kAskSecs * 4, ^{
+      out = [m windowsSnapshot];
+    });
+    return toJs(env, out);
+  }
 }
 
 static napi_value DrainLog(napi_env env, napi_callback_info info) {
   (void)info;
-  return toJs(env, [wm() drainLog]);
+  @autoreleasepool {
+    return toJs(env, [wm() drainLog]);
+  }
 }
 
 /** noNap() — keep the app out of App Nap: it's never the active app, so macOS would throttle it
@@ -297,64 +307,68 @@ static napi_value ProcessFootprints(napi_env env, napi_callback_info info) {
  *  Center (all when omitted, or those matching `title`). Handles notifications orphaned across
  *  app restarts / crashes where Electron's in-memory Notification handles are gone. */
 static napi_value ClearNotifications(napi_env env, napi_callback_info info) {
-  size_t argc = 1;
-  napi_value argv[1];
-  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  NSString *matchTitle = nil;
-  if (argc > 0) {
-    napi_valuetype t = napi_undefined;
-    if (napi_typeof(env, argv[0], &t) == napi_ok && t == napi_string) {
-      size_t len = 0;
-      if (napi_get_value_string_utf8(env, argv[0], NULL, 0, &len) == napi_ok && len > 0) {
-        char *buf = (char *)malloc(len + 1);
-        if (buf) {
-          if (napi_get_value_string_utf8(env, argv[0], buf, len + 1, &len) == napi_ok) {
-            matchTitle = [NSString stringWithUTF8String:buf];
+  @autoreleasepool {
+    size_t argc = 1;
+    napi_value argv[1];
+    napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+    NSString *matchTitle = nil;
+    if (argc > 0) {
+      napi_valuetype t = napi_undefined;
+      if (napi_typeof(env, argv[0], &t) == napi_ok && t == napi_string) {
+        size_t len = 0;
+        if (napi_get_value_string_utf8(env, argv[0], NULL, 0, &len) == napi_ok && len > 0) {
+          char *buf = (char *)malloc(len + 1);
+          if (buf) {
+            if (napi_get_value_string_utf8(env, argv[0], buf, len + 1, &len) == napi_ok) {
+              matchTitle = [NSString stringWithUTF8String:buf];
+            }
+            free(buf);
           }
-          free(buf);
         }
       }
     }
-  }
 
-  if (NSBundle.mainBundle.bundleIdentifier != nil) {
-    @try {
-      UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
-      if (matchTitle == nil) {
-        [center removeAllDeliveredNotifications];
-      } else {
-        [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *notes) {
-          NSMutableArray<NSString *> *ids = [NSMutableArray new];
-          for (UNNotification *note in notes) {
-            if ([note.request.content.title isEqualToString:matchTitle]) {
-              [ids addObject:note.request.identifier];
+    if (NSBundle.mainBundle.bundleIdentifier != nil) {
+      @try {
+        UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+        if (matchTitle == nil) {
+          [center removeAllDeliveredNotifications];
+        } else {
+          [center getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *notes) {
+            @autoreleasepool {
+              NSMutableArray<NSString *> *ids = [NSMutableArray new];
+              for (UNNotification *note in notes) {
+                if ([note.request.content.title isEqualToString:matchTitle]) {
+                  [ids addObject:note.request.identifier];
+                }
+              }
+              if (ids.count > 0) [center removeDeliveredNotificationsWithIdentifiers:ids];
             }
-          }
-          if (ids.count > 0) [center removeDeliveredNotificationsWithIdentifiers:ids];
-        }];
+          }];
+        }
+      } @catch (NSException *) {
+        // Unbundled or restricted process — fall through to legacy center.
       }
-    } @catch (NSException *) {
-      // Unbundled or restricted process — fall through to legacy center.
     }
-  }
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-  @try {
-    NSUserNotificationCenter *legacy = [NSUserNotificationCenter defaultUserNotificationCenter];
-    if (matchTitle == nil) {
-      [legacy removeAllDeliveredNotifications];
-    } else {
-      for (NSUserNotification *note in [legacy.deliveredNotifications copy]) {
-        if ([note.title isEqualToString:matchTitle]) [legacy removeDeliveredNotification:note];
+    @try {
+      NSUserNotificationCenter *legacy = [NSUserNotificationCenter defaultUserNotificationCenter];
+      if (matchTitle == nil) {
+        [legacy removeAllDeliveredNotifications];
+      } else {
+        for (NSUserNotification *note in [legacy.deliveredNotifications copy]) {
+          if ([note.title isEqualToString:matchTitle]) [legacy removeDeliveredNotification:note];
+        }
       }
+    } @catch (NSException *) {
+      // Ignore if legacy center is unavailable.
     }
-  } @catch (NSException *) {
-    // Ignore if legacy center is unavailable.
-  }
 #pragma clang diagnostic pop
 
-  return NULL;
+    return NULL;
+  }
 }
 
 static napi_value Init(napi_env env, napi_value exports) {

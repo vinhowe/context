@@ -70,6 +70,8 @@ async function fetchIcon(origin: string): Promise<string | null> {
   return `data:${icon.type.split(";")[0] ?? "image/png"};base64,${Buffer.from(icon.body).toString("base64")}`;
 }
 
+const MAX_ICON_CACHE = 256;
+
 export class Icons {
   private readonly asked = new Map<string, Promise<string | null>>();
 
@@ -83,7 +85,18 @@ export class Icons {
     if (!u || !HOST.test(u.hostname)) return Promise.resolve(null);
     const host = u.hostname;
     let p = this.asked.get(host);
-    if (!p) this.asked.set(host, (p = this.load(host, u.origin)));
+    if (p) {
+      // Refresh LRU recency.
+      this.asked.delete(host);
+      this.asked.set(host, p);
+      return p;
+    }
+    p = this.load(host, u.origin);
+    this.asked.set(host, p);
+    if (this.asked.size > MAX_ICON_CACHE) {
+      const oldest = this.asked.keys().next().value;
+      if (oldest !== undefined) this.asked.delete(oldest);
+    }
     return p;
   }
 

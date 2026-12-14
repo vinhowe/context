@@ -140,12 +140,13 @@ export class ReviewSync {
       await this.queue.flush();
       const localOps = this.store.readOps();
       if (localOps.length) {
-        await fetch(`${this.hub}/issues/ops`, {
+        const res = await fetch(`${this.hub}/issues/ops`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ ops: localOps }),
           signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
         });
+        await res.body?.cancel().catch(() => undefined);
       }
       await this.pullRemoteOps(this.hub);
     } catch {
@@ -159,7 +160,10 @@ export class ReviewSync {
     const res = await fetch(`${hub}/issues/ops?after=${String(this.cursor)}`, {
       signal: AbortSignal.timeout(SYNC_TIMEOUT_MS),
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      return;
+    }
     const data = (await res.json()) as { ops?: unknown[]; cursor?: number };
     if (Array.isArray(data.ops) && data.ops.length) this.store.append(data.ops);
     if (typeof data.cursor === "number" && data.cursor > this.cursor) {

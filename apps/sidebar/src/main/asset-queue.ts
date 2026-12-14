@@ -35,7 +35,11 @@ export class AssetUploadQueue {
     if (!existsSync(filePath)) return true;
     const url = this.target.urlOf(name);
     const signal = this.target.timeoutMs ? AbortSignal.timeout(this.target.timeoutMs) : undefined;
-    if ((await fetch(url, { method: "HEAD", signal })).ok) return true;
-    return (await fetch(url, { method: "PUT", body: readFileSync(filePath), signal })).ok;
+    const head = await fetch(url, { method: "HEAD", signal });
+    await head.body?.cancel().catch(() => undefined);
+    if (head.ok) return true;
+    const put = await fetch(url, { method: "PUT", body: readFileSync(filePath), signal });
+    await put.body?.cancel().catch(() => undefined);
+    return put.ok;
   }
 }

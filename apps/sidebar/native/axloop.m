@@ -18,7 +18,13 @@ static void start(void) {
       CFRunLoopSourceRef keep = CFRunLoopSourceCreate(NULL, 0, &ctx);
       CFRunLoopAddSource(gLoop, keep, kCFRunLoopCommonModes);
       dispatch_semaphore_signal(ready);
-      CFRunLoopRun();
+      // Drain an autorelease pool after every run-loop source/timer turn so AXObserver callbacks
+      // and ObjC temporaries never accumulate permanently on this long-lived thread.
+      for (;;) {
+        @autoreleasepool {
+          CFRunLoopRunInMode(kCFRunLoopDefaultMode, 1e10, true);
+        }
+      }
     }];
     t.name = @"accessibility";
     t.qualityOfService = NSQualityOfServiceUserInteractive;

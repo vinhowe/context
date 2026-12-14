@@ -54,24 +54,26 @@ static void collect(AXUIElementRef el, int depth, NSMutableArray *out, BOOL *pan
 
 static void callJs(napi_env env, napi_value cb, void *context, void *data) {
   (void)context;
-  NSArray *rects = (__bridge_transfer NSArray *)data;
-  if (!env || !cb) return;
-  napi_value arr, undefined;
-  napi_create_array(env, &arr);
-  const char *keys[] = {"x", "y", "width", "height"};
-  uint32_t i = 0;
-  for (NSArray *r in rects) {
-    napi_value o;
-    napi_create_object(env, &o);
-    for (int k = 0; k < 4; k++) {
-      napi_value v;
-      napi_create_double(env, [r[k] doubleValue], &v);
-      napi_set_named_property(env, o, keys[k], v);
+  @autoreleasepool {
+    NSArray *rects = (__bridge_transfer NSArray *)data;
+    if (!env || !cb) return;
+    napi_value arr, undefined;
+    napi_create_array(env, &arr);
+    const char *keys[] = {"x", "y", "width", "height"};
+    uint32_t i = 0;
+    for (NSArray *r in rects) {
+      napi_value o;
+      napi_create_object(env, &o);
+      for (int k = 0; k < 4; k++) {
+        napi_value v;
+        napi_create_double(env, [r[k] doubleValue], &v);
+        napi_set_named_property(env, o, keys[k], v);
+      }
+      napi_set_element(env, arr, i++, o);
     }
-    napi_set_element(env, arr, i++, o);
+    napi_get_undefined(env, &undefined);
+    napi_call_function(env, undefined, cb, 1, &arr, NULL);
   }
-  napi_get_undefined(env, &undefined);
-  napi_call_function(env, undefined, cb, 1, &arr, NULL);
 }
 
 static void look(void) {
@@ -109,7 +111,9 @@ static void changed(AXObserverRef observer, AXUIElementRef el, CFStringRef note,
   (void)el;
   (void)note;
   (void)refcon;
-  soon();
+  @autoreleasepool {
+    soon();
+  }
 }
 
 static void clearObserver(void) {
