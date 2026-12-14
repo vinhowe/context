@@ -21,8 +21,8 @@ use canvas_engine::{
 use canvas_layout::{MathLayouter, RatexMathLayouter};
 use canvas_math::{Oklch, Rect, Vec2};
 use canvas_schema::{
-    CardShape, ClientId, ClientKind, Command, ConnectorCap, ConnectorRouting, EraserMode,
-    LinkUnfurlSize, MediaFrame, NodeId, SyncServerMsg, TextAlign, TextFont, TextSizing,
+    CardShape, ClientId, ClientKind, Command, CommentAnchor, ConnectorCap, ConnectorRouting,
+    EraserMode, LinkUnfurlSize, MediaFrame, NodeId, SyncServerMsg, TextAlign, TextFont, TextSizing,
     TextVerticalAlign, ToolPreferences,
 };
 use canvas_sync::Utf16Splice;
@@ -403,15 +403,38 @@ define_rpc! {
             to_json(&e.comment_thread(&NodeId(node_id))),
         PreviewCommentAnchor(pos: ScreenPosArgs) =>
             to_json(&e.preview_comment_anchor(pos.vec2())),
+        ProjectCommentAnchor {
+            world_x: f64,
+            world_y: f64,
+            #[serde(default)] node_id: Option<String>,
+            #[serde(default)] u: Option<f64>,
+            #[serde(default)] v: Option<f64>,
+        } => {
+            let fallback = Vec2::new(world_x, world_y);
+            let anchor = match (non_empty_node_id(node_id), u, v) {
+                (Some(id), Some(u), Some(v)) => CommentAnchor::Node {
+                    node_id: id,
+                    offset: Vec2::new(u, v),
+                },
+                _ => CommentAnchor::World { pos: fallback },
+            };
+            to_json(&e.project_comment_anchor(&anchor, fallback))
+        },
         CreateCommentAt {
             #[serde(flatten)] pos: ScreenPosArgs,
+            #[serde(default)] world_x: Option<f64>,
+            #[serde(default)] world_y: Option<f64>,
             body: String,
             #[serde(default)] now_ms: Option<f64>,
-        } => to_json(&e.create_comment_at(
-            pos.vec2(),
-            &body,
-            finite_ms(now_ms.unwrap_or(0.0)),
-        )),
+        } => {
+            let now = finite_ms(now_ms.unwrap_or(0.0));
+            let res = if let (Some(wx), Some(wy)) = (world_x, world_y) {
+                e.create_comment_at_world(Vec2::new(wx, wy), &body, now)
+            } else {
+                e.create_comment_at(pos.vec2(), &body, now)
+            };
+            to_json(&res)
+        },
         ReplyComment {
             node_id: String,
             body: String,

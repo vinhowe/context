@@ -63,7 +63,7 @@ struct CommentThreadPopoverView: View {
       .surfacePod(cornerRadius: DesignTokens.radiusPod)
       .offset(x: origin.x, y: origin.y)
       .accessibilityIdentifier("comment-thread-popover")
-      .onChange(of: bridge.draftCommentPin) { _, next in
+      .onChange(of: bridge.draftCommentPin?.id) { _, next in
         composerText = ""
         editingMessageId = nil
         reactionPickerMessageId = nil

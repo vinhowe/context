@@ -32,6 +32,7 @@ export class CommentsSessionController {
 
   readonly actions: CommentActions;
   private readonly deps: CommentsHostDeps;
+  private nextDraftId = 1;
 
   constructor(deps: CommentsHostDeps) {
     this.deps = deps;
@@ -71,6 +72,24 @@ export class CommentsSessionController {
       this.activeThread = this.actions.readThread(this.activeThreadId);
       if (!this.activeThread) this.activeThreadId = null;
     }
+    if (this.draftPin) {
+      const projected = this.actions.projectAnchor(this.draftPin);
+      if (
+        projected &&
+        (Math.abs(projected.screen_x - this.draftPin.screenX) > 0.25 ||
+          Math.abs(projected.screen_y - this.draftPin.screenY) > 0.25 ||
+          Math.abs(projected.world_x - this.draftPin.worldX) > 0.25 ||
+          Math.abs(projected.world_y - this.draftPin.worldY) > 0.25)
+      ) {
+        this.draftPin = {
+          ...this.draftPin,
+          worldX: projected.world_x,
+          worldY: projected.world_y,
+          screenX: projected.screen_x,
+          screenY: projected.screen_y,
+        };
+      }
+    }
   };
 
   /** Full refresh of pins, active popover thread, and drawer list (when drawer is open). */
@@ -108,19 +127,25 @@ export class CommentsSessionController {
   openDraftAt = (screenX: number, screenY: number): void => {
     if (this.deps.isReadOnly()) return;
     const anchor = this.actions.previewAnchor(screenX, screenY);
+    if (!anchor) return;
     this.activeThreadId = null;
     this.activeThread = null;
     this.draftPin = {
-      screenX,
-      screenY,
-      anchoredNodeId: anchor?.kind === "node" ? anchor.node_id : null,
+      id: this.nextDraftId++,
+      worldX: anchor.world_x,
+      worldY: anchor.world_y,
+      screenX: anchor.screen_x,
+      screenY: anchor.screen_y,
+      anchoredNodeId: anchor.kind === "node" ? anchor.node_id : null,
+      anchorU: anchor.kind === "node" ? anchor.u : undefined,
+      anchorV: anchor.kind === "node" ? anchor.v : undefined,
     };
   };
 
   createFromDraft = (body: string): void => {
     const draft = this.draftPin;
     if (!draft || this.deps.isReadOnly()) return;
-    const createdId = this.actions.createAt(draft.screenX, draft.screenY, body);
+    const createdId = this.actions.createAtWorld(draft.worldX, draft.worldY, body);
     this.draftPin = null;
     if (createdId) {
       this.activeThreadId = createdId;

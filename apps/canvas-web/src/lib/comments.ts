@@ -3,8 +3,15 @@ import { canvasCall } from "./wasm/client-delegates.ts";
 
 export type CommentFilterMode = "open" | "resolved" | "all";
 
-export type CommentAnchorView =
+type CommentAnchorView =
   { kind: "world"; x: number; y: number } | { kind: "node"; node_id: string; u: number; v: number };
+
+type CommentAnchorPreview = CommentAnchorView & {
+  world_x: number;
+  world_y: number;
+  screen_x: number;
+  screen_y: number;
+};
 
 interface CommentReactionView {
   emoji: string;
@@ -65,9 +72,14 @@ export interface CommentOverlayView {
 }
 
 export interface DraftCommentPin {
+  id: number;
+  worldX: number;
+  worldY: number;
   screenX: number;
   screenY: number;
   anchoredNodeId: string | null;
+  anchorU?: number | undefined;
+  anchorV?: number | undefined;
 }
 
 export const EMPTY_COMMENT_OVERLAY: CommentOverlayView = {
@@ -221,13 +233,30 @@ export function createCommentActions(
     return c ? fn(c) : fallback;
   };
   return {
-    previewAnchor: (screenX: number, screenY: number): CommentAnchorView | null =>
+    previewAnchor: (screenX: number, screenY: number): CommentAnchorPreview | null =>
       withCanvas(
         (c) =>
-          canvasCall<CommentAnchorView | null>(
+          canvasCall<CommentAnchorPreview | null>(
             c,
             "preview_comment_anchor",
             { screen_x: screenX, screen_y: screenY },
+            null,
+          ),
+        null,
+      ),
+    projectAnchor: (draft: DraftCommentPin): CommentAnchorPreview | null =>
+      withCanvas(
+        (c) =>
+          canvasCall<CommentAnchorPreview | null>(
+            c,
+            "project_comment_anchor",
+            {
+              world_x: draft.worldX,
+              world_y: draft.worldY,
+              ...(draft.anchoredNodeId !== null && draft.anchorU !== undefined && draft.anchorV !== undefined
+                ? { node_id: draft.anchoredNodeId, u: draft.anchorU, v: draft.anchorV }
+                : {}),
+            },
             null,
           ),
         null,
@@ -236,12 +265,12 @@ export function createCommentActions(
       withCanvas((c) => canvasCall<CommentThreadView | null>(c, "comment_thread", { node_id: nodeId }, null), null),
     listThreads: (filter: CommentFilterMode = "all"): CommentThreadView[] =>
       withCanvas((c) => canvasCall<CommentThreadView[]>(c, "list_comments", { filter }, []), []),
-    createAt: (screenX: number, screenY: number, body: string): string | null =>
+    createAtWorld: (worldX: number, worldY: number, body: string): string | null =>
       withCanvas((c) => {
         const id = canvasCall<string | null>(
           c,
           "create_comment_at",
-          { screen_x: screenX, screen_y: screenY, body, now_ms: Date.now() },
+          { world_x: worldX, world_y: worldY, body, now_ms: Date.now() },
           null,
         );
         if (id) onMutated();

@@ -27,6 +27,17 @@ pub enum CommentAnchorView {
     Node { node_id: String, u: f64, v: f64 },
 }
 
+/// Preview payload returned when opening or re-projecting an unposted draft comment pin.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CommentAnchorPreview {
+    #[serde(flatten)]
+    pub anchor: CommentAnchorView,
+    pub world_x: f64,
+    pub world_y: f64,
+    pub screen_x: f64,
+    pub screen_y: f64,
+}
+
 /// Serializable reaction pill count for a single comment message.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommentReactionView {
@@ -95,6 +106,18 @@ pub struct CommentOverlayView {
     pub clusters: Vec<CommentPinCluster>,
 }
 
+fn world_to_node_local(rect: Rect, rotation_rad: f64, world: Vec2) -> Vec2 {
+    if !rotation_rad.is_finite() || rotation_rad.abs() <= 1e-9 {
+        return world;
+    }
+    let cx = rect.x + rect.width * 0.5;
+    let cy = rect.y + rect.height * 0.5;
+    let dx = world.x - cx;
+    let dy = world.y - cy;
+    let (sin, cos) = (-rotation_rad).sin_cos();
+    Vec2::new(cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+}
+
 /// Resolve the live world-space anchor coordinate for a comment node inside `scene`.
 #[must_use]
 pub fn resolve_comment_world_pos(
@@ -107,13 +130,21 @@ pub fn resolve_comment_world_pos(
     match &thread.anchor {
         CommentAnchor::World { .. } => thread.anchor.resolve_world_pos(None, fallback),
         CommentAnchor::Node { node_id, .. } => {
-            let target_bounds = scene
+            let target_pose = scene
                 .doc
                 .nodes
                 .get(node_id)
                 .filter(|target| !target.is_comment())
-                .map(|target| scene.effective_node_bounds(text, target));
-            thread.anchor.resolve_world_pos(target_bounds, fallback)
+                .map(|target| {
+                    (
+                        scene.effective_node_bounds(text, target),
+                        scene.node_rotation(target),
+                    )
+                });
+            let (bounds, rot) = target_pose.map_or((None, 0.0), |(b, r)| (Some(b), r));
+            thread
+                .anchor
+                .resolve_world_pos_rotated(bounds, rot, fallback)
         }
     }
 }
@@ -158,14 +189,19 @@ pub fn resolve_anchor_for_world(
     nodes.sort_by(|a, b| a.z_order.cmp(&b.z_order).then_with(|| a.id.0.cmp(&b.id.0)));
 
     let content_hit = nodes.iter().rev().find(|n| {
-        matches!(
+        if !matches!(
             n.kind,
             NodeKind::Card { .. }
                 | NodeKind::Media { .. }
                 | NodeKind::Widget { .. }
                 | NodeKind::LinkUnfurl { .. }
-        ) && !crate::selection_style::section_nested::is_node_masked(scene.doc, n)
-            && scene.effective_node_bounds(text, n).contains_point(world)
+        ) || crate::selection_style::section_nested::is_node_masked(scene.doc, n)
+        {
+            return false;
+        }
+        let rect = scene.effective_node_bounds(text, n);
+        let local = world_to_node_local(rect, scene.node_rotation(n), world);
+        rect.contains_point(local)
     });
 
     let target = content_hit.copied().or_else(|| {
@@ -181,9 +217,10 @@ pub fn resolve_anchor_for_world(
 
     if let Some(node) = target {
         let rect = scene.effective_node_bounds(text, node);
+        let local = world_to_node_local(rect, scene.node_rotation(node), world);
         if rect.width > 1.0 && rect.height > 1.0 {
-            let u = ((world.x - rect.x) / rect.width).clamp(0.0, 1.0);
-            let v = ((world.y - rect.y) / rect.height).clamp(0.0, 1.0);
+            let u = ((local.x - rect.x) / rect.width).clamp(0.0, 1.0);
+            let v = ((local.y - rect.y) / rect.height).clamp(0.0, 1.0);
             if u.is_finite() && v.is_finite() {
                 return CommentAnchor::Node {
                     node_id: node.id.clone(),
@@ -202,12 +239,15 @@ pub fn resolve_comment_world_pos_doc(doc: &BoardDoc, node: &Node, thread: &Comme
     match &thread.anchor {
         CommentAnchor::World { .. } => thread.anchor.resolve_world_pos(None, fallback),
         CommentAnchor::Node { node_id, .. } => {
-            let target_bounds = doc
+            let target_pose = doc
                 .nodes
                 .get(node_id)
                 .filter(|target| !target.is_comment())
-                .map(|target| target.bounds);
-            thread.anchor.resolve_world_pos(target_bounds, fallback)
+                .map(|target| (target.bounds, target.rotation_rad));
+            let (bounds, rot) = target_pose.map_or((None, 0.0), |(b, r)| (Some(b), r));
+            thread
+                .anchor
+                .resolve_world_pos_rotated(bounds, rot, fallback)
         }
     }
 }
@@ -372,9 +412,9 @@ impl CanvasEngine {
         self.comment_visibility = CommentVisibility::from_bool(visible);
     }
 
-    /// Resolve a screen coordinate into a live `CommentAnchor` (node-bound or world) for previewing draft pins.
+    /// Resolve a screen coordinate into a live `CommentAnchorPreview` (node-bound or world) for draft pins.
     #[must_use]
-    pub fn preview_comment_anchor(&self, screen: Vec2) -> Option<CommentAnchorView> {
+    pub fn preview_comment_anchor(&self, screen: Vec2) -> Option<CommentAnchorPreview> {
         if !screen.is_finite() {
             return None;
         }
@@ -384,7 +424,56 @@ impl CanvasEngine {
         }
         let scene = self.effective_scene();
         let anchor = resolve_anchor_for_world(&scene, &self.sync.text, world);
-        Some(anchor_to_view(&anchor))
+        let projected = self.camera.world_to_screen(world);
+        Some(CommentAnchorPreview {
+            anchor: anchor_to_view(&anchor),
+            world_x: world.x,
+            world_y: world.y,
+            screen_x: projected.x,
+            screen_y: projected.y,
+        })
+    }
+
+    /// Re-project a draft pin's world/node anchor to live screen coordinates across pan, zoom, and remote moves.
+    #[must_use]
+    pub fn project_comment_anchor(
+        &self,
+        anchor: &CommentAnchor,
+        fallback_world: Vec2,
+    ) -> Option<CommentAnchorPreview> {
+        if !anchor.is_finite() || !fallback_world.is_finite() {
+            return None;
+        }
+        let scene = self.effective_scene();
+        let world = match anchor {
+            CommentAnchor::World { .. } => anchor.resolve_world_pos(None, fallback_world),
+            CommentAnchor::Node { node_id, .. } => {
+                let target_pose = scene
+                    .doc
+                    .nodes
+                    .get(node_id)
+                    .filter(|target| !target.is_comment())
+                    .map(|target| {
+                        (
+                            scene.effective_node_bounds(&self.sync.text, target),
+                            scene.node_rotation(target),
+                        )
+                    });
+                let (bounds, rot) = target_pose.map_or((None, 0.0), |(b, r)| (Some(b), r));
+                anchor.resolve_world_pos_rotated(bounds, rot, fallback_world)
+            }
+        };
+        if !is_bounded_world(world) {
+            return None;
+        }
+        let screen = self.camera.world_to_screen(world);
+        Some(CommentAnchorPreview {
+            anchor: anchor_to_view(anchor),
+            world_x: world.x,
+            world_y: world.y,
+            screen_x: screen.x,
+            screen_y: screen.y,
+        })
     }
 
     /// Create a new comment thread anchored at `screen` (binding to a card/media/widget/section if hit).
@@ -392,11 +481,21 @@ impl CanvasEngine {
         if self.is_read_only() || !screen.is_finite() {
             return None;
         }
-        let body = sanitize_body(body)?;
         let world = self.camera.screen_to_world(screen);
-        if !is_bounded_world(world) {
+        self.create_comment_at_world(world, body, now_ms)
+    }
+
+    /// Create a new comment thread at a world-space coordinate (binding to any node underneath).
+    pub fn create_comment_at_world(
+        &mut self,
+        world: Vec2,
+        body: &str,
+        now_ms: i64,
+    ) -> Option<String> {
+        if self.is_read_only() || !is_bounded_world(world) {
             return None;
         }
+        let body = sanitize_body(body)?;
         let anchor = {
             let scene = self.effective_scene();
             resolve_anchor_for_world(&scene, &self.sync.text, world)
@@ -419,6 +518,7 @@ impl CanvasEngine {
                 body_rev: 0,
                 reactions: std::collections::BTreeMap::new(),
                 reactions_rev: 0,
+                reaction_revs: std::collections::BTreeMap::new(),
             }],
             deleted_message_ids: std::collections::BTreeSet::new(),
             resolved: false,
@@ -463,6 +563,7 @@ impl CanvasEngine {
             body_rev: 0,
             reactions: std::collections::BTreeMap::new(),
             reactions_rev: 0,
+            reaction_revs: std::collections::BTreeMap::new(),
         });
         self.dispatch_sync_only(&Command::update(vec![next])).ok()?;
         Some(msg_id)
@@ -582,10 +683,17 @@ impl CanvasEngine {
         if let Some(pos) = entry.iter().position(|u| u == &me) {
             entry.remove(pos);
         } else {
-            entry.push(me);
+            entry.push(me.clone());
         }
         msg.normalize_reactions();
         msg.reactions_rev = msg.reactions_rev.saturating_add(1);
+        let author_rev = msg
+            .reaction_revs
+            .get(&me)
+            .copied()
+            .unwrap_or(0)
+            .saturating_add(1);
+        msg.reaction_revs.insert(me, author_rev);
         self.dispatch_sync_only(&Command::update(vec![next]))
             .is_ok()
     }

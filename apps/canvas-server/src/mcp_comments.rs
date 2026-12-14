@@ -172,17 +172,20 @@ pub(super) async fn call_add_comment(args: &Value, state: &Arc<AppState>) -> Res
                     .ok_or_else(|| format!("target node not found: {}", tid.0))?;
                 let u = parsed.u.unwrap_or(0.85).clamp(0.0, 1.0);
                 let v = parsed.v.unwrap_or(0.15).clamp(0.0, 1.0);
-                let pos = Vec2::new(
+                let anchor = CommentAnchor::Node {
+                    node_id: tid.clone(),
+                    offset: Vec2::new(u, v),
+                };
+                let fallback = Vec2::new(
                     target.bounds.x + target.bounds.width * u,
                     target.bounds.y + target.bounds.height * v,
                 );
-                (
-                    CommentAnchor::Node {
-                        node_id: tid.clone(),
-                        offset: Vec2::new(u, v),
-                    },
-                    pos,
-                )
+                let pos = anchor.resolve_world_pos_rotated(
+                    Some(target.bounds),
+                    target.rotation_rad,
+                    fallback,
+                );
+                (anchor, pos)
             } else {
                 let x = parsed.x.unwrap_or(160.0);
                 let y = parsed.y.unwrap_or(160.0);
@@ -206,6 +209,7 @@ pub(super) async fn call_add_comment(args: &Value, state: &Arc<AppState>) -> Res
                     body_rev: 0,
                     reactions: BTreeMap::new(),
                     reactions_rev: 0,
+                    reaction_revs: BTreeMap::new(),
                 }],
                 deleted_message_ids: BTreeSet::new(),
                 resolved: false,
@@ -301,6 +305,7 @@ pub(super) async fn call_reply_comment(
                 body_rev: 0,
                 reactions: BTreeMap::new(),
                 reactions_rev: 0,
+                reaction_revs: BTreeMap::new(),
             });
             Ok((
                 Command::update(vec![next]).with_agent_turn(Some(agent_turn.clone())),

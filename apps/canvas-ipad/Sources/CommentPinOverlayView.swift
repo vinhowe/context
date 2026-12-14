@@ -50,6 +50,7 @@ struct CommentPinOverlayView: View {
 
   @State private var draggedId: String? = nil
   @State private var dragTranslation: CGSize = .zero
+  @State private var suppressedTapId: String? = nil
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -80,6 +81,10 @@ struct CommentPinOverlayView: View {
     let pinHeight: CGFloat = 34
 
     Button {
+      if suppressedTapId == cluster.id || draggedId == cluster.id {
+        suppressedTapId = nil
+        return
+      }
       bridge.selectCommentCluster(cluster)
     } label: {
       HStack(spacing: 4) {
@@ -133,11 +138,12 @@ struct CommentPinOverlayView: View {
         ? "\(cluster.count) comments"
         : "\(cluster.author_name): \(cluster.preview)"
     )
-    .simultaneousGesture(
+    .highPriorityGesture(
       DragGesture(minimumDistance: 6)
         .onChanged { value in
           guard !bridge.isReadOnly, cluster.count == 1 else { return }
           draggedId = cluster.id
+          suppressedTapId = cluster.id
           dragTranslation = value.translation
         }
         .onEnded { value in
@@ -147,6 +153,12 @@ struct CommentPinOverlayView: View {
           draggedId = nil
           dragTranslation = .zero
           bridge.moveCommentAnchor(nodeId: cluster.id, x: finalX, y: finalY)
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            if suppressedTapId == cluster.id {
+              suppressedTapId = nil
+            }
+          }
         }
     )
     .position(x: x + pinWidth * 0.5, y: y - pinHeight * 0.5)

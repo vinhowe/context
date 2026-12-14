@@ -322,3 +322,96 @@ async fn guest_update_widget_without_html_still_marks_owner_widget_untrusted() {
             .is_untrusted_widget()
     );
 }
+
+#[tokio::test]
+async fn guest_mcp_enforces_view_only_vs_edit_comment_permissions() {
+    let app = TestApp::new(TestStateBuilder::new().build_bootstrapped().await);
+
+    // View-only guest can read comments via canvas_list_comments.
+    let (status, list_resp) = app
+        .call_mcp_guest(
+            guest_mcp_headers("home", "view", "jti_comment_view"),
+            "tools/call",
+            json!({
+                "name": "canvas_list_comments",
+                "arguments": {}
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(list_resp["error"].is_null());
+    assert_eq!(
+        list_resp["result"]["structuredContent"]["open_count"],
+        json!(0)
+    );
+
+    // View-only guest cannot add, reply to, or resolve comments.
+    for tool in [
+        "canvas_add_comment",
+        "canvas_reply_comment",
+        "canvas_resolve_comment",
+    ] {
+        let (_, denied) = app
+            .call_mcp_guest(
+                guest_mcp_headers("home", "view", "jti_comment_view"),
+                "tools/call",
+                json!({
+                    "name": tool,
+                    "arguments": { "body": "blocked", "node_id": "comment-1" }
+                }),
+            )
+            .await;
+        assert!(
+            !denied["error"].is_null() || denied["result"]["isError"] == json!(true),
+            "expected view-only guest to be blocked from {tool}, got: {denied}"
+        );
+    }
+
+    // Edit guest can create, reply to, and resolve a comment on its pinned board.
+    let (status, added) = app
+        .call_mcp_guest(
+            guest_mcp_headers("home", "edit", "jti_comment_edit"),
+            "tools/call",
+            json!({
+                "name": "canvas_add_comment",
+                "arguments": { "x": 120.0, "y": 140.0, "body": "Guest feedback" }
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(added["error"].is_null());
+    let comment_id = added["result"]["structuredContent"]["node_id"]
+        .as_str()
+        .expect("guest comment node_id")
+        .to_owned();
+
+    let (status, replied) = app
+        .call_mcp_guest(
+            guest_mcp_headers("home", "edit", "jti_comment_edit"),
+            "tools/call",
+            json!({
+                "name": "canvas_reply_comment",
+                "arguments": { "node_id": comment_id, "body": "Guest follow-up" }
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(replied["error"].is_null());
+
+    let (status, resolved) = app
+        .call_mcp_guest(
+            guest_mcp_headers("home", "edit", "jti_comment_edit"),
+            "tools/call",
+            json!({
+                "name": "canvas_resolve_comment",
+                "arguments": { "node_id": comment_id, "resolved": true }
+            }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(resolved["error"].is_null());
+    assert_eq!(
+        resolved["result"]["structuredContent"]["resolved"],
+        json!(true)
+    );
+}

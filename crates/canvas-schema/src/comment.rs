@@ -47,6 +47,18 @@ impl CommentAnchor {
     /// Resolve the effective world-space position of the pin given the optional live target node bounds.
     #[must_use]
     pub fn resolve_world_pos(&self, target_bounds: Option<Rect>, fallback: Vec2) -> Vec2 {
+        self.resolve_world_pos_rotated(target_bounds, 0.0, fallback)
+    }
+
+    /// Resolve the effective world-space position of the pin given the optional live target node
+    /// bounds and rotation in radians around the bounds center.
+    #[must_use]
+    pub fn resolve_world_pos_rotated(
+        &self,
+        target_bounds: Option<Rect>,
+        rotation_rad: f64,
+        fallback: Vec2,
+    ) -> Vec2 {
         match self {
             Self::World { pos } => {
                 if pos.x.is_finite() && pos.y.is_finite() {
@@ -69,8 +81,16 @@ impl CommentAnchor {
                 } else {
                     0.5
                 };
-                let x = rect.x + rect.width * u;
-                let y = rect.y + rect.height * v;
+                let cx = rect.x + rect.width * 0.5;
+                let cy = rect.y + rect.height * 0.5;
+                let lx = (u - 0.5) * rect.width;
+                let ly = (v - 0.5) * rect.height;
+                let (x, y) = if rotation_rad.is_finite() && rotation_rad.abs() > 1e-9 {
+                    let (sin, cos) = rotation_rad.sin_cos();
+                    (cx + lx * cos - ly * sin, cy + lx * sin + ly * cos)
+                } else {
+                    (cx + lx, cy + ly)
+                };
                 if x.is_finite() && y.is_finite() {
                     Vec2::new(x, y)
                 } else {
@@ -97,9 +117,13 @@ pub struct CommentMessage {
     /// Map of emoji -> sorted unique author `ClientId` strings who reacted.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub reactions: BTreeMap<String, Vec<String>>,
-    /// Logical monotonic revision incremented on reaction toggle (clock-skew-proof CRDT merge).
+    /// Legacy message-level revision incremented on reaction toggle.
     #[serde(default)]
     pub reactions_rev: u64,
+    /// Per-author monotonic reaction revision so concurrent offline reactions from different users
+    /// merge cleanly without overwriting each other.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reaction_revs: BTreeMap<String, u64>,
 }
 
 impl CommentMessage {
@@ -153,6 +177,84 @@ pub struct CommentThread {
     pub resolved_rev: u64,
 }
 
+fn canonical_anchor_key(anchor: &CommentAnchor) -> (u8, &str, u64, u64) {
+    match anchor {
+        CommentAnchor::World { pos } => (0, "", pos.x.to_bits(), pos.y.to_bits()),
+        CommentAnchor::Node { node_id, offset } => (
+            1,
+            node_id.0.as_str(),
+            offset.x.to_bits(),
+            offset.y.to_bits(),
+        ),
+    }
+}
+
+fn collect_author_emojis(
+    reactions: &BTreeMap<String, Vec<String>>,
+    author: &str,
+) -> BTreeSet<String> {
+    let mut emojis = BTreeSet::new();
+    for (emoji, users) in reactions {
+        if users.iter().any(|u| u == author) {
+            emojis.insert(emoji.clone());
+        }
+    }
+    emojis
+}
+
+fn merge_message_reactions(cur: &mut CommentMessage, inc: &CommentMessage) {
+    let mut authors = BTreeSet::new();
+    for users in cur.reactions.values().chain(inc.reactions.values()) {
+        for user in users {
+            authors.insert(user.clone());
+        }
+    }
+    for user in cur.reaction_revs.keys().chain(inc.reaction_revs.keys()) {
+        authors.insert(user.clone());
+    }
+
+    let mut merged: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut merged_revs: BTreeMap<String, u64> = BTreeMap::new();
+
+    for author in authors {
+        let cur_explicit = cur.reaction_revs.get(&author).copied();
+        let inc_explicit = inc.reaction_revs.get(&author).copied();
+        let cur_emojis = collect_author_emojis(&cur.reactions, &author);
+        let inc_emojis = collect_author_emojis(&inc.reactions, &author);
+
+        let cur_rev = cur_explicit.unwrap_or(if cur_emojis.is_empty() {
+            0
+        } else {
+            cur.reactions_rev
+        });
+        let inc_rev = inc_explicit.unwrap_or(if inc_emojis.is_empty() {
+            0
+        } else {
+            inc.reactions_rev
+        });
+
+        let chosen = match cur_rev.cmp(&inc_rev) {
+            std::cmp::Ordering::Greater => cur_emojis,
+            std::cmp::Ordering::Less => inc_emojis,
+            std::cmp::Ordering::Equal => cur_emojis.union(&inc_emojis).cloned().collect(),
+        };
+        let max_rev = cur_rev.max(inc_rev);
+        if max_rev > 0 {
+            merged_revs.insert(author.clone(), max_rev);
+        }
+        for emoji in chosen {
+            if merged.contains_key(&emoji) || merged.len() < MAX_COMMENT_REACTION_KEYS {
+                merged.entry(emoji).or_default().push(author.clone());
+            }
+        }
+    }
+
+    cur.reactions = merged;
+    cur.reaction_revs = merged_revs;
+    cur.reactions_rev = cur.reactions_rev.max(inc.reactions_rev);
+    cur.normalize_reactions();
+}
+
 impl CommentThread {
     /// Validate anchor geometry and message bounds.
     #[must_use]
@@ -162,11 +264,12 @@ impl CommentThread {
             && self.messages.iter().all(CommentMessage::is_valid)
     }
 
-    /// Deterministically merge an incoming comment thread into an existing one (CRDT-safe):
+    /// Deterministically, commutatively merge two comment thread states (CRDT-safe):
     /// - Unions `deleted_message_ids` (grow-only tombstones).
     /// - Unions `messages` by `id` (excluding tombstones) so concurrent replies never overwrite each other.
-    /// - Merges per-message `body` and `reactions` using monotonic `body_rev` / `reactions_rev`.
-    /// - Merges `anchor` and `resolved` using monotonic `anchor_rev` / `resolved_rev`.
+    /// - Merges per-message `body` using monotonic `body_rev` with deterministic equal-rev tie-breaking.
+    /// - Merges reactions per-author using `reaction_revs` so concurrent offline reactions survive.
+    /// - Merges `anchor` and `resolved` using monotonic `anchor_rev` / `resolved_rev` with deterministic tie-breaking.
     #[must_use]
     pub fn merge(existing: &Self, incoming: &Self) -> Self {
         let mut deleted_message_ids = existing.deleted_message_ids.clone();
@@ -191,15 +294,20 @@ impl CommentThread {
                     by_id.insert(inc.id.clone(), inc);
                 }
                 Some(cur) => {
-                    if inc.body_rev >= cur.body_rev {
-                        cur.body = inc.body;
+                    let take_incoming_body = match inc.body_rev.cmp(&cur.body_rev) {
+                        std::cmp::Ordering::Greater => true,
+                        std::cmp::Ordering::Less => false,
+                        std::cmp::Ordering::Equal => {
+                            (inc.edited_at_ms, inc.body.as_str())
+                                > (cur.edited_at_ms, cur.body.as_str())
+                        }
+                    };
+                    if take_incoming_body {
+                        cur.body.clone_from(&inc.body);
                         cur.edited_at_ms = inc.edited_at_ms;
                         cur.body_rev = inc.body_rev;
                     }
-                    if inc.reactions_rev >= cur.reactions_rev {
-                        cur.reactions = inc.reactions;
-                        cur.reactions_rev = inc.reactions_rev;
-                    }
+                    merge_message_reactions(cur, &inc);
                 }
             }
         }
@@ -214,28 +322,49 @@ impl CommentThread {
             messages.truncate(MAX_COMMENT_MESSAGES);
         }
 
-        let (anchor, anchor_rev) = if incoming.anchor_rev >= existing.anchor_rev {
+        let take_incoming_anchor = match incoming.anchor_rev.cmp(&existing.anchor_rev) {
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+            std::cmp::Ordering::Equal => {
+                canonical_anchor_key(&incoming.anchor) > canonical_anchor_key(&existing.anchor)
+            }
+        };
+        let (anchor, anchor_rev) = if take_incoming_anchor {
             (incoming.anchor.clone(), incoming.anchor_rev)
         } else {
             (existing.anchor.clone(), existing.anchor_rev)
         };
 
-        let (resolved, resolved_by, resolved_at_ms, resolved_rev) =
-            if incoming.resolved_rev >= existing.resolved_rev {
+        let take_incoming_resolved = match incoming.resolved_rev.cmp(&existing.resolved_rev) {
+            std::cmp::Ordering::Greater => true,
+            std::cmp::Ordering::Less => false,
+            std::cmp::Ordering::Equal => {
                 (
-                    incoming.resolved,
-                    incoming.resolved_by.clone(),
                     incoming.resolved_at_ms,
-                    incoming.resolved_rev,
-                )
-            } else {
-                (
-                    existing.resolved,
-                    existing.resolved_by.clone(),
+                    incoming.resolved,
+                    incoming.resolved_by.as_deref(),
+                ) > (
                     existing.resolved_at_ms,
-                    existing.resolved_rev,
+                    existing.resolved,
+                    existing.resolved_by.as_deref(),
                 )
-            };
+            }
+        };
+        let (resolved, resolved_by, resolved_at_ms, resolved_rev) = if take_incoming_resolved {
+            (
+                incoming.resolved,
+                incoming.resolved_by.clone(),
+                incoming.resolved_at_ms,
+                incoming.resolved_rev,
+            )
+        } else {
+            (
+                existing.resolved,
+                existing.resolved_by.clone(),
+                existing.resolved_at_ms,
+                existing.resolved_rev,
+            )
+        };
 
         Self {
             anchor,

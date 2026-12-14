@@ -81,7 +81,7 @@
 
   // invariant-ignore: no-unreasoned-effect -- focus composer cleanly when opening a new draft pin or switching thread
   $effect(() => {
-    const key = draftPin ? `draft:${draftPin.screenX}:${draftPin.screenY}` : (thread?.node_id ?? null);
+    const key = draftPin ? `draft:${draftPin.id}` : (thread?.node_id ?? null);
     if (!key) return;
     composerText = "";
     editingMessageId = null;
@@ -157,7 +157,7 @@
   function handleWindowKeyDown(e: KeyboardEvent): void {
     if (!popoverPos || !(draftPin ?? thread)) return;
     const target = e.target as HTMLElement | null;
-    if (target?.tagName === "TEXTAREA" || target?.tagName === "INPUT") return;
+    if (target?.tagName === "TEXTAREA" || target?.tagName === "INPUT" || target?.isContentEditable) return;
     if (e.key === "Escape") {
       e.stopPropagation();
       e.preventDefault();

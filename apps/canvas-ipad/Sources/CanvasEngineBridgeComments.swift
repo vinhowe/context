@@ -120,10 +120,30 @@ struct CanvasCommentOverlay: Codable, Equatable, Sendable {
   )
 }
 
+struct CanvasCommentAnchorPreview: Codable, Equatable, Sendable {
+  let kind: String
+  let node_id: String?
+  let u: Double?
+  let v: Double?
+  let world_x: Double
+  let world_y: Double
+  let screen_x: Double
+  let screen_y: Double
+
+  var boundNodeId: String? {
+    kind == "node" ? node_id : nil
+  }
+}
+
 struct DraftCommentPinState: Equatable, Sendable {
+  let id: UUID
+  let worldX: Double
+  let worldY: Double
   let screenX: Double
   let screenY: Double
   let anchoredNodeId: String?
+  let anchorU: Double?
+  let anchorV: Double?
 }
 
 enum CanvasCommentFormatting {
@@ -222,6 +242,38 @@ extension CanvasEngineBridge {
 
   func refreshCommentsIfNeeded(overlayFlags: UInt32, viewportW: Double, viewportH: Double) {
     guard let ffi else { return }
+    if let draft = draftCommentPin {
+      var draftArgs: [String: Any] = [
+        "world_x": draft.worldX,
+        "world_y": draft.worldY,
+      ]
+      if let nodeId = draft.anchoredNodeId, let u = draft.anchorU, let v = draft.anchorV {
+        draftArgs["node_id"] = nodeId
+        draftArgs["u"] = u
+        draftArgs["v"] = v
+      }
+      if let projected = ffi.call(
+        "project_comment_anchor",
+        draftArgs,
+        as: CanvasCommentAnchorPreview.self
+      ),
+        abs(projected.screen_x - draft.screenX) > 0.25
+          || abs(projected.screen_y - draft.screenY) > 0.25
+          || abs(projected.world_x - draft.worldX) > 0.25
+          || abs(projected.world_y - draft.worldY) > 0.25
+      {
+        draftCommentPin = DraftCommentPinState(
+          id: draft.id,
+          worldX: projected.world_x,
+          worldY: projected.world_y,
+          screenX: projected.screen_x,
+          screenY: projected.screen_y,
+          anchoredNodeId: draft.anchoredNodeId,
+          anchorU: draft.anchorU,
+          anchorV: draft.anchorV
+        )
+      }
+    }
     if (overlayFlags & 8) == 0 {
       if commentOverlay != .empty {
         commentOverlay = .empty
@@ -281,17 +333,24 @@ extension CanvasEngineBridge {
 
   func openDraftComment(atX x: Double, y: Double) {
     guard !isReadOnly, let ffi else { return }
-    let anchor = ffi.call(
-      "preview_comment_anchor",
-      ["screen_x": x, "screen_y": y],
-      as: CanvasCommentAnchor.self
-    )
+    guard
+      let preview = ffi.call(
+        "preview_comment_anchor",
+        ["screen_x": x, "screen_y": y],
+        as: CanvasCommentAnchorPreview.self
+      )
+    else { return }
     activeCommentId = nil
     activeCommentThread = nil
     draftCommentPin = DraftCommentPinState(
-      screenX: x,
-      screenY: y,
-      anchoredNodeId: anchor?.boundNodeId
+      id: UUID(),
+      worldX: preview.world_x,
+      worldY: preview.world_y,
+      screenX: preview.screen_x,
+      screenY: preview.screen_y,
+      anchoredNodeId: preview.boundNodeId,
+      anchorU: preview.u,
+      anchorV: preview.v
     )
   }
 
@@ -301,8 +360,8 @@ extension CanvasEngineBridge {
     let created = ffi.call(
       "create_comment_at",
       [
-        "screen_x": draft.screenX,
-        "screen_y": draft.screenY,
+        "world_x": draft.worldX,
+        "world_y": draft.worldY,
         "body": body,
         "now_ms": Self.nowUnixMs(),
       ],

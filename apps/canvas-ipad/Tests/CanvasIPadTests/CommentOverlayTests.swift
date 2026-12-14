@@ -57,4 +57,36 @@ final class CommentOverlayTests: XCTestCase {
     XCTAssertLessThanOrEqual(clampedOrigin.x + 320, 1180)
     XCTAssertLessThanOrEqual(clampedOrigin.y + 260, 820)
   }
+
+  func testDraftCommentStaysAnchoredInWorldSpaceAcrossPan() {
+    let bridge = CanvasEngineBridge(boardId: "comment-draft-pan-test", autoStartSync: false)
+    defer { bridge.dispose() }
+
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    bridge.openDraftComment(atX: 300, y: 240)
+    guard let initialDraft = bridge.draftCommentPin else {
+      XCTFail("Expected draft pin to open")
+      return
+    }
+    XCTAssertEqual(initialDraft.worldX, 300, accuracy: 0.5)
+    XCTAssertEqual(initialDraft.worldY, 240, accuracy: 0.5)
+
+    bridge.pan(dx: 80, dy: -40)
+    _ = bridge.prepareFrame(viewportW: 1024, viewportH: 768)
+    guard let pannedDraft = bridge.draftCommentPin else {
+      XCTFail("Expected draft pin to remain open after pan")
+      return
+    }
+    XCTAssertEqual(pannedDraft.id, initialDraft.id)
+    XCTAssertEqual(pannedDraft.screenX, 380, accuracy: 0.5)
+    XCTAssertEqual(pannedDraft.screenY, 200, accuracy: 0.5)
+
+    guard let createdId = bridge.createCommentFromDraft(body: "Stays anchored after pan") else {
+      XCTFail("Expected draft creation to succeed")
+      return
+    }
+    XCTAssertEqual(bridge.activeCommentId, createdId)
+    XCTAssertEqual(bridge.activeCommentThread?.world_x ?? 0, 300, accuracy: 0.5)
+    XCTAssertEqual(bridge.activeCommentThread?.world_y ?? 0, 240, accuracy: 0.5)
+  }
 }
