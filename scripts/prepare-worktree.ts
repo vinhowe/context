@@ -3,6 +3,7 @@
 // by borrowing the main checkout's local git objects and node_modules (zero network, clean git status).
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -115,13 +116,20 @@ function hydrateSubmoduleInWorktree(): void {
   rmSync(join(ROOT, "node_modules/.cache/eslint"), { recursive: true, force: true });
 }
 
-function linkWasmPkgInWorktree(): void {
+// wasm-bindgen writes into pkg in place. Seed a private copy once, including
+// when upgrading a linked worktree that previously borrowed main's directory.
+function seedWasmPkgInWorktree(): void {
   const mainRoot = mainCheckoutRoot();
   if (!mainRoot) return;
   const srcPkg = join(mainRoot, "crates/canvas-wasm/pkg");
   const dstPkg = join(ROOT, "crates/canvas-wasm/pkg");
-  if (existsSync(join(srcPkg, "canvas_wasm_bg.wasm")) && !existsSync(dstPkg)) {
-    symlinkSync(srcPkg, dstPkg, "dir");
+  const existing = lstatSync(dstPkg, { throwIfNoEntry: false });
+  if (existing) {
+    if (!existing.isSymbolicLink() || resolve(dirname(dstPkg), readlinkSync(dstPkg)) !== srcPkg) return;
+    unlinkSync(dstPkg);
+  }
+  if (existsSync(join(srcPkg, "canvas_wasm_bg.wasm"))) {
+    cpSync(srcPkg, dstPkg, { recursive: true, dereference: true, force: false });
   }
 }
 
@@ -143,6 +151,6 @@ function linkCargoTargetInWorktree(): void {
 if (process.argv[1] === import.meta.filename) {
   configureHooks();
   hydrateSubmoduleInWorktree();
-  linkWasmPkgInWorktree();
+  seedWasmPkgInWorktree();
   linkCargoTargetInWorktree();
 }

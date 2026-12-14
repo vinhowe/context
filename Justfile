@@ -56,6 +56,7 @@ dev-canvas-server:
 build-wasm: build-wasm-release
 
 build-wasm-release:
+    @if [[ -L crates/canvas-wasm/pkg ]]; then echo "Refusing to write through a linked WASM package. Run pnpm run prepare to migrate a legacy worktree." >&2; exit 1; fi
     RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown -p canvas-wasm
     wasm-bindgen --target web --out-dir crates/canvas-wasm/pkg "${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/canvas_wasm.wasm"
     if command -v wasm-opt >/dev/null 2>&1; then wasm-opt -O3 --enable-simd --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals crates/canvas-wasm/pkg/canvas_wasm_bg.wasm -o crates/canvas-wasm/pkg/canvas_wasm_bg.wasm.opt && mv crates/canvas-wasm/pkg/canvas_wasm_bg.wasm.opt crates/canvas-wasm/pkg/canvas_wasm_bg.wasm; fi
