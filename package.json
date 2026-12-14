@@ -18,8 +18,8 @@
     "check:invariants": "node scripts/check-invariants.ts",
     "check:invariants:all": "node scripts/check-invariants.ts --all",
     "check": "node scripts/check.ts",
-    "format": "prettier --write . --log-level warn --cache --cache-location node_modules/.cache/prettier",
-    "format:check": "prettier --check . --log-level warn --cache --cache-location node_modules/.cache/prettier",
+    "format": "prettier --write . --log-level warn --cache",
+    "format:check": "prettier --check . --log-level warn --cache",
     "knip": "knip --no-progress --no-config-hints",
     "knip:prod": "knip --production --include files,dependencies,unlisted --no-progress --no-config-hints",
     "test": "pnpm -r test",
@@ -33,7 +33,8 @@
     "issue": "pnpm --loglevel=silent --filter @context/issues cli",
     "perf": "node scripts/perf-report.ts",
     "shot": "node scripts/shot.ts",
-    "import:figjam": "node scripts/import-figjam.ts"
+    "import:figjam": "node scripts/import-figjam.ts",
+    "worktree:prune": "node scripts/worktree-prune.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

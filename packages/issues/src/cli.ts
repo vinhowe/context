@@ -12,6 +12,7 @@ import {
   cmdTransition,
   type CliEnv,
 } from "./cli-commands.ts";
+import { cmdReview } from "./review.ts";
 import { IssueStore, resolveIssuesDir } from "./store.ts";
 import type { IssueStatus } from "./types.ts";
 
@@ -73,7 +74,10 @@ const HELP = `Usage: pnpm issue <command> [args]
 
   ready [--app X] [--tag T] [--json]                     Unblocked open work
   list [--status S] [--app X] [--tag T] [--all] [--json] List issues (default: active)
-  vq | verify-queue [--app X] [--json]                   Topologically ordered verify queue
+  vq | verify-queue [--app X] [--tag T] [--json]         Topologically ordered verify queue
+    [--against <ref>]                                    Compare recorded commits with local history (read only)
+  review [--app X] [--tag T] [--against <ref>] [--html [path]] [--json]
+                                                         Batched surface-grouped verification review pack
   show <id> [--json]                                     Full issue detail & image paths
   add "<title>" [--body <text|->] [--body-file <path>] [--app X] [--tag T]...
                                                          Create an issue (--later parks ideas)
@@ -111,6 +115,7 @@ const HANDLERS: Partial<Record<string, (env: CliEnv, args: ParsedArgs) => number
   list: (env, args) => cmdList(env, args, "list"),
   vq: (env, args) => cmdList(env, args, "vq"),
   "verify-queue": (env, args) => cmdList(env, args, "vq"),
+  review: cmdReview,
   show: cmdShow,
   add: cmdAdd,
   block: (env, args) => cmdBlock(env, args, false),

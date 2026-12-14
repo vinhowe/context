@@ -46,13 +46,14 @@ async function formatted(path: string, text: string): Promise<string | null> {
   return prettier.format(text, { ...options, filepath: file });
 }
 
-/** What's staged, less submodules: a submodule is staged as a commit, not a file to format. */
+/** What's staged, less submodules and symlinks: neither is a regular file to format. */
 function stagedFiles(): string[] {
-  const SUBMODULE = "160000";
+  const NON_FILE_MODES = new Set(["160000", "120000"]);
   return lines(git("diff", "--cached", "--raw", "--diff-filter=ACMR")).flatMap((line) => {
     const [meta = "", ...paths] = line.split("\t");
     const path = paths.at(-1);
-    return path === undefined || meta.split(" ")[1] === SUBMODULE ? [] : [path];
+    const mode = meta.split(" ")[1] ?? "";
+    return path === undefined || NON_FILE_MODES.has(mode) ? [] : [path];
   });
 }
 

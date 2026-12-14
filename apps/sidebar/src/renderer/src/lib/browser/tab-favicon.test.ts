@@ -1,14 +1,13 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+// Module imports keep the source assertions visible to Vitest's incremental dependency tracker.
+import AllWorkspaceSidebar from "../timeline/AllWorkspaceSidebar.svelte?raw";
+import TimelineTaskCard from "../timeline/TimelineTaskCard.svelte?raw";
+import TaskTimelineSidebar from "../timeline/TaskTimelineSidebar.svelte?raw";
+import TimelineClosedTabs from "../timeline/TimelineClosedTabs.svelte?raw";
+import OverlayMruSwitcher from "../overlay/OverlayMruSwitcher.svelte?raw";
+import TaskLinkPicker from "../timeline/TaskLinkPicker.svelte?raw";
+import tabFavicon from "./BrowserTabFavicon.svelte?raw";
 import { resolveTabFaviconState } from "./tab-favicon.js";
-
-const BROWSER_DIR = dirname(fileURLToPath(import.meta.url));
-
-function readBrowserFile(name: string): string {
-  return readFileSync(resolve(BROWSER_DIR, name), "utf8");
-}
 
 describe("browser tab favicon error handling (ctx-3f0186)", () => {
   it("renders an image until that exact favicon URL fails, then resets on URL change or recovery", () => {
@@ -25,21 +24,19 @@ describe("browser tab favicon error handling (ctx-3f0186)", () => {
   });
 
   it("wires all browser and timeline favicon surfaces through BrowserTabFavicon with a globe icon fallback", () => {
-    const timelineFiles = [
-      "../timeline/AllWorkspaceSidebar.svelte",
-      "../timeline/TimelineTaskCard.svelte",
-      "../timeline/TaskTimelineSidebar.svelte",
-      "../timeline/TimelineClosedTabs.svelte",
-      "../overlay/OverlayMruSwitcher.svelte",
-      "../timeline/TaskLinkPicker.svelte",
-    ];
-    for (const rel of timelineFiles) {
-      const src = readBrowserFile(rel);
-      expect(src, rel).toContain("<BrowserTabFavicon");
-      expect(src, rel).not.toContain("<img");
+    const surfaces = {
+      AllWorkspaceSidebar,
+      TimelineTaskCard,
+      TaskTimelineSidebar,
+      TimelineClosedTabs,
+      OverlayMruSwitcher,
+      TaskLinkPicker,
+    };
+    for (const [name, src] of Object.entries(surfaces)) {
+      expect(src, name).toContain("<BrowserTabFavicon");
+      expect(src, name).not.toContain("<img");
     }
 
-    const tabFavicon = readBrowserFile("BrowserTabFavicon.svelte");
     expect(tabFavicon).toContain("{#key normalizedSrc}");
     expect(tabFavicon).toContain("onerror=");
     expect(tabFavicon).toContain('<Icon name="globe"');

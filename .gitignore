@@ -15,6 +15,7 @@ target
 crates/canvas-wasm/pkg/
 .local/
 .data/
+.t3/
 apps/canvas-ipad/*.xcodeproj/
 apps/canvas-ipad/Build/
 apps/canvas-ipad/.generated/
@@ -34,6 +35,7 @@ apps/canvas-ipad/.generated/
 # Claude Code: local state stays out; the shared project settings (hooks) are committed.
 .claude/*
 !.claude/settings.json
+!.claude/skills
 .env
 .env.*
 !.env.example

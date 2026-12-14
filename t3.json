@@ -1,0 +1,31 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "worktree",
+  "worktreeSubmodules": "none",
+  "ignoreRepositories": ["vendor/t3code"],
+  "scripts": [
+    {
+      "name": "Setup Worktree",
+      "command": "node scripts/setup-worktree.ts",
+      "icon": "configure",
+      "runOnWorktreeCreate": true
+    },
+    {
+      "name": "Canvas Web Dev",
+      "command": "just dev-canvas-web",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Canvas Server Dev",
+      "command": "just dev-canvas-server",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Check Changed",
+      "command": "pnpm check",
+      "icon": "test"
+    }
+  ]
+}

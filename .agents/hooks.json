@@ -3,7 +3,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "bash ../scripts/agent-feedback-context.sh",
+        "command": "NODE_COMPILE_CACHE=../node_modules/.cache/node-compile node ../scripts/agent-feedback-context.ts",
         "timeout": 5
       }
     ]

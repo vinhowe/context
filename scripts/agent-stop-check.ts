@@ -25,10 +25,14 @@ export function shouldSkipStopCheck(input: StopHookInput, isAntigravity: boolean
   return Boolean(input.terminationReason && input.terminationReason !== "NO_TOOL_CALL");
 }
 
-function trimFailureOutput(raw: string): string {
+export function trimFailureOutput(raw: string): string {
   const text = raw.trim();
   if (text.length <= MAX_REASON_CHARS) return text;
-  return `${text.slice(0, MAX_REASON_CHARS)}\n…(truncated; run \`pnpm check\` to see full output)`;
+  // A recursive run may print several passing packages before the actionable diagnostic.
+  const diagnostic = text.search(/\b(?:FAIL\s|AssertionError:|error TS\d+:)|✖ /);
+  const start = diagnostic < 0 ? 0 : Math.max(0, diagnostic - 240);
+  const excerpt = text.slice(start, start + MAX_REASON_CHARS);
+  return `${start > 0 ? "…\n" : ""}${excerpt}\n(truncated, run \`pnpm check\` to see full output)`;
 }
 
 function runChangedCheck(): { ok: boolean; output: string } {

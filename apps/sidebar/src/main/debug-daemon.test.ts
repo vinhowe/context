@@ -13,9 +13,11 @@ import {
 import { ContextDebugDaemon, isAllowedShellUrl, type DebugShellAdapter } from "./debug-daemon";
 
 function makeTempDebugDir(label: string): string {
-  const base = join(process.env.TMPDIR ?? join(homedir(), ".cache/tmp"), "ctx-dbg-test");
-  mkdirSync(base, { recursive: true });
-  const dir = join(base, `${label}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
+  const leaf = `${label.slice(0, 6)}-${Math.random().toString(36).slice(2, 8)}`;
+  const candidates = [process.env.TMPDIR, join(homedir(), ".cache/tmp"), "/tmp"].filter((p): p is string => Boolean(p));
+  const root =
+    candidates.find((p) => Buffer.byteLength(join(p, "ctx-dbg", leaf, "daemon.sock"), "utf8") < 98) ?? "/tmp";
+  const dir = join(root, "ctx-dbg", leaf);
   mkdirSync(dir, { recursive: true });
   return dir;
 }

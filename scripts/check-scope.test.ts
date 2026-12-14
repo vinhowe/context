@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { mkDiskTempDir } from "./disk-tmp.ts";
 import { expandAffectedWorkspaces, isCacheSatisfied, planCheckScope, type WorkspaceInfo } from "./check-scope.ts";
 
 const WORKSPACES: WorkspaceInfo[] = [
@@ -155,4 +159,106 @@ void describe("isCacheSatisfied", () => {
     assert.equal(isCacheSatisfied(scopedPass, "abc", true), false);
     assert.equal(isCacheSatisfied(fullPass, "def", false), false);
   });
+});
+
+void it("checks committed violations on a clean branch and rejects invalid baselines", (t) => {
+  const { dir, cleanup } = mkDiskTempDir("check-branch-");
+  t.after(cleanup);
+  cpSync(import.meta.dirname, join(dir, "scripts"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  const commit = () => {
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "-c",
+      "commit.gpgSign=false",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+  };
+  const check = (...args: string[]) =>
+    spawnSync(process.execPath, ["scripts/check.ts", ...args], { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(dir, ".gitignore"), "node_modules/\n");
+  commit();
+  const sources = join(dir, "apps/canvas-ipad/Sources");
+  mkdirSync(sources, { recursive: true });
+  const file = join(sources, "Example.swift");
+  writeFileSync(file, 'Text("Save changes")\ncmdBuf.waitUntilCompleted()\n');
+  commit();
+  assert.equal(git("status", "--porcelain"), "");
+  const preview = check("--plan", "--since", "HEAD~1");
+  assert.equal(preview.status, 0);
+  assert.match(preview.stdout, /Example\.swift/);
+  assert.match(preview.stdout, /Selected checks\s+design\s+invariants/);
+  assert.equal(existsSync(join(dir, "node_modules")), false);
+  const result = check("--since", "HEAD~1");
+  assert.match(result.stdout, /design\/no-hardcoded-copy/);
+  assert.match(result.stdout, /invariant\/no-main-thread-metal-wait/);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout.match(/---- design ----/g)?.length, 1);
+  assert.equal(result.stdout.match(/---- invariants ----/g)?.length, 1);
+  assert.match(result.stdout, /FAIL +design .*\nFAIL +invariants /);
+  assert.equal(check().status, 1);
+  writeFileSync(file, "// fixed locally\n");
+  assert.equal(check("--since", "HEAD~1").status, 0);
+  assert.match(check("--since", "HEAD~1", "--plan").stdout, /passing cache entry/);
+  assert.match(check("--since", "HEAD~1").stdout, /cached/);
+  assert.doesNotMatch(check("--since", "HEAD").stdout, /cached/);
+  assert.equal(check("--since", "missing-ref").status, 1);
+  assert.equal(check("--since").status, 1);
+});
+
+void it("previews workspace consumers and separate verification without running tools or resetting caches", (t) => {
+  const { dir, cleanup } = mkDiskTempDir("check-preview-");
+  t.after(cleanup);
+  cpSync(import.meta.dirname, join(dir, "scripts"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
+  git("init", "-q");
+  for (const ws of WORKSPACES) {
+    mkdirSync(join(dir, ws.dir), { recursive: true });
+    writeFileSync(
+      join(dir, ws.dir, "package.json"),
+      JSON.stringify({
+        name: ws.name,
+        scripts: { typecheck: "tsgo", test: ws.hasTest ? "vitest" : undefined },
+        dependencies: Object.fromEntries(ws.workspaceDeps.map((name) => [name, "workspace:*"])),
+      }),
+    );
+  }
+  git("add", "apps", "packages", "hub");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.org",
+    "-c",
+    "commit.gpgSign=false",
+    "commit",
+    "-qm",
+    "workspace",
+  );
+  const cache = join(dir, "node_modules/.cache");
+  mkdirSync(join(cache, "knip"), { recursive: true });
+  writeFileSync(join(cache, "knip/fingerprint"), "old");
+  writeFileSync(join(cache, "prettier"), "legacy");
+  mkdirSync(join(dir, "packages/ui/src/icons"), { recursive: true });
+  writeFileSync(join(dir, "packages/ui/src/icons/data.ts"), "");
+  git("add", "packages/ui/src/icons/data.ts");
+  const output = execFileSync(process.execPath, ["scripts/check.ts", "--plan", "--staged"], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.match(output, /types .*apps\/canvas-web, apps\/sidebar, packages\/agents, packages\/ui/);
+  assert.match(output, /tests .*apps\/canvas-web, apps\/sidebar, packages\/agents\n/);
+  assert.match(output, /knip:prod/);
+  assert.match(output, /node --test scripts\/export-canvas-icons.test.ts scripts\/export-ipad-icons.test.ts/);
+  assert.equal(readFileSync(join(cache, "knip/fingerprint"), "utf8"), "old");
+  assert.equal(readFileSync(join(cache, "prettier"), "utf8"), "legacy");
+  assert.equal(existsSync(join(cache, "knip-prod")), false);
+  assert.equal(existsSync(join(cache, "check-state.json")), false);
 });

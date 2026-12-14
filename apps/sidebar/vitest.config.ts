@@ -13,5 +13,5 @@ export default defineConfig({
     },
     dedupe: ["effect", "svelte"],
   },
-  test: { include: ["src/**/*.test.ts"], env: { TZ: "America/Denver" } },
+  test: { include: ["src/**/*.test.ts", "tests/**/*.test.ts"], env: { TZ: "America/Denver" } },
 });
