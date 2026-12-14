@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
-import { changedFiles as dirtyWorkingTreeFiles, nonEmptyLines, tryGit } from "./lib/check-git.ts";
+import { changedFiles, git, tryGit } from "./lib/check-git.ts";
 
 export interface WorkspaceInfo {
   readonly dir: string;
@@ -215,8 +215,13 @@ const gitTrim = (root: string, ...args: string[]): string => tryGit(root, ...arg
 
 function resolveBranchBase(root: string, explicitRef: string | null): { ref: string; label: string } | null {
   if (explicitRef) {
-    const base = gitTrim(root, "merge-base", "HEAD", explicitRef);
-    return { ref: base || explicitRef, label: `since ${explicitRef}` };
+    const commit = gitTrim(root, "rev-parse", "--verify", "--end-of-options", `${explicitRef}^{commit}`);
+    const base = commit && gitTrim(root, "merge-base", "HEAD", commit);
+    if (!base)
+      throw new Error(
+        `Cannot resolve --since ${explicitRef} to a common ancestor of HEAD. Check the ref and fetch history if needed.`,
+      );
+    return { ref: base, label: `since ${explicitRef}` };
   }
   const upstream = gitTrim(root, "rev-parse", "--verify", "-q", "@{u}");
   if (upstream) return { ref: upstream, label: "since @{u}" };
@@ -237,16 +242,18 @@ export function detectChangedFiles(
   root: string,
   explicitRef: string | null,
   staged = false,
-): { files: string[]; reason: string } {
+): { files: string[]; reason: string; base: string | null } {
   if (staged) {
-    return { files: nonEmptyLines(tryGit(root, "diff", "--cached", "--name-only") ?? ""), reason: "staged vs HEAD" };
+    const files = git(root, "diff", "--cached", "--name-only", "--no-renames", "-z").split("\0").filter(Boolean);
+    return { files, reason: "staged vs HEAD", base: null };
   }
-  const dirty = dirtyWorkingTreeFiles(root);
-  if (!explicitRef && dirty.length > 0) return { files: dirty, reason: "working tree vs HEAD" };
+  if (!explicitRef) {
+    const dirty = changedFiles(root);
+    if (dirty.length > 0) return { files: dirty, reason: "working tree vs HEAD", base: null };
+  }
   const base = resolveBranchBase(root, explicitRef);
-  if (!base) return { files: [], reason: "clean tree" };
-  const committed = nonEmptyLines(tryGit(root, "diff", "--name-only", `${base.ref}..HEAD`) ?? "");
-  return { files: [...new Set([...committed, ...dirty])].sort(), reason: base.label };
+  if (!base) return { files: [], reason: "clean tree", base: null };
+  return { files: changedFiles(root, base.ref), reason: base.label, base: base.ref };
 }
 
 function readHashableFile(abs: string): Buffer | string {
@@ -259,10 +266,16 @@ function readHashableFile(abs: string): Buffer | string {
 }
 
 /** Compute a deterministic fingerprint of HEAD, changed files, and root check config. */
-export function computeCheckFingerprint(root: string, changedFiles: readonly string[], staged = false): string {
+export function computeCheckFingerprint(
+  root: string,
+  changedFiles: readonly string[],
+  staged: boolean,
+  base: string | null,
+): string {
   const hash = createHash("sha256");
   hash.update(`HEAD:${gitTrim(root, "rev-parse", "HEAD") || "none"}\n`);
-  const partial = staged ? new Set(nonEmptyLines(tryGit(root, "diff", "--name-only") ?? "")) : null;
+  hash.update(`base:${base ?? "HEAD"}\n`);
+  const partial = staged ? new Set(git(root, "diff", "--name-only", "-z").split("\0")) : null;
   const inputs = new Set<string>([...changedFiles, ...ROOT_FULL_SCOPE_FILES]);
   for (const rel of [...inputs].sort()) {
     hash.update(`F:${rel}\0`);

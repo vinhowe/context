@@ -24,7 +24,7 @@ Two systems share this repo (`note-agent`, workspace scope `@context/*`):
 - **Delete rather than keep "just in case".** `pnpm knip` stays clean; event logs keep the facts, anything derived can return later.
 - **Behaviour changes are deliberate.** Changing what the sidebar shows or does means updating its behavior record in the same commit (`pnpm test:behavior --update`), and saying so.
 - **Done means seen working where it runs.** Verify on `photon` (Mac) or physical iPad before calling it done, without driving the user's screen while they're using it.
-- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. `pre-commit` and agent `Stop` hooks run changed-scoped, cached `pnpm check` (~4–6s warm) plus `just check-rust` when Rust changes. Anything slower (`pnpm test:behavior`, `pnpm check --all`) stays opt-in.
+- **Fast feedback stays fast.** Formatting is Prettier's (on commit) and `cargo fmt`'s. `pre-commit` and agent `Stop` hooks run changed-scoped, cached `pnpm check` (~4–6s warm). Pre-commit adds `just check-rust` for staged Rust changes. Anything slower (`pnpm test:behavior`, `pnpm check --all`) stays opt-in.
 
 ## Don't Hurt Yourself (Blast-Radius Rules)
 
@@ -46,7 +46,7 @@ Canvas & shared UI: pure achromatic OKLCH grayscale (`C = 0`) for neutral chrome
 
 ## Commands
 
-- `pnpm check` (in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped cached `types`, `lint`, `format`, `knip`, `knip:prod`, `design`, `invariants`, `tests` (`--all`, `--no-cache`, `--since <ref>`).
+- `pnpm check` (in pnpm 12, use `--loglevel=silent`, not `-s` which means `--sequential`): changed-scoped cached `types`, `lint`, `format`, `knip`, `knip:prod`, `design`, `invariants`, `tests` (`--all` runs the full workspace suites, `--no-cache` bypasses the passing-run cache). Use `pnpm check --since main` to include branch changes alongside local edits. Add `--plan` to preview scope and separate verification without running checks. On a fresh clone, follow [setup](README.md#install--verify) first.
 - `just check-rust` / `just build-wasm` / `just check-pr` / `just verify-render-parity`: Rust fmt + clippy + tests, WASM build, Canvas PR gate, and pixel parity.
 - `pnpm test:behavior` (~15s; `--update`, `--against <ref>`); `pnpm worktree:prune` (dry-run merged worktree/branch cleanup); `pnpm bump:t3` & `pnpm smoke:t3`.
 - Surface runbooks (iPad headless `simctl`, `canvas-dev-use`, `redeploy-sidebar.sh`, `context-debug` MCP): see `.agents/skills/`.

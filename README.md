@@ -26,13 +26,16 @@ A local-first workspace combining two systems in one monorepo:
 - **Sidebar & Threads design:** [apps/sidebar/DESIGN.md](apps/sidebar/DESIGN.md)
 - **Agents client & adapter:** [packages/agents/README.md](packages/agents/README.md)
 
+For a prioritized review of verification, worktree isolation and agent workflows, see the [development practice audit](docs/development-audit.md).
+
 ## Quick Start
 
 ### Prerequisites
 
-- **Node.js** `>= 26` and **pnpm** (`corepack enable`)
-- **Rust** stable toolchain (`rustfmt`, `clippy`, `wasm32-unknown-unknown` target + `wasm-bindgen-cli` for WASM builds)
-- **just** (optional command runner)
+- **Node.js** from [the version file](.node-version) and **pnpm** from the `packageManager` field in [package.json](package.json)
+- **Git** 2.42 or newer for the [staged batch reader](https://git-scm.com/docs/git-cat-file/2.42.0)
+- **Rust** via [rust-toolchain.toml](rust-toolchain.toml) (`rustfmt`, `clippy`, `wasm32-unknown-unknown` target + `wasm-bindgen-cli` for WASM builds)
+- **just** for the recipes below
 - **Xcode + XcodeGen** on macOS (only for `apps/canvas-ipad/`)
 
 ### Local Configuration
@@ -47,17 +50,32 @@ All machine-specific hosts, domains, and account IDs stay out of Git in local un
 ### Install & Verify
 
 ```bash
-pnpm install
+# First clone. Install the pinned T3 client dependencies before the root workspace.
+git submodule update --init vendor/t3code
+pnpm_config_manage_package_manager_versions=false pnpm -C vendor/t3code install --frozen-lockfile --filter '@t3tools/client-runtime...' --filter '@t3tools/ssh...'
+pnpm install --frozen-lockfile
 
-# Fast changed-scoped TS/Svelte/knip/size/design/invariant/unit-test check
+# Required by the Canvas web tests. Rebuild after engine or binding changes.
+just build-wasm
+
+# Preview changed files, selected checks and optional follow-ups without running them
+pnpm check --plan
+pnpm check --plan --since main
+
+# Fast check of local edits, or committed changes when clean
 pnpm check
 
-# Full monorepo check (all workspaces)
-pnpm check --all
+# Include branch changes even with unrelated local edits
+pnpm check --since main
+
+# Full workspace suites, with design and invariant checks against the branch base
+pnpm check --all --no-cache --since main
 
 # Rust formatting, panic-free clippy, and unit/simulation tests
 just check-rust
 ```
+
+In a linked worktree, `pnpm run prepare` can reuse matching T3 dependencies and seed a private copy of the main WASM package. It also migrates the old shared package link. A copied build can be stale. Use `just build-wasm` for branch-specific verification.
 
 ### Run Canvas Locally
 

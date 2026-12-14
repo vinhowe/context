@@ -1,6 +1,6 @@
 // `pnpm check`: changed-scoped and cached by default; pass `--all` for a full monorepo run,
 // `--no-cache` to bypass the passing-run cache, `--staged` for pre-commit checks, or `--since <ref>`
-// to diff against a ref. Both `.githooks/pre-commit` and `.githooks/pre-push` run it. The
+// to diff against a ref. Add --plan to preview that selection without running checks. Both `.githooks/pre-commit` and `.githooks/pre-push` run it. The
 // renderer's behavior test stays manual (`pnpm test:behavior`).
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -17,6 +17,7 @@ import {
   syncKnipCache,
   writeCheckCache,
 } from "./check-scope.ts";
+import { clearLegacyPrettierCache } from "./prepare-worktree.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const CACHE_ROOT = join(ROOT, "node_modules/.cache");
@@ -29,6 +30,7 @@ const WORKSPACE_CONCURRENCY = String(Math.max(2, Math.min(4, Math.floor(availabl
 type Task = [name: string, command: string, args: string[]];
 
 interface CliOpts {
+  readonly plan: boolean;
   readonly all: boolean;
   readonly noCache: boolean;
   readonly staged: boolean;
@@ -39,13 +41,15 @@ interface Result {
   readonly name: string;
   readonly ok: boolean;
   readonly ms: number;
-  readonly output: string;
 }
 
 function parseArgs(argv: readonly string[]): CliOpts {
   const sinceIdx = argv.indexOf("--since");
   const since = sinceIdx >= 0 ? (argv[sinceIdx + 1] ?? null) : null;
+  if (sinceIdx >= 0 && (!since || since.startsWith("-"))) throw new Error("--since needs a Git ref");
+  if (since && argv.includes("--staged")) throw new Error("--since and --staged select different baselines");
   return {
+    plan: argv.includes("--plan"),
     all: argv.includes("--all"),
     noCache: argv.includes("--no-cache"),
     staged: argv.includes("--staged"),
@@ -66,16 +70,9 @@ function buildFilterArgs(names: readonly string[], script: string): string[] {
 }
 
 function addKnipTasks(tasks: Task[]): void {
-  const cacheOk = syncKnipCache(ROOT, KNIP_CACHE);
-  const prodCacheOk = syncKnipCache(ROOT, KNIP_PROD_CACHE);
-  const baseArgs = ["exec", "knip", "--no-progress", "--no-config-hints"];
-  tasks.push(["knip", "pnpm", cacheOk ? [...baseArgs, "--cache", "--cache-location", KNIP_CACHE] : baseArgs]);
-  const prodBase = [...baseArgs, "--production", "--include", "files,dependencies,unlisted"];
-  tasks.push([
-    "knip:prod",
-    "pnpm",
-    prodCacheOk ? [...prodBase, "--cache", "--cache-location", KNIP_PROD_CACHE] : prodBase,
-  ]);
+  const args = ["exec", "knip", "--no-progress", "--no-config-hints"];
+  tasks.push(["knip", "pnpm", args]);
+  tasks.push(["knip:prod", "pnpm", [...args, "--production", "--include", "files,dependencies,unlisted"]]);
 }
 
 function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
@@ -119,17 +116,7 @@ function addLintAndFormatTasks(tasks: Task[], plan: ScopePlan): void {
     tasks.push([
       "format",
       "pnpm",
-      [
-        "exec",
-        "prettier",
-        "--check",
-        "--log-level",
-        "warn",
-        "--cache",
-        "--cache-location",
-        "node_modules/.cache/prettier",
-        ...plan.formatFiles,
-      ],
+      ["exec", "prettier", "--check", "--log-level", "warn", "--cache", ...plan.formatFiles],
     ]);
   }
 }
@@ -157,13 +144,13 @@ function addWorkspaceTask(
   }
 }
 
-function buildTasks(plan: ScopePlan, opts: CliOpts): Task[] {
+function buildTasks(plan: ScopePlan, opts: CliOpts, base: string | null): Task[] {
   const tasks: Task[] = [];
   addWorkspaceTask(tasks, plan, { name: "types", script: "typecheck", workspaces: plan.typecheckWorkspaces });
   if (plan.runScriptsTypecheck) tasks.push(["types/scripts", "pnpm", ["exec", "tsgo", "-p", "."]]);
   addLintAndFormatTasks(tasks, plan);
   if (plan.runKnip) addKnipTasks(tasks);
-  const ratchetArgs = opts.staged ? ["--staged"] : [];
+  const ratchetArgs = opts.staged ? ["--staged"] : base ? [`--base=${base}`] : [];
   tasks.push(["design", "node", ["scripts/check-design.ts", ...ratchetArgs]]);
   tasks.push(["invariants", "node", ["scripts/check-invariants.ts", ...ratchetArgs]]);
   addWorkspaceTask(tasks, plan, {
@@ -189,14 +176,22 @@ function taskEnv(name: string): NodeJS.ProcessEnv {
 }
 
 function runTask([name, command, args]: Task): Promise<Result> {
+  // Cache invalidation belongs to execution. Planning must leave existing caches alone.
+  const cache = name === "knip" ? KNIP_CACHE : name === "knip:prod" ? KNIP_PROD_CACHE : null;
+  if (cache && syncKnipCache(ROOT, cache)) args.push("--cache", "--cache-location", cache);
   const start = performance.now();
   return new Promise((resolve) => {
     const child = spawn(command, args, { cwd: ROOT, env: taskEnv(name) });
     let output = "";
     child.stdout.on("data", (d: Buffer) => (output += d.toString()));
     child.stderr.on("data", (d: Buffer) => (output += d.toString()));
-    child.on("close", (code) => {
-      resolve({ name, ok: code === 0, ms: performance.now() - start, output });
+    child.on("error", (error) => (output += error.message));
+    child.on("close", (code, signal) => {
+      if (code !== 0) {
+        const reason = signal ? `Stopped by ${signal}` : `Exited with code ${String(code)}`;
+        console.log(`\n---- ${name} ----\n${output.trim() || reason}`);
+      }
+      resolve({ name, ok: code === 0, ms: performance.now() - start });
     });
   });
 }
@@ -208,8 +203,35 @@ function formatScopeHeader(plan: ScopePlan): string {
   return `scope: ${String(plan.changedFiles.length)} file(s) [${plan.reason}] -> ${wsSummary}`;
 }
 
+function printPlan(plan: ScopePlan, tasks: readonly Task[], cacheHit: boolean): void {
+  console.log(cacheHit ? "Preview only. A passing cache entry covers these checks." : "Preview only. No checks run.");
+  console.log(`Changed files (${String(plan.changedFiles.length)})`);
+  for (const file of plan.changedFiles) console.log(`  ${file}`);
+  console.log("Selected checks");
+  for (const [name, , args] of tasks) {
+    const targets = name === "types" ? plan.typecheckWorkspaces : name === "tests" ? plan.testWorkspaces : null;
+    const detail = targets ? ` (${args.at(-1)}): ${targets.map((ws) => ws.dir).join(", ")}` : "";
+    console.log(`  ${name}${detail}`);
+  }
+  const changed = (pattern: RegExp) => plan.changedFiles.some((file) => pattern.test(file));
+  const extra: string[] = [];
+  if (changed(/(?:\.rs$|(?:^|\/)(?:Cargo\.(?:toml|lock)|(?:clippy|rustfmt|rust-toolchain)\.toml)$)/))
+    extra.push("just check-rust");
+  if (!plan.runScriptsTests) {
+    if (changed(/^crates\/canvas-client\/(bindings|dtos)\.json$/))
+      extra.push("node scripts/gen-canvas-bindings.ts --check");
+    if (changed(/^packages\/ui\/src\/icons\//))
+      extra.push("node --test scripts/export-canvas-icons.test.ts scripts/export-ipad-icons.test.ts");
+    if (changed(/^(copy\/catalog\.toml|packages\/ui-theme\/theme\.css)$/))
+      extra.push("node --test scripts/export-ipad-tokens.test.ts");
+  }
+  if (changed(/^apps\/sidebar\/(src\/(renderer|shared|preload)|tests\/behavior)\//)) extra.push("pnpm test:behavior");
+  if (!plan.fullScope && changed(/^(vendor\/t3code|packages\/agents\/t3-release\.json)$/))
+    extra.push("pnpm --filter @context/agents --filter @context/sidebar run test:all");
+  if (extra.length) console.log("Separate verification (outside pnpm check)\n  " + extra.join("\n  "));
+}
+
 function reportResults(results: readonly Result[]): { ok: boolean; summary: string[] } {
-  for (const r of results.filter((x) => !x.ok)) console.log(`\n---- ${r.name} ----\n${r.output.trim()}`);
   const summary = results.map((r) => `${r.ok ? "ok  " : "FAIL"}  ${r.name.padEnd(13)} ${(r.ms / 1000).toFixed(1)}s`);
   console.log("");
   for (const line of summary) console.log(line);
@@ -219,7 +241,7 @@ function reportResults(results: readonly Result[]): { ok: boolean; summary: stri
 async function main(): Promise<number> {
   const opts = parseArgs(process.argv.slice(2));
   const workspaces = loadWorkspaces(ROOT);
-  const { files, reason } = detectChangedFiles(ROOT, opts.since, opts.staged);
+  const { files, reason, base } = detectChangedFiles(ROOT, opts.since, opts.staged);
   if (opts.staged && files.length === 0) {
     console.log("scope: 0 staged files");
     return 0;
@@ -232,17 +254,24 @@ async function main(): Promise<number> {
     reason,
   });
 
-  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles, opts.staged);
+  const fingerprint = computeCheckFingerprint(ROOT, plan.changedFiles, opts.staged, base);
   const cached = opts.noCache ? null : readCheckCache(CHECK_CACHE);
-  if (cached && isCacheSatisfied(cached, fingerprint, plan.fullScope)) {
-    console.log(`${formatScopeHeader(plan)}\ncached (unchanged since last passing check)`);
+  console.log(formatScopeHeader(plan));
+  if (base) console.log(`design and invariant baseline: ${base} (${reason})`);
+  const cacheHit = isCacheSatisfied(cached, fingerprint, opts.all);
+  if (opts.plan) {
+    printPlan(plan, buildTasks(plan, opts, base), cacheHit);
+    return 0;
+  }
+  if (cached && cacheHit) {
+    console.log("cached (unchanged since last passing check)");
     for (const line of cached.summary) console.log(line);
     return 0;
   }
 
-  console.log(formatScopeHeader(plan));
-  const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts).map(runTask)));
-  if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: plan.fullScope, summary });
+  clearLegacyPrettierCache();
+  const { ok, summary } = reportResults(await Promise.all(buildTasks(plan, opts, base).map(runTask)));
+  if (ok) writeCheckCache(CHECK_CACHE, { key: fingerprint, full: opts.all, summary });
   return ok ? 0 : 1;
 }
 

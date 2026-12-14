@@ -75,6 +75,8 @@ function check(mode: CheckMode, args: string[]): DesignProblem[] {
 
 if (process.argv[1] === import.meta.filename) {
   process.exitCode = runFindingCli(process.argv.slice(2), check, (n, mode) =>
-    mode === "all" ? `${n} design-system lint findings:` : `${n} new design-system violation(s) vs HEAD:`,
+    mode === "all"
+      ? `${n} design-system lint findings:`
+      : `${n} new design-system violation(s) vs ${typeof mode === "object" ? mode.base : "HEAD"}:`,
   );
 }
