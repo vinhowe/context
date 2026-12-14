@@ -52,6 +52,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
+  ThreadId,
   WS_METHODS,
   type AgentFeedbackAnswerInput,
   type AssetResource,
@@ -79,7 +80,6 @@ import {
   type ServerConfig,
   type ServerProvider,
   type ThreadHandoffOption,
-  type ThreadId,
   type TurnItemId,
   type UserInputAttachments,
   type VcsRef,
@@ -803,8 +803,11 @@ export async function startThread(
 ): Promise<ThreadId> {
   const list = [...(input.attachments ?? [])];
   const firstName = list[0]?.name.slice(0, 60).trim() ?? "";
+  // Upstream T3 claims pending uploaded attachments into the thread's folder before launch,
+  // which requires a client-supplied `threadId` on `launchThread` (matching T3 web's `newThreadId()`).
   const result = await runRpc(launchThread, id, {
     commandId: newCommandId(),
+    threadId: ThreadId.make(crypto.randomUUID()),
     creationSource: "web",
     projectId: input.projectId,
     title: input.text.slice(0, 60).trim() || (firstName.length > 0 ? firstName : "New thread"),
@@ -813,7 +816,7 @@ export async function startThread(
     runtimeMode: input.runtimeMode,
     interactionMode: input.interactionMode ?? "default",
     workspaceStrategy: input.workspaceStrategy ?? { type: "root" },
-    initialMessage: { text: input.text, attachments: list },
+    initialMessage: { messageId: MessageId.make(crypto.randomUUID()), text: input.text, attachments: list },
   });
   return result.threadId;
 }
